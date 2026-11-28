@@ -44,7 +44,7 @@ public sealed class StandaloneGameActivity : Activity
             _surface = new GLSurfaceView(this);
             _surface.SetEGLContextClientVersion(3);
             _surface.PreserveEGLContextOnPause = true;
-            _surface.SetRenderer(_renderer);
+            _surface.SetRenderer(new GlesSurfaceRenderer(_renderer));
             _surface.RenderMode = Rendermode.Continuously;
             _surface.Touch += OnTouch;
             _renderer.SetDisplay(Resources!.DisplayMetrics!.Density, 0, 0, 0, 0);

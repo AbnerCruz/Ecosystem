@@ -7,7 +7,7 @@ using Lunet.Graphics;
 namespace Lunet.Android.Gles;
 
 /// <summary>Backend gráfico OpenGL ES 3.0. Deve ser usado somente na thread do GLSurfaceView.</summary>
-internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority, IDisposable
+internal sealed class GlesBackend : IPreviewGraphicsBackend, IContextGraphicsAuthority
 {
     private readonly int _glThread = Environment.CurrentManagedThreadId;
     // Renderer enters Start/Tick/Step only from GLSurfaceView callbacks. Never
@@ -52,9 +52,9 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
     private readonly Dictionary<int, (int Fbo, int Texture)> _targets = new();
     // Bytes RGBA8 conhecidos; não mede a VRAM total do driver ou custos de buffers.
     private readonly Lunet.Runtime.Profiling.TextureAllocationTracker _textureMemory = new();
-    internal long EstimatedTextureBytes => _textureMemory.LiveBytes;
-    internal long PeakTextureBytes => _textureMemory.PeakBytes;
-    internal int LiveTextureCount => _textureMemory.LiveCount;
+    public long EstimatedTextureBytes => _textureMemory.LiveBytes;
+    public long PeakTextureBytes => _textureMemory.PeakBytes;
+    public int LiveTextureCount => _textureMemory.LiveCount;
     private readonly Dictionary<int, TextureFilter> _textureFilters = new();
     private readonly Dictionary<int, (TextureFilter Filter, TextureWrap Wrap)> _appliedSampler = new();
     private ShaderProgram _current;
@@ -71,17 +71,17 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
 
     // Contadores GL reais, reiniciados pela thread de desenho apenas quando o Profiler está ligado.
     private bool _profilerActive;
-    internal int FrameDrawCalls { get; private set; }
-    internal int FrameTriangles { get; private set; }
+    public int FrameDrawCalls { get; private set; }
+    public int FrameTriangles { get; private set; }
 
-    internal void BeginProfileFrame()
+    public void BeginProfileFrame()
     {
         FrameDrawCalls = 0;
         FrameTriangles = 0;
         _profilerActive = true;
     }
 
-    internal void EndProfileFrame() => _profilerActive = false;
+    public void EndProfileFrame() => _profilerActive = false;
 
     public GlesBackend()
     {

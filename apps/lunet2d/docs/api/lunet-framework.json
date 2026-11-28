@@ -8900,6 +8900,157 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.Camera3D",
+      "name": "Camera3D",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class Camera3D",
+      "summary": "A spatial camera with a caller-supplied view and projection. Uses System.Numerics row vectors and normalized depth from zero at the near plane to one at the far plane.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar viewport = new Viewport(0, 0, 800, 400);\nvar view = Matrix4x4.CreateLookAt(new Vector3(0, 2, 8), Vector3.Zero, Vector3.UnitY);\nvar projection = Matrix4x4.CreatePerspectiveFieldOfView(1, 2, 0.1f, 100);\nvar camera = new Camera3D(view, projection);\nvar ray = camera.PickingRay(new Vector2(400, 200), viewport);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.Camera3D.#ctor(System.Numerics.Matrix4x4,System.Numerics.Matrix4x4)",
+          "name": "Camera3D",
+          "kind": "constructor",
+          "signature": "public Camera3D(Matrix4x4 view, Matrix4x4 projection)",
+          "summary": "Cria uma c\u00E2mera a partir de duas matrizes fornecidas pelo jogo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "view",
+              "type": "Matrix4x4",
+              "description": "Matriz de mundo para c\u00E2mera."
+            },
+            {
+              "name": "projection",
+              "type": "Matrix4x4",
+              "description": "Matriz de proje\u00E7\u00E3o com profundidade normalizada de zero a um."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Camera3D.Projection",
+          "name": "Projection",
+          "kind": "property",
+          "signature": "public Matrix4x4 Projection { get; }",
+          "summary": "Matriz do espa\u00E7o da c\u00E2mera para o espa\u00E7o de recorte.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Camera3D.View",
+          "name": "View",
+          "kind": "property",
+          "signature": "public Matrix4x4 View { get; }",
+          "summary": "Matriz do espa\u00E7o de mundo para o espa\u00E7o da c\u00E2mera.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Camera3D.ViewProjection",
+          "name": "ViewProjection",
+          "kind": "property",
+          "signature": "public Matrix4x4 ViewProjection { get; }",
+          "summary": "Matriz composta do espa\u00E7o de mundo para o espa\u00E7o de recorte.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.Camera3D.PickingRay(System.Numerics.Vector2,Lunet.Graphics.Viewport)",
+          "name": "PickingRay",
+          "kind": "method",
+          "signature": "public Ray3D PickingRay(Vector2 surface, Viewport viewport)",
+          "summary": "Returns a ray from the near plane with a unit direction into the view.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "Vector2",
+              "description": "Posi\u00E7\u00E3o em pixels de superf\u00EDcie."
+            },
+            {
+              "name": "viewport",
+              "type": "Viewport",
+              "description": "\u00C1rea de origem em pixels de superf\u00EDcie."
+            }
+          ],
+          "returns": "Raio com origem no plano pr\u00F3ximo e dire\u00E7\u00E3o unit\u00E1ria.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.Camera3D.Project(System.Numerics.Vector3,Lunet.Graphics.Viewport)",
+          "name": "Project",
+          "kind": "method",
+          "signature": "public Vector3 Project(Vector3 world, Viewport viewport)",
+          "summary": "Returns surface pixels with Y down, and normalized depth. Points are not clamped to the viewport.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "world",
+              "type": "Vector3",
+              "description": "Ponto em coordenadas do mundo."
+            },
+            {
+              "name": "viewport",
+              "type": "Viewport",
+              "description": "\u00C1rea de destino em pixels de superf\u00EDcie."
+            }
+          ],
+          "returns": "Posi\u00E7\u00E3o em pixels e profundidade normalizada.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.Camera3D.Unproject(System.Numerics.Vector3,Lunet.Graphics.Viewport)",
+          "name": "Unproject",
+          "kind": "method",
+          "signature": "public Vector3 Unproject(Vector3 surface, Viewport viewport)",
+          "summary": "Converts surface pixels and normalized depth to world coordinates.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "Vector3",
+              "description": "Posi\u00E7\u00E3o em pixels e profundidade normalizada."
+            },
+            {
+              "name": "viewport",
+              "type": "Viewport",
+              "description": "\u00C1rea de origem em pixels de superf\u00EDcie."
+            }
+          ],
+          "returns": "Ponto em coordenadas do mundo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.Color",
       "name": "Color",
       "namespace": "Lunet.Graphics",
@@ -11859,6 +12010,72 @@
           "kind": "property",
           "signature": "public float Size { get; init; }",
           "summary": "Lado do quad.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.Ray3D",
+      "name": "Ray3D",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct Ray3D",
+      "summary": "Raio em coordenadas de mundo para selecionar geometria.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar ray = new Ray3D(Vector3.Zero, -Vector3.UnitZ);\nvar pointAlongRay = ray.Origin \u002B ray.Direction * 5;\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.Ray3D.#ctor(System.Numerics.Vector3,System.Numerics.Vector3)",
+          "name": "Ray3D",
+          "kind": "constructor",
+          "signature": "public Ray3D(Vector3 origin, Vector3 direction)",
+          "summary": "Cria um raio com a origem e a dire\u00E7\u00E3o informadas.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "origin",
+              "type": "Vector3",
+              "description": "Posi\u00E7\u00E3o inicial em coordenadas do mundo."
+            },
+            {
+              "name": "direction",
+              "type": "Vector3",
+              "description": "Dire\u00E7\u00E3o em coordenadas do mundo."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Ray3D.Direction",
+          "name": "Direction",
+          "kind": "property",
+          "signature": "public Vector3 Direction { get; }",
+          "summary": "Dire\u00E7\u00E3o do raio em coordenadas do mundo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Ray3D.Origin",
+          "name": "Origin",
+          "kind": "property",
+          "signature": "public Vector3 Origin { get; }",
+          "summary": "Posi\u00E7\u00E3o inicial do raio.",
           "remarks": "",
           "parameters": [],
           "returns": "",

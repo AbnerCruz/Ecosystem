@@ -28,7 +28,9 @@
     <ProjectReference Include="../src/Lunet.Runtime/Lunet.Runtime.csproj" />
     <!-- Reuse the *real* OpenGL and Android audio hosts without bundling the IDE UI. -->
     <Compile Include="../src/Lunet.Android/Gles/GlesBackend.cs" Link="Gles/GlesBackend.cs" />
-    <Compile Include="../src/Lunet.Android/Gles/PreviewRenderer.cs" Link="Gles/PreviewRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/Gles/GlesSurfaceRenderer.cs" Link="Gles/GlesSurfaceRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/PreviewRenderer.cs" Link="PreviewRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/IPreviewGraphicsBackend.cs" Link="IPreviewGraphicsBackend.cs" />
     <Compile Include="../src/Lunet.Android/AndroidAudioBackend.cs" Link="AndroidAudioBackend.cs" />
     <Compile Include="../src/Lunet.Android/AndroidHaptics.cs" Link="AndroidHaptics.cs" />
     <Compile Include="../src/Lunet.Android/AndroidGameImagePicker.cs" Link="AndroidGameImagePicker.cs" />

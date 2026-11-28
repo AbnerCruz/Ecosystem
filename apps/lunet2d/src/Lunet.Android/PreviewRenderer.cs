@@ -1,18 +1,15 @@
 using System.Diagnostics;
-using Android.Opengl;
-using Javax.Microedition.Khronos.Opengles;
 using Lunet.Audio;
 using Lunet.Content;
 using Lunet.Input;
 using Lunet.Runtime;
 using Lunet.Runtime.Profiling;
 using Lunet.Storage;
-using EGLConfig = Javax.Microedition.Khronos.Egl.EGLConfig;
 
-namespace Lunet.Android.Gles;
+namespace Lunet.Android;
 
-/// <summary>Executa um jogo compilado dentro de um GLSurfaceView (Preview).</summary>
-internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRenderer
+/// <summary>Executa o jogo compilado na thread proprietária do backend gráfico.</summary>
+internal sealed class PreviewRenderer
 {
     private readonly byte[] _assembly;
     private readonly byte[]? _symbols;
@@ -37,7 +34,7 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
     private readonly Stopwatch _clock = new();
     private readonly TouchFrameBuffer _touches = new();
 
-    private GlesBackend? _backend;
+    private IPreviewGraphicsBackend? _backend;
     private LoadedGame? _loaded;
     private GameHost? _host;
     private int _width = 1;
@@ -54,11 +51,11 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
     public PreviewFrameSnapshot Performance => _performance.Snapshot();
 
     private long _framesDrawn;
-    /// <summary>Frames the game drew on the GL thread so far (read from the UI thread: the shell's status and the CI journey).</summary>
+    /// <summary>Frames the game drew on the render thread so far (read from the UI thread: the shell's status and the CI journey).</summary>
     public long FramesDrawn => Interlocked.Read(ref _framesDrawn);
     public long? MusicUnderruns => (_audio as AndroidAudioBackend)?.MusicUnderruns;
     public bool ProfilerIsPaused => _paused || _appPaused;
-    // Leituras atômicas da GL thread; não usar para inferir VRAM total.
+    // Leituras atômicas da thread de renderização; não usar para inferir VRAM total.
     public long EstimatedTextureBytes => _backend?.EstimatedTextureBytes ?? 0;
     public long PeakTextureBytes => _backend?.PeakTextureBytes ?? 0;
     public int LiveTextureCount => _backend?.LiveTextureCount ?? 0;
@@ -121,8 +118,8 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
     /// <summary>App em segundo plano: pausa o jogo (e o áudio) sem mexer no pause escolhido pelo usuário.</summary>
     public void SetAppPaused(bool paused) => _appPaused = paused;
 
-    // Queue before GLSurfaceView.OnPause: no further Draw is guaranteed once GL stops.
-    // Only the GL thread accesses GameHost; do not pause the mixer from the UI thread.
+    // Chamar na thread de renderização antes de suspender a superfície.
+    // O mixer e o GameHost pertencem a essa thread.
     public void PauseForBackground()
     {
         _appPaused = true;
@@ -134,20 +131,20 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
     public void RequestStep() => _stepRequested = true;
     public void RequestRestart() => _restartRequested = true;
 
-    public void OnSurfaceCreated(IGL10? gl, EGLConfig? config)
+    public void OpenGraphics(Func<IPreviewGraphicsBackend> createBackend, string backendName)
     {
         _graphicsFault = false;
         try
         {
-            // EGL can recreate the context after a surface change or a trip to the background.
+            // O backend anterior pode pertencer a um contexto já perdido.
             DisposeSession();
             _backend = null;
-            _backend = new GlesBackend();
+            _backend = createBackend();
         }
-        catch (Exception ex) { ReportPreviewFault("inicializar o OpenGL ES 3.0", ex); }
+        catch (Exception ex) { ReportPreviewFault($"inicializar {backendName}", ex); }
     }
 
-    public void OnSurfaceChanged(IGL10? gl, int width, int height)
+    public void Resize(int width, int height)
     {
         _width = Math.Max(1, width);
         _height = Math.Max(1, height);
@@ -159,7 +156,7 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
     /// <summary>Allows the game to run after Android can route Back to the preview window.</summary>
     public void AllowGameExecution() => _waitingForWindowFocus = false;
 
-    public void OnDrawFrame(IGL10? gl)
+    public void RenderFrame()
     {
         // Complete Android's initial surface redraw without running user code. A game can hang on its very first update.
         if (_waitingForWindowFocus || _backend is null || _graphicsFault) return;
@@ -224,7 +221,7 @@ internal sealed class PreviewRenderer : Java.Lang.Object, GLSurfaceView.IRendere
         {
             host.Tick(elapsed);
         }
-        // Um frame OpenGL em 90/120 Hz pode não ter passo de simulação a 60 Hz.
+        // Um frame em 90/120 Hz pode não ter passo de simulação a 60 Hz.
         // Não consumir Pressed/Released antes de o código do jogo receber um Update.
         if (host.CompletedUpdateSteps != updateBefore)
         {

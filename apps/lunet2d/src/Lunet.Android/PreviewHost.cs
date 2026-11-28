@@ -48,7 +48,7 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
         _glView = new GLSurfaceView(activity);
         _glView.SetEGLContextClientVersion(3);
         _glView.PreserveEGLContextOnPause = true; // ao voltar do segundo plano o jogo continua, se o driver mantiver o contexto
-        _glView.SetRenderer(renderer);
+        _glView.SetRenderer(new GlesSurfaceRenderer(renderer));
         _glView.RenderMode = Rendermode.Continuously;
         _glView.Touch += OnTouch;
         AddView(_glView, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));

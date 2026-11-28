@@ -18,6 +18,11 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261128-codex-fundacao-grafica — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — em andamento
+- Item: LUNET-547. Base limpa `a8281047c6823d9817099e4e877db2a9e7793f89`, branch `feat/lunet-graphics-foundation-20261128`.
+- Escopo: backend e API de jogo, preview normal/isolado, APK independente, ferramentas gráficas do Studio e testes. Preservar as alterações de Random, IDE e Point/Size.
+- Verificação inicial: wgpu-native v29.0.1.1 em Vulkan/llvmpipe no Linux concluiu captura fora de tela e aceitou uma fonte WGSL válida antes e depois de diagnosticar uma fonte inválida. ARM64 e x86_64 Android têm segmentos ELF com alinhamento de 16 KiB. A comprovação da superfície Android continua em andamento.
+
 ### 20261128-codex-ide-estabilidade — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — pronto para revisão
 - Item: LUNET-545/LUNET-513 e LUNET-543. Base inspecionada: main `a854f1e05a1a4ccd5756acade1a3e3daaec691dd`.
 - IA: requisição em segundo plano com build no projeto capturado, histórico por troca, símbolos validados por conteúdo e transcript virtualizado. Editor: criação separada da abertura e salvamento verificado do documento anterior.

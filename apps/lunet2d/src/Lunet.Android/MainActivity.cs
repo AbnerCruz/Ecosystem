@@ -7,7 +7,6 @@ using Android.OS;
 using Android.Text;
 using Android.Views;
 using Android.Widget;
-using Lunet.Android.Gles;
 using Lunet.Compiler;
 using Lunet.Content;
 using Lunet.Android.Editor;

@@ -256,6 +256,7 @@ Matemática
 - [x] `Transform2D`, `Ray2D`, `Geometry` (distância, interseções de segmentos, polígonos, SAT).
 
 Graphics
+- [ ] **LUNET-547 · Fundação gráfica espacial (§7):** geometria e comandos gráficos gerais no mesmo projeto C#, preservando a ergonomia e a compatibilidade 2D. Validar o backend no Android e no APK independente antes de habilitá-lo por padrão.
 - [x] `GraphicsDevice`, `Texture2D`, `SpriteBatch`, `SpriteSheet`, resolução virtual com letterbox, filtro Point/Linear, fonte bitmap embutida.
 - [x] `Sprite` (textura/região, origem, cor, escala, rotação; `SpriteBatch.Draw(sprite, posição)`; `Sprite.FromAtlas`).
 - [x] `RenderTarget2D` (FBO no OpenGL ES; testado com backend em memória) (validado em aparelho na v0.0.1-dev.53).

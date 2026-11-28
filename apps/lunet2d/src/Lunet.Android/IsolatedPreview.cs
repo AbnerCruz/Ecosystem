@@ -3,7 +3,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
-using Lunet.Android.Gles;
 using Lunet.Content;
 using Lunet.Core;
 using Lunet.Storage;
