@@ -511,23 +511,6 @@ public sealed class ShellActivity : AvaloniaActivity
             });
             return;
         }
-        if (Intent?.GetBooleanExtra("lunet.random.demo", false) == true)
-        {
-            Intent.RemoveExtra("lunet.random.demo");
-            Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
-            {
-                try
-                {
-                    shell.OpenProject("random-coins");
-                    if (shell.Workspace.Project?.Name != "Moedas e sementes")
-                        throw new InvalidOperationException("O exemplo de Random não abriu.");
-                    global::Android.Util.Log.Info("lunet-e2e", "random=editor");
-                    await shell.RunGame();
-                }
-                catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
-            });
-            return;
-        }
         if (Intent?.GetBooleanExtra("lunet.ai.stability", false) == true)
         {
             Intent.RemoveExtra("lunet.ai.stability");
@@ -604,6 +587,14 @@ public sealed class ShellActivity : AvaloniaActivity
             var historyPath = Path.Combine(host.HistoryDirectory, id + ".json");
             await Task.Run(() =>
             {
+                // Stage the exact documented sample in the second workspace before switching to it.
+                foreach (var path in new[] { "Game.cs", ProjectImports.Path })
+                {
+                    using var source = typeof(ShellActivity).Assembly.GetManifestResourceStream("lunet.ci.random-coins/" + path)
+                        ?? throw new InvalidOperationException("Arquivo do exemplo ausente: " + path);
+                    using var reader = new StreamReader(source);
+                    next.WriteText(path, reader.ReadToEnd());
+                }
                 Directory.CreateDirectory(host.HistoryDirectory);
                 var history = Enumerable.Range(0, 200).Select(i => new Lunet.Ai.LunetAiTurn("Lunet", $"Histórico {i}")).ToArray();
                 File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(history));
