@@ -76,7 +76,10 @@ test -n "$coords"
 read -r sprite_x sprite_y <<< "$coords"
 adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
 adb shell input tap "$sprite_x" "$sprite_y"
-wait_log 'studio=toque-salvo'
+if ! wait_log 'studio=toque-salvo'; then
+    adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
+    exit 1
+fi
 adb exec-out screencap -p > "$out/android-studio-sprite-after.png"
 cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
