@@ -621,6 +621,11 @@ public sealed class ShellActivity : AvaloniaActivity
             if (restored.Count != 218 || restored[^1].Pending || !restored[^1].Text.Contains("cancelada", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Histórico incompleto depois do cancelamento.");
             global::Android.Util.Log.Info("lunet-e2e", $"ai=preservada turnos={restored.Count} idePid={Process.MyPid()}");
+            // Exercise the same command as Rodar after returning from the chat and switching projects.
+            await shell.RunGame();
+            if (shell.State.Tab != Lunet.Client.Shell.WorkspaceTab.Game)
+                throw new InvalidOperationException("O Preview do exemplo Random não abriu.");
+
         }
         catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }

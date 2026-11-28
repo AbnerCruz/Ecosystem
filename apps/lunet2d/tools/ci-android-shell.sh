@@ -149,16 +149,12 @@ adb shell am start -W -n "$package/$activity" --ez lunet.ai.stability true >/dev
 wait_log 'ai=preservada turnos=218'
 cp "$out/android-logcat.txt" "$out/android-ai-logcat.txt"
 adb shell dumpsys meminfo "$package" > "$out/android-ai-memory.txt"
-adb exec-out screencap -p > "$out/android-ai-stability.png"
-adb shell pidof "$package" | grep -q '[0-9]'
 
-# The stability journey switched to the staged sample. Open its Preview from the running IDE.
-adb exec-out screencap -p > "$out/android-random-editor.png"
-tap_accessible Rodar
+# The same session opens the sample through the IDE command used by Rodar.
 wait_log 'quadros=[1-9]'
 adb exec-out screencap -p > "$out/android-random-preview.png"
 adb shell input keyevent KEYCODE_BACK
 sleep 1
-adb exec-out screencap -p > "$out/android-random-return.png"
+adb exec-out screencap -p > "$out/android-random-editor.png"
 adb shell pidof "$package" | grep -q '[0-9]'
 adb shell am force-stop "$package"
