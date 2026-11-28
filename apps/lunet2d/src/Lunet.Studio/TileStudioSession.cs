@@ -80,6 +80,13 @@ public sealed class TileStudioSession
         return changed;
     }
 
+    public void CancelStroke()
+    {
+        if (_strokeBefore is not { } before) return;
+        Map = before;
+        _strokeBefore = null;
+    }
+
     public void AddLayer(string name, bool collision = false)
         => Change(map => map.AddLayer(name, collision: collision), map => Layer = map.LayerCount - 1);
 

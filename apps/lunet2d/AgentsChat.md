@@ -18,6 +18,11 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261128-codex-studio-mobile — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — verificação
+- Item: LUNET-548. Base `69a4a6f5` do PR #1071, preservado como ancestral desta branch.
+- Código: canvas compartilhado por Sprite, Mapa e Música. Toque inicial pendente; pinça sem edição no toque inicial; cancelamento restaura pixels, tiles e notas. Base gráfica preservada no ancestral.
+- Evidência: 1.459 testes em Debug e 114 capturas Avalonia headless com fontes TrueType. A jornada Android foi acrescentada à esteira existente para validar um toque, conteúdo salvo e PNG no Sprite Studio global. A autoria completa e a integração espacial continuam abertas.
+
 ### 20261128-codex-fundacao-grafica — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — em andamento
 - Item: LUNET-547. Base limpa `a8281047c6823d9817099e4e877db2a9e7793f89`, branch `feat/lunet-graphics-foundation-20261128`.
 - Escopo: backend e API de jogo, preview normal/isolado, APK independente, ferramentas gráficas do Studio e testes. Preservar as alterações de Random, IDE e Point/Size.

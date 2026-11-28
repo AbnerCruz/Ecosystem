@@ -160,14 +160,9 @@ public sealed class SpriteStudioView : UserControl
             ? SpriteDocument.Parse(_storage.ReadText(path)) : SpriteDocument.Create(16);
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         if (PaletteView.Load(shell) is { Colors.Count: > 0 } palette) GamePalette = palette.Argb;
-        _canvas.Paint += Paint;
-        _canvas.StrokeEnded += () => { if (Tool == SpriteTool.Select) EndSelectStroke(); else Refresh(frames: true); };
-        // Two fingers mean zoom: the dot the first finger left is taken back (a selection being drawn is dropped).
-        _canvas.StrokeCancelled += () =>
-        {
-            if (Tool == SpriteTool.Select) { _selecting = false; _moving = false; ShowCanvas(); return; }
-            Document = _history.Rollback(Document); ShowCanvas();
-        };
+        _canvas.Paint += PaintCanvas;
+        _canvas.StrokeEnded += () => FinishCanvasStroke(cancelled: false);
+        _canvas.StrokeCancelled += () => FinishCanvasStroke(cancelled: true);
         _playTimer.Tick += (_, _) => { Frame = (Frame + 1) % Document.Frames.Count; ShowCanvas(); };
 
         var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
@@ -384,8 +379,76 @@ public sealed class SpriteStudioView : UserControl
         if (Tool == SpriteTool.Select) EndSelectStroke();
     }
 
+    private SpriteTool? _canvasTool;
+    private bool _canvasDirtyBefore;
+    private uint _canvasColorBefore;
+    private SpriteSelection? _canvasSelectionBefore;
+    private SpriteFloating? _canvasFloatingBefore;
+    private (float X, float Y)? _floatingCenterBefore;
+    private uint[]? _frameBeforeFloatingCommit;
+
+    private void PaintCanvas(int x, int y, bool first)
+    {
+        if (first)
+        {
+            _canvasTool = Tool;
+            _canvasDirtyBefore = _dirty;
+            _canvasColorBefore = Color;
+            _canvasSelectionBefore = _selection;
+            _canvasFloatingBefore = _floating;
+            _floatingCenterBefore = _floating is { } floating ? (floating.CenterX, floating.CenterY) : null;
+            _frameBeforeFloatingCommit = Tool == SpriteTool.Select && _floating is not null && !InsideFloating(x, y)
+                ? (uint[])Document.Frames[Frame].Clone()
+                : null;
+            if (Tool is not (SpriteTool.Select or SpriteTool.Picker))
+                _history.BeginFrameStroke(Document, Frame);
+        }
+        if (_canvasTool == SpriteTool.Picker && !first) return;
+        Paint(x, y, first, recordHistory: false);
+    }
+
+    private void FinishCanvasStroke(bool cancelled)
+    {
+        var tool = _canvasTool;
+        _canvasTool = null;
+        if (tool == SpriteTool.Select)
+        {
+            if (cancelled && _moving && _floating is { } floating && _floatingCenterBefore is { } center)
+                floating.MoveBy(center.X - floating.CenterX, center.Y - floating.CenterY);
+            else if (cancelled && _moving && _floatingCenterBefore is null)
+            {
+                _floating = null;
+                Document = _history.Rollback(Document);
+            }
+            if (cancelled)
+            {
+                _selecting = _moving = false;
+                _selection = _canvasSelectionBefore;
+                _floating = _canvasFloatingBefore;
+                if (_frameBeforeFloatingCommit is { } pixels) Document.Frames[Frame] = pixels;
+                _dirty = _canvasDirtyBefore;
+                Refresh(frames: true);
+            }
+            else EndSelectStroke();
+            _frameBeforeFloatingCommit = null;
+            _canvasFloatingBefore = null;
+            _canvasSelectionBefore = null;
+            return;
+        }
+        if (cancelled && tool == SpriteTool.Picker)
+        {
+            Color = _canvasColorBefore;
+            Tool = SpriteTool.Picker;
+        }
+        _history.FinishFrameStroke(Document, cancelled);
+        if (cancelled) _dirty = _canvasDirtyBefore;
+        Refresh(frames: true);
+    }
+
     /// <summary>One touch of a tool at a pixel (the canvas calls it; tests too). <paramref name="first"/> starts an undo step.</summary>
-    public void Paint(int x, int y, bool first)
+    public void Paint(int x, int y, bool first) => Paint(x, y, first, recordHistory: true);
+
+    private void Paint(int x, int y, bool first, bool recordHistory)
     {
         if (Tool == SpriteTool.Select) { SelectTouch(x, y, first); return; }
         if (Tool == SpriteTool.Picker)
@@ -396,7 +459,7 @@ public sealed class SpriteStudioView : UserControl
             Refresh(frames: false);
             return;
         }
-        if (first) _history.CheckpointFrame(Document, Frame);
+        if (first && recordHistory) _history.CheckpointFrame(Document, Frame);
         var color = Tool == SpriteTool.Eraser ? 0u : Color;
         if (Tool == SpriteTool.Fill) { if (first) Document.Fill(Frame, x, y, color); }
         else

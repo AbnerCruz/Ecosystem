@@ -491,6 +491,12 @@ public sealed class ShellActivity : AvaloniaActivity
     {
         base.OnPostResume();
         if (_shell is not { } shell) return;
+        if (Intent?.GetBooleanExtra("lunet.studio.touch", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.touch");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunStudioTouchJourney(shell));
+            return;
+        }
         if (Intent?.GetBooleanExtra("lunet.files.ux", false) == true)
         {
             Intent.RemoveExtra("lunet.files.ux");
@@ -569,6 +575,57 @@ public sealed class ShellActivity : AvaloniaActivity
             }
             catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
         }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private async Task RunStudioTouchJourney(LunetShell shell)
+    {
+        try
+        {
+            const string source = "Content/Textures/ci-touch.sprite.json";
+            var studios = shell.Home.ShowStudios();
+            var sprite = studios.OpenSprite(source);
+            var canvas = sprite.Canvas;
+            for (int attempt = 0; attempt < 30 && canvas.Area.Width < 16; attempt++)
+                await Task.Delay(100);
+            var area = canvas.Area;
+            if (area.Width < 16 || area.Height < 16) throw new InvalidOperationException("Canvas Sprite sem área útil.");
+
+            const uint color = 0xffffa300;
+            sprite.SelectColor(color);
+            int width = sprite.Document.Width;
+            int height = sprite.Document.Height;
+            int x = width / 2;
+            int y = height / 2;
+            var tap = canvas.PointToScreen(new Avalonia.Point(
+                area.X + (x + 0.5) * area.Width / width,
+                area.Y + (y + 0.5) * area.Height / height));
+            // Avalonia 12.1.3's Android PointToScreen returns pixels relative to the native host.
+            // ADB input uses physical screen coordinates, including the host's inset.
+            var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
+            if (content?.GetChildAt(0) is not AvaloniaView host)
+                throw new InvalidOperationException("Host Android do canvas não encontrado.");
+            var hostOrigin = new int[2];
+            host.GetLocationOnScreen(hostOrigin);
+            void VerifySavedStroke()
+            {
+                canvas.StrokeEnded -= VerifySavedStroke;
+                try
+                {
+                    if (sprite.Document.Frames[0][y * width + x] != color)
+                        throw new InvalidOperationException("O toque não pintou a célula prevista.");
+                    sprite.Save();
+                    var saved = Lunet.Studio.SpriteDocument.Parse(studios.Storage.ReadText(source));
+                    if (saved.Frames[0][y * width + x] != color || !studios.Storage.Exists("Content/Textures/ci-touch.png"))
+                        throw new InvalidOperationException("A fonte reaberta ou o PNG não correspondem à edição.");
+                    global::Android.Util.Log.Info("lunet-e2e", "studio=toque-salvo");
+                }
+                catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+            }
+
+            canvas.StrokeEnded += VerifySavedStroke;
+            global::Android.Util.Log.Info("lunet-e2e", $"studio=pronto x={tap.X + hostOrigin[0]} y={tap.Y + hostOrigin[1]}");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
 
     private static async Task RunAiStabilityJourney(Lunet.Client.LunetShell shell)

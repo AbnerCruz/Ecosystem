@@ -24,11 +24,6 @@ adb shell screencap -p /sdcard/shell-home.png
 adb pull /sdcard/shell-home.png "$out/android-shell-home.png"
 adb shell am force-stop "$package"
 
-# The hook seeds the project and opens the keyboard. Android itself delivers the tap and Back.
-adb logcat -c
-trap 'adb logcat -d > "$out/android-final-logcat.txt" || true' EXIT
-adb shell am start -W -n "$package/$activity" --ez lunet.e2e true > /dev/null
-
 wait_log() {
     local pattern="$1"
     for attempt in $(seq 1 30); do
@@ -69,6 +64,31 @@ else:
     echo "A ação $label não apareceu na árvore de acessibilidade do Android" >&2
     return 1
 }
+
+# A fresh process is required to deliver the test Intent. Let ActivityManager sequence the stop and launch.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.touch true | tee "$out/android-studio-launch.txt"
+grep -q 'Status: ok' "$out/android-studio-launch.txt"
+grep -Fq "Activity: $package/" "$out/android-studio-launch.txt"
+wait_log 'studio=pronto'
+coords="$(sed -nE 's/.*studio=pronto x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
+test -n "$coords"
+read -r sprite_x sprite_y <<< "$coords"
+adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
+adb shell input tap "$sprite_x" "$sprite_y"
+if ! wait_log 'studio=toque-salvo'; then
+    adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-studio-sprite-after.png"
+cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
+adb shell input keyevent KEYCODE_BACK
+adb shell pidof "$package" | grep -q '[0-9]'
+
+# The hook seeds the project and opens the keyboard. Android itself delivers the tap and Back.
+adb logcat -c
+trap 'adb logcat -d > "$out/android-final-logcat.txt" || true' EXIT
+adb shell am start -S -W -n "$package/$activity" --ez lunet.e2e true > /dev/null
 
 wait_log 'editor=pronto'
 ide_pid=$(adb shell pidof "$package" | tr -d '\r')
@@ -157,4 +177,3 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb exec-out screencap -p > "$out/android-random-editor.png"
 adb shell pidof "$package" | grep -q '[0-9]'
-adb shell am force-stop "$package"

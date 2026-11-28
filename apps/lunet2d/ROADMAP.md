@@ -36,6 +36,7 @@ Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [
 ## LUNET-524 · F6 — Mapas mentais e Studios
 
 - [ ] Confirmar mapas, Studios globais, pacotes versionados e APK oficial. [Manual e operações](docs/manual/mapas-e-studios.md).
+- [ ] **LUNET-548 — Autoria integrada mobile-first:** transações de gesto, persistência e fluxos completos de edição, reuso, preview e exportação em Android e desktop. A integração espacial acompanha LUNET-547.
 
 ## LUNET-523 · F5 — Aprender e manual offline
 

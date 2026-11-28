@@ -26,6 +26,27 @@ public sealed class TileStudioSessionTests
     }
 
     [Fact]
+    public void CancelledStrokeRestoresMapWithoutChangingUndoOrRedo()
+    {
+        var edit = new TileStudioSession(TileMap.Create("Textures/tiles.png", 4, 3, 16, 16), 12) { Tile = 3 };
+        edit.BeginStroke();
+        edit.Paint(0, 0);
+        edit.EndStroke();
+        edit.Undo();
+        var before = edit.Map;
+
+        edit.BeginStroke();
+        edit.Paint(1, 1);
+        edit.CancelStroke();
+
+        Assert.Same(before, edit.Map);
+        Assert.False(edit.Undo());
+        Assert.True(edit.Redo());
+        Assert.Equal(3, edit.Map.GetTile(0, new GridPoint(0, 0)));
+        Assert.Equal(0, edit.Map.GetTile(0, new GridPoint(1, 1)));
+    }
+
+    [Fact]
     public void LayersCollisionAndHistoryUseSameRuntimeContract()
     {
         var edit = new TileStudioSession(TileMap.Create("Textures/tiles.png", 2, 2, 8, 8), 4);
