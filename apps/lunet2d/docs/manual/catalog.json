@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "id": "integer-geometry",
+      "title": "Point, Size e Vector2",
+      "category": "concepts",
+      "terms": ["Point", "Size", "Vector2", "RectangleF", "ToVector2", "Resize"],
+      "since": "0.0.1-dev.1000622"
+    },
+    {
       "id": "random-e-procedural",
       "title": "Sorteios, sementes e geração procedural",
       "category": "concepts",

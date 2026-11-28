@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.1-dev.1000622 — Interoperabilidade Point e Size
+
+- Novos projetos no perfil Amplo recebem aliases Point e Size, sem importar Color ou RectangleF de System.Drawing. Projetos existentes continuam intactos.
+- Conversões ToVector2 explícitas, construtores RectangleF mistos, Contains(Point) e Resize(Size); chamadas antigas continuam prioritárias. Testes de compilação e smoke APK incluídos; CI ainda não confirmado.
+
 ## 0.0.1-dev.1000621 — Estabilidade da IDE e Random no Framework
 
 - A preparação da IA roda em segundo plano. A compilação e os diagnósticos pertencem ao jogo que recebeu o pedido, inclusive após trocar de projeto.
