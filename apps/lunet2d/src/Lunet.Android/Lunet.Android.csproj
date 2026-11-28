@@ -33,6 +33,10 @@
     <!-- Avisos de anotação de nulidade dos bindings Android não devem quebrar o build. -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
+    <EmbeddedResource Include="../../samples/random-coins/Game.cs" LogicalName="lunet.ci.random-coins/Game.cs" />
+    <EmbeddedResource Include="../../samples/random-coins/Project/Imports.cs" LogicalName="lunet.ci.random-coins/Project/Imports.cs" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Baked standalone Android host, compiled only when producing the IDE release; never fetched on the phone. -->
     <AndroidAsset Include="..\..\dist\template\game-runtime.apk" Link="templates\game-runtime.apk" Condition="Exists('$(MSBuildThisFileDirectory)..\..\dist\template\game-runtime.apk')" />

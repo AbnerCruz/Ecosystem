@@ -14,7 +14,7 @@
   "branch": "feat/lunet-point-size-interop-20261128",
   "base_commit": "a854f1e05a1a4ccd5756acade1a3e3daaec691dd",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1069",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Framework/RectangleF.cs",
     "apps/lunet2d/src/Lunet.Core/ProjectImports.cs",
@@ -30,20 +30,29 @@
     "apps/lunet2d/src/Lunet.Framework/GeometryConversions.cs",
     "apps/lunet2d/tests/Lunet.Tests/IntegerGeometryInteropTests.cs",
     "apps/lunet2d/docs/guides/integer-geometry.md",
-    "docs/governance/handoffs/HO-20261128-lunet-integer-geometry.json"
+    "docs/governance/handoffs/HO-20261128-lunet-integer-geometry.json",
+    "apps/lunet2d/docs/manual/catalog.json"
   ],
   "work_completed": [
-    "Aliases Point e Size, conversões explícitas, construtores RectangleF e Resize, testes e smoke APK."
+    "Aliases Point e Size, conversões explícitas, construtores RectangleF e Resize, testes e smoke APK.",
+    "Reconciliação com main a8281047: mantém Random e estabilidade dev.1000621; incremento dev.1000622; exemplo compilável e catálogo adicionados; slug do handoff corrigido."
   ],
   "verification": [
     {
       "check": "CI .NET e APK",
       "kind": "automated",
       "result": "pending"
+    },
+    {
+      "check": "CI original",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/46141287783 — exemplo GeometryConversions e catálogo; consistência falhou por slug e handoff histórico, já corrigido na main."
     }
   ],
   "known_issues": [
-    "SDK .NET/Android e Git direto indisponíveis localmente; snapshot API ajustado conforme gerador, verificação CI pendente. Sem teste físico."
+    "SDK .NET/Android e Git direto indisponíveis localmente; snapshot API ajustado conforme gerador, verificação CI pendente. Sem teste físico.",
+    "CI combinado e APK ainda não confirmados; cópia de segurança backup/pr-1069-before-reconciliation-0aac421."
   ],
   "blockers": [
     "CI e publicação ainda pendentes."
@@ -68,9 +77,12 @@
   ],
   "reuse_assessment": [
     {
-      "subject": "geometria inteira",
+      "subject": "lunet-integer-geometry",
       "status": "product-specific",
       "rationale": "Ergonomia específica do framework Lunet."
     }
-  ]
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
 }

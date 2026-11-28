@@ -18,6 +18,13 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261128-codex-ide-estabilidade — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — pronto para revisão
+- Item: LUNET-545/LUNET-513 e LUNET-543. Base inspecionada: main `a854f1e05a1a4ccd5756acade1a3e3daaec691dd`.
+- IA: requisição em segundo plano com build no projeto capturado, histórico por troca, símbolos validados por conteúdo e transcript virtualizado. Editor: criação separada da abertura e salvamento verificado do documento anterior.
+- Evidência e fontes: `docs/governance/handoffs/HO-20261128-lunet-ide-estabilidade.json`. O CI de release inclui a jornada Android 13 em projeto SAF existente e conversa longa com provedor simulado.
+- Limite: sem stack trace do crash relatado e sem teste no aparelho físico. Use o integrador automático e o pipeline direto de release.
+
+
 ### 20261117-chatgpt-library-symlink — 2026-11-17 (America/Sao_Paulo) — ChatGPT → próximos agentes — em andamento
 - Item: LUNET-511, integridade da publicação de revisões, PR #962.
 - Base: `feat/lunet-511-versioned-asset-library-20261116`; conferidos main/AGENTS/ROADMAP e PRs #959–#962.
@@ -947,8 +954,9 @@ PR #1037 em rascunho, base F8 reconciliada `0a7d1b0871d825c3d8c306882eb604337996
 - Reconciliação: preservados os blobs de código/testes de ambas as frentes; entradas de AgentsChat, ROADMAP e CHANGELOG reunidas; versão dev.1000619 preservada. Nenhum force push, mudança de governança ou edição de projeto do usuário.
 - Verificação: comparação de alterações e conteúdo por GitHub; build/testes integrados, CI e APK não executados nesta sessão. Integrar pelo gate oficial somente com checks verdes.
 
-
 ### 20261128-chatgpt-lunet-integer-geometry — 2026-11-28 (America/Sao_Paulo) — ChatGPT → agentes — verificando
 - Item: LUNET-302, ergonomia Point/Size, base a854f1e05a1a4ccd5756acade1a3e3daaec691dd.
 - Código: aliases no perfil Amplo, conversões explícitas e sobrecargas RectangleF/Resize, testes e referência API. Projetos existentes não são alterados.
 - Validação: testes escritos; SDK .NET e acesso Git direto indisponíveis localmente; CI e APK pendentes.
+
+- Reconciliação PR #1069: preservados os dois históricos; versão dev.1000622, CI combinado pendente.

@@ -3,6 +3,7 @@ using System.Numerics;
 namespace Lunet;
 
 /// <summary>Conversões explícitas dos tipos geométricos inteiros para o espaço contínuo.</summary>
+/// <example><code>var pointVector = new System.Drawing.Point(10, 20).ToVector2(); var sizeVector = new System.Drawing.Size(32, 16).ToVector2();</code></example>
 public static class GeometryConversions
 {
     /// <summary>Converte uma posição inteira para um vetor de ponto flutuante.</summary>
