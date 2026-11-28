@@ -577,7 +577,7 @@ public sealed class ShellActivity : AvaloniaActivity
         }, Avalonia.Threading.DispatcherPriority.Background);
     }
 
-    private static async Task RunStudioTouchJourney(LunetShell shell)
+    private async Task RunStudioTouchJourney(LunetShell shell)
     {
         try
         {
@@ -599,6 +599,13 @@ public sealed class ShellActivity : AvaloniaActivity
             var tap = canvas.PointToScreen(new Avalonia.Point(
                 area.X + (x + 0.5) * area.Width / width,
                 area.Y + (y + 0.5) * area.Height / height));
+            // Avalonia 12.1.3's Android PointToScreen returns pixels relative to the native host.
+            // ADB input uses physical screen coordinates, including the host's inset.
+            var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
+            if (content?.GetChildAt(0) is not AvaloniaView host)
+                throw new InvalidOperationException("Host Android do canvas não encontrado.");
+            var hostOrigin = new int[2];
+            host.GetLocationOnScreen(hostOrigin);
             void VerifySavedStroke()
             {
                 canvas.StrokeEnded -= VerifySavedStroke;
@@ -616,7 +623,7 @@ public sealed class ShellActivity : AvaloniaActivity
             }
 
             canvas.StrokeEnded += VerifySavedStroke;
-            global::Android.Util.Log.Info("lunet-e2e", $"studio=pronto x={tap.X} y={tap.Y}");
+            global::Android.Util.Log.Info("lunet-e2e", $"studio=pronto x={tap.X + hostOrigin[0]} y={tap.Y + hostOrigin[1]}");
         }
         catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
