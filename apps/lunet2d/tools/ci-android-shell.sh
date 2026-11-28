@@ -157,12 +157,11 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb exec-out screencap -p > "$out/android-random-editor.png"
 adb shell pidof "$package" | grep -q '[0-9]'
-adb shell am force-stop "$package"
 
-
-# Global Sprite Studio, using an actual Android tap, then reopening the editable source.
+# A fresh process is required to deliver the test Intent. Let ActivityManager sequence the stop and launch.
 adb logcat -c
-adb shell am start -W -n "$package/$activity" --ez lunet.studio.touch true >/dev/null
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.touch true | tee "$out/android-studio-launch.txt"
+grep -q 'Status: ok' "$out/android-studio-launch.txt"
 wait_log 'studio=pronto'
 coords="$(sed -nE 's/.*studio=pronto x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
 test -n "$coords"
