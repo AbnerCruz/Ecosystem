@@ -107,6 +107,31 @@ public sealed class DataStudioTests
     }
 
     [Fact]
+    public void CSharpClass_PreservesEscapedKeysAndResolvesCollidingMemberNames()
+    {
+        const string first = "filé\\a\"\n";
+        const string second = "file-a";
+        var table = DataTable.Create("Itens",
+            new DataColumn { Name = first, Description = "linha <1>\nlinha &2" },
+            new DataColumn { Name = second },
+            new DataColumn { Name = "itens" });
+        int row = table.AddRow();
+        table.Set(row, first, "valor 1");
+        table.Set(row, second, "valor 2");
+        table.Set(row, "itens", "valor 3");
+        var compiler = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly));
+        var result = compiler.Compile("data_keys",
+            [new SourceFile("Dados.cs", table.ToCSharp()), new SourceFile("Game.cs", "public sealed class G : Lunet.Game { }")]);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+
+        var type = System.Reflection.Assembly.Load(result.Assembly!).GetType("Itens")!;
+        var list = System.Text.Json.JsonSerializer.Deserialize(table.ToJson(), typeof(List<>).MakeGenericType(type)) as System.Collections.IList;
+        Assert.Equal("valor 1", type.GetProperty("FileA")!.GetValue(list![0]));
+        Assert.Equal("valor 2", type.GetProperty("FileA2")!.GetValue(list[0]));
+        Assert.Equal("valor 3", type.GetProperty("Itens2")!.GetValue(list[0]));
+    }
+
+    [Fact]
     public void CSharpClass_CompilesAndLoadsTheJsonInAGame()
     {
         var table = DataTable.Parse(Enemies, className: "Inimigo");

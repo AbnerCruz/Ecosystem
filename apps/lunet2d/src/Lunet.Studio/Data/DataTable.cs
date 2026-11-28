@@ -387,8 +387,8 @@ public sealed class DataTable
                 DataColumnType.Json => "JsonNode?",
                 _ => "string",
             };
-            if (c.Description.Length > 0) builder.Append("    /// <summary>").Append(System.Security.SecurityElement.Escape(c.Description)).AppendLine("</summary>");
-            builder.Append("    [JsonPropertyName(\"").Append(c.Name.Replace("\"", "\\\"")).AppendLine("\")]");
+            if (c.Description.Length > 0) builder.Append("    /// <summary>").Append(System.Security.SecurityElement.Escape(c.Description.ReplaceLineEndings(" "))).AppendLine("</summary>");
+            builder.Append("    [JsonPropertyName(").Append(JsonSerializer.Serialize(c.Name)).AppendLine(")]");
             builder.Append("    public ").Append(type).Append(' ').Append(name).Append(" { get; set; }")
                 .AppendLine(type == "string" ? " = \"\";" : "");
         }

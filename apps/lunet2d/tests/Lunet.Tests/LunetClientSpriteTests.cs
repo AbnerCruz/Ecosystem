@@ -555,6 +555,35 @@ public sealed class LunetClientPaletteTests
     }
 
     [Fact]
+    public void DataStudio_CopiesAnExplicitCSharpClassThroughTheSystemClipboard()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-data-copy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.RunAsync(async () =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                try
+                {
+                    var studios = shell.Home.ShowStudios();
+                    var data = studios.NewData("Itens");
+                    window.UpdateLayout();
+                    var copy = data.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DataCopyClass");
+                    copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    var clipboard = Assert.IsAssignableFrom<Avalonia.Input.Platform.IClipboard>(window.Clipboard);
+                    var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
+                    Assert.Equal(data.Table.ToCSharp(), text);
+                    Assert.DoesNotContain(studios.Storage.ListFiles(), path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void DataStudio_CreatesATableEditsRecordsAndColumnsAndSavesDataAndSchemaTogether()
     {
         var root = Path.Combine(Path.GetTempPath(), "lunet-data-" + Guid.NewGuid().ToString("N"));

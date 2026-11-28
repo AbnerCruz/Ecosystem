@@ -172,6 +172,9 @@ public sealed class DataView : UserControl
         var issues = Table.Validate();
         if (issues.Count > 0)
             _page.Children.Add(Notice(string.Join("\n", issues.Take(5).Select(i => $"Registro {i.Row + 1} · {i.Column}: {i.Message}")), LunetTokens.Color.Warning));
+        var copy = LunetUi.Button("Copiar classe C#", ButtonKind.Secondary, LunetIcons.Copy, () => _ = CopyClass());
+        copy.Name = "DataCopyClass";
+        _page.Children.Add(copy);
         var key = Table.Columns.FirstOrDefault(c => c.Key);
         var shown = Table.Columns.Where(c => !c.Key).Take(3).ToArray();
         for (var i = 0; i < Table.Rows.Count; i++)
@@ -224,6 +227,23 @@ public sealed class DataView : UserControl
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _status.Text = e.Message; _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger); }
         });
         _page.Children.Add(new StackPanel { Spacing = LunetTokens.Space.Xs, Children = { name, type, addColumn } });
+    }
+
+    private async Task CopyClass()
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+                throw new InvalidOperationException("Área de transferência indisponível.");
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, Table.ToCSharp());
+            _status.Text = "Classe C# copiada.";
+            _status.Foreground = LunetTokens.Brush(LunetTokens.Color.TextSecondary);
+        }
+        catch (Exception e) when (e is InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _status.Text = "Não foi possível copiar a classe C#: " + e.Message;
+            _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        }
     }
 
     private void RecordForm(int row)
