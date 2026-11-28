@@ -107,6 +107,7 @@ public sealed class MusicStudioView : UserControl
     private bool _saving;
     private bool _dirty;
     private bool? _adding;
+    private (MusicPattern Pattern, List<MusicNote> Notes, bool Dirty)? _rollBefore;
     private int? _orderSelected;
 
     public MusicStudioView(LunetShell shell, string path, Action close, StudioAssetWorkspace? storage = null)
@@ -146,9 +147,9 @@ public sealed class MusicStudioView : UserControl
         }
         Pattern = Song.Patterns.Count > 1 ? 1 : 0; // the Tema of a starter song has every track
         FitTrackPitch();
-        _roll.Paint += (step, row, first) => Toggle(step, row, first);
-        _roll.StrokeEnded += () => { _adding = null; Refresh(); };
-        _roll.StrokeCancelled += () => _adding = null;
+        _roll.Paint += PaintNote;
+        _roll.StrokeEnded += () => FinishNoteStroke(cancelled: false);
+        _roll.StrokeCancelled += () => FinishNoteStroke(cancelled: true);
 
         var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
         var title = LunetUi.Title(Song.Name);
@@ -237,6 +238,30 @@ public sealed class MusicStudioView : UserControl
         else return;
         _dirty = true;
         _roll.Show(Song, Pattern, Track);
+    }
+
+    private void PaintNote(int step, int row, bool first)
+    {
+        if (_saving) return;
+        if (first)
+        {
+            var pattern = Song.Patterns[Pattern];
+            _rollBefore = (pattern, [.. pattern.Notes], _dirty);
+        }
+        if (_rollBefore is not null) Toggle(step, row, first);
+    }
+
+    private void FinishNoteStroke(bool cancelled)
+    {
+        var before = _rollBefore;
+        _rollBefore = null;
+        _adding = null;
+        if (cancelled && before is { } snapshot)
+        {
+            snapshot.Pattern.Notes = snapshot.Notes;
+            _dirty = snapshot.Dirty;
+        }
+        Refresh();
     }
 
     private void PreviewNote(int pitch)

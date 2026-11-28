@@ -106,7 +106,7 @@ public sealed class TileStudioView : UserControl
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         _canvas.Paint += (x, y, first) => Paint(x, y, first);
         _canvas.StrokeEnded += () => { if (Session.EndStroke()) _dirty = true; Refresh(); };
-        _canvas.StrokeCancelled += () => { if (Session.EndStroke()) Session.Undo(); Refresh(); };
+        _canvas.StrokeCancelled += () => { Session.CancelStroke(); Refresh(); };
 
         var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
         var title = LunetUi.Title(Path.GetFileName(path).Replace(".tilemap.json", "", StringComparison.OrdinalIgnoreCase));

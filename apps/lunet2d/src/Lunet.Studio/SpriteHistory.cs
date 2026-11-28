@@ -15,6 +15,7 @@ public sealed class SpriteHistory
 
     private readonly List<Entry> _undo = [];
     private readonly List<Entry> _redo = [];
+    private Entry? _pendingFrame;
 
     public int UndoCount => _undo.Count;
     public bool CanUndo => _undo.Count > 0;
@@ -27,9 +28,30 @@ public sealed class SpriteHistory
     /// <summary>Snapshot of one frame, for drawing tools.</summary>
     public void CheckpointFrame(SpriteDocument document, int frame)
     {
-        Push(new Entry(frame, (uint[])document.Frames[frame].Clone(), null, document.Fps, document.Width, document.Height));
         _redo.Clear();
+        Push(CaptureFrame(document, frame));
     }
+
+    /// <summary>Starts a tentative frame edit without discarding the redo history.</summary>
+    public void BeginFrameStroke(SpriteDocument document, int frame)
+        => _pendingFrame = CaptureFrame(document, frame);
+
+    public void FinishFrameStroke(SpriteDocument document, bool cancelled)
+    {
+        if (_pendingFrame is not { } entry) return;
+        _pendingFrame = null;
+        if (cancelled)
+        {
+            Apply(document, entry);
+            return;
+        }
+        if (document.Frames[entry.Frame].AsSpan().SequenceEqual(entry.Pixels)) return;
+        _redo.Clear();
+        Push(entry);
+    }
+
+    private static Entry CaptureFrame(SpriteDocument document, int frame) =>
+        new(frame, (uint[])document.Frames[frame].Clone(), null, document.Fps, document.Width, document.Height);
 
     public SpriteDocument Undo(SpriteDocument current) => Move(current, _undo, _redo);
     public SpriteDocument Redo(SpriteDocument current) => Move(current, _redo, _undo);
