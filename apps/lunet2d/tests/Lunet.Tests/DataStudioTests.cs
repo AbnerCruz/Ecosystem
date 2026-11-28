@@ -62,6 +62,26 @@ public sealed class DataStudioTests
     }
 
     [Fact]
+    public void InvalidEditsDoNotChangeRequiredFieldsOrStoreOutOfRangeValues()
+    {
+        var table = DataTable.Parse(Enemies);
+        table.ReplaceColumn("vida", table.Column("vida") with { Min = 1, Max = 100, Required = true });
+        table.ReplaceColumn("velocidade", table.Column("velocidade") with { Min = 0, Max = 5 });
+        string original = table.ToJson();
+
+        Assert.NotNull(table.Set(0, "id", ""));
+        Assert.NotNull(table.Set(0, "vida", ""));
+        Assert.NotNull(table.Set(0, "vida", "101"));
+        Assert.NotNull(table.Set(0, "vida", "0"));
+        Assert.NotNull(table.Set(0, "velocidade", "-0,5"));
+        Assert.Equal(original, table.ToJson());
+
+        Assert.Null(table.Set(0, "vida", "100"));
+        Assert.Null(table.Set(0, "velocidade", "5"));
+        Assert.Empty(table.Validate());
+    }
+
+    [Fact]
     public void Rows_AddDuplicateMoveSortAndKeepKeysUnique()
     {
         var table = DataTable.Parse(Enemies);

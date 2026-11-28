@@ -125,7 +125,12 @@ public sealed class DataTable
     {
         var col = Column(column);
         text = text.Trim();
-        if (text.Length == 0) { Rows[row].Remove(column); return col.Required ? $"{column} é obrigatório." : null; }
+        if (text.Length == 0)
+        {
+            if (col.Required || col.Key) return $"{column} é obrigatório.";
+            Rows[row].Remove(column);
+            return null;
+        }
         JsonNode? node;
         switch (col.Type)
         {
@@ -154,8 +159,9 @@ public sealed class DataTable
                 node = JsonValue.Create(text);
                 break;
         }
+        if (CheckValue(node, col) is { } issue) return issue;
         Rows[row][column] = node;
-        return Check(row, col);
+        return null;
     }
 
     public DataColumn Column(string name) => Schema.Columns.FirstOrDefault(c => c.Name == name) ?? throw new KeyNotFoundException("Coluna desconhecida: " + name);
@@ -261,7 +267,11 @@ public sealed class DataTable
 
     private string? Check(int row, DataColumn c, IReadOnlyDictionary<string, HashSet<string>>? tables = null)
     {
-        var value = Rows[row][c.Name];
+        return CheckValue(Rows[row][c.Name], c, tables);
+    }
+
+    private static string? CheckValue(JsonNode? value, DataColumn c, IReadOnlyDictionary<string, HashSet<string>>? tables = null)
+    {
         if (value is null) return c.Required || c.Key ? $"{c.Name} é obrigatório." : null;
         switch (c.Type)
         {
@@ -276,10 +286,16 @@ public sealed class DataTable
             case DataColumnType.Reference when tables is not null && c.ReferenceTable is { } t && tables.TryGetValue(t, out var ids) && !ids.Contains(value.ToString()):
                 return $"{c.Name}: \"{value}\" não existe em {t}.";
         }
-        if ((c.Min is not null || c.Max is not null) && value is JsonValue n && n.TryGetValue<double>(out var x))
+        if ((c.Min is not null || c.Max is not null) && value is JsonValue number)
         {
-            if (c.Min is { } min && x < min) return $"{c.Name} deve ser pelo menos {min.ToString(CultureInfo.InvariantCulture)}.";
-            if (c.Max is { } max && x > max) return $"{c.Name} deve ser no máximo {max.ToString(CultureInfo.InvariantCulture)}.";
+            // JsonValue backed by a long (created by Set) does not convert to double automatically.
+            double? numeric = number.TryGetValue<long>(out var integer) ? integer
+                : number.TryGetValue<double>(out var real) ? real : null;
+            if (numeric is { } x)
+            {
+                if (c.Min is { } min && x < min) return $"{c.Name} deve ser pelo menos {min.ToString(CultureInfo.InvariantCulture)}.";
+                if (c.Max is { } max && x > max) return $"{c.Name} deve ser no máximo {max.ToString(CultureInfo.InvariantCulture)}.";
+            }
         }
         return null;
     }
