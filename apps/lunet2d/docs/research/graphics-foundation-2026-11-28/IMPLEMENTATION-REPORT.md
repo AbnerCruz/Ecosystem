@@ -45,3 +45,11 @@ O frontend GLSL existe na C ABI e é condicionado à feature de compilação do 
 - [Governança](../../../../../MANIFEST.md), [protocolo de estudo](../../../../../docs/governance/protocolo-estudo-desenvolvimento.md), [automação plena](../../../../../docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md), [ADR da casca Avalonia](../../adr/0013-casca-unica-avalonia.md) e [ADR code-first](../../adr/0007-framework-ide-studio-code-first.md).
 - [W3C WebGPU](https://www.w3.org/TR/webgpu/), [WGSL](https://www.w3.org/TR/WGSL/), [Matrix4x4](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.matrix4x4), [código C ABI e conversão de shaders](https://github.com/gfx-rs/wgpu-native/tree/6aed50955d934ac36049ba8d002034841633ae02/src).
 - [Android native window](https://developer.android.com/ndk/reference/group/native-activity), [SurfaceHolder.Callback](https://developer.android.com/reference/android/view/SurfaceHolder.Callback), [aceleração do emulador](https://developer.android.com/studio/run/emulator-acceleration), [MapLibre WebGPU no Android](https://maplibre.org/maplibre-native/docs/book/platforms/android/android-webgpu.html).
+
+## Prova empacotada no host Android
+
+`tools/wgpu-probe/probe.c` executa um pipeline WGSL com uma textura de dois pixels e dois quads à mesma posição, em profundidades diferentes. O quad distante é enviado por último. O readback precisa encontrar vermelho no centro (textura do quad próximo) e azul no canto (clear). Antes disso, o teste verifica que um shader inválido fornece localização do erro e compila o shader válido no mesmo dispositivo.
+
+- Linux x86-64, Vulkan/llvmpipe, wgpu-native v29.0.1.1: compilação C11 com `-Wall -Wextra -Werror`, diagnóstico de WGSL e readback de textura/profundidade aprovados.
+- Android: o APK de emulação contém um `SurfaceView` e a prova em processo separado. A jornada do CI exige apresentação, redimensionamento e apresentação após retorno, com captura PNG. O APK de distribuição segue o pipeline normal.
+- ABI: o build Android usa o header do mesmo pacote cujo SHA-256 está registrado acima. A biblioteca fica vinculada somente ao APK de teste. A escolha de backend para jogos e a integração com `GraphicsDevice` ainda estão abertas.

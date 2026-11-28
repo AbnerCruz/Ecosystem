@@ -40,3 +40,6 @@ adb shell screencap -p /sdcard/journey.png
 adb pull /sdcard/journey.png "$journey/android-screen.png"
 adb shell am force-stop "$package"
 echo "Jornada E2E Android: APK $package instalado, iniciado, PNG e tilemap carregados."
+
+# The editor APK includes the Vulkan gate only for the emulator configuration.
+bash apps/lunet2d/tools/wgpu-probe/ci-android.sh
