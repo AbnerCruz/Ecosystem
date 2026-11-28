@@ -62,6 +62,26 @@ public sealed class DataStudioTests
     }
 
     [Fact]
+    public void InvalidEditsDoNotChangeRequiredFieldsOrStoreOutOfRangeValues()
+    {
+        var table = DataTable.Parse(Enemies);
+        table.ReplaceColumn("vida", table.Column("vida") with { Min = 1, Max = 100, Required = true });
+        table.ReplaceColumn("velocidade", table.Column("velocidade") with { Min = 0, Max = 5 });
+        string original = table.ToJson();
+
+        Assert.NotNull(table.Set(0, "id", ""));
+        Assert.NotNull(table.Set(0, "vida", ""));
+        Assert.NotNull(table.Set(0, "vida", "101"));
+        Assert.NotNull(table.Set(0, "vida", "0"));
+        Assert.NotNull(table.Set(0, "velocidade", "-0,5"));
+        Assert.Equal(original, table.ToJson());
+
+        Assert.Null(table.Set(0, "vida", "100"));
+        Assert.Null(table.Set(0, "velocidade", "5"));
+        Assert.Empty(table.Validate());
+    }
+
+    [Fact]
     public void Rows_AddDuplicateMoveSortAndKeepKeysUnique()
     {
         var table = DataTable.Parse(Enemies);
@@ -104,6 +124,31 @@ public sealed class DataStudioTests
         Assert.Equal("Slime, o \"grudento\"", other.Display(0, "nome"));
         var issues = other.ImportCsv("id,vida\nx,abc\n");
         Assert.Single(issues);
+    }
+
+    [Fact]
+    public void CSharpClass_PreservesEscapedKeysAndResolvesCollidingMemberNames()
+    {
+        const string first = "filé\\a\"\n";
+        const string second = "file-a";
+        var table = DataTable.Create("Itens",
+            new DataColumn { Name = first, Description = "linha <1>\nlinha &2" },
+            new DataColumn { Name = second },
+            new DataColumn { Name = "itens" });
+        int row = table.AddRow();
+        table.Set(row, first, "valor 1");
+        table.Set(row, second, "valor 2");
+        table.Set(row, "itens", "valor 3");
+        var compiler = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly));
+        var result = compiler.Compile("data_keys",
+            [new SourceFile("Dados.cs", table.ToCSharp()), new SourceFile("Game.cs", "public sealed class G : Lunet.Game { }")]);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+
+        var type = System.Reflection.Assembly.Load(result.Assembly!).GetType("Itens")!;
+        var list = System.Text.Json.JsonSerializer.Deserialize(table.ToJson(), typeof(List<>).MakeGenericType(type)) as System.Collections.IList;
+        Assert.Equal("valor 1", type.GetProperty("FileA")!.GetValue(list![0]));
+        Assert.Equal("valor 2", type.GetProperty("FileA2")!.GetValue(list[0]));
+        Assert.Equal("valor 3", type.GetProperty("Itens2")!.GetValue(list[0]));
     }
 
     [Fact]
