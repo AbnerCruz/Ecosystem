@@ -227,9 +227,11 @@ public sealed class GraphicsDevice
     public void SetRenderTarget(RenderTarget2D? target)
     {
         if (target is { IsDisposed: true }) throw new ObjectDisposedException(nameof(RenderTarget2D));
+        if (target is not null && !ReferenceEquals(target.Device, this))
+            throw new ArgumentException("Alvo de outro dispositivo.", nameof(target));
         GuardSortedState();
-        RenderTarget = target;
         Backend.SetRenderTarget(target?.Handle ?? 0, target?.Width ?? _surfaceWidth, target?.Height ?? _surfaceHeight);
+        RenderTarget = target;
         if (target is null)
         {
             // Ao sair do render target, restaura o viewport Fit ou Fill real;

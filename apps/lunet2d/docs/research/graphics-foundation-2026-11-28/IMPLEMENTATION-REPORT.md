@@ -68,3 +68,9 @@ No commit `7079003dbc976eeeda6cd428d3a6f09fe58d911e`, o [workflow de release e j
 As capturas apresentam o quad vermelho à frente do fundo azul nas três etapas. A inspeção dos pixels RGB confirmou vermelho `(255,0,0)` no centro e azul `(0,0,255)` na parte visível do fundo. O [artefato da jornada](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509/artifacts/15283148905) contém as três capturas `shell/android-wgpu-{first,resized,reopened}.png` e o log `shell/android-wgpu-logcat.txt`.
 
 O [APK de CI](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509/artifacts/15283732585) contém `lunet.apk` ARM64 com o renderer GLES. SHA-256 do APK: `097004a1463af65f69e834a7ecd9776881ed68e3f84d42b1435145f01bbebdaa`. O teste Vulkan executou no APK x86-64 de emulação. A comprovação em Android fica limitada ao emulador e à Activity de teste.
+
+## Propriedade e uso dos recursos de sprites
+
+`GraphicsDevice.SetRenderTarget` valida o dispositivo de origem antes de encaminhar o identificador ao backend. `SpriteBatch` aplica essa mesma regra ao shader e à textura, inclusive no lote imediato. Identificadores numéricos de dispositivos diferentes podem coincidir.
+
+Para usar uma textura produzida por um alvo, termine o lote que escreve nele, mude para outro alvo (ou volte à tela) e comece o lote que lê a textura. A validação também ocorre no envio dos vértices, pois o alvo e o estado de liberação podem mudar entre `Draw` e `End`. Os testes exercitam rejeições e confirmam que o lote pode ser reutilizado após elas. [Regras de uso de subrecursos do WebGPU](https://www.w3.org/TR/webgpu/#resource-usages)

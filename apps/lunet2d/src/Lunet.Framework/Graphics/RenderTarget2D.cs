@@ -44,7 +44,7 @@ public sealed class RenderTarget2D : IDisposable
     internal int Handle { get; }
     internal GraphicsDevice Device => _device;
 
-    /// <summary>Conteúdo desenhado, para usar com <see cref="SpriteBatch"/>.</summary>
+    /// <summary>Conteúdo desenhado, para usar com <see cref="SpriteBatch"/> após trocar o alvo ativo.</summary>
     public Texture2D Texture { get; }
 
     /// <summary>Largura, em pixels.</summary>
