@@ -41,5 +41,32 @@ adb pull /sdcard/journey.png "$journey/android-screen.png"
 adb shell am force-stop "$package"
 echo "Jornada E2E Android: APK $package instalado, iniciado, PNG e tilemap carregados."
 
+# Launch the same compiled authored project in a separate, offline-built Vulkan APK.
+package=io.lunet.game.offline.wgpu
+apk="$journey/journey-wgpu.apk"
+adb install -r "$apk"
+activity="$("$aapt" dump badging "$apk" | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -n1)"
+test -n "$activity"
+adb logcat -c
+adb shell am start -W -n "$package/$activity" | tee "$journey/android-wgpu-launch.txt"
+grep -q 'Status: ok' "$journey/android-wgpu-launch.txt"
+presented=false
+for ((attempt=0; attempt<15; attempt++)); do
+    adb logcat -d > "$journey/android-wgpu-logcat.txt"
+    if adb shell pidof "$package" | grep -q '[0-9]' &&
+       grep -Fq 'Jornada editada iniciou' "$journey/android-wgpu-logcat.txt" &&
+       grep -Fq 'runtime_presented size=' "$journey/android-wgpu-logcat.txt"; then
+        presented=true
+        break
+    fi
+    sleep 2
+done
+if [[ "$presented" != true ]]; then
+    tail -n 100 "$journey/android-wgpu-logcat.txt"
+    exit 1
+fi
+adb exec-out screencap -p > "$journey/android-wgpu-screen.png"
+adb shell am force-stop "$package"
+
 # The editor APK includes the Vulkan gate only for the emulator configuration.
 bash apps/lunet2d/tools/wgpu-probe/ci-android.sh

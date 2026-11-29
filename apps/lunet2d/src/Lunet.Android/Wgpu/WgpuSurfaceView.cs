@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using Android.OS;
 using Android.Views;
@@ -166,33 +165,10 @@ internal sealed class WgpuSurfaceView : SurfaceView, ISurfaceHolderCallback
     private static extern void NativeWindowRelease(nint window);
 }
 
-internal sealed class WgpuPreviewBackend(nint window) : IPreviewGraphicsBackend, IContextGraphicsAuthority
+internal sealed class WgpuPreviewBackend(nint window) : WgpuGraphicsBackend(window), IPreviewGraphicsBackend, IContextGraphicsAuthority
 {
-    private readonly WgpuGraphicsBackend _backend = new(window);
     private readonly int _thread = System.Environment.CurrentManagedThreadId;
     bool IContextGraphicsAuthority.ContextGraphicsAllowed => System.Environment.CurrentManagedThreadId == _thread;
-    public long EstimatedTextureBytes => _backend.EstimatedTextureBytes;
-    public long PeakTextureBytes => _backend.PeakTextureBytes;
-    public int LiveTextureCount => _backend.LiveTextureCount;
-    public int FrameDrawCalls => _backend.FrameDrawCalls;
-    public int FrameTriangles => _backend.FrameTriangles;
     public void BeginProfileFrame() { }
     public void EndProfileFrame() { }
-    public bool BeginFrame() => _backend.BeginFrame();
-    public void EndFrame(bool present) => _backend.EndFrame(present);
-    public void Resize(int width, int height) => _backend.Resize(width, height);
-    public int CreateTexture(int width, int height, ReadOnlySpan<byte> rgba, TextureFilter filter) => _backend.CreateTexture(width, height, rgba, filter);
-    public void DeleteTexture(int handle) => _backend.DeleteTexture(handle);
-    public void SetViewport(int x, int y, int width, int height) => _backend.SetViewport(x, y, width, height);
-    public void Clear(Color color) => _backend.Clear(color);
-    public void SetDrawState(DrawState state) => _backend.SetDrawState(state);
-    public int CreateRenderTarget(int width, int height, TextureFilter filter, out int textureHandle) =>
-        _backend.CreateRenderTarget(width, height, filter, out textureHandle);
-    public void DeleteRenderTarget(int handle) => _backend.DeleteRenderTarget(handle);
-    public void SetRenderTarget(int handle, int width, int height) => _backend.SetRenderTarget(handle, width, height);
-    public int CreateShader(string fragmentSource) => _backend.CreateShader(fragmentSource);
-    public void DeleteShader(int handle) => _backend.DeleteShader(handle);
-    public void DrawQuads(int textureHandle, ReadOnlySpan<SpriteVertex> vertices, int quadCount, in Matrix4x4 projection) =>
-        _backend.DrawQuads(textureHandle, vertices, quadCount, in projection);
-    public void Dispose() => _backend.Dispose();
 }

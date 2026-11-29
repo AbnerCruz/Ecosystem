@@ -1,4 +1,5 @@
 #:project ../../src/Lunet.Runtime/Lunet.Runtime.csproj
+using System.Numerics;
 using Lunet;
 using Lunet.Graphics;
 using Lunet.Runtime.Graphics;
@@ -27,6 +28,8 @@ Expect(32,16,Color.Black.PackedRgba);
 Expect(0,0,new Color(0,0,255).PackedRgba);
 Expect(7,7,new Color(255,0,0).PackedRgba);
 Expect(7,12,new Color(0,0,255).PackedRgba);
+Expect(23,16,new Color(0,255,0).PackedRgba);
+Expect(20,16,new Color(255,255,0).PackedRgba);
 for (int i = 0; i < 5; i++) Expect(4 + i * 4, 22, i == 1 ? new Color(255,0,255).PackedRgba : i == 3 ? Color.Black.PackedRgba : new Color(255,0,0).PackedRgba);
 int shaderPixel = (4 * w + 20) * 4;
 if (pixels[shaderPixel] is < 127 or > 128 || pixels[shaderPixel + 1] is < 63 or > 64 ||
@@ -41,6 +44,8 @@ sealed class Scene : Game
     Texture2D red = null!;
     RenderTarget2D target = null!;
     Shader shader = null!;
+    Mesh3D near = null!, far = null!;
+    Camera3D camera = null!;
     bool initialized;
     protected override void Initialize()
     {
@@ -76,6 +81,21 @@ sealed class Scene : Game
         shader.SetFloat("uAmount", 0.5f);
         shader.SetVector4("uBias", new(0, 0.25f, 0, 0));
         shader.SetVector2("uScale", new(1, 1));
+
+        if (!GraphicsDevice.SupportsSpatialDrawing) throw new Exception("Recursos espaciais indisponíveis.");
+        near = Triangle(new Color(0, 255, 0));
+        far = Triangle(new Color(255, 0, 0));
+        camera = new Camera3D(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 0.1f, 20));
+    }
+
+    private Mesh3D Triangle(Color color)
+    {
+        var packed = color.PackedRgba;
+        return GraphicsDevice.CreateMesh(
+            [new(new(-0.35f, -0.3f, 0), Vector2.Zero, packed),
+             new(new(0.35f, -0.3f, 0), Vector2.Zero, packed),
+             new(new(0, 0.45f, 0), Vector2.Zero, packed)],
+            [0u, 1u, 2u]);
     }
     protected override void Draw(GameTime _)
     {
@@ -96,6 +116,13 @@ sealed class Scene : Game
         batch.Begin(BlendState.Opaque, shader: shader);
         batch.Draw(red, new RectangleF(20, 4, 4, 4), Color.White);
         batch.End();
+        GraphicsDevice.ClearDepth();
+        var cullBack = new MeshDrawState { Cull = MeshCullMode.Back };
+        GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(0.6f, 0, -1.4f), state: cullBack);
+        GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(1.2f, 0, -2.8f), state: cullBack);
+        batch.Begin(BlendState.Opaque);
+        batch.Draw(GraphicsDevice.WhiteTexture, new RectangleF(20, 16, 1, 1), new Color(255, 255, 0));
+        batch.End();
         for (int i = 0; i < blends.Length; i++)
         {
             batch.Begin(blends[i]);
@@ -103,5 +130,5 @@ sealed class Scene : Game
             batch.End();
         }
     }
-    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); }
+    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); }
 }

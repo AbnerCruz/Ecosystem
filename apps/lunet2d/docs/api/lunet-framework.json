@@ -10097,6 +10097,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsDevice.SupportsSpatialDrawing",
+          "name": "SupportsSpatialDrawing",
+          "kind": "property",
+          "signature": "public bool SupportsSpatialDrawing { get; }",
+          "summary": "Verdadeiro quando o backend atual executa malhas espaciais e profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsDevice.SurfaceHeight",
           "name": "SurfaceHeight",
           "kind": "property",
@@ -10212,6 +10225,93 @@
               "name": "color",
               "type": "Color",
               "description": "Cor de preenchimento do alvo atual."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.ClearDepth(System.Single)",
+          "name": "ClearDepth",
+          "kind": "method",
+          "signature": "public void ClearDepth(float depth = 1f)",
+          "summary": "Limpa somente a profundidade do alvo atual, no intervalo de zero a um.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "depth",
+              "type": "float",
+              "description": "Valor de profundidade, um por padr\u00E3o."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateMesh(System.ReadOnlySpan{Lunet.Graphics.MeshVertex},System.ReadOnlySpan{System.UInt32})",
+          "name": "CreateMesh",
+          "kind": "method",
+          "signature": "public Mesh3D CreateMesh(ReadOnlySpan\u003CMeshVertex\u003E vertices, ReadOnlySpan\u003Cuint\u003E indices)",
+          "summary": "Cria uma malha de tri\u00E2ngulos. Cada conjunto de tr\u00EAs \u00EDndices define um tri\u00E2ngulo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "vertices",
+              "type": "ReadOnlySpan\u003CMeshVertex\u003E",
+              "description": "V\u00E9rtices finitos enviados ao dispositivo antes do retorno."
+            },
+            {
+              "name": "indices",
+              "type": "ReadOnlySpan\u003Cuint\u003E",
+              "description": "\u00CDndices zero-based referenciando os v\u00E9rtices."
+            }
+          ],
+          "returns": "Malha de propriedade deste dispositivo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.DrawMesh(Lunet.Graphics.Mesh3D,Lunet.Graphics.Camera3D,System.Numerics.Matrix4x4,Lunet.Graphics.Texture2D,Lunet.Graphics.MeshDrawState,System.Nullable{Lunet.RectangleF})",
+          "name": "DrawMesh",
+          "kind": "method",
+          "signature": "public void DrawMesh(Mesh3D mesh, Camera3D camera, Matrix4x4 world, Texture2D? texture = null, MeshDrawState? state = null, RectangleF? clip = null)",
+          "summary": "Desenha uma malha no alvo atual, usando o viewport do dispositivo e a proje\u00E7\u00E3o da c\u00E2mera.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "Mesh3D",
+              "description": "Malha deste dispositivo."
+            },
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "C\u00E2mera que define vista e proje\u00E7\u00E3o."
+            },
+            {
+              "name": "world",
+              "type": "Matrix4x4",
+              "description": "Transforma\u00E7\u00E3o da malha para o mundo."
+            },
+            {
+              "name": "texture",
+              "type": "Texture2D",
+              "description": "Textura deste dispositivo. Nulo usa branco."
+            },
+            {
+              "name": "state",
+              "type": "MeshDrawState",
+              "description": "Estado de mistura e profundidade. Nulo usa o padr\u00E3o."
+            },
+            {
+              "name": "clip",
+              "type": "RectangleF?",
+              "description": "\u00C1rea opcional de recorte em coordenadas do alvo de desenho."
             }
           ],
           "returns": "",
@@ -10398,6 +10498,43 @@
           ],
           "returns": "O mesmo ponto em pixels da superf\u00EDcie.",
           "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsFeatureException",
+      "name": "GraphicsFeatureException",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class GraphicsFeatureException : NotSupportedException, ISerializable",
+      "summary": "O dispositivo atual n\u00E3o oferece o recurso gr\u00E1fico solicitado.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\ntry { device.ClearDepth(); }\ncatch (GraphicsFeatureException error) { log.Warning(error.Message); }\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.GraphicsFeatureException.#ctor(System.String)",
+          "name": "GraphicsFeatureException",
+          "kind": "constructor",
+          "signature": "public GraphicsFeatureException(string message)",
+          "summary": "O dispositivo atual n\u00E3o oferece o recurso gr\u00E1fico solicitado.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "message",
+              "type": "string",
+              "description": "Descri\u00E7\u00E3o do recurso indispon\u00EDvel."
+            }
+          ],
+          "returns": "",
+          "examples": [
+            "\u0060\u0060\u0060\ntry { device.ClearDepth(); }\ncatch (GraphicsFeatureException error) { log.Warning(error.Message); }\n\u0060\u0060\u0060"
+          ],
           "related": [],
           "since": "0.0.1"
         }
@@ -11086,6 +11223,294 @@
           "kind": "property",
           "signature": "public Shader? Shader { get; set; }",
           "summary": "Shader de fragmento, ou nulo para o padr\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.Mesh3D",
+      "name": "Mesh3D",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class Mesh3D : IDisposable",
+      "summary": "Malha de tri\u00E2ngulos indexados pertencente a um dispositivo gr\u00E1fico.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var mesh = device.CreateMesh(\n    [new(Vector3.Zero, Vector2.Zero, Color.White.PackedRgba),\n     new(Vector3.UnitX, Vector2.UnitX, Color.White.PackedRgba),\n     new(Vector3.UnitY, Vector2.UnitY, Color.White.PackedRgba)],\n    [0u, 1u, 2u]);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.Mesh3D.IndexCount",
+          "name": "IndexCount",
+          "kind": "property",
+          "signature": "public int IndexCount { get; }",
+          "summary": "N\u00FAmero de \u00EDndices enviados ao dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Mesh3D.IsDisposed",
+          "name": "IsDisposed",
+          "kind": "property",
+          "signature": "public bool IsDisposed { get; }",
+          "summary": "Verdadeiro depois de liberar a malha.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.Mesh3D.VertexCount",
+          "name": "VertexCount",
+          "kind": "property",
+          "signature": "public int VertexCount { get; }",
+          "summary": "N\u00FAmero de v\u00E9rtices enviados ao dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.Mesh3D.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera a malha. Chame na thread de renderiza\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.MeshCullMode",
+      "name": "MeshCullMode",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum MeshCullMode",
+      "summary": "Determina quais faces s\u00E3o ocultadas ao desenhar uma malha.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.MeshCullMode.Back",
+          "name": "Back",
+          "kind": "enum value",
+          "signature": "public const MeshCullMode Back = 1",
+          "summary": "Oculta a face de tr\u00E1s de tri\u00E2ngulos cuja frente tem ordem anti-hor\u00E1ria.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.MeshCullMode.Front",
+          "name": "Front",
+          "kind": "enum value",
+          "signature": "public const MeshCullMode Front = 2",
+          "summary": "Oculta a frente dos tri\u00E2ngulos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.MeshCullMode.None",
+          "name": "None",
+          "kind": "enum value",
+          "signature": "public const MeshCullMode None = 0",
+          "summary": "Desenha as duas faces.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.MeshDrawState",
+      "name": "MeshDrawState",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class MeshDrawState : IEquatable\u003CMeshDrawState\u003E",
+      "summary": "Estado de mistura, amostragem, culling e profundidade de um desenho espacial.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar transparent = new MeshDrawState { Blend = BlendState.Alpha, DepthWrite = false };\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.Blend",
+          "name": "Blend",
+          "kind": "property",
+          "signature": "public BlendState Blend { get; init; }",
+          "summary": "Combina\u00E7\u00E3o das cores da malha e do alvo de desenho.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.Cull",
+          "name": "Cull",
+          "kind": "property",
+          "signature": "public MeshCullMode Cull { get; init; }",
+          "summary": "Faces ocultadas.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.DepthTest",
+          "name": "DepthTest",
+          "kind": "property",
+          "signature": "public bool DepthTest { get; init; }",
+          "summary": "Compara profundidade. Fragmentos mais pr\u00F3ximos, inclusive iguais, passam.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.DepthWrite",
+          "name": "DepthWrite",
+          "kind": "property",
+          "signature": "public bool DepthWrite { get; init; }",
+          "summary": "Grava a profundidade dos fragmentos aprovados.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.Sampler",
+          "name": "Sampler",
+          "kind": "property",
+          "signature": "public SamplerState? Sampler { get; init; }",
+          "summary": "Modo de ler a textura. Nulo usa o filtro da textura.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.MeshVertex",
+      "name": "MeshVertex",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct MeshVertex",
+      "summary": "V\u00E9rtice de uma malha com posi\u00E7\u00E3o no espa\u00E7o, coordenada de textura e cor RGBA.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar vertex = new MeshVertex(Vector3.Zero, Vector2.Zero, Color.White.PackedRgba);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.MeshVertex.#ctor(System.Numerics.Vector3,System.Numerics.Vector2,System.UInt32)",
+          "name": "MeshVertex",
+          "kind": "constructor",
+          "signature": "public MeshVertex(Vector3 position, Vector2 texCoord, uint color)",
+          "summary": "Define um v\u00E9rtice espacial para um tri\u00E2ngulo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "description": "Posi\u00E7\u00E3o antes da transforma\u00E7\u00E3o de mundo."
+            },
+            {
+              "name": "texCoord",
+              "type": "Vector2",
+              "description": "Coordenada da textura, com origem no canto superior esquerdo."
+            },
+            {
+              "name": "color",
+              "type": "uint",
+              "description": "Cor RGBA empacotada."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.MeshVertex.Color",
+          "name": "Color",
+          "kind": "field",
+          "signature": "public readonly uint Color",
+          "summary": "Cor RGBA, na ordem de bytes usada por \u0060Color.PackedRgba\u0060.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [
+            "P:Lunet.Graphics.Color.PackedRgba"
+          ],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.MeshVertex.Position",
+          "name": "Position",
+          "kind": "field",
+          "signature": "public readonly Vector3 Position",
+          "summary": "Posi\u00E7\u00E3o da malha antes da transforma\u00E7\u00E3o de mundo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.MeshVertex.TexCoord",
+          "name": "TexCoord",
+          "kind": "field",
+          "signature": "public readonly Vector2 TexCoord",
+          "summary": "Coordenada de amostragem da textura.",
           "remarks": "",
           "parameters": [],
           "returns": "",

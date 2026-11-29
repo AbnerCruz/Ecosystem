@@ -89,6 +89,13 @@
       "since": "0.0.1-dev.1000590"
     },
     {
+      "id": "desenhar-malhas",
+      "title": "Desenhe malhas com câmera e profundidade",
+      "category": "tutorials",
+      "terms": ["Mesh3D", "Camera3D", "CreateMesh", "DrawMesh", "ClearDepth", "Vulkan", "wgpu"],
+      "since": "0.0.1-dev.1000622"
+    },
+    {
       "id": "ler-erros",
       "title": "Leia e corrija um erro no editor",
       "category": "tasks",

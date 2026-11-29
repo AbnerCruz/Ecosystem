@@ -167,6 +167,9 @@ jobs:
           dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
             dist/template/game-runtime-x64.apk "$game" dist/journey/journey.apk \
             "$package" "$orientation" "$project"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/journey/journey-wgpu.apk \
+            io.lunet.game.offline.wgpu "$orientation" "$project" wgpu
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n1)
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
           zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n1)
@@ -215,7 +218,7 @@ jobs:
             apps/lunet2d/dist/journey/journey-export.zip
             apps/lunet2d/dist/journey/journey.apk
             apps/lunet2d/dist/journey/android-*.txt
-            apps/lunet2d/dist/journey/android-screen.png
+            apps/lunet2d/dist/journey/android-*.png
             apps/lunet2d/dist/shell/android-*
           if-no-files-found: warn
       - name: Build APK

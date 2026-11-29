@@ -4,8 +4,8 @@ using System.IO.Compression;
 using Lunet.Core;
 
 // CI-only host smoke: production uses Android Keystore, never this temporary key.
-if (args.Length is < 3 or > 6)
-    throw new ArgumentException("Usage: offline-apk-check TEMPLATE GAME_DLL RESULT_APK [PACKAGE_ID] [portrait|landscape] [PROJECT_ROOT]");
+if (args.Length is < 3 or > 7)
+    throw new ArgumentException("Usage: offline-apk-check TEMPLATE GAME_DLL RESULT_APK [PACKAGE_ID] [portrait|landscape] [PROJECT_ROOT] [wgpu]");
 using var rsa = RSA.Create(2048);
 var request = new CertificateRequest("CN=Lunet APK Offline Smoke", rsa,
     HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -15,13 +15,22 @@ var files = new Dictionary<string, byte[]>
 {
     ["game/Game.dll"] = File.ReadAllBytes(args[1]),
 };
-if (args.Length == 6)
+if (args.Length >= 6)
 {
     // CI journey: feed the exact authored project into the production offline
     // packager. No fixtures are substituted for the project's Content/Assets/.
     string projectRoot = Path.GetFullPath(args[5]);
-    if (!File.Exists(Path.Combine(projectRoot, "lunet.json")))
-        throw new FileNotFoundException("Projeto Lunet sem lunet.json.", projectRoot);
+    string manifest = Path.Combine(projectRoot, "lunet.json");
+    if (!File.Exists(manifest)) throw new FileNotFoundException("Projeto Lunet sem lunet.json.", manifest);
+    string manifestText = File.ReadAllText(manifest);
+    if (args.Length == 7)
+    {
+        if (args[6] != "wgpu") throw new ArgumentException("O teste extra requer o backend wgpu.");
+        var project = ProjectManifest.Parse(manifestText);
+        project.GraphicsBackend = "wgpu";
+        manifestText = project.ToJson();
+    }
+    files.Add("game/lunet.json", System.Text.Encoding.UTF8.GetBytes(manifestText));
     foreach (string folder in new[] { "Content", "Assets" })
     {
         string directory = Path.Combine(projectRoot, folder);

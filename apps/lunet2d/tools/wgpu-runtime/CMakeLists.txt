@@ -13,7 +13,7 @@ add_subdirectory("${LUNET_GLSLANG_SOURCE}" glslang EXCLUDE_FROM_ALL)
 add_library(wgpu_native SHARED IMPORTED)
 set_target_properties(wgpu_native PROPERTIES IMPORTED_LOCATION "${LUNET_WGPU_SDK}/lib/libwgpu_native.so")
 
-add_library(lunet_wgpu_runtime SHARED surface.c sprites.c glsl.c)
+add_library(lunet_wgpu_runtime SHARED surface.c sprites.c meshes.c glsl.c)
 set_target_properties(lunet_wgpu_runtime PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
 target_compile_options(lunet_wgpu_runtime PRIVATE -Wall -Wextra -Werror)
 target_include_directories(lunet_wgpu_runtime PRIVATE "${LUNET_WGPU_SDK}/include")

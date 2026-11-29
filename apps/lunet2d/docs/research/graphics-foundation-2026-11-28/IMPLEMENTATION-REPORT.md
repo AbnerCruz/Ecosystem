@@ -83,10 +83,16 @@ A opção `"graphicsBackend": "wgpu"` de `lunet.json` seleciona o caminho Vulkan
 
 `tools/wgpu-runtime/Android.targets` empacota as bibliotecas x86-64 e ARM64 conforme a ABI construída. A ponte C usa o header da distribuição verificada e o adaptador C# mantém identificadores de recursos por dispositivo. O teste Linux `bash tools/wgpu-runtime/verify-linux.sh` executa um `GameHost` e compara pixels lidos de um dispositivo wgpu, cobrindo sprites, recorte Fit, passagem intermediária e cinco estados de mistura. O resultado no Linux passou com Vulkan/llvmpipe. O roteiro Android abre um projeto C# com a opção pelo fluxo Rodar e solicita uma captura após a apresentação real do quadro.
 
-Os comandos espaciais de produção, compute e as ferramentas espaciais do Studio ainda integram o escopo aberto de LUNET-547/548.
+Os comandos gráficos gerais, compute e as ferramentas espaciais do Studio ainda integram o escopo aberto de LUNET-547/548.
 
 ### GLSL legado offline
 
 A revisão usa [glslang 16.0.0](https://github.com/KhronosGroup/glslang/tree/16.0.0), arquivo fonte SHA-256 `172385478520335147d3b03a1587424af0935398184095f24beab128a254ecc7`. O compilador faz parte da ponte APK. A execução e a exportação offline usam as bibliotecas já empacotadas e preservam o texto original. O adaptador troca somente o prelúdio por declarações Vulkan equivalentes, separa textura e sampler, remapeia as posições de entrada e agrupa os uniforms existentes. O SPIR-V compilado é validado pelo wgpu e o layout de offsets é lido das instruções do próprio módulo.
 
 O teste `verify-linux.sh` compilou a ponte C/C++, recebeu diagnóstico na linha 1 de uma fonte inválida, compilou outra fonte no mesmo dispositivo e leu resultado do shader GLSL a partir da GPU. O shader usa `uTex`, `vUv`, `vColor`, `outColor` e uniforms `float`, `vec2`, `vec3` e `vec4`. Outros tipos de uniform recebem diagnóstico quando usados nesse caminho de sprites. O roteiro Android também compila e usa um shader GLSL com uniform ao renderizar o projeto de verificação pelo comando Rodar.
+
+### Malhas e profundidade
+
+`GraphicsDevice.CreateMesh` carrega posições, UV, cores e índices em buffers do dispositivo wgpu. `DrawMesh` liga esses buffers a um pipeline com amostragem de textura, mistura, descarte de faces e profundidade `Depth32Float`. A câmera mantém a convenção de vetores-linha do Framework. O shader recebe a transformação equivalente para vetores-coluna. `ClearDepth` opera no alvo atual. Sprites usam o mesmo dispositivo e permanecem independentes do teste de profundidade.
+
+O oráculo Linux executou a perspectiva no `GameHost`; a malha mais próxima permaneceu visível após a emissão da mais distante e o sprite seguinte pôde escrever por cima. A jornada Android usa dois triângulos sobrepostos, um alvo intermediário e um shader GLSL. Outro APK de jogo offline usa o backend Vulkan sobre os mesmos recursos editados da jornada de autoria. [Manual](../../manual/desenhar-malhas.md)

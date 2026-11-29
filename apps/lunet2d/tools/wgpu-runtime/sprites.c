@@ -1,4 +1,4 @@
-#include "surface.h"
+#include "sprites.h"
 #include <stdbool.h>
 #include <string.h>
 #include <stdint.h>
@@ -19,11 +19,13 @@ typedef struct {
     uint32_t max_quads;
 } SpriteRenderer;
 
-typedef struct {
+struct SpriteTexture {
     WGPUTexture texture;
     WGPUTextureView view;
     WGPUBindGroup groups[2][2];
-} SpriteTexture;
+};
+
+WGPUTextureView lunet_texture_view(const SpriteTexture *texture) { return texture->view; }
 
 typedef struct {
     float x, y, u, v;

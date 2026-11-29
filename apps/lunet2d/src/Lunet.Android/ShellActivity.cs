@@ -657,6 +657,8 @@ public sealed class ShellActivity : AvaloniaActivity
                             SpriteBatch batch = null!;
                             RenderTarget2D target = null!;
                             Shader shader = null!;
+                            Mesh3D near = null!, far = null!;
+                            Camera3D camera = null!;
 
                             protected override void LoadContent()
                             {
@@ -665,6 +667,18 @@ public sealed class ShellActivity : AvaloniaActivity
                                 shader = Shader.FromFragmentSource(GraphicsDevice,
                                     "uniform float uBlue; void main() { vec4 color = texture(uTex, vUv) * vColor; outColor = vec4(color.rg, uBlue, color.a); }");
                                 shader.SetFloat("uBlue", 0.5f);
+                                near = Triangle(new Color(48, 240, 110));
+                                far = Triangle(new Color(250, 180, 24));
+                                camera = new(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(1, GraphicsDevice.VirtualWidth / (float)GraphicsDevice.VirtualHeight, 0.1f, 30));
+                            }
+
+                            private Mesh3D Triangle(Color color)
+                            {
+                                return GraphicsDevice.CreateMesh(
+                                    [new(new(-0.65f, -0.43f, 0), Vector2.Zero, color.PackedRgba),
+                                     new(new(0.65f, -0.43f, 0), Vector2.Zero, color.PackedRgba),
+                                     new(new(0, 0.7f, 0), Vector2.Zero, color.PackedRgba)],
+                                    [0u, 1u, 2u]);
                             }
 
                             protected override void Draw(GameTime time)
@@ -677,10 +691,15 @@ public sealed class ShellActivity : AvaloniaActivity
                                 var size = GraphicsDevice.ViewSize;
                                 batch.Draw(target.Texture, new RectangleF(size.X / 4, size.Y / 4, size.X / 2, size.Y / 2), Color.White);
                                 batch.End();
+                                GraphicsDevice.ClearDepth();
+                                GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(0, 0, -2));
+                                GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(0, 0, -4));
                             }
 
                             protected override void UnloadContent()
                             {
+                                near?.Dispose();
+                                far?.Dispose();
                                 shader?.Dispose();
                                 target?.Dispose();
                             }

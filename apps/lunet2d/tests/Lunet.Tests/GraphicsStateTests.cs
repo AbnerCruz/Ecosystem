@@ -184,6 +184,15 @@ public class GraphicsStateTests
     }
 
     [Fact]
+    public void SpriteOnlyBackendReportsSpatialDrawingAsUnsupported()
+    {
+        var (device, _) = New();
+        Assert.False(device.SupportsSpatialDrawing);
+        Assert.Throws<GraphicsFeatureException>(() => device.ClearDepth());
+        Assert.Throws<GraphicsFeatureException>(() => device.CreateMesh([], []));
+    }
+
+    [Fact]
     public void Shader_CompilesWithPreludeAndCarriesUniformsToTheDrawState()
     {
         var (device, backend) = New();

@@ -7,18 +7,20 @@ using Lunet.Runtime.Profiling;
 namespace Lunet.Runtime.Graphics;
 
 /// <summary>Runs the sprite contract on a wgpu device. The host owns the render thread and surface.</summary>
-public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
+public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IDisposable
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
     private readonly Dictionary<int, Texture> _textures = [];
     private readonly Dictionary<int, int> _targets = [];
+    private readonly Dictionary<int, (nint Native, int Triangles)> _meshes = [];
+    private readonly Dictionary<int, nint> _depthBuffers = [];
     private readonly Dictionary<int, (nint Native, SpriteUniformLayout Uniforms)> _shaders = [];
     private readonly TextureAllocationTracker _memory = new();
     private readonly SpriteVertex[] _staging = new SpriteVertex[SpriteBatch.MaxQuads * 4];
     private readonly nint _surface;
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private readonly bool _offscreen;
-    private nint _renderer, _screen, _white;
+    private nint _renderer, _screen, _white, _meshRenderer;
     private int _nextHandle = 1;
     private int _width, _height, _screenWidth, _screenHeight, _target;
     private RectI _viewport;
@@ -64,6 +66,7 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
             Native.TextureClose(_screen);
             _screen = next;
         }
+        DeleteDepth(0);
         _screenWidth = width;
         _screenHeight = height;
         if (_target == 0)
@@ -130,7 +133,9 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
     public void DeleteRenderTarget(int handle)
     {
         Guard();
-        if (_targets.Remove(handle, out int texture)) DeleteTexture(texture);
+        if (!_targets.Remove(handle, out int texture)) return;
+        DeleteDepth(texture);
+        DeleteTexture(texture);
     }
 
     public void SetRenderTarget(int handle, int width, int height)
@@ -255,6 +260,84 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
                 throw new InvalidOperationException("Falha ao enviar sprites ao dispositivo wgpu.");
     }
 
+    int ISpatialGraphicsBackend.CreateMesh(ReadOnlySpan<MeshVertex> vertices, ReadOnlySpan<uint> indices)
+    {
+        Guard();
+        nint renderer = MeshRenderer();
+        int handle = checked(_nextHandle++);
+        fixed (MeshVertex* vertexData = vertices)
+        fixed (uint* indexData = indices)
+        {
+            nint mesh = Native.MeshOpen(renderer, vertexData, vertices.Length, indexData, indices.Length);
+            if (mesh == 0) throw new InvalidOperationException("A malha excede os limites do dispositivo ou não pôde ser enviada.");
+            _meshes.Add(handle, (mesh, indices.Length / 3));
+        }
+        return handle;
+    }
+
+    void ISpatialGraphicsBackend.DeleteMesh(int handle)
+    {
+        Guard();
+        if (_meshes.Remove(handle, out var mesh)) Native.MeshClose(mesh.Native);
+    }
+
+    void ISpatialGraphicsBackend.ClearDepth(float depth)
+    {
+        EnsureFrame();
+        if (Native.DepthClear(MeshRenderer(), DepthBuffer(), depth) == 0)
+            throw new InvalidOperationException("Falha ao limpar a profundidade wgpu.");
+    }
+
+    void ISpatialGraphicsBackend.DrawMesh(int handle, int textureHandle, in Matrix4x4 projection, MeshDrawState state, RectI? clip)
+    {
+        EnsureFrame();
+        var scissor = Clip(clip ?? _viewport);
+        if (scissor.Width <= 0 || scissor.Height <= 0) return;
+        float scaleX = (float)_viewport.Width / _width;
+        float scaleY = (float)_viewport.Height / _height;
+        var viewportTransform = Matrix4x4.CreateScale(scaleX, scaleY, 1);
+        viewportTransform.Translation = new Vector3(2f * _viewport.X / _width + scaleX - 1, 2f * _viewport.Y / _height + scaleY - 1, 0);
+        Matrix4x4 matrix = projection * viewportTransform;
+        var texture = _textures[textureHandle];
+        nint target = _target == 0 ? _screen : _textures[_target].Native;
+        int flags = (state.DepthTest ? 1 : 0) | (state.DepthWrite ? 2 : 0);
+        var mesh = _meshes[handle];
+        if (Native.MeshDraw(MeshRenderer(), mesh.Native, DepthBuffer(), target, texture.Native,
+            &matrix, (int)state.Blend.Mode, (state.Sampler?.Filter ?? texture.Filter) == TextureFilter.Linear ? 1 : 0,
+            (int)(state.Sampler?.Wrap ?? TextureWrap.Clamp), (int)state.Cull, flags,
+            scissor.X, scissor.Y, scissor.Width, scissor.Height) == 0)
+            throw new InvalidOperationException("Falha ao desenhar a malha wgpu.");
+        FrameDrawCalls++;
+        FrameTriangles += mesh.Triangles;
+    }
+
+    private nint MeshRenderer()
+    {
+        if (_meshRenderer == 0) _meshRenderer = Native.MeshRendererOpen(_surface);
+        if (_meshRenderer == 0) throw new InvalidOperationException("Não foi possível abrir o pipeline espacial wgpu.");
+        return _meshRenderer;
+    }
+
+    private nint DepthBuffer()
+    {
+        if (_depthBuffers.TryGetValue(_target, out nint depth)) return depth;
+        nint renderer = MeshRenderer();
+        depth = Native.DepthOpen(renderer, _width, _height);
+        if (depth == 0) throw new InvalidOperationException("Não foi possível criar a textura de profundidade.");
+        if (Native.DepthClear(renderer, depth, 1) == 0)
+        {
+            Native.DepthClose(depth);
+            throw new InvalidOperationException("Não foi possível inicializar a textura de profundidade.");
+        }
+        _depthBuffers.Add(_target, depth);
+        return depth;
+    }
+
+    private void DeleteDepth(int target)
+    {
+        if (_depthBuffers.Remove(target, out nint depth)) Native.DepthClose(depth);
+    }
+
     private RectI Clip(RectI rect)
     {
         int x0 = Math.Clamp(rect.X, 0, _width);
@@ -304,6 +387,11 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
         _targets.Clear();
         foreach (var shader in _shaders.Values) Native.ShaderClose(shader.Native);
         _shaders.Clear();
+        foreach (var mesh in _meshes.Values) Native.MeshClose(mesh.Native);
+        _meshes.Clear();
+        foreach (nint depth in _depthBuffers.Values) Native.DepthClose(depth);
+        _depthBuffers.Clear();
+        Native.MeshRendererClose(_meshRenderer);
         _memory.Reset();
         Native.TextureClose(_white);
         Native.TextureClose(_screen);
@@ -324,6 +412,17 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
         [DllImport(Library, EntryPoint = "lunet_texture_open")] public static extern nint TextureOpen(nint renderer, int width, int height, byte* bytes);
         [DllImport(Library, EntryPoint = "lunet_texture_close")] public static extern void TextureClose(nint texture);
         [DllImport(Library, EntryPoint = "lunet_texture_read")] public static extern int TextureRead(nint renderer, nint texture, byte* destination, nuint size);
+        [DllImport(Library, EntryPoint = "lunet_mesh_renderer_open")] public static extern nint MeshRendererOpen(nint surface);
+        [DllImport(Library, EntryPoint = "lunet_mesh_renderer_close")] public static extern void MeshRendererClose(nint renderer);
+        [DllImport(Library, EntryPoint = "lunet_mesh_open")]
+        public static extern nint MeshOpen(nint renderer, MeshVertex* vertices, int vertexCount, uint* indices, int indexCount);
+        [DllImport(Library, EntryPoint = "lunet_mesh_close")] public static extern void MeshClose(nint mesh);
+        [DllImport(Library, EntryPoint = "lunet_depth_open")] public static extern nint DepthOpen(nint renderer, int width, int height);
+        [DllImport(Library, EntryPoint = "lunet_depth_close")] public static extern void DepthClose(nint depth);
+        [DllImport(Library, EntryPoint = "lunet_depth_clear")] public static extern int DepthClear(nint renderer, nint depth, float value);
+        [DllImport(Library, EntryPoint = "lunet_mesh_draw")]
+        public static extern int MeshDraw(nint renderer, nint mesh, nint depth, nint target, nint texture, Matrix4x4* matrix,
+            int mode, int filter, int wrap, int cull, int depthFlags, int x, int y, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_glsl_compile")]
         public static extern uint* GlslCompile([MarshalAs(UnmanagedType.LPUTF8Str)] string source, out nuint wordCount, byte* error, nuint capacity);
         [DllImport(Library, EntryPoint = "lunet_glsl_free")] public static extern void GlslFree(uint* words);
