@@ -10,3 +10,11 @@ Validação em Xorg, na janela do binário .NET 10 compilado a partir de `ed9fdc
 6. Importar um CSV com o mesmo ID em dois registros. A interface informou a linha e a chave em conflito. Os nomes e SHA-256 dos quatro arquivos JSON permaneceram idênticos. [Mensagem de erro](csv-invalido.png)
 
 A execução cobriu Linux Desktop. A transferência por SAF no Android e o gate DEVICE permanecem abertos.
+
+## Biblioteca e execução em C#
+
+A tabela reaberta foi publicada na Biblioteca local como `Itens CSV`, versão 1. **Usar num jogo** copiou a fonte JSON e o esquema para um jogo vazio criado no Lunet. Os dois arquivos copiados conferiram byte a byte com as origens. [Confirmação da cópia](biblioteca-copiou.png)
+
+Em seguida, o compilador do Lunet executou o [jogo de teste](Game.cs.txt) no preview Desktop. O jogo usa `Content.LoadJson<Item[]>` e compara os dois registros com seus valores esperados. A leitura do pixel `(640,380)` na captura retornou RGB `18,177,96`. [Preview correto](preview-dados.png)
+
+Para o controle negativo, a cópia do projeto recebeu um ID diferente. Após parar e rodar novamente, o pixel retornou RGB `210,28,19`. O arquivo de origem no Studio continuou idêntico ao original, e a cópia de teste foi restaurada. [Preview do controle negativo](preview-dados-controle.png)

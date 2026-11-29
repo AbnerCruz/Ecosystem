@@ -1,0 +1,21 @@
+public sealed class Jogo1 : Game
+{
+    public sealed record Item(
+        [property: System.Text.Json.Serialization.JsonPropertyName("id")] string Id,
+        [property: System.Text.Json.Serialization.JsonPropertyName("nome")] string Nome);
+
+    private bool matched;
+
+    protected override void LoadContent()
+    {
+        var records = Content.LoadJson<Item[]>("Data/tabela-27f9bbb3.json");
+        matched = records.Length == 2
+                  && records[0] == new Item("slime", "Slime, verde")
+                  && records[1] == new Item("coruja", "Coruja; ágil");
+    }
+
+    protected override void Draw(GameTime time)
+    {
+        GraphicsDevice.Clear(matched ? new Color(18, 177, 96) : new Color(210, 28, 19));
+    }
+}
