@@ -19,3 +19,13 @@ Em todas as repetições, `cmp` passou e o WAV teve 35.293.444 bytes, SHA-256 `f
 O CI de `1124027a` iniciou o MediaPlayer e observou o avanço do transporte de uma composição de 200.076 ms. Depois de parar, salvou o par fonte/WAV com o WAV de 35.293.444 bytes. A captura a 320 px revelou corte em dois rótulos do transporte, reproduzido por teste de layout. [Capturas e logs](https://github.com/AbnerCruz/Ecosystem/actions/runs/46241883589/artifacts/15301739908)
 
 Os ensaios não incluem saída acústica em aparelho físico. [PR #1074](https://github.com/AbnerCruz/Ecosystem/pull/1074)
+
+## Limite de dez minutos
+
+Fixture de 150 repetições de um padrão de 32 passos a 120 BPM, com uma nota MIDI 36 de 32 passos. Linux x86-64, AMD EPYC 9V74, cgroup com quota de 2 CPUs. Compilação .NET 10.0.404 em Release. O WAV sem loop contém 26.463.350 frames, equivalentes a 600,076 segundos. SHA-256 `2790517d033465fd3092b05b1ffec2afd74d5318bff86d9e6c176c21a3ccd20d`. [Medição](ten-minutes.txt)
+
+O WAV com loop contém exatamente 26.460.000 frames. O chunk `smpl` registra um loop de 0 a 26.459.999. SHA-256 `f52d89ccf6cad33ea78c4057114b67f8c355897b712ec0d12cefe7a960dc7c73`. [Medição](ten-minutes-loop.txt)
+
+## Foco no Android
+
+Na revisão `14f0abbd`, a Activity emulada solicitou foco às 08:38:45, registrou a posição de 40 ms na composição de 200.076 ms e devolveu o foco do mesmo cliente às 08:38:49 após tocar em **Parar**. A exportação gravou o WAV de 35.293.444 bytes. [Logcat e capturas](https://github.com/AbnerCruz/Ecosystem/actions/runs/46242643687/artifacts/15303401040)

@@ -1,0 +1,1 @@
+duration=600 seconds wall=1.892 seconds managed=85360 bytes peak_rss=37097472 bytes wav=105853444 bytes
