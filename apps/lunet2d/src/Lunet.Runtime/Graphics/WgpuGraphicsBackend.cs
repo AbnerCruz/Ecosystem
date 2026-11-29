@@ -7,7 +7,7 @@ using Lunet.Runtime.Profiling;
 namespace Lunet.Runtime.Graphics;
 
 /// <summary>Runs the sprite contract on a wgpu device. The host owns the render thread and surface.</summary>
-public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IComputeGraphicsBackend, IGraphicsCapabilitiesProvider, IDisposable
+public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IComputeGraphicsBackend, IProgrammableGraphicsBackend, IGraphicsCapabilitiesProvider, IDisposable
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
 
@@ -435,6 +435,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
     {
         if (_renderer == 0) return;
         Guard();
+        ReleasePrograms();
         ReleaseCompute();
         foreach (var texture in _textures.Values) Native.TextureClose(texture.Native);
         _textures.Clear();

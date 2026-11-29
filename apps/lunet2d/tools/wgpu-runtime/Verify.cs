@@ -1,4 +1,5 @@
 #:project ../../src/Lunet.Runtime/Lunet.Runtime.csproj
+using System.Runtime.InteropServices;
 using System.Numerics;
 using Lunet;
 using Lunet.Graphics;
@@ -41,6 +42,8 @@ if (pixels[shaderPixel] is < 127 or > 128 || pixels[shaderPixel + 1] is < 63 or 
 int otherShaderPixel = (4 * w + 26) * 4;
 if (pixels[otherShaderPixel] != 0 || pixels[otherShaderPixel + 1] is < 63 or > 64)
     throw new Exception("Um uniform posterior sobrescreveu o draw anterior.");
+Expect(4, 28, new Color(0,255,0).PackedRgba);
+Expect(23, 28, new Color(255,0,0).PackedRgba);
 host.Stop();
 var computed = scene.Output!.GetAwaiter().GetResult();
 uint[] expected = [3, 7, 21, 101];
@@ -59,6 +62,10 @@ sealed class Scene : Game
     Camera3D camera = null!;
     StorageBuffer storage = null!;
     ComputePipeline compute = null!;
+    RenderTarget2D programTarget = null!;
+    GraphicsBuffer positions = null!, offsets = null!, parameters = null!, indices = null!;
+    RenderPipeline program = null!;
+    RenderBindings bindings = null!;
     public Task<byte[]>? Output { get; private set; }
     bool initialized;
     protected override void Initialize()
@@ -122,6 +129,27 @@ sealed class Scene : Game
         near = Triangle(new Color(0, 255, 0));
         far = Triangle(new Color(255, 0, 0));
         transparent = Texture2D.CreateSolid(GraphicsDevice, 1, 1, Color.Transparent);
+        if (!GraphicsDevice.SupportsProgrammableDrawing) throw new Exception("Desenho programável indisponível.");
+        programTarget = new(GraphicsDevice, 32, 8, TextureFilter.Point);
+        program = GraphicsDevice.CreateRenderPipeline("""
+            struct Params { color: vec4f };
+            @group(0) @binding(0) var<uniform> params: Params;
+            @vertex fn vs(@location(0) point: vec2f, @location(1) offset: f32) -> @builtin(position) vec4f {
+                return vec4f(point.x + offset, point.y, 0.25, 1.0);
+            }
+            @fragment fn fs() -> @location(0) vec4f { return params.color; }
+            """, "vs", "fs",
+            [new(8, false, [new(0, VertexFormat.Float2, 0)]), new(4, true, [new(1, VertexFormat.Float, 0)])],
+            [RenderBindingKind.Uniform], new(PrimitiveTopology.TriangleStrip, BlendMode.Opaque,
+                depth: DepthCompare.Less, depthWrite: true));
+        positions = GraphicsDevice.CreateGraphicsBuffer(GraphicsBufferKind.Vertex, 32);
+        offsets = GraphicsDevice.CreateGraphicsBuffer(GraphicsBufferKind.Vertex, 8);
+        parameters = GraphicsDevice.CreateGraphicsBuffer(GraphicsBufferKind.Uniform, 16);
+        indices = GraphicsDevice.CreateGraphicsBuffer(GraphicsBufferKind.Index, 8);
+        bindings = program.Bind([RenderBinding.Uniform(parameters)]);
+        positions.Write(0, MemoryMarshal.AsBytes<float>([-0.23f, 1, -0.23f,-1, 0.23f,1, 0.23f,-1]));
+        offsets.Write(0, MemoryMarshal.AsBytes<float>([-0.72f, -0.25f]));
+        indices.Write(0, MemoryMarshal.AsBytes<ushort>([0, 1, 2, 3]));
         camera = new Camera3D(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 0.1f, 20));
     }
 
@@ -138,6 +166,13 @@ sealed class Scene : Game
     {
         if (!initialized)
         {
+            GraphicsDevice.SetRenderTarget(programTarget);
+            GraphicsDevice.Clear(Color.Black);
+            parameters.Write(0, MemoryMarshal.AsBytes<float>([0, 1, 0, 1]));
+            GraphicsDevice.DrawPrimitives(bindings, [positions, offsets], 4, instances: 2, indices: indices);
+            offsets.Write(0, MemoryMarshal.AsBytes<float>([0.44f, 0.92f]));
+            parameters.Write(0, MemoryMarshal.AsBytes<float>([1, 0, 0, 1]));
+            GraphicsDevice.DrawPrimitives(bindings, [positions, offsets], 4, instances: 2, indices: indices);
             GraphicsDevice.SetRenderTarget(target);
             GraphicsDevice.Clear(new Color(0,0,255));
             batch.Begin(BlendState.Opaque);
@@ -171,6 +206,9 @@ sealed class Scene : Game
         batch.Begin(BlendState.Opaque);
         batch.Draw(GraphicsDevice.WhiteTexture, new RectangleF(20, 16, 1, 1), new Color(255, 255, 0));
         batch.End();
+        batch.Begin(BlendState.Opaque);
+        batch.Draw(programTarget.Texture, new RectangleF(0, 24, 32, 8), Color.White);
+        batch.End();
         for (int i = 0; i < blends.Length; i++)
         {
             batch.Begin(blends[i]);
@@ -178,5 +216,7 @@ sealed class Scene : Game
             batch.End();
         }
     }
-    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); storage.Dispose(); compute.Dispose(); }
+    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); storage.Dispose(); compute.Dispose();
+        bindings.Dispose(); program.Dispose(); positions.Dispose(); offsets.Dispose(); parameters.Dispose(); indices.Dispose(); programTarget.Dispose();
+    }
 }

@@ -112,3 +112,11 @@ A ponte wgpu mantém encoder e passe enquanto os attachments permanecem compatí
 No Linux com Vulkan/llvmpipe, uma carga de 160 draws de malha, 160 de sprite e duas limpezas teve 322 passes e 322 submissões na revisão de segurança `4c5af6da`. Após a mudança, teve 3 passes e 1 submissão. As três repetições mantiveram o mesmo hash FNV dos pixels `fab1aa83bc26c12d`. As médias por quadro, incluindo espera pelo dispositivo, ficaram entre 13,683 e 16,048 ms na base e entre 0,875 e 1,316 ms na revisão. A carga usou 192 × 128, 12 quadros de aquecimento e 60 medidos por execução. O resultado mede essa carga no ambiente Linux. A evolução dos FPS no Moto G32 ainda não foi medida.
 
 O runtime passou a ler resolução virtual, frequência de atualização e ajuste do viewport como valores iniciais do manifesto. Atribuições explícitas feitas pelo jogo em C# conservam precedência, inclusive as de código gerado por templates antigos. Templates vazios novos deixam os valores padrão no manifesto. APKs antigos sem manifesto embutido mantêm os padrões anteriores.
+
+### Instancing e pipelines programáveis
+
+O desenho de uma malha com várias transformações usa um buffer de matrizes por instância e um comando indexado por lote. Modelos estáticos agrupam instâncias opacas consecutivas da mesma primitiva com o mesmo estado e orientação de faces. Primitivas transparentes conservam a ordenação por profundidade.
+
+O Framework oferece buffers de vértice, índice e uniformes, layouts por vértice ou por instância e pipelines WGSL com pontos de entrada vertex e fragment. Grupos de bindings associam uniformes, texturas e samplers. A API usa o alvo ativo e o mesmo encoder dos sprites e das malhas. Para atualizar um buffer persistente que um draw anterior pode usar, o runtime submete os comandos pendentes antes da gravação, preservando o conteúdo observado pelo draw anterior. Para buffers estáticos e bindings reutilizados, os draws continuam no mesmo passe enquanto os attachments forem compatíveis.
+
+O oráculo Vulkan/llvmpipe leu pixels de uma faixa indexada com dois slots de vértices, dois draws instanciados e profundidade. Entre os draws, o teste mudou o conteúdo dos mesmos buffers de vértices e de parâmetros. As regiões esperadas permaneceram verdes e vermelhas, respectivamente, depois que um SpriteBatch compôs o alvo intermediário na tela.

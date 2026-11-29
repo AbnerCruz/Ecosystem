@@ -10028,6 +10028,137 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.DepthCompare",
+      "name": "DepthCompare",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum DepthCompare",
+      "summary": "Compara\u00E7\u00E3o com a profundidade armazenada no alvo.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Always",
+          "name": "Always",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Always = 8",
+          "summary": "Aceita qualquer profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Disabled",
+          "name": "Disabled",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Disabled = 0",
+          "summary": "Sem buffer de profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Equal",
+          "name": "Equal",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Equal = 3",
+          "summary": "Aceita profundidade igual.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Greater",
+          "name": "Greater",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Greater = 5",
+          "summary": "Aceita profundidade maior.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.GreaterEqual",
+          "name": "GreaterEqual",
+          "kind": "enum value",
+          "signature": "public const DepthCompare GreaterEqual = 7",
+          "summary": "Aceita profundidade maior ou igual.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Less",
+          "name": "Less",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Less = 2",
+          "summary": "Aceita profundidade menor.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.LessEqual",
+          "name": "LessEqual",
+          "kind": "enum value",
+          "signature": "public const DepthCompare LessEqual = 4",
+          "summary": "Aceita profundidade menor ou igual.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.Never",
+          "name": "Never",
+          "kind": "enum value",
+          "signature": "public const DepthCompare Never = 1",
+          "summary": "Rejeita todos os fragmentos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.DepthCompare.NotEqual",
+          "name": "NotEqual",
+          "kind": "enum value",
+          "signature": "public const DepthCompare NotEqual = 6",
+          "summary": "Aceita profundidade diferente.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.DrawState",
       "name": "DrawState",
       "namespace": "Lunet.Graphics",
@@ -10223,6 +10354,138 @@
           "kind": "enum value",
           "signature": "public const GraphicsAcceleration Unknown = 0",
           "summary": "O host n\u00E3o declarou o tipo de dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsBuffer",
+      "name": "GraphicsBuffer",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class GraphicsBuffer : IDisposable",
+      "summary": "Recurso gr\u00E1fico persistente com conte\u00FAdo bin\u00E1rio atualiz\u00E1vel.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var vertices = device.CreateGraphicsBuffer(GraphicsBufferKind.Vertex, 36);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.GraphicsBuffer.Kind",
+          "name": "Kind",
+          "kind": "property",
+          "signature": "public GraphicsBufferKind Kind { get; }",
+          "summary": "Uso para o qual o buffer foi criado.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsBuffer.Size",
+          "name": "Size",
+          "kind": "property",
+          "signature": "public int Size { get; }",
+          "summary": "Capacidade em bytes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsBuffer.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera o buffer.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsBuffer.Write(System.Int32,System.ReadOnlySpan{System.Byte})",
+          "name": "Write",
+          "kind": "method",
+          "signature": "public void Write(int offset, ReadOnlySpan\u003Cbyte\u003E bytes)",
+          "summary": "Copia bytes para o buffer. O deslocamento e o tamanho devem ser m\u00FAltiplos de quatro.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "offset",
+              "type": "int",
+              "description": "Deslocamento em bytes."
+            },
+            {
+              "name": "bytes",
+              "type": "ReadOnlySpan\u003Cbyte\u003E",
+              "description": "Dados de origem."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsBufferKind",
+      "name": "GraphicsBufferKind",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum GraphicsBufferKind",
+      "summary": "Uso de um buffer de desenho.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.GraphicsBufferKind.Index",
+          "name": "Index",
+          "kind": "enum value",
+          "signature": "public const GraphicsBufferKind Index = 1",
+          "summary": "Sequ\u00EAncia de \u00EDndices.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.GraphicsBufferKind.Uniform",
+          "name": "Uniform",
+          "kind": "enum value",
+          "signature": "public const GraphicsBufferKind Uniform = 2",
+          "summary": "Par\u00E2metros uniformes do shader.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.GraphicsBufferKind.Vertex",
+          "name": "Vertex",
+          "kind": "enum value",
+          "signature": "public const GraphicsBufferKind Vertex = 0",
+          "summary": "Entrada de v\u00E9rtices ou inst\u00E2ncias.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -10491,6 +10754,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsDevice.SupportsProgrammableDrawing",
+          "name": "SupportsProgrammableDrawing",
+          "kind": "property",
+          "signature": "public bool SupportsProgrammableDrawing { get; }",
+          "summary": "Verdadeiro quando o backend executa vertex e fragment shaders program\u00E1veis.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsDevice.SupportsSpatialDrawing",
           "name": "SupportsSpatialDrawing",
           "kind": "property",
@@ -10675,6 +10951,30 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateGraphicsBuffer(Lunet.Graphics.GraphicsBufferKind,System.Int32)",
+          "name": "CreateGraphicsBuffer",
+          "kind": "method",
+          "signature": "public GraphicsBuffer CreateGraphicsBuffer(GraphicsBufferKind kind, int size)",
+          "summary": "Aloca um buffer gr\u00E1fico de uso expl\u00EDcito.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "kind",
+              "type": "GraphicsBufferKind",
+              "description": "Uso do buffer."
+            },
+            {
+              "name": "size",
+              "type": "int",
+              "description": "Capacidade em bytes, m\u00FAltipla de quatro."
+            }
+          ],
+          "returns": "Buffer a ser preenchido pelo jogo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.GraphicsDevice.CreateMesh(System.ReadOnlySpan{Lunet.Graphics.MeshVertex},System.ReadOnlySpan{System.UInt32})",
           "name": "CreateMesh",
           "kind": "method",
@@ -10694,6 +10994,50 @@
             }
           ],
           "returns": "Malha de propriedade deste dispositivo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateRenderPipeline(System.String,System.String,System.String,System.ReadOnlySpan{Lunet.Graphics.VertexLayout},System.ReadOnlySpan{Lunet.Graphics.RenderBindingKind},Lunet.Graphics.RasterState)",
+          "name": "CreateRenderPipeline",
+          "kind": "method",
+          "signature": "public RenderPipeline CreateRenderPipeline(string source, string vertex, string fragment, ReadOnlySpan\u003CVertexLayout\u003E layouts, ReadOnlySpan\u003CRenderBindingKind\u003E bindings, RasterState state = null)",
+          "summary": "Compila um pipeline que recebe coordenadas de recorte do vertex shader.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "source",
+              "type": "string",
+              "description": "M\u00F3dulo WGSL."
+            },
+            {
+              "name": "vertex",
+              "type": "string",
+              "description": "Ponto de entrada do vertex shader."
+            },
+            {
+              "name": "fragment",
+              "type": "string",
+              "description": "Ponto de entrada do fragment shader."
+            },
+            {
+              "name": "layouts",
+              "type": "ReadOnlySpan\u003CVertexLayout\u003E",
+              "description": "Formato dos slots de v\u00E9rtices e inst\u00E2ncias."
+            },
+            {
+              "name": "bindings",
+              "type": "ReadOnlySpan\u003CRenderBindingKind\u003E",
+              "description": "Tipos dos bindings consecutivos do grupo zero."
+            },
+            {
+              "name": "state",
+              "type": "RasterState",
+              "description": "Estados de rasteriza\u00E7\u00E3o."
+            }
+          ],
+          "returns": "Pipeline reutiliz\u00E1vel no alvo ativo.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -10837,6 +11181,55 @@
               "name": "clip",
               "type": "RectangleF?",
               "description": "\u00C1rea de recorte opcional no alvo de desenho."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.DrawPrimitives(Lunet.Graphics.RenderBindings,System.ReadOnlySpan{Lunet.Graphics.GraphicsBuffer},System.Int32,System.Int32,System.Int32,Lunet.Graphics.GraphicsBuffer,System.Boolean)",
+          "name": "DrawPrimitives",
+          "kind": "method",
+          "signature": "public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan\u003CGraphicsBuffer\u003E vertices, int count, int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false)",
+          "summary": "Desenha v\u00E9rtices ou \u00EDndices com o pipeline associado ao grupo de bindings.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "bindings",
+              "type": "RenderBindings",
+              "description": "Grupo de recursos do pipeline."
+            },
+            {
+              "name": "vertices",
+              "type": "ReadOnlySpan\u003CGraphicsBuffer\u003E",
+              "description": "Buffers na ordem dos slots do pipeline."
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "description": "Quantidade de v\u00E9rtices ou \u00EDndices."
+            },
+            {
+              "name": "first",
+              "type": "int",
+              "description": "Primeiro v\u00E9rtice ou \u00EDndice."
+            },
+            {
+              "name": "instances",
+              "type": "int",
+              "description": "Quantidade de inst\u00E2ncias."
+            },
+            {
+              "name": "indices",
+              "type": "GraphicsBuffer",
+              "description": "Buffer opcional de \u00EDndices."
+            },
+            {
+              "name": "index32",
+              "type": "bool",
+              "description": "Usa \u00EDndices de 32 bits quando verdadeiro, ou 16 bits quando falso."
             }
           ],
           "returns": "",
@@ -13147,6 +13540,205 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.PrimitiveTopology",
+      "name": "PrimitiveTopology",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum PrimitiveTopology",
+      "summary": "Organiza\u00E7\u00E3o dos elementos de uma primitiva.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.PrimitiveTopology.LineStrip",
+          "name": "LineStrip",
+          "kind": "enum value",
+          "signature": "public const PrimitiveTopology LineStrip = 4",
+          "summary": "Faixa de segmentos conectados.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.PrimitiveTopology.Lines",
+          "name": "Lines",
+          "kind": "enum value",
+          "signature": "public const PrimitiveTopology Lines = 1",
+          "summary": "Segmentos independentes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.PrimitiveTopology.Points",
+          "name": "Points",
+          "kind": "enum value",
+          "signature": "public const PrimitiveTopology Points = 2",
+          "summary": "Pontos independentes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.PrimitiveTopology.TriangleStrip",
+          "name": "TriangleStrip",
+          "kind": "enum value",
+          "signature": "public const PrimitiveTopology TriangleStrip = 3",
+          "summary": "Faixa de tri\u00E2ngulos conectados.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.PrimitiveTopology.Triangles",
+          "name": "Triangles",
+          "kind": "enum value",
+          "signature": "public const PrimitiveTopology Triangles = 0",
+          "summary": "Tri\u00E2ngulos independentes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RasterState",
+      "name": "RasterState",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct RasterState",
+      "summary": "Configura\u00E7\u00E3o da rasteriza\u00E7\u00E3o program\u00E1vel.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar state = new RasterState(depth: DepthCompare.Less, depthWrite: true);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.RasterState.#ctor(Lunet.Graphics.PrimitiveTopology,Lunet.Graphics.BlendMode,Lunet.Graphics.MeshCullMode,Lunet.Graphics.DepthCompare,System.Boolean)",
+          "name": "RasterState",
+          "kind": "constructor",
+          "signature": "public RasterState(PrimitiveTopology topology = PrimitiveTopology.Triangles, BlendMode blend = BlendMode.Alpha, MeshCullMode cull = MeshCullMode.None, DepthCompare depth = DepthCompare.Disabled, bool depthWrite = false)",
+          "summary": "Define os estados de rasteriza\u00E7\u00E3o de um pipeline.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "topology",
+              "type": "PrimitiveTopology",
+              "description": "Tipo das primitivas."
+            },
+            {
+              "name": "blend",
+              "type": "BlendMode",
+              "description": "Composi\u00E7\u00E3o da sa\u00EDda de cor."
+            },
+            {
+              "name": "cull",
+              "type": "MeshCullMode",
+              "description": "Faces descartadas."
+            },
+            {
+              "name": "depth",
+              "type": "DepthCompare",
+              "description": "Compara\u00E7\u00E3o de profundidade."
+            },
+            {
+              "name": "depthWrite",
+              "type": "bool",
+              "description": "Ativa escrita de profundidade."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.Blend",
+          "name": "Blend",
+          "kind": "property",
+          "signature": "public BlendMode Blend { get; }",
+          "summary": "Composi\u00E7\u00E3o da sa\u00EDda de cor.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.Cull",
+          "name": "Cull",
+          "kind": "property",
+          "signature": "public MeshCullMode Cull { get; }",
+          "summary": "Faces descartadas.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.Depth",
+          "name": "Depth",
+          "kind": "property",
+          "signature": "public DepthCompare Depth { get; }",
+          "summary": "Compara\u00E7\u00E3o de profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.DepthWrite",
+          "name": "DepthWrite",
+          "kind": "property",
+          "signature": "public bool DepthWrite { get; }",
+          "summary": "Ativa escrita de profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.Topology",
+          "name": "Topology",
+          "kind": "property",
+          "signature": "public PrimitiveTopology Topology { get; }",
+          "summary": "Tipo das primitivas.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.Ray3D",
       "name": "Ray3D",
       "namespace": "Lunet.Graphics",
@@ -13333,6 +13925,214 @@
           "kind": "property",
           "signature": "public int Y { get; init; }",
           "summary": "Coordenada Y do canto de origem, em pixels.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RenderBinding",
+      "name": "RenderBinding",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct RenderBinding",
+      "summary": "Recurso associado a uma entrada do grupo de bindings do pipeline.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar sampled = RenderBinding.Sampled(texture);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.RenderBinding.Sampled(Lunet.Graphics.Texture2D)",
+          "name": "Sampled",
+          "kind": "method",
+          "signature": "public static RenderBinding Sampled(Texture2D texture)",
+          "summary": "Associa uma textura amostrada.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "texture",
+              "type": "Texture2D",
+              "description": "Textura, inclusive a cor de um render target."
+            }
+          ],
+          "returns": "Binding de textura.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.RenderBinding.Sampler(Lunet.Graphics.TextureFilter,Lunet.Graphics.TextureWrap)",
+          "name": "Sampler",
+          "kind": "method",
+          "signature": "public static RenderBinding Sampler(TextureFilter filter, TextureWrap wrap)",
+          "summary": "Define como ler e endere\u00E7ar a textura no shader.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "filter",
+              "type": "TextureFilter",
+              "description": "Filtragem de amostragem."
+            },
+            {
+              "name": "wrap",
+              "type": "TextureWrap",
+              "description": "Tratamento de coordenadas fora dos limites."
+            }
+          ],
+          "returns": "Binding de sampler.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.RenderBinding.Uniform(Lunet.Graphics.GraphicsBuffer)",
+          "name": "Uniform",
+          "kind": "method",
+          "signature": "public static RenderBinding Uniform(GraphicsBuffer buffer)",
+          "summary": "Associa um buffer uniforme.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "buffer",
+              "type": "GraphicsBuffer",
+              "description": "Buffer com o layout declarado no shader."
+            }
+          ],
+          "returns": "Binding uniforme.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RenderBindingKind",
+      "name": "RenderBindingKind",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum RenderBindingKind",
+      "summary": "Tipo esperado de um binding no grupo zero do shader.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.RenderBindingKind.Sampler",
+          "name": "Sampler",
+          "kind": "enum value",
+          "signature": "public const RenderBindingKind Sampler = 2",
+          "summary": "Configura\u00E7\u00E3o de amostragem.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.RenderBindingKind.Texture",
+          "name": "Texture",
+          "kind": "enum value",
+          "signature": "public const RenderBindingKind Texture = 1",
+          "summary": "Textura 2D amostr\u00E1vel.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.RenderBindingKind.Uniform",
+          "name": "Uniform",
+          "kind": "enum value",
+          "signature": "public const RenderBindingKind Uniform = 0",
+          "summary": "Buffer uniforme.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RenderBindings",
+      "name": "RenderBindings",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class RenderBindings : IDisposable",
+      "summary": "Grupo persistente de recursos de um pipeline program\u00E1vel.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvoid Draw(RenderPipeline pipeline, GraphicsBuffer parameters, GraphicsBuffer vertices)\n{\n    using var bindings = pipeline.Bind([RenderBinding.Uniform(parameters)]);\n    device.DrawPrimitives(bindings, [vertices], 3);\n}\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.RenderBindings.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera o grupo de recursos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RenderPipeline",
+      "name": "RenderPipeline",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class RenderPipeline : IDisposable",
+      "summary": "Vertex e fragment shaders WGSL compilados com layout e estados expl\u00EDcitos.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nconst string wgsl = \u0022\u0022\u0022\n    @vertex fn vs(@builtin(vertex_index) i: u32) -\u003E @builtin(position) vec4f {\n        let corners = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));\n        return vec4f(corners[i], 0, 1);\n    }\n    @fragment fn fs() -\u003E @location(0) vec4f { return vec4f(0.0, 0.7, 1.0, 1.0); }\n    \u0022\u0022\u0022;\nusing var pipeline = device.CreateRenderPipeline(wgsl, \u0022vs\u0022, \u0022fs\u0022, [], []);\nusing var group = pipeline.Bind([]);\ndevice.DrawPrimitives(group, [], 3);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.RenderPipeline.Bind(System.ReadOnlySpan{Lunet.Graphics.RenderBinding})",
+          "name": "Bind",
+          "kind": "method",
+          "signature": "public RenderBindings Bind(ReadOnlySpan\u003CRenderBinding\u003E entries)",
+          "summary": "Cria bindings reutiliz\u00E1veis para este pipeline.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "entries",
+              "type": "ReadOnlySpan\u003CRenderBinding\u003E",
+              "description": "Recursos na ordem de seus n\u00FAmeros de binding."
+            }
+          ],
+          "returns": "Grupo de recursos para um desenho.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.RenderPipeline.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera o pipeline.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -16832,6 +17632,292 @@
           "kind": "method",
           "signature": "public void Dispose()",
           "summary": "Libera a textura do atlas da GPU; n\u00E3o libera o GraphicsDevice.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.VertexAttribute",
+      "name": "VertexAttribute",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct VertexAttribute",
+      "summary": "Atributo lido pelo vertex shader.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar position = new VertexAttribute(0, VertexFormat.Float3, 0);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.VertexAttribute.#ctor(System.Int32,Lunet.Graphics.VertexFormat,System.Int32)",
+          "name": "VertexAttribute",
+          "kind": "constructor",
+          "signature": "public VertexAttribute(int location, VertexFormat format, int offset)",
+          "summary": "Define o layout de um atributo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "location",
+              "type": "int",
+              "description": "Localiza\u00E7\u00E3o WGSL."
+            },
+            {
+              "name": "format",
+              "type": "VertexFormat",
+              "description": "Formato armazenado."
+            },
+            {
+              "name": "offset",
+              "type": "int",
+              "description": "Deslocamento em bytes."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexAttribute.Format",
+          "name": "Format",
+          "kind": "property",
+          "signature": "public VertexFormat Format { get; }",
+          "summary": "Formato armazenado.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexAttribute.Location",
+          "name": "Location",
+          "kind": "property",
+          "signature": "public int Location { get; }",
+          "summary": "Localiza\u00E7\u00E3o WGSL.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexAttribute.Offset",
+          "name": "Offset",
+          "kind": "property",
+          "signature": "public int Offset { get; }",
+          "summary": "Deslocamento em bytes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.VertexFormat",
+      "name": "VertexFormat",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum VertexFormat",
+      "summary": "Representa\u00E7\u00E3o de um atributo de v\u00E9rtice na mem\u00F3ria.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.Float",
+          "name": "Float",
+          "kind": "enum value",
+          "signature": "public const VertexFormat Float = 0",
+          "summary": "Um float de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.Float2",
+          "name": "Float2",
+          "kind": "enum value",
+          "signature": "public const VertexFormat Float2 = 1",
+          "summary": "Dois floats de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.Float3",
+          "name": "Float3",
+          "kind": "enum value",
+          "signature": "public const VertexFormat Float3 = 2",
+          "summary": "Tr\u00EAs floats de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.Float4",
+          "name": "Float4",
+          "kind": "enum value",
+          "signature": "public const VertexFormat Float4 = 3",
+          "summary": "Quatro floats de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.UInt",
+          "name": "UInt",
+          "kind": "enum value",
+          "signature": "public const VertexFormat UInt = 5",
+          "summary": "Um inteiro sem sinal de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.UInt2",
+          "name": "UInt2",
+          "kind": "enum value",
+          "signature": "public const VertexFormat UInt2 = 6",
+          "summary": "Dois inteiros sem sinal de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.UInt4",
+          "name": "UInt4",
+          "kind": "enum value",
+          "signature": "public const VertexFormat UInt4 = 7",
+          "summary": "Quatro inteiros sem sinal de 32 bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.VertexFormat.UNorm8x4",
+          "name": "UNorm8x4",
+          "kind": "enum value",
+          "signature": "public const VertexFormat UNorm8x4 = 4",
+          "summary": "Quatro bytes sem sinal normalizados entre zero e um.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.VertexLayout",
+      "name": "VertexLayout",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class VertexLayout",
+      "summary": "Formato de um slot de buffer de v\u00E9rtices.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar layout = new VertexLayout(12, false, [new(0, VertexFormat.Float3, 0)]);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.VertexLayout.#ctor(System.Int32,System.Boolean,System.Collections.Generic.IReadOnlyList{Lunet.Graphics.VertexAttribute})",
+          "name": "VertexLayout",
+          "kind": "constructor",
+          "signature": "public VertexLayout(int stride, bool perInstance, IReadOnlyList\u003CVertexAttribute\u003E attributes)",
+          "summary": "Define o layout de um slot.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "stride",
+              "type": "int",
+              "description": "Dist\u00E2ncia em bytes entre elementos."
+            },
+            {
+              "name": "perInstance",
+              "type": "bool",
+              "description": "Avan\u00E7a por inst\u00E2ncia quando verdadeiro."
+            },
+            {
+              "name": "attributes",
+              "type": "IReadOnlyList\u003CVertexAttribute\u003E",
+              "description": "Atributos fornecidos pelo slot."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexLayout.Attributes",
+          "name": "Attributes",
+          "kind": "property",
+          "signature": "public IReadOnlyList\u003CVertexAttribute\u003E Attributes { get; }",
+          "summary": "Atributos fornecidos pelo slot.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexLayout.PerInstance",
+          "name": "PerInstance",
+          "kind": "property",
+          "signature": "public bool PerInstance { get; }",
+          "summary": "Avan\u00E7a por inst\u00E2ncia quando verdadeiro.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.VertexLayout.Stride",
+          "name": "Stride",
+          "kind": "property",
+          "signature": "public int Stride { get; }",
+          "summary": "Dist\u00E2ncia em bytes entre elementos.",
           "remarks": "",
           "parameters": [],
           "returns": "",
