@@ -74,7 +74,23 @@ wait_log 'studio=pronto'
 coords="$(sed -nE 's/.*studio=pronto x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
 test -n "$coords"
 read -r sprite_x sprite_y <<< "$coords"
+# The canvas has been measured when it logs studio=pronto, but Android can still present Home.
+# Wait for the editor's title in the window's accessibility tree before injecting the one real tap.
+studio_visible=false
+for attempt in $(seq 1 8); do
+    if adb shell uiautomator dump /sdcard/lunet-studio.xml >/dev/null &&
+       adb exec-out cat /sdcard/lunet-studio.xml > "$out/android-studio-layout.xml" &&
+       grep -Eq '(text|content-desc)="ci-touch"' "$out/android-studio-layout.xml"; then
+        studio_visible=true
+        break
+    fi
+    sleep 1
+done
 adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
+if [[ "$studio_visible" != true ]]; then
+    echo 'O título do Sprite Studio não apareceu na árvore de acessibilidade do Android' >&2
+    exit 1
+fi
 adb shell input tap "$sprite_x" "$sprite_y"
 if ! wait_log 'studio=toque-salvo'; then
     adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
