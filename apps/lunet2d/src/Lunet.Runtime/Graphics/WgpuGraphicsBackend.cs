@@ -110,6 +110,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         int status = _offscreen ? 1 : Native.SurfaceBegin(_surface, _screenWidth, _screenHeight);
         if (status < 0) throw new InvalidOperationException(status == -1 ? "A superfície wgpu foi perdida." : "Falha ao obter a imagem wgpu.");
         FrameDrawCalls = FrameTriangles = 0;
+        if (status == 1) Native.CommandsBegin(_surface);
         return _frameOpen = status == 1;
     }
 
@@ -118,8 +119,10 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         Guard();
         if (!_frameOpen) throw new InvalidOperationException("Não há quadro aberto.");
         _frameOpen = false;
-        if (!_offscreen && Native.SurfaceEnd(_surface, present ? 1 : 0) != 0)
+        bool submitted = Native.CommandsEnd(_surface, present ? 1 : 0) != 0;
+        if (!_offscreen && Native.SurfaceEnd(_surface, present && submitted ? 1 : 0) != 0)
             throw new InvalidOperationException("Falha ao apresentar a imagem wgpu.");
+        if (!submitted) throw new InvalidOperationException("Falha ao enviar os comandos wgpu.");
     }
 
     public void CopyScreenRgba(Span<byte> destination)
@@ -179,6 +182,12 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         var clip = Clip(_viewport);
         if (clip.Width == 0 || clip.Height == 0) return;
         uint rgba = color.PackedRgba;
+        if (clip.X == 0 && clip.Y == 0 && clip.Width == _width && clip.Height == _height)
+        {
+            if (Native.SpriteClear(_surface, CurrentTarget(), rgba) == 0)
+                throw new InvalidOperationException("Falha ao limpar o alvo wgpu.");
+            return;
+        }
         Span<SpriteVertex> vertices = stackalloc SpriteVertex[4]
         {
             new() { Position = new(-1, 1), Color = rgba },
@@ -309,7 +318,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
     void ISpatialGraphicsBackend.ClearDepth(float depth)
     {
         EnsureFrame();
-        if (Native.DepthClear(MeshRenderer(), DepthBuffer(), depth) == 0)
+        if (Native.DepthClear(MeshRenderer(), DepthBuffer(), CurrentTarget(), depth) == 0)
             throw new InvalidOperationException("Falha ao limpar a profundidade wgpu.");
     }
 
@@ -349,7 +358,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         nint renderer = MeshRenderer();
         depth = Native.DepthOpen(renderer, _width, _height);
         if (depth == 0) throw new InvalidOperationException("Não foi possível criar a textura de profundidade.");
-        if (Native.DepthClear(renderer, depth, 1) == 0)
+        if (Native.DepthClear(renderer, depth, CurrentTarget(), 1) == 0)
         {
             Native.DepthClose(depth);
             throw new InvalidOperationException("Não foi possível inicializar a textura de profundidade.");
@@ -361,6 +370,18 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
     private void DeleteDepth(int target)
     {
         if (_depthBuffers.Remove(target, out nint depth)) Native.DepthClose(depth);
+    }
+
+    private nint CurrentTarget() => _target == 0 ? _screen : _textures[_target].Native;
+
+    public (int RenderPasses, int RenderSubmissions, long UploadedBytes) FrameCommands
+    {
+        get
+        {
+            Guard();
+            Native.CommandsStats(_surface, out int passes, out int submits, out long bytes);
+            return (passes, submits, bytes);
+        }
     }
 
     private RectI Clip(RectI rect)
@@ -433,6 +454,11 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         public static extern void AdapterInfo(nint surface, byte* name, nuint capacity, out int acceleration, out int maxTexture);
         [DllImport(Library, EntryPoint = "lunet_surface_open")] public static extern nint SurfaceOpen(nint window);
         [DllImport(Library, EntryPoint = "lunet_surface_close")] public static extern void SurfaceClose(nint surface);
+        [DllImport(Library, EntryPoint = "lunet_commands_begin")] public static extern void CommandsBegin(nint surface);
+        [DllImport(Library, EntryPoint = "lunet_commands_end")] public static extern int CommandsEnd(nint surface, int submit);
+        [DllImport(Library, EntryPoint = "lunet_commands_stats")]
+        public static extern void CommandsStats(nint surface, out int passes, out int submits, out long bytes);
+        [DllImport(Library, EntryPoint = "lunet_sprite_clear")] public static extern int SpriteClear(nint surface, nint target, uint rgba);
         [DllImport(Library, EntryPoint = "lunet_surface_begin")] public static extern int SurfaceBegin(nint surface, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_surface_end")] public static extern int SurfaceEnd(nint surface, int present);
         [DllImport(Library, EntryPoint = "lunet_sprites_open")] public static extern nint SpritesOpen(nint surface, int maxQuads);
@@ -447,7 +473,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         [DllImport(Library, EntryPoint = "lunet_mesh_close")] public static extern void MeshClose(nint mesh);
         [DllImport(Library, EntryPoint = "lunet_depth_open")] public static extern nint DepthOpen(nint renderer, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_depth_close")] public static extern void DepthClose(nint depth);
-        [DllImport(Library, EntryPoint = "lunet_depth_clear")] public static extern int DepthClear(nint renderer, nint depth, float value);
+        [DllImport(Library, EntryPoint = "lunet_depth_clear")] public static extern int DepthClear(nint renderer, nint depth, nint target, float value);
         [DllImport(Library, EntryPoint = "lunet_mesh_draw")]
         public static extern int MeshDraw(nint renderer, nint mesh, nint depth, nint target, nint texture, MeshParameters* parameters,
             int mode, int filter, int wrap, int cull, int depthFlags, int x, int y, int width, int height);

@@ -1,4 +1,4 @@
-#include "surface.h"
+#include "frame.h"
 #include <stdbool.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -26,7 +26,8 @@ struct LunetSurface {
     WGPUCompositeAlphaMode alpha;
     WGPUTexture image;
     WGPUTextureView view;
-    uint32_t width, height, max_texture_2d;
+    uint32_t width, height, max_texture_2d, uniform_alignment;
+    FrameCommands *frame;
     atomic_bool faulted;
     bool configured;
 };
@@ -74,6 +75,7 @@ static void release_image(LunetSurface *surface) {
 
 void lunet_surface_close(LunetSurface *surface) {
     if (!surface || atomic_fetch_sub(&surface->references, 1) != 1) return;
+    lunet_frame_free(surface->frame);
     release_image(surface);
     if (surface->configured) wgpuSurfaceUnconfigure(surface->surface);
     if (surface->queue) wgpuQueueRelease(surface->queue);
@@ -151,7 +153,10 @@ LunetSurface *lunet_surface_open(void *native_window) {
     WGPULimits limits = WGPU_LIMITS_INIT;
     if (wgpuDeviceGetLimits(surface->device, &limits) != WGPUStatus_Success) goto fail;
     surface->max_texture_2d = limits.maxTextureDimension2D;
+    surface->uniform_alignment = limits.minUniformBufferOffsetAlignment;
     surface->queue = wgpuDeviceGetQueue(surface->device);
+    surface->frame = lunet_frame_new(surface);
+    if (!surface->frame) goto fail;
     return surface;
 fail:
     lunet_surface_close(surface);
@@ -266,4 +271,16 @@ void lunet_surface_adapter(LunetSurface *surface, char *name, size_t capacity, i
         name[copy] = 0;
     }
     wgpuAdapterInfoFreeMembers(info);
+}
+
+FrameCommands *lunet_surface_commands(LunetSurface *surface) { return surface->frame; }
+uint32_t lunet_surface_uniform_alignment(LunetSurface *surface) { return surface->uniform_alignment; }
+void lunet_commands_begin(LunetSurface *surface) { lunet_frame_open(surface->frame); }
+int lunet_commands_end(LunetSurface *surface, int submit) {
+    if (submit) return lunet_frame_flush(surface->frame);
+    lunet_frame_finish(surface->frame, 0);
+    return 1;
+}
+void lunet_commands_stats(LunetSurface *surface, uint32_t *passes, uint32_t *submits, uint64_t *bytes) {
+    lunet_frame_stats(surface->frame, passes, submits, bytes);
 }

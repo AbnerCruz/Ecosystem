@@ -651,6 +651,9 @@ public sealed class ShellActivity : AvaloniaActivity
                     shell.CreateProject();
                     var project = shell.Workspace.Project!;
                     project.Manifest.GraphicsBackend = "wgpu";
+                    project.Manifest.VirtualWidth = 960;
+                    project.Manifest.VirtualHeight = 540;
+                    project.Manifest.UpdatesPerSecond = 75;
                     project.WriteText("lunet.json", project.Manifest.ToJson());
                     var code = shell.WorkspaceView.Code;
                     code.Surface.Text = """
@@ -672,6 +675,9 @@ public sealed class ShellActivity : AvaloniaActivity
 
                             protected override void LoadContent()
                             {
+                                if (GraphicsDevice.VirtualWidth != 960 || GraphicsDevice.VirtualHeight != 540 || Configuration.UpdatesPerSecond != 75)
+                                    throw new System.InvalidOperationException("O preview não aplicou o manifesto.");
+                                Log.Info("runtime_manifest 960x540 75Hz");
                                 batch = new SpriteBatch(GraphicsDevice);
                                 target = new RenderTarget2D(GraphicsDevice, 32, 32, TextureFilter.Point);
                                 shader = Shader.FromFragmentSource(GraphicsDevice,
@@ -825,7 +831,8 @@ public sealed class ShellActivity : AvaloniaActivity
             if (content?.GetChildAt(0) is not AvaloniaView host) throw new InvalidOperationException("Host Android ausente.");
             int[] origin = [0, 0];
             host.GetLocationOnScreen(origin);
-            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano x={point.X + origin[0]} y={point.Y + origin[1]}");
+            var tab = view.FaceTab.PointToScreen(new Avalonia.Point(view.FaceTab.Bounds.Width / 2, view.FaceTab.Bounds.Height / 2));
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano x={point.X + origin[0]} y={point.Y + origin[1]} tabX={tab.X + origin[0]} tabY={tab.Y + origin[1]}");
 
             for (int attempt = 0; attempt < 250 && !studios.Storage.Exists(glb); attempt++) await Task.Delay(200);
             if (!studios.Storage.Exists(glb)) throw new InvalidOperationException("O Studio não exportou a geometria.");

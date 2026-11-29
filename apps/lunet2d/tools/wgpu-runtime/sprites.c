@@ -1,4 +1,5 @@
 #include "sprites.h"
+#include "frame.h"
 #include <stdbool.h>
 #include <string.h>
 #include <stdint.h>
@@ -15,14 +16,23 @@ typedef struct {
     SpriteProgram builtin;
     WGPUBindGroupLayout layout;
     WGPUSampler samplers[2][2];
-    WGPUBuffer vertices, indices, uniforms;
+    WGPUBuffer indices, uniforms;
     uint32_t max_quads;
 } SpriteRenderer;
+
+typedef struct TextureGroup {
+    struct TextureGroup *next;
+    WGPUBuffer uniforms;
+    WGPUBindGroupLayout layout;
+    WGPUSampler sampler;
+    uint32_t slot;
+    WGPUBindGroup group;
+} TextureGroup;
 
 struct SpriteTexture {
     WGPUTexture texture;
     WGPUTextureView view;
-    WGPUBindGroup groups[2][2];
+    TextureGroup *groups;
 };
 
 WGPUTextureView lunet_texture_view(const SpriteTexture *texture) { return texture->view; }
@@ -68,7 +78,6 @@ void lunet_sprites_close(SpriteRenderer *renderer) {
     if (renderer->layout) wgpuBindGroupLayoutRelease(renderer->layout);
     if (renderer->indices) wgpuBufferRelease(renderer->indices);
     if (renderer->uniforms) wgpuBufferRelease(renderer->uniforms);
-    if (renderer->vertices) wgpuBufferRelease(renderer->vertices);
     free(renderer);
 }
 
@@ -96,16 +105,16 @@ SpriteRenderer *lunet_sprites_open(LunetSurface *surface, uint32_t max_quads) {
     layout[1].sampler.type = WGPUSamplerBindingType_Filtering;
     layout[2].binding = 2;
     layout[2].buffer.type = WGPUBufferBindingType_Uniform;
+    layout[2].buffer.hasDynamicOffset = true;
     WGPUBindGroupLayoutDescriptor bind = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
     bind.entryCount = 3;
     bind.entries = layout;
     renderer->layout = wgpuDeviceCreateBindGroupLayout(device, &bind);
 
-    renderer->vertices = buffer(device, max_quads * 4 * sizeof(Vertex), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
     renderer->indices = buffer(device, max_quads * 6 * sizeof(uint16_t), WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst);
     renderer->uniforms = buffer(device, LUNET_UNIFORM_BYTES, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     uint16_t *indices = malloc(max_quads * 6 * sizeof(*indices));
-    if (!indices || !renderer->shader || !renderer->layout || !renderer->indices || !renderer->vertices || !renderer->uniforms) {
+    if (!indices || !renderer->shader || !renderer->layout || !renderer->indices || !renderer->uniforms) {
         free(indices);
         lunet_sprites_close(renderer);
         return NULL;
@@ -130,9 +139,12 @@ SpriteRenderer *lunet_sprites_open(LunetSurface *surface, uint32_t max_quads) {
 
 void lunet_texture_close(SpriteTexture *texture) {
     if (!texture) return;
-    for (int i = 0; i < 2; i++)
-        for (int j = 0; j < 2; j++)
-            if (texture->groups[i][j]) wgpuBindGroupRelease(texture->groups[i][j]);
+    while (texture->groups) {
+        TextureGroup *group = texture->groups;
+        texture->groups = group->next;
+        wgpuBindGroupRelease(group->group);
+        free(group);
+    }
     if (texture->view) wgpuTextureViewRelease(texture->view);
     if (texture->texture) wgpuTextureRelease(texture->texture);
     free(texture);
@@ -246,21 +258,26 @@ SpriteProgram *lunet_sprite_shader_open(SpriteRenderer *renderer, const uint32_t
     return NULL;
 }
 
-static WGPUBindGroup for_sampler(SpriteRenderer *renderer, SpriteTexture *texture, int filter, int wrap) {
-    WGPUBindGroup *group = &texture->groups[filter][wrap];
-    if (!*group) {
-        const WGPUBindGroupEntry entries[] = {
-            {.binding = 0, .textureView = texture->view},
-            {.binding = 1, .sampler = renderer->samplers[filter][wrap]},
-            {.binding = 2, .buffer = renderer->uniforms, .size = LUNET_UNIFORM_BYTES},
-        };
-        WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-        descriptor.layout = renderer->layout;
-        descriptor.entryCount = 3;
-        descriptor.entries = entries;
-        *group = wgpuDeviceCreateBindGroup(lunet_surface_device(renderer->surface), &descriptor);
-    }
-    return *group;
+WGPUBindGroup lunet_texture_group(SpriteTexture *texture, WGPUDevice device, WGPUBindGroupLayout layout, WGPUBuffer uniforms,
+                                    WGPUSampler sampler, uint32_t slot, const WGPUBindGroupEntry *entries) {
+    for (TextureGroup *group = texture->groups; group; group = group->next)
+        if (group->layout == layout && group->uniforms == uniforms && group->sampler == sampler && group->slot == slot)
+            return group->group;
+    TextureGroup *group = calloc(1, sizeof(*group));
+    if (!group) return NULL;
+    WGPUBindGroupDescriptor desc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    desc.layout = layout;
+    desc.entryCount = 3;
+    desc.entries = entries;
+    group->group = wgpuDeviceCreateBindGroup(device, &desc);
+    if (!group->group) { free(group); return NULL; }
+    group->layout = layout;
+    group->uniforms = uniforms;
+    group->sampler = sampler;
+    group->slot = slot;
+    group->next = texture->groups;
+    texture->groups = group;
+    return group->group;
 }
 
 int lunet_sprites_draw(SpriteRenderer *renderer, SpriteTexture *target, SpriteTexture *source,
@@ -274,37 +291,33 @@ int lunet_sprites_draw(SpriteRenderer *renderer, SpriteTexture *target, SpriteTe
     WGPUTextureView view = target ? target->view : lunet_surface_view(renderer->surface);
     if (!view) return 0;
     WGPUDevice device = lunet_surface_device(renderer->surface);
-    WGPUQueue queue = lunet_surface_queue(renderer->surface);
+    FrameCommands *frame = lunet_surface_commands(renderer->surface);
+    uint32_t size = quad_count * 4 * sizeof(*vertices);
+    Upload vertex_data = lunet_frame_upload(frame, vertices, size, size, 4);
+    Upload uniform_data = {renderer->uniforms, 0};
+    if (uniform_bytes) {
+        uniform_data = lunet_frame_upload(frame, uniforms, uniform_bytes, LUNET_UNIFORM_BYTES,
+            lunet_surface_uniform_alignment(renderer->surface));
+    }
+    if (!vertex_data.buffer || !uniform_data.buffer) return 0;
+    WGPUSampler sampler = renderer->samplers[filter][wrap];
+    const WGPUBindGroupEntry entries[] = {
+        {.binding = 0, .textureView = source->view},
+        {.binding = 1, .sampler = sampler},
+        {.binding = 2, .buffer = uniform_data.buffer, .size = LUNET_UNIFORM_BYTES},
+    };
     WGPURenderPipeline pipeline = sprite_pipeline(renderer, program ? program : &renderer->builtin, target == NULL, mode);
-    WGPUBindGroup group = for_sampler(renderer, source, filter, wrap);
+    WGPUBindGroup group = lunet_texture_group(source, device, renderer->layout, uniform_data.buffer, sampler, 2, entries);
     if (!pipeline || !group || lunet_surface_faulted(renderer->surface)) return 0;
-    uint64_t size = quad_count * 4 * sizeof(*vertices);
-    wgpuQueueWriteBuffer(queue, renderer->vertices, 0, vertices, size);
-    if (uniform_bytes) wgpuQueueWriteBuffer(queue, renderer->uniforms, 0, uniforms, uniform_bytes);
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, NULL);
-    WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
-    color.view = view;
-    color.loadOp = WGPULoadOp_Load;
-    color.storeOp = WGPUStoreOp_Store;
-    WGPURenderPassDescriptor pass_desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    pass_desc.colorAttachmentCount = 1;
-    pass_desc.colorAttachments = &color;
-    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &pass_desc);
+    WGPURenderPassEncoder pass = lunet_frame_pass(frame, view, NULL, NULL, NULL);
+    if (!pass) return 0;
     wgpuRenderPassEncoderSetPipeline(pass, pipeline);
     wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height);
-    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, renderer->vertices, 0, size);
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, vertex_data.buffer, vertex_data.offset, size);
     wgpuRenderPassEncoderSetIndexBuffer(pass, renderer->indices, WGPUIndexFormat_Uint16, 0, quad_count * 6 * sizeof(uint16_t));
-    wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 1, &uniform_data.offset);
     wgpuRenderPassEncoderDrawIndexed(pass, quad_count * 6, 1, 0, 0, 0);
-    wgpuRenderPassEncoderEnd(pass);
-    wgpuRenderPassEncoderRelease(pass);
-    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
-    wgpuCommandEncoderRelease(encoder);
-    // Separate submissions order these shared buffer writes before their respective draws.
-    bool ok = commands && !lunet_surface_faulted(renderer->surface);
-    if (ok) wgpuQueueSubmit(queue, 1, &commands);
-    if (commands) wgpuCommandBufferRelease(commands);
-    return ok;
+    return !lunet_surface_faulted(renderer->surface);
 }
 
 
@@ -348,4 +361,10 @@ int lunet_texture_read(SpriteRenderer *renderer, SpriteTexture *texture, uint8_t
     }
     wgpuBufferRelease(staging);
     return ok;
+}
+
+int lunet_sprite_clear(LunetSurface *surface, SpriteTexture *target, uint32_t rgba) {
+    WGPUTextureView view = target ? target->view : lunet_surface_view(surface);
+    WGPUColor color = {(rgba & 255) / 255.0, (rgba >> 8 & 255) / 255.0, (rgba >> 16 & 255) / 255.0, (rgba >> 24) / 255.0};
+    return view && lunet_frame_pass(lunet_surface_commands(surface), view, NULL, &color, NULL) != NULL;
 }

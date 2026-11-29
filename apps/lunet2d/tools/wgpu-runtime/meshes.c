@@ -1,4 +1,6 @@
 #include "sprites.h"
+#include "frame.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -7,7 +9,6 @@ typedef struct {
     WGPUShaderModule shader;
     WGPUBindGroupLayout group_layout;
     WGPUPipelineLayout pipeline_layout;
-    WGPUBuffer transform;
     WGPUSampler samplers[2][2];
     WGPURenderPipeline pipelines[2][5][3][4];
     uint64_t max_buffer;
@@ -64,7 +65,6 @@ void lunet_mesh_renderer_close(MeshRenderer *renderer) {
             if (renderer->samplers[filter][wrap]) wgpuSamplerRelease(renderer->samplers[filter][wrap]);
     if (renderer->pipeline_layout) wgpuPipelineLayoutRelease(renderer->pipeline_layout);
     if (renderer->group_layout) wgpuBindGroupLayoutRelease(renderer->group_layout);
-    if (renderer->transform) wgpuBufferRelease(renderer->transform);
     if (renderer->shader) wgpuShaderModuleRelease(renderer->shader);
     free(renderer);
 }
@@ -83,7 +83,6 @@ MeshRenderer *lunet_mesh_renderer_open(LunetSurface *surface) {
     WGPUShaderModuleDescriptor shader = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shader.nextInChain = &wgsl.chain;
     renderer->shader = wgpuDeviceCreateShaderModule(device, &shader);
-    renderer->transform = mesh_buffer(renderer, 80, WGPUBufferUsage_Uniform);
 
     WGPUBindGroupLayoutEntry entries[] = {
         WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
@@ -91,6 +90,7 @@ MeshRenderer *lunet_mesh_renderer_open(LunetSurface *surface) {
     entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
     entries[0].buffer.minBindingSize = 80;
+    entries[0].buffer.hasDynamicOffset = true;
     entries[1].binding = 1;
     entries[1].visibility = WGPUShaderStage_Fragment;
     entries[1].texture.sampleType = WGPUTextureSampleType_Float;
@@ -175,29 +175,10 @@ Depth *lunet_depth_open(MeshRenderer *renderer, uint32_t width, uint32_t height)
     return NULL;
 }
 
-static int submit(MeshRenderer *renderer, WGPUCommandEncoder encoder, WGPURenderPassEncoder pass) {
-    wgpuRenderPassEncoderEnd(pass);
-    wgpuRenderPassEncoderRelease(pass);
-    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
-    wgpuCommandEncoderRelease(encoder);
-    int success = commands && !lunet_surface_faulted(renderer->surface);
-    if (success) wgpuQueueSubmit(lunet_surface_queue(renderer->surface), 1, &commands);
-    if (commands) wgpuCommandBufferRelease(commands);
-    return success;
-}
-
-int lunet_depth_clear(MeshRenderer *renderer, Depth *depth, float value) {
+int lunet_depth_clear(MeshRenderer *renderer, Depth *depth, SpriteTexture *target, float value) {
     if (lunet_surface_faulted(renderer->surface)) return 0;
-    WGPURenderPassDepthStencilAttachment attachment = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
-    attachment.view = depth->view;
-    attachment.depthLoadOp = WGPULoadOp_Clear;
-    attachment.depthStoreOp = WGPUStoreOp_Store;
-    attachment.depthClearValue = value;
-    WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    desc.depthStencilAttachment = &attachment;
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(lunet_surface_device(renderer->surface), NULL);
-    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &desc);
-    return submit(renderer, encoder, pass);
+    WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(renderer->surface);
+    return color && lunet_frame_pass(lunet_surface_commands(renderer->surface), color, depth->view, NULL, &value) != NULL;
 }
 
 static WGPUBlendComponent blend(WGPUBlendFactor src, WGPUBlendFactor dst) {
@@ -264,41 +245,24 @@ int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteText
     WGPURenderPipeline pipeline = mesh_pipeline(renderer, target == NULL, mode, cull, depth_flags);
     if (!pipeline || lunet_surface_faulted(renderer->surface)) return 0;
 
+    FrameCommands *frame = lunet_surface_commands(renderer->surface);
+    Upload uniform = lunet_frame_upload(frame, parameters, 80, 80, lunet_surface_uniform_alignment(renderer->surface));
+    if (!uniform.buffer) return 0;
+    WGPUSampler sampler = renderer->samplers[filter][wrap];
     const WGPUBindGroupEntry entries[] = {
-        {.binding = 0, .buffer = renderer->transform, .size = 80},
+        {.binding = 0, .buffer = uniform.buffer, .size = 80},
         {.binding = 1, .textureView = lunet_texture_view(source_texture)},
-        {.binding = 2, .sampler = renderer->samplers[filter][wrap]},
+        {.binding = 2, .sampler = sampler},
     };
-    WGPUBindGroupDescriptor binding = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    binding.layout = renderer->group_layout;
-    binding.entryCount = 3;
-    binding.entries = entries;
-    WGPUBindGroup group = wgpuDeviceCreateBindGroup(device, &binding);
-    if (!group || lunet_surface_faulted(renderer->surface)) {
-        if (group) wgpuBindGroupRelease(group);
-        return 0;
-    }
-    wgpuQueueWriteBuffer(lunet_surface_queue(renderer->surface), renderer->transform, 0, parameters, 80);
-    WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
-    color.view = color_view;
-    color.loadOp = WGPULoadOp_Load;
-    color.storeOp = WGPUStoreOp_Store;
-    WGPURenderPassDepthStencilAttachment depth_attachment = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
-    depth_attachment.view = depth->view;
-    depth_attachment.depthLoadOp = WGPULoadOp_Load;
-    depth_attachment.depthStoreOp = WGPUStoreOp_Store;
-    WGPURenderPassDescriptor pass_desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    pass_desc.colorAttachmentCount = 1;
-    pass_desc.colorAttachments = &color;
-    pass_desc.depthStencilAttachment = &depth_attachment;
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, NULL);
-    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &pass_desc);
+    WGPUBindGroup group = lunet_texture_group(source_texture, device, renderer->group_layout, uniform.buffer, sampler, 0, entries);
+    if (!group || lunet_surface_faulted(renderer->surface)) return 0;
+    WGPURenderPassEncoder pass = lunet_frame_pass(frame, color_view, depth->view, NULL, NULL);
+    if (!pass) return 0;
     wgpuRenderPassEncoderSetPipeline(pass, pipeline);
     wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height);
     wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->vertices, 0, mesh->vertex_bytes);
     wgpuRenderPassEncoderSetIndexBuffer(pass, mesh->indices, WGPUIndexFormat_Uint32, 0, mesh->index_bytes);
-    wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 1, &uniform.offset);
     wgpuRenderPassEncoderDrawIndexed(pass, mesh->count, 1, 0, 0, 0);
-    wgpuBindGroupRelease(group);
-    return submit(renderer, encoder, pass);
+    return !lunet_surface_faulted(renderer->surface);
 }

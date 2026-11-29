@@ -112,8 +112,7 @@ public sealed partial class ProjectStore
                     ProjectTemplate.Lab => ProjectTemplates.LabSource(className),
                     ProjectTemplate.Animation => ProjectTemplates.AnimationSource(className),
                     ProjectTemplate.Particles => ProjectTemplates.ParticlesSource(className),
-                    _ => ProjectTemplates.BlankGameSource(className, manifest.VirtualWidth, manifest.VirtualHeight,
-                        manifest.UpdatesPerSecond, manifest.ViewportScaling),
+                    _ => ProjectTemplates.ProjectBlankGameSource(className),
                 }, broad: false)));
             game.CreateDirectory("Content");
             if (template is ProjectTemplate.CoinCatcher or ProjectTemplate.Lab)

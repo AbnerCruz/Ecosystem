@@ -106,7 +106,8 @@ public sealed class WorkspaceSession
         var project = Require();
         var result = Compile();
         if (!result.Success) return null;
-        var loaded = GameLoader.Load(result.Assembly!, result.Symbols);
+        var loaded = GameLoader.Load(result.Assembly!, result.Symbols,
+            new ProjectGameDefaults(project.Manifest.VirtualWidth, project.Manifest.VirtualHeight, project.Manifest.UpdatesPerSecond, project.Manifest.ViewportScaling));
         var screen = new SoftwareGraphicsBackend(surfaceWidth, surfaceHeight);
         var saves = project.Files.LocalDirectory is { } disk
             ? Path.Combine(disk, ".lunet", "desktop-saves")

@@ -131,7 +131,8 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
 
     private void RenderGame(CompileResult compiled, LunetProject project, WgpuGraphicsBackend backend, Action<string> log)
     {
-        using var loaded = GameLoader.Load(compiled.Assembly!, compiled.Symbols);
+        using var loaded = GameLoader.Load(compiled.Assembly!, compiled.Symbols,
+            new ProjectGameDefaults(project.Manifest.VirtualWidth, project.Manifest.VirtualHeight, project.Manifest.UpdatesPerSecond, project.Manifest.ViewportScaling));
         loaded.Game.Log.Written += (level, message) => UiDispatcher.UIThread.Post(() => { if (!_stopped) log($"[{level}] {message}"); });
         string saveRoot = project.Files.LocalDirectory ?? throw new InvalidOperationException("Pasta de jogo sem acesso local.");
         var host = new GameHost(loaded.Game, backend, new ProjectFilesContentSource(project.Files),

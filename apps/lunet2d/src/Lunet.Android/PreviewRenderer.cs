@@ -12,6 +12,7 @@ namespace Lunet.Android;
 internal sealed class PreviewRenderer
 {
     private readonly byte[] _assembly;
+    private readonly ProjectGameDefaults? _defaults;
     private readonly byte[]? _symbols;
     private readonly Action<LogLevel, string> _log;
     private readonly Action<string>? _onFatal;
@@ -66,7 +67,7 @@ internal sealed class PreviewRenderer
         _performance.Reset();
     }
 
-    public PreviewRenderer(byte[] assembly, byte[]? symbols, IContentSource content, Func<IAudioBackend> audioFactory, ISaveStore save, IHaptics haptics, Action<LogLevel, string> log, IGameImagePicker? imagePicker = null, Action<string>? onFatal = null, Action? onStarted = null, bool waitForWindowFocus = false)
+    public PreviewRenderer(byte[] assembly, byte[]? symbols, IContentSource content, Func<IAudioBackend> audioFactory, ISaveStore save, IHaptics haptics, Action<LogLevel, string> log, IGameImagePicker? imagePicker = null, Action<string>? onFatal = null, Action? onStarted = null, bool waitForWindowFocus = false, ProjectGameDefaults? defaults = null)
     {
         _waitingForWindowFocus = waitForWindowFocus;
         _save = save;
@@ -75,6 +76,7 @@ internal sealed class PreviewRenderer
         _audioFactory = audioFactory;
         _content = content;
         _assembly = assembly;
+        _defaults = defaults;
         _symbols = symbols;
         _log = log;
         _onFatal = onFatal;
@@ -254,7 +256,7 @@ internal sealed class PreviewRenderer
         _reportedFault = false;
         try
         {
-            _loaded = GameLoader.Load(_assembly, _symbols);
+            _loaded = GameLoader.Load(_assembly, _symbols, _defaults);
             _loaded.Game.Log.Written += _log;
             if (_imagePicker is not null) _loaded.Game.Services.Add<IGameImagePicker>(_imagePicker);
             _host = new GameHost(_loaded.Game, _backend!, _content, _audio ??= _audioFactory(), _save, _haptics);

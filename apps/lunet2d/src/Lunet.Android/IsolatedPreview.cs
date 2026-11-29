@@ -133,7 +133,7 @@ public sealed class IsolatedPreviewActivity : Activity
                 () => new AndroidAudioBackend(audio, message => RunOnUiThread(() => Write(LogLevel.Error, message))),
                 saves, new AndroidHaptics(this),
                 (level, message) => RunOnUiThread(() => Write(level, message)),
-                _picker, onFatal: message => RunOnUiThread(() => Fail(message)), waitForWindowFocus: true);
+                _picker, onFatal: message => RunOnUiThread(() => Fail(message)), waitForWindowFocus: true, defaults: new Lunet.Runtime.ProjectGameDefaults(project.Manifest.VirtualWidth, project.Manifest.VirtualHeight, project.Manifest.UpdatesPerSecond, project.Manifest.ViewportScaling));
             var highRefresh = Intent?.GetBooleanExtra(IsolatedPreviewFiles.ExtraHighRefresh, true) ?? true;
             _host = new PreviewHost(this, renderer, project.ListFiles,
                 Finish, highRefresh, useWgpu: project.Manifest.GraphicsBackend == "wgpu");

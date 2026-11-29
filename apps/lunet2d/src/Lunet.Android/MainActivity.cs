@@ -1320,7 +1320,7 @@ public sealed partial class MainActivity : Activity
                 message => RunOnUiThread(() => AppendConsole(LogLevel.Error, message))),
             new DirectorySaveStore(System.IO.Path.Combine(_project!.Directory, ".lunet", "saves")),
             new AndroidHaptics(this), (level, message) => RunOnUiThread(() => AppendConsole(level, message)),
-            _gameImagePicker);
+            _gameImagePicker, defaults: new Lunet.Runtime.ProjectGameDefaults(_project!.Manifest.VirtualWidth, _project!.Manifest.VirtualHeight, _project!.Manifest.UpdatesPerSecond, _project!.Manifest.ViewportScaling));
         _preview = new PreviewHost(this, renderer, () => _project?.ListFiles() ?? [], StopPreview, _settings.HighRefreshRate,
             useWgpu: _project.Manifest.GraphicsBackend == "wgpu");
         SetContentView(_preview);

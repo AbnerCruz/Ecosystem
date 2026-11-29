@@ -112,11 +112,11 @@ adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.geometry true
 wait_log 'geometria=aberta'
 tap_accessible Plano GeometryPlane
 wait_log 'geometria=plano'
-coords="$(sed -nE 's/.*geometria=plano x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
+coords="$(sed -nE 's/.*geometria=plano x=([0-9]+) y=([0-9]+) tabX=([0-9]+) tabY=([0-9]+).*/\1 \2 \3 \4/p' "$out/android-logcat.txt" | tail -n1)"
 test -n "$coords"
-read -r geometry_x geometry_y <<< "$coords"
+read -r geometry_x geometry_y face_x face_y <<< "$coords"
 adb exec-out screencap -p > "$out/android-geometry-plane.png"
-tap_accessible Faces
+adb shell input tap "$face_x" "$face_y"
 adb shell input tap "$geometry_x" "$geometry_y"
 tap_accessible Extrudir GeometryExtrude
 sleep 2
@@ -193,6 +193,7 @@ if ! wait_log 'runtime_presented size=' LunetGraphics; then
     adb exec-out screencap -p > "$out/android-wgpu-runtime-failure.png"
     exit 1
 fi
+wait_log 'runtime_manifest 960x540 75Hz'
 wait_log 'runtime_compute values=6,2,10,18'
 adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
 cp "$out/android-logcat.txt" "$out/android-wgpu-runtime-logcat.txt"

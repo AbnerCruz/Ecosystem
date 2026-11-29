@@ -46,6 +46,7 @@ public sealed class GeometryStudioView : UserControl
     private long _sequence;
     public GeometryDocument Document => _edit.Document;
     public Control PreviewViewport => _viewport;
+    public Control FaceTab { get; } = null!;
     public bool HasPreviewFrame => _frame is not null;
 
     public GeometryStudioView(StudioAssetWorkspace storage, string path, Action close)
@@ -71,7 +72,11 @@ public sealed class GeometryStudioView : UserControl
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xxs };
         foreach (var (mode, label) in new[] { (SelectionMode.Object, "Objetos"), (SelectionMode.Vertex, "Vértices"),
                      (SelectionMode.Face, "Faces"), (SelectionMode.Uv, "UV"), (SelectionMode.Material, "Materiais") })
-            tabs.Children.Add(Action(label, () => { _mode = mode; RefreshTools(); _overlay.InvalidateVisual(); }));
+        {
+            var tab = Action(label, () => { _mode = mode; RefreshTools(); _overlay.InvalidateVisual(); }, "GeometryTab" + mode);
+            if (mode == SelectionMode.Face) FaceTab = tab;
+            tabs.Children.Add(tab);
+        }
         _notice.TextWrapping = TextWrapping.Wrap;
         var dock = new DockPanel { MaxHeight = 310, Background = LunetTokens.Brush(LunetTokens.Color.Surface) };
         AddDocked(dock, _notice, Dock.Bottom);

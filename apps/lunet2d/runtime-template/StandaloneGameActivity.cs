@@ -35,6 +35,7 @@ public sealed class StandaloneGameActivity : Activity
             using var buffer = new MemoryStream();
             assemblyStream.CopyTo(buffer);
 
+            var (useWgpu, defaults) = ReadManifest();
             _imagePicker = new AndroidGameImagePicker(this);
             _renderer = new PreviewRenderer(
                 buffer.ToArray(), null, new PackagedContentSource(Assets),
@@ -47,9 +48,9 @@ public sealed class StandaloneGameActivity : Activity
                 {
                     Toast.MakeText(this, message, ToastLength.Long)?.Show();
                     Finish();
-                }));
+                }), defaults: defaults);
 
-            if (UsesWgpu()) _surface = _wgpuSurface = new WgpuSurfaceView(this, _renderer);
+            if (useWgpu) _surface = _wgpuSurface = new WgpuSurfaceView(this, _renderer);
             else
             {
                 _surface = _glSurface = new GLSurfaceView(this);
@@ -70,12 +71,13 @@ public sealed class StandaloneGameActivity : Activity
         }
     }
 
-    private bool UsesWgpu()
+    private (bool Wgpu, Lunet.Runtime.ProjectGameDefaults? Defaults) ReadManifest()
     {
-        if (Assets?.List("game")?.Contains("lunet.json", StringComparer.Ordinal) != true) return false;
+        if (Assets?.List("game")?.Contains("lunet.json", StringComparer.Ordinal) != true) return (false, null);
         using var source = Assets.Open("game/lunet.json");
         using var manifest = JsonDocument.Parse(source);
-        return manifest.RootElement.TryGetProperty("graphicsBackend", out var backend) && backend.GetString() == "wgpu";
+        return (manifest.RootElement.TryGetProperty("graphicsBackend", out var backend) && backend.GetString() == "wgpu",
+            Lunet.Runtime.ProjectGameDefaults.FromManifest(manifest.RootElement));
     }
 
     private void OnTouch(object? sender, View.TouchEventArgs args)

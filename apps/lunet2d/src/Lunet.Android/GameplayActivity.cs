@@ -60,7 +60,7 @@ public sealed class GameplayActivity : Activity
                 {
                     try { File.WriteAllText(Path.Combine(data, "last-played"), DateTimeOffset.UtcNow.ToString("O")); }
                     catch (IOException ex) { global::Android.Util.Log.Warn("Lunet.Gameplay", ex.Message); }
-                });
+                }, defaults: new Lunet.Runtime.ProjectGameDefaults(manifest.VirtualWidth, manifest.VirtualHeight, manifest.UpdatesPerSecond, manifest.ViewportScaling));
             _host = new PreviewHost(this, renderer, () => [], Complete, highRefresh: true, gameplay: true, useWgpu: manifest.GraphicsBackend == "wgpu");
             SetContentView(_host);
         }

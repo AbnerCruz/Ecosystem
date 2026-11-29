@@ -1,4 +1,4 @@
-#include "surface.h"
+#include "frame.h"
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -102,7 +102,7 @@ Compute *lunet_compute_open(LunetSurface *surface, const char *shader, const cha
 
 int lunet_compute_dispatch(LunetSurface *surface, Compute *compute, const WGPUBuffer *buffers,
                             uint32_t x, uint32_t y, uint32_t z, char *error, size_t capacity) {
-    if (lunet_surface_faulted(surface)) return 0;
+    if (!lunet_frame_flush(lunet_surface_commands(surface))) return 0;
     WGPUBindGroupEntry *entries = calloc(compute->count, sizeof(*entries));
     if (!entries && compute->count) return 0;
     for (uint32_t i = 0; i < compute->count; i++) {
@@ -150,7 +150,7 @@ static void read_ready(WGPUMapAsyncStatus status, WGPUStringView message, void *
 }
 
 Readback *lunet_storage_read(LunetSurface *surface, WGPUBuffer buffer, uint32_t offset, uint32_t bytes) {
-    if (lunet_surface_faulted(surface)) return NULL;
+    if (!lunet_frame_flush(lunet_surface_commands(surface))) return NULL;
     Readback *read = calloc(1, sizeof(*read));
     if (!read) return NULL;
     read->buffer = allocate(surface, bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
