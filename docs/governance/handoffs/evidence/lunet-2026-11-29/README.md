@@ -7,5 +7,6 @@ Validação em Xorg, na janela do binário .NET 10 compilado a partir de `ed9fdc
 3. Voltar ao catálogo e reabrir a nova tabela. Os registros com vírgula, ponto e vírgula e acento foram exibidos. [Janela de 1280 × 800](dados-amplo.png)
 4. Redimensionar para 412 × 915. **Exportar CSV** abriu o seletor GTK. A tela confirmou a exportação. [Janela compacta](exportado.png)
 5. `cmp itens.csv saida.csv` retornou sucesso. Ambos os arquivos registraram o SHA-256 `5adbecda2bfe0dfd752caf0d5981619e5f38f2cedc88459c840728e5b067d956`.
+6. Importar um CSV com o mesmo ID em dois registros. A interface informou a linha e a chave em conflito. Os nomes e SHA-256 dos quatro arquivos JSON permaneceram idênticos. [Mensagem de erro](csv-invalido.png)
 
 A execução cobriu Linux Desktop. A transferência por SAF no Android e o gate DEVICE permanecem abertos.
