@@ -315,6 +315,17 @@ public sealed partial class GraphicsDevice
     /// <param name="state">Estado de mistura e profundidade. Nulo usa o padrão.</param>
     /// <param name="clip">Área opcional de recorte em coordenadas do alvo de desenho.</param>
     public void DrawMesh(Mesh3D mesh, Camera3D camera, Matrix4x4 world, Texture2D? texture = null,
+        MeshDrawState? state = null, RectangleF? clip = null) =>
+        DrawMeshInstances(mesh, camera, [world], texture, state, clip);
+
+    /// <summary>Desenha várias instâncias de uma mesma malha com o mesmo estado e textura.</summary>
+    /// <param name="mesh">Malha pertencente a este dispositivo.</param>
+    /// <param name="camera">Vista e projeção compartilhadas pelas instâncias.</param>
+    /// <param name="worlds">Transformações de mundo na ordem de desenho.</param>
+    /// <param name="texture">Textura compartilhada. Nulo usa branco.</param>
+    /// <param name="state">Estado comum de desenho.</param>
+    /// <param name="clip">Área de recorte opcional no alvo de desenho.</param>
+    public void DrawMeshInstances(Mesh3D mesh, Camera3D camera, ReadOnlySpan<Matrix4x4> worlds, Texture2D? texture = null,
         MeshDrawState? state = null, RectangleF? clip = null)
     {
         ArgumentNullException.ThrowIfNull(mesh);
@@ -332,15 +343,17 @@ public sealed partial class GraphicsDevice
         ArgumentNullException.ThrowIfNull(state.Blend);
         if (!Enum.IsDefined(state.Cull) || (state.AlphaCutoff is float cutoff && !(cutoff >= 0 && cutoff <= 1)))
             throw new ArgumentOutOfRangeException(nameof(state));
-        var matrix = world * camera.ViewProjection;
-        if (!Camera3D.IsFinite(matrix)) throw new ArgumentException("Transformação da malha deve ser finita.", nameof(world));
+        var matrix = camera.ViewProjection;
+        if (worlds.IsEmpty) return;
+        foreach (var world in worlds)
+            if (!Camera3D.IsFinite(world * matrix)) throw new ArgumentException("Transformação da malha deve ser finita.", nameof(worlds));
         if (RenderTarget is { } rt) Backend.SetViewport(0, 0, rt.Width, rt.Height);
         else
         {
             var view = Viewport;
             Backend.SetViewport(view.X, view.Y, view.Width, view.Height);
         }
-        backend.DrawMesh(mesh.Handle, texture.Handle, in matrix, state, clip is { } rect ? ToScissor(rect) : null);
+        backend.DrawMeshInstances(mesh.Handle, texture.Handle, worlds, in matrix, state, clip is { } rect ? ToScissor(rect) : null);
     }
 
     private void GuardSpatialState()

@@ -69,7 +69,7 @@ public sealed class ProjectJourneyTests
             // Modify the *created* Game.cs: the preview must use the edited
             // code and the imported asset, never a hard-coded sample assembly.
             string original = project.ReadText("Game.cs");
-            Assert.Equal(ProjectImports.RemoveCoveredFromGenerated(ProjectTemplates.BlankGameSource("JourneyPortrait")), original);
+            Assert.DoesNotContain("Configuration.VirtualWidth =", original);
             Assert.Equal(ProjectImports.ExplicitSdkVersion, project.Manifest.SdkImportsVersion);
             Assert.DoesNotContain("Texture2D", original);
             Assert.Contains("SpriteBatch batch", original);

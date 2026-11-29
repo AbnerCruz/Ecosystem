@@ -30,6 +30,7 @@ public sealed class StaticModel : IDisposable
     private readonly List<Texture2D> _textures = [];
     private readonly List<Instance> _opaque = [], _transparent = [];
     private readonly (float Depth, int Index)[] _order;
+    private readonly Matrix4x4[] _instanceWorlds;
 
     internal StaticModel(GraphicsDevice device, ModelGeometry geometry)
     {
@@ -87,6 +88,7 @@ public sealed class StaticModel : IDisposable
                 }
             }
             _order = new (float, int)[_transparent.Count];
+            _instanceWorlds = new Matrix4x4[_opaque.Count];
         }
         catch
         {
@@ -105,7 +107,23 @@ public sealed class StaticModel : IDisposable
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentNullException.ThrowIfNull(camera);
-        foreach (var instance in _opaque) DrawInstance(instance, camera, world);
+        for (int cursor = 0; cursor < _opaque.Count;)
+        {
+            var start = _opaque[cursor];
+            Matrix4x4 transform = start.Transform * world;
+            bool flipped = IsFlipped(start.Part, transform);
+            int count = 0;
+            do
+            {
+                _instanceWorlds[count++] = transform;
+                cursor++;
+                if (cursor == _opaque.Count || !_opaque[cursor].Part.Equals(start.Part)) break;
+                transform = _opaque[cursor].Transform * world;
+            } while (IsFlipped(start.Part, transform) == flipped);
+
+            var state = flipped ? start.Part.State with { Cull = MeshCullMode.Front } : start.Part.State;
+            _device.DrawMeshInstances(start.Part.Mesh, camera, _instanceWorlds.AsSpan(0, count), start.Part.Texture, state);
+        }
         for (int i = 0; i < _transparent.Count; i++)
         {
             var instance = _transparent[i];
@@ -122,10 +140,13 @@ public sealed class StaticModel : IDisposable
         var transform = instance.Transform * world;
         var part = instance.Part;
         var state = part.State;
-        if (state.Cull == MeshCullMode.Back && transform.GetDeterminant() < 0)
+        if (IsFlipped(part, transform))
             state = state with { Cull = MeshCullMode.Front };
         _device.DrawMesh(part.Mesh, camera, transform, part.Texture, state);
     }
+
+    private static bool IsFlipped(Part part, Matrix4x4 world) =>
+        part.State.Cull == MeshCullMode.Back && world.GetDeterminant() < 0;
 
     /// <summary>Libera as malhas e texturas do modelo.</summary>
     public void Dispose()

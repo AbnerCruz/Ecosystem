@@ -11,12 +11,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
 
-    [StructLayout(LayoutKind.Sequential, Size = 80)]
-    private readonly struct MeshParameters(Matrix4x4 matrix, float alphaCutoff)
-    {
-        private readonly Matrix4x4 _matrix = matrix;
-        private readonly float _alphaCutoff = alphaCutoff;
-    }
+    private Matrix4x4[] _instanceTransforms = new Matrix4x4[1];
     private readonly Dictionary<int, Texture> _textures = [];
     private readonly Dictionary<int, int> _targets = [];
     private readonly Dictionary<int, (nint Native, int Triangles)> _meshes = [];
@@ -322,7 +317,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
             throw new InvalidOperationException("Falha ao limpar a profundidade wgpu.");
     }
 
-    void ISpatialGraphicsBackend.DrawMesh(int handle, int textureHandle, in Matrix4x4 projection, MeshDrawState state, RectI? clip)
+    void ISpatialGraphicsBackend.DrawMeshInstances(int handle, int textureHandle, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 projection, MeshDrawState state, RectI? clip)
     {
         EnsureFrame();
         var scissor = Clip(clip ?? _viewport);
@@ -331,18 +326,30 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         float scaleY = (float)_viewport.Height / _height;
         var viewportTransform = Matrix4x4.CreateScale(scaleX, scaleY, 1);
         viewportTransform.Translation = new Vector3(2f * _viewport.X / _width + scaleX - 1, 2f * _viewport.Y / _height + scaleY - 1, 0);
-        var parameters = new MeshParameters(projection * viewportTransform, state.AlphaCutoff ?? -1);
+        var clipTransform = projection * viewportTransform;
         var texture = _textures[textureHandle];
-        nint target = _target == 0 ? _screen : _textures[_target].Native;
+        nint target = CurrentTarget();
+        nint renderer = MeshRenderer(), depth = DepthBuffer();
         int flags = (state.DepthTest ? 1 : 0) | (state.DepthWrite ? 2 : 0);
         var mesh = _meshes[handle];
-        if (Native.MeshDraw(MeshRenderer(), mesh.Native, DepthBuffer(), target, texture.Native,
-            &parameters, (int)state.Blend.Mode, (state.Sampler?.Filter ?? texture.Filter) == TextureFilter.Linear ? 1 : 0,
-            (int)(state.Sampler?.Wrap ?? TextureWrap.Clamp), (int)state.Cull, flags,
-            scissor.X, scissor.Y, scissor.Width, scissor.Height) == 0)
-            throw new InvalidOperationException("Falha ao desenhar a malha wgpu.");
-        FrameDrawCalls++;
-        FrameTriangles += mesh.Triangles;
+        const int maxInstances = 16384; // 64 bytes per matrix in one 1 MiB upload page.
+        int needed = Math.Min(worlds.Length, maxInstances);
+        if (_instanceTransforms.Length < needed) Array.Resize(ref _instanceTransforms, needed);
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, maxInstances);
+            for (int i = 0; i < count; i++) _instanceTransforms[i] = worlds[i] * clipTransform;
+            fixed (Matrix4x4* transforms = _instanceTransforms)
+                if (Native.MeshDrawInstanced(renderer, mesh.Native, depth, target, texture.Native,
+                    transforms, count, state.AlphaCutoff ?? -1, (int)state.Blend.Mode,
+                    (state.Sampler?.Filter ?? texture.Filter) == TextureFilter.Linear ? 1 : 0,
+                    (int)(state.Sampler?.Wrap ?? TextureWrap.Clamp), (int)state.Cull, flags,
+                    scissor.X, scissor.Y, scissor.Width, scissor.Height) == 0)
+                    throw new InvalidOperationException("Falha ao desenhar instâncias da malha wgpu.");
+            FrameDrawCalls++;
+            FrameTriangles = (int)Math.Min(int.MaxValue, FrameTriangles + (long)mesh.Triangles * count);
+            worlds = worlds[count..];
+        }
     }
 
     private nint MeshRenderer()
@@ -474,9 +481,9 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         [DllImport(Library, EntryPoint = "lunet_depth_open")] public static extern nint DepthOpen(nint renderer, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_depth_close")] public static extern void DepthClose(nint depth);
         [DllImport(Library, EntryPoint = "lunet_depth_clear")] public static extern int DepthClear(nint renderer, nint depth, nint target, float value);
-        [DllImport(Library, EntryPoint = "lunet_mesh_draw")]
-        public static extern int MeshDraw(nint renderer, nint mesh, nint depth, nint target, nint texture, MeshParameters* parameters,
-            int mode, int filter, int wrap, int cull, int depthFlags, int x, int y, int width, int height);
+        [DllImport(Library, EntryPoint = "lunet_mesh_draw_instanced")]
+        public static extern int MeshDrawInstanced(nint renderer, nint mesh, nint depth, nint target, nint texture,
+            Matrix4x4* transforms, int instances, float alphaCutoff, int mode, int filter, int wrap, int cull, int depthFlags, int x, int y, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_glsl_compile")]
         public static extern uint* GlslCompile([MarshalAs(UnmanagedType.LPUTF8Str)] string source, out nuint wordCount, byte* error, nuint capacity);
         [DllImport(Library, EntryPoint = "lunet_glsl_free")] public static extern void GlslFree(uint* words);

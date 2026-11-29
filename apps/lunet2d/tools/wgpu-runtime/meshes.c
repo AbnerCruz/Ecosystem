@@ -33,16 +33,16 @@ typedef struct {
 _Static_assert(sizeof(MeshVertex) == 24, "MeshVertex ABI");
 
 static const char source[] =
-    "struct Params { world_to_clip: mat4x4f, alpha_cutoff: f32 };"
-    "@group(0) @binding(0) var<uniform> params: Params;"
+    "@group(0) @binding(0) var<uniform> material: vec4f;"
     "@group(0) @binding(1) var image: texture_2d<f32>;"
     "@group(0) @binding(2) var image_sampler: sampler;"
     "struct Out { @builtin(position) position: vec4f, @location(0) uv: vec2f, @location(1) color: vec4f };"
-    "@vertex fn vs(@location(0) p: vec3f, @location(1) uv: vec2f, @location(2) tint: vec4f) -> Out {"
-    "   return Out(params.world_to_clip * vec4f(p, 1), uv, tint); }"
+    "@vertex fn vs(@location(0) p: vec3f, @location(1) uv: vec2f, @location(2) tint: vec4f,"
+    " @location(3) a: vec4f, @location(4) b: vec4f, @location(5) c: vec4f, @location(6) d: vec4f) -> Out {"
+    "   return Out(mat4x4f(a, b, c, d) * vec4f(p, 1), uv, tint); }"
     "@fragment fn fs(p: Out) -> @location(0) vec4f {"
     "   let color = textureSample(image, image_sampler, p.uv) * p.color;"
-    "   if (color.a < params.alpha_cutoff) { discard; }"
+    "   if (color.a < material.x) { discard; }"
     "   return color; }";
 
 static WGPUBuffer mesh_buffer(MeshRenderer *renderer, uint64_t size, WGPUBufferUsage usage) {
@@ -89,7 +89,7 @@ MeshRenderer *lunet_mesh_renderer_open(LunetSurface *surface) {
     };
     entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
-    entries[0].buffer.minBindingSize = 80;
+    entries[0].buffer.minBindingSize = 16;
     entries[0].buffer.hasDynamicOffset = true;
     entries[1].binding = 1;
     entries[1].visibility = WGPUShaderStage_Fragment;
@@ -150,6 +150,8 @@ Mesh *lunet_mesh_open(MeshRenderer *renderer, const MeshVertex *vertices, uint32
     wgpuQueueWriteBuffer(queue, mesh->indices, 0, indices, index_bytes);
     return mesh;
 }
+
+WGPUTextureView lunet_depth_view(void *handle) { return handle ? ((Depth *)handle)->view : NULL; }
 
 void lunet_depth_close(Depth *depth) {
     if (!depth) return;
@@ -215,6 +217,18 @@ static WGPURenderPipeline mesh_pipeline(MeshRenderer *renderer, int screen, int 
     vertex_layout.stepMode = WGPUVertexStepMode_Vertex;
     vertex_layout.attributeCount = 3;
     vertex_layout.attributes = attributes;
+    const WGPUVertexAttribute instance_attributes[] = {
+        {.format = WGPUVertexFormat_Float32x4, .offset = 0, .shaderLocation = 3},
+        {.format = WGPUVertexFormat_Float32x4, .offset = 16, .shaderLocation = 4},
+        {.format = WGPUVertexFormat_Float32x4, .offset = 32, .shaderLocation = 5},
+        {.format = WGPUVertexFormat_Float32x4, .offset = 48, .shaderLocation = 6},
+    };
+    WGPUVertexBufferLayout instance_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+    instance_layout.arrayStride = 64;
+    instance_layout.stepMode = WGPUVertexStepMode_Instance;
+    instance_layout.attributeCount = 4;
+    instance_layout.attributes = instance_attributes;
+    const WGPUVertexBufferLayout layouts[] = {vertex_layout, instance_layout};
     WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
     depth.format = WGPUTextureFormat_Depth32Float;
     depth.depthCompare = depth_flags & 1 ? WGPUCompareFunction_LessEqual : WGPUCompareFunction_Always;
@@ -227,15 +241,15 @@ static WGPURenderPipeline mesh_pipeline(MeshRenderer *renderer, int screen, int 
     desc.depthStencil = &depth;
     desc.vertex.module = renderer->shader;
     desc.vertex.entryPoint = (WGPUStringView){"vs", 2};
-    desc.vertex.bufferCount = 1;
-    desc.vertex.buffers = &vertex_layout;
+    desc.vertex.bufferCount = 2;
+    desc.vertex.buffers = layouts;
     desc.fragment = &fragment;
     *pipeline = wgpuDeviceCreateRenderPipeline(lunet_surface_device(renderer->surface), &desc);
     return *pipeline;
 }
 
-int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteTexture *target, SpriteTexture *source_texture,
-                    const float *parameters, int mode, int filter, int wrap, int cull, int depth_flags,
+int lunet_mesh_draw_instanced(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteTexture *target, SpriteTexture *source_texture,
+                    const float *matrices, uint32_t instances, float alpha_cutoff, int mode, int filter, int wrap, int cull, int depth_flags,
                     uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
     if (lunet_surface_faulted(renderer->surface) || (unsigned)mode >= 5 || (unsigned)filter >= 2 ||
         (unsigned)wrap >= 2 || (unsigned)cull >= 3 || (unsigned)depth_flags >= 4) return 0;
@@ -246,11 +260,16 @@ int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteText
     if (!pipeline || lunet_surface_faulted(renderer->surface)) return 0;
 
     FrameCommands *frame = lunet_surface_commands(renderer->surface);
-    Upload uniform = lunet_frame_upload(frame, parameters, 80, 80, lunet_surface_uniform_alignment(renderer->surface));
-    if (!uniform.buffer) return 0;
+    if (!instances || instances > 16384) return 0;
+    uint32_t instance_bytes = instances * 64;
+    const float material[] = {alpha_cutoff, 0, 0, 0};
+    Upload instance = lunet_frame_upload(frame, matrices, instance_bytes, instance_bytes, 4);
+    Upload uniform = lunet_frame_upload(frame, material, sizeof(material), sizeof(material),
+        lunet_surface_uniform_alignment(renderer->surface));
+    if (!uniform.buffer || !instance.buffer) return 0;
     WGPUSampler sampler = renderer->samplers[filter][wrap];
     const WGPUBindGroupEntry entries[] = {
-        {.binding = 0, .buffer = uniform.buffer, .size = 80},
+        {.binding = 0, .buffer = uniform.buffer, .size = sizeof(material)},
         {.binding = 1, .textureView = lunet_texture_view(source_texture)},
         {.binding = 2, .sampler = sampler},
     };
@@ -261,8 +280,17 @@ int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteText
     wgpuRenderPassEncoderSetPipeline(pass, pipeline);
     wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height);
     wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->vertices, 0, mesh->vertex_bytes);
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 1, instance.buffer, instance.offset, instance_bytes);
     wgpuRenderPassEncoderSetIndexBuffer(pass, mesh->indices, WGPUIndexFormat_Uint32, 0, mesh->index_bytes);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 1, &uniform.offset);
-    wgpuRenderPassEncoderDrawIndexed(pass, mesh->count, 1, 0, 0, 0);
+    wgpuRenderPassEncoderDrawIndexed(pass, mesh->count, instances, 0, 0, 0);
     return !lunet_surface_faulted(renderer->surface);
+}
+
+// Kept for the benchmark against the previous native renderer. Its matrix and cutoff had one contiguous block.
+int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteTexture *target, SpriteTexture *source,
+                    const float *parameters, int mode, int filter, int wrap, int cull, int depth_flags,
+                    uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    return lunet_mesh_draw_instanced(renderer, mesh, depth, target, source, parameters, 1, parameters[16],
+        mode, filter, wrap, cull, depth_flags, x, y, width, height);
 }

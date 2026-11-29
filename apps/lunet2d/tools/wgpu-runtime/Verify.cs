@@ -30,6 +30,7 @@ Expect(0,0,new Color(0,0,255).PackedRgba);
 Expect(7,7,new Color(255,0,0).PackedRgba);
 Expect(7,12,new Color(0,0,255).PackedRgba);
 Expect(23,16,new Color(0,255,0).PackedRgba);
+Expect(23,9,new Color(0,255,0).PackedRgba);
 Expect(10,16,new Color(255,0,0).PackedRgba);
 Expect(20,16,new Color(255,255,0).PackedRgba);
 for (int i = 0; i < 5; i++) Expect(4 + i * 4, 22, i == 1 ? new Color(255,0,255).PackedRgba : i == 3 ? Color.Black.PackedRgba : new Color(255,0,0).PackedRgba);
@@ -37,6 +38,9 @@ int shaderPixel = (4 * w + 20) * 4;
 if (pixels[shaderPixel] is < 127 or > 128 || pixels[shaderPixel + 1] is < 63 or > 64 ||
     pixels[shaderPixel + 2] != 0 || pixels[shaderPixel + 3] != 255)
     throw new Exception($"legacy shader output: {Convert.ToHexString(pixels.AsSpan(shaderPixel, 4))}");
+int otherShaderPixel = (4 * w + 26) * 4;
+if (pixels[otherShaderPixel] != 0 || pixels[otherShaderPixel + 1] is < 63 or > 64)
+    throw new Exception("Um uniform posterior sobrescreveu o draw anterior.");
 host.Stop();
 var computed = scene.Output!.GetAwaiter().GetResult();
 uint[] expected = [3, 7, 21, 101];
@@ -148,12 +152,18 @@ sealed class Scene : Game
         batch.Begin(BlendState.Opaque);
         batch.Draw(target.Texture, new RectangleF(4, 4, 8, 8), Color.White);
         batch.End();
+        shader.SetFloat("uAmount", 0.5f);
         batch.Begin(BlendState.Opaque, shader: shader);
         batch.Draw(red, new RectangleF(20, 4, 4, 4), Color.White);
         batch.End();
+        shader.SetFloat("uAmount", 1);
+        batch.Begin(BlendState.Opaque, shader: shader);
+        batch.Draw(red, new RectangleF(26, 4, 4, 4), Color.White);
+        batch.End();
         GraphicsDevice.ClearDepth();
         var cullBack = new MeshDrawState { Cull = MeshCullMode.Back };
-        GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(0.6f, 0, -1.4f), state: cullBack);
+        GraphicsDevice.DrawMeshInstances(near, camera,
+            [Matrix4x4.CreateTranslation(0.6f, 0, -1.4f), Matrix4x4.CreateTranslation(0.6f, 0.6f, -1.4f)], state: cullBack);
         GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(1.2f, 0, -2.8f), state: cullBack);
         GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(-0.55f, 0, -1.4f), transparent,
             cullBack with { AlphaCutoff = 0.5f });

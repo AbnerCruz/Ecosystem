@@ -118,5 +118,5 @@ internal interface ISpatialGraphicsBackend
     int CreateMesh(ReadOnlySpan<MeshVertex> vertices, ReadOnlySpan<uint> indices);
     void DeleteMesh(int handle);
     void ClearDepth(float depth);
-    void DrawMesh(int handle, int texture, in Matrix4x4 projection, MeshDrawState state, RectI? clip);
+    void DrawMeshInstances(int handle, int texture, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, MeshDrawState state, RectI? clip);
 }
