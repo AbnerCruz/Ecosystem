@@ -8166,6 +8166,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadPhysicsBlueprint(System.String)",
+          "name": "LoadPhysicsBlueprint",
+          "kind": "method",
+          "signature": "public PhysicsBlueprint LoadPhysicsBlueprint(string path)",
+          "summary": "L\u00EA uma defini\u00E7\u00E3o reutiliz\u00E1vel de corpos, fixtures e juntas 2D.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Defini\u00E7\u00E3o .physics.json relativa a Content."
+            }
+          ],
+          "returns": "Recurso que o jogo pode instanciar em um PhysicsWorld de sua escolha.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadSound(System.String)",
           "name": "LoadSound",
           "kind": "method",
@@ -22330,7 +22349,7 @@
       "namespace": "Lunet.Physics",
       "kind": "struct",
       "signature": "public readonly struct Collider2D",
-      "summary": "Geometria imut\u00E1vel de c\u00EDrculo ou caixa, em unidades do mundo f\u00EDsico.",
+      "summary": "Geometria imut\u00E1vel de colis\u00E3o, em unidades do mundo f\u00EDsico.",
       "remarks": "",
       "examples": [
         "\u0060\u0060\u0060\nvar shape = Lunet.Physics.Collider2D.Circle(0.5f);\n\u0060\u0060\u0060"
@@ -22378,11 +22397,37 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Physics.Collider2D.IsPolygon",
+          "name": "IsPolygon",
+          "kind": "property",
+          "signature": "public bool IsPolygon { get; }",
+          "summary": "Verdadeiro para pol\u00EDgonos convexos criados a partir de v\u00E9rtices.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Physics.Collider2D.IsSegment",
           "name": "IsSegment",
           "kind": "property",
           "signature": "public bool IsSegment { get; }",
           "summary": "Verdadeiro para segmentos (sem \u00E1rea).",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.Collider2D.Offset",
+          "name": "Offset",
+          "kind": "property",
+          "signature": "public Vector2 Offset { get; }",
+          "summary": "Deslocamento local da forma em rela\u00E7\u00E3o ao corpo.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -22497,6 +22542,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Physics.Collider2D.ConvexPolygon(System.ReadOnlySpan{System.Numerics.Vector2})",
+          "name": "ConvexPolygon",
+          "kind": "method",
+          "signature": "public static Collider2D ConvexPolygon(ReadOnlySpan\u003CVector2\u003E vertices)",
+          "summary": "Cria um pol\u00EDgono convexo de tr\u00EAs a oito v\u00E9rtices em ordem de contorno.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "vertices",
+              "type": "ReadOnlySpan\u003CVector2\u003E",
+              "description": "Posi\u00E7\u00F5es locais distintas e sem v\u00E9rtices colineares."
+            }
+          ],
+          "returns": "Pol\u00EDgono validado pelo motor f\u00EDsico.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Physics.Collider2D.Segment(System.Numerics.Vector2,System.Numerics.Vector2)",
           "name": "Segment",
           "kind": "method",
@@ -22516,6 +22580,25 @@
             }
           ],
           "returns": "Segmento validado, sem \u00E1rea/massa.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Physics.Collider2D.Translated(System.Numerics.Vector2)",
+          "name": "Translated",
+          "kind": "method",
+          "signature": "public Collider2D Translated(Vector2 offset)",
+          "summary": "Retorna a mesma forma com uma transla\u00E7\u00E3o local adicional.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "offset",
+              "type": "Vector2",
+              "description": "Deslocamento a somar, em unidades do mundo f\u00EDsico."
+            }
+          ],
+          "returns": "Forma deslocada com a geometria original preservada.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -22684,6 +22767,140 @@
           "remarks": "",
           "parameters": [],
           "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Physics.PhysicsAssembly",
+      "name": "PhysicsAssembly",
+      "namespace": "Lunet.Physics",
+      "kind": "class",
+      "signature": "public sealed class PhysicsAssembly : IDisposable",
+      "summary": "Corpos, fixtures e juntas instanciados por um recurso de f\u00EDsica.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var world = new Lunet.Physics.PhysicsWorld(Vector2.Zero);\nusing var loaded = content.LoadPhysicsBlueprint(\u0022Physics/porta.physics.json\u0022).Instantiate(world, Vector2.Zero);\nloaded.Bodies[\u0022porta\u0022].ApplyImpulse(new Vector2(1, 0));\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Physics.PhysicsAssembly.Bodies",
+          "name": "Bodies",
+          "kind": "property",
+          "signature": "public IReadOnlyDictionary\u003Cstring, RigidBody2D\u003E Bodies { get; }",
+          "summary": "Corpos pelo ID declarado no documento.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.PhysicsAssembly.Fixtures",
+          "name": "Fixtures",
+          "kind": "property",
+          "signature": "public IReadOnlyDictionary\u003CValueTuple\u003Cstring, string\u003E, Fixture2D\u003E Fixtures { get; }",
+          "summary": "Fixtures pelo par (ID do corpo, ID da fixture).",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.PhysicsAssembly.Joints",
+          "name": "Joints",
+          "kind": "property",
+          "signature": "public IReadOnlyDictionary\u003Cstring, Joint2D\u003E Joints { get; }",
+          "summary": "Juntas pelo ID declarado no documento.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Physics.PhysicsAssembly.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Remove os corpos ainda pertencentes ao mundo, liberando tamb\u00E9m suas juntas e fixtures.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Physics.PhysicsBlueprint",
+      "name": "PhysicsBlueprint",
+      "namespace": "Lunet.Physics",
+      "kind": "class",
+      "signature": "public sealed class PhysicsBlueprint",
+      "summary": "Conjunto declarativo de corpos, fixtures e juntas, reutiliz\u00E1vel em qualquer mundo 2D.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar blueprint = content.LoadPhysicsBlueprint(\u0022Physics/porta.physics.json\u0022);\nusing var world = new Lunet.Physics.PhysicsWorld(blueprint.Gravity);\nusing var assembly = blueprint.Instantiate(world, Vector2.Zero);\nworld.Step(1f / 60f);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Physics.PhysicsBlueprint.Gravity",
+          "name": "Gravity",
+          "kind": "property",
+          "signature": "public Vector2 Gravity { get; }",
+          "summary": "Gravidade sugerida para testar o conjunto. O mundo do jogo escolhe o valor.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.PhysicsBlueprint.Spatial",
+          "name": "Spatial",
+          "kind": "property",
+          "signature": "public IReadOnlyList\u003CSpatialColliderData\u003E Spatial { get; }",
+          "summary": "Formas espaciais declarativas para algoritmos do jogo. O mundo 2D n\u00E3o as simula.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Physics.PhysicsBlueprint.Instantiate(Lunet.Physics.PhysicsWorld,System.Numerics.Vector2)",
+          "name": "Instantiate",
+          "kind": "method",
+          "signature": "public PhysicsAssembly Instantiate(PhysicsWorld world, Vector2 origin)",
+          "summary": "Cria corpos e juntas no mundo escolhido, em ordem determin\u00EDstica.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "world",
+              "type": "PhysicsWorld",
+              "description": "Mundo 2D fornecido pelo jogo."
+            },
+            {
+              "name": "origin",
+              "type": "Vector2",
+              "description": "Deslocamento das posi\u00E7\u00F5es e \u00E2ncoras globais."
+            }
+          ],
+          "returns": "Inst\u00E2ncia com IDs de corpos, fixtures e juntas.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -23272,6 +23489,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Physics.RigidBody2D.IsValid",
+          "name": "IsValid",
+          "kind": "property",
+          "signature": "public bool IsValid { get; }",
+          "summary": "Verdadeiro enquanto o corpo pertencer a um mundo ativo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Physics.RigidBody2D.LinearVelocity",
           "name": "LinearVelocity",
           "kind": "property",
@@ -23334,7 +23564,7 @@
             {
               "name": "collider",
               "type": "Collider2D",
-              "description": "Forma circular ou retangular."
+              "description": "Forma de colis\u00E3o e seu deslocamento local."
             },
             {
               "name": "density",
@@ -23432,6 +23662,153 @@
               "description": "\u00C2ngulo em radianos."
             }
           ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Physics.SpatialColliderData",
+      "name": "SpatialColliderData",
+      "namespace": "Lunet.Physics",
+      "kind": "class",
+      "signature": "public sealed class SpatialColliderData",
+      "summary": "Defini\u00E7\u00E3o de uma forma espacial sem estado de simula\u00E7\u00E3o.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar blueprint = content.LoadPhysicsBlueprint(\u0022Physics/volumes.physics.json\u0022);\nforeach (var shape in blueprint.Spatial) log.Info($\u0022{shape.Id}: {shape.Kind}\u0022);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Id",
+          "name": "Id",
+          "kind": "property",
+          "signature": "public string Id { get; }",
+          "summary": "ID da forma.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Kind",
+          "name": "Kind",
+          "kind": "property",
+          "signature": "public SpatialColliderKind Kind { get; }",
+          "summary": "Geometria descrita pelo recurso.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Normal",
+          "name": "Normal",
+          "kind": "property",
+          "signature": "public Vector3 Normal { get; }",
+          "summary": "Vetor normal para planos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Position",
+          "name": "Position",
+          "kind": "property",
+          "signature": "public Vector3 Position { get; }",
+          "summary": "Centro da caixa ou esfera, ou ponto no plano.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Radius",
+          "name": "Radius",
+          "kind": "property",
+          "signature": "public float Radius { get; }",
+          "summary": "Raio para esferas.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Physics.SpatialColliderData.Size",
+          "name": "Size",
+          "kind": "property",
+          "signature": "public Vector3 Size { get; }",
+          "summary": "Dimens\u00F5es completas da caixa.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Physics.SpatialColliderKind",
+      "name": "SpatialColliderKind",
+      "namespace": "Lunet.Physics",
+      "kind": "enum",
+      "signature": "public enum SpatialColliderKind",
+      "summary": "Forma espacial descritiva para c\u00F3digo que realiza suas pr\u00F3prias consultas.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Physics.SpatialColliderKind.Box",
+          "name": "Box",
+          "kind": "enum value",
+          "signature": "public const SpatialColliderKind Box = 0",
+          "summary": "Caixa alinhada aos eixos locais.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Physics.SpatialColliderKind.Plane",
+          "name": "Plane",
+          "kind": "enum value",
+          "signature": "public const SpatialColliderKind Plane = 2",
+          "summary": "Plano que passa pela posi\u00E7\u00E3o e usa uma normal unit\u00E1ria.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Physics.SpatialColliderKind.Sphere",
+          "name": "Sphere",
+          "kind": "enum value",
+          "signature": "public const SpatialColliderKind Sphere = 1",
+          "summary": "Esfera centrada na posi\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
           "returns": "",
           "examples": [],
           "related": [],

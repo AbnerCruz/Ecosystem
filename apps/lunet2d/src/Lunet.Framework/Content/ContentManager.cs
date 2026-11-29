@@ -1,6 +1,7 @@
 using Lunet.Audio;
 using System.Text.Json;
 using Lunet.Graphics;
+using Lunet.Physics;
 
 namespace Lunet.Content;
 
@@ -152,6 +153,11 @@ public sealed class ContentManager : IDisposable
             throw new InvalidDataException($"Não foi possível carregar \"{path}\": {ex.Message}", ex);
         }
     }
+
+    /// <summary>Lê uma definição reutilizável de corpos, fixtures e juntas 2D.</summary>
+    /// <param name="path">Definição .physics.json relativa a Content.</param>
+    /// <returns>Recurso que o jogo pode instanciar em um PhysicsWorld de sua escolha.</returns>
+    public PhysicsBlueprint LoadPhysicsBlueprint(string path) => new(PhysicsBlueprint.Read(ReadText(path)));
 
     /// <summary>Carrega os recursos e instâncias de uma composição espacial declarativa.</summary>
     /// <param name="path">Definição .composition.json relativa a Content.</param>

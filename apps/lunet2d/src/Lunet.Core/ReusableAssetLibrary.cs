@@ -265,6 +265,20 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.PhysicsExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var physics = Read(path);
+                var json = physics.RootElement;
+                if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Documento de física inválido.");
+                if (json.TryGetProperty("reference", out var image) && image.ValueKind != JsonValueKind.Null)
+                {
+                    if (image.ValueKind != JsonValueKind.String || !image.GetString()!.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("A referência visual da física deve ser um PNG.");
+                    string reference = "Content/" + image.GetString();
+                    Add(reference);
+                    Add(reference[..^4] + ".sprite.json", required: false);
+                }
+            }
             else if (path.EndsWith(ProjectAssetCatalog.CompositionExtension, StringComparison.OrdinalIgnoreCase))
             {
                 using var composition = Read(path);
