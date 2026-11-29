@@ -21,7 +21,8 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 ### 20261129-codex-lunet-integrado — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Itens LUNET-547 e LUNET-548. Base main `f7ef4afbfbd2faac39e3db129c8bc76f5c731333`.
 - Branch `codex/lunet-integrated-20261129` reúne os heads de #1071, #1072 e #1073 com main.
-- Primeiro arquivo de produto neste checkout: `Lunet.Studio/Data/DataTable.cs`, com regressões de importação e exportação CSV em `DataStudioTests.cs`.
+- Data Studio: transferência CSV pelo seletor do sistema, lista virtualizada e teste com 10.000 registros. Canvas: continuidade do deslocamento após a pinça.
+- Evidências e limites no [registro de execução](docs/audits/studio-mobile-first-2026-11-29.md) e no PR #1074, em rascunho.
 
 ### 20261128-codex-studio-mobile — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — verificação
 - Item: LUNET-548. Base `69a4a6f5` do PR #1071, preservado como ancestral desta branch.

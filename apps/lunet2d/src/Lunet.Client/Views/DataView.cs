@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -28,6 +30,7 @@ public sealed class DataView : UserControl
     private readonly Action _close;
     private readonly StudioAssetWorkspace _storage;
     private readonly StackPanel _page = new() { Spacing = LunetTokens.Space.S };
+    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly TextBlock _title = LunetUi.Title("");
     private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly Button _add;
@@ -59,7 +62,7 @@ public sealed class DataView : UserControl
         var root = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
-        root.Children.Add(new ScrollViewer { Content = new Border { Child = _page, MaxWidth = 760, Padding = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, 96) } });
+        root.Children.Add(_scroll);
         // New record under the thumb (a FAB, as Run in the workspace), only on the list.
         _add = LunetUi.Button("Novo registro", ButtonKind.Primary, LunetIcons.Plus, () => AddRecord());
         _add.Name = "AddRecord";
@@ -159,8 +162,22 @@ public sealed class DataView : UserControl
         if (string.IsNullOrEmpty(_status.Text)) _status.Text = $"{Table.Rows.Count} registros · {Table.Columns.Count} colunas";
         _page.Children.Clear();
         _add.IsVisible = _record is null;
-        if (_record is { } row && row < Table.Rows.Count) RecordForm(row);
-        else { _record = null; List(); }
+        var margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, 96);
+        if (_record is { } row && row < Table.Rows.Count)
+        {
+            RecordForm(row);
+            _page.MaxWidth = 728;
+            _page.Margin = margin;
+            _scroll.Content = _page;
+        }
+        else
+        {
+            _record = null;
+            var list = List();
+            list.MaxWidth = 728;
+            list.Margin = margin;
+            _scroll.Content = list;
+        }
     }
 
     private string Label(int row)
@@ -172,37 +189,64 @@ public sealed class DataView : UserControl
         return string.IsNullOrWhiteSpace(n) ? k : $"{n}";
     }
 
-    private void List()
+    private ItemsControl List()
     {
+        var header = new StackPanel { Spacing = LunetTokens.Space.S };
         var issues = Table.Validate();
         if (issues.Count > 0)
-            _page.Children.Add(Notice(string.Join("\n", issues.Take(5).Select(i => $"Registro {i.Row + 1} · {i.Column}: {i.Message}")), LunetTokens.Color.Warning));
+            header.Children.Add(Notice(string.Join("\n", issues.Take(5).Select(i => $"Registro {i.Row + 1} · {i.Column}: {i.Message}")), LunetTokens.Color.Warning));
+
         var copy = LunetUi.Button("Copiar classe C#", ButtonKind.Secondary, LunetIcons.Copy, () => _ = CopyClass());
         copy.Name = "DataCopyClass";
-        _page.Children.Add(copy);
-        _page.Children.Add(LunetUi.Button("Importar CSV como nova tabela", ButtonKind.Secondary, LunetIcons.Plus, () => _ = TransferCsv(import: true)));
-        _page.Children.Add(LunetUi.Button("Exportar CSV", ButtonKind.Secondary, LunetIcons.Copy, () => _ = TransferCsv(import: false)));
+        var actions = new WrapPanel();
+        foreach (var action in new[]
+        {
+            copy,
+            LunetUi.Button("Importar CSV como nova tabela", ButtonKind.Secondary, LunetIcons.Plus, () => _ = TransferCsv(import: true)),
+            LunetUi.Button("Exportar CSV", ButtonKind.Secondary, LunetIcons.Copy, () => _ = TransferCsv(import: false)),
+        })
+        {
+            action.Margin = new Thickness(0, 0, LunetTokens.Space.Xs, LunetTokens.Space.S);
+            actions.Children.Add(action);
+        }
+        header.Children.Add(actions);
+
         var key = Table.Columns.FirstOrDefault(c => c.Key);
         var shown = Table.Columns.Where(c => !c.Key).Take(3).ToArray();
-        for (var i = 0; i < Table.Rows.Count; i++)
+        var items = new List<object>(Table.Rows.Count + 2) { header };
+        for (int index = 0; index < Table.Rows.Count; index++) items.Add(index);
+        items.Add(ColumnEditor());
+        return new ItemsControl
         {
-            var index = i;
-            var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(LunetUi.Text(Label(i), LunetTokens.Type.Callout, weight: FontWeight.SemiBold));
-            var details = string.Join(" · ", new[] { key is null ? null : Table.Display(i, key.Name) }.Concat(shown.Skip(1).Where(c => Table.Display(i, c.Name).Length > 0).Select(c => $"{c.Name}: {Table.Display(i, c.Name)}")).Where(s => !string.IsNullOrWhiteSpace(s)));
-            if (details.Length > 0) text.Children.Add(LunetUi.Text(details, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary));
-            var card = new Button
-            {
-                Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                MinHeight = 56, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S), Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-                BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.L), Name = "Record-" + i,
-            };
-            AutomationProperties.SetName(card, "Abrir " + Label(i));
-            card.Click += (_, _) => OpenRecord(index);
-            _page.Children.Add(card);
-        }
+            ItemsSource = items,
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+            ItemTemplate = new FuncDataTemplate<int>((row, _) => RecordCard(row, key, shown)),
+        };
+    }
 
-        _page.Children.Add(Section("Colunas"));
+    private Button RecordCard(int row, DataColumn? key, DataColumn[] shown)
+    {
+        var label = Label(row);
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(LunetUi.Text(label, LunetTokens.Type.Callout, weight: FontWeight.SemiBold));
+        var details = string.Join(" · ", new[] { key is null ? null : Table.Display(row, key.Name) }.Concat(shown.Skip(1).Where(c => Table.Display(row, c.Name).Length > 0).Select(c => $"{c.Name}: {Table.Display(row, c.Name)}")).Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (details.Length > 0) text.Children.Add(LunetUi.Text(details, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary));
+        var card = new Button
+        {
+            Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            MinHeight = 56, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S), Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.L), Name = "Record-" + row,
+            Margin = new Thickness(0, 0, 0, LunetTokens.Space.S),
+        };
+        AutomationProperties.SetName(card, "Abrir " + label);
+        card.Click += (_, _) => OpenRecord(row);
+        return card;
+    }
+
+    private StackPanel ColumnEditor()
+    {
+        var columns = new StackPanel { Spacing = LunetTokens.Space.S };
+        columns.Children.Add(Section("Colunas"));
         foreach (var column in Table.Columns)
         {
             var c = column;
@@ -216,7 +260,7 @@ public sealed class DataView : UserControl
             var label = LunetUi.Text($"{column.Name} · {TypeName(column.Type)}{(column.Key ? " · chave" : "")}{(column.Required ? " · obrigatória" : "")}", LunetTokens.Type.Body);
             label.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(label);
-            _page.Children.Add(row);
+            columns.Children.Add(row);
         }
         var name = new TextBox { PlaceholderText = "Nome da coluna", MinHeight = LunetTokens.MinTouch, VerticalContentAlignment = VerticalAlignment.Center, Name = "ColumnName" };
         AutomationProperties.SetName(name, "Nome da nova coluna");
@@ -233,7 +277,8 @@ public sealed class DataView : UserControl
             try { AddColumn(name.Text, chosen); }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _status.Text = e.Message; _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger); }
         });
-        _page.Children.Add(new StackPanel { Spacing = LunetTokens.Space.Xs, Children = { name, type, addColumn } });
+        columns.Children.Add(new StackPanel { Spacing = LunetTokens.Space.Xs, Children = { name, type, addColumn } });
+        return columns;
     }
 
     private async Task TransferCsv(bool import)
