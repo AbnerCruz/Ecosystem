@@ -32,5 +32,11 @@ cmake -S "$here" -B "$stage/build" -DCMAKE_BUILD_TYPE=Release \
     -DANDROID_ABI="$2" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static \
     -DLUNET_WGPU_SDK="$stage" -DLUNET_GLSLANG_SOURCE="$stage/glslang-16.0.0"
 cmake --build "$stage/build" --parallel 2 --target lunet_wgpu_runtime
+dynamic="$("$(dirname "$compiler")/llvm-readelf" -d "$stage/build/liblunet_wgpu_runtime.so")"
+grep -Fq 'Shared library: [libwgpu_native.so]' <<<"$dynamic"
+if grep -E 'NEEDED|RPATH|RUNPATH' <<<"$dynamic" | grep -Fq "$stage"; then
+    echo "A ponte Vulkan gravou um caminho temporário nas dependências ELF." >&2
+    exit 1
+fi
 mkdir -p "$1/$2"
 install -m 0755 "$stage/lib/libwgpu_native.so" "$stage/build/liblunet_wgpu_runtime.so" "$1/$2/"
