@@ -106,6 +106,20 @@ cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
 adb shell pidof "$package" | grep -q '[0-9]'
 
+# Compile a vertex/fragment pair offline, capture its output and persist the real WGSL source.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.shader true >/dev/null
+wait_log 'shader=aberto'
+tap_accessible Executar ShaderRun
+if ! wait_log 'shader=vulkan'; then
+    adb exec-out screencap -p > "$out/android-shader-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-shader-vulkan.png"
+tap_accessible Salvar ShaderSave
+wait_log 'shader=salvo'
+cp "$out/android-logcat.txt" "$out/android-shader-logcat.txt"
+
 # Create, select and extrude real geometry through Android input.
 adb logcat -c
 adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.geometry true >/dev/null

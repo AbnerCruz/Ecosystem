@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -87,6 +87,7 @@ public static class ProjectAssetCatalog
             path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Audio;
         if (path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Font;
+        if (path.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Shader;
         if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Geometry;
         if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Data;
         return null;

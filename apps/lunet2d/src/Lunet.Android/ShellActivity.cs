@@ -591,6 +591,12 @@ public sealed class ShellActivity : AvaloniaActivity
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunStudioTouchJourney(shell));
             return;
         }
+        if (Intent?.GetBooleanExtra("lunet.studio.shader", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.shader");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunShaderJourney(shell));
+            return;
+        }
         if (Intent?.GetBooleanExtra("lunet.studio.geometry", false) == true)
         {
             Intent.RemoveExtra("lunet.studio.geometry");
@@ -809,6 +815,25 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             if (ReferenceEquals(_player, player)) WavFailed(e.Message);
         }
+    }
+
+    private static async Task RunShaderJourney(LunetShell shell)
+    {
+        try
+        {
+            var studios = shell.Home.ShowStudios();
+            string path = Lunet.Client.Views.ShaderStudioView.NewPath(studios.Storage);
+            var view = studios.OpenShader(path);
+            global::Android.Util.Log.Info("lunet-e2e", "shader=aberto");
+            for (int attempt = 0; attempt < 150 && !view.HasPreviewFrame; attempt++) await Task.Delay(200);
+            if (!view.HasPreviewFrame) throw new InvalidOperationException("A prévia WGSL não apresentou pixels.");
+            global::Android.Util.Log.Info("lunet-e2e", "shader=vulkan");
+            for (int attempt = 0; attempt < 150 && !studios.Storage.Exists(path); attempt++) await Task.Delay(200);
+            if (!studios.Storage.Exists(path) || !studios.Storage.ReadText(path).Contains("@fragment", StringComparison.Ordinal))
+                throw new InvalidOperationException("A fonte WGSL não foi salva.");
+            global::Android.Util.Log.Info("lunet-e2e", "shader=salvo");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
 
     private async Task RunGeometryJourney(LunetShell shell)
