@@ -18,3 +18,13 @@ A tabela reaberta foi publicada na Biblioteca local como `Itens CSV`, versão 1.
 Em seguida, o compilador do Lunet executou o [jogo de teste](Game.cs.txt) no preview Desktop. O jogo usa `Content.LoadJson<Item[]>` e compara os dois registros com seus valores esperados. A leitura do pixel `(640,380)` na captura retornou RGB `18,177,96`. [Preview correto](preview-dados.png)
 
 Para o controle negativo, a cópia do projeto recebeu um ID diferente. Após parar e rodar novamente, o pixel retornou RGB `210,28,19`. O arquivo de origem no Studio continuou idêntico ao original, e a cópia de teste foi restaurada. [Preview do controle negativo](preview-dados-controle.png)
+
+## Roteiro DEVICE do recorte implementado
+
+A validação física permanece pendente. O APK de CI `0.0.1-dev.1000622` tem ABI `arm64-v8a`, assinatura v3 e pacote `io.lunet.studio`. Os testes Android do CI usaram um emulador x86-64. [APK ARM64](https://github.com/AbnerCruz/Ecosystem/actions/runs/46222110421/artifacts/15294299703) · [Relatório e SHA-256](https://github.com/AbnerCruz/Ecosystem/pull/1074#issuecomment-7250139618)
+
+1. No Moto G32 ou equivalente, abrir **Studios → Tabela** em modo avião. Importar [itens.csv](itens.csv) pelo seletor do Android. Voltar ao catálogo, reabrir a tabela e verificar os dois registros. Repetir a abertura em paisagem.
+2. Exportar a tabela pelo seletor do Android. Conferir que o resultado contém as duas linhas, vírgula, ponto e vírgula e acento. A fixture desktop produziu bytes idênticos aos da entrada.
+3. Importar [invalido.csv](invalido.csv). A tela deve indicar a chave duplicada no segundo registro. A tabela original e a importada devem continuar acessíveis ao reabrir.
+4. No Sprite Studio, aproximar com dois dedos e soltar um. O dedo restante deve deslocar a imagem sem pintar. Soltar ambos e tocar novamente para pintar. Salvar, voltar e reabrir para conferir o pixel.
+5. Registrar modelo, Android, ABI, versão, captura de cada resultado e logs de falhas, se houver. A prova Vulkan de CI roda em Activity de teste e os jogos continuam usando GLES.
