@@ -22,7 +22,7 @@ Versão v29.0.1.1 de [wgpu-native](https://github.com/gfx-rs/wgpu-native/release
 
 O exemplo upstream `examples/capture` executou cópia de textura para buffer com Vulkan/llvmpipe e mapeamento com status `0x1` (sucesso). O teste adicional compilou WGSL válido, inválido e válido no mesmo dispositivo. A fonte inválida produziu `wgsl:2:16` pelo escopo de validação e o módulo seguinte foi aceito. O entry point `wgpuShaderModuleGetCompilationInfo` dessa revisão está marcado `unimplemented!()` no upstream. O caminho disponível foi `wgpuDevicePushErrorScope` / `wgpuDevicePopErrorScope`. Os três segmentos `PT_LOAD` de cada biblioteca Android mostraram 16 KiB de alinhamento em `readelf -lW`.
 
-O frontend GLSL existe na C ABI e é condicionado à feature de compilação do binário. A emissão de diagnóstico em WGSL não demonstra compatibilidade com o preâmbulo GLSL ES, uniforms e samplers legados do Lunet. A amostra Android de superfície foi empacotada para x86-64, sem confirmação de execução. Vulkan/llvmpipe no Linux não comprova driver ou apresentação no Android. Nenhuma das alternativas foi qualificada para substituição nessa execução.
+O frontend GLSL existe na C ABI e é condicionado à feature de compilação do binário. A emissão de diagnóstico em WGSL não demonstra compatibilidade com o preâmbulo GLSL ES, uniforms e samplers legados do Lunet. Esse resultado antecedeu o teste de superfície Android descrito abaixo. O resultado ainda não qualifica uma substituição de GLES para jogos.
 
 ## Verificações
 
@@ -51,5 +51,20 @@ O frontend GLSL existe na C ABI e é condicionado à feature de compilação do 
 `tools/wgpu-probe/probe.c` executa um pipeline WGSL com uma textura de dois pixels e dois quads à mesma posição, em profundidades diferentes. O quad distante é enviado por último. O readback precisa encontrar vermelho no centro (textura do quad próximo) e azul no canto (clear). Antes disso, o teste verifica que um shader inválido fornece localização do erro e compila o shader válido no mesmo dispositivo.
 
 - Linux x86-64, Vulkan/llvmpipe, wgpu-native v29.0.1.1: compilação C11 com `-Wall -Wextra -Werror`, diagnóstico de WGSL e readback de textura/profundidade aprovados.
-- Android: o APK de emulação contém um `SurfaceView` e a prova em processo separado. A jornada do CI exige apresentação, redimensionamento e apresentação após retorno, com captura PNG. O APK de distribuição segue o pipeline normal.
+- Android: o APK de emulação contém um `SurfaceView` e a prova em processo separado. O CI confirmou apresentação, redimensionamento e retorno em Android 13 (API 33), x86-64, com o adaptador Vulkan SwiftShader. O APK de distribuição segue o pipeline normal.
 - ABI: o build Android usa o header do mesmo pacote cujo SHA-256 está registrado acima. A biblioteca fica vinculada somente ao APK de teste. A escolha de backend para jogos e a integração com `GraphicsDevice` ainda estão abertas.
+
+### Resultado do Android no CI
+
+No commit `7079003dbc976eeeda6cd428d3a6f09fe58d911e`, o [workflow de release e jornadas](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509) reportou 1.458 testes aprovados e nenhum reprovado. A jornada de Android e o empacotamento do APK concluíram com sucesso. O job de publicação da release foi pulado no contexto de PR.
+
+| Etapa Android 13 | Resultado |
+| --- | --- |
+| Diagnóstico WGSL e readback de textura e profundidade | Log com `wgsl:1:33` e `offscreen_texture_depth=ok` |
+| Primeira apresentação | Superfície de `320×560`. Screenshot de `320×640` |
+| Redimensionamento | Superfície de `432×784`. Screenshot de `432×864` |
+| Home e retorno | Log com `surface_destroyed`, novo dispositivo e apresentação de `432×784`. Screenshot de `432×864` |
+
+As capturas apresentam o quad vermelho à frente do fundo azul nas três etapas. A inspeção dos pixels RGB confirmou vermelho `(255,0,0)` no centro e azul `(0,0,255)` na parte visível do fundo. O [artefato da jornada](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509/artifacts/15283148905) contém as três capturas `shell/android-wgpu-{first,resized,reopened}.png` e o log `shell/android-wgpu-logcat.txt`.
+
+O [APK de CI](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509/artifacts/15283732585) contém `lunet.apk` ARM64 com o renderer GLES. SHA-256 do APK: `097004a1463af65f69e834a7ecd9776881ed68e3f84d42b1435145f01bbebdaa`. O teste Vulkan executou no APK x86-64 de emulação. A comprovação em Android fica limitada ao emulador e à Activity de teste.
