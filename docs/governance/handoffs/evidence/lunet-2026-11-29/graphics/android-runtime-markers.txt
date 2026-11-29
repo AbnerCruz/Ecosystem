@@ -1,0 +1,6 @@
+11-29 19:18:11.291  8494  8494 I lunet-e2e: runtime_manifest 960x540 75Hz
+11-29 19:18:11.428  8494  8517 I LunetGraphics: runtime_presented size=320x640
+11-29 19:18:11.456  8494  8494 I lunet-e2e: runtime_compute values=6,2,10,18
+11-29 19:16:55.240  7314  7314 I lunet-e2e: shader=aberto
+11-29 19:16:59.317  7314  7314 I lunet-e2e: shader=vulkan
+11-29 19:17:03.739  7314  7314 I lunet-e2e: shader=salvo
