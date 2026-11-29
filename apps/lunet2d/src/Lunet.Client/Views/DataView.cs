@@ -1,9 +1,11 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Lunet.Client.Ui;
 using Lunet.Core;
 using DataColumn = Lunet.Studio.Data.DataColumn;
@@ -29,6 +31,9 @@ public sealed class DataView : UserControl
     private readonly TextBlock _title = LunetUi.Title("");
     private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly Button _add;
+    private static readonly FilePickerFileType CsvFile = new("CSV") { Patterns = ["*.csv"], MimeTypes = ["text/csv"] };
+    private const int MaxCsvBytes = 16 * 1024 * 1024;
+    private bool _csvBusy;
     private int? _record;
 
     public DataView(LunetShell shell, string path, Action close, StudioAssetWorkspace? storage = null)
@@ -175,6 +180,8 @@ public sealed class DataView : UserControl
         var copy = LunetUi.Button("Copiar classe C#", ButtonKind.Secondary, LunetIcons.Copy, () => _ = CopyClass());
         copy.Name = "DataCopyClass";
         _page.Children.Add(copy);
+        _page.Children.Add(LunetUi.Button("Importar CSV como nova tabela", ButtonKind.Secondary, LunetIcons.Plus, () => _ = TransferCsv(import: true)));
+        _page.Children.Add(LunetUi.Button("Exportar CSV", ButtonKind.Secondary, LunetIcons.Copy, () => _ = TransferCsv(import: false)));
         var key = Table.Columns.FirstOrDefault(c => c.Key);
         var shown = Table.Columns.Where(c => !c.Key).Take(3).ToArray();
         for (var i = 0; i < Table.Rows.Count; i++)
@@ -227,6 +234,72 @@ public sealed class DataView : UserControl
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _status.Text = e.Message; _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger); }
         });
         _page.Children.Add(new StackPanel { Spacing = LunetTokens.Space.Xs, Children = { name, type, addColumn } });
+    }
+
+    private async Task TransferCsv(bool import)
+    {
+        if (_csvBusy) return;
+        _csvBusy = true;
+        try
+        {
+            var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
+            if (import && provider is { CanOpen: true })
+            {
+                var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Importar CSV", FileTypeFilter = [CsvFile] });
+                if (files.FirstOrDefault() is not { } file) return;
+                var schema = Table.SchemaToJson();
+                var path = await Task.Run(async () =>
+                {
+                    using (file)
+                    await using (var stream = await file.OpenReadAsync())
+                    {
+                        using var buffer = new MemoryStream();
+                        var block = new byte[81920];
+                        int read;
+                        while ((read = await stream.ReadAsync(block)) > 0)
+                        {
+                            if (buffer.Length + read > MaxCsvBytes) throw new InvalidDataException("CSV maior que 16 MiB.");
+                            buffer.Write(block, 0, read);
+                        }
+                        var imported = DataTable.Parse("[]", schema);
+                        var issues = imported.ImportCsv(new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length));
+                        if (issues.FirstOrDefault() is { } issue)
+                        {
+                            var location = issue.Row < 0 ? "CSV" : $"Registro {issue.Row + 1} · {issue.Column}";
+                            throw new InvalidDataException($"{location}: {issue.Message}");
+                        }
+                        var destination = _storage.NewPath(Folder, "tabela", ".json");
+                        _storage.WriteTextPair(destination, imported.ToJson(), SchemaPath(destination), imported.SchemaToJson());
+                        return destination;
+                    }
+                });
+                _status.Text = "Tabela importada: " + Path.GetFileName(path);
+            }
+            else if (!import && provider is { CanSave: true })
+            {
+                using var file = await provider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = "Exportar CSV",
+                    SuggestedFileName = Path.GetFileNameWithoutExtension(_path) + ".csv",
+                    DefaultExtension = "csv",
+                    FileTypeChoices = [CsvFile],
+                });
+                if (file is null) return;
+                var csv = Table.ToCsv();
+                await using var stream = await file.OpenWriteAsync();
+                await using var writer = new StreamWriter(stream);
+                await writer.WriteAsync(csv);
+                _status.Text = "CSV exportado.";
+            }
+            else throw new InvalidOperationException("Seletor de arquivos indisponível.");
+            _status.Foreground = LunetTokens.Brush(LunetTokens.Color.TextSecondary);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            _status.Text = "Falha na transferência CSV: " + e.Message;
+            _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        }
+        finally { _csvBusy = false; }
     }
 
     private async Task CopyClass()

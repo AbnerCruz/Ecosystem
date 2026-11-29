@@ -121,10 +121,12 @@ public sealed class DataTable
     }
 
     /// <summary>Parses <paramref name="text"/> by the column type and stores it; returns the problem instead of throwing.</summary>
-    public string? Set(int row, string column, string text)
+    public string? Set(int row, string column, string text) => Set(row, Column(column), text, preserveText: false);
+
+    private string? Set(int row, DataColumn col, string text, bool preserveText)
     {
-        var col = Column(column);
-        text = text.Trim();
+        var column = col.Name;
+        if (!preserveText || col.Type != DataColumnType.Text) text = text.Trim();
         if (text.Length == 0)
         {
             if (col.Required || col.Key) return $"{column} é obrigatório.";
@@ -325,54 +327,119 @@ public sealed class DataTable
     public string ToCsv()
     {
         var builder = new StringBuilder();
-        builder.AppendLine(string.Join(',', Schema.Columns.Select(c => Quote(c.Name))));
-        for (int r = 0; r < Rows.Count; r++)
-            builder.AppendLine(string.Join(',', Schema.Columns.Select(c => Quote(Display(r, c.Name)))));
+        builder.Append(string.Join(',', Schema.Columns.Select(c => Quote(c.Name)))).Append("\r\n");
+        foreach (var row in Rows)
+            builder.Append(string.Join(',', Schema.Columns.Select(c => Quote(CsvCell(row[c.Name], c.Type))))).Append("\r\n");
         return builder.ToString();
-        static string Quote(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+
+        static string Quote(string s) => s.IndexOfAny([',', ';', '"', '\n', '\r']) >= 0
+            ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+
+        static string CsvCell(JsonNode? value, DataColumnType type) =>
+            type != DataColumnType.Json && value is JsonValue scalar && scalar.TryGetValue<string>(out var text)
+                ? text : value?.ToJsonString() ?? "";
     }
 
-    /// <summary>Replaces the rows with a CSV whose header matches column names (unknown columns become Text). Returns problems found.</summary>
+    /// <summary>Replaces the rows only after parsing and validating the CSV. Unknown columns become Text.</summary>
     public IReadOnlyList<DataIssue> ImportCsv(string csv)
     {
-        var lines = ParseCsv(csv);
+        List<List<string>> lines;
+        try { lines = ParseCsv(csv.TrimStart('\uFEFF')); }
+        catch (InvalidDataException e) { return [new DataIssue(-1, "", e.Message)]; }
         if (lines.Count == 0) return [];
         var header = lines[0];
-        foreach (var name in header.Where(n => n.Length > 0 && Schema.Columns.All(c => c.Name != n)))
-            Schema.Columns.Add(new DataColumn { Name = name });
-        Rows.Clear();
+        if (header.Any(string.IsNullOrWhiteSpace) || header.Distinct(StringComparer.Ordinal).Count() != header.Count)
+            return [new DataIssue(-1, "", "O cabeçalho CSV contém colunas vazias ou repetidas.")];
+
+        var candidate = new DataTable(Schema with { Columns = [.. Schema.Columns] });
+        var columns = header.Select(name =>
+            Schema.Columns.FirstOrDefault(c => c.Name == name) ?? new DataColumn { Name = name }).ToArray();
+        candidate.Schema.Columns.AddRange(columns.Where(c => !Schema.Columns.Contains(c)));
         var issues = new List<DataIssue>();
-        foreach (var line in lines.Skip(1).Where(l => l.Any(v => v.Length > 0)))
+        for (int line = 1; line < lines.Count; line++)
         {
-            Rows.Add(new JsonObject());
-            for (int i = 0; i < header.Count && i < line.Count; i++)
-                if (header[i].Length > 0 && Set(Rows.Count - 1, header[i], line[i]) is { } problem)
-                    issues.Add(new DataIssue(Rows.Count - 1, header[i], problem));
+            var cells = lines[line];
+            if (cells.Count != columns.Length)
+            {
+                issues.Add(new DataIssue(line - 1, "", $"Esperadas {columns.Length} células no registro, encontradas {cells.Count}."));
+                continue;
+            }
+            candidate.Rows.Add(new JsonObject());
+            for (int i = 0; i < cells.Count; i++)
+                if (candidate.Set(candidate.Rows.Count - 1, columns[i], cells[i], preserveText: true) is { } problem)
+                    issues.Add(new DataIssue(line - 1, columns[i].Name, problem));
         }
-        return issues;
+        if (issues.Count == 0) issues.AddRange(candidate.Validate());
+        if (issues.Count > 0) return issues;
+        Schema = candidate.Schema;
+        Rows.Clear();
+        Rows.AddRange(candidate.Rows);
+        return [];
+    }
+
+    private static char CsvDelimiter(string csv)
+    {
+        bool quoted = false;
+        bool semicolon = false;
+        foreach (char ch in csv)
+        {
+            if (ch == '"') quoted = !quoted;
+            if (quoted) continue;
+            if (ch is '\r' or '\n') break;
+            if (ch == ',') return ',';
+            if (ch == ';') semicolon = true;
+        }
+        return semicolon ? ';' : ',';
     }
 
     private static List<List<string>> ParseCsv(string csv)
     {
+        char delimiter = CsvDelimiter(csv);
         var rows = new List<List<string>>();
         var row = new List<string>();
         var cell = new StringBuilder();
-        bool quoted = false;
+        bool quoted = false, closed = false;
+
+        InvalidDataException InvalidField() => new($"Aspas inválidas no registro CSV {rows.Count + 1}.");
+
+        void EndCell()
+        {
+            row.Add(cell.ToString());
+            cell.Clear();
+            closed = false;
+        }
+
         for (int i = 0; i < csv.Length; i++)
         {
             char ch = csv[i];
             if (quoted)
             {
-                if (ch == '"' && i + 1 < csv.Length && csv[i + 1] == '"') { cell.Append('"'); i++; }
-                else if (ch == '"') quoted = false;
-                else cell.Append(ch);
+                if (ch != '"') cell.Append(ch);
+                else if (i + 1 < csv.Length && csv[i + 1] == '"') { cell.Append('"'); i++; }
+                else { quoted = false; closed = true; }
             }
-            else if (ch == '"') quoted = true;
-            else if (ch is ',' or ';') { row.Add(cell.ToString()); cell.Clear(); }
-            else if (ch == '\n') { row.Add(cell.ToString().TrimEnd('\r')); cell.Clear(); rows.Add(row); row = []; }
+            else if (ch == delimiter) EndCell();
+            else if (ch is '\r' or '\n')
+            {
+                EndCell();
+                rows.Add(row);
+                row = [];
+                if (ch == '\r' && i + 1 < csv.Length && csv[i + 1] == '\n') i++;
+            }
+            else if (closed) throw InvalidField();
+            else if (ch == '"')
+            {
+                if (cell.Length != 0) throw InvalidField();
+                quoted = true;
+            }
             else cell.Append(ch);
         }
-        if (cell.Length > 0 || row.Count > 0) { row.Add(cell.ToString().TrimEnd('\r')); rows.Add(row); }
+        if (quoted) throw InvalidField();
+        if (closed || cell.Length > 0 || row.Count > 0)
+        {
+            EndCell();
+            rows.Add(row);
+        }
         return rows;
     }
 

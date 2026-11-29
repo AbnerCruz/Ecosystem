@@ -15,7 +15,7 @@ public sealed class StudioCanvasGestureTests
         new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased);
 
     [Fact]
-    public void PinchBeforeTouchSlopDoesNotEditAndRemainingFingerCannotPaint()
+    public void PinchBeforeTouchSlopDoesNotEditAndRemainingFingerKeepsPanning()
         => InCanvas((window, canvas, edits) =>
         {
             using var first = Touch();
@@ -26,7 +26,9 @@ public sealed class StudioCanvasGestureTests
             Move(window, canvas, second, new(180, 90));
             Assert.True(canvas.Zoom > 1);
             Release(window, canvas, second, new(180, 90));
+            var pan = canvas.Pan;
             Move(window, canvas, first, new(125, 110));
+            Assert.Equal(pan + new Vector(32, 20), canvas.Pan);
             Release(window, canvas, first, new(125, 110));
             Assert.Empty(edits);
         });

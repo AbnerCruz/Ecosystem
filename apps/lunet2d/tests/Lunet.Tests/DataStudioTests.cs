@@ -127,6 +127,33 @@ public sealed class DataStudioTests
     }
 
     [Fact]
+    public void Csv_RoundTripsQuotedFieldsAndSupportsSemicolonHeaders()
+    {
+        var table = DataTable.Create("Item", new DataColumn { Name = "nome" }, new DataColumn { Name = "valor", Type = DataColumnType.Number });
+        Assert.Empty(table.ImportCsv("nome;valor\r\n\"a; b\r\nc\";1,5\r\n"));
+        var exported = table.ToCsv();
+        Assert.Contains("nome,valor\r\n", exported);
+        Assert.Empty(table.ImportCsv(exported));
+        Assert.Equal("a; b\r\nc", table.Display(0, "nome"));
+        Assert.Equal("1.5", table.Display(0, "valor"));
+    }
+
+    [Theory]
+    [InlineData("id,vida\nnovo,abc\n")]
+    [InlineData("id,vida\nnovo,3,extra\n")]
+    [InlineData("id,vida\n\"novo,3\n")]
+    [InlineData("id,vida,vida\nnovo,3,4\n")]
+    public void Csv_InvalidImportPreservesRowsAndSchema(string csv)
+    {
+        var table = DataTable.Parse(Enemies);
+        var original = table.ToJson();
+        var schema = table.SchemaToJson();
+        Assert.NotEmpty(table.ImportCsv(csv));
+        Assert.Equal(original, table.ToJson());
+        Assert.Equal(schema, table.SchemaToJson());
+    }
+
+    [Fact]
     public void CSharpClass_PreservesEscapedKeysAndResolvesCollidingMemberNames()
     {
         const string first = "filé\\a\"\n";

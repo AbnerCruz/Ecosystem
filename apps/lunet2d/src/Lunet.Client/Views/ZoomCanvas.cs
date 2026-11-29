@@ -118,7 +118,9 @@ public abstract class ZoomCanvas : Control
     private void Press(PointerPressedEventArgs e)
     {
         var pointer = e.Pointer;
-        if (pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        var buttons = e.GetCurrentPoint(this).Properties;
+        bool mousePan = pointer.Type == PointerType.Mouse && buttons.IsMiddleButtonPressed;
+        if (pointer.Type == PointerType.Mouse && !buttons.IsLeftButtonPressed && !mousePan)
             return;
         if (_pointers.ContainsKey(pointer)) return;
         if (_pointers.Count > 0 &&
@@ -132,8 +134,9 @@ public abstract class ZoomCanvas : Control
         if (_pointers.Count == 1)
         {
             _pressPosition = position;
+            _gesture = mousePan;
             _pending = pointer.Type == PointerType.Touch;
-            if (!_pending) Hit(position);
+            if (!_pending && !_gesture) Hit(position);
         }
         else if (_pointers.Count == 2)
         {
@@ -145,13 +148,14 @@ public abstract class ZoomCanvas : Control
 
     private void Move(PointerEventArgs e)
     {
-        if (!_pointers.ContainsKey(e.Pointer)) return;
+        if (!_pointers.TryGetValue(e.Pointer, out var previous)) return;
         e.Handled = true;
         Point position = e.GetPosition(this);
         _pointers[e.Pointer] = position;
         if (_gesture)
         {
             if (_pointers.Count >= 2) UpdateGesture();
+            else SetView(Zoom, Pan + (position - previous));
             return;
         }
         if (_pending)
