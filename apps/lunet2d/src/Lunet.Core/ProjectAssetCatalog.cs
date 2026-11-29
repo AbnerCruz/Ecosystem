@@ -67,6 +67,8 @@ public static class ProjectAssetCatalog
                 result.Add(new ProjectAsset(path, ProjectAssetKind.TileMap, null, ContentPath(path)));
                 continue;
             }
+            if (path.EndsWith(".sprite-clips.json", StringComparison.OrdinalIgnoreCase) &&
+                paths.Contains(path[..^".sprite-clips.json".Length] + ".sprite.json")) continue;
             if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
                 paths.Contains(path[..^".png".Length] + ".sprite.json")) continue;
             if (path.EndsWith(GeometrySourceExtension, StringComparison.OrdinalIgnoreCase))

@@ -8,9 +8,9 @@ public sealed class SpriteHistory
 {
     public const long MaxBytes = 32L * 1024 * 1024;
 
-    private sealed record Entry(int Frame, uint[]? Pixels, List<uint[]>? Frames, int Fps, int Width, int Height)
+    private sealed record Entry(Guid Layer, int Frame, uint[]? Pixels, SpriteDocument? Document, int Width, int Height)
     {
-        public long Bytes => (Pixels?.LongLength ?? 0) * 4 + (Frames?.Sum(f => f.LongLength) ?? 0) * 4 + 64;
+        public long Bytes => (Pixels?.LongLength ?? 0) * 4 + (Document?.RawBytes ?? 0) + 64;
     }
 
     private readonly List<Entry> _undo = [];
@@ -24,6 +24,23 @@ public sealed class SpriteHistory
 
     /// <summary>Snapshot of the whole document, for frame add/remove/reorder, FPS or resize.</summary>
     public void Checkpoint(SpriteDocument document) { Push(Full(document)); _redo.Clear(); }
+
+    public void ChangeDocument(SpriteDocument document, Action edit)
+    {
+        var before = Full(document);
+        try
+        {
+            edit();
+            document.Validate();
+        }
+        catch
+        {
+            Apply(document, before);
+            throw;
+        }
+        _redo.Clear();
+        Push(before);
+    }
 
     /// <summary>Snapshot of one frame, for drawing tools.</summary>
     public void CheckpointFrame(SpriteDocument document, int frame)
@@ -45,13 +62,13 @@ public sealed class SpriteHistory
             Apply(document, entry);
             return;
         }
-        if (document.Frames[entry.Frame].AsSpan().SequenceEqual(entry.Pixels)) return;
+        if (document.FrameLayer(entry.Layer) is { } layer && layer[entry.Frame].AsSpan().SequenceEqual(entry.Pixels)) return;
         _redo.Clear();
         Push(entry);
     }
 
     private static Entry CaptureFrame(SpriteDocument document, int frame) =>
-        new(frame, (uint[])document.Frames[frame].Clone(), null, document.Fps, document.Width, document.Height);
+        new(document.ActiveLayerId, frame, (uint[])document.Frames[frame].Clone(), null, document.Width, document.Height);
 
     public SpriteDocument Undo(SpriteDocument current) => Move(current, _undo, _redo);
     public SpriteDocument Redo(SpriteDocument current) => Move(current, _redo, _undo);
@@ -67,7 +84,7 @@ public sealed class SpriteHistory
     }
 
     private static Entry Full(SpriteDocument d) =>
-        new(-1, null, d.Frames.Select(f => (uint[])f.Clone()).ToList(), d.Fps, d.Width, d.Height);
+        new(Guid.Empty, -1, null, d.Duplicate(), d.Width, d.Height);
 
     private void Push(Entry entry)
     {
@@ -81,8 +98,9 @@ public sealed class SpriteHistory
         if (from.Count == 0) return current;
         var entry = from[^1];
         from.RemoveAt(from.Count - 1);
-        to.Add(entry.Frame >= 0 && entry.Frame < current.Frames.Count && entry.Width == current.Width && entry.Height == current.Height
-            ? new Entry(entry.Frame, (uint[])current.Frames[entry.Frame].Clone(), null, current.Fps, current.Width, current.Height)
+        var layer = current.FrameLayer(entry.Layer);
+        to.Add(entry.Frame >= 0 && layer is not null && entry.Frame < layer.Count && entry.Width == current.Width && entry.Height == current.Height
+            ? new Entry(entry.Layer, entry.Frame, (uint[])layer[entry.Frame].Clone(), null, current.Width, current.Height)
             : Full(current));
         Apply(current, entry);
         return current;
@@ -90,11 +108,8 @@ public sealed class SpriteHistory
 
     private static void Apply(SpriteDocument document, Entry entry)
     {
-        document.Width = entry.Width;
-        document.Height = entry.Height;
-        document.Fps = entry.Fps;
-        if (entry.Frames is not null) document.Frames = entry.Frames.Select(f => (uint[])f.Clone()).ToList();
-        else if (entry.Pixels is not null && entry.Frame < document.Frames.Count)
-            document.Frames[entry.Frame] = (uint[])entry.Pixels.Clone();
+        if (entry.Document is { } full) document.Restore(full);
+        else if (entry.Pixels is not null && document.FrameLayer(entry.Layer) is { } cels && entry.Frame < cels.Count)
+            cels[entry.Frame] = (uint[])entry.Pixels.Clone();
     }
 }

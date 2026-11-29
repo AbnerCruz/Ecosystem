@@ -8223,6 +8223,30 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadSpriteClip(System.String,System.String)",
+          "name": "LoadSpriteClip",
+          "kind": "method",
+          "signature": "public SpriteAnimationClip LoadSpriteClip(string path, string? clip = null)",
+          "summary": "Carrega um clip de sprites da folha e dos metadados publicados pelo Studio.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Metadados .sprite-clips.json relativos a Content."
+            },
+            {
+              "name": "clip",
+              "type": "string",
+              "description": "Nome do clip. Nulo usa todos os quadros na ordem da folha."
+            }
+          ],
+          "returns": "Clip com a textura compartilhada e os tempos, piv\u00F4s e \u00E2ncoras dos quadros.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadStaticModel(System.String)",
           "name": "LoadStaticModel",
           "kind": "method",
@@ -16171,11 +16195,37 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.SpriteAnimationFrame.Anchors",
+          "name": "Anchors",
+          "kind": "property",
+          "signature": "public IReadOnlyDictionary\u003Cstring, Vector2\u003E Anchors { get; }",
+          "summary": "Pontos de encaixe nomeados em pixels locais do quadro.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.SpriteAnimationFrame.DurationSeconds",
           "name": "DurationSeconds",
           "kind": "property",
           "signature": "public double DurationSeconds { get; }",
           "summary": "Dura\u00E7\u00E3o do quadro em segundos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.SpriteAnimationFrame.Pivot",
+          "name": "Pivot",
+          "kind": "property",
+          "signature": "public Vector2 Pivot { get; }",
+          "summary": "Piv\u00F4 em pixels locais do quadro, com origem superior esquerda.",
           "remarks": "",
           "parameters": [],
           "returns": "",

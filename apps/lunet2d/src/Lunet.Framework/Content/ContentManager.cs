@@ -154,6 +154,12 @@ public sealed class ContentManager : IDisposable
         }
     }
 
+    /// <summary>Carrega um clip de sprites da folha e dos metadados publicados pelo Studio.</summary>
+    /// <param name="path">Metadados .sprite-clips.json relativos a Content.</param>
+    /// <param name="clip">Nome do clip. Nulo usa todos os quadros na ordem da folha.</param>
+    /// <returns>Clip com a textura compartilhada e os tempos, pivôs e âncoras dos quadros.</returns>
+    public SpriteAnimationClip LoadSpriteClip(string path, string? clip = null) => SpriteClipFile.Parse(ReadText(path)).Load(this, clip);
+
     /// <summary>Lê uma definição reutilizável de corpos, fixtures e juntas 2D.</summary>
     /// <param name="path">Definição .physics.json relativa a Content.</param>
     /// <returns>Recurso que o jogo pode instanciar em um PhysicsWorld de sua escolha.</returns>

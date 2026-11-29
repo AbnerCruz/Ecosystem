@@ -250,7 +250,11 @@ public sealed class ReusableAssetLibrary
         for (int i = 0; i < paths.Count; i++)
         {
             string path = paths[i];
-            if (path.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(path[..^".sprite.json".Length] + ".sprite-clips.json", required: false);
+            }
+            else if (path.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase))
             {
                 using var map = Read(path);
                 if (!map.RootElement.TryGetProperty("texture", out var texture) || texture.ValueKind != JsonValueKind.String)

@@ -162,6 +162,8 @@ public sealed class ResourcesPage : UserControl
         var set = all.ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Twin(string f)
         {
+            if (f.EndsWith(".sprite-clips.json", StringComparison.OrdinalIgnoreCase) &&
+                set.Contains(f[..^".sprite-clips.json".Length] + ".sprite.json")) return true;
             if (f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && set.Contains(f[..^4] + ".sprite.json")) return true;
             if (f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) && (set.Contains(f[..^4] + ".sfx.json") || set.Contains(f[..^4] + ".song.json"))) return true;
             if (f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) && set.Contains(f[..^4] + GeometryStudioView.Extension)) return true;
