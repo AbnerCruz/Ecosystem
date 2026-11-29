@@ -7,7 +7,7 @@
   </PropertyGroup>
   <Target Name="BuildLunetWgpuRuntime" BeforeTargets="PrepareForBuild"
           Condition="'$(LunetWgpuAbi)' != ''"
-          Inputs="$(LunetWgpuSource)surface.c;$(LunetWgpuSource)surface.h;$(LunetWgpuSource)sprites.c;$(LunetWgpuSource)build-android.sh"
+          Inputs="$(LunetWgpuSource)surface.c;$(LunetWgpuSource)surface.h;$(LunetWgpuSource)sprites.c;$(LunetWgpuSource)glsl.c;$(LunetWgpuSource)CMakeLists.txt;$(LunetWgpuSource)fetch-glslang.sh;$(LunetWgpuSource)build-android.sh"
           Outputs="$(LunetWgpuPath)/$(LunetWgpuAbi)/liblunet_wgpu_runtime.so;$(LunetWgpuPath)/$(LunetWgpuAbi)/libwgpu_native.so">
     <Exec Command="bash &quot;$(LunetWgpuSource)build-android.sh&quot; &quot;$(LunetWgpuPath)&quot; $(LunetWgpuAbi)" />
   </Target>
@@ -15,6 +15,7 @@
     <AndroidNativeLibrary Include="$(LunetWgpuPath)/$(LunetWgpuAbi)/liblunet_wgpu_runtime.so" />
     <AndroidNativeLibrary Include="$(LunetWgpuPath)/$(LunetWgpuAbi)/libwgpu_native.so" />
     <AndroidAsset Include="$(LunetWgpuSource)LICENSE.MIT" Link="licenses/wgpu-native/LICENSE.MIT" />
+    <AndroidAsset Include="$(LunetWgpuSource)LICENSE.glslang" Link="licenses/glslang/LICENSE.txt" />
     <AndroidAsset Include="$(LunetWgpuSource)LICENSE.APACHE" Link="licenses/wgpu-native/LICENSE.APACHE" />
   </ItemGroup>
 </Project>

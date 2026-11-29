@@ -5,12 +5,17 @@
 #include <stdlib.h>
 
 typedef struct {
+    WGPUShaderModule fragment;
+    WGPURenderPipeline pipelines[2][5];
+} SpriteProgram;
+
+typedef struct {
     LunetSurface *surface;
     WGPUShaderModule shader;
-    WGPURenderPipeline pipelines[2][5];
+    SpriteProgram builtin;
     WGPUBindGroupLayout layout;
     WGPUSampler samplers[2][2];
-    WGPUBuffer vertices, indices;
+    WGPUBuffer vertices, indices, uniforms;
     uint32_t max_quads;
 } SpriteRenderer;
 
@@ -42,17 +47,25 @@ static WGPUBuffer buffer(WGPUDevice device, uint64_t size, WGPUBufferUsage usage
     return wgpuDeviceCreateBuffer(device, &descriptor);
 }
 
+enum { LUNET_UNIFORM_BYTES = 16384 };
+
+static void release_program(SpriteProgram *program) {
+    for (int target = 0; target < 2; target++)
+        for (int mode = 0; mode < 5; mode++)
+            if (program->pipelines[target][mode]) wgpuRenderPipelineRelease(program->pipelines[target][mode]);
+    if (program->fragment) wgpuShaderModuleRelease(program->fragment);
+}
+
 void lunet_sprites_close(SpriteRenderer *renderer) {
     if (!renderer) return;
-    for (int i = 0; i < 2; i++) {
-        for (int j = 0; j < 5; j++)
-            if (renderer->pipelines[i][j]) wgpuRenderPipelineRelease(renderer->pipelines[i][j]);
+    release_program(&renderer->builtin);
+    for (int i = 0; i < 2; i++)
         for (int j = 0; j < 2; j++)
             if (renderer->samplers[i][j]) wgpuSamplerRelease(renderer->samplers[i][j]);
-    }
     if (renderer->shader) wgpuShaderModuleRelease(renderer->shader);
     if (renderer->layout) wgpuBindGroupLayoutRelease(renderer->layout);
     if (renderer->indices) wgpuBufferRelease(renderer->indices);
+    if (renderer->uniforms) wgpuBufferRelease(renderer->uniforms);
     if (renderer->vertices) wgpuBufferRelease(renderer->vertices);
     free(renderer);
 }
@@ -71,21 +84,26 @@ SpriteRenderer *lunet_sprites_open(LunetSurface *surface, uint32_t max_quads) {
     shader.nextInChain = &wgsl.chain;
     renderer->shader = wgpuDeviceCreateShaderModule(device, &shader);
 
-    WGPUBindGroupLayoutEntry layout[] = {WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
-    layout[0].visibility = layout[1].visibility = WGPUShaderStage_Fragment;
+    WGPUBindGroupLayoutEntry layout[] = {
+        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
+    };
+    layout[0].visibility = layout[1].visibility = layout[2].visibility = WGPUShaderStage_Fragment;
     layout[0].texture.sampleType = WGPUTextureSampleType_Float;
     layout[0].texture.viewDimension = WGPUTextureViewDimension_2D;
     layout[1].binding = 1;
     layout[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    layout[2].binding = 2;
+    layout[2].buffer.type = WGPUBufferBindingType_Uniform;
     WGPUBindGroupLayoutDescriptor bind = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    bind.entryCount = 2;
+    bind.entryCount = 3;
     bind.entries = layout;
     renderer->layout = wgpuDeviceCreateBindGroupLayout(device, &bind);
 
     renderer->vertices = buffer(device, max_quads * 4 * sizeof(Vertex), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
     renderer->indices = buffer(device, max_quads * 6 * sizeof(uint16_t), WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst);
+    renderer->uniforms = buffer(device, LUNET_UNIFORM_BYTES, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     uint16_t *indices = malloc(max_quads * 6 * sizeof(*indices));
-    if (!indices || !renderer->shader || !renderer->layout || !renderer->indices || !renderer->vertices) {
+    if (!indices || !renderer->shader || !renderer->layout || !renderer->indices || !renderer->vertices || !renderer->uniforms) {
         free(indices);
         lunet_sprites_close(renderer);
         return NULL;
@@ -151,8 +169,8 @@ static WGPUBlendComponent blend(WGPUBlendFactor source, WGPUBlendFactor destinat
     return (WGPUBlendComponent){.operation = WGPUBlendOperation_Add, .srcFactor = source, .dstFactor = destination};
 }
 
-static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, int screen, int mode) {
-    WGPURenderPipeline result = renderer->pipelines[screen][mode];
+static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgram *program, int screen, int mode) {
+    WGPURenderPipeline result = program->pipelines[screen][mode];
     if (result) return result;
     WGPUBlendComponent alpha = blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha);
     WGPUBlendComponent add = blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_One);
@@ -169,8 +187,8 @@ static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, int screen, 
     target.format = screen ? lunet_surface_format(renderer->surface) : WGPUTextureFormat_RGBA8Unorm;
     target.blend = mode == 2 ? NULL : &blends[mode];
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
-    fragment.module = renderer->shader;
-    fragment.entryPoint = (WGPUStringView){"fs", 2};
+    fragment.module = program->fragment ? program->fragment : renderer->shader;
+    fragment.entryPoint = program->fragment ? (WGPUStringView){"main", 4} : (WGPUStringView){"fs", 2};
     fragment.targetCount = 1;
     fragment.targets = &target;
     const WGPUVertexAttribute attributes[] = {
@@ -198,7 +216,54 @@ static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, int screen, 
     pipeline.fragment = &fragment;
     result = wgpuDeviceCreateRenderPipeline(device, &pipeline);
     wgpuPipelineLayoutRelease(pipeline.layout);
-    return renderer->pipelines[screen][mode] = result;
+    return program->pipelines[screen][mode] = result;
+}
+
+typedef struct {
+    char *message;
+    size_t capacity;
+    bool success;
+} ShaderValidation;
+
+static void shader_checked(WGPUPopErrorScopeStatus status, WGPUErrorType type, WGPUStringView message,
+                           void *output, void *unused) {
+    (void)unused;
+    ShaderValidation *result = output;
+    result->success = status == WGPUPopErrorScopeStatus_Success && type == WGPUErrorType_NoError;
+    if (!result->success && message.data && result->capacity) {
+        size_t count = message.length < result->capacity - 1 ? message.length : result->capacity - 1;
+        memcpy(result->message, message.data, count);
+        result->message[count] = '\0';
+    }
+}
+
+void lunet_sprite_shader_close(SpriteProgram *program) {
+    if (!program) return;
+    release_program(program);
+    free(program);
+}
+
+SpriteProgram *lunet_sprite_shader_open(SpriteRenderer *renderer, const uint32_t *words, uint32_t length,
+                                        char *error, size_t error_capacity) {
+    SpriteProgram *program = calloc(1, sizeof(*program));
+    if (!program) return NULL;
+    WGPUDevice device = lunet_surface_device(renderer->surface);
+    WGPUShaderSourceSPIRV spirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
+    spirv.codeSize = length;
+    spirv.code = words;
+    WGPUShaderModuleDescriptor descriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    descriptor.nextInChain = &spirv.chain;
+    wgpuDevicePushErrorScope(device, WGPUErrorFilter_Validation);
+    program->fragment = wgpuDeviceCreateShaderModule(device, &descriptor);
+    WGPURenderPipeline pipeline = program->fragment ? sprite_pipeline(renderer, program, 0, 0) : NULL;
+    ShaderValidation result = {.message = error, .capacity = error_capacity};
+    // The selected wgpu-native release invokes this callback inline.
+    wgpuDevicePopErrorScope(device, (WGPUPopErrorScopeCallbackInfo){
+        .mode = WGPUCallbackMode_AllowSpontaneous, .callback = shader_checked, .userdata1 = &result,
+    });
+    if (pipeline && result.success) return program;
+    lunet_sprite_shader_close(program);
+    return NULL;
 }
 
 static WGPUBindGroup for_sampler(SpriteRenderer *renderer, SpriteTexture *texture, int filter, int wrap) {
@@ -207,10 +272,11 @@ static WGPUBindGroup for_sampler(SpriteRenderer *renderer, SpriteTexture *textur
         const WGPUBindGroupEntry entries[] = {
             {.binding = 0, .textureView = texture->view},
             {.binding = 1, .sampler = renderer->samplers[filter][wrap]},
+            {.binding = 2, .buffer = renderer->uniforms, .size = LUNET_UNIFORM_BYTES},
         };
         WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
         descriptor.layout = renderer->layout;
-        descriptor.entryCount = 2;
+        descriptor.entryCount = 3;
         descriptor.entries = entries;
         *group = wgpuDeviceCreateBindGroup(lunet_surface_device(renderer->surface), &descriptor);
     }
@@ -219,19 +285,22 @@ static WGPUBindGroup for_sampler(SpriteRenderer *renderer, SpriteTexture *textur
 
 int lunet_sprites_draw(SpriteRenderer *renderer, SpriteTexture *target, SpriteTexture *source,
                        const Vertex *vertices, uint32_t quad_count, int mode, int filter, int wrap,
+                       SpriteProgram *program, const float *uniforms, uint32_t uniform_bytes,
                        uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
     if (!quad_count || quad_count > renderer->max_quads || !width || !height ||
         !source || source == target || mode < 0 || mode > 4 || (unsigned)filter > 1 || (unsigned)wrap > 1 ||
+        uniform_bytes > LUNET_UNIFORM_BYTES || uniform_bytes % 4 ||
         lunet_surface_faulted(renderer->surface)) return 0;
     WGPUTextureView view = target ? target->view : lunet_surface_view(renderer->surface);
     if (!view) return 0;
     WGPUDevice device = lunet_surface_device(renderer->surface);
     WGPUQueue queue = lunet_surface_queue(renderer->surface);
-    WGPURenderPipeline pipeline = sprite_pipeline(renderer, target == NULL, mode);
+    WGPURenderPipeline pipeline = sprite_pipeline(renderer, program ? program : &renderer->builtin, target == NULL, mode);
     WGPUBindGroup group = for_sampler(renderer, source, filter, wrap);
     if (!pipeline || !group || lunet_surface_faulted(renderer->surface)) return 0;
     uint64_t size = quad_count * 4 * sizeof(*vertices);
     wgpuQueueWriteBuffer(queue, renderer->vertices, 0, vertices, size);
+    if (uniform_bytes) wgpuQueueWriteBuffer(queue, renderer->uniforms, 0, uniforms, uniform_bytes);
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, NULL);
     WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
     color.view = view;

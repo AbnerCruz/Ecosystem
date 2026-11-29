@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Text;
 using Lunet.Graphics;
 using Lunet.Runtime.Profiling;
 
@@ -11,6 +12,7 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
     private readonly record struct Texture(nint Native, TextureFilter Filter);
     private readonly Dictionary<int, Texture> _textures = [];
     private readonly Dictionary<int, int> _targets = [];
+    private readonly Dictionary<int, (nint Native, SpriteUniformLayout Uniforms)> _shaders = [];
     private readonly TextureAllocationTracker _memory = new();
     private readonly SpriteVertex[] _staging = new SpriteVertex[SpriteBatch.MaxQuads * 4];
     private readonly nint _surface;
@@ -159,11 +161,55 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
 
     public void SetDrawState(DrawState state) => _state = state;
 
-    public int CreateShader(string fragmentSource) =>
-        throw new ShaderCompileException("Este backend wgpu ainda não aceita código GLSL ES de fragmento.");
+    public int CreateShader(string fragmentSource)
+    {
+        Guard();
+        if (!fragmentSource.StartsWith(Shader.Prelude, StringComparison.Ordinal))
+            throw new ShaderCompileException("O shader GLSL precisa usar o prelúdio de sprites do Lunet.");
+        const string prelude = """
+            #version 310 es
+            precision mediump float;
+            layout(location = 0) in vec2 vUv;
+            layout(location = 1) in vec4 vColor;
+            layout(set = 0, binding = 0) uniform mediump texture2D lunet_internal_texture;
+            layout(set = 0, binding = 1) uniform mediump sampler lunet_internal_sampler;
+            #define uTex sampler2D(lunet_internal_texture, lunet_internal_sampler)
+            layout(location = 0) out vec4 outColor;
+            #line 1
 
-    public void DeleteShader(int handle) =>
-        throw new ArgumentOutOfRangeException(nameof(handle), "Este dispositivo não contém shaders de jogo.");
+            """;
+        string source = prelude + fragmentSource[Shader.Prelude.Length..];
+        Span<byte> diagnostic = stackalloc byte[4096];
+        diagnostic.Clear();
+        fixed (byte* error = diagnostic)
+        {
+            uint* code = Native.GlslCompile(source, out nuint size, error, (nuint)diagnostic.Length);
+            if (code is null) throw InvalidShader(diagnostic);
+            try
+            {
+                var uniforms = new SpriteUniformLayout(new ReadOnlySpan<uint>(code, checked((int)size)));
+                nint shader = Native.ShaderOpen(_renderer, code, checked((uint)size), error, (nuint)diagnostic.Length);
+                if (shader == 0) throw InvalidShader(diagnostic);
+                int handle = checked(_nextHandle++);
+                _shaders.Add(handle, (shader, uniforms));
+                return handle;
+            }
+            finally { Native.GlslFree(code); }
+        }
+    }
+
+    public void DeleteShader(int handle)
+    {
+        Guard();
+        if (_shaders.Remove(handle, out var shader)) Native.ShaderClose(shader.Native);
+    }
+
+    private static ShaderCompileException InvalidShader(ReadOnlySpan<byte> message)
+    {
+        int end = message.IndexOf((byte)0);
+        if (end >= 0) message = message[..end];
+        return new ShaderCompileException(message.IsEmpty ? "O wgpu rejeitou o shader." : Encoding.UTF8.GetString(message));
+    }
 
     public void DrawQuads(int textureHandle, ReadOnlySpan<SpriteVertex> vertices, int quadCount, in Matrix4x4 projection)
     {
@@ -186,17 +232,26 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
             upload[i] = vertex;
         }
         Draw(texture.Native, upload, quadCount, _state.Blend, _state.Sampler?.Filter ?? texture.Filter,
-            _state.Sampler?.Wrap ?? TextureWrap.Clamp, clip);
+            _state.Sampler?.Wrap ?? TextureWrap.Clamp, clip, _state.Shader);
         FrameDrawCalls++;
         FrameTriangles += quadCount * 2;
     }
 
-    private void Draw(nint source, ReadOnlySpan<SpriteVertex> vertices, int count, BlendMode blend, TextureFilter filter, TextureWrap wrap, RectI clip)
+    private void Draw(nint source, ReadOnlySpan<SpriteVertex> vertices, int count, BlendMode blend, TextureFilter filter, TextureWrap wrap, RectI clip, int shaderHandle = 0)
     {
+        nint shader = 0;
+        ReadOnlySpan<float> uniforms = [];
+        if (shaderHandle != 0)
+        {
+            var program = _shaders[shaderHandle];
+            shader = program.Native;
+            uniforms = program.Uniforms.Pack(_state.Uniforms);
+        }
         nint target = _target == 0 ? _screen : _textures[_target].Native;
         fixed (SpriteVertex* data = vertices)
+        fixed (float* packed = uniforms)
             if (Native.SpritesDraw(_renderer, target, source, data, count, (int)blend, filter == TextureFilter.Linear ? 1 : 0,
-                (int)wrap, clip.X, clip.Y, clip.Width, clip.Height) == 0)
+                (int)wrap, shader, packed, uniforms.Length * sizeof(float), clip.X, clip.Y, clip.Width, clip.Height) == 0)
                 throw new InvalidOperationException("Falha ao enviar sprites ao dispositivo wgpu.");
     }
 
@@ -247,6 +302,9 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
         foreach (var texture in _textures.Values) Native.TextureClose(texture.Native);
         _textures.Clear();
         _targets.Clear();
+        foreach (var shader in _shaders.Values) Native.ShaderClose(shader.Native);
+        _shaders.Clear();
+        _memory.Reset();
         Native.TextureClose(_white);
         Native.TextureClose(_screen);
         Native.SpritesClose(_renderer);
@@ -266,7 +324,14 @@ public sealed unsafe class WgpuGraphicsBackend : IGraphicsBackend, IDisposable
         [DllImport(Library, EntryPoint = "lunet_texture_open")] public static extern nint TextureOpen(nint renderer, int width, int height, byte* bytes);
         [DllImport(Library, EntryPoint = "lunet_texture_close")] public static extern void TextureClose(nint texture);
         [DllImport(Library, EntryPoint = "lunet_texture_read")] public static extern int TextureRead(nint renderer, nint texture, byte* destination, nuint size);
+        [DllImport(Library, EntryPoint = "lunet_glsl_compile")]
+        public static extern uint* GlslCompile([MarshalAs(UnmanagedType.LPUTF8Str)] string source, out nuint wordCount, byte* error, nuint capacity);
+        [DllImport(Library, EntryPoint = "lunet_glsl_free")] public static extern void GlslFree(uint* words);
+        [DllImport(Library, EntryPoint = "lunet_sprite_shader_open")]
+        public static extern nint ShaderOpen(nint renderer, uint* words, uint count, byte* error, nuint capacity);
+        [DllImport(Library, EntryPoint = "lunet_sprite_shader_close")] public static extern void ShaderClose(nint shader);
         [DllImport(Library, EntryPoint = "lunet_sprites_draw")]
-        public static extern int SpritesDraw(nint renderer, nint target, nint source, SpriteVertex* vertices, int count, int mode, int filter, int wrap, int x, int y, int width, int height);
+        public static extern int SpritesDraw(nint renderer, nint target, nint source, SpriteVertex* vertices, int count, int mode, int filter, int wrap,
+            nint shader, float* uniforms, int uniformBytes, int x, int y, int width, int height);
     }
 }

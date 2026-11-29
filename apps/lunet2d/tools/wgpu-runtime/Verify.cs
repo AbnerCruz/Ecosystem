@@ -28,6 +28,10 @@ Expect(0,0,new Color(0,0,255).PackedRgba);
 Expect(7,7,new Color(255,0,0).PackedRgba);
 Expect(7,12,new Color(0,0,255).PackedRgba);
 for (int i = 0; i < 5; i++) Expect(4 + i * 4, 22, i == 1 ? new Color(255,0,255).PackedRgba : i == 3 ? Color.Black.PackedRgba : new Color(255,0,0).PackedRgba);
+int shaderPixel = (4 * w + 20) * 4;
+if (pixels[shaderPixel] is < 127 or > 128 || pixels[shaderPixel + 1] is < 63 or > 64 ||
+    pixels[shaderPixel + 2] != 0 || pixels[shaderPixel + 3] != 255)
+    throw new Exception($"legacy shader output: {Convert.ToHexString(pixels.AsSpan(shaderPixel, 4))}");
 host.Stop();
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene : Game
@@ -36,6 +40,7 @@ sealed class Scene : Game
     SpriteBatch batch = null!;
     Texture2D red = null!;
     RenderTarget2D target = null!;
+    Shader shader = null!;
     bool initialized;
     protected override void Initialize()
     {
@@ -47,6 +52,30 @@ sealed class Scene : Game
         batch = new(GraphicsDevice);
         red = Texture2D.CreateSolid(GraphicsDevice, 1,1,new Color(255,0,0));
         target = new(GraphicsDevice, 8,8,TextureFilter.Point);
+        try
+        {
+            using var invalid = Shader.FromFragmentSource(GraphicsDevice, "void main() { outColor = ; }");
+            throw new Exception("GLSL inválido foi aceito.");
+        }
+        catch (ShaderCompileException exception) when (exception.Message.Contains("ERROR:", StringComparison.Ordinal))
+        {
+            Console.WriteLine(exception.Message);
+        }
+        shader = Shader.FromFragmentSource(GraphicsDevice, """
+            uniform vec3 uWeights;
+            uniform float uAmount;
+            uniform vec4 uBias;
+            uniform vec2 uScale;
+            void main() {
+                vec4 c = texture(uTex, vUv * uScale) * vColor;
+                float level = dot(c.rgb, uWeights);
+                outColor = vec4(mix(c.rgb, vec3(level), uAmount), c.a) + uBias;
+            }
+            """);
+        shader.SetVector3("uWeights", new(0, 1, 0));
+        shader.SetFloat("uAmount", 0.5f);
+        shader.SetVector4("uBias", new(0, 0.25f, 0, 0));
+        shader.SetVector2("uScale", new(1, 1));
     }
     protected override void Draw(GameTime _)
     {
@@ -64,6 +93,9 @@ sealed class Scene : Game
         batch.Begin(BlendState.Opaque);
         batch.Draw(target.Texture, new RectangleF(4, 4, 8, 8), Color.White);
         batch.End();
+        batch.Begin(BlendState.Opaque, shader: shader);
+        batch.Draw(red, new RectangleF(20, 4, 4, 4), Color.White);
+        batch.End();
         for (int i = 0; i < blends.Length; i++)
         {
             batch.Begin(blends[i]);
@@ -71,5 +103,5 @@ sealed class Scene : Game
             batch.End();
         }
     }
-    protected override void UnloadContent() { target.Dispose(); red.Dispose(); }
+    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); }
 }

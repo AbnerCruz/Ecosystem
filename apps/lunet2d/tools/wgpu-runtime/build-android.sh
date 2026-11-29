@@ -26,8 +26,11 @@ curl --fail --silent --show-error --location --retry 2 --max-time 120 \
     "https://github.com/gfx-rs/wgpu-native/releases/download/$version/$archive" -o "$stage/$archive"
 printf '%s  %s\n' "$digest" "$stage/$archive" | sha256sum --check
 unzip -q "$stage/$archive" 'include/*' 'lib/libwgpu_native.so' -d "$stage"
-"$compiler" -std=c11 -O2 -Wall -Wextra -Werror -shared -fPIC \
-    -Wl,-z,max-page-size=16384 -I"$stage/include" "$here/surface.c" "$here/sprites.c" \
-    -L"$stage/lib" -lwgpu_native -llog -o "$stage/liblunet_wgpu_runtime.so"
+bash "$here/fetch-glslang.sh" "$stage"
+cmake -S "$here" -B "$stage/build" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="$2" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static \
+    -DLUNET_WGPU_SDK="$stage" -DLUNET_GLSLANG_SOURCE="$stage/glslang-16.0.0"
+cmake --build "$stage/build" --parallel 2 --target lunet_wgpu_runtime
 mkdir -p "$1/$2"
-install -m 0755 "$stage/lib/libwgpu_native.so" "$stage/liblunet_wgpu_runtime.so" "$1/$2/"
+install -m 0755 "$stage/lib/libwgpu_native.so" "$stage/build/liblunet_wgpu_runtime.so" "$1/$2/"

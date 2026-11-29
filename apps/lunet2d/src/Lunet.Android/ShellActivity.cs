@@ -656,11 +656,15 @@ public sealed class ShellActivity : AvaloniaActivity
                         {
                             SpriteBatch batch = null!;
                             RenderTarget2D target = null!;
+                            Shader shader = null!;
 
                             protected override void LoadContent()
                             {
                                 batch = new SpriteBatch(GraphicsDevice);
                                 target = new RenderTarget2D(GraphicsDevice, 32, 32, TextureFilter.Point);
+                                shader = Shader.FromFragmentSource(GraphicsDevice,
+                                    "uniform float uBlue; void main() { vec4 color = texture(uTex, vUv) * vColor; outColor = vec4(color.rg, uBlue, color.a); }");
+                                shader.SetFloat("uBlue", 0.5f);
                             }
 
                             protected override void Draw(GameTime time)
@@ -669,13 +673,17 @@ public sealed class ShellActivity : AvaloniaActivity
                                 GraphicsDevice.Clear(new Color(255, 32, 32));
                                 GraphicsDevice.SetRenderTarget(null);
                                 GraphicsDevice.Clear(new Color(20, 60, 200));
-                                batch.Begin(BlendState.Opaque);
+                                batch.Begin(BlendState.Opaque, shader: shader);
                                 var size = GraphicsDevice.ViewSize;
                                 batch.Draw(target.Texture, new RectangleF(size.X / 4, size.Y / 4, size.X / 2, size.Y / 2), Color.White);
                                 batch.End();
                             }
 
-                            protected override void UnloadContent() => target.Dispose();
+                            protected override void UnloadContent()
+                            {
+                                shader?.Dispose();
+                                target?.Dispose();
+                            }
                         }
                         """;
                     global::Android.Util.Log.Info("lunet-e2e", "vulkan=editor-pronto");

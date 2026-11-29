@@ -83,4 +83,10 @@ A opção `"graphicsBackend": "wgpu"` de `lunet.json` seleciona o caminho Vulkan
 
 `tools/wgpu-runtime/Android.targets` empacota as bibliotecas x86-64 e ARM64 conforme a ABI construída. A ponte C usa o header da distribuição verificada e o adaptador C# mantém identificadores de recursos por dispositivo. O teste Linux `bash tools/wgpu-runtime/verify-linux.sh` executa um `GameHost` e compara pixels lidos de um dispositivo wgpu, cobrindo sprites, recorte Fit, passagem intermediária e cinco estados de mistura. O resultado no Linux passou com Vulkan/llvmpipe. O roteiro Android abre um projeto C# com a opção pelo fluxo Rodar e solicita uma captura após a apresentação real do quadro.
 
-A implementação desta revisão executa sprites com o material padrão. A paridade GLSL ES, os comandos espaciais de produção, compute e as ferramentas espaciais do Studio ainda integram o escopo aberto de LUNET-547/548.
+Os comandos espaciais de produção, compute e as ferramentas espaciais do Studio ainda integram o escopo aberto de LUNET-547/548.
+
+### GLSL legado offline
+
+A revisão usa [glslang 16.0.0](https://github.com/KhronosGroup/glslang/tree/16.0.0), arquivo fonte SHA-256 `172385478520335147d3b03a1587424af0935398184095f24beab128a254ecc7`. O compilador faz parte da ponte APK. A execução e a exportação offline usam as bibliotecas já empacotadas e preservam o texto original. O adaptador troca somente o prelúdio por declarações Vulkan equivalentes, separa textura e sampler, remapeia as posições de entrada e agrupa os uniforms existentes. O SPIR-V compilado é validado pelo wgpu e o layout de offsets é lido das instruções do próprio módulo.
+
+O teste `verify-linux.sh` compilou a ponte C/C++, recebeu diagnóstico na linha 1 de uma fonte inválida, compilou outra fonte no mesmo dispositivo e leu resultado do shader GLSL a partir da GPU. O shader usa `uTex`, `vUv`, `vColor`, `outColor` e uniforms `float`, `vec2`, `vec3` e `vec4`. Outros tipos de uniform recebem diagnóstico quando usados nesse caminho de sprites. O roteiro Android também compila e usa um shader GLSL com uniform ao renderizar o projeto de verificação pelo comando Rodar.
