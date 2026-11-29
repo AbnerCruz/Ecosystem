@@ -130,7 +130,7 @@ Upload lunet_frame_upload(FrameCommands *frame, const void *data, uint32_t size,
         if (!page->data) { free(page); return (Upload){0}; }
         WGPUBufferDescriptor desc = WGPU_BUFFER_DESCRIPTOR_INIT;
         desc.size = PAGE_BYTES;
-        desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex | WGPUBufferUsage_Uniform;
+        desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_CopySrc | WGPUBufferUsage_Vertex | WGPUBufferUsage_Uniform;
         page->buffer = wgpuDeviceCreateBuffer(lunet_surface_device(frame->surface), &desc);
         if (!page->buffer) { free(page->data); free(page); return (Upload){0}; }
         *entry = page;
@@ -146,6 +146,25 @@ Upload lunet_frame_upload(FrameCommands *frame, const void *data, uint32_t size,
         page->dirty_end = offset + size;
     }
     return (Upload){page->buffer, offset};
+}
+
+int lunet_frame_write_buffer(FrameCommands *frame, WGPUBuffer destination, uint32_t offset,
+                            const void *data, uint32_t bytes) {
+    if (lunet_surface_faulted(frame->surface)) return 0;
+    if (!frame->encoder || bytes > PAGE_BYTES) {
+        if (!lunet_frame_flush(frame)) return 0;
+        wgpuQueueWriteBuffer(lunet_surface_queue(frame->surface), destination, offset, data, bytes);
+        frame->upload_bytes += bytes;
+        return !lunet_surface_faulted(frame->surface);
+    }
+
+    Upload staging = lunet_frame_upload(frame, data, bytes, bytes, 4);
+    if (!staging.buffer) return 0;
+    // Copies execute at their encoder position. The staging pages use immutable
+    // ranges and are uploaded before the queue executes this command buffer.
+    lunet_frame_end_pass(frame);
+    wgpuCommandEncoderCopyBufferToBuffer(frame->encoder, staging.buffer, staging.offset, destination, offset, bytes);
+    return !lunet_surface_faulted(frame->surface);
 }
 
 void lunet_frame_stats(FrameCommands *frame, uint32_t *passes, uint32_t *submits, uint64_t *upload_bytes) {

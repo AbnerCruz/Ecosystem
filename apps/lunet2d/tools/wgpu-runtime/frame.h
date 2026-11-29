@@ -16,5 +16,6 @@ void lunet_frame_end_pass(FrameCommands *frame);
 WGPURenderPassEncoder lunet_frame_pass(FrameCommands *frame, WGPUTextureView color, WGPUTextureView depth,
                                      const WGPUColor *clear_color, const float *clear_depth);
 Upload lunet_frame_upload(FrameCommands *frame, const void *data, uint32_t size, uint32_t reserve, uint32_t alignment);
+int lunet_frame_write_buffer(FrameCommands *frame, WGPUBuffer destination, uint32_t offset, const void *data, uint32_t bytes);
 void lunet_frame_stats(FrameCommands *frame, uint32_t *passes, uint32_t *submits, uint64_t *upload_bytes);
 #endif

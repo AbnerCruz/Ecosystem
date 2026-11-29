@@ -9,7 +9,7 @@ var w = 33;
 var h = 32;
 using var backend = new WgpuGraphicsBackend();
 backend.Resize(w, h);
-var scene = new Scene();
+var scene = new Scene(backend);
 var host = new GameHost(scene, backend);
 if (!host.Start(w, h)) throw host.Fault!;
 for (int i = 0; i < 3; i++)
@@ -50,7 +50,7 @@ uint[] expected = [3, 7, 21, 101];
 if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).SequenceEqual(expected))
     throw new Exception("Os valores de compute não conferem.");
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
-sealed class Scene : Game
+sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {
     readonly static BlendState[] blends = [BlendState.Alpha, BlendState.Additive, BlendState.Opaque, BlendState.Multiply, BlendState.Premultiplied];
     SpriteBatch batch = null!;
@@ -170,8 +170,11 @@ sealed class Scene : Game
             GraphicsDevice.Clear(Color.Black);
             parameters.Write(0, MemoryMarshal.AsBytes<float>([0, 1, 0, 1]));
             GraphicsDevice.DrawPrimitives(bindings, [positions, offsets], 4, instances: 2, indices: indices);
+            int submitted = nativeBackend.FrameCommands.RenderSubmissions;
             offsets.Write(0, MemoryMarshal.AsBytes<float>([0.44f, 0.92f]));
             parameters.Write(0, MemoryMarshal.AsBytes<float>([1, 0, 0, 1]));
+            if (nativeBackend.FrameCommands.RenderSubmissions != submitted)
+                throw new Exception("A atualização pequena do buffer submeteu os draws pendentes.");
             GraphicsDevice.DrawPrimitives(bindings, [positions, offsets], 4, instances: 2, indices: indices);
             GraphicsDevice.SetRenderTarget(target);
             GraphicsDevice.Clear(new Color(0,0,255));

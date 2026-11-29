@@ -47,10 +47,7 @@ WGPUBuffer lunet_graphics_buffer_open(LunetSurface *surface, uint32_t bytes, int
 
 int lunet_graphics_buffer_write(LunetSurface *surface, WGPUBuffer buffer, uint32_t offset,
                                 const void *data, uint32_t bytes) {
-    // This handle may already be referenced by earlier draws in the same frame.
-    if (!lunet_frame_flush(lunet_surface_commands(surface))) return 0;
-    wgpuQueueWriteBuffer(lunet_surface_queue(surface), buffer, offset, data, bytes);
-    return !lunet_surface_faulted(surface);
+    return lunet_frame_write_buffer(lunet_surface_commands(surface), buffer, offset, data, bytes);
 }
 
 static char *duplicate(const char *value) {
