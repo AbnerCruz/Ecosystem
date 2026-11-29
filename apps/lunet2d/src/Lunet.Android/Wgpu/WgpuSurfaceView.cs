@@ -169,8 +169,8 @@ internal sealed class WgpuSurfaceView : SurfaceView, ISurfaceHolderCallback
 internal sealed class WgpuPreviewBackend(nint window) : IPreviewGraphicsBackend, IContextGraphicsAuthority
 {
     private readonly WgpuGraphicsBackend _backend = new(window);
-    private readonly int _thread = Environment.CurrentManagedThreadId;
-    bool IContextGraphicsAuthority.ContextGraphicsAllowed => Environment.CurrentManagedThreadId == _thread;
+    private readonly int _thread = System.Environment.CurrentManagedThreadId;
+    bool IContextGraphicsAuthority.ContextGraphicsAllowed => System.Environment.CurrentManagedThreadId == _thread;
     public long EstimatedTextureBytes => _backend.EstimatedTextureBytes;
     public long PeakTextureBytes => _backend.PeakTextureBytes;
     public int LiveTextureCount => _backend.LiveTextureCount;
