@@ -182,7 +182,9 @@ public sealed class IsolatedPreviewActivity : Activity
     private void Write(LogLevel level, string message)
     {
 #if LUNET_EMULATOR
-        if (message == "LUNET_G6_UPDATE_BLOQUEADO")
+        if (message is "LUNET_G6_UPDATE_BLOQUEADO" ||
+            message.StartsWith("runtime_manifest ", StringComparison.Ordinal) ||
+            message.StartsWith("runtime_compute ", StringComparison.Ordinal))
             global::Android.Util.Log.Info("lunet-e2e", message);
 #endif
         var prefix = level switch { LogLevel.Error => "[erro] ", LogLevel.Warning => "[aviso] ", _ => "" };

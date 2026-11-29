@@ -207,9 +207,9 @@ if ! wait_log 'runtime_presented size=' LunetGraphics; then
     adb exec-out screencap -p > "$out/android-wgpu-runtime-failure.png"
     exit 1
 fi
+adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
 wait_log 'runtime_manifest 960x540 75Hz'
 wait_log 'runtime_compute values=6,2,10,18'
-adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
 cp "$out/android-logcat.txt" "$out/android-wgpu-runtime-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 1
