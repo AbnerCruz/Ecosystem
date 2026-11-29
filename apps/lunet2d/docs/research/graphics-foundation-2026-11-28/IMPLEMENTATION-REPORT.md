@@ -76,3 +76,11 @@ O [APK de CI](https://github.com/AbnerCruz/Ecosystem/actions/runs/46195824509/ar
 Para usar uma textura produzida por um alvo, termine o lote que escreve nele, mude para outro alvo (ou volte à tela) e comece o lote que lê a textura. A validação também ocorre no envio dos vértices, pois o alvo e o estado de liberação podem mudar entre `Draw` e `End`. Os testes exercitam rejeições e confirmam que o lote pode ser reutilizado após elas. [Regras de uso de subrecursos do WebGPU](https://www.w3.org/TR/webgpu/#resource-usages)
 
 O backend software passou a liberar a textura que pertence ao alvo descartado, seguindo o contrato de propriedade já aplicado no GLES. A limpeza respeita a área do viewport, inclusive no caso de uma barra de um pixel no modo Fit. A suíte `SoftwareRendererTests` verifica os pixels imediatamente dentro e fora do viewport, além da rejeição do identificador de textura depois do descarte.
+
+## Backend wgpu ligado ao runtime
+
+A opção `"graphicsBackend": "wgpu"` de `lunet.json` seleciona o caminho Vulkan no Android. O preview normal, o isolado, Jogar e a Activity do APK independente usam o mesmo `PreviewRenderer` e o mesmo backend quando selecionado. O exportador inclui a escolha no manifesto empacotado do jogo. Projetos existentes conservam a seleção GLES padrão.
+
+`tools/wgpu-runtime/Android.targets` empacota as bibliotecas x86-64 e ARM64 conforme a ABI construída. A ponte C usa o header da distribuição verificada e o adaptador C# mantém identificadores de recursos por dispositivo. O teste Linux `bash tools/wgpu-runtime/verify-linux.sh` executa um `GameHost` e compara pixels lidos de um dispositivo wgpu, cobrindo sprites, recorte Fit, passagem intermediária e cinco estados de mistura. O resultado no Linux passou com Vulkan/llvmpipe. O roteiro Android abre um projeto C# com a opção pelo fluxo Rodar e solicita uma captura após a apresentação real do quadro.
+
+A implementação desta revisão executa sprites com o material padrão. A paridade GLSL ES, os comandos espaciais de produção, compute e as ferramentas espaciais do Studio ainda integram o escopo aberto de LUNET-547/548.

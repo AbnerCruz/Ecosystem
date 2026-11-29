@@ -164,6 +164,19 @@ adb shell am force-stop "$package"
 echo "Lunet: Rodar abriu o preview, a IDE sobreviveu à saída do processo e o segundo Rodar voltou ao arquivo com Voltar."
 
 
+# Run a regular C# project through the runtime Vulkan surface and return to the same IDE.
+adb logcat -c
+adb shell am start -W -n "$package/$activity" --ez lunet.wgpu.runtime true >/dev/null
+wait_log 'vulkan=editor-pronto'
+tap_accessible Rodar
+wait_log 'runtime_presented size='
+adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
+cp "$out/android-logcat.txt" "$out/android-wgpu-runtime-logcat.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell pidof "$package" | grep -q '[0-9]'
+adb shell am force-stop "$package"
+
 # Select an ordinary shared folder through the Android picker, then check the provider files and restart Lunet.
 adb logcat -c
 adb shell mkdir -p /sdcard/Documents/LunetCi

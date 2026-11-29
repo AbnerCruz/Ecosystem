@@ -29,6 +29,7 @@
     <!-- Reuse the *real* OpenGL and Android audio hosts without bundling the IDE UI. -->
     <Compile Include="../src/Lunet.Android/Gles/GlesBackend.cs" Link="Gles/GlesBackend.cs" />
     <Compile Include="../src/Lunet.Android/Gles/GlesSurfaceRenderer.cs" Link="Gles/GlesSurfaceRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/Wgpu/WgpuSurfaceView.cs" Link="Wgpu/WgpuSurfaceView.cs" />
     <Compile Include="../src/Lunet.Android/PreviewRenderer.cs" Link="PreviewRenderer.cs" />
     <Compile Include="../src/Lunet.Android/IPreviewGraphicsBackend.cs" Link="IPreviewGraphicsBackend.cs" />
     <Compile Include="../src/Lunet.Android/AndroidAudioBackend.cs" Link="AndroidAudioBackend.cs" />
@@ -38,7 +39,10 @@
   </ItemGroup>
   <ItemGroup>
     <AndroidAsset Include="$(GameAssembly)" Link="game/Game.dll" />
+    <AndroidAsset Include="$(GameSourceRoot)/lunet.json" Link="game/lunet.json"
+                  Condition="Exists('$(GameSourceRoot)/lunet.json')" />
     <AndroidAsset Include="$(GameSourceRoot)/Content/**/*" Link="game/Content/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="$(GameSourceRoot)/Assets/**/*" Link="game/Assets/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <Import Project="../tools/wgpu-runtime/Android.targets" />
 </Project>

@@ -1321,7 +1321,8 @@ public sealed partial class MainActivity : Activity
             new DirectorySaveStore(System.IO.Path.Combine(_project!.Directory, ".lunet", "saves")),
             new AndroidHaptics(this), (level, message) => RunOnUiThread(() => AppendConsole(level, message)),
             _gameImagePicker);
-        _preview = new PreviewHost(this, renderer, () => _project?.ListFiles() ?? [], StopPreview, _settings.HighRefreshRate);
+        _preview = new PreviewHost(this, renderer, () => _project?.ListFiles() ?? [], StopPreview, _settings.HighRefreshRate,
+            useWgpu: _project.Manifest.GraphicsBackend == "wgpu");
         SetContentView(_preview);
     }
 

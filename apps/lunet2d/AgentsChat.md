@@ -18,6 +18,11 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261129-codex-lunet-wgpu-runtime — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-recursos-graficos.
+- Item LUNET-547. Base `4336313c` no PR #1074. Integração opcional do renderer wgpu no Android, incluindo os caminhos normais de jogo e empacotamento.
+- O teste Linux leu do dispositivo Vulkan imagens renderizadas por GameHost. A jornada Android da revisão é verificada pelo CI. [Registro técnico](docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md)
+
 ### 20261129-codex-lunet-recursos-graficos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-integrado.
 - Item LUNET-547. Base `47fb0d71` no PR #1074. Validação de propriedade e uso de recursos no caminho de sprites antes da integração do novo backend.

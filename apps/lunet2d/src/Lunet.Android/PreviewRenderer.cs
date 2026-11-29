@@ -274,6 +274,8 @@ internal sealed class PreviewRenderer
         }
     }
 
+    public void ReportSurfaceFault(string operation, Exception exception) => ReportPreviewFault(operation, exception);
+
     private void ReportPreviewFault(string operation, Exception exception)
     {
         if (_graphicsFault) return;

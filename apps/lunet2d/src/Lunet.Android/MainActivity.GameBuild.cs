@@ -136,7 +136,8 @@ public sealed partial class MainActivity
                 stage = "Leitura dos recursos Content/ e Assets/";
                 var assets = new Dictionary<string, byte[]>(StringComparer.Ordinal)
                 {
-                    ["game/Game.dll"] = result.Assembly
+                    ["game/Game.dll"] = result.Assembly,
+                    ["game/lunet.json"] = System.Text.Encoding.UTF8.GetBytes(project.Manifest.ToJson())
                 };
                 foreach (var relative in project.ListFiles())
                 {

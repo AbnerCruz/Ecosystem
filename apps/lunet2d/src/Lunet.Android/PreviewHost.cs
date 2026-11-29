@@ -6,6 +6,7 @@ using Android.OS;
 using Android.Views;
 using Android.Widget;
 using Lunet.Android.Gles;
+using Lunet.Android.Wgpu;
 using Lunet.Input;
 using Lunet.Runtime.Profiling;
 using AndroidColor = Android.Graphics.Color;
@@ -20,7 +21,9 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
 {
     private readonly Activity _activity;
     private readonly PreviewRenderer _renderer;
-    private readonly GLSurfaceView _glView;
+    private readonly SurfaceView _surface;
+    private readonly GLSurfaceView? _glView;
+    private readonly WgpuSurfaceView? _wgpuView;
     private readonly InspectorPanel _inspector;
     private readonly TextView _console;
     private readonly TextView _profiler;
@@ -38,20 +41,24 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
     private float _padLeftTrigger, _padRightTrigger;
     private bool _padSeen;
 
-    public PreviewHost(Activity activity, PreviewRenderer renderer, Func<IReadOnlyList<string>> projectFiles, Action onStop, bool highRefresh, bool gameplay = false) : base(activity)
+    public PreviewHost(Activity activity, PreviewRenderer renderer, Func<IReadOnlyList<string>> projectFiles, Action onStop, bool highRefresh, bool gameplay = false, bool useWgpu = false) : base(activity)
     {
         _activity = activity;
         _renderer = renderer;
         _highRefresh = highRefresh;
         var density = activity.Resources!.DisplayMetrics!.Density;
 
-        _glView = new GLSurfaceView(activity);
-        _glView.SetEGLContextClientVersion(3);
-        _glView.PreserveEGLContextOnPause = true; // ao voltar do segundo plano o jogo continua, se o driver mantiver o contexto
-        _glView.SetRenderer(new GlesSurfaceRenderer(renderer));
-        _glView.RenderMode = Rendermode.Continuously;
-        _glView.Touch += OnTouch;
-        AddView(_glView, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        if (useWgpu) _surface = _wgpuView = new WgpuSurfaceView(activity, renderer);
+        else
+        {
+            _surface = _glView = new GLSurfaceView(activity);
+            _glView.SetEGLContextClientVersion(3);
+            _glView.PreserveEGLContextOnPause = true;
+            _glView.SetRenderer(new GlesSurfaceRenderer(renderer));
+            _glView.RenderMode = Rendermode.Continuously;
+        }
+        _surface.Touch += OnTouch;
+        AddView(_surface, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
 
         var controls = new LinearLayout(activity) { Orientation = Orientation.Horizontal, Elevation = 8 * density };
         controls.Background = LunetUi.Shape(activity, AndroidColor.Argb(214, 21, 26, 35), 99, LunetUi.Border);
@@ -101,8 +108,8 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
             _console.Visibility = ViewStates.Gone;
         }
         RequestHighRefreshRate(highRefresh);
-        _glView.LayoutChange += (_, _) => UpdateDisplayInfo();
-        _glView.Post(UpdateDisplayInfo);
+        _surface.LayoutChange += (_, _) => UpdateDisplayInfo();
+        _surface.Post(UpdateDisplayInfo);
         StartSensors();
     }
 
@@ -179,8 +186,12 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
         if (_disposed) return;
         _profilerHandler.RemoveCallbacksAndMessages(null);
         _renderer.SetAppPaused(true);
-        _glView.QueueEvent(_renderer.PauseForBackground);
-        _glView.OnPause();
+        if (_glView is not null)
+        {
+            _glView.QueueEvent(_renderer.PauseForBackground);
+            _glView.OnPause();
+        }
+        else _wgpuView!.Pause();
         StopSensors();
     }
 
@@ -188,7 +199,8 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
     {
         if (_disposed) return;
         if (_profilerVisible) _profilerHandler.Post(RefreshProfiler);
-        _glView.OnResume();
+        _glView?.OnResume();
+        _wgpuView?.Resume();
         _renderer.SetAppPaused(false);
         StartSensors();
     }
@@ -201,10 +213,14 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
         HideProfiler();
         StopSensors();
         RequestHighRefreshRate(false);
-        _glView.Touch -= OnTouch;
+        _surface.Touch -= OnTouch;
         var renderer = _renderer;
-        _glView.QueueEvent(() => renderer.Shutdown());
-        _glView.OnPause();
+        if (_glView is not null)
+        {
+            _glView.QueueEvent(renderer.Shutdown);
+            _glView.OnPause();
+        }
+        else _wgpuView!.Shutdown();
     }
 
     // ---------- Tela ----------
@@ -245,11 +261,11 @@ internal sealed class PreviewHost : FrameLayout, ISensorEventListener
     private void UpdateDisplayInfo()
     {
         int left = 0, top = 0, right = 0, bottom = 0;
-        var cutout = _glView.RootWindowInsets?.DisplayCutout;
+        var cutout = _surface.RootWindowInsets?.DisplayCutout;
         if (cutout is not null)
         {
             var location = new int[2];
-            _glView.GetLocationInWindow(location);
+            _surface.GetLocationInWindow(location);
             left = Math.Max(0, cutout.SafeInsetLeft - location[0]);
             top = Math.Max(0, cutout.SafeInsetTop - location[1]);
             right = cutout.SafeInsetRight;

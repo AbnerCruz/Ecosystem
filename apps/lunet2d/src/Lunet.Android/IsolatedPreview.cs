@@ -136,7 +136,7 @@ public sealed class IsolatedPreviewActivity : Activity
                 _picker, onFatal: message => RunOnUiThread(() => Fail(message)), waitForWindowFocus: true);
             var highRefresh = Intent?.GetBooleanExtra(IsolatedPreviewFiles.ExtraHighRefresh, true) ?? true;
             _host = new PreviewHost(this, renderer, project.ListFiles,
-                Finish, highRefresh);
+                Finish, highRefresh, useWgpu: project.Manifest.GraphicsBackend == "wgpu");
             Window?.AddFlags(WindowManagerFlags.Fullscreen);
             SetContentView(_host);
 #if LUNET_EMULATOR

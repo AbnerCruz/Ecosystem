@@ -44,7 +44,6 @@
   </Target>
   <ItemGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
     <AndroidNativeLibrary Include="$(LunetWgpuProbePath)/x86_64/liblunet_wgpu_probe.so" />
-    <AndroidNativeLibrary Include="$(LunetWgpuProbePath)/x86_64/libwgpu_native.so" />
   </ItemGroup>
   <ItemGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
     <EmbeddedResource Include="../../samples/random-coins/Game.cs" LogicalName="lunet.ci.random-coins/Game.cs" />
@@ -76,4 +75,5 @@
     <ProjectReference Include="../Lunet.Networking/Lunet.Networking.csproj" />
     <ProjectReference Include="..\Lunet.Runtime\Lunet.Runtime.csproj" />
   </ItemGroup>
+  <Import Project="../../tools/wgpu-runtime/Android.targets" />
 </Project>

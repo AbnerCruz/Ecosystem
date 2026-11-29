@@ -635,6 +635,55 @@ public sealed class ShellActivity : AvaloniaActivity
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = VerifySafJourney(shell));
             return;
         }
+        if (Intent?.GetBooleanExtra("lunet.wgpu.runtime", false) == true)
+        {
+            Intent.RemoveExtra("lunet.wgpu.runtime");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    shell.CreateProject();
+                    var project = shell.Workspace.Project!;
+                    project.Manifest.GraphicsBackend = "wgpu";
+                    project.WriteText("lunet.json", project.Manifest.ToJson());
+                    var code = shell.WorkspaceView.Code;
+                    code.Surface.Text = """
+                        using System.Numerics;
+                        using Lunet;
+                        using Lunet.Graphics;
+
+                        public sealed class VulkanPreview : Game
+                        {
+                            SpriteBatch batch = null!;
+                            RenderTarget2D target = null!;
+
+                            protected override void LoadContent()
+                            {
+                                batch = new SpriteBatch(GraphicsDevice);
+                                target = new RenderTarget2D(GraphicsDevice, 32, 32, TextureFilter.Point);
+                            }
+
+                            protected override void Draw(GameTime time)
+                            {
+                                GraphicsDevice.SetRenderTarget(target);
+                                GraphicsDevice.Clear(new Color(255, 32, 32));
+                                GraphicsDevice.SetRenderTarget(null);
+                                GraphicsDevice.Clear(new Color(20, 60, 200));
+                                batch.Begin(BlendState.Opaque);
+                                var size = GraphicsDevice.ViewSize;
+                                batch.Draw(target.Texture, new RectangleF(size.X / 4, size.Y / 4, size.X / 2, size.Y / 2), Color.White);
+                                batch.End();
+                            }
+
+                            protected override void UnloadContent() => target.Dispose();
+                        }
+                        """;
+                    global::Android.Util.Log.Info("lunet-e2e", "vulkan=editor-pronto");
+                }
+                catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+            });
+            return;
+        }
         if (Intent?.GetBooleanExtra("lunet.e2e", false) != true) return;
         Intent.RemoveExtra("lunet.e2e");
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
