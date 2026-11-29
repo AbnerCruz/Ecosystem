@@ -29,3 +29,7 @@ O WAV com loop contém exatamente 26.460.000 frames. O chunk `smpl` registra um 
 ## Foco no Android
 
 Na revisão `14f0abbd`, a Activity emulada solicitou foco às 08:38:45, registrou a posição de 40 ms na composição de 200.076 ms e devolveu o foco do mesmo cliente às 08:38:49 após tocar em **Parar**. A exportação gravou o WAV de 35.293.444 bytes. [Logcat e capturas](https://github.com/AbnerCruz/Ecosystem/actions/runs/46242643687/artifacts/15303401040)
+
+## Cancelamento pela interface desktop
+
+No Lunet Desktop em janela de 412 × 780, abri uma composição de dez minutos com seis notas sustentadas, efeitos e loop. Acrescentei uma nota no piano roll, toquei em salvar e cancelei com a barra de exportação ainda em movimento. A nota continuou visível e a interface informou “Exportação cancelada. As alterações continuam abertas.” A verificação SHA-256 confirmou que o par anterior JSON/WAV permaneceu idêntico. [Exportação em curso](music-cancelling.png) · [Janela após cancelar](music-cancelled.png)
