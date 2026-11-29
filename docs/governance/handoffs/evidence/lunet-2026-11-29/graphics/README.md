@@ -10,3 +10,5 @@
 | [android-geometry-plane.png](android-geometry-plane.png) | Casca Android da mesma execução, tela de Geometria com o plano renderizado. O roteiro falhou depois desta captura, ao selecionar a aba Faces. |
 
 O benchmark Linux usa renderização por software. A medição de 22 FPS no modo BASE e 15 FPS no modo MAX foi relatada pelo proprietário no Moto G32 Android 13 usando a build experimental anterior, commit `7962db401317870ff032d197be952b94f2201b7c`, versionCode 1000622. A nova revisão não foi medida no aparelho.
+
+A execução seguinte [46296894149](https://github.com/AbnerCruz/Ecosystem/actions/runs/46296894149), artefato `15325355076`, completou a autoria de geometria no Android 13 x86_64. A [captura após extrusão](android-geometry-extruded.png) e os [marcadores da jornada](android-geometry-journey.txt) mostram que a fonte e o GLB foram gravados com oito faces. A mesma execução apresentou o Preview Vulkan, mas falhou mais adiante esperando o marcador de manifesto no logcat. A instrumentação do processo isolado foi corrigida em `7ac1209f`.
