@@ -52,21 +52,16 @@ public sealed class Tween
     /// <summary>Progresso linear de 0 a 1; duração zero retorna 1.</summary>
     public float Progress => DurationSeconds == 0 ? 1 : (float)(ElapsedSeconds / DurationSeconds);
     /// <summary>Progresso de 0 a 1 depois da curva.</summary>
-    public float Amount
+    public float Amount => ApplyEase(Progress, Ease);
+
+    internal static float ApplyEase(float t, Ease ease) => ease switch
     {
-        get
-        {
-            var t = Progress;
-            return Ease switch
-            {
-                Ease.InQuad => t * t,
-                Ease.OutQuad => t * (2 - t),
-                Ease.InOutQuad => t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t),
-                Ease.SmoothStep => t * t * (3 - 2 * t),
-                _ => t
-            };
-        }
-    }
+        Ease.InQuad => t * t,
+        Ease.OutQuad => t * (2 - t),
+        Ease.InOutQuad => t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t),
+        Ease.SmoothStep => t * t * (3 - 2 * t),
+        _ => t
+    };
     /// <summary>Avança até o fim, preservando exatamente o endpoint.</summary>
     /// <param name="deltaSeconds">Tempo finito e não negativo.</param>
     public void Update(double deltaSeconds)

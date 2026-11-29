@@ -7530,6 +7530,391 @@
       ]
     },
     {
+      "id": "T:Lunet.Content.AnimationClip",
+      "name": "AnimationClip",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class AnimationClip",
+      "summary": "Conjunto reutiliz\u00E1vel de trilhas de valores e eventos, independente de cena e de c\u00F3digo.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar clip = content.LoadAnimationClip(\u0022Animations/door.animation.json\u0022);\ndouble local = clip.LocalTime(1.2);\nforeach (var track in clip.Tracks)\n    log.Info($\u0022{track.Property} = {track.Sample(local)}\u0022);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.AnimationClip.Duration",
+          "name": "Duration",
+          "kind": "property",
+          "signature": "public double Duration { get; }",
+          "summary": "Dura\u00E7\u00E3o de uma travessia em segundos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationClip.Name",
+          "name": "Name",
+          "kind": "property",
+          "signature": "public string Name { get; }",
+          "summary": "Nome do clip.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationClip.Tracks",
+          "name": "Tracks",
+          "kind": "property",
+          "signature": "public IReadOnlyList\u003CAnimationTrack\u003E Tracks { get; }",
+          "summary": "Trilhas na ordem declarada.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationClip.Wrap",
+          "name": "Wrap",
+          "kind": "property",
+          "signature": "public AnimationWrap Wrap { get; }",
+          "summary": "Pol\u00EDtica ap\u00F3s chegar ao fim.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.AnimationClip.EventsBetween(System.Double,System.Double)",
+          "name": "EventsBetween",
+          "kind": "method",
+          "signature": "public IEnumerable\u003CAnimationCue\u003E EventsBetween(double after, double through)",
+          "summary": "Enumera eventos cruzados em ordem de execu\u00E7\u00E3o, inclusive em ciclos intermedi\u00E1rios.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "after",
+              "type": "double",
+              "description": "Tempo anterior, exclusivo. Um valor negativo permite incluir eventos no instante zero."
+            },
+            {
+              "name": "through",
+              "type": "double",
+              "description": "Novo tempo finito, inclusivo."
+            }
+          ],
+          "returns": "Eventos cruzados. A mesma marca\u00E7\u00E3o pode ocorrer em v\u00E1rios ciclos.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.AnimationClip.LocalTime(System.Double)",
+          "name": "LocalTime",
+          "kind": "method",
+          "signature": "public double LocalTime(double elapsed)",
+          "summary": "Converte o tempo transcorrido em tempo local.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "elapsed",
+              "type": "double",
+              "description": "Tempo finito em segundos. Valores negativos ficam no in\u00EDcio."
+            }
+          ],
+          "returns": "Tempo ap\u00F3s aplicar a pol\u00EDtica de repeti\u00E7\u00E3o.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.AnimationCue",
+      "name": "AnimationCue",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class AnimationCue",
+      "summary": "Marca\u00E7\u00E3o informativa de um clip. O c\u00F3digo decide como trat\u00E1-la.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar motion = content.LoadAnimationClip(\u0022Animations/door.animation.json\u0022);\nforeach (var cue in motion.EventsBetween(0, 0.5))\n    log.Info(cue.Name);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.AnimationCue.Name",
+          "name": "Name",
+          "kind": "property",
+          "signature": "public string Name { get; }",
+          "summary": "Nome definido na autoria.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationCue.Payload",
+          "name": "Payload",
+          "kind": "property",
+          "signature": "public JsonElement Payload { get; }",
+          "summary": "Dados JSON opcionais. Undefined indica aus\u00EAncia.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationCue.Seconds",
+          "name": "Seconds",
+          "kind": "property",
+          "signature": "public double Seconds { get; }",
+          "summary": "Tempo local no clip em segundos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.AnimationTrack",
+      "name": "AnimationTrack",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class AnimationTrack",
+      "summary": "Trilha de uma propriedade escolhida pelo jogo, identificada por alvo e propriedade.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar clip = content.LoadAnimationClip(\u0022Animations/door.animation.json\u0022);\nvar track = clip.Tracks[0];\nvar value = track.Sample(clip.LocalTime(0.5));\nlog.Info($\u0022{track.Target}.{track.Property} = {value}\u0022);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.AnimationTrack.Kind",
+          "name": "Kind",
+          "kind": "property",
+          "signature": "public AnimationValueType Kind { get; }",
+          "summary": "Tipo de valor nos componentes de sa\u00EDda.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationTrack.Property",
+          "name": "Property",
+          "kind": "property",
+          "signature": "public string Property { get; }",
+          "summary": "Nome opaco da propriedade escolhida pelo jogo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.AnimationTrack.Target",
+          "name": "Target",
+          "kind": "property",
+          "signature": "public string Target { get; }",
+          "summary": "ID opaco do alvo escolhido pelo jogo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.AnimationTrack.Sample(System.Double)",
+          "name": "Sample",
+          "kind": "method",
+          "signature": "public Vector4 Sample(double seconds)",
+          "summary": "Interpola a trilha no tempo local, mantendo os extremos fora da faixa.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "seconds",
+              "type": "double",
+              "description": "Tempo local finito."
+            }
+          ],
+          "returns": "Valor nos primeiros componentes de acordo com o tipo da trilha.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.AnimationValueType",
+      "name": "AnimationValueType",
+      "namespace": "Lunet.Content",
+      "kind": "enum",
+      "signature": "public enum AnimationValueType",
+      "summary": "Tipo do valor de uma trilha.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Frame",
+          "name": "Frame",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Frame = 5",
+          "summary": "\u00CDndice inteiro de quadro, avaliado por degraus.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Quaternion",
+          "name": "Quaternion",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Quaternion = 4",
+          "summary": "Rota\u00E7\u00E3o normalizada no formato X, Y, Z, W.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Scalar",
+          "name": "Scalar",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Scalar = 0",
+          "summary": "Um n\u00FAmero.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Vector2",
+          "name": "Vector2",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Vector2 = 1",
+          "summary": "Dois componentes, como uma posi\u00E7\u00E3o planar.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Vector3",
+          "name": "Vector3",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Vector3 = 2",
+          "summary": "Tr\u00EAs componentes, como uma escala espacial.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationValueType.Vector4",
+          "name": "Vector4",
+          "kind": "enum value",
+          "signature": "public const AnimationValueType Vector4 = 3",
+          "summary": "Quatro componentes, como uma cor RGBA.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.AnimationWrap",
+      "name": "AnimationWrap",
+      "namespace": "Lunet.Content",
+      "kind": "enum",
+      "signature": "public enum AnimationWrap",
+      "summary": "Como o rel\u00F3gio \u00E9 convertido em um ponto do clip.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Content.AnimationWrap.Loop",
+          "name": "Loop",
+          "kind": "enum value",
+          "signature": "public const AnimationWrap Loop = 1",
+          "summary": "Volta ao come\u00E7o ap\u00F3s a dura\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationWrap.Once",
+          "name": "Once",
+          "kind": "enum value",
+          "signature": "public const AnimationWrap Once = 0",
+          "summary": "Mant\u00E9m o \u00FAltimo valor ao chegar ao fim.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Content.AnimationWrap.PingPong",
+          "name": "PingPong",
+          "kind": "enum value",
+          "signature": "public const AnimationWrap PingPong = 2",
+          "summary": "Alterna os sentidos nos limites.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Content.ContentManager",
       "name": "ContentManager",
       "namespace": "Lunet.Content",
@@ -7628,6 +8013,25 @@
             }
           ],
           "returns": "Verdadeiro se existe.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.ContentManager.LoadAnimationClip(System.String)",
+          "name": "LoadAnimationClip",
+          "kind": "method",
+          "signature": "public AnimationClip LoadAnimationClip(string path)",
+          "summary": "L\u00EA um clip com trilhas de anima\u00E7\u00E3o e eventos de Content.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Defini\u00E7\u00E3o .animation.json relativa a Content."
+            }
+          ],
+          "returns": "Clip validado, independente de backend, rel\u00F3gio ou objetos de jogo.",
           "examples": [],
           "related": [],
           "since": "0.0.1"

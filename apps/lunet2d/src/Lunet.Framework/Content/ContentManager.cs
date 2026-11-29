@@ -153,6 +153,11 @@ public sealed class ContentManager : IDisposable
         }
     }
 
+    /// <summary>Lê um clip com trilhas de animação e eventos de Content.</summary>
+    /// <param name="path">Definição .animation.json relativa a Content.</param>
+    /// <returns>Clip validado, independente de backend, relógio ou objetos de jogo.</returns>
+    public AnimationClip LoadAnimationClip(string path) => AnimationClip.Parse(ReadText(path));
+
     /// <summary>Carrega um material WGSL e seus parâmetros padrão. O chamador libera o material.</summary>
     /// <param name="path">Definição .material.json relativa a Content.</param>
     /// <returns>Material com pipeline e bindings prontos para uso.</returns>
