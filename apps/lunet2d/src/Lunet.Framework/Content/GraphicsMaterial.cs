@@ -131,6 +131,8 @@ internal sealed record MaterialDefinition
         {
             var binding = definition.Bindings[i];
             if (binding is null) throw new InvalidDataException($"Binding {i} ausente.");
+            if (binding.Kind == RenderBindingKind.Storage)
+                throw new InvalidDataException("Associe buffers de storage por código após criá-los no dispositivo.");
             if (binding.Kind == RenderBindingKind.Texture) ValidatePath(binding.Path, ".png");
             if (binding.Kind == RenderBindingKind.Uniform)
             {

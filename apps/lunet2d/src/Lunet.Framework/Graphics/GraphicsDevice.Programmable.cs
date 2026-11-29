@@ -145,6 +145,7 @@ public sealed partial class GraphicsDevice
         foreach (var entry in bindings.Entries)
         {
             entry.Buffer?.Require(this, GraphicsBufferKind.Uniform);
+            if (entry.SharedStorage is { } storage) ObjectDisposedException.ThrowIf(storage.IsDisposed, storage);
             if (entry.Texture is not { } texture) continue;
             ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
             if (RenderTarget?.Texture.Handle == texture.Handle)

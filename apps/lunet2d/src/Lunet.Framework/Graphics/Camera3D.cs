@@ -111,6 +111,40 @@ public sealed class Camera3D
         return new Ray3D(near, direction);
     }
 
+    /// <summary>Cria a matriz de mundo para um plano orientado à câmera.</summary>
+    /// <param name="position">Posição do plano em coordenadas do mundo.</param>
+    /// <param name="mode">Política de alinhamento.</param>
+    /// <param name="up">Eixo vertical no modo cilíndrico. Nulo usa +Y.</param>
+    /// <returns>Base ortonormal e translação para aplicar ao plano local XY.</returns>
+    public Matrix4x4 Billboard(Vector3 position, BillboardMode mode = BillboardMode.Spherical, Vector3? up = null)
+    {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (!IsFinite(position)) throw new ArgumentOutOfRangeException(nameof(position));
+        if (!Matrix4x4.Invert(View, out var cameraWorld)) throw new InvalidOperationException("Vista não inversível.");
+        Vector3 cameraRight = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, cameraWorld));
+        Vector3 facing = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, cameraWorld));
+        Vector3 right, vertical;
+        if (mode == BillboardMode.Cylindrical)
+        {
+            vertical = Vector3.Normalize(up ?? Vector3.UnitY);
+            if (!IsFinite(vertical)) throw new ArgumentOutOfRangeException(nameof(up));
+            right = Vector3.Cross(vertical, facing);
+            if (right.LengthSquared() < 1e-10f)
+                right = cameraRight - Vector3.Dot(cameraRight, vertical) * vertical;
+            right = Vector3.Normalize(right);
+            facing = Vector3.Cross(right, vertical);
+        }
+        else
+        {
+            vertical = Vector3.Normalize(Vector3.Cross(facing, cameraRight));
+            right = Vector3.Cross(vertical, facing);
+        }
+        if (!IsFinite(right) || !IsFinite(vertical) || !IsFinite(facing))
+            throw new InvalidOperationException("A vista não fornece uma base adequada para este billboard.");
+        return new Matrix4x4(right.X, right.Y, right.Z, 0, vertical.X, vertical.Y, vertical.Z, 0,
+            facing.X, facing.Y, facing.Z, 0, position.X, position.Y, position.Z, 1);
+    }
+
     private static Vector3 DivideByW(Vector4 point)
     {
         Vector3 result = new Vector3(point.X, point.Y, point.Z) / point.W;

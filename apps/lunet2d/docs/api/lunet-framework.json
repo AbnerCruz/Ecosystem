@@ -9171,6 +9171,46 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.BillboardMode",
+      "name": "BillboardMode",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum BillboardMode",
+      "summary": "Modo de orientar um plano para uma c\u00E2mera.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.BillboardMode.Cylindrical",
+          "name": "Cylindrical",
+          "kind": "enum value",
+          "signature": "public const BillboardMode Cylindrical = 1",
+          "summary": "Gira somente em torno do eixo vertical fornecido.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.BillboardMode.Spherical",
+          "name": "Spherical",
+          "kind": "enum value",
+          "signature": "public const BillboardMode Spherical = 0",
+          "summary": "Alinha os dois eixos com a c\u00E2mera.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.BitmapGlyph",
       "name": "BitmapGlyph",
       "namespace": "Lunet.Graphics",
@@ -9709,6 +9749,35 @@
           "remarks": "",
           "parameters": [],
           "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.Camera3D.Billboard(System.Numerics.Vector3,Lunet.Graphics.BillboardMode,System.Nullable{System.Numerics.Vector3})",
+          "name": "Billboard",
+          "kind": "method",
+          "signature": "public Matrix4x4 Billboard(Vector3 position, BillboardMode mode = BillboardMode.Spherical, Vector3? up = null)",
+          "summary": "Cria a matriz de mundo para um plano orientado \u00E0 c\u00E2mera.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "description": "Posi\u00E7\u00E3o do plano em coordenadas do mundo."
+            },
+            {
+              "name": "mode",
+              "type": "BillboardMode",
+              "description": "Pol\u00EDtica de alinhamento."
+            },
+            {
+              "name": "up",
+              "type": "Vector3?",
+              "description": "Eixo vertical no modo cil\u00EDndrico. Nulo usa \u002BY."
+            }
+          ],
+          "returns": "Base ortonormal e transla\u00E7\u00E3o para aplicar ao plano local XY.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -11613,6 +11682,79 @@
             }
           ],
           "returns": "Pipeline reutiliz\u00E1vel no alvo ativo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateSpatialQuad(Lunet.Graphics.Texture2D,System.ReadOnlySpan{System.Numerics.Vector3},System.Nullable{Lunet.RectangleF},System.Nullable{Lunet.Graphics.Color})",
+          "name": "CreateSpatialQuad",
+          "kind": "method",
+          "signature": "public SpatialSprite CreateSpatialQuad(Texture2D texture, ReadOnlySpan\u003CVector3\u003E corners, RectangleF? source = null, Color? tint = null)",
+          "summary": "Cria um quad texturizado definido por quatro posi\u00E7\u00F5es completas.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "texture",
+              "type": "Texture2D",
+              "description": "Textura do dispositivo."
+            },
+            {
+              "name": "corners",
+              "type": "ReadOnlySpan\u003CVector3\u003E",
+              "description": "Posi\u00E7\u00F5es de cima \u00E0 esquerda, cima \u00E0 direita, baixo \u00E0 direita e baixo \u00E0 esquerda."
+            },
+            {
+              "name": "source",
+              "type": "RectangleF?",
+              "description": "Regi\u00E3o em pixels da textura. Nulo usa toda a imagem."
+            },
+            {
+              "name": "tint",
+              "type": "Color?",
+              "description": "Cor multiplicada pela textura. Nulo usa branco."
+            }
+          ],
+          "returns": "Quad com geometria reutiliz\u00E1vel.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateSpatialSprite(Lunet.Graphics.Texture2D,System.Numerics.Vector2,System.Numerics.Vector2,System.Nullable{Lunet.RectangleF},System.Nullable{Lunet.Graphics.Color})",
+          "name": "CreateSpatialSprite",
+          "kind": "method",
+          "signature": "public SpatialSprite CreateSpatialSprite(Texture2D texture, Vector2 size, Vector2 pivot, RectangleF? source = null, Color? tint = null)",
+          "summary": "Cria um sprite no plano XY, com eixo Y positivo para cima.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "texture",
+              "type": "Texture2D",
+              "description": "Textura do dispositivo."
+            },
+            {
+              "name": "size",
+              "type": "Vector2",
+              "description": "Dimens\u00F5es em unidades do mundo."
+            },
+            {
+              "name": "pivot",
+              "type": "Vector2",
+              "description": "Ponto de origem normalizado a partir do canto superior esquerdo."
+            },
+            {
+              "name": "source",
+              "type": "RectangleF?",
+              "description": "Regi\u00E3o em pixels da textura. Nulo usa toda a imagem."
+            },
+            {
+              "name": "tint",
+              "type": "Color?",
+              "description": "Cor multiplicada pela textura. Nulo usa branco."
+            }
+          ],
+          "returns": "Sprite com geometria reutiliz\u00E1vel.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -14718,6 +14860,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.RenderBinding.Storage(Lunet.Graphics.StorageBuffer)",
+          "name": "Storage",
+          "kind": "method",
+          "signature": "public static RenderBinding Storage(StorageBuffer buffer)",
+          "summary": "Associa um buffer compartilhado com compute para leitura durante o desenho.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "buffer",
+              "type": "StorageBuffer",
+              "description": "Buffer com o layout WGSL declarado como storage de leitura."
+            }
+          ],
+          "returns": "Binding de storage.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.RenderBinding.Uniform(Lunet.Graphics.GraphicsBuffer)",
           "name": "Uniform",
           "kind": "method",
@@ -14756,6 +14917,19 @@
           "kind": "enum value",
           "signature": "public const RenderBindingKind Sampler = 2",
           "summary": "Configura\u00E7\u00E3o de amostragem.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.RenderBindingKind.Storage",
+          "name": "Storage",
+          "kind": "enum value",
+          "signature": "public const RenderBindingKind Storage = 3",
+          "summary": "Buffer de storage acessado em modo somente leitura.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -15365,6 +15539,150 @@
           "examples": [
             "\u0060\u0060\u0060\ntry\n{\n    Shader.FromFragmentSource(device, \u0022isto n\u00E3o compila\u0022);\n}\ncatch (ShaderCompileException error)\n{\n    log.Error(error.Message);\n}\n\u0060\u0060\u0060"
           ],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.SpatialSprite",
+      "name": "SpatialSprite",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class SpatialSprite : IDisposable",
+      "summary": "Quad texturizado reutiliz\u00E1vel no mesmo espa\u00E7o de profundidade das malhas.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var actor = device.CreateSpatialSprite(texture, new Vector2(1, 2), new Vector2(0.5f, 1));\nvar camera = new Camera3D(Matrix4x4.Identity, Matrix4x4.Identity);\nactor.DrawBillboard(camera, new Vector3(0, 0, -1), Vector2.One);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.SpatialSprite.Texture",
+          "name": "Texture",
+          "kind": "property",
+          "signature": "public Texture2D Texture { get; }",
+          "summary": "Textura compartilhada. Deve permanecer viva durante o desenho.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.SpatialSprite.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera a geometria. A textura permanece com seu propriet\u00E1rio.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.SpatialSprite.Draw(Lunet.Graphics.Camera3D,System.Numerics.Matrix4x4,Lunet.Graphics.MeshDrawState)",
+          "name": "Draw",
+          "kind": "method",
+          "signature": "public void Draw(Camera3D camera, Matrix4x4 world, MeshDrawState? state = null)",
+          "summary": "Desenha o quad com a transforma\u00E7\u00E3o fornecida pelo jogo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "C\u00E2mera e proje\u00E7\u00E3o."
+            },
+            {
+              "name": "world",
+              "type": "Matrix4x4",
+              "description": "Orienta\u00E7\u00E3o, escala e posi\u00E7\u00E3o no mundo."
+            },
+            {
+              "name": "state",
+              "type": "MeshDrawState",
+              "description": "Estado de mistura e profundidade. Nulo usa alfa sem grava\u00E7\u00E3o de profundidade."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.SpatialSprite.DrawBillboard(Lunet.Graphics.Camera3D,System.Numerics.Vector3,System.Numerics.Vector2,Lunet.Graphics.BillboardMode,System.Nullable{System.Numerics.Vector3},Lunet.Graphics.MeshDrawState)",
+          "name": "DrawBillboard",
+          "kind": "method",
+          "signature": "public void DrawBillboard(Camera3D camera, Vector3 position, Vector2 scale, BillboardMode mode = BillboardMode.Spherical, Vector3? up = null, MeshDrawState? state = null)",
+          "summary": "Alinha o quad \u00E0 c\u00E2mera usando uma pol\u00EDtica de orienta\u00E7\u00E3o expl\u00EDcita.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "C\u00E2mera para alinhamento e desenho."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "description": "Posi\u00E7\u00E3o do piv\u00F4 no mundo."
+            },
+            {
+              "name": "scale",
+              "type": "Vector2",
+              "description": "Fatores de escala no plano original."
+            },
+            {
+              "name": "mode",
+              "type": "BillboardMode",
+              "description": "Pol\u00EDtica de orienta\u00E7\u00E3o."
+            },
+            {
+              "name": "up",
+              "type": "Vector3?",
+              "description": "Eixo do modo cil\u00EDndrico. Nulo usa \u002BY."
+            },
+            {
+              "name": "state",
+              "type": "MeshDrawState",
+              "description": "Estado de mistura e profundidade. Nulo usa alfa sem grava\u00E7\u00E3o de profundidade."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.SpatialSprite.DrawInstances(Lunet.Graphics.Camera3D,System.ReadOnlySpan{System.Numerics.Matrix4x4},Lunet.Graphics.MeshDrawState)",
+          "name": "DrawInstances",
+          "kind": "method",
+          "signature": "public void DrawInstances(Camera3D camera, ReadOnlySpan\u003CMatrix4x4\u003E worlds, MeshDrawState? state = null)",
+          "summary": "Desenha v\u00E1rias c\u00F3pias com a mesma textura e estado, na ordem fornecida.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "C\u00E2mera para todas as inst\u00E2ncias."
+            },
+            {
+              "name": "worlds",
+              "type": "ReadOnlySpan\u003CMatrix4x4\u003E",
+              "description": "Transforma\u00E7\u00F5es de mundo."
+            },
+            {
+              "name": "state",
+              "type": "MeshDrawState",
+              "description": "Estado comum. Nulo usa alfa sem grava\u00E7\u00E3o de profundidade."
+            }
+          ],
+          "returns": "",
+          "examples": [],
           "related": [],
           "since": "0.0.1"
         }

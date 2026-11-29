@@ -170,6 +170,7 @@ Program *lunet_program_open(LunetSurface *surface, const char *wgsl, const char 
                 entries[i].texture.viewDimension = WGPUTextureViewDimension_2D;
                 break;
             case 2: entries[i].sampler.type = WGPUSamplerBindingType_Filtering; break;
+            case 3: entries[i].buffer.type = WGPUBufferBindingType_ReadOnlyStorage; break;
             default: free(entries); goto fail;
         }
     }
@@ -232,7 +233,7 @@ Bindings *lunet_program_bindings_open(LunetSurface *surface, Program *program, c
         entries[i] = (WGPUBindGroupEntry)WGPU_BIND_GROUP_ENTRY_INIT;
         entries[i].binding = i;
         const Resource r = resources[i];
-        if (r.kind == 0) {
+        if (r.kind == 0 || r.kind == 3) {
             entries[i].buffer = r.resource;
             entries[i].size = wgpuBufferGetSize(r.resource);
         } else if (r.kind == 1) entries[i].textureView = lunet_texture_view(r.resource);

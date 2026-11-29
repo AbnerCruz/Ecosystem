@@ -111,6 +111,7 @@ public unsafe partial class WgpuGraphicsBackend
             nint handle = entry.Kind switch
             {
                 RenderBindingKind.Uniform => _programBuffers[entry.Buffer!.Handle],
+                RenderBindingKind.Storage => _storage[entry.SharedStorage!.Handle],
                 RenderBindingKind.Texture => _textures[entry.Texture!.Handle].Native,
                 _ => 0
             };

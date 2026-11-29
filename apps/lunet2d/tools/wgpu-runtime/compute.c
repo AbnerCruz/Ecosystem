@@ -45,9 +45,7 @@ WGPUBuffer lunet_storage_open(LunetSurface *surface, uint32_t bytes) {
 void lunet_storage_close(WGPUBuffer buffer) { wgpuBufferRelease(buffer); }
 
 int lunet_storage_write(LunetSurface *surface, WGPUBuffer buffer, uint32_t offset, const uint8_t *data, uint32_t bytes) {
-    if (lunet_surface_faulted(surface)) return 0;
-    wgpuQueueWriteBuffer(lunet_surface_queue(surface), buffer, offset, data, bytes);
-    return !lunet_surface_faulted(surface);
+    return lunet_frame_write_buffer(lunet_surface_commands(surface), buffer, offset, data, bytes);
 }
 
 void lunet_compute_close(Compute *compute) {

@@ -75,6 +75,52 @@ if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).Seq
     Expect(16, 15, new Color(0, 64, 0).PackedRgba);
     Expect(3, 3, Color.Black.PackedRgba);
 }
+{
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    using var blue = Texture2D.CreateSolid(device, 1, 1, new Color(0, 0, 255));
+    using var yellow = Texture2D.CreateSolid(device, 1, 1, new Color(255, 255, 0));
+    using var actor = device.CreateSpatialSprite(blue, Vector2.One, new(0.5f, 0.5f));
+    using var ground = device.CreateSpatialQuad(yellow, [new(-1, 1, -1), new(1, 1, -1), new(1, -1, -1), new(-1, -1, -1)]);
+    var camera = new Camera3D(Matrix4x4.CreateLookAt(new(0, 0, 3), Vector3.Zero, Vector3.UnitY),
+        Matrix4x4.CreateOrthographic(2, 2, 0.1f, 20));
+    var opaque = new MeshDrawState { Cull = MeshCullMode.Back };
+    if (!backend.BeginFrame()) throw new Exception("spatial sprite frame");
+    using (device.BeginRenderPass(null, Color.Black, clearDepth: 1))
+    {
+        actor.DrawBillboard(camera, Vector3.Zero, Vector2.One, BillboardMode.Cylindrical, state: opaque);
+        ground.Draw(camera, Matrix4x4.Identity, opaque);
+    }
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(16, 15, new Color(0, 0, 255).PackedRgba);
+    Expect(3, 3, new Color(255, 255, 0).PackedRgba);
+}
+{
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    using var storage = device.CreateStorageBuffer(4);
+    using var compute = device.CreateComputePipeline("""
+        @group(0) @binding(0) var<storage, read_write> result: u32;
+        @compute @workgroup_size(1) fn main() { result = 128u; }
+        """, [StorageAccess.ReadWrite]);
+    using var pipeline = device.CreateRenderPipeline("""
+        @group(0) @binding(0) var<storage, read> result: u32;
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+            let p = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+            return vec4f(p[i], 0, 1);
+        }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(f32(result) / 255, 0, 0, 1); }
+        """, "vs", "fs", [], [RenderBindingKind.Storage], new RasterState(blend: BlendMode.Opaque));
+    using var group = pipeline.Bind([RenderBinding.Storage(storage)]);
+    if (!backend.BeginFrame()) throw new Exception("compute interoperability frame");
+    device.Dispatch(compute, [storage], 1);
+    using (device.BeginRenderPass(null, Color.Black))
+        device.DrawPrimitives(group, [], 3);
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(16, 15, new Color(128, 0, 0).PackedRgba);
+}
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {

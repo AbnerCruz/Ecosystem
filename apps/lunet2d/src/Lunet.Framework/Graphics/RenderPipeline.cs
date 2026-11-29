@@ -79,6 +79,8 @@ public enum RenderBindingKind
     Texture,
     /// <summary>Configuração de amostragem.</summary>
     Sampler,
+    /// <summary>Buffer de storage acessado em modo somente leitura.</summary>
+    Storage,
 }
 
 /// <summary>Atributo lido pelo vertex shader.</summary>
@@ -188,18 +190,26 @@ public readonly struct RenderBinding
 {
     internal RenderBindingKind Kind { get; }
     internal GraphicsBuffer? Buffer { get; }
+    internal StorageBuffer? SharedStorage { get; }
     internal Texture2D? Texture { get; }
     internal TextureFilter Filter { get; }
     internal TextureWrap Wrap { get; }
 
-    private RenderBinding(RenderBindingKind kind, GraphicsBuffer? buffer, Texture2D? texture, TextureFilter filter, TextureWrap wrap)
-        => (Kind, Buffer, Texture, Filter, Wrap) = (kind, buffer, texture, filter, wrap);
+    private RenderBinding(RenderBindingKind kind, GraphicsBuffer? buffer, Texture2D? texture, TextureFilter filter, TextureWrap wrap,
+        StorageBuffer? storage = null)
+        => (Kind, Buffer, Texture, Filter, Wrap, SharedStorage) = (kind, buffer, texture, filter, wrap, storage);
 
     /// <summary>Associa um buffer uniforme.</summary>
     /// <param name="buffer">Buffer com o layout declarado no shader.</param>
     /// <returns>Binding uniforme.</returns>
     public static RenderBinding Uniform(GraphicsBuffer buffer) =>
         new(RenderBindingKind.Uniform, buffer ?? throw new ArgumentNullException(nameof(buffer)), null, default, default);
+
+    /// <summary>Associa um buffer compartilhado com compute para leitura durante o desenho.</summary>
+    /// <param name="buffer">Buffer com o layout WGSL declarado como storage de leitura.</param>
+    /// <returns>Binding de storage.</returns>
+    public static RenderBinding Storage(StorageBuffer buffer) =>
+        new(RenderBindingKind.Storage, null, null, default, default, buffer ?? throw new ArgumentNullException(nameof(buffer)));
 
     /// <summary>Associa uma textura amostrada.</summary>
     /// <param name="texture">Textura, inclusive a cor de um render target.</param>
@@ -259,6 +269,10 @@ public sealed class RenderPipeline : IDisposable
                 case RenderBindingKind.Texture:
                     if (entry.Texture is not { IsDisposed: false } texture || texture.Device != Device)
                         throw new ArgumentException("Textura inválida para este dispositivo.", nameof(entries));
+                    break;
+                case RenderBindingKind.Storage:
+                    if (entry.SharedStorage is not { IsDisposed: false } storage || storage.Device != Device)
+                        throw new ArgumentException("Storage inválido para este dispositivo.", nameof(entries));
                     break;
                 case RenderBindingKind.Sampler:
                     if (!Enum.IsDefined(entry.Wrap) || !Enum.IsDefined(entry.Filter))
