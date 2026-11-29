@@ -459,7 +459,7 @@ public sealed class LibraryView : UserControl
     public static string KindName(ProjectAssetKind kind) => kind switch
     {
         ProjectAssetKind.Sprite => "Sprite", ProjectAssetKind.TileMap => "Mapa", ProjectAssetKind.Image => "Imagem",
-        ProjectAssetKind.Audio => "Som", ProjectAssetKind.Font => "Fonte", ProjectAssetKind.Geometry => "Geometria", ProjectAssetKind.Shader => "Shader", ProjectAssetKind.Material => "Material", ProjectAssetKind.Animation => "Animação", _ => "Dados",
+        ProjectAssetKind.Audio => "Som", ProjectAssetKind.Font => "Fonte", ProjectAssetKind.Geometry => "Geometria", ProjectAssetKind.Shader => "Shader", ProjectAssetKind.Material => "Material", ProjectAssetKind.Animation => "Animação", ProjectAssetKind.Composition => "Composição", _ => "Dados",
     };
 
     private static string KindIcon(ProjectAssetKind kind) => kind switch

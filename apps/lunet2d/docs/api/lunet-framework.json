@@ -8185,6 +8185,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadSpatialComposition(System.String)",
+          "name": "LoadSpatialComposition",
+          "kind": "method",
+          "signature": "public SpatialComposition LoadSpatialComposition(string path)",
+          "summary": "Carrega os recursos e inst\u00E2ncias de uma composi\u00E7\u00E3o espacial declarativa.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Defini\u00E7\u00E3o .composition.json relativa a Content."
+            }
+          ],
+          "returns": "Composi\u00E7\u00E3o que pode ser desenhada no alvo e na ordem escolhidos pelo jogo. O chamador a libera.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadStaticModel(System.String)",
           "name": "LoadStaticModel",
           "kind": "method",
@@ -8994,6 +9013,115 @@
             }
           ],
           "returns": "A imagem em RGBA.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.SpatialComposition",
+      "name": "SpatialComposition",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class SpatialComposition : IDisposable",
+      "summary": "Inst\u00E2ncias de recursos visuais, c\u00E2meras e transforma\u00E7\u00F5es de uma composi\u00E7\u00E3o espacial.",
+      "remarks": "O jogo escolhe quando desenhar, em que c\u00E2mera e alvo. A composi\u00E7\u00E3o preserva a ordem declarada e a GPU resolve profundidade.",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var composition = content.LoadSpatialComposition(\u0022Compositions/vila.composition.json\u0022);\nvar camera = composition.CreateCamera(\u0022principal\u0022, device.ViewSize.X / device.ViewSize.Y);\ndevice.Clear(composition.Background);\ndevice.ClearDepth();\ncomposition.Draw(camera, Matrix4x4.Identity);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.SpatialComposition.Background",
+          "name": "Background",
+          "kind": "property",
+          "signature": "public Color Background { get; }",
+          "summary": "Cor de fundo declarada no recurso.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.SpatialComposition.CreateCamera(System.String,System.Single)",
+          "name": "CreateCamera",
+          "kind": "method",
+          "signature": "public Camera3D CreateCamera(string id, float aspect)",
+          "summary": "Cria uma c\u00E2mera declarada no recurso para o aspecto atual.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "Nome da c\u00E2mera."
+            },
+            {
+              "name": "aspect",
+              "type": "float",
+              "description": "Largura dividida pela altura."
+            }
+          ],
+          "returns": "C\u00E2mera pronta para proje\u00E7\u00E3o, picking ou desenho.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.SpatialComposition.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera a geometria criada para sprites e mapas. Os recursos Content podem ser usados por outras composi\u00E7\u00F5es.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.SpatialComposition.Draw(Lunet.Graphics.Camera3D,System.Numerics.Matrix4x4)",
+          "name": "Draw",
+          "kind": "method",
+          "signature": "public void Draw(Camera3D camera, Matrix4x4 world)",
+          "summary": "Desenha os recursos vis\u00EDveis usando a c\u00E2mera do chamador.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "C\u00E2mera usada para proje\u00E7\u00E3o e billboards."
+            },
+            {
+              "name": "world",
+              "type": "Matrix4x4",
+              "description": "Transforma\u00E7\u00E3o adicional para a composi\u00E7\u00E3o."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.SpatialComposition.Transform(System.String)",
+          "name": "Transform",
+          "kind": "method",
+          "signature": "public Matrix4x4 Transform(string id)",
+          "summary": "Consulta a transforma\u00E7\u00E3o resolvida de uma inst\u00E2ncia, incluindo seu grupo pai.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "ID da inst\u00E2ncia."
+            }
+          ],
+          "returns": "Transforma\u00E7\u00E3o para o sistema de coordenadas da composi\u00E7\u00E3o.",
           "examples": [],
           "related": [],
           "since": "0.0.1"

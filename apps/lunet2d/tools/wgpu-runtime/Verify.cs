@@ -121,6 +121,21 @@ if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).Seq
     backend.CopyScreenRgba(pixels);
     Expect(16, 15, new Color(128, 0, 0).PackedRgba);
 }
+{
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    using var content = new ContentManager(new MaterialContent(), device);
+    using var composition = content.LoadSpatialComposition("Compositions/pond.composition.json");
+    var camera = composition.CreateCamera("principal", (float)w / h);
+    if (!backend.BeginFrame()) throw new Exception("composition frame");
+    using (device.BeginRenderPass(null, composition.Background, 1))
+        composition.Draw(camera, Matrix4x4.Identity);
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(14, 22, new Color(0, 0, 255).PackedRgba);
+    Expect(21, 22, new Color(0, 255, 0).PackedRgba);
+    Expect(30, 10, new Color(12, 14, 18).PackedRgba);
+}
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {
@@ -303,6 +318,22 @@ sealed class MaterialContent : IContentSource
     {
         ["Textures/green.png"] = Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/cetH5QAAAABJRU5ErkJggg=="),
+        ["Textures/blue.png"] = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI12NgYPj/HwADAgH/HXJk1AAAAABJRU5ErkJggg=="),
+        ["Data/pond.tilemap.json"] = System.Text.Encoding.UTF8.GetBytes("""
+            {"version":1,"texture":"Textures/blue.png","width":1,"height":1,"tileWidth":1,"tileHeight":1,
+             "layers":[{"name":"água","visible":true,"tiles":[1]}]}
+            """),
+        ["Compositions/pond.composition.json"] = System.Text.Encoding.UTF8.GetBytes("""
+            {
+                "version": 1, "background": [12,14,18,255],
+                "cameras": [{"id":"principal", "eye":[0,0,6], "target":[0,0,0], "orthographicHeight":2}],
+                "objects": [
+                    {"id":"pond", "kind":"tileMap", "source":"Data/pond.tilemap.json", "position":[-1,0,0]},
+                    {"id":"actor", "kind":"sprite", "source":"Textures/green.png", "parent":"actors", "position":[0,-0.5,0], "billboard":"spherical"},
+                    {"id":"actors", "kind":"group", "position":[0,0,-0.3]}
+                ]
+            }
+            """),
         ["Materials/test.material.json"] = System.Text.Encoding.UTF8.GetBytes("""
             {
                 "version": 1, "shader": "Shaders/test.wgsl", "blend": "opaque",

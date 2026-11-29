@@ -24,10 +24,10 @@ public sealed class ShaderStudioView : UserControl
     private readonly Action _close;
     private readonly bool _isMaterial;
     private readonly CodeSurface _source = new();
-    private readonly TextBox _vertex = new() { Text = "vs", PlaceholderText = "Entrada vertex", MinWidth = 90 };
-    private readonly TextBox _fragment = new() { Text = "fs", PlaceholderText = "Entrada fragment", MinWidth = 90 };
+    private readonly TextBox _vertex = new() { Text = "vs", PlaceholderText = "Entrada vertex", Width = 70 };
+    private readonly TextBox _fragment = new() { Text = "fs", PlaceholderText = "Entrada fragment", Width = 70 };
     private readonly TextBlock _status = LunetUi.Secondary("");
-    private readonly Image _preview = new() { Stretch = Stretch.Uniform, MinHeight = 100 };
+    private readonly Image _preview = new() { Stretch = Stretch.Uniform };
     private CancellationTokenSource? _render;
     private Task _gpuWork = Task.CompletedTask;
     private WriteableBitmap? _image;
@@ -53,22 +53,23 @@ public sealed class ShaderStudioView : UserControl
         var save = LunetUi.Button("Salvar", ButtonKind.Ghost, null, () => Save());
         save.Name = "ShaderSave";
         Add(header, save, Dock.Right);
-        header.Children.Add(LunetUi.Title(_isMaterial ? "Material WGSL" : "Shader WGSL"));
+        header.Children.Add(LunetUi.Title(_isMaterial ? "Material" : "WGSL"));
         Add(root, header, Dock.Top);
 
         var editorAndPreview = new Grid();
-        var previewPanel = new DockPanel { Background = LunetTokens.Brush(LunetTokens.Color.Stage) };
+        var previewPanel = new DockPanel { ClipToBounds = true, Background = LunetTokens.Brush(LunetTokens.Color.Stage) };
+        var codePanel = new DockPanel();
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
         if (!_isMaterial)
         {
             actions.Children.Add(_vertex);
             actions.Children.Add(_fragment);
             if (openMaterial is not null)
-                actions.Children.Add(LunetUi.Button("Criar material", ButtonKind.Ghost, null, () =>
+                Add(codePanel, LunetUi.Button("Criar material", ButtonKind.Ghost, null, () =>
                 {
                     if (!Save()) return;
                     openMaterial(_path.StartsWith("Content/", StringComparison.Ordinal) ? _path[8..] : _path);
-                }));
+                }), Dock.Bottom);
         }
         var run = LunetUi.Button("Executar", ButtonKind.Secondary, null, () => _ = Run());
         run.Name = "ShaderRun";
@@ -78,11 +79,12 @@ public sealed class ShaderStudioView : UserControl
         _status.TextWrapping = TextWrapping.Wrap;
         Add(previewPanel, new ScrollViewer { Content = _status, MaxHeight = 110 }, Dock.Bottom);
         previewPanel.Children.Add(_preview);
-        editorAndPreview.Children.Add(_source.View);
+        codePanel.Children.Add(_source.View);
+        editorAndPreview.Children.Add(codePanel);
         editorAndPreview.Children.Add(previewPanel);
         void Layout(bool wide)
         {
-            editorAndPreview.RowDefinitions = new RowDefinitions(wide ? "*" : "3*,2*");
+            editorAndPreview.RowDefinitions = new RowDefinitions(wide ? "*" : "5*,4*");
             editorAndPreview.ColumnDefinitions = new ColumnDefinitions(wide ? "3*,2*" : "*");
             Grid.SetRow(previewPanel, wide ? 0 : 1);
             Grid.SetColumn(previewPanel, wide ? 1 : 0);
@@ -173,7 +175,7 @@ public sealed class ShaderStudioView : UserControl
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is ShaderCompileException or ArgumentException or InvalidOperationException or
-            DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or NotSupportedException or TimeoutException or IOException or UnauthorizedAccessException)
+            DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or NotSupportedException or TimeoutException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             if (!_closed && _render == operation)
                 _status.Text = _image is null ? e.Message : "Exibindo o último resultado válido.\n" + e.Message;

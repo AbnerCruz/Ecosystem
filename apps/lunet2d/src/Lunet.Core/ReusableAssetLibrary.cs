@@ -265,6 +265,36 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.CompositionExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var composition = Read(path);
+                var json = composition.RootElement;
+                if (json.ValueKind != JsonValueKind.Object ||
+                    !json.TryGetProperty("objects", out var objects) || objects.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("A composição precisa de um array de objetos.");
+                foreach (var node in objects.EnumerateArray())
+                {
+                    if (node.ValueKind != JsonValueKind.Object ||
+                        !node.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Instância de composição sem tipo explícito.");
+                    string extension = kind.GetString()?.ToLowerInvariant() switch
+                    {
+                        "group" => "",
+                        "mesh" => ".glb",
+                        "sprite" => ".png",
+                        "tilemap" => ".tilemap.json",
+                        _ => throw new InvalidDataException("Tipo de instância não reconhecido na composição.")
+                    };
+                    if (extension.Length == 0) continue;
+                    if (!node.TryGetProperty("source", out var resource) || resource.ValueKind != JsonValueKind.String ||
+                        !resource.GetString()!.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("A instância precisa referenciar um recurso compatível.");
+                    string reference = "Content/" + resource.GetString();
+                    Add(reference);
+                    if (extension == ".png") Add(reference[..^4] + ".sprite.json", required: false);
+                    if (extension == ".glb") Add(reference[..^4] + ProjectAssetCatalog.GeometrySourceExtension, required: false);
+                }
+            }
             else if (path.EndsWith(ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase))
             {
                 using var material = Read(path);

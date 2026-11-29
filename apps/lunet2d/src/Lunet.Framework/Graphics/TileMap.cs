@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text;
 using Lunet.Pathfinding;
 
@@ -17,7 +18,7 @@ namespace Lunet.Graphics;
 /// map.Draw(batch, tiles, new RectangleF(0, 0, 360, 640), Vector2.Zero, Color.White);
 /// batch.End();
 /// </code></example>
-public sealed class TileMap
+public sealed partial class TileMap
 {
     private const int MaxCells = 1_048_576;
     private const int MaxLayers = 32;
@@ -341,7 +342,7 @@ public sealed class TileMap
     {
         ArgumentNullException.ThrowIfNull(json);
         MapFile? source;
-        try { source = JsonSerializer.Deserialize<MapFile>(json, JsonOptions); }
+        try { source = JsonSerializer.Deserialize(json, JsonContext.Default.MapFile); }
         catch (JsonException ex) { throw new InvalidDataException("Tilemap JSON inválido: " + ex.Message, ex); }
         if (source is null || source.Version != 1) throw new InvalidDataException("Tilemap requer version 1.");
         if (!ValidPath(source.Texture)) throw new InvalidDataException("Caminho de tileset inválido.");
@@ -406,10 +407,10 @@ public sealed class TileMap
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, checked((int)stream.Length));
     }
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip
-    };
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true, AllowTrailingCommas = true,
+        ReadCommentHandling = JsonCommentHandling.Skip)]
+    [JsonSerializable(typeof(MapFile))]
+    private partial class JsonContext : JsonSerializerContext;
 
     private int Index(GridPoint cell)
     {
@@ -430,7 +431,7 @@ public sealed class TileMap
     }
 
     private sealed record TileLayer(string Name, bool Visible, bool Collision, int[] Tiles);
-    private sealed class MapFile
+    internal sealed class MapFile
     {
         public int Version { get; set; }
         public string? Texture { get; set; }
@@ -440,7 +441,7 @@ public sealed class TileMap
         public int TileHeight { get; set; }
         public LayerFile?[]? Layers { get; set; }
     }
-    private sealed class LayerFile
+    internal sealed class LayerFile
     {
         public string? Name { get; set; }
         public bool Visible { get; set; } = true;

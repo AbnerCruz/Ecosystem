@@ -153,6 +153,12 @@ public sealed class ContentManager : IDisposable
         }
     }
 
+    /// <summary>Carrega os recursos e instâncias de uma composição espacial declarativa.</summary>
+    /// <param name="path">Definição .composition.json relativa a Content.</param>
+    /// <returns>Composição que pode ser desenhada no alvo e na ordem escolhidos pelo jogo. O chamador a libera.</returns>
+    public SpatialComposition LoadSpatialComposition(string path) =>
+        new SpatialComposition(CompositionDocument.Parse(ReadText(path)), _device, this);
+
     /// <summary>Lê um clip com trilhas de animação e eventos de Content.</summary>
     /// <param name="path">Definição .animation.json relativa a Content.</param>
     /// <returns>Clip validado, independente de backend, relógio ou objetos de jogo.</returns>

@@ -237,6 +237,15 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    public CompositionStudioView OpenComposition(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new CompositionStudioView(storage, path ?? CompositionStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
     public AnimationStudioView OpenAnimation(string? path = null)
     {
         var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
@@ -332,6 +341,7 @@ public sealed class WorkspaceView : UserControl
     public bool CloseStudio() => _studio switch
     {
         SpriteStudioView sprite => sprite.Close(),
+        CompositionStudioView composition => composition.Close(),
         AnimationStudioView animation => animation.Close(),
         ShaderStudioView shader => shader.Close(),
         GeometryStudioView geometry => geometry.Close(),
@@ -557,6 +567,7 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
+        if (ResourcesPage.IsComposition(path)) { OpenComposition(path); return; }
         if (ResourcesPage.IsAnimation(path)) { OpenAnimation(path); return; }
         if (ResourcesPage.IsShader(path) || ResourcesPage.IsMaterial(path)) { OpenShader(path); return; }
         if (lower.EndsWith(GeometryStudioView.Extension)) { OpenGeometry(path); return; }

@@ -76,6 +76,7 @@ public sealed class StudiosView : UserControl
             switch (_studio)
             {
                 case SpriteStudioView s: return s.Close();
+                case CompositionStudioView composition: return composition.Close();
                 case AnimationStudioView animation: return animation.Close();
                 case ShaderStudioView shader: return shader.Close();
                 case GeometryStudioView geometry: return geometry.Close();
@@ -136,6 +137,13 @@ public sealed class StudiosView : UserControl
 
     public PaletteView NewPalette() => OpenPalette(Unique("Assets", "paleta", ".palette.json"));
 
+    public CompositionStudioView OpenComposition(string path)
+    {
+        var view = new CompositionStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
     public AnimationStudioView OpenAnimation(string path)
     {
         var view = new AnimationStudioView(Storage, path, Home);
@@ -171,6 +179,7 @@ public sealed class StudiosView : UserControl
     public bool Activate(string f)
     {
         if (f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)) OpenSprite(f);
+        else if (ResourcesPage.IsComposition(f)) OpenComposition(f);
         else if (ResourcesPage.IsAnimation(f)) OpenAnimation(f);
         else if (ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f)) OpenShader(f);
         else if (f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)) OpenGeometry(f);
@@ -233,6 +242,7 @@ public sealed class StudiosView : UserControl
         }
         var art = Group("Arte");
         Tile(art, LunetIcons.Edit, "Sprite", () => NewSprite(), "StudioNewSprite");
+        Tile(art, LunetIcons.Map, "Composição", () => OpenComposition(CompositionStudioView.NewPath(Storage)), "StudioNewComposition");
         Tile(art, LunetIcons.Pulse, "Animação", () => OpenAnimation(AnimationStudioView.NewPath(Storage)), "StudioNewAnimation");
         Tile(art, LunetIcons.File, "Shader", () => OpenShader(ShaderStudioView.NewPath(Storage)), "StudioNewShader");
         Tile(art, LunetIcons.Art, "Geometria", () => NewGeometry(), "StudioNewGeometry");
@@ -260,7 +270,7 @@ public sealed class StudiosView : UserControl
         foreach (var (label, icon, files) in ResourcesPage.Groups(all).Append(("Paletas", LunetIcons.Art, (IReadOnlyList<string>)palettes)))
         {
             var editable = files.Where(f => f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)
-                || ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f) || ResourcesPage.IsAnimation(f) || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
+                || ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f) || ResourcesPage.IsAnimation(f) || ResourcesPage.IsComposition(f) || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase) || DataView.IsTable(f) || f.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (editable.Length == 0) continue;
