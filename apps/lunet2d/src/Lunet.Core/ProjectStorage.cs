@@ -23,6 +23,17 @@ public interface IProjectFiles
     bool DirectoryExists(string path);
     byte[] Read(string path);
 
+    /// <summary>Opens the file for sequential reading. The caller disposes the returned stream.</summary>
+    Stream OpenRead(string path) => new MemoryStream(Read(path), writable: false);
+
+    /// <summary>Writes from the stream's current position without disposing it.</summary>
+    void WriteStream(string path, Stream source)
+    {
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        Write(path, buffer.ToArray());
+    }
+
     /// <summary>Writes the whole file, creating its folders; never leaves a half-written file (atomic or verified).</summary>
     void Write(string path, byte[] bytes);
 
@@ -73,6 +84,21 @@ public sealed class DiskProjectFiles(string directory) : IProjectFiles
         var temporary = full + TemporarySuffix;
         File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, full, overwrite: true);
+    }
+
+    public Stream OpenRead(string path) => File.OpenRead(Full(path));
+
+    public void WriteStream(string path, Stream source)
+    {
+        var full = Full(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var temporary = full + "." + Guid.NewGuid().ToString("N") + TemporarySuffix;
+        try
+        {
+            using (var output = File.Create(temporary)) source.CopyTo(output);
+            File.Move(temporary, full, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 
     public void CreateDirectory(string path) => Directory.CreateDirectory(Full(path));

@@ -127,6 +127,7 @@ public sealed class ShellActivity : AvaloniaActivity
             RecoveryPath = Path.Combine(files, "editor-drafts"),
             // A4: the sound Studio plays its WAV through MediaPlayer (a temp file in the cache).
             PlaySound = wav => _ = PlayWav(wav),
+            TryPlayPreparedWav = TryPlayPreparedWav,
             StopSound = StopWav,
             IsSoundPlaying = () => _player is not null || _wavWrite is not null,
             // P7: the same settings.json as the previous screens.
@@ -292,23 +293,7 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             await File.WriteAllBytesAsync(file, wav, write.Token);
             if (write.IsCancellationRequested) return;
-            _wavFile = file;
-            var player = new global::Android.Media.MediaPlayer();
-            _player = player;
-            player.Prepared += (_, _) =>
-            {
-                if (!ReferenceEquals(_player, player)) return;
-                try { player.Start(); }
-                catch (Java.Lang.Exception e) { WavFailed(e.Message ?? "Falha ao iniciar o áudio."); }
-            };
-            player.Completion += (_, _) => { if (ReferenceEquals(_player, player)) StopWav(); };
-            player.Error += (_, e) =>
-            {
-                e.Handled = true;
-                if (ReferenceEquals(_player, player)) WavFailed($"{e.What}/{e.Extra}");
-            };
-            player.SetDataSource(file);
-            player.PrepareAsync();
+            BeginWav(file);
         }
         catch (System.OperationCanceledException) when (write.IsCancellationRequested) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.Exception)
@@ -321,6 +306,49 @@ public sealed class ShellActivity : AvaloniaActivity
             if (_wavFile != file) DeleteWav(file);
             write.Dispose();
         }
+    }
+
+    private bool TryPlayPreparedWav(string file)
+    {
+        if (_paused) return false;
+        StopWav();
+        try
+        {
+            BeginWav(file);
+            return true;
+        }
+        catch (Java.Lang.Exception e)
+        {
+            WavFailed(e.Message);
+            return false;
+        }
+    }
+
+    private void BeginWav(string file)
+    {
+        _wavFile = file;
+        var player = new global::Android.Media.MediaPlayer();
+        _player = player;
+        player.Prepared += (_, _) =>
+        {
+            if (!ReferenceEquals(_player, player)) return;
+            try
+            {
+                player.Start();
+#if LUNET_EMULATOR
+                if (_observeMusicJourney) _ = ObserveMusicPlayback(player);
+#endif
+            }
+            catch (Java.Lang.Exception e) { WavFailed(e.Message ?? "Falha ao iniciar o áudio."); }
+        };
+        player.Completion += (_, _) => { if (ReferenceEquals(_player, player)) StopWav(); };
+        player.Error += (_, e) =>
+        {
+            e.Handled = true;
+            if (ReferenceEquals(_player, player)) WavFailed($"{e.What}/{e.Extra}");
+        };
+        player.SetDataSource(file);
+        player.PrepareAsync();
     }
 
     private void WavFailed(string message)
@@ -483,6 +511,7 @@ public sealed class ShellActivity : AvaloniaActivity
 
 #if LUNET_EMULATOR
     private bool _safJourneyPicking;
+    private bool _observeMusicJourney;
     private bool _previewJourney;
     private string? _journeyFile;
     private string? _journeyHealthyCode;
@@ -495,6 +524,12 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             Intent.RemoveExtra("lunet.studio.touch");
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunStudioTouchJourney(shell));
+            return;
+        }
+        if (Intent?.GetBooleanExtra("lunet.studio.music", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.music");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunMusicExportJourney(shell));
             return;
         }
         if (Intent?.GetBooleanExtra("lunet.files.ux", false) == true)
@@ -575,6 +610,67 @@ public sealed class ShellActivity : AvaloniaActivity
             }
             catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
         }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private async Task ObserveMusicPlayback(global::Android.Media.MediaPlayer player)
+    {
+        try
+        {
+            for (int attempt = 0; attempt < 20 && ReferenceEquals(_player, player); attempt++)
+            {
+                if (player.IsPlaying && player.CurrentPosition > 0)
+                {
+                    global::Android.Util.Log.Info("lunet-e2e", $"music=tocando duration={player.Duration} position={player.CurrentPosition}");
+                    return;
+                }
+                await Task.Delay(100);
+            }
+        }
+        catch (Java.Lang.Exception e)
+        {
+            if (ReferenceEquals(_player, player)) WavFailed(e.Message);
+        }
+    }
+
+    private async Task RunMusicExportJourney(LunetShell shell)
+    {
+        try
+        {
+            const string source = "Content/Audio/ci-musica-longa.song.json";
+            const string output = "Content/Audio/ci-musica-longa.wav";
+            var studios = shell.Home.ShowStudios();
+            var song = Lunet.Studio.Music.MusicSong.Empty("Música longa do CI");
+            song.Bpm = 120;
+            song.Loop = false;
+            song.Order = Enumerable.Repeat(0, 100).ToList();
+            song.Patterns[0].Notes.Add(new(0, 0, 36, 16, 1));
+            studios.Storage.WriteText(source, song.ToJson());
+            var view = studios.OpenMusic(source);
+            view.Toggle(8, 0, first: true);
+            _observeMusicJourney = true;
+            global::Android.Util.Log.Info("lunet-e2e", "music=pronto");
+
+            for (int attempt = 0; attempt < 200; attempt++)
+            {
+                if (studios.Storage.Exists(output))
+                {
+                    using var wav = File.OpenRead(Path.Combine(studios.Storage.RootDirectory, output));
+                    using var reader = new BinaryReader(wav);
+                    bool header = reader.ReadUInt32() == 0x46464952 && reader.ReadUInt32() == wav.Length - 8
+                        && reader.ReadUInt32() == 0x45564157;
+                    if (!header || wav.Length < 180L * 44_100 * 4)
+                        throw new InvalidOperationException("Cabeçalho ou duração WAV inválidos.");
+                    var saved = Lunet.Studio.Music.MusicSong.Parse(studios.Storage.ReadText(source));
+                    if (saved.Patterns[0].Notes.Count != 2)
+                        throw new InvalidOperationException("A edição da música não foi gravada.");
+                    global::Android.Util.Log.Info("lunet-e2e", $"music=exportado bytes={wav.Length}");
+                    return;
+                }
+                await Task.Delay(250);
+            }
+            throw new InvalidOperationException("O Music Studio não gravou o WAV.");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
 
     private async Task RunStudioTouchJourney(LunetShell shell)

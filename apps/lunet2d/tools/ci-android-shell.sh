@@ -65,6 +65,20 @@ else:
     return 1
 }
 
+wait_visible() {
+    local label="$1" dump="$2"
+    for attempt in $(seq 1 8); do
+        if adb shell uiautomator dump /sdcard/lunet-studio.xml >/dev/null &&
+           adb exec-out cat /sdcard/lunet-studio.xml > "$dump" &&
+           { grep -Fq "text=\"$label\"" "$dump" || grep -Fq "content-desc=\"$label\"" "$dump"; }; then
+            return
+        fi
+        sleep 1
+    done
+    echo "O título $label não apareceu na árvore de acessibilidade do Android" >&2
+    return 1
+}
+
 # A fresh process is required to deliver the test Intent. Let ActivityManager sequence the stop and launch.
 adb logcat -c
 adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.touch true | tee "$out/android-studio-launch.txt"
@@ -76,21 +90,11 @@ test -n "$coords"
 read -r sprite_x sprite_y <<< "$coords"
 # The canvas has been measured when it logs studio=pronto, but Android can still present Home.
 # Wait for the editor's title in the window's accessibility tree before injecting the one real tap.
-studio_visible=false
-for attempt in $(seq 1 8); do
-    if adb shell uiautomator dump /sdcard/lunet-studio.xml >/dev/null &&
-       adb exec-out cat /sdcard/lunet-studio.xml > "$out/android-studio-layout.xml" &&
-       grep -Eq '(text|content-desc)="ci-touch"' "$out/android-studio-layout.xml"; then
-        studio_visible=true
-        break
-    fi
-    sleep 1
-done
-adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
-if [[ "$studio_visible" != true ]]; then
-    echo 'O título do Sprite Studio não apareceu na árvore de acessibilidade do Android' >&2
+if ! wait_visible ci-touch "$out/android-studio-layout.xml"; then
+    adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
     exit 1
 fi
+adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
 adb shell input tap "$sprite_x" "$sprite_y"
 if ! wait_log 'studio=toque-salvo'; then
     adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
@@ -100,6 +104,26 @@ adb exec-out screencap -p > "$out/android-studio-sprite-after.png"
 cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
 adb shell pidof "$package" | grep -q '[0-9]'
+
+# A long arrangement exceeds the byte-array preview budget. Exercise the studio save through Android input.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.music true | tee "$out/android-music-launch.txt"
+grep -q 'Status: ok' "$out/android-music-launch.txt"
+wait_log 'music=pronto'
+wait_visible "Música longa do CI" "$out/android-studio-music-layout.xml"
+tap_accessible 'Música' PlaySong
+wait_log 'music=tocando duration='
+duration="$(sed -nE 's/.*music=tocando duration=([0-9]+).*/\1/p' "$out/android-logcat.txt" | tail -n1)"
+test "$duration" -ge 180000
+adb exec-out screencap -p > "$out/android-studio-music-playing.png"
+tap_accessible 'Parar' StopMusic
+tap_accessible 'Salvar e voltar'
+if ! wait_log 'music=exportado bytes='; then
+    adb exec-out screencap -p > "$out/android-studio-music-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-studio-music-exported.png"
+cp "$out/android-logcat.txt" "$out/android-studio-music-logcat.txt"
 
 # The hook seeds the project and opens the keyboard. Android itself delivers the tap and Back.
 adb logcat -c

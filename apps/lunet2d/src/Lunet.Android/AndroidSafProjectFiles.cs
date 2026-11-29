@@ -129,6 +129,13 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
         return ReadDocument(document);
     });
 
+    public Stream OpenRead(string path) => Access(() =>
+    {
+        var entry = ResolveFile(PathOf(path)) ?? throw new FileNotFoundException("Arquivo indisponível.", path);
+        using var document = Document(entry.Id);
+        return resolver.OpenInputStream(document) ?? throw new IOException("Não foi possível reler o arquivo.");
+    });
+
     private Entry? ResolveFile(string path) => Resolve(path) ?? Resolve(BackupOf(path));
     private static string BackupOf(string path) => Join(ParentOf(path), BackupPrefix + NameOf(path));
 
@@ -140,7 +147,13 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
         return output.ToArray();
     }
 
-    public void Write(string path, byte[] bytes) => Access(() =>
+    public void Write(string path, byte[] bytes)
+    {
+        using var source = new MemoryStream(bytes, writable: false);
+        WriteStream(path, source);
+    }
+
+    public void WriteStream(string path, Stream source) => Access(() =>
     {
         index.Children.Clear();
         var full = PathOf(path);
@@ -156,9 +169,18 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
         Uri? installed = null;
         try
         {
+            using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             using (var stream = resolver.OpenOutputStream(pending, "wt") ?? throw new IOException("Não foi possível escrever."))
-                stream.Write(bytes);
-            if (!ReadDocument(pending).AsSpan().SequenceEqual(bytes))
+            {
+                var buffer = new byte[81920];
+                for (int count; (count = source.Read(buffer)) > 0;)
+                {
+                    hash.AppendData(buffer, 0, count);
+                    stream.Write(buffer, 0, count);
+                }
+            }
+            var expected = hash.GetHashAndReset();
+            if (!HashDocument(pending).AsSpan().SequenceEqual(expected))
                 throw new IOException("A gravação ficou incompleta.");
             if (existing is not null)
             {
@@ -168,7 +190,7 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
             }
             installed = Rename(pending, name);
             if (Resolve(full) is not { } current || current.Id != DocumentsContract.GetDocumentId(installed)
-                || !ReadDocument(installed).AsSpan().SequenceEqual(bytes))
+                || !HashDocument(installed).AsSpan().SequenceEqual(expected))
                 throw new IOException("O arquivo publicado não conferiu.");
             if (previous is not null) TryDelete(previous);
             return true;
@@ -189,6 +211,12 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
             installed?.Dispose();
         }
     });
+
+    private byte[] HashDocument(Uri document)
+    {
+        using var stream = resolver.OpenInputStream(document) ?? throw new IOException("Não foi possível reler o arquivo.");
+        return System.Security.Cryptography.SHA256.HashData(stream);
+    }
 
     public void CreateDirectory(string path) => Access(() =>
         Resolve(PathOf(path), true) is { IsDirectory: true } ? true : throw new IOException("O destino não é uma pasta."));

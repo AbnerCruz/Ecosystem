@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Lunet.Core;
+using Lunet.Studio.Music;
 using Lunet.Client;
 using Lunet.Client.Views;
 
@@ -7,8 +10,10 @@ namespace Lunet.Tests;
 /// <summary>UX07: leaving the music studio by any route (not only its Close) stops a preview still rendering.</summary>
 public sealed class MusicLeaveTests
 {
-    [Fact]
-    public void LeavingTheStudioWhileThePreviewRenders_PlaysNothingAfterwards()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LeavingTheStudioWhileThePreviewRenders_PlaysNothingAfterwards(bool filePlayback)
     {
         var root = Directory.CreateTempSubdirectory("lunet-music-leave-").FullName;
         try
@@ -17,6 +22,17 @@ public sealed class MusicLeaveTests
             {
                 var played = 0;
                 var shell = new LunetShell(root) { PlaySound = _ => played++, StopSound = () => { } };
+                if (filePlayback)
+                {
+                    shell.TryPlayPreparedWav = path =>
+                    {
+                        Assert.True(File.Exists(path));
+                        played++;
+                        File.Delete(path);
+                        return true;
+                    };
+                    shell.PlaySound = null;
+                }
                 var window = new Window { Width = 412, Height = 915, Content = shell };
                 window.Show();
                 shell.CreateProject();
@@ -36,6 +52,45 @@ public sealed class MusicLeaveTests
                 Wait(left);
                 Assert.Equal(1, played);                              // nothing plays over the next screen
                 host.Close(); window.Close();
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void CancellingLongSaveKeepsTheSourceAndPreviousWav()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-music-cancel-").FullName;
+        try
+        {
+            UiSession.RunAsync(async () =>
+            {
+                const string source = "Content/Audio/tema.song.json";
+                const string output = "Content/Audio/tema.wav";
+                var storage = new StudioAssetWorkspace(root);
+                var song = MusicSong.Empty("Arranjo");
+                song.Order = Enumerable.Repeat(0, 100).ToList();
+                string original = song.ToJson();
+                byte[] previousWav = new MusicRenderer().RenderWav(MusicSong.Empty("Anterior"));
+                storage.WriteBundle((source, System.Text.Encoding.UTF8.GetBytes(original)), (output, previousWav));
+
+                bool closed = false;
+                var music = new MusicStudioView(new LunetShell(root), source, () => closed = true, storage);
+                var window = new Window { Width = 412, Height = 915, Content = music };
+                window.Show();
+                try
+                {
+                    music.Toggle(0, 0, first: true);
+                    var save = music.CloseAsync();
+                    var cancel = music.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CancelMusicExport");
+                    cancel.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    await save;
+                    Assert.False(closed);
+                    Assert.Single(music.Song.Patterns[0].Notes);
+                    Assert.Equal(original, storage.ReadText(source));
+                    Assert.Equal(previousWav, storage.ReadBytes(output));
+                }
+                finally { window.Close(); }
             });
         }
         finally { Directory.Delete(root, true); }

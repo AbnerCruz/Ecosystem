@@ -8,10 +8,21 @@ public static class WavEncoder
     {
         if (channels is not (1 or 2)) throw new ArgumentOutOfRangeException(nameof(channels));
         int frames = interleaved.Length / channels;
+        using var stream = new MemoryStream(checked(44 + frames * channels * 2 + (loop && frames > 2 ? 68 : 0)));
+        using var writer = new BinaryWriter(stream);
+        WriteHeader(writer, frames, channels, sampleRate, loop);
+        foreach (var sample in interleaved)
+            writer.Write(Quantize(sample));
+        return stream.ToArray();
+    }
+
+    internal static short Quantize(float sample) =>
+        (short)Math.Clamp((int)Math.Round(sample * 32767f), short.MinValue, short.MaxValue);
+
+    internal static void WriteHeader(BinaryWriter writer, int frames, int channels, int sampleRate, bool loop)
+    {
         int dataSize = checked(frames * channels * 2);
         bool marker = loop && frames > 2;
-        using var stream = new MemoryStream(checked(44 + dataSize + (marker ? 68 : 0)));
-        using var writer = new BinaryWriter(stream);
         writer.Write("RIFF"u8); writer.Write(checked(36 + dataSize + (marker ? 68 : 0)));
         writer.Write("WAVEfmt "u8); writer.Write(16); writer.Write((short)1);
         writer.Write((short)channels); writer.Write(sampleRate);
@@ -24,9 +35,6 @@ public static class WavEncoder
             writer.Write(0); writer.Write(0); writer.Write(0); writer.Write(frames - 1); writer.Write(0); writer.Write(0);
         }
         writer.Write("data"u8); writer.Write(dataSize);
-        foreach (var sample in interleaved)
-            writer.Write((short)Math.Clamp((int)Math.Round(sample * 32767f), short.MinValue, short.MaxValue));
-        return stream.ToArray();
     }
 }
 
@@ -35,7 +43,7 @@ public static class WavEncoder
 /// low-pass with envelope, vibrato and slides, synthesized drum kit, per-track pan/volume, echo and room reverb sends,
 /// swing and a soft limiter. Deterministic: the same song always renders the same WAV.
 /// </summary>
-public sealed class MusicRenderer
+public sealed partial class MusicRenderer
 {
     public const int DefaultSampleRate = 44_100;
     // Conservative allowance for the mix buffers, stereo output and WAV PCM copies.
@@ -54,84 +62,14 @@ public sealed class MusicRenderer
     /// <summary>Renders the song (or one pattern looped once when <paramref name="onlyPattern"/> is set) to interleaved stereo floats.</summary>
     public float[] Render(MusicSong song, int? onlyPattern = null, CancellationToken cancellationToken = default)
     {
-        song.Validate();
-        var order = onlyPattern is { } p ? [p] : song.Order.ToArray();
-        if (order.Length == 0) return [];
-        double stepSeconds = song.SecondsPerStep;
-        int totalSteps = order.Sum(i => song.Patterns[i].Steps);
-        double tail = 2.5; // releases, echoes and reverb ring out
-        int frames = (int)Math.Ceiling((totalSteps * stepSeconds + tail) * _rate);
+        var session = new Arrangement(song, onlyPattern, _rate);
         cancellationToken.ThrowIfCancellationRequested();
-        if ((long)frames * EstimatedBytesPerFrame > _memoryBudgetBytes)
-            throw new InvalidDataException("Esta renderização é grande demais para a memória de áudio disponível. Ouça um padrão ou divida o arranjo.");
-        var left = new float[frames];
-        var right = new float[frames];
-        var reverbBus = new float[frames];
-        var dry = new float[frames];
-        bool anySolo = song.Tracks.Any(t => t.Solo);
-
-        for (int t = 0; t < song.Tracks.Count; t++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var track = song.Tracks[t];
-            if (track.Muted || anySolo && !track.Solo) continue;
-            Array.Clear(dry);
-            int offset = 0;
-            foreach (var index in order)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var pattern = song.Patterns[index];
-                foreach (var note in pattern.Notes.Where(n => n.Track == t))
-                {
-                    int step = offset + note.Step;
-                    double start = step * stepSeconds + (step % 2 == 1 ? song.Swing * stepSeconds : 0);
-                    double gate = Math.Max(0.02, note.Length * stepSeconds - 0.004);
-                    if (track.Instrument.Drums) Drum(dry, (int)(start * _rate), note.Pitch, note.Velocity);
-                    else Voice(dry, (int)(start * _rate), gate, note.Pitch, note.Velocity, track.Instrument);
-                }
-                offset += pattern.Steps;
-            }
-            // Mixer strip: equal-power pan, echo send (ping-pong-free feedback delay), reverb send.
-            float gain = track.Volume * track.Instrument.Gain;
-            double angle = (Math.Clamp(track.Pan, -1, 1) + 1) * Math.PI / 4;
-            float gl = (float)Math.Cos(angle) * gain, gr = (float)Math.Sin(angle) * gain;
-            if (track.Echo > 0) ApplyEcho(dry, (int)(Math.Max(1, track.EchoSteps) * stepSeconds * _rate), Math.Clamp(track.Echo, 0, 1));
-            float send = Math.Clamp(track.Reverb, 0, 1) * gain;
-            for (int i = 0; i < frames; i++)
-            {
-                var s = dry[i];
-                if (s == 0) continue;
-                left[i] += s * gl;
-                right[i] += s * gr;
-                reverbBus[i] += s * send;
-            }
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if (reverbBus.Any(v => v != 0))
-        {
-            var (wetL, wetR) = Reverb(reverbBus);
-            for (int i = 0; i < frames; i++) { left[i] += wetL[i]; right[i] += wetR[i]; }
-        }
-
-        // Trim silence after the tail, then soft-limit.
-        int last = frames - 1;
-        while (last > 0 && Math.Abs(left[last]) < 1e-4f && Math.Abs(right[last]) < 1e-4f) last--;
-        int length = song.Loop && onlyPattern is null ? (int)Math.Round(totalSteps * stepSeconds * _rate) : last + 1;
-        if (song.Loop && onlyPattern is null)
-        {
-            // A looping track wraps its tail onto the beginning, so the loop point is seamless.
-            for (int i = length; i <= last; i++) { left[i - length] += left[i]; right[i - length] += right[i]; }
-        }
-        length = Math.Clamp(length, 1, frames);
-        cancellationToken.ThrowIfCancellationRequested();
-        var output = new float[length * 2];
-        float master = Math.Clamp(song.MasterVolume, 0, 1.5f);
-        for (int i = 0; i < length; i++)
-        {
-            output[2 * i] = SoftClip(left[i] * master);
-            output[2 * i + 1] = SoftClip(right[i] * master);
-        }
+        if ((long)session.Frames * EstimatedBytesPerFrame > _memoryBudgetBytes)
+            throw new InvalidDataException("Esta renderização é grande demais para a memória de áudio disponível. Ouça um padrão ou exporte o WAV.");
+        var output = new float[checked(session.Frames * 2)];
+        int frames = Mix(session, BlockFrames, cancellationToken,
+            (start, samples, count) => samples.AsSpan(0, count * 2).CopyTo(output.AsSpan(start * 2)));
+        Array.Resize(ref output, frames * 2);
         return output;
     }
 
@@ -177,7 +115,7 @@ public sealed class MusicRenderer
         }
     }
 
-    private void Voice(float[] buffer, int start, double gate, int pitch, float velocity, Instrument instrument)
+    private IEnumerable<float> Voice(int start, double gate, int pitch, float velocity, Instrument instrument)
     {
         double attack = Math.Max(0.001, instrument.Attack), decay = Math.Max(0.001, instrument.Decay);
         double sustain = Math.Clamp(instrument.Sustain, 0, 1), release = Math.Max(0.005, instrument.Release);
@@ -191,9 +129,6 @@ public sealed class MusicRenderer
         double releaseLevel = 0;
         for (int i = 0; i < total; i++)
         {
-            int index = start + i;
-            if (index < 0) continue;
-            if (index >= buffer.Length) break;
             double t = i / (double)_rate;
             double env;
             if (t < gate)
@@ -233,13 +168,13 @@ public sealed class MusicRenderer
                 band += f * high;
                 sample = low;
             }
-            buffer[index] += (float)(sample * env * velocity);
+            yield return (float)(sample * env * velocity);
         }
     }
 
     // ---------- Drums ----------
 
-    private void Drum(float[] buffer, int start, int pitch, float velocity)
+    private IEnumerable<float> Drum(int start, int pitch, float velocity)
     {
         uint noise = 0x2545F491u ^ (uint)(pitch * 31 + start);
         double phase = 0, hp = 0, lastNoise = 0;
@@ -257,9 +192,6 @@ public sealed class MusicRenderer
         bool highPassed = pitch is 42 or 44 or 46 or 49 or 57 or 38 or 40 or 39;
         for (int i = 0; i < frames; i++)
         {
-            int index = start + i;
-            if (index < 0) continue;
-            if (index >= buffer.Length) break;
             double t = i / (double)_rate;
             double frequency = pitch switch
             {
@@ -271,60 +203,8 @@ public sealed class MusicRenderer
             noise ^= noise << 13; noise ^= noise >> 17; noise ^= noise << 5;
             double n = noise / (double)uint.MaxValue * 2 - 1;
             if (highPassed) { hp = 0.92 * (hp + n - lastNoise); lastNoise = n; n = hp; }
-            buffer[index] += (float)(sound(t, n, phase) * velocity);
+            yield return (float)(sound(t, n, phase) * velocity);
         }
     }
 
-    // ---------- Effects ----------
-
-    private static void ApplyEcho(float[] buffer, int delay, float amount)
-    {
-        if (delay <= 0) return;
-        float feedback = 0.35f + amount * 0.3f;
-        for (int i = delay; i < buffer.Length; i++)
-            buffer[i] += buffer[i - delay] * feedback * amount;
-    }
-
-    /// <summary>Small Schroeder room: four combs in parallel and two all-passes, slightly different per side.</summary>
-    private (float[] Left, float[] Right) Reverb(float[] input)
-    {
-        float[] Side(double spread)
-        {
-            int[] combs = [1557, 1617, 1491, 1422];
-            int[] allpasses = [225, 556];
-            double scale = _rate / 44_100.0;
-            var output = new float[input.Length];
-            foreach (var c in combs)
-            {
-                int size = Math.Max(1, (int)((c + spread) * scale));
-                var line = new float[size];
-                int position = 0;
-                float filter = 0;
-                for (int i = 0; i < input.Length; i++)
-                {
-                    float delayed = line[position];
-                    filter = delayed * 0.8f + filter * 0.2f;
-                    line[position] = input[i] * 0.04f + filter * 0.84f;
-                    output[i] += delayed;
-                    position = (position + 1) % size;
-                }
-            }
-            foreach (var a in allpasses)
-            {
-                int size = Math.Max(1, (int)((a + spread / 2) * scale));
-                var line = new float[size];
-                int position = 0;
-                for (int i = 0; i < output.Length; i++)
-                {
-                    float delayed = line[position];
-                    float value = output[i];
-                    line[position] = value + delayed * 0.5f;
-                    output[i] = delayed - value;
-                    position = (position + 1) % size;
-                }
-            }
-            return output;
-        }
-        return (Side(0), Side(23));
-    }
 }

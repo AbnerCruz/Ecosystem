@@ -18,6 +18,11 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261129-codex-lunet-audio-blocos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-integrado.
+- Item LUNET-548, síntese e exportação WAV. Base `1247c17b` no PR #1074, sem alterações locais.
+- Verificação inicial: duas capturas PCM de referência, com e sem loop, a partir do renderizador nessa revisão.
+
 ### 20261129-codex-lunet-integrado — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Itens LUNET-547 e LUNET-548. Base main `f7ef4afbfbd2faac39e3db129c8bc76f5c731333`.
 - Branch `codex/lunet-integrated-20261129` reúne os heads de #1071, #1072 e #1073 com main.

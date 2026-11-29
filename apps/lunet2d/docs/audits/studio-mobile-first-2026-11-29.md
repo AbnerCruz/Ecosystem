@@ -11,3 +11,15 @@ A integração local partiu da main `f7ef4afbfbd2faac39e3db129c8bc76f5c731333` e
 A inspeção do frontend GLSL confirmou um requisito pendente da integração gráfica. O adaptador C do [wgpu-native fixado](https://github.com/gfx-rs/wgpu-native/blob/6aed50955d934ac36049ba8d002034841633ae02/src/conv.rs#L728) passa o código GLSL ao Naga 29.0.3. O [parser dessa versão](https://docs.rs/crate/naga/29.0.3/source/src/front/glsl/parser.rs) aceita as versões 440, 450 e 460 e o perfil core. O preâmbulo legado do Lunet usa GLSL ES 300. A prova de WGSL no emulador ainda deixa em aberto a compatibilidade de fonte e bindings legados.
 
 O aceite da missão continua aberto. Faltam o backend espacial em produção, a integração das ferramentas espaciais e demais jornadas completas do Studio, os benchmarks comparativos, a validação da integração em emulador e a release oficial. DEVICE segue pendente de execução em aparelho.
+
+## Síntese em blocos e WAV
+
+A retomada partiu de `1247c17b`. O renderizador do Music Studio mantém as vozes, linhas de atraso e filtros entre os blocos. A ordem de soma das notas segue o documento. A saída em arquivo usa PCM16 com cabeçalho RIFF atualizado após a renderização e marcador de loop quando aplicável. O Android entrega o arquivo renderizado ao MediaPlayer. O mesmo caminho sintetiza a exportação durante **Salvar e voltar**.
+
+O salvamento prepara o WAV em arquivo temporário e grava a fonte e o derivado com o journal existente. O workspace faz cópias e verifica a recuperação por streams no disco e no SAF. O usuário pode cancelar a síntese até o ponto de publicação do par.
+
+A suíte focada passou com 62 testes. A composição de 200 segundos foi escrita a 44.100 Hz com menos de 8 MiB de alocações gerenciadas na thread de mistura no teste. A suíte também compara os bytes dos blocos de 31, 257 e 8.192 frames, valida o cancelamento e confirma que sair do Studio impede a entrega tardia ao player.
+
+A comparação local com o PCM produzido no commit de partida foi idêntica para a fixture a 8 kHz com swing, eco e reverb. SHA-256 sem loop `6fd38da545d75af191c1923c9d93802d927298730fb230eb3d5c60c1fac7c4b2`. Com loop `abf510129851fd2894b0c7a3efd6c5a0e6ee596b6dc303dfc9fca0244e6d059b`. Loops mais curtos que a cauda acumulam o retorno módulo a duração do loop. O custo de uma prévia em arquivo ainda inclui preparar o WAV antes de iniciar o transporte.
+
+A extração de síntese e os estados de voz foram confrontados com o [sintetizador original do BeepBox](https://github.com/johnnesky/beepbox/blob/355e510099d230d066d95074c16d748d59fe054c/synth/synth.ts). O formato do contêiner segue a documentação [RIFF/WAVE](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-). A reprodução sonora no desktop, o gate DEVICE e os demais critérios da missão continuam abertos.

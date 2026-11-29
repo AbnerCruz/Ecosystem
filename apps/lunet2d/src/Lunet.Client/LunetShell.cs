@@ -163,6 +163,9 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Plays a WAV (the sound Studio); set by the Android head, null (silent) elsewhere.</summary>
     public Action<byte[]>? PlaySound { get; set; }
+
+    /// <summary>Plays a staged WAV file. Returning true transfers deletion of the file to the host.</summary>
+    public Func<string, bool>? TryPlayPreparedWav { get; set; }
     public Action? StopSound { get; set; }
     public Func<bool>? IsSoundPlaying { get; set; }
 
