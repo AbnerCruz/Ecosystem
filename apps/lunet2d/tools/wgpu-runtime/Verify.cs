@@ -56,11 +56,24 @@ if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).Seq
     using var content = new ContentManager(new MaterialContent(), device);
     using var material = content.LoadGraphicsMaterial("Materials/test.material.json");
     if (!backend.BeginFrame()) throw new Exception("material frame");
-    device.Clear(Color.Black);
-    device.DrawPrimitives(material.Bindings, [], 3);
+    using var previousTarget = new RenderTarget2D(device, 7, 7);
+    device.SetRenderTarget(previousTarget);
+    using (device.BeginRenderPass(null, Color.Black))
+    {
+        try
+        {
+            using var nested = device.BeginRenderPass(null);
+            throw new Exception("O dispositivo aceitou uma passagem aninhada.");
+        }
+        catch (InvalidOperationException) { }
+        device.DrawPrimitives(material.Bindings, [], 3, clip: new RectangleF(8, 8, 17, 16));
+    }
+    if (device.RenderTarget != previousTarget) throw new Exception("A passagem não restaurou o alvo anterior.");
+    device.SetRenderTarget(null);
     backend.EndFrame(true);
     backend.CopyScreenRgba(pixels);
     Expect(16, 15, new Color(0, 64, 0).PackedRgba);
+    Expect(3, 3, Color.Black.PackedRgba);
 }
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
@@ -117,7 +130,8 @@ sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
         shader.SetVector2("uScale", new(1, 1));
 
         var caps = GraphicsDevice.Capabilities;
-        if (caps.Backend != "wgpu" || caps.MaxTextureDimension2D <= 0 || !caps.SpatialDrawing || !caps.GlslSpriteShaders)
+        if (caps.Backend != "wgpu" || caps.MaxTextureDimension2D <= 0 || !caps.SpatialDrawing || !caps.GlslSpriteShaders ||
+            !caps.Instancing || !caps.WgslDrawing || caps.Render is not { MaxVertexSlots: > 1, MaxUniformBytes: > 0 })
             throw new Exception("Capabilities do adaptador incompletas.");
         Console.WriteLine($"{caps.Backend}: {caps.Adapter} ({caps.Acceleration})");
         if (GraphicsDevice.ComputeLimits is not { MaxWorkgroupsPerAxis: > 0 }) throw new Exception("Compute indisponível.");

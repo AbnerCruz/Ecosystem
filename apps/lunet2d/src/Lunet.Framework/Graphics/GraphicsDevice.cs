@@ -229,6 +229,7 @@ public sealed partial class GraphicsDevice
     /// <param name="target">Alvo de desenho, ou nulo para voltar à tela.</param>
     public void SetRenderTarget(RenderTarget2D? target)
     {
+        if (_explicitPass is not null) throw new InvalidOperationException("Encerre a passagem antes de trocar o alvo.");
         if (target is { IsDisposed: true }) throw new ObjectDisposedException(nameof(RenderTarget2D));
         if (target is not null && !ReferenceEquals(target.Device, this))
             throw new ArgumentException("Alvo de outro dispositivo.", nameof(target));

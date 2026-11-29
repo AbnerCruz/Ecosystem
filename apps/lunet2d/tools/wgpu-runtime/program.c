@@ -256,10 +256,23 @@ Bindings *lunet_program_bindings_open(LunetSurface *surface, Program *program, c
 
 typedef struct { WGPUBuffer buffer; uint32_t offset, bytes; } BufferRange;
 
+int lunet_program_begin_pass(LunetSurface *surface, SpriteTexture *target, void *depth,
+                             int clear_color, uint32_t rgba, const float *clear_depth) {
+    FrameCommands *commands = lunet_surface_commands(surface);
+    lunet_frame_end_pass(commands);
+    WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(surface);
+    const WGPUColor clear = {(rgba & 255) / 255.0, ((rgba >> 8) & 255) / 255.0,
+                            ((rgba >> 16) & 255) / 255.0, (rgba >> 24) / 255.0};
+    return color && lunet_frame_pass(commands, color, lunet_depth_view(depth), clear_color ? &clear : NULL, clear_depth) &&
+           !lunet_surface_faulted(surface);
+}
+
+void lunet_program_end_pass(LunetSurface *surface) { lunet_frame_end_pass(lunet_surface_commands(surface)); }
+
 int lunet_program_draw(LunetSurface *surface, Program *program, Bindings *bindings,
                        SpriteTexture *target, void *depth, const BufferRange *vertices,
                        WGPUBuffer indices, int index_format, uint32_t first, uint32_t count, uint32_t instances,
-                       uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+                       int32_t base_vertex, uint32_t first_instance, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
     if (lunet_surface_faulted(surface)) return 0;
     WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(surface);
     WGPURenderPipeline pipeline = pipeline_for(surface, program, target == NULL, indices ? index_format + 1 : 0);
@@ -274,7 +287,21 @@ int lunet_program_draw(LunetSurface *surface, Program *program, Bindings *bindin
     if (indices) {
         wgpuRenderPassEncoderSetIndexBuffer(pass, indices, index_format ? WGPUIndexFormat_Uint32 : WGPUIndexFormat_Uint16,
             0, wgpuBufferGetSize(indices));
-        wgpuRenderPassEncoderDrawIndexed(pass, count, instances, first, 0, 0);
-    } else wgpuRenderPassEncoderDraw(pass, count, instances, first, 0);
+        wgpuRenderPassEncoderDrawIndexed(pass, count, instances, first, base_vertex, first_instance);
+    } else wgpuRenderPassEncoderDraw(pass, count, instances, first, first_instance);
     return !lunet_surface_faulted(surface);
+}
+
+int lunet_program_limits(LunetSurface *surface, uint64_t *buffer, uint64_t *uniform, uint32_t *slots,
+                         uint32_t *attributes, uint32_t *stride, uint32_t *groups, uint32_t *attachments) {
+    WGPULimits limits = WGPU_LIMITS_INIT;
+    if (wgpuDeviceGetLimits(lunet_surface_device(surface), &limits) != WGPUStatus_Success) return 0;
+    *buffer = limits.maxBufferSize;
+    *uniform = limits.maxUniformBufferBindingSize;
+    *slots = limits.maxVertexBuffers;
+    *attributes = limits.maxVertexAttributes;
+    *stride = limits.maxVertexBufferArrayStride;
+    *groups = limits.maxBindGroups;
+    *attachments = limits.maxColorAttachments;
+    return 1;
 }

@@ -24,6 +24,26 @@ public unsafe partial class WgpuGraphicsBackend
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NativeVertexBuffer(nint Buffer, int Offset, int Size);
 
+    private GraphicsPipelineLimits? RenderLimits() =>
+        Native.ProgramLimits(_surface, out ulong buffer, out ulong uniform, out int slots, out int attributes,
+            out int stride, out int groups, out int attachments) == 0 ? null :
+            new GraphicsPipelineLimits(checked((long)buffer), checked((long)uniform), slots, attributes, stride, groups, attachments);
+
+    void IProgrammableGraphicsBackend.BeginPass(Color? color, float? depth)
+    {
+        EnsureFrame();
+        float clear = depth.GetValueOrDefault();
+        if (Native.ProgramBeginPass(_surface, CurrentTarget(), depth.HasValue ? DepthBuffer() : 0,
+            color.HasValue ? 1 : 0, color.GetValueOrDefault().PackedRgba, depth.HasValue ? &clear : null) == 0)
+            throw new InvalidOperationException("O dispositivo não abriu a passagem gráfica.");
+    }
+
+    void IProgrammableGraphicsBackend.EndPass()
+    {
+        EnsureFrame();
+        Native.ProgramEndPass(_surface);
+    }
+
     int IProgrammableGraphicsBackend.CreateBuffer(int bytes, GraphicsBufferKind kind)
     {
         Guard();
@@ -114,10 +134,10 @@ public unsafe partial class WgpuGraphicsBackend
     }
 
     void IProgrammableGraphicsBackend.DrawProgram(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices,
-        GraphicsBuffer? indices, bool index32, int first, int count, int instances)
+        GraphicsBuffer? indices, bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? area)
     {
-        Guard();
-        var clip = Clip(_state.Scissor ?? _viewport);
+        EnsureFrame();
+        var clip = Clip(area ?? _viewport);
         if (clip.Width == 0 || clip.Height == 0) return;
         Span<NativeVertexBuffer> buffers = stackalloc NativeVertexBuffer[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)
@@ -126,7 +146,7 @@ public unsafe partial class WgpuGraphicsBackend
         fixed (NativeVertexBuffer* slots = buffers)
             if (Native.ProgramDraw(_surface, _programs[bindings.Pipeline.Handle], _programBindings[bindings.Handle],
                 CurrentTarget(), depth, slots, indices is null ? 0 : _programBuffers[indices.Handle],
-                index32 ? 1 : 0, first, count, instances, clip.X, clip.Y, clip.Width, clip.Height) == 0)
+                index32 ? 1 : 0, first, count, instances, baseVertex, firstInstance, clip.X, clip.Y, clip.Width, clip.Height) == 0)
                 throw new InvalidOperationException("Falha no desenho programável wgpu.");
         FrameDrawCalls++;
     }
@@ -150,6 +170,9 @@ public unsafe partial class WgpuGraphicsBackend
 
     private static partial class Native
     {
+        [DllImport(Library, EntryPoint = "lunet_program_limits")]
+        public static extern int ProgramLimits(nint surface, out ulong buffer, out ulong uniform,
+            out int slots, out int attributes, out int stride, out int groups, out int attachments);
         [DllImport(Library, EntryPoint = "lunet_graphics_buffer_open")]
         public static extern nint ProgramBufferOpen(nint surface, int bytes, GraphicsBufferKind kind);
         [DllImport(Library, EntryPoint = "lunet_graphics_buffer_write")]
@@ -164,8 +187,11 @@ public unsafe partial class WgpuGraphicsBackend
         public static extern nint ProgramBindingsOpen(nint surface, nint program, NativeResource* resources, byte* diagnostic, nuint capacity);
         [DllImport(Library, EntryPoint = "lunet_program_bindings_close")]
         public static extern void ProgramBindingsClose(nint bindings);
+        [DllImport(Library, EntryPoint = "lunet_program_begin_pass")]
+        public static extern int ProgramBeginPass(nint surface, nint target, nint depth, int clearColor, uint color, float* depthValue);
+        [DllImport(Library, EntryPoint = "lunet_program_end_pass")] public static extern void ProgramEndPass(nint surface);
         [DllImport(Library, EntryPoint = "lunet_program_draw")]
         public static extern int ProgramDraw(nint surface, nint program, nint bindings, nint target, nint depth,
-            NativeVertexBuffer* slots, nint indices, int index32, int first, int count, int instances, int x, int y, int width, int height);
+            NativeVertexBuffer* slots, nint indices, int index32, int first, int count, int instances, int baseVertex, int firstInstance, int x, int y, int width, int height);
     }
 }

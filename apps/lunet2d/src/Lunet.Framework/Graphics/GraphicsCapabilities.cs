@@ -24,7 +24,7 @@ public enum GraphicsAcceleration
 public sealed class GraphicsCapabilities
 {
     internal GraphicsCapabilities(string backend, string adapter, GraphicsAcceleration acceleration, int textureSize,
-        bool spatial, bool glslSprite, ComputeLimits? compute)
+        bool spatial, bool glslSprite, ComputeLimits? compute, GraphicsPipelineLimits? renderLimits = null)
     {
         Backend = backend;
         Adapter = adapter;
@@ -33,6 +33,7 @@ public sealed class GraphicsCapabilities
         SpatialDrawing = spatial;
         GlslSpriteShaders = glslSprite;
         Compute = compute;
+        Render = renderLimits;
     }
 
     /// <summary>Nome do backend ativo.</summary>
@@ -47,8 +48,43 @@ public sealed class GraphicsCapabilities
     public bool SpatialDrawing { get; }
     /// <summary>Verdadeiro quando a GPU executa shaders GLSL de fragmento para sprites.</summary>
     public bool GlslSpriteShaders { get; }
+    /// <summary>Limites do dispositivo para desenho programável, ou nulo quando indisponível.</summary>
+    public GraphicsPipelineLimits? Render { get; }
+    /// <summary>Verdadeiro quando este backend oferece vertex e fragment shaders WGSL.</summary>
+    public bool WgslDrawing => Render is not null;
+    /// <summary>Verdadeiro quando o backend pode desenhar várias instâncias de uma malha.</summary>
+    public bool Instancing => SpatialDrawing;
     /// <summary>Limites de compute, ou nulo quando indisponível.</summary>
     public ComputeLimits? Compute { get; }
+}
+
+/// <summary>Limites negociados com o dispositivo. O pipeline atual usa o grupo zero e um attachment de cor.</summary>
+/// <example>
+/// <code>
+/// if (device.Capabilities.Render is { } limits)
+///     log.Info($"Buffer máximo: {limits.MaxBufferBytes} bytes");
+/// </code>
+/// </example>
+public sealed class GraphicsPipelineLimits
+{
+    internal GraphicsPipelineLimits(long bytes, long uniformBytes, int slots, int attributes, int stride, int groups, int colorAttachments)
+        => (MaxBufferBytes, MaxUniformBytes, MaxVertexSlots, MaxVertexAttributes, MaxVertexStride, DeviceBindGroups, DeviceColorAttachments)
+            = (bytes, uniformBytes, slots, attributes, stride, groups, colorAttachments);
+
+    /// <summary>Capacidade máxima em bytes para um buffer do dispositivo.</summary>
+    public long MaxBufferBytes { get; }
+    /// <summary>Capacidade máxima em bytes para um binding uniforme.</summary>
+    public long MaxUniformBytes { get; }
+    /// <summary>Quantidade máxima de slots de vértices da pipeline.</summary>
+    public int MaxVertexSlots { get; }
+    /// <summary>Quantidade máxima de atributos de vértices da pipeline.</summary>
+    public int MaxVertexAttributes { get; }
+    /// <summary>Distância máxima em bytes entre elementos do mesmo slot.</summary>
+    public int MaxVertexStride { get; }
+    /// <summary>Quantidade máxima de grupos de bindings negociada com o dispositivo.</summary>
+    public int DeviceBindGroups { get; }
+    /// <summary>Quantidade máxima de attachments de cor negociada com o dispositivo.</summary>
+    public int DeviceColorAttachments { get; }
 }
 
 internal interface IGraphicsCapabilitiesProvider

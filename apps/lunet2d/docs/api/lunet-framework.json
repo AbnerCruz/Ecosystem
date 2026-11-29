@@ -10678,6 +10678,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Instancing",
+          "name": "Instancing",
+          "kind": "property",
+          "signature": "public bool Instancing { get; }",
+          "summary": "Verdadeiro quando o backend pode desenhar v\u00E1rias inst\u00E2ncias de uma malha.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsCapabilities.MaxTextureDimension2D",
           "name": "MaxTextureDimension2D",
           "kind": "property",
@@ -10691,11 +10704,37 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Render",
+          "name": "Render",
+          "kind": "property",
+          "signature": "public GraphicsPipelineLimits? Render { get; }",
+          "summary": "Limites do dispositivo para desenho program\u00E1vel, ou nulo quando indispon\u00EDvel.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsCapabilities.SpatialDrawing",
           "name": "SpatialDrawing",
           "kind": "property",
           "signature": "public bool SpatialDrawing { get; }",
           "summary": "Verdadeiro quando h\u00E1 desenho espacial com profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.WgslDrawing",
+          "name": "WgslDrawing",
+          "kind": "property",
+          "signature": "public bool WgslDrawing { get; }",
+          "summary": "Verdadeiro quando este backend oferece vertex e fragment shaders WGSL.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -10982,6 +11021,35 @@
           "remarks": "",
           "parameters": [],
           "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.BeginRenderPass(Lunet.Graphics.RenderTarget2D,System.Nullable{Lunet.Graphics.Color},System.Nullable{System.Single})",
+          "name": "BeginRenderPass",
+          "kind": "method",
+          "signature": "public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null)",
+          "summary": "Abre uma passagem ordenada no alvo indicado durante um quadro.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "RenderTarget2D",
+              "description": "Alvo de cor, ou nulo para desenhar na superf\u00EDcie."
+            },
+            {
+              "name": "clearColor",
+              "type": "Color?",
+              "description": "Cor inicial para todo o attachment. Nulo mant\u00E9m o conte\u00FAdo."
+            },
+            {
+              "name": "clearDepth",
+              "type": "float?",
+              "description": "Profundidade inicial de zero a um. Nulo mant\u00E9m o conte\u00FAdo."
+            }
+          ],
+          "returns": "Escopo que encerra o passe e restaura o alvo anterior.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -11292,10 +11360,10 @@
           "since": "0.0.1"
         },
         {
-          "id": "M:Lunet.Graphics.GraphicsDevice.DrawPrimitives(Lunet.Graphics.RenderBindings,System.ReadOnlySpan{Lunet.Graphics.GraphicsBuffer},System.Int32,System.Int32,System.Int32,Lunet.Graphics.GraphicsBuffer,System.Boolean)",
+          "id": "M:Lunet.Graphics.GraphicsDevice.DrawPrimitives(Lunet.Graphics.RenderBindings,System.ReadOnlySpan{Lunet.Graphics.GraphicsBuffer},System.Int32,System.Int32,System.Int32,Lunet.Graphics.GraphicsBuffer,System.Boolean,System.Int32,System.Int32,System.Nullable{Lunet.RectangleF})",
           "name": "DrawPrimitives",
           "kind": "method",
-          "signature": "public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan\u003CGraphicsBuffer\u003E vertices, int count, int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false)",
+          "signature": "public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan\u003CGraphicsBuffer\u003E vertices, int count, int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false, int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null)",
           "summary": "Desenha v\u00E9rtices ou \u00EDndices com o pipeline associado ao grupo de bindings.",
           "remarks": "",
           "parameters": [
@@ -11333,6 +11401,21 @@
               "name": "index32",
               "type": "bool",
               "description": "Usa \u00EDndices de 32 bits quando verdadeiro, ou 16 bits quando falso."
+            },
+            {
+              "name": "baseVertex",
+              "type": "int",
+              "description": "Deslocamento aplicado aos \u00EDndices antes de acessar os v\u00E9rtices."
+            },
+            {
+              "name": "firstInstance",
+              "type": "int",
+              "description": "Primeira inst\u00E2ncia usada pelo vertex shader."
+            },
+            {
+              "name": "clip",
+              "type": "RectangleF?",
+              "description": "\u00C1rea de recorte em coordenadas do alvo atual."
             }
           ],
           "returns": "",
@@ -11556,6 +11639,142 @@
           "examples": [
             "\u0060\u0060\u0060\ntry { device.ClearDepth(); }\ncatch (GraphicsFeatureException error) { log.Warning(error.Message); }\n\u0060\u0060\u0060"
           ],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsPass",
+      "name": "GraphicsPass",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class GraphicsPass : IDisposable",
+      "summary": "Escopo de uma passagem de renderiza\u00E7\u00E3o expl\u00EDcita.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing (device.BeginRenderPass(null, Color.Black))\n{\n    device.ClearDepth();\n}\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.GraphicsPass.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Encerra a passagem e restaura o alvo anterior.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsPipelineLimits",
+      "name": "GraphicsPipelineLimits",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class GraphicsPipelineLimits",
+      "summary": "Limites negociados com o dispositivo. O pipeline atual usa o grupo zero e um attachment de cor.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nif (device.Capabilities.Render is { } limits)\n    log.Info($\u0022Buffer m\u00E1ximo: {limits.MaxBufferBytes} bytes\u0022);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.DeviceBindGroups",
+          "name": "DeviceBindGroups",
+          "kind": "property",
+          "signature": "public int DeviceBindGroups { get; }",
+          "summary": "Quantidade m\u00E1xima de grupos de bindings negociada com o dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.DeviceColorAttachments",
+          "name": "DeviceColorAttachments",
+          "kind": "property",
+          "signature": "public int DeviceColorAttachments { get; }",
+          "summary": "Quantidade m\u00E1xima de attachments de cor negociada com o dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.MaxBufferBytes",
+          "name": "MaxBufferBytes",
+          "kind": "property",
+          "signature": "public long MaxBufferBytes { get; }",
+          "summary": "Capacidade m\u00E1xima em bytes para um buffer do dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.MaxUniformBytes",
+          "name": "MaxUniformBytes",
+          "kind": "property",
+          "signature": "public long MaxUniformBytes { get; }",
+          "summary": "Capacidade m\u00E1xima em bytes para um binding uniforme.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.MaxVertexAttributes",
+          "name": "MaxVertexAttributes",
+          "kind": "property",
+          "signature": "public int MaxVertexAttributes { get; }",
+          "summary": "Quantidade m\u00E1xima de atributos de v\u00E9rtices da pipeline.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.MaxVertexSlots",
+          "name": "MaxVertexSlots",
+          "kind": "property",
+          "signature": "public int MaxVertexSlots { get; }",
+          "summary": "Quantidade m\u00E1xima de slots de v\u00E9rtices da pipeline.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsPipelineLimits.MaxVertexStride",
+          "name": "MaxVertexStride",
+          "kind": "property",
+          "signature": "public int MaxVertexStride { get; }",
+          "summary": "Dist\u00E2ncia m\u00E1xima em bytes entre elementos do mesmo slot.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
           "related": [],
           "since": "0.0.1"
         }

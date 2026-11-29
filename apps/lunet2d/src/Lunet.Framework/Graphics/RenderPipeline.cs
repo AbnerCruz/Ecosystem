@@ -304,8 +304,34 @@ public sealed class RenderBindings : IDisposable
     }
 }
 
+/// <summary>Escopo de uma passagem de renderização explícita.</summary>
+/// <example>
+/// <code>
+/// using (device.BeginRenderPass(null, Color.Black))
+/// {
+///     device.ClearDepth();
+/// }
+/// </code>
+/// </example>
+public sealed class GraphicsPass : IDisposable
+{
+    private GraphicsDevice? _device;
+    private readonly RenderTarget2D? _previous;
+    internal GraphicsPass(GraphicsDevice device, RenderTarget2D? previous) => (_device, _previous) = (device, previous);
+
+    /// <summary>Encerra a passagem e restaura o alvo anterior.</summary>
+    public void Dispose()
+    {
+        if (_device is not { } device) return;
+        device.EndRenderPass(this, _previous);
+        _device = null;
+    }
+}
+
 internal interface IProgrammableGraphicsBackend
 {
+    void BeginPass(Color? color, float? depth);
+    void EndPass();
     int CreateBuffer(int bytes, GraphicsBufferKind kind);
     void DeleteBuffer(int handle);
     void WriteBuffer(int handle, int offset, ReadOnlySpan<byte> data);
@@ -314,5 +340,5 @@ internal interface IProgrammableGraphicsBackend
     int CreateBindings(int program, ReadOnlySpan<RenderBinding> entries);
     void DeleteBindings(int handle);
     void DrawProgram(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices, GraphicsBuffer? indices,
-        bool index32, int first, int count, int instances);
+        bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? clip);
 }

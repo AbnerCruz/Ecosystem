@@ -8,6 +8,43 @@ public sealed partial class GraphicsDevice
     internal IProgrammableGraphicsBackend Programmable => Backend as IProgrammableGraphicsBackend
         ?? throw new GraphicsFeatureException("Este backend não oferece pipelines programáveis.");
 
+    private GraphicsPass? _explicitPass;
+
+    /// <summary>Abre uma passagem ordenada no alvo indicado durante um quadro.</summary>
+    /// <param name="target">Alvo de cor, ou nulo para desenhar na superfície.</param>
+    /// <param name="clearColor">Cor inicial para todo o attachment. Nulo mantém o conteúdo.</param>
+    /// <param name="clearDepth">Profundidade inicial de zero a um. Nulo mantém o conteúdo.</param>
+    /// <returns>Escopo que encerra o passe e restaura o alvo anterior.</returns>
+    public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null)
+    {
+        GuardSpatialState();
+        if (_explicitPass is not null) throw new InvalidOperationException("Já existe uma passagem gráfica explícita.");
+        if (clearDepth is float depth && !(depth >= 0 && depth <= 1))
+            throw new ArgumentOutOfRangeException(nameof(clearDepth));
+        var backend = Programmable;
+        var previous = RenderTarget;
+        SetRenderTarget(target);
+        try
+        {
+            backend.BeginPass(clearColor, clearDepth);
+            return _explicitPass = new GraphicsPass(this, previous);
+        }
+        catch
+        {
+            SetRenderTarget(previous);
+            throw;
+        }
+    }
+
+    internal void EndRenderPass(GraphicsPass pass, RenderTarget2D? previous)
+    {
+        if (!ReferenceEquals(pass, _explicitPass)) throw new InvalidOperationException("A passagem não está ativa.");
+        GuardSpatialState();
+        Programmable.EndPass();
+        _explicitPass = null;
+        SetRenderTarget(previous is { IsDisposed: false } ? previous : null);
+    }
+
     /// <summary>Aloca um buffer gráfico de uso explícito.</summary>
     /// <param name="kind">Uso do buffer.</param>
     /// <param name="size">Capacidade em bytes, múltipla de quatro.</param>
@@ -75,8 +112,12 @@ public sealed partial class GraphicsDevice
     /// <param name="instances">Quantidade de instâncias.</param>
     /// <param name="indices">Buffer opcional de índices.</param>
     /// <param name="index32">Usa índices de 32 bits quando verdadeiro, ou 16 bits quando falso.</param>
+    /// <param name="baseVertex">Deslocamento aplicado aos índices antes de acessar os vértices.</param>
+    /// <param name="firstInstance">Primeira instância usada pelo vertex shader.</param>
+    /// <param name="clip">Área de recorte em coordenadas do alvo atual.</param>
     public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices, int count,
-        int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false)
+        int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false,
+        int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         RenderPipeline pipeline = bindings.Pipeline;
@@ -84,8 +125,10 @@ public sealed partial class GraphicsDevice
         ObjectDisposedException.ThrowIf(pipeline.Handle == 0, pipeline);
         if (pipeline.Device != this || pipeline.Slots.Length != vertices.Length)
             throw new ArgumentException("Dispositivo ou número de buffers incompatível.");
-        if (first < 0 || count < 0 || instances < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        if (first < 0 || count < 0 || instances < 0 || firstInstance < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        if (indices is null && baseVertex != 0) throw new ArgumentException("Base vertex exige um buffer de índices.", nameof(baseVertex));
         long end = (long)first + count;
+        long endInstance = (long)firstInstance + instances;
         if (indices is not null)
         {
             indices.Require(this, GraphicsBufferKind.Index);
@@ -96,7 +139,7 @@ public sealed partial class GraphicsDevice
             var buffer = vertices[i] ?? throw new ArgumentException("Buffer de vértices ausente.", nameof(vertices));
             var slot = pipeline.Slots[i];
             buffer.Require(this, GraphicsBufferKind.Vertex);
-            long elements = slot.PerInstance ? instances : indices is null ? end : 1;
+            long elements = slot.PerInstance ? endInstance : indices is null ? end : 1;
             if (elements * slot.Stride > buffer.Size) throw new ArgumentOutOfRangeException(nameof(vertices));
         }
         foreach (var entry in bindings.Entries)
@@ -107,8 +150,9 @@ public sealed partial class GraphicsDevice
             if (RenderTarget?.Texture.Handle == texture.Handle)
                 throw new InvalidOperationException("O pipeline não pode amostrar o alvo que está sendo desenhado.");
         }
-        GuardSortedState();
+        GuardSpatialState();
         if (count != 0 && instances != 0)
-            Programmable.DrawProgram(bindings, vertices, indices, index32, first, count, instances);
+            Programmable.DrawProgram(bindings, vertices, indices, index32, first, count, instances, baseVertex, firstInstance,
+                clip is { } rect ? ToScissor(rect) : null);
     }
 }

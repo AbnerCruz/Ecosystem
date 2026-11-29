@@ -62,7 +62,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
                 int end = label.IndexOf((byte)0);
                 var limits = ((IComputeGraphicsBackend)this).Limits;
                 return new GraphicsCapabilities("wgpu", Encoding.UTF8.GetString(end < 0 ? label : label[..end]),
-                    (GraphicsAcceleration)acceleration, maxTexture, true, true, limits.MaxWorkgroupsPerAxis > 0 ? limits : null);
+                    (GraphicsAcceleration)acceleration, maxTexture, true, true, limits.MaxWorkgroupsPerAxis > 0 ? limits : null, RenderLimits());
             }
         }
     }
