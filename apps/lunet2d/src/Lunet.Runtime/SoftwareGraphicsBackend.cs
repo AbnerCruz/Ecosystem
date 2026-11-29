@@ -83,8 +83,8 @@ public sealed class SoftwareGraphicsBackend : IGraphicsBackend
         uint packed = color.PackedRgba;
         int x0 = Math.Max(0, _viewport.X), y0 = Math.Max(0, _viewport.Y);
         int x1 = Math.Min(_current.Width, _viewport.X + _viewport.W), y1 = Math.Min(_current.Height, _viewport.Y + _viewport.H);
-        if (ReferenceEquals(_current, _screen) && _viewport.X == 0 && _viewport.Y == 0) { x1 = _current.Width; y1 = _current.Height; }
-        for (int y = y0; y < y1; y++) _current.Pixels.AsSpan(y * _current.Width + x0, Math.Max(0, x1 - x0)).Fill(packed);
+        if (x1 <= x0 || y1 <= y0) return;
+        for (int y = y0; y < y1; y++) _current.Pixels.AsSpan(y * _current.Width + x0, x1 - x0).Fill(packed);
     }
 
     public void SetDrawState(DrawState state)
@@ -101,7 +101,10 @@ public sealed class SoftwareGraphicsBackend : IGraphicsBackend
         return handle;
     }
 
-    public void DeleteRenderTarget(int handle) => _targetTexture.Remove(handle);
+    public void DeleteRenderTarget(int handle)
+    {
+        if (_targetTexture.Remove(handle, out int texture)) DeleteTexture(texture);
+    }
 
     public void SetRenderTarget(int handle, int width, int height)
     {

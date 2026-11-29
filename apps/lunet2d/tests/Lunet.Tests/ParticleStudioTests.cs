@@ -123,7 +123,7 @@ public sealed class ParticleStudioTests
     [Fact]
     public void EveryPreset_IsValidAndProducesParticles()
     {
-        var (_, texture) = Device();
+        var (device, texture) = Device();
         foreach (var preset in ParticlePresets.All)
         {
             preset.Settings.Validate();
@@ -132,7 +132,7 @@ public sealed class ParticleStudioTests
             emitter.Start();
             emitter.Update(0.3);
             Assert.True(emitter.Count > 0, preset.Name);
-            var batch = new SpriteBatch(Device().Device);
+            var batch = new SpriteBatch(device);
             batch.Begin();
             emitter.Draw(batch);
             batch.End();

@@ -21,7 +21,8 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 ### 20261129-codex-lunet-recursos-graficos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-integrado.
 - Item LUNET-547. Base `47fb0d71` no PR #1074. Validação de propriedade e uso de recursos no caminho de sprites antes da integração do novo backend.
-- Reproduzidas três falhas com os testes de propriedade, feedback de textura e descarte antes do envio. Ajustada a fixture do atlas para usar na renderização o mesmo dispositivo que carregou o conteúdo. Os 22 checks locais de consistência passaram.
+- Reproduzidas três falhas com os testes de propriedade, feedback de textura e descarte antes do envio. Ajustadas as fixtures do atlas e das partículas para desenhar no dispositivo que carregou a textura. Os 22 checks locais de consistência passaram.
+- No backend software, descarte do alvo agora libera a textura correspondente e o clear respeita o viewport mesmo quando a origem arredonda a zero. Os dois casos foram reproduzidos por testes antes da correção.
 
 ### 20261129-codex-lunet-audio-blocos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-integrado.

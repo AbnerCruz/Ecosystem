@@ -12487,7 +12487,7 @@
           "name": "Texture",
           "kind": "property",
           "signature": "public Texture2D Texture { get; }",
-          "summary": "Conte\u00FAdo desenhado, para usar com \u0060SpriteBatch\u0060.",
+          "summary": "Conte\u00FAdo desenhado, para usar com \u0060SpriteBatch\u0060 ap\u00F3s trocar o alvo ativo.",
           "remarks": "",
           "parameters": [],
           "returns": "",
