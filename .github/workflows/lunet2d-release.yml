@@ -151,7 +151,9 @@ jobs:
       - name: Test journey and materialize the edited project
         run: |
           mkdir -p dist/journey
-          LUNET_JOURNEY_OUTPUT="$PWD/dist/journey" dotnet test --project tests/Lunet.Tests
+          dotnet build tests/Lunet.Tests -c Debug
+          LUNET_JOURNEY_OUTPUT="$PWD/dist/journey" \
+            dotnet tests/Lunet.Tests/bin/Debug/net10.0/Lunet.Tests.dll -class Lunet.Tests.ProjectJourneyTests
           test -s dist/journey/projects/JourneyPortrait/Game.cs
           test -s dist/journey/projects/JourneyPortrait/Content/Textures/hero.png
           test -s dist/journey/journey-export.zip
