@@ -15,7 +15,7 @@ set_target_properties(wgpu_native PROPERTIES
     IMPORTED_LOCATION "${LUNET_WGPU_SDK}/lib/libwgpu_native.so"
     IMPORTED_NO_SONAME TRUE)
 
-add_library(lunet_wgpu_runtime SHARED surface.c sprites.c meshes.c glsl.c)
+add_library(lunet_wgpu_runtime SHARED surface.c sprites.c meshes.c compute.c glsl.c)
 set_target_properties(lunet_wgpu_runtime PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
 target_compile_options(lunet_wgpu_runtime PRIVATE -Wall -Wextra -Werror)
 target_include_directories(lunet_wgpu_runtime PRIVATE "${LUNET_WGPU_SDK}/include")
@@ -23,7 +23,7 @@ target_link_libraries(lunet_wgpu_runtime PRIVATE wgpu_native glslang glslang-def
 if(ANDROID)
     set_target_properties(lunet_wgpu_runtime PROPERTIES SKIP_BUILD_RPATH TRUE)
     target_link_options(lunet_wgpu_runtime PRIVATE "-Wl,-z,max-page-size=16384")
-    target_link_libraries(lunet_wgpu_runtime PRIVATE log)
+    target_link_libraries(lunet_wgpu_runtime PRIVATE log android)
 else()
     find_package(Threads REQUIRED)
     target_link_libraries(lunet_wgpu_runtime PRIVATE Threads::Threads)

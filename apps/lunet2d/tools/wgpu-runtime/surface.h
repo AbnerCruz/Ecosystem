@@ -5,6 +5,8 @@
 
 typedef struct LunetSurface LunetSurface;
 LunetSurface *lunet_surface_open(void *native_window);
+void lunet_surface_retain(LunetSurface *surface);
+int lunet_pop_validation(WGPUDevice device, char *error, size_t capacity);
 void lunet_surface_close(LunetSurface *surface);
 int lunet_surface_faulted(const LunetSurface *surface);
 uint32_t lunet_surface_max_texture_2d(const LunetSurface *surface);

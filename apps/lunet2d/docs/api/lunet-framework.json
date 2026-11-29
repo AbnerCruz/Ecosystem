@@ -9538,6 +9538,116 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.ComputeLimits",
+      "name": "ComputeLimits",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class ComputeLimits : IEquatable\u003CComputeLimits\u003E",
+      "summary": "Limites de compute do dispositivo ativo.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nif (device.ComputeLimits is { } limits) log.Info($\u0022At\u00E9 {limits.MaxWorkgroupsPerAxis} grupos por eixo.\u0022);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.ComputeLimits.MaxBufferBytes",
+          "name": "MaxBufferBytes",
+          "kind": "property",
+          "signature": "public long MaxBufferBytes { get; }",
+          "summary": "Tamanho m\u00E1ximo em bytes de um buffer de storage.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.ComputeLimits.MaxStorageBuffers",
+          "name": "MaxStorageBuffers",
+          "kind": "property",
+          "signature": "public int MaxStorageBuffers { get; }",
+          "summary": "N\u00FAmero m\u00E1ximo de buffers vinculados a uma pipeline.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.ComputeLimits.MaxWorkgroupsPerAxis",
+          "name": "MaxWorkgroupsPerAxis",
+          "kind": "property",
+          "signature": "public int MaxWorkgroupsPerAxis { get; }",
+          "summary": "N\u00FAmero m\u00E1ximo de grupos de trabalho por eixo em um dispatch.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.ComputePipeline",
+      "name": "ComputePipeline",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class ComputePipeline : IDisposable",
+      "summary": "Shader WGSL validado e layout de buffers compute.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var compute = device.CreateComputePipeline(\n    \u0022@group(0) @binding(0) var\u003Cstorage, read_write\u003E values: array\u003Cu32\u003E; @compute @workgroup_size(1) fn main() { values[0] = 3u; }\u0022,\n    [StorageAccess.ReadWrite]);\nusing var buffer = device.CreateStorageBuffer(4);\ndevice.Dispatch(compute, [buffer], 1);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.ComputePipeline.BindingCount",
+          "name": "BindingCount",
+          "kind": "property",
+          "signature": "public int BindingCount { get; }",
+          "summary": "Quantidade de buffers a vincular em um dispatch.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.ComputePipeline.IsDisposed",
+          "name": "IsDisposed",
+          "kind": "property",
+          "signature": "public bool IsDisposed { get; }",
+          "summary": "Verdadeiro depois de liberar a pipeline.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.ComputePipeline.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera a pipeline compute.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.DebugDraw",
       "name": "DebugDraw",
       "namespace": "Lunet.Graphics",
@@ -10057,6 +10167,179 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.GraphicsAcceleration",
+      "name": "GraphicsAcceleration",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum GraphicsAcceleration",
+      "summary": "Indica de onde v\u00EAm os pixels ou comandos de um backend.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.GraphicsAcceleration.Hardware",
+          "name": "Hardware",
+          "kind": "enum value",
+          "signature": "public const GraphicsAcceleration Hardware = 1",
+          "summary": "Backend com adaptador gr\u00E1fico de hardware.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.GraphicsAcceleration.Headless",
+          "name": "Headless",
+          "kind": "enum value",
+          "signature": "public const GraphicsAcceleration Headless = 3",
+          "summary": "Valida\u00E7\u00E3o sem gerar pixels.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.GraphicsAcceleration.Software",
+          "name": "Software",
+          "kind": "enum value",
+          "signature": "public const GraphicsAcceleration Software = 2",
+          "summary": "Rasteriza\u00E7\u00E3o ou emula\u00E7\u00E3o em software.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.GraphicsAcceleration.Unknown",
+          "name": "Unknown",
+          "kind": "enum value",
+          "signature": "public const GraphicsAcceleration Unknown = 0",
+          "summary": "O host n\u00E3o declarou o tipo de dispositivo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.GraphicsCapabilities",
+      "name": "GraphicsCapabilities",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class GraphicsCapabilities",
+      "summary": "Recursos e limites do backend ativo que o host oferece ao jogo.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar caps = device.Capabilities;\nlog.Info($\u0022{caps.Backend} \u00B7 {caps.Adapter}\u0022);\nif (caps.SpatialDrawing) device.ClearDepth();\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Acceleration",
+          "name": "Acceleration",
+          "kind": "property",
+          "signature": "public GraphicsAcceleration Acceleration { get; }",
+          "summary": "Tipo do dispositivo que executa a renderiza\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Adapter",
+          "name": "Adapter",
+          "kind": "property",
+          "signature": "public string Adapter { get; }",
+          "summary": "Descri\u00E7\u00E3o do adaptador, quando fornecida pelo driver.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Backend",
+          "name": "Backend",
+          "kind": "property",
+          "signature": "public string Backend { get; }",
+          "summary": "Nome do backend ativo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Compute",
+          "name": "Compute",
+          "kind": "property",
+          "signature": "public ComputeLimits? Compute { get; }",
+          "summary": "Limites de compute, ou nulo quando indispon\u00EDvel.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.GlslSpriteShaders",
+          "name": "GlslSpriteShaders",
+          "kind": "property",
+          "signature": "public bool GlslSpriteShaders { get; }",
+          "summary": "Verdadeiro quando a GPU executa shaders GLSL de fragmento para sprites.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.MaxTextureDimension2D",
+          "name": "MaxTextureDimension2D",
+          "kind": "property",
+          "signature": "public int MaxTextureDimension2D { get; }",
+          "summary": "Tamanho m\u00E1ximo em pixels por eixo de uma textura 2D. Zero indica limite n\u00E3o declarado.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.SpatialDrawing",
+          "name": "SpatialDrawing",
+          "kind": "property",
+          "signature": "public bool SpatialDrawing { get; }",
+          "summary": "Verdadeiro quando h\u00E1 desenho espacial com profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.GraphicsDevice",
       "name": "GraphicsDevice",
       "namespace": "Lunet.Graphics",
@@ -10096,6 +10379,32 @@
               "description": "Altura virtual."
             }
           ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsDevice.Capabilities",
+          "name": "Capabilities",
+          "kind": "property",
+          "signature": "public GraphicsCapabilities Capabilities { get; }",
+          "summary": "Identifica\u00E7\u00E3o, recursos e limites do dispositivo ativo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsDevice.ComputeLimits",
+          "name": "ComputeLimits",
+          "kind": "property",
+          "signature": "public ComputeLimits? ComputeLimits { get; }",
+          "summary": "Limites consultados no dispositivo quando o backend suporta compute.",
+          "remarks": "",
+          "parameters": [],
           "returns": "",
           "examples": [],
           "related": [],
@@ -10337,6 +10646,35 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateComputePipeline(System.String,System.ReadOnlySpan{Lunet.Graphics.StorageAccess},System.String)",
+          "name": "CreateComputePipeline",
+          "kind": "method",
+          "signature": "public ComputePipeline CreateComputePipeline(string wgsl, ReadOnlySpan\u003CStorageAccess\u003E bindings, string entryPoint = \u0022main\u0022)",
+          "summary": "Cria uma pipeline compute WGSL, com bindings numerados consecutivamente no grupo zero.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "wgsl",
+              "type": "string",
+              "description": "Fonte WGSL com fun\u00E7\u00E3o marcada como compute."
+            },
+            {
+              "name": "bindings",
+              "type": "ReadOnlySpan\u003CStorageAccess\u003E",
+              "description": "Acesso de cada buffer. O \u00EDndice do vetor equivale ao n\u00FAmero do binding."
+            },
+            {
+              "name": "entryPoint",
+              "type": "string",
+              "description": "Nome da fun\u00E7\u00E3o de entrada."
+            }
+          ],
+          "returns": "Pipeline pertencente ao dispositivo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.GraphicsDevice.CreateMesh(System.ReadOnlySpan{Lunet.Graphics.MeshVertex},System.ReadOnlySpan{System.UInt32})",
           "name": "CreateMesh",
           "kind": "method",
@@ -10356,6 +10694,64 @@
             }
           ],
           "returns": "Malha de propriedade deste dispositivo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.CreateStorageBuffer(System.Int32)",
+          "name": "CreateStorageBuffer",
+          "kind": "method",
+          "signature": "public StorageBuffer CreateStorageBuffer(int byteLength)",
+          "summary": "Cria um buffer GPU alinhado a quatro bytes e inicializado em zero.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "byteLength",
+              "type": "int",
+              "description": "Quantidade em bytes, m\u00FAltiplo de quatro e dentro dos limites do dispositivo."
+            }
+          ],
+          "returns": "Buffer pertencente ao dispositivo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.GraphicsDevice.Dispatch(Lunet.Graphics.ComputePipeline,System.ReadOnlySpan{Lunet.Graphics.StorageBuffer},System.Int32,System.Int32,System.Int32)",
+          "name": "Dispatch",
+          "kind": "method",
+          "signature": "public void Dispatch(ComputePipeline pipeline, ReadOnlySpan\u003CStorageBuffer\u003E buffers, int groupsX, int groupsY = 1, int groupsZ = 1)",
+          "summary": "Executa a pipeline, ap\u00F3s os comandos GPU anteriores deste dispositivo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "pipeline",
+              "type": "ComputePipeline",
+              "description": "Pipeline deste dispositivo."
+            },
+            {
+              "name": "buffers",
+              "type": "ReadOnlySpan\u003CStorageBuffer\u003E",
+              "description": "Um buffer por binding do shader."
+            },
+            {
+              "name": "groupsX",
+              "type": "int",
+              "description": "N\u00FAmero de grupos no eixo X."
+            },
+            {
+              "name": "groupsY",
+              "type": "int",
+              "description": "N\u00FAmero de grupos no eixo Y."
+            },
+            {
+              "name": "groupsZ",
+              "type": "int",
+              "description": "N\u00FAmero de grupos no eixo Z."
+            }
+          ],
+          "returns": "",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -15103,6 +15499,154 @@
           "summary": "Coordenada de textura de 0 a 1.",
           "remarks": "",
           "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.StorageAccess",
+      "name": "StorageAccess",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum StorageAccess",
+      "summary": "Tipo de acesso ao buffer informado no layout da pipeline compute.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.StorageAccess.ReadOnly",
+          "name": "ReadOnly",
+          "kind": "enum value",
+          "signature": "public const StorageAccess ReadOnly = 0",
+          "summary": "A pipeline pode ler as c\u00E9lulas do buffer.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StorageAccess.ReadWrite",
+          "name": "ReadWrite",
+          "kind": "enum value",
+          "signature": "public const StorageAccess ReadWrite = 1",
+          "summary": "A pipeline pode ler e gravar as c\u00E9lulas do buffer.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.StorageBuffer",
+      "name": "StorageBuffer",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class StorageBuffer : IDisposable",
+      "summary": "Buffer persistente de leitura e escrita por shaders compute.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var buffer = device.CreateStorageBuffer(16);\nbuffer.Write\u003Cfloat\u003E([1, 2, 3, 4]);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Graphics.StorageBuffer.ByteLength",
+          "name": "ByteLength",
+          "kind": "property",
+          "signature": "public int ByteLength { get; }",
+          "summary": "Tamanho em bytes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StorageBuffer.IsDisposed",
+          "name": "IsDisposed",
+          "kind": "property",
+          "signature": "public bool IsDisposed { get; }",
+          "summary": "Verdadeiro depois do descarte.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.StorageBuffer.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera o buffer. C\u00F3pias ass\u00EDncronas previamente agendadas terminam de forma independente.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.StorageBuffer.ReadAsync(System.Int32,System.Int32,System.Threading.CancellationToken)",
+          "name": "ReadAsync",
+          "kind": "method",
+          "signature": "public Task\u003Cbyte[]\u003E ReadAsync(int byteOffset, int byteCount, CancellationToken cancellationToken = null)",
+          "summary": "Agenda uma c\u00F3pia dos bytes para mem\u00F3ria gerenciada e devolve uma tarefa ass\u00EDncrona.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "byteOffset",
+              "type": "int",
+              "description": "Deslocamento em bytes, m\u00FAltiplo de quatro."
+            },
+            {
+              "name": "byteCount",
+              "type": "int",
+              "description": "Quantidade em bytes, m\u00FAltiplo de quatro."
+            },
+            {
+              "name": "cancellationToken",
+              "type": "CancellationToken",
+              "description": "Cancela a entrega do resultado."
+            }
+          ],
+          "returns": "Bytes copiados ap\u00F3s os comandos enviados anteriormente.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.StorageBuffer.Write\u0060\u00601(System.ReadOnlySpan{\u0060\u00600},System.Int32)",
+          "name": "Write",
+          "kind": "method",
+          "signature": "public void Write\u003CT\u003E(ReadOnlySpan\u003CT\u003E data, int byteOffset = 0)",
+          "summary": "Envia dados em unidades cujo tamanho total \u00E9 m\u00FAltiplo de quatro bytes.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "data",
+              "type": "ReadOnlySpan\u003CT\u003E",
+              "description": "Elementos de layout compat\u00EDvel com o shader."
+            },
+            {
+              "name": "byteOffset",
+              "type": "int",
+              "description": "Deslocamento em bytes, m\u00FAltiplo de quatro."
+            }
+          ],
           "returns": "",
           "examples": [],
           "related": [],

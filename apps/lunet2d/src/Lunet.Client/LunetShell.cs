@@ -429,7 +429,8 @@ public sealed class LunetShell : UserControl
         SystemKeyboard?.Invoke(false);
         _timer.Stop();
         var (w, h) = project.Manifest.Orientation == "landscape" ? (640, 360) : (360, 640);
-        bool ran = Game.GpuFactory is { } factory
+        var selectedFactory = Game.GpuFactory ?? (project.Manifest.GraphicsBackend == "wgpu" ? Game.WgpuFactory : null);
+        bool ran = selectedFactory is { } factory
             ? await Game.RunOnGpuAsync(factory, project, _workspaceView.OpenPreview)
             : Game.Run(w, h);
         if (State.Level != ShellLevel.Workspace || !ReferenceEquals(Workspace.Project, project)) return;

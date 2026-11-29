@@ -8,7 +8,8 @@ var w = 33;
 var h = 32;
 using var backend = new WgpuGraphicsBackend();
 backend.Resize(w, h);
-var host = new GameHost(new Scene(), backend);
+var scene = new Scene();
+var host = new GameHost(scene, backend);
 if (!host.Start(w, h)) throw host.Fault!;
 for (int i = 0; i < 3; i++)
 {
@@ -37,6 +38,10 @@ if (pixels[shaderPixel] is < 127 or > 128 || pixels[shaderPixel + 1] is < 63 or 
     pixels[shaderPixel + 2] != 0 || pixels[shaderPixel + 3] != 255)
     throw new Exception($"legacy shader output: {Convert.ToHexString(pixels.AsSpan(shaderPixel, 4))}");
 host.Stop();
+var computed = scene.Output!.GetAwaiter().GetResult();
+uint[] expected = [3, 7, 21, 101];
+if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).SequenceEqual(expected))
+    throw new Exception("Os valores de compute não conferem.");
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene : Game
 {
@@ -48,6 +53,9 @@ sealed class Scene : Game
     Mesh3D near = null!, far = null!;
     Texture2D transparent = null!;
     Camera3D camera = null!;
+    StorageBuffer storage = null!;
+    ComputePipeline compute = null!;
+    public Task<byte[]>? Output { get; private set; }
     bool initialized;
     protected override void Initialize()
     {
@@ -84,6 +92,28 @@ sealed class Scene : Game
         shader.SetVector4("uBias", new(0, 0.25f, 0, 0));
         shader.SetVector2("uScale", new(1, 1));
 
+        var caps = GraphicsDevice.Capabilities;
+        if (caps.Backend != "wgpu" || caps.MaxTextureDimension2D <= 0 || !caps.SpatialDrawing || !caps.GlslSpriteShaders)
+            throw new Exception("Capabilities do adaptador incompletas.");
+        Console.WriteLine($"{caps.Backend}: {caps.Adapter} ({caps.Acceleration})");
+        if (GraphicsDevice.ComputeLimits is not { MaxWorkgroupsPerAxis: > 0 }) throw new Exception("Compute indisponível.");
+        try
+        {
+            using var invalid = GraphicsDevice.CreateComputePipeline("@compute fn broken{", []);
+            throw new Exception("WGSL inválido foi aceito.");
+        }
+        catch (ShaderCompileException exception) when (exception.Message.Contains("wgsl:", StringComparison.Ordinal))
+        {
+            Console.WriteLine(exception.Message);
+        }
+        compute = GraphicsDevice.CreateComputePipeline("""
+            @group(0) @binding(0) var<storage, read_write> values: array<u32>;
+            @compute @workgroup_size(1) fn twice(@builtin(global_invocation_id) id: vec3u) {
+                values[id.x] = values[id.x] * 2u + 1u;
+            }
+            """, [StorageAccess.ReadWrite], "twice");
+        storage = GraphicsDevice.CreateStorageBuffer(16);
+        storage.Write<uint>([1u, 3u, 10u, 50u]);
         if (!GraphicsDevice.SupportsSpatialDrawing) throw new Exception("Recursos espaciais indisponíveis.");
         near = Triangle(new Color(0, 255, 0));
         far = Triangle(new Color(255, 0, 0));
@@ -110,6 +140,8 @@ sealed class Scene : Game
             batch.Draw(red, new RectangleF(0, 0, 8, 4), Color.White);
             batch.End();
             GraphicsDevice.SetRenderTarget(null);
+            GraphicsDevice.Dispatch(compute, [storage], 4);
+            Output = storage.ReadAsync(0, 16);
             initialized = true;
         }
         GraphicsDevice.Clear(new Color(0,0,255));
@@ -136,5 +168,5 @@ sealed class Scene : Game
             batch.End();
         }
     }
-    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); }
+    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); storage.Dispose(); compute.Dispose(); }
 }

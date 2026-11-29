@@ -221,24 +221,6 @@ static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgra
     return program->pipelines[screen][mode] = result;
 }
 
-typedef struct {
-    char *message;
-    size_t capacity;
-    bool success;
-} ShaderValidation;
-
-static void shader_checked(WGPUPopErrorScopeStatus status, WGPUErrorType type, WGPUStringView message,
-                           void *output, void *unused) {
-    (void)unused;
-    ShaderValidation *result = output;
-    result->success = status == WGPUPopErrorScopeStatus_Success && type == WGPUErrorType_NoError;
-    if (!result->success && message.data && result->capacity) {
-        size_t count = message.length < result->capacity - 1 ? message.length : result->capacity - 1;
-        memcpy(result->message, message.data, count);
-        result->message[count] = '\0';
-    }
-}
-
 void lunet_sprite_shader_close(SpriteProgram *program) {
     if (!program) return;
     release_program(program);
@@ -258,12 +240,8 @@ SpriteProgram *lunet_sprite_shader_open(SpriteRenderer *renderer, const uint32_t
     wgpuDevicePushErrorScope(device, WGPUErrorFilter_Validation);
     program->fragment = wgpuDeviceCreateShaderModule(device, &descriptor);
     WGPURenderPipeline pipeline = program->fragment ? sprite_pipeline(renderer, program, 0, 0) : NULL;
-    ShaderValidation result = {.message = error, .capacity = error_capacity};
-    // The selected wgpu-native release invokes this callback inline.
-    wgpuDevicePopErrorScope(device, (WGPUPopErrorScopeCallbackInfo){
-        .mode = WGPUCallbackMode_AllowSpontaneous, .callback = shader_checked, .userdata1 = &result,
-    });
-    if (pipeline && result.success) return program;
+    int valid = lunet_pop_validation(device, error, error_capacity);
+    if (pipeline && valid) return program;
     lunet_sprite_shader_close(program);
     return NULL;
 }

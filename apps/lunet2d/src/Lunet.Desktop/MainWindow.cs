@@ -30,6 +30,8 @@ public sealed class MainWindow : Window
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
                 new FileSecretVault(Path.Combine(ai, "secrets.json"))), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
+        Shell.Game.WgpuFactory = (compiled, project, fault) =>
+            new DesktopWgpuPreview(compiled, project, fault, Shell.Game.Write);
         _sound = new DesktopWavPlayer(message => Shell.Report(message));
         Shell.PlaySound = _sound.Play;
         Shell.TryPlayPreparedWav = _sound.PlayFile;

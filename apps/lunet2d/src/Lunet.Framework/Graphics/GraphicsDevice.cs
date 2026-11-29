@@ -13,7 +13,7 @@ namespace Lunet.Graphics;
 /// Vector2 virtualPoint = device.SurfaceToVirtual(new Vector2(540, 960));
 /// </code>
 /// </example>
-public sealed class GraphicsDevice
+public sealed partial class GraphicsDevice
 {
     private int _surfaceWidth = 1;
     private int _surfaceHeight = 1;
@@ -216,6 +216,7 @@ public sealed class GraphicsDevice
     internal void ReleaseResources()
     {
         foreach (var mesh in _meshes.ToArray()) mesh.Dispose();
+        ReleaseComputeResources();
         _white?.Dispose();
         _white = null;
         _defaultBatch = null;

@@ -9,7 +9,7 @@ namespace Lunet.Runtime;
 /// match the GL backend. Lets the desktop host and automated tests run and *see* a game without a GPU; shaders are not
 /// executed (the default sprite shader is used and the fact is reported in <see cref="IgnoredShaders"/>).
 /// </summary>
-public sealed class SoftwareGraphicsBackend : IGraphicsBackend
+public sealed class SoftwareGraphicsBackend : IGraphicsBackend, IGraphicsCapabilitiesProvider
 {
     private sealed class Surface(int width, int height)
     {
@@ -37,6 +37,8 @@ public sealed class SoftwareGraphicsBackend : IGraphicsBackend
     public int Height => _screen.Height;
     public long QuadsDrawn { get; private set; }
     public int IgnoredShaders { get; private set; }
+    GraphicsCapabilities IGraphicsCapabilitiesProvider.Capabilities { get; } =
+        new("Software", "Rasterizador Lunet", GraphicsAcceleration.Software, 0, false, false, null);
 
     /// <summary>Resizes the screen (call when the window changes); contents are cleared.</summary>
     public void ResizeScreen(int width, int height)

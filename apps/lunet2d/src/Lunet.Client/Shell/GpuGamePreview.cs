@@ -18,6 +18,8 @@ public interface IGpuGamePreview : IDisposable
     void SetPaused(bool paused);
     void Step();
     void Restart();
+    /// <summary>Live inspector implemented by this host.</summary>
+    bool CanInspect => true;
     /// <summary>The Preview's own Inspector over the GPU game (it reads the live game objects).</summary>
     void ToggleInspector();
     /// <summary>The Preview's own profiler: real frame times, draw calls and texture memory measured by the GLES backend.</summary>

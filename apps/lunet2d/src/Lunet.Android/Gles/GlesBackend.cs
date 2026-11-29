@@ -7,12 +7,14 @@ using Lunet.Graphics;
 namespace Lunet.Android.Gles;
 
 /// <summary>Backend gráfico OpenGL ES 3.0. Deve ser usado somente na thread do GLSurfaceView.</summary>
-internal sealed class GlesBackend : IPreviewGraphicsBackend, IContextGraphicsAuthority
+internal sealed class GlesBackend : IPreviewGraphicsBackend, IContextGraphicsAuthority, IGraphicsCapabilitiesProvider
 {
     private readonly int _glThread = Environment.CurrentManagedThreadId;
     // Renderer enters Start/Tick/Step only from GLSurfaceView callbacks. Never
     // authorize ambient access during teardown (the old EGL context can be lost).
     bool IContextGraphicsAuthority.ContextGraphicsAllowed => Environment.CurrentManagedThreadId == _glThread;
+    GraphicsCapabilities IGraphicsCapabilitiesProvider.Capabilities => _capabilities;
+    private readonly GraphicsCapabilities _capabilities;
     private const string VertexShader = """
         #version 300 es
         layout(location = 0) in vec2 aPos;
@@ -89,6 +91,12 @@ internal sealed class GlesBackend : IPreviewGraphicsBackend, IContextGraphicsAut
         _current = _defaultProgram;
 
         var ids = new int[1];
+        GLES30.GlGetIntegerv(GLES30.GlMaxTextureSize, ids, 0);
+        string renderer = GLES30.GlGetString(GLES30.GlRenderer) ?? "";
+        var acceleration = renderer.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase) ||
+            renderer.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+            ? GraphicsAcceleration.Software : GraphicsAcceleration.Unknown;
+        _capabilities = new GraphicsCapabilities("OpenGL ES", renderer, acceleration, ids[0], false, true, null);
         GLES30.GlGenVertexArrays(1, ids, 0);
         _vao = ids[0];
         GLES30.GlBindVertexArray(_vao);

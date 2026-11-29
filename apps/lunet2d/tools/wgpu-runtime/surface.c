@@ -3,9 +3,11 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if defined(__ANDROID__)
 #include <android/log.h>
+#include <android/native_window.h>
 #define REPORT(level, ...) __android_log_print(level, "LunetGraphics", __VA_ARGS__)
 #else
 #include <stdio.h>
@@ -14,6 +16,8 @@
 
 struct LunetSurface {
     WGPUInstance instance;
+    atomic_uint references;
+    void *window;
     WGPUSurface surface;
     WGPUAdapter adapter;
     WGPUDevice device;
@@ -69,7 +73,7 @@ static void release_image(LunetSurface *surface) {
 }
 
 void lunet_surface_close(LunetSurface *surface) {
-    if (!surface) return;
+    if (!surface || atomic_fetch_sub(&surface->references, 1) != 1) return;
     release_image(surface);
     if (surface->configured) wgpuSurfaceUnconfigure(surface->surface);
     if (surface->queue) wgpuQueueRelease(surface->queue);
@@ -77,6 +81,9 @@ void lunet_surface_close(LunetSurface *surface) {
     if (surface->adapter) wgpuAdapterRelease(surface->adapter);
     if (surface->surface) wgpuSurfaceRelease(surface->surface);
     if (surface->instance) wgpuInstanceRelease(surface->instance);
+#if defined(__ANDROID__)
+    if (surface->window) ANativeWindow_release(surface->window);
+#endif
     free(surface);
 }
 
@@ -102,10 +109,13 @@ LunetSurface *lunet_surface_open(void *native_window) {
     LunetSurface *surface = calloc(1, sizeof(*surface));
     if (!surface) return NULL;
     atomic_init(&surface->faulted, false);
+    atomic_init(&surface->references, 1);
     surface->instance = wgpuCreateInstance(NULL);
     if (!surface->instance) goto fail;
 #if defined(__ANDROID__)
     if (native_window) {
+        ANativeWindow_acquire(native_window);
+        surface->window = native_window;
         WGPUSurfaceSourceAndroidNativeWindow source = WGPU_SURFACE_SOURCE_ANDROID_NATIVE_WINDOW_INIT;
         WGPUSurfaceDescriptor descriptor = WGPU_SURFACE_DESCRIPTOR_INIT;
         source.window = native_window;
@@ -209,4 +219,51 @@ int lunet_surface_end(LunetSurface *surface, int present) {
     WGPUStatus status = present ? wgpuSurfacePresent(surface->surface) : WGPUStatus_Success;
     release_image(surface);
     return status == WGPUStatus_Success ? 0 : -2;
+}
+
+void lunet_surface_retain(LunetSurface *surface) { atomic_fetch_add(&surface->references, 1); }
+
+typedef struct {
+    char *message;
+    size_t capacity;
+    bool success;
+} ShaderValidation;
+
+static void shader_checked(WGPUPopErrorScopeStatus status, WGPUErrorType type, WGPUStringView message,
+                           void *output, void *unused) {
+    (void)unused;
+    ShaderValidation *result = output;
+    result->success = status == WGPUPopErrorScopeStatus_Success && type == WGPUErrorType_NoError;
+    if (!result->success && message.data && result->capacity) {
+        size_t count = message.length < result->capacity - 1 ? message.length : result->capacity - 1;
+        memcpy(result->message, message.data, count);
+        result->message[count] = '\0';
+    }
+}
+
+int lunet_pop_validation(WGPUDevice device, char *error, size_t capacity) {
+    ShaderValidation result = {.message = error, .capacity = capacity};
+    // wgpu-native v29.0.1.1 resolves this scope inline.
+    wgpuDevicePopErrorScope(device, (WGPUPopErrorScopeCallbackInfo){
+        .mode = WGPUCallbackMode_AllowSpontaneous, .callback = shader_checked, .userdata1 = &result,
+    });
+    return result.success;
+}
+
+void lunet_surface_adapter(LunetSurface *surface, char *name, size_t capacity, int *acceleration, uint32_t *texture_size) {
+    *acceleration = 0;
+    *texture_size = surface->max_texture_2d;
+    if (capacity) name[0] = 0;
+    WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+    if (wgpuAdapterGetInfo(surface->adapter, &info) != WGPUStatus_Success) return;
+    if (info.adapterType == WGPUAdapterType_CPU) *acceleration = 2;
+    else if (info.adapterType == WGPUAdapterType_DiscreteGPU || info.adapterType == WGPUAdapterType_IntegratedGPU)
+        *acceleration = 1;
+    const WGPUStringView label = info.device.length ? info.device : info.description;
+    if (capacity && label.data) {
+        size_t copy = label.length < capacity - 1 ? label.length : capacity - 1;
+        memcpy(name, label.data, copy);
+        name[copy] = 0;
+    }
+    wgpuAdapterInfoFreeMembers(info);
 }

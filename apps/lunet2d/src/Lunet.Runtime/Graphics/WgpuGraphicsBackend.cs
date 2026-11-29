@@ -7,7 +7,7 @@ using Lunet.Runtime.Profiling;
 namespace Lunet.Runtime.Graphics;
 
 /// <summary>Runs the sprite contract on a wgpu device. The host owns the render thread and surface.</summary>
-public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IDisposable
+public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IComputeGraphicsBackend, IGraphicsCapabilitiesProvider, IDisposable
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
 
@@ -51,6 +51,24 @@ public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBack
             Native.SpritesClose(_renderer);
             Native.SurfaceClose(_surface);
             throw;
+        }
+    }
+
+    GraphicsCapabilities IGraphicsCapabilitiesProvider.Capabilities
+    {
+        get
+        {
+            Guard();
+            Span<byte> label = stackalloc byte[384];
+            label.Clear();
+            fixed (byte* name = label)
+            {
+                Native.AdapterInfo(_surface, name, (nuint)label.Length, out int acceleration, out int maxTexture);
+                int end = label.IndexOf((byte)0);
+                var limits = ((IComputeGraphicsBackend)this).Limits;
+                return new GraphicsCapabilities("wgpu", Encoding.UTF8.GetString(end < 0 ? label : label[..end]),
+                    (GraphicsAcceleration)acceleration, maxTexture, true, true, limits.MaxWorkgroupsPerAxis > 0 ? limits : null);
+            }
         }
     }
 
@@ -389,6 +407,7 @@ public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBack
     {
         if (_renderer == 0) return;
         Guard();
+        ReleaseCompute();
         foreach (var texture in _textures.Values) Native.TextureClose(texture.Native);
         _textures.Clear();
         _targets.Clear();
@@ -407,9 +426,11 @@ public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBack
         _renderer = 0;
     }
 
-    private static class Native
+    private static partial class Native
     {
         private const string Library = "lunet_wgpu_runtime";
+        [DllImport(Library, EntryPoint = "lunet_surface_adapter")]
+        public static extern void AdapterInfo(nint surface, byte* name, nuint capacity, out int acceleration, out int maxTexture);
         [DllImport(Library, EntryPoint = "lunet_surface_open")] public static extern nint SurfaceOpen(nint window);
         [DllImport(Library, EntryPoint = "lunet_surface_close")] public static extern void SurfaceClose(nint surface);
         [DllImport(Library, EntryPoint = "lunet_surface_begin")] public static extern int SurfaceBegin(nint surface, int width, int height);

@@ -665,6 +665,10 @@ public sealed class ShellActivity : AvaloniaActivity
                             Shader shader = null!;
                             Mesh3D near = null!, far = null!;
                             Camera3D camera = null!;
+                            StorageBuffer storage = null!;
+                            ComputePipeline compute = null!;
+                            System.Threading.Tasks.Task<byte[]>? readback;
+                            bool computeVerified;
 
                             protected override void LoadContent()
                             {
@@ -673,6 +677,12 @@ public sealed class ShellActivity : AvaloniaActivity
                                 shader = Shader.FromFragmentSource(GraphicsDevice,
                                     "uniform float uBlue; void main() { vec4 color = texture(uTex, vUv) * vColor; outColor = vec4(color.rg, uBlue, color.a); }");
                                 shader.SetFloat("uBlue", 0.5f);
+                                storage = GraphicsDevice.CreateStorageBuffer(16);
+                                storage.Write<uint>([3u, 1u, 5u, 9u]);
+                                compute = GraphicsDevice.CreateComputePipeline(
+                                    "@group(0) @binding(0) var<storage, read_write> values: array<u32>;" +
+                                    "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) p: vec3u) { values[p.x] *= 2u; }",
+                                    [StorageAccess.ReadWrite]);
                                 near = Triangle(new Color(48, 240, 110));
                                 far = Triangle(new Color(250, 180, 24));
                                 camera = new(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(1, GraphicsDevice.VirtualWidth / (float)GraphicsDevice.VirtualHeight, 0.1f, 30));
@@ -689,6 +699,20 @@ public sealed class ShellActivity : AvaloniaActivity
 
                             protected override void Draw(GameTime time)
                             {
+                                if (readback is null)
+                                {
+                                    GraphicsDevice.Dispatch(compute, [storage], 4);
+                                    readback = storage.ReadAsync(0, 16);
+                                }
+                                else if (!computeVerified && readback.IsCompleted)
+                                {
+                                    byte[] result = readback.GetAwaiter().GetResult();
+                                    for (int i = 0; i < 4; i++)
+                                        if (System.BitConverter.ToUInt32(result, i * 4) != new uint[] { 6, 2, 10, 18 }[i])
+                                            throw new System.InvalidOperationException("Resultado de compute divergente.");
+                                    computeVerified = true;
+                                    Log.Info("runtime_compute values=6,2,10,18");
+                                }
                                 GraphicsDevice.SetRenderTarget(target);
                                 GraphicsDevice.Clear(new Color(255, 32, 32));
                                 GraphicsDevice.SetRenderTarget(null);
@@ -704,6 +728,8 @@ public sealed class ShellActivity : AvaloniaActivity
 
                             protected override void UnloadContent()
                             {
+                                compute?.Dispose();
+                                storage?.Dispose();
                                 near?.Dispose();
                                 far?.Dispose();
                                 shader?.Dispose();
