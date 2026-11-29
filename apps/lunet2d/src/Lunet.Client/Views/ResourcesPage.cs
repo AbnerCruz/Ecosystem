@@ -56,7 +56,7 @@ public sealed class ResourcesPage : UserControl
         var name = Path.GetFileName(fileName);
         if (name.Length == 0) throw new ArgumentException("Arquivo sem nome.");
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        var folder = ext switch
+        var folder = IsMaterial(name) ? "Content/Materials" : ext switch
         {
             ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif" or ".aseprite" => "Content/Textures",
             ".wav" or ".ogg" or ".mp3" => "Content/Audio",
@@ -142,8 +142,9 @@ public sealed class ResourcesPage : UserControl
             || f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
         && !ProjectFiles.IsCode(f) && !ProjectFiles.IsNote(f) && !ProjectFiles.IsMap(f) && !ProjectFiles.IsSound(f) && !ProjectFiles.IsArt(f)
         && !DataView.IsTable(f) && !f.EndsWith(".schema.json", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase)
-        && !IsGeometry(f) && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
+        && !IsGeometry(f) && !IsMaterial(f) && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
 
+    public static bool IsMaterial(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase);
     public static bool IsShader(string f) => f.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase);
     private static bool IsGeometry(string f) => f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase);
     private static bool IsParticles(string f) => f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase);
@@ -165,6 +166,7 @@ public sealed class ResourcesPage : UserControl
             ("Arte", LunetIcons.Art, visible.Where(ProjectFiles.IsArt).ToArray()),
             ("Mapas", LunetIcons.Map, visible.Where(ProjectFiles.IsMap).ToArray()),
             ("Shaders", LunetIcons.File, visible.Where(IsShader).ToArray()),
+            ("Materiais", LunetIcons.Art, visible.Where(IsMaterial).ToArray()),
             ("Geometria", LunetIcons.Art, visible.Where(f => IsGeometry(f) || f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)).ToArray()),
             ("Sons", LunetIcons.Sound, visible.Where(f => ProjectFiles.IsSound(f) || f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)).ToArray()),
             ("Partículas", LunetIcons.Pulse, visible.Where(IsParticles).ToArray()),
@@ -203,7 +205,7 @@ public sealed class ResourcesPage : UserControl
 
     private bool Editable(string f) =>
         f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || ProjectFiles.IsMap(f) || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)
-        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || IsGeometry(f) || IsShader(f) || DataView.IsTable(f);
+        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || IsGeometry(f) || IsShader(f) || IsMaterial(f) || DataView.IsTable(f);
 
     /// <summary>A tap on a file: the Studio that edits it, or the details sheet.</summary>
     public void Activate(string f)
@@ -213,7 +215,7 @@ public sealed class ResourcesPage : UserControl
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenSound(f);
         else if (f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenMusic(f);
         else if (IsParticles(f)) _workspace.OpenParticles(f);
-        else if (IsShader(f)) _workspace.OpenShader(f);
+        else if (IsShader(f) || IsMaterial(f)) _workspace.OpenShader(f);
         else if (IsGeometry(f)) _workspace.OpenGeometry(f);
         else if (DataView.IsTable(f))
         {

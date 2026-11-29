@@ -7657,6 +7657,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadGraphicsMaterial(System.String)",
+          "name": "LoadGraphicsMaterial",
+          "kind": "method",
+          "signature": "public GraphicsMaterial LoadGraphicsMaterial(string path)",
+          "summary": "Carrega um material WGSL e seus par\u00E2metros padr\u00E3o. O chamador libera o material.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Defini\u00E7\u00E3o .material.json relativa a Content."
+            }
+          ],
+          "returns": "Material com pipeline e bindings prontos para uso.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadJson\u0060\u00601(System.String)",
           "name": "LoadJson",
           "kind": "method",
@@ -8052,6 +8071,90 @@
             }
           ],
           "returns": "Um fluxo de leitura.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.GraphicsMaterial",
+      "name": "GraphicsMaterial",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class GraphicsMaterial : IDisposable",
+      "summary": "Pipeline e bindings carregados de uma defini\u00E7\u00E3o de material.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var material = content.LoadGraphicsMaterial(\u0022Materials/agua.material.json\u0022);\nvoid DrawWithGeometry(GraphicsBuffer meshVertices, int vertices)\n{\n    device.DrawPrimitives(material.Bindings, [meshVertices], vertices);\n}\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.GraphicsMaterial.Bindings",
+          "name": "Bindings",
+          "kind": "property",
+          "signature": "public RenderBindings Bindings { get; }",
+          "summary": "Grupo de par\u00E2metros, texturas e samplers do material.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Content.GraphicsMaterial.Pipeline",
+          "name": "Pipeline",
+          "kind": "property",
+          "signature": "public RenderPipeline Pipeline { get; }",
+          "summary": "Pipeline usado pelo material.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.GraphicsMaterial.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera o pipeline e os buffers privados. As texturas pertencem ao gerenciador de conte\u00FAdo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.GraphicsMaterial.WriteUniform(System.Int32,System.Int32,System.ReadOnlySpan{System.Byte})",
+          "name": "WriteUniform",
+          "kind": "method",
+          "signature": "public void WriteUniform(int binding, int offset, ReadOnlySpan\u003Cbyte\u003E bytes)",
+          "summary": "Atualiza parte de um par\u00E2metro uniforme ap\u00F3s o carregamento.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "binding",
+              "type": "int",
+              "description": "N\u00FAmero do binding do buffer uniforme."
+            },
+            {
+              "name": "offset",
+              "type": "int",
+              "description": "Deslocamento em bytes."
+            },
+            {
+              "name": "bytes",
+              "type": "ReadOnlySpan\u003Cbyte\u003E",
+              "description": "Conte\u00FAdo no layout WGSL."
+            }
+          ],
+          "returns": "",
           "examples": [],
           "related": [],
           "since": "0.0.1"

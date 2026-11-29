@@ -153,6 +153,12 @@ public sealed class ContentManager : IDisposable
         }
     }
 
+    /// <summary>Carrega um material WGSL e seus parâmetros padrão. O chamador libera o material.</summary>
+    /// <param name="path">Definição .material.json relativa a Content.</param>
+    /// <returns>Material com pipeline e bindings prontos para uso.</returns>
+    public GraphicsMaterial LoadGraphicsMaterial(string path) =>
+        GraphicsMaterial.Create(_device, MaterialDefinition.Parse(ReadText(path)), ReadText, LoadTexture);
+
     /// <summary>Lê um mapa de tiles JSON v1 de Content/Data; o jogo pode carregar a textura por TexturePath.</summary>
     /// <param name="path">Caminho relativo do JSON dentro de Content.</param>
     /// <returns>Mapa imutável, independente de GPU e do Tile Studio.</returns>

@@ -22,6 +22,7 @@ public sealed class ShaderStudioView : UserControl
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
     private readonly Action _close;
+    private readonly bool _isMaterial;
     private readonly CodeSurface _source = new();
     private readonly TextBox _vertex = new() { Text = "vs", PlaceholderText = "Entrada vertex", MinWidth = 90 };
     private readonly TextBox _fragment = new() { Text = "fs", PlaceholderText = "Entrada fragment", MinWidth = 90 };
@@ -35,13 +36,14 @@ public sealed class ShaderStudioView : UserControl
 
     public bool HasPreviewFrame => _image is not null;
 
-    public ShaderStudioView(StudioAssetWorkspace storage, string path, Action close)
+    public ShaderStudioView(StudioAssetWorkspace storage, string path, Action close, Action<string>? openMaterial = null, string? materialShader = null)
     {
         (_storage, _path, _close) = (storage, path, close);
-        _source.Editor.SyntaxHighlighting = ShaderHighlighting;
+        _isMaterial = path.EndsWith(ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase);
+        _source.Editor.SyntaxHighlighting = _isMaterial ? HighlightingManager.Instance.GetDefinitionByExtension(".json") : ShaderHighlighting;
         _savedSource = storage.Exists(path) ? storage.ReadText(path) : null;
-        _source.Text = _savedSource ?? ShaderPreview.InitialSource;
-        AutomationProperties.SetName(_source.Editor.TextArea, "Código WGSL");
+        _source.Text = _savedSource ?? (_isMaterial ? ShaderPreview.InitialMaterial(materialShader ?? "") : ShaderPreview.InitialSource);
+        AutomationProperties.SetName(_source.Editor.TextArea, _isMaterial ? "Definição JSON de material" : "Código WGSL");
         AutomationProperties.SetName(_vertex, "Ponto de entrada vertex");
         AutomationProperties.SetName(_fragment, "Ponto de entrada fragment");
 
@@ -51,14 +53,23 @@ public sealed class ShaderStudioView : UserControl
         var save = LunetUi.Button("Salvar", ButtonKind.Ghost, null, () => Save());
         save.Name = "ShaderSave";
         Add(header, save, Dock.Right);
-        header.Children.Add(LunetUi.Title("Shader WGSL"));
+        header.Children.Add(LunetUi.Title(_isMaterial ? "Material WGSL" : "Shader WGSL"));
         Add(root, header, Dock.Top);
 
         var editorAndPreview = new Grid();
         var previewPanel = new DockPanel { Background = LunetTokens.Brush(LunetTokens.Color.Stage) };
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(_vertex);
-        actions.Children.Add(_fragment);
+        if (!_isMaterial)
+        {
+            actions.Children.Add(_vertex);
+            actions.Children.Add(_fragment);
+            if (openMaterial is not null)
+                actions.Children.Add(LunetUi.Button("Criar material", ButtonKind.Ghost, null, () =>
+                {
+                    if (!Save()) return;
+                    openMaterial(_path.StartsWith("Content/", StringComparison.Ordinal) ? _path[8..] : _path);
+                }));
+        }
         var run = LunetUi.Button("Executar", ButtonKind.Secondary, null, () => _ = Run());
         run.Name = "ShaderRun";
         actions.Children.Add(run);
@@ -80,7 +91,8 @@ public sealed class ShaderStudioView : UserControl
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(editorAndPreview);
         Content = root;
-        _status.Text = "A prévia desenha um triângulo com vertex_index e sem bindings.";
+        _status.Text = _isMaterial ? "A prévia usa as texturas, parâmetros e estados definidos no JSON." :
+            "A prévia desenha um triângulo com vertex_index e sem bindings.";
         _source.TextChanged += () => _status.Text = _image is null ? "Execute para verificar as alterações." :
             "Código alterado. A imagem mantém o último resultado.";
         DetachedFromVisualTree += (_, _) => ReleasePreview();
@@ -91,6 +103,13 @@ public sealed class ShaderStudioView : UserControl
         int number = 1;
         while (storage.Exists($"Content/Shaders/shader-{number}.wgsl")) number++;
         return $"Content/Shaders/shader-{number}.wgsl";
+    }
+
+    public static string NewMaterialPath(StudioAssetWorkspace storage)
+    {
+        int number = 1;
+        while (storage.Exists($"Content/Materials/material-{number}{ProjectAssetCatalog.MaterialExtension}")) number++;
+        return $"Content/Materials/material-{number}{ProjectAssetCatalog.MaterialExtension}";
     }
 
     public bool Close()
@@ -142,7 +161,9 @@ public sealed class ShaderStudioView : UserControl
             {
                 try { await previous.ConfigureAwait(false); }
                 catch (Exception) when (previous.IsCanceled || previous.IsFaulted) { }
-                return ShaderPreview.Render(source, vs, fs, token);
+                return _isMaterial
+                    ? ShaderPreview.RenderMaterial(source, resource => _storage.ReadBytes("Content/" + resource), token)
+                    : ShaderPreview.Render(source, vs, fs, token);
             });
             _gpuWork = work;
             var pixels = await work.WaitAsync(token);
@@ -152,7 +173,7 @@ public sealed class ShaderStudioView : UserControl
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is ShaderCompileException or ArgumentException or InvalidOperationException or
-            DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or NotSupportedException or TimeoutException)
+            DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or NotSupportedException or TimeoutException or IOException or UnauthorizedAccessException)
         {
             if (!_closed && _render == operation)
                 _status.Text = _image is null ? e.Message : "Exibindo o último resultado válido.\n" + e.Message;

@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -19,6 +19,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
                 ProjectAssetKind.TileMap => $"Content.LoadTileMap(\"{path}\")",
                 ProjectAssetKind.Audio when path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) => $"Content.LoadSound(\"{path}\")",
                 ProjectAssetKind.Audio => $"Content.LoadMusic(\"{path}\")",
+                ProjectAssetKind.Material => $"Content.LoadGraphicsMaterial(\"{path}\")",
                 ProjectAssetKind.Geometry => $"Content.LoadStaticModel(\"{path}\")",
                 ProjectAssetKind.Font => $"Content.LoadTrueTypeFont(\"{path}\", 24)",
                 _ => $"Content.ReadText(\"{path}\")"
@@ -34,6 +35,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
 /// </summary>
 public static class ProjectAssetCatalog
 {
+    public const string MaterialExtension = ".material.json";
     public const string GeometrySourceExtension = ".geometry.json";
 
     public static IReadOnlyList<ProjectAsset> Build(IEnumerable<string> projectFiles)
@@ -89,6 +91,7 @@ public static class ProjectAssetCatalog
             path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Font;
         if (path.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Shader;
         if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Geometry;
+        if (path.EndsWith(MaterialExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Material;
         if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Data;
         return null;
     }

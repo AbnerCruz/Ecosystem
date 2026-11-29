@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Numerics;
 using Lunet;
 using Lunet.Graphics;
+using Lunet.Content;
 using Lunet.Runtime.Graphics;
 
 var w = 33;
@@ -49,6 +50,18 @@ var computed = scene.Output!.GetAwaiter().GetResult();
 uint[] expected = [3, 7, 21, 101];
 if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).SequenceEqual(expected))
     throw new Exception("Os valores de compute não conferem.");
+{
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    using var content = new ContentManager(new MaterialContent(), device);
+    using var material = content.LoadGraphicsMaterial("Materials/test.material.json");
+    if (!backend.BeginFrame()) throw new Exception("material frame");
+    device.Clear(Color.Black);
+    device.DrawPrimitives(material.Bindings, [], 3);
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(16, 15, new Color(0, 64, 0).PackedRgba);
+}
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {
@@ -222,4 +235,37 @@ sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
     protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); storage.Dispose(); compute.Dispose();
         bindings.Dispose(); program.Dispose(); positions.Dispose(); offsets.Dispose(); parameters.Dispose(); indices.Dispose(); programTarget.Dispose();
     }
+}
+
+sealed class MaterialContent : IContentSource
+{
+    private static readonly Dictionary<string, byte[]> Assets = new()
+    {
+        ["Textures/green.png"] = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/cetH5QAAAABJRU5ErkJggg=="),
+        ["Materials/test.material.json"] = System.Text.Encoding.UTF8.GetBytes("""
+            {
+                "version": 1, "shader": "Shaders/test.wgsl", "blend": "opaque",
+                "bindings": [
+                    { "kind": "uniform", "values": [1, 0.25, 1, 1] },
+                    { "kind": "texture", "path": "Textures/green.png" },
+                    { "kind": "sampler", "filter": "point" }
+                ]
+            }
+            """),
+        ["Shaders/test.wgsl"] = System.Text.Encoding.UTF8.GetBytes("""
+            @group(0) @binding(0) var<uniform> tint: vec4f;
+            @group(0) @binding(1) var image: texture_2d<f32>;
+            @group(0) @binding(2) var nearest: sampler;
+            @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+                let p = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+                return vec4f(p[i], 0, 1);
+            }
+            @fragment fn fs() -> @location(0) vec4f {
+                return textureSample(image, nearest, vec2f(0.5)) * tint;
+            }
+            """),
+    };
+    public bool Exists(string path) => Assets.ContainsKey(path);
+    public Stream Open(string path) => new MemoryStream(Assets[path], writable: false);
 }

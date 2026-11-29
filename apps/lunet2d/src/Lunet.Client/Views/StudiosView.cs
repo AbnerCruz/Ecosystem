@@ -135,9 +135,10 @@ public sealed class StudiosView : UserControl
 
     public PaletteView NewPalette() => OpenPalette(Unique("Assets", "paleta", ".palette.json"));
 
-    public ShaderStudioView OpenShader(string path)
+    public ShaderStudioView OpenShader(string path, string? materialShader = null)
     {
-        var view = new ShaderStudioView(Storage, path, Home);
+        var view = new ShaderStudioView(Storage, path, Home,
+            shader => OpenShader(ShaderStudioView.NewMaterialPath(Storage), shader), materialShader);
         Show(view);
         return view;
     }
@@ -162,7 +163,7 @@ public sealed class StudiosView : UserControl
     public bool Activate(string f)
     {
         if (f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)) OpenSprite(f);
-        else if (ResourcesPage.IsShader(f)) OpenShader(f);
+        else if (ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f)) OpenShader(f);
         else if (f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)) OpenGeometry(f);
         else if (f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)) OpenMap(f);
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) OpenSound(f);
@@ -249,7 +250,7 @@ public sealed class StudiosView : UserControl
         foreach (var (label, icon, files) in ResourcesPage.Groups(all).Append(("Paletas", LunetIcons.Art, (IReadOnlyList<string>)palettes)))
         {
             var editable = files.Where(f => f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)
-                || ResourcesPage.IsShader(f) || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
+                || ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f) || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase) || DataView.IsTable(f) || f.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (editable.Length == 0) continue;

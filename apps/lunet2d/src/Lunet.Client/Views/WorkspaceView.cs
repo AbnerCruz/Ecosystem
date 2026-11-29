@@ -237,10 +237,11 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
-    public ShaderStudioView OpenShader(string? path = null)
+    public ShaderStudioView OpenShader(string? path = null, string? materialShader = null)
     {
         var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
-        var view = new ShaderStudioView(storage, path ?? ShaderStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        var view = new ShaderStudioView(storage, path ?? ShaderStudioView.NewPath(storage), () => { _studio = null; Rebuild(); },
+            shader => OpenShader(ShaderStudioView.NewMaterialPath(storage), shader), materialShader);
         _studio = view;
         Rebuild();
         return view;
@@ -546,7 +547,7 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
-        if (ResourcesPage.IsShader(path)) { OpenShader(path); return; }
+        if (ResourcesPage.IsShader(path) || ResourcesPage.IsMaterial(path)) { OpenShader(path); return; }
         if (lower.EndsWith(GeometryStudioView.Extension)) { OpenGeometry(path); return; }
         var asset = lower.EndsWith(".sprite.json") || lower.EndsWith(".sfx.json") || lower.EndsWith(".song.json") || ProjectFiles.IsMap(path)
             || lower.EndsWith(".png") || lower.EndsWith(".jpg") || lower.EndsWith(".jpeg") || lower.EndsWith(".ogg") || lower.EndsWith(".mp3")

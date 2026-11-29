@@ -25,6 +25,31 @@ public sealed class ReusableAssetLibraryTests : IDisposable
     }
 
     [Fact]
+    public void PublishMaterialCarriesShaderAndTextureIntoDestination()
+    {
+        var source = CreateSpriteProject("MaterialSource");
+        const string path = "Content/Materials/wing.material.json";
+        const string shader = "Content/Shaders/wing.wgsl";
+        source.WriteText(shader, "@fragment fn fs() -> @location(0) vec4f { return vec4f(1); }");
+        source.WriteText(path, """
+            {
+              "version": 1,
+              "shader": "Shaders/wing.wgsl",
+              "bindings": [{ "kind": "texture", "path": "Art/wing.png" }]
+            }
+            """);
+        var library = Library;
+        var entry = library.Publish(source, path, "Asas coloridas", "Autor", "CC0");
+        var destination = Projects.Create("MaterialDestination");
+        library.ImportToProject(entry.Id, entry.Version, destination, TestContext.Current.CancellationToken);
+
+        Assert.Equal(source.ReadText(shader), destination.ReadText(shader));
+        Assert.Equal(source.ReadText(path), destination.ReadText(path));
+        Assert.True(File.Exists(Path.Combine(destination.Directory, "Content/Art/wing.png")));
+        Assert.True(File.Exists(Path.Combine(destination.Directory, "Content/Art/wing.sprite.json")));
+    }
+
+    [Fact]
     public void FindImportConflicts_ReportsExistingFilesWithoutChangingProject()
     {
         var source = CreateSpriteProject("ConflictSource");

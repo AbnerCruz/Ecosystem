@@ -265,6 +265,31 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var material = Read(path);
+                var json = material.RootElement;
+                if (json.ValueKind != JsonValueKind.Object ||
+                    !json.TryGetProperty("shader", out var shader) || shader.ValueKind != JsonValueKind.String ||
+                    !shader.GetString()!.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("O material precisa referenciar um shader WGSL.");
+                Add("Content/" + shader.GetString());
+                if (!json.TryGetProperty("bindings", out var bindings)) continue;
+                if (bindings.ValueKind != JsonValueKind.Array) throw new InvalidDataException("O material precisa declarar bindings em um array.");
+                foreach (var binding in bindings.EnumerateArray())
+                {
+                    if (binding.ValueKind != JsonValueKind.Object || !binding.TryGetProperty("kind", out var kind) ||
+                        kind.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Binding de material sem tipo.");
+                    if (!string.Equals(kind.GetString(), "texture", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!binding.TryGetProperty("path", out var texture) || texture.ValueKind != JsonValueKind.String ||
+                        !texture.GetString()!.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("O binding de textura precisa referenciar um PNG.");
+                    string png = "Content/" + texture.GetString();
+                    Add(png);
+                    Add(png[..^4] + ".sprite.json", required: false);
+                }
+            }
             else if (path.EndsWith(ProjectAssetCatalog.GeometrySourceExtension, StringComparison.OrdinalIgnoreCase))
             {
                 Add(path[..^ProjectAssetCatalog.GeometrySourceExtension.Length] + ".glb", required: false);
