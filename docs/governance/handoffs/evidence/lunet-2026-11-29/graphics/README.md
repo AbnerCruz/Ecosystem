@@ -1,0 +1,12 @@
+# Evidências de execução gráfica do PR #1074
+
+| Arquivo | Origem e observação |
+| --- | --- |
+| [linux-benchmark.txt](linux-benchmark.txt) | Três pares de execuções com Vulkan/llvmpipe, revisões `4c5af6da` e `92e45302`. Carga por quadro de 160 malhas e 160 sprites e hash dos pixels igual entre revisões. |
+| [linux-game-profiler.png](linux-game-profiler.png) | Captura Xorg da casca Linux com jogo C# no backend wgpu. O viewport inclui um modelo GLB, outras malhas e HUD 2D. |
+| [shader-compiled.png](shader-compiled.png) | Captura Xorg da casca Linux com código WGSL compilado e pixels lidos do alvo Vulkan. Obtida durante o desenvolvimento da edição de shaders no Studio. |
+| [shader-diagnostic.png](shader-diagnostic.png) | A mesma sessão, após alterar o ponto de entrada fragment para `missing_fs`. A validação Vulkan relata o erro e a imagem anterior fica visível. |
+| [android-offline-vulkan.png](android-offline-vulkan.png) | APK offline em Android x86_64, execução [46271563700](https://github.com/AbnerCruz/Ecosystem/actions/runs/46271563700), arquivo `journey/android-wgpu-screen.png`. |
+| [android-geometry-plane.png](android-geometry-plane.png) | Casca Android da mesma execução, tela de Geometria com o plano renderizado. O roteiro falhou depois desta captura, ao selecionar a aba Faces. |
+
+O benchmark Linux usa renderização por software. A medição de 22 FPS no modo BASE e 15 FPS no modo MAX foi relatada pelo proprietário no Moto G32 Android 13 usando a build experimental anterior, commit `7962db401317870ff032d197be952b94f2201b7c`, versionCode 1000622. A nova revisão não foi medida no aparelho.
