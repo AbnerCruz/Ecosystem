@@ -1,0 +1,7 @@
+run	version	metrics
+1	old	duration=200 seconds wall=1.421 seconds managed=284067112 bytes peak_rss=319569920 bytes wav=35293444 bytes
+1	new	duration=200 seconds wall=0.609 seconds managed=73120 bytes peak_rss=37031936 bytes wav=35293444 bytes
+2	new	duration=200 seconds wall=0.607 seconds managed=73120 bytes peak_rss=37044224 bytes wav=35293444 bytes
+2	old	duration=200 seconds wall=0.846 seconds managed=284067112 bytes peak_rss=319631360 bytes wav=35293444 bytes
+3	old	duration=200 seconds wall=0.727 seconds managed=284067112 bytes peak_rss=319668224 bytes wav=35293444 bytes
+3	new	duration=200 seconds wall=0.605 seconds managed=73120 bytes peak_rss=36937728 bytes wav=35293444 bytes
