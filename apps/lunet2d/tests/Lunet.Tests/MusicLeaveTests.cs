@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Lunet.Core;
@@ -89,6 +90,39 @@ public sealed class MusicLeaveTests
                     Assert.Single(music.Song.Patterns[0].Notes);
                     Assert.Equal(original, storage.ReadText(source));
                     Assert.Equal(previousWav, storage.ReadBytes(output));
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void MusicTransportKeepsLabelsInsideTheButtonsAt320Dip()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-music-compact-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var music = new MusicStudioView(new LunetShell(root), "Content/Audio/tema.song.json",
+                    () => { }, new StudioAssetWorkspace(root));
+                var window = new Window { Width = 320, Height = 640, Content = music };
+                window.Show();
+                try
+                {
+                    window.UpdateLayout();
+                    var names = new[] { "PlayPattern", "PlaySong", "StopMusic" };
+                    var actions = music.GetVisualDescendants().OfType<Button>().Where(b => names.Contains(b.Name)).ToArray();
+                    Assert.Equal(3, actions.Length);
+                    foreach (var action in actions)
+                    {
+                        var label = action.GetVisualDescendants().OfType<TextBlock>().Single();
+                        var start = label.TranslatePoint(default, action)!.Value;
+                        Assert.True(start.X >= 0 && start.X + label.Bounds.Width <= action.Bounds.Width + 0.01,
+                            $"Rótulo {label.Text} fora do botão: x={start.X}, texto={label.Bounds.Width}, botão={action.Bounds.Width}.");
+                        Assert.True(action.Bounds.Height >= 48);
+                    }
                 }
                 finally { window.Close(); }
             });

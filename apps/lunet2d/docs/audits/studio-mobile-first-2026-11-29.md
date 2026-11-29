@@ -29,3 +29,7 @@ O transporte Desktop usa ppy.SDL3-CS 2026.1002.1 exclusivamente no projeto deskt
 No Linux, a janela real do Lunet a 412 × 915 entregou 4.252.732 bytes não nulos à captura ALSA. A exportação pela interface salvou PCM16 estéreo a 44.100 Hz e 1.076.339 frames, no WAV com SHA-256 `075bc69a1f49a43c651d2878dc7606156879692d391bd147d4aa7f8af063e21b`. O Linux usou uma saída de captura em arquivo. A reprodução em dispositivo físico e o transporte interativo no Windows e macOS permanecem sem verificação.
 
 No Android, o MediaPlayer solicita foco após preparar e libera o foco ao parar, terminar ou sair. Um callback que perde o foco só pode parar a geração que o originou.
+
+A captura Android da primeira execução mostrou os rótulos do transporte cortados a 320 px. O teste da casca reproduziu `Padrão` com 52 DIP de texto a partir de x=44 em um botão de 91 DIP. Os três rótulos passam a usar todo o espaço necessário, com alvos de 52 DIP. O teste de layout verifica as três ações nessa largura.
+
+Em Linux, uma segunda execução nativa usou a saída SDL de captura cadenciada. A saída do padrão cresceu de 45.056 para 135.168 bytes e permaneceu em 135.168 bytes após **Parar**. Na reprodução inteira, os primeiros 1.024 frames foram silêncio de saída. Os 27.648 frames seguintes conferiram com as amostras PCM16 do WAV salvo. Essa medição não inclui alto-falantes físicos.

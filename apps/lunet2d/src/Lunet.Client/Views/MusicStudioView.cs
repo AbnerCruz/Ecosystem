@@ -179,9 +179,9 @@ public sealed class MusicStudioView : UserControl
         _bpmRow.Children.Add(bpmLabel);
         _bpmRow.Children.Add(_bpm);
 
-        var playPattern = LunetUi.Button("Padrão", ButtonKind.Secondary, LunetIcons.Play, () => _ = PlayPattern());
+        var playPattern = LunetUi.Button("Padrão", ButtonKind.Secondary, onClick: () => _ = PlayPattern());
         playPattern.Name = "PlayPattern";
-        var playSong = LunetUi.Button("Música", ButtonKind.Primary, LunetIcons.Play, () => _ = PlaySong());
+        var playSong = LunetUi.Button("Música", ButtonKind.Primary, onClick: () => _ = PlaySong());
         playSong.Name = "PlaySong";
         var stop = LunetUi.Button("Parar", ButtonKind.Secondary, null, StopPreview);
         stop.Name = "StopMusic";
@@ -190,7 +190,13 @@ public sealed class MusicStudioView : UserControl
             Columns = 3, Margin = new Thickness(LunetTokens.Space.S, 0, LunetTokens.Space.S, LunetTokens.Space.S),
             Children = { playPattern, playSong, stop },
         };
-        foreach (var b in plays.Children.OfType<Button>()) { b.Margin = new Thickness(LunetTokens.Space.Xxs); b.HorizontalAlignment = HorizontalAlignment.Stretch; b.MinHeight = 52; }
+        foreach (var button in plays.Children.OfType<Button>())
+        {
+            button.Margin = new Thickness(LunetTokens.Space.Xxs);
+            button.Padding = new Thickness(LunetTokens.Space.Xs, 0);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.MinHeight = 52;
+        }
         _status.Margin = new Thickness(LunetTokens.Space.M, 0);
         _status.TextWrapping = TextWrapping.Wrap;
         _status.IsVisible = false;
