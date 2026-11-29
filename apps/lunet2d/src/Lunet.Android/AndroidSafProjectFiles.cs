@@ -172,12 +172,16 @@ internal sealed class AndroidSafProjectFiles : IProjectFiles
             using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             using (var stream = resolver.OpenOutputStream(pending, "wt") ?? throw new IOException("Não foi possível escrever."))
             {
-                var buffer = new byte[81920];
-                for (int count; (count = source.Read(buffer)) > 0;)
+                byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
+                try
                 {
-                    hash.AppendData(buffer, 0, count);
-                    stream.Write(buffer, 0, count);
+                    for (int count; (count = source.Read(buffer, 0, buffer.Length)) > 0;)
+                    {
+                        hash.AppendData(buffer, 0, count);
+                        stream.Write(buffer, 0, count);
+                    }
                 }
+                finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
             }
             var expected = hash.GetHashAndReset();
             if (!HashDocument(pending).AsSpan().SequenceEqual(expected))

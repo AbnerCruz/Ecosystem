@@ -21,7 +21,7 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 ### 20261129-codex-lunet-audio-blocos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-integrado.
 - Item LUNET-548, síntese e exportação WAV. Base `1247c17b` no PR #1074, sem alterações locais.
-- Verificação inicial: duas capturas PCM de referência, com e sem loop, a partir do renderizador nessa revisão.
+- Verificação: as duas capturas PCM de referência conferiram byte a byte. Os testes cobrem saída longa, cancelamento, prévia tardia e journal. A reprodução Linux foi observada em janela nativa com saída PCM da ALSA. [Auditoria](docs/audits/studio-mobile-first-2026-11-29.md)
 
 ### 20261129-codex-lunet-integrado — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Itens LUNET-547 e LUNET-548. Base main `f7ef4afbfbd2faac39e3db129c8bc76f5c731333`.

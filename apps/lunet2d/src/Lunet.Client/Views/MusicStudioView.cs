@@ -434,7 +434,8 @@ public sealed class MusicStudioView : UserControl
                     string path = temporary;
                     await Task.Run(() => RenderToFile(path, snapshot, pattern, token), token);
                     token.ThrowIfCancellationRequested();
-                    if (playFile(path)) temporary = null;
+                    if (!playFile(path)) throw new IOException("O dispositivo recusou a prévia preparada.");
+                    temporary = null;
                 }
                 finally { if (temporary is not null) DeleteTemporaryWav(temporary); }
             }

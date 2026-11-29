@@ -9,6 +9,7 @@ namespace Lunet.Desktop;
 /// </summary>
 public sealed class MainWindow : Window
 {
+    private readonly DesktopWavPlayer _sound;
     /// <param name="projectsRoot">Where the games are.</param>
     /// <param name="dataRoot">Where progress, Biblioteca, Studio drafts, settings and AI live; defaults to the user's
     /// AppData/Lunet. The --screens captures pass a temporary folder, so they never write into a person's data.</param>
@@ -29,6 +30,11 @@ public sealed class MainWindow : Window
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
                 new FileSecretVault(Path.Combine(ai, "secrets.json"))), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
+        _sound = new DesktopWavPlayer(message => Shell.Report(message));
+        Shell.PlaySound = _sound.Play;
+        Shell.TryPlayPreparedWav = _sound.PlayFile;
+        Shell.StopSound = _sound.Stop;
+        Shell.IsSoundPlaying = () => _sound.IsActive;
         Content = Shell;
         Background = Shell.Background;
         Opened += (_, _) => Shell.Report($"Pronto em {Program.SinceLaunch.ElapsedMilliseconds} ms (partida a frio até a janela) · pasta: {projectsRoot}");
@@ -47,6 +53,7 @@ public sealed class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _sound.Dispose();
         Shell.Shutdown();
         base.OnClosed(e);
     }

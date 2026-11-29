@@ -8,6 +8,7 @@
     <!-- ADR 0013 / DEC-0068: cabeça desktop da casca única Lunet.Client (Avalonia). -->
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
@@ -17,5 +18,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Lunet.Client/Lunet.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="AudioNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

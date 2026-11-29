@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
+using NativeAudio = Android.Media;
 using Avalonia;
 using Avalonia.Android;
 using Lunet.Client;
@@ -263,6 +264,7 @@ public sealed class ShellActivity : AvaloniaActivity
     private global::Android.Media.MediaPlayer? _player;
     private CancellationTokenSource? _wavWrite;
     private string? _wavFile;
+    private (NativeAudio.AudioManager Manager, NativeAudio.AudioFocusRequestClass Request, WavFocusListener Listener)? _wavFocus;
     private bool _paused;
 
     /// <summary>The previous screen's packing (MainActivity.GameBuild): runtime template from the app's assets, the
@@ -296,7 +298,7 @@ public sealed class ShellActivity : AvaloniaActivity
             BeginWav(file);
         }
         catch (System.OperationCanceledException) when (write.IsCancellationRequested) { }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.Exception)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.Exception or InvalidOperationException)
         {
             if (!write.IsCancellationRequested) WavFailed(e.Message);
         }
@@ -317,7 +319,7 @@ public sealed class ShellActivity : AvaloniaActivity
             BeginWav(file);
             return true;
         }
-        catch (Java.Lang.Exception e)
+        catch (Exception e) when (e is Java.Lang.Exception or InvalidOperationException)
         {
             WavFailed(e.Message);
             return false;
@@ -334,12 +336,17 @@ public sealed class ShellActivity : AvaloniaActivity
             if (!ReferenceEquals(_player, player)) return;
             try
             {
+                if (!RequestWavFocus(player))
+                {
+                    WavFailed("O Android recusou o foco de áudio.");
+                    return;
+                }
                 player.Start();
 #if LUNET_EMULATOR
                 if (_observeMusicJourney) _ = ObserveMusicPlayback(player);
 #endif
             }
-            catch (Java.Lang.Exception e) { WavFailed(e.Message ?? "Falha ao iniciar o áudio."); }
+            catch (Exception e) when (e is Java.Lang.Exception or InvalidOperationException) { WavFailed(e.Message); }
         };
         player.Completion += (_, _) => { if (ReferenceEquals(_player, player)) StopWav(); };
         player.Error += (_, e) =>
@@ -347,8 +354,58 @@ public sealed class ShellActivity : AvaloniaActivity
             e.Handled = true;
             if (ReferenceEquals(_player, player)) WavFailed($"{e.What}/{e.Extra}");
         };
+        using (var attributes = CreateWavAttributes()) player.SetAudioAttributes(attributes);
         player.SetDataSource(file);
         player.PrepareAsync();
+    }
+
+    private static NativeAudio.AudioAttributes CreateWavAttributes()
+    {
+        using var builder = new NativeAudio.AudioAttributes.Builder();
+        builder.SetUsage(NativeAudio.AudioUsageKind.Media);
+        builder.SetContentType(NativeAudio.AudioContentType.Music);
+        return builder.Build() ?? throw new InvalidOperationException("Atributos de áudio não disponíveis.");
+    }
+
+    private bool RequestWavFocus(NativeAudio.MediaPlayer player)
+    {
+        if (GetSystemService(AudioService) is not NativeAudio.AudioManager manager) return false;
+        using var attributes = CreateWavAttributes();
+        using var builder = new NativeAudio.AudioFocusRequestClass.Builder(NativeAudio.AudioFocus.GainTransient);
+        var listener = new WavFocusListener(() =>
+        {
+            if (ReferenceEquals(_player, player)) StopWav();
+        });
+        NativeAudio.AudioFocusRequestClass? request = null;
+        try
+        {
+            builder.SetAudioAttributes(attributes);
+            builder.SetOnAudioFocusChangeListener(listener);
+            builder.SetWillPauseWhenDucked(true);
+            request = builder.Build();
+            if (request is null || manager.RequestAudioFocus(request) != NativeAudio.AudioFocusRequest.Granted)
+                return false;
+            _wavFocus = (manager, request, listener);
+            return true;
+        }
+        finally
+        {
+            if (_wavFocus is null)
+            {
+                request?.Dispose();
+                listener.Dispose();
+            }
+        }
+    }
+
+    private sealed class WavFocusListener(Action lost) : Java.Lang.Object, NativeAudio.AudioManager.IOnAudioFocusChangeListener
+    {
+        public void OnAudioFocusChange(NativeAudio.AudioFocus focusChange)
+        {
+            if (focusChange is NativeAudio.AudioFocus.Loss or NativeAudio.AudioFocus.LossTransient
+                or NativeAudio.AudioFocus.LossTransientCanDuck)
+                Avalonia.Threading.Dispatcher.UIThread.Post(lost);
+        }
     }
 
     private void WavFailed(string message)
@@ -369,6 +426,14 @@ public sealed class ShellActivity : AvaloniaActivity
             try { player.Release(); }
             catch (Java.Lang.Exception e) { global::Android.Util.Log.Warn("Lunet.Sound", e.Message); }
             finally { player.Dispose(); }
+        }
+
+        if (_wavFocus is { } focus)
+        {
+            _wavFocus = null;
+            try { focus.Manager.AbandonAudioFocusRequest(focus.Request); }
+            catch (Java.Lang.Exception e) { global::Android.Util.Log.Warn("Lunet.Sound", e.Message); }
+            finally { focus.Request.Dispose(); focus.Listener.Dispose(); }
         }
 
         if (_wavFile is { } file)
