@@ -26,13 +26,14 @@ adb shell am force-stop "$package"
 
 wait_log() {
     local pattern="$1"
+    local tag="${2:-lunet-e2e}"
     for attempt in $(seq 1 30); do
         adb logcat -d > "$out/android-logcat.txt"
-        if grep -q "lunet-e2e.*$pattern" "$out/android-logcat.txt"; then return; fi
+        if grep -q "$tag.*$pattern" "$out/android-logcat.txt"; then return; fi
         if grep -q 'lunet-e2e.*falhou' "$out/android-logcat.txt"; then break; fi
         sleep 2
     done
-    grep -E 'lunet-e2e|LunetPreview|ANR in io.lunet.studio|AndroidRuntime.*FATAL EXCEPTION' "$out/android-logcat.txt" | tail -40 || true
+    grep -E 'lunet-e2e|LunetGraphics|LunetPreview|ANR in io.lunet.studio|AndroidRuntime.*FATAL EXCEPTION' "$out/android-logcat.txt" | tail -40 || true
     echo "O log esperado não chegou: $pattern" >&2
     return 1
 }
@@ -169,7 +170,10 @@ adb logcat -c
 adb shell am start -W -n "$package/$activity" --ez lunet.wgpu.runtime true >/dev/null
 wait_log 'vulkan=editor-pronto'
 tap_accessible Rodar
-wait_log 'runtime_presented size='
+if ! wait_log 'runtime_presented size=' LunetGraphics; then
+    adb exec-out screencap -p > "$out/android-wgpu-runtime-failure.png"
+    exit 1
+fi
 adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
 cp "$out/android-logcat.txt" "$out/android-wgpu-runtime-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
