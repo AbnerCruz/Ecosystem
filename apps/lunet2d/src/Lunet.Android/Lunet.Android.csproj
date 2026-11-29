@@ -75,5 +75,6 @@
     <ProjectReference Include="../Lunet.Networking/Lunet.Networking.csproj" />
     <ProjectReference Include="..\Lunet.Runtime\Lunet.Runtime.csproj" />
   </ItemGroup>
+  <ItemGroup><AndroidAsset Include="../../third-party/sharpgltf/LICENSE.txt" Link="licenses/SharpGLTF/LICENSE.txt" /></ItemGroup>
   <Import Project="../../tools/wgpu-runtime/Android.targets" />
 </Project>

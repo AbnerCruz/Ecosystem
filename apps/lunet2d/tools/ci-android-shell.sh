@@ -106,6 +106,25 @@ cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
 adb shell input keyevent KEYCODE_BACK
 adb shell pidof "$package" | grep -q '[0-9]'
 
+# Create, select and extrude real geometry through Android input.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.geometry true >/dev/null
+wait_log 'geometria=aberta'
+tap_accessible Plano GeometryPlane
+wait_log 'geometria=plano'
+coords="$(sed -nE 's/.*geometria=plano x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
+test -n "$coords"
+read -r geometry_x geometry_y <<< "$coords"
+adb exec-out screencap -p > "$out/android-geometry-plane.png"
+tap_accessible Faces
+adb shell input tap "$geometry_x" "$geometry_y"
+tap_accessible Extrudir GeometryExtrude
+sleep 2
+adb exec-out screencap -p > "$out/android-geometry-extruded.png"
+tap_accessible Salvar GeometrySave
+wait_log 'geometria=exportada faces=8'
+cp "$out/android-logcat.txt" "$out/android-geometry-logcat.txt"
+
 # A long arrangement exceeds the byte-array preview budget. Exercise the studio save through Android input.
 adb logcat -c
 adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.music true | tee "$out/android-music-launch.txt"

@@ -329,7 +329,8 @@ public sealed class GraphicsDevice
             throw new InvalidOperationException("A textura do alvo atual só pode ser amostrada depois de trocar o alvo.");
         state ??= MeshDrawState.Default;
         ArgumentNullException.ThrowIfNull(state.Blend);
-        if (!Enum.IsDefined(state.Cull)) throw new ArgumentOutOfRangeException(nameof(state));
+        if (!Enum.IsDefined(state.Cull) || (state.AlphaCutoff is float cutoff && !(cutoff >= 0 && cutoff <= 1)))
+            throw new ArgumentOutOfRangeException(nameof(state));
         var matrix = world * camera.ViewProjection;
         if (!Camera3D.IsFinite(matrix)) throw new ArgumentException("Transformação da malha deve ser finita.", nameof(world));
         if (RenderTarget is { } rt) Backend.SetViewport(0, 0, rt.Width, rt.Height);

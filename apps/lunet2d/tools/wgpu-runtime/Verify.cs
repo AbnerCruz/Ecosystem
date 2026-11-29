@@ -29,6 +29,7 @@ Expect(0,0,new Color(0,0,255).PackedRgba);
 Expect(7,7,new Color(255,0,0).PackedRgba);
 Expect(7,12,new Color(0,0,255).PackedRgba);
 Expect(23,16,new Color(0,255,0).PackedRgba);
+Expect(10,16,new Color(255,0,0).PackedRgba);
 Expect(20,16,new Color(255,255,0).PackedRgba);
 for (int i = 0; i < 5; i++) Expect(4 + i * 4, 22, i == 1 ? new Color(255,0,255).PackedRgba : i == 3 ? Color.Black.PackedRgba : new Color(255,0,0).PackedRgba);
 int shaderPixel = (4 * w + 20) * 4;
@@ -45,6 +46,7 @@ sealed class Scene : Game
     RenderTarget2D target = null!;
     Shader shader = null!;
     Mesh3D near = null!, far = null!;
+    Texture2D transparent = null!;
     Camera3D camera = null!;
     bool initialized;
     protected override void Initialize()
@@ -85,6 +87,7 @@ sealed class Scene : Game
         if (!GraphicsDevice.SupportsSpatialDrawing) throw new Exception("Recursos espaciais indisponíveis.");
         near = Triangle(new Color(0, 255, 0));
         far = Triangle(new Color(255, 0, 0));
+        transparent = Texture2D.CreateSolid(GraphicsDevice, 1, 1, Color.Transparent);
         camera = new Camera3D(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 0.1f, 20));
     }
 
@@ -120,6 +123,9 @@ sealed class Scene : Game
         var cullBack = new MeshDrawState { Cull = MeshCullMode.Back };
         GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(0.6f, 0, -1.4f), state: cullBack);
         GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(1.2f, 0, -2.8f), state: cullBack);
+        GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(-0.55f, 0, -1.4f), transparent,
+            cullBack with { AlphaCutoff = 0.5f });
+        GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(-1.1f, 0, -2.8f), state: cullBack);
         batch.Begin(BlendState.Opaque);
         batch.Draw(GraphicsDevice.WhiteTexture, new RectangleF(20, 16, 1, 1), new Color(255, 255, 0));
         batch.End();
@@ -130,5 +136,5 @@ sealed class Scene : Game
             batch.End();
         }
     }
-    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); }
+    protected override void UnloadContent() { target.Dispose(); red.Dispose(); shader.Dispose(); near.Dispose(); far.Dispose(); transparent.Dispose(); }
 }

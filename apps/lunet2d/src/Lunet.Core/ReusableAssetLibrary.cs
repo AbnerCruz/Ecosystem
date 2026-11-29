@@ -265,6 +265,10 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.GeometrySourceExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(path[..^ProjectAssetCatalog.GeometrySourceExtension.Length] + ".glb", required: false);
+            }
             else if (path.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase))
             {
                 Add(path[..^".palette.json".Length] + ".gpl", required: false);

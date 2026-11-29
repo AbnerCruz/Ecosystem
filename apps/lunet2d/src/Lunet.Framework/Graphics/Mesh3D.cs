@@ -60,6 +60,8 @@ public sealed record MeshDrawState
     public bool DepthTest { get; init; } = true;
     /// <summary>Grava a profundidade dos fragmentos aprovados.</summary>
     public bool DepthWrite { get; init; } = true;
+    /// <summary>Descarta fragmentos com alfa abaixo deste valor. Nulo mantém todos.</summary>
+    public float? AlphaCutoff { get; init; }
     internal static readonly MeshDrawState Default = new();
 }
 

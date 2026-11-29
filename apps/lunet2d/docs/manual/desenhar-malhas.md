@@ -44,3 +44,13 @@ public sealed class MeuTriangulo : Game
 A malha aceita uma textura de qualquer origem do jogo que pertença ao mesmo dispositivo. Use `MeshDrawState` para controlar o descarte de faces, a amostragem e a mistura. Para compor com sprites, termine o lote anterior antes de desenhar a malha. Você pode começar outro lote após a malha, inclusive para desenhar a interface por cima dela.
 
 [Carregue e desenhe um sprite](guide:desenhar-sprite)
+
+## Crie e reutilize no Studio de Geometria
+
+Abra **Studios → Geometria** ou **Arte → Geometria** dentro de um projeto. Comece de uma malha vazia ou gere uma forma. Arraste para orbitar, use dois dedos para deslocar ou aproximar e toque na malha para selecionar. Alterne entre **Objetos**, **Vértices**, **Faces**, **UV** e **Materiais**. Use os campos numéricos para mover, girar e escalar. A opção **Seleção múltipla** permite juntar vértices para uma face, soldar vértices ou editar várias faces.
+
+Em **Faces**, selecione uma face e use **Extrudir**. Informe a distância no mesmo painel. **Desfazer** e **Refazer** operam sobre a fonte, incluindo alterações de geometria e material. Em **UV**, a projeção e a transformação atuam sobre os vértices selecionados. Em **Materiais**, use cor, PNG, máscara ou mistura e aplique o material às faces selecionadas.
+
+Salvar grava o par `Content/Models/*.geometry.json` e `*.glb` na mesma transação. Publique a fonte pela Biblioteca para copiar o par aos projetos. O jogo pode usar `Content.LoadStaticModel("Models/geometria-1.glb")` em `LoadContent` e chamar `modelo.Draw(camera, mundo)` entre `ClearDepth` e o lote de sprites da interface.
+
+A importação estática aceita triângulos glTF 2.0, nós e hierarquia da cena padrão, UV0, normais, cores, materiais sem iluminação e PNG. Use GLB para transportar uma criação completa. Se um glTF referencia arquivos externos, coloque-os em `Content/Models` antes de abrir o importador. O código não busca URLs. O importador rejeita animações, skin, morph targets, recursos obrigatórios sem suporte e caminhos fora dessa pasta, preservando o arquivo de origem. A prévia exige Vulkan wgpu e informa falhas do dispositivo.

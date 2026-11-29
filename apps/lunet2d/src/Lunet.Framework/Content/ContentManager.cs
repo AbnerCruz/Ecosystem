@@ -16,6 +16,8 @@ public sealed class ContentManager : IDisposable
 {
     private readonly IContentSource _source;
     private readonly GraphicsDevice _device;
+    internal IStaticModelReader? StaticModelReader { get; set; }
+    private readonly Dictionary<string, StaticModel> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Path, float Size, string Glyphs, int AtlasSize), TrueTypeFont> _trueTypeFonts = new();
 
@@ -128,6 +130,29 @@ public sealed class ContentManager : IDisposable
         catch (JsonException ex) { throw new InvalidDataException($"Não foi possível ler \"{path}\": {ex.Message}", ex); }
     }
 
+    /// <summary>Carrega e guarda em cache um modelo estático glTF 2.0 ou GLB.</summary>
+    /// <param name="path">Caminho relativo a Content. Referências externas ficam na pasta do modelo.</param>
+    /// <returns>Modelo de propriedade do gerenciador de conteúdo.</returns>
+    public StaticModel LoadStaticModel(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (_models.TryGetValue(path, out var existing) && !existing.IsDisposed) return existing;
+        if (!_device.SupportsSpatialDrawing || StaticModelReader is not { } loader)
+            throw new GraphicsFeatureException("O host não oferece carregamento glTF no backend atual.");
+        string directory = path[..(path.LastIndexOf('/') + 1)];
+        using var stream = OpenContent(path);
+        try
+        {
+            var model = new StaticModel(_device, loader.Read(stream, relative => OpenContent(directory + relative)));
+            _models[path] = model;
+            return model;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+        {
+            throw new InvalidDataException($"Não foi possível carregar \"{path}\": {ex.Message}", ex);
+        }
+    }
+
     /// <summary>Lê um mapa de tiles JSON v1 de Content/Data; o jogo pode carregar a textura por TexturePath.</summary>
     /// <param name="path">Caminho relativo do JSON dentro de Content.</param>
     /// <returns>Mapa imutável, independente de GPU e do Tile Studio.</returns>
@@ -211,6 +236,8 @@ public sealed class ContentManager : IDisposable
     /// <summary>Libera todas as texturas, sons e músicas carregadas.</summary>
     public void Dispose()
     {
+        foreach (var model in _models.Values) model.Dispose();
+        _models.Clear();
         foreach (var texture in _textures.Values) texture.Dispose();
         _textures.Clear();
         foreach (var font in _trueTypeFonts.Values) font.Dispose();

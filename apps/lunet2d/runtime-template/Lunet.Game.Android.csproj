@@ -44,5 +44,6 @@
     <AndroidAsset Include="$(GameSourceRoot)/Content/**/*" Link="game/Content/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="$(GameSourceRoot)/Assets/**/*" Link="game/Assets/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup><AndroidAsset Include="../third-party/sharpgltf/LICENSE.txt" Link="licenses/SharpGLTF/LICENSE.txt" /></ItemGroup>
   <Import Project="../tools/wgpu-runtime/Android.targets" />
 </Project>

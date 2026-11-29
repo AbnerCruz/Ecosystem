@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -19,6 +19,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
                 ProjectAssetKind.TileMap => $"Content.LoadTileMap(\"{path}\")",
                 ProjectAssetKind.Audio when path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) => $"Content.LoadSound(\"{path}\")",
                 ProjectAssetKind.Audio => $"Content.LoadMusic(\"{path}\")",
+                ProjectAssetKind.Geometry => $"Content.LoadStaticModel(\"{path}\")",
                 ProjectAssetKind.Font => $"Content.LoadTrueTypeFont(\"{path}\", 24)",
                 _ => $"Content.ReadText(\"{path}\")"
             };
@@ -33,6 +34,8 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
 /// </summary>
 public static class ProjectAssetCatalog
 {
+    public const string GeometrySourceExtension = ".geometry.json";
+
     public static IReadOnlyList<ProjectAsset> Build(IEnumerable<string> projectFiles)
     {
         ArgumentNullException.ThrowIfNull(projectFiles);
@@ -58,6 +61,14 @@ public static class ProjectAssetCatalog
             }
             if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
                 paths.Contains(path[..^".png".Length] + ".sprite.json")) continue;
+            if (path.EndsWith(GeometrySourceExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                string glb = path[..^GeometrySourceExtension.Length] + ".glb";
+                result.Add(new ProjectAsset(path, ProjectAssetKind.Geometry, null, paths.Contains(glb) ? ContentPath(glb) : null));
+                continue;
+            }
+            if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) &&
+                paths.Contains(path[..^4] + GeometrySourceExtension)) continue;
             var kind = Classify(path);
             if (kind is null) continue;
             result.Add(new ProjectAsset(path, kind.Value,
@@ -76,6 +87,7 @@ public static class ProjectAssetCatalog
             path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Audio;
         if (path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Font;
+        if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Geometry;
         if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Data;
         return null;
     }

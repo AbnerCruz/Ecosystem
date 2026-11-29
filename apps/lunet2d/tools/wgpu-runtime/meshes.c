@@ -32,14 +32,17 @@ typedef struct {
 _Static_assert(sizeof(MeshVertex) == 24, "MeshVertex ABI");
 
 static const char source[] =
-    "@group(0) @binding(0) var<uniform> world_to_clip: mat4x4f;"
+    "struct Params { world_to_clip: mat4x4f, alpha_cutoff: f32 };"
+    "@group(0) @binding(0) var<uniform> params: Params;"
     "@group(0) @binding(1) var image: texture_2d<f32>;"
     "@group(0) @binding(2) var image_sampler: sampler;"
     "struct Out { @builtin(position) position: vec4f, @location(0) uv: vec2f, @location(1) color: vec4f };"
     "@vertex fn vs(@location(0) p: vec3f, @location(1) uv: vec2f, @location(2) tint: vec4f) -> Out {"
-    "   return Out(world_to_clip * vec4f(p, 1), uv, tint); }"
+    "   return Out(params.world_to_clip * vec4f(p, 1), uv, tint); }"
     "@fragment fn fs(p: Out) -> @location(0) vec4f {"
-    "   return textureSample(image, image_sampler, p.uv) * p.color; }";
+    "   let color = textureSample(image, image_sampler, p.uv) * p.color;"
+    "   if (color.a < params.alpha_cutoff) { discard; }"
+    "   return color; }";
 
 static WGPUBuffer mesh_buffer(MeshRenderer *renderer, uint64_t size, WGPUBufferUsage usage) {
     WGPUBufferDescriptor desc = WGPU_BUFFER_DESCRIPTOR_INIT;
@@ -80,14 +83,14 @@ MeshRenderer *lunet_mesh_renderer_open(LunetSurface *surface) {
     WGPUShaderModuleDescriptor shader = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shader.nextInChain = &wgsl.chain;
     renderer->shader = wgpuDeviceCreateShaderModule(device, &shader);
-    renderer->transform = mesh_buffer(renderer, 64, WGPUBufferUsage_Uniform);
+    renderer->transform = mesh_buffer(renderer, 80, WGPUBufferUsage_Uniform);
 
     WGPUBindGroupLayoutEntry entries[] = {
         WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
     };
-    entries[0].visibility = WGPUShaderStage_Vertex;
+    entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
-    entries[0].buffer.minBindingSize = 64;
+    entries[0].buffer.minBindingSize = 80;
     entries[1].binding = 1;
     entries[1].visibility = WGPUShaderStage_Fragment;
     entries[1].texture.sampleType = WGPUTextureSampleType_Float;
@@ -251,7 +254,7 @@ static WGPURenderPipeline mesh_pipeline(MeshRenderer *renderer, int screen, int 
 }
 
 int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteTexture *target, SpriteTexture *source_texture,
-                    const float *matrix, int mode, int filter, int wrap, int cull, int depth_flags,
+                    const float *parameters, int mode, int filter, int wrap, int cull, int depth_flags,
                     uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
     if (lunet_surface_faulted(renderer->surface) || (unsigned)mode >= 5 || (unsigned)filter >= 2 ||
         (unsigned)wrap >= 2 || (unsigned)cull >= 3 || (unsigned)depth_flags >= 4) return 0;
@@ -262,7 +265,7 @@ int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteText
     if (!pipeline || lunet_surface_faulted(renderer->surface)) return 0;
 
     const WGPUBindGroupEntry entries[] = {
-        {.binding = 0, .buffer = renderer->transform, .size = 64},
+        {.binding = 0, .buffer = renderer->transform, .size = 80},
         {.binding = 1, .textureView = lunet_texture_view(source_texture)},
         {.binding = 2, .sampler = renderer->samplers[filter][wrap]},
     };
@@ -275,7 +278,7 @@ int lunet_mesh_draw(MeshRenderer *renderer, Mesh *mesh, Depth *depth, SpriteText
         if (group) wgpuBindGroupRelease(group);
         return 0;
     }
-    wgpuQueueWriteBuffer(lunet_surface_queue(renderer->surface), renderer->transform, 0, matrix, 64);
+    wgpuQueueWriteBuffer(lunet_surface_queue(renderer->surface), renderer->transform, 0, parameters, 80);
     WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
     color.view = color_view;
     color.loadOp = WGPULoadOp_Load;

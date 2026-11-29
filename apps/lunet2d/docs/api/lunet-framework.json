@@ -7762,6 +7762,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadStaticModel(System.String)",
+          "name": "LoadStaticModel",
+          "kind": "method",
+          "signature": "public StaticModel LoadStaticModel(string path)",
+          "summary": "Carrega e guarda em cache um modelo est\u00E1tico glTF 2.0 ou GLB.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Caminho relativo a Content. Refer\u00EAncias externas ficam na pasta do modelo."
+            }
+          ],
+          "returns": "Modelo de propriedade do gerenciador de conte\u00FAdo.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadTexture(System.String,Lunet.Graphics.TextureFilter)",
           "name": "LoadTexture",
           "kind": "method",
@@ -8468,6 +8487,72 @@
             }
           ],
           "returns": "A imagem em RGBA.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Content.StaticModel",
+      "name": "StaticModel",
+      "namespace": "Lunet.Content",
+      "kind": "class",
+      "signature": "public sealed class StaticModel : IDisposable",
+      "summary": "Modelo est\u00E1tico com malhas, transforma\u00E7\u00F5es e materiais carregados do Content.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar model = content.LoadStaticModel(\u0022Models/ponte.glb\u0022);\nvar camera = new Camera3D(Matrix4x4.Identity, Matrix4x4.Identity);\nmodel.Draw(camera, Matrix4x4.Identity);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Content.StaticModel.IsDisposed",
+          "name": "IsDisposed",
+          "kind": "property",
+          "signature": "public bool IsDisposed { get; }",
+          "summary": "Indica se o modelo j\u00E1 foi liberado.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.StaticModel.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera as malhas e texturas do modelo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Content.StaticModel.Draw(Lunet.Graphics.Camera3D,System.Numerics.Matrix4x4)",
+          "name": "Draw",
+          "kind": "method",
+          "signature": "public void Draw(Camera3D camera, Matrix4x4 world)",
+          "summary": "Desenha as inst\u00E2ncias do modelo no alvo atual.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D",
+              "description": "Vista e proje\u00E7\u00E3o aplicadas aos objetos."
+            },
+            {
+              "name": "world",
+              "type": "Matrix4x4",
+              "description": "Transforma\u00E7\u00E3o adicional aplicada ao modelo inteiro."
+            }
+          ],
+          "returns": "",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -11367,6 +11452,19 @@
       "related": [],
       "since": "0.0.1",
       "members": [
+        {
+          "id": "P:Lunet.Graphics.MeshDrawState.AlphaCutoff",
+          "name": "AlphaCutoff",
+          "kind": "property",
+          "signature": "public float? AlphaCutoff { get; init; }",
+          "summary": "Descarta fragmentos com alfa abaixo deste valor. Nulo mant\u00E9m todos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
         {
           "id": "P:Lunet.Graphics.MeshDrawState.Blend",
           "name": "Blend",

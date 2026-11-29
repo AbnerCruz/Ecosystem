@@ -237,6 +237,21 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    public GeometryStudioView OpenGeometry(string path)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new GeometryStudioView(storage, path, () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public GeometryStudioView NewGeometry()
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        return OpenGeometry(GeometryStudioView.NewPath(storage));
+    }
+
     /// <summary>Opens a data table of the game (A5, Data Studio).</summary>
     public DataView OpenData(string path)
     {
@@ -298,6 +313,7 @@ public sealed class WorkspaceView : UserControl
     public bool CloseStudio() => _studio switch
     {
         SpriteStudioView sprite => sprite.Close(),
+        GeometryStudioView geometry => geometry.Close(),
         TileStudioView map => map.Close(),
         SoundStudioView sound => sound.Close(),
         MindMapView mind => mind.Close(),
@@ -520,6 +536,7 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
+        if (lower.EndsWith(GeometryStudioView.Extension)) { OpenGeometry(path); return; }
         var asset = lower.EndsWith(".sprite.json") || lower.EndsWith(".sfx.json") || lower.EndsWith(".song.json") || ProjectFiles.IsMap(path)
             || lower.EndsWith(".png") || lower.EndsWith(".jpg") || lower.EndsWith(".jpeg") || lower.EndsWith(".ogg") || lower.EndsWith(".mp3")
             || lower.EndsWith(".ttf") || lower.EndsWith(".otf") || lower.EndsWith(".particles.json") || lower.StartsWith("content/data/");

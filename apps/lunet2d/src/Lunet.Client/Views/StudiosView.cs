@@ -76,6 +76,7 @@ public sealed class StudiosView : UserControl
             switch (_studio)
             {
                 case SpriteStudioView s: return s.Close();
+                case GeometryStudioView geometry: return geometry.Close();
                 case TileStudioView t: return t.Close();
                 case SoundStudioView so: return so.Close();
                 case MusicStudioView m: return m.Close();
@@ -133,6 +134,15 @@ public sealed class StudiosView : UserControl
 
     public PaletteView NewPalette() => OpenPalette(Unique("Assets", "paleta", ".palette.json"));
 
+    public GeometryStudioView OpenGeometry(string path)
+    {
+        var view = new GeometryStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public GeometryStudioView NewGeometry() => OpenGeometry(GeometryStudioView.NewPath(Storage));
+
     public SpriteStudioView NewSprite() => OpenSprite(Unique("Content/Textures", "sprite", ".sprite.json"));
     public TileStudioView NewMap() => OpenMap(TileStudioView.Create(Storage, Files()));
     public SoundStudioView NewSound() => OpenSound(Unique("Content/Audio", "efeito", ".sfx.json"));
@@ -144,6 +154,7 @@ public sealed class StudiosView : UserControl
     public bool Activate(string f)
     {
         if (f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)) OpenSprite(f);
+        else if (f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)) OpenGeometry(f);
         else if (f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)) OpenMap(f);
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) OpenSound(f);
         else if (f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)) OpenMusic(f);
@@ -203,6 +214,7 @@ public sealed class StudiosView : UserControl
         }
         var art = Group("Arte");
         Tile(art, LunetIcons.Edit, "Sprite", () => NewSprite(), "StudioNewSprite");
+        Tile(art, LunetIcons.Art, "Geometria", () => NewGeometry(), "StudioNewGeometry");
         Tile(art, LunetIcons.Map, "Mapa", () => NewMap(), "StudioNewMap");
         Tile(art, LunetIcons.Art, "Paleta", () => NewPalette(), "StudioNewPalette");
         var audio = Group("Áudio");
@@ -227,6 +239,7 @@ public sealed class StudiosView : UserControl
         foreach (var (label, icon, files) in ResourcesPage.Groups(all).Append(("Paletas", LunetIcons.Art, (IReadOnlyList<string>)palettes)))
         {
             var editable = files.Where(f => f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)
+                || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase) || DataView.IsTable(f) || f.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (editable.Length == 0) continue;

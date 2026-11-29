@@ -10,6 +10,13 @@ namespace Lunet.Runtime.Graphics;
 public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IDisposable
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
+
+    [StructLayout(LayoutKind.Sequential, Size = 80)]
+    private readonly struct MeshParameters(Matrix4x4 matrix, float alphaCutoff)
+    {
+        private readonly Matrix4x4 _matrix = matrix;
+        private readonly float _alphaCutoff = alphaCutoff;
+    }
     private readonly Dictionary<int, Texture> _textures = [];
     private readonly Dictionary<int, int> _targets = [];
     private readonly Dictionary<int, (nint Native, int Triangles)> _meshes = [];
@@ -297,13 +304,13 @@ public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBack
         float scaleY = (float)_viewport.Height / _height;
         var viewportTransform = Matrix4x4.CreateScale(scaleX, scaleY, 1);
         viewportTransform.Translation = new Vector3(2f * _viewport.X / _width + scaleX - 1, 2f * _viewport.Y / _height + scaleY - 1, 0);
-        Matrix4x4 matrix = projection * viewportTransform;
+        var parameters = new MeshParameters(projection * viewportTransform, state.AlphaCutoff ?? -1);
         var texture = _textures[textureHandle];
         nint target = _target == 0 ? _screen : _textures[_target].Native;
         int flags = (state.DepthTest ? 1 : 0) | (state.DepthWrite ? 2 : 0);
         var mesh = _meshes[handle];
         if (Native.MeshDraw(MeshRenderer(), mesh.Native, DepthBuffer(), target, texture.Native,
-            &matrix, (int)state.Blend.Mode, (state.Sampler?.Filter ?? texture.Filter) == TextureFilter.Linear ? 1 : 0,
+            &parameters, (int)state.Blend.Mode, (state.Sampler?.Filter ?? texture.Filter) == TextureFilter.Linear ? 1 : 0,
             (int)(state.Sampler?.Wrap ?? TextureWrap.Clamp), (int)state.Cull, flags,
             scissor.X, scissor.Y, scissor.Width, scissor.Height) == 0)
             throw new InvalidOperationException("Falha ao desenhar a malha wgpu.");
@@ -421,7 +428,7 @@ public unsafe class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBack
         [DllImport(Library, EntryPoint = "lunet_depth_close")] public static extern void DepthClose(nint depth);
         [DllImport(Library, EntryPoint = "lunet_depth_clear")] public static extern int DepthClear(nint renderer, nint depth, float value);
         [DllImport(Library, EntryPoint = "lunet_mesh_draw")]
-        public static extern int MeshDraw(nint renderer, nint mesh, nint depth, nint target, nint texture, Matrix4x4* matrix,
+        public static extern int MeshDraw(nint renderer, nint mesh, nint depth, nint target, nint texture, MeshParameters* parameters,
             int mode, int filter, int wrap, int cull, int depthFlags, int x, int y, int width, int height);
         [DllImport(Library, EntryPoint = "lunet_glsl_compile")]
         public static extern uint* GlslCompile([MarshalAs(UnmanagedType.LPUTF8Str)] string source, out nuint wordCount, byte* error, nuint capacity);

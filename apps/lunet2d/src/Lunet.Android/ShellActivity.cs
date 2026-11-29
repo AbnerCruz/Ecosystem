@@ -591,6 +591,12 @@ public sealed class ShellActivity : AvaloniaActivity
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunStudioTouchJourney(shell));
             return;
         }
+        if (Intent?.GetBooleanExtra("lunet.studio.geometry", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.geometry");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunGeometryJourney(shell));
+            return;
+        }
         if (Intent?.GetBooleanExtra("lunet.studio.music", false) == true)
         {
             Intent.RemoveExtra("lunet.studio.music");
@@ -771,6 +777,41 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             if (ReferenceEquals(_player, player)) WavFailed(e.Message);
         }
+    }
+
+    private async Task RunGeometryJourney(LunetShell shell)
+    {
+        try
+        {
+            var studios = shell.Home.ShowStudios();
+            string path = Lunet.Client.Views.GeometryStudioView.NewPath(studios.Storage);
+            string glb = path[..^Lunet.Client.Views.GeometryStudioView.Extension.Length] + ".glb";
+            var view = studios.OpenGeometry(path);
+            global::Android.Util.Log.Info("lunet-e2e", "geometria=aberta");
+            for (int attempt = 0; attempt < 150 && (view.Document.Objects.Length == 0 || !view.HasPreviewFrame); attempt++)
+                await Task.Delay(100);
+            if (view.Document.Objects.Length != 1 || !view.HasPreviewFrame)
+                throw new InvalidOperationException("O Studio não apresentou uma prévia de geometria.");
+
+            var viewport = view.PreviewViewport;
+            var point = viewport.PointToScreen(new Avalonia.Point(viewport.Bounds.Width / 2, viewport.Bounds.Height * 0.45));
+            var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
+            if (content?.GetChildAt(0) is not AvaloniaView host) throw new InvalidOperationException("Host Android ausente.");
+            int[] origin = [0, 0];
+            host.GetLocationOnScreen(origin);
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano x={point.X + origin[0]} y={point.Y + origin[1]}");
+
+            for (int attempt = 0; attempt < 250 && !studios.Storage.Exists(glb); attempt++) await Task.Delay(200);
+            if (!studios.Storage.Exists(glb)) throw new InvalidOperationException("O Studio não exportou a geometria.");
+            var saved = Lunet.Studio.Geometry.GeometryDocument.Parse(studios.Storage.ReadText(path));
+            if (saved.Meshes.Length != 1 || saved.Meshes[0].Faces.Length != 8)
+                throw new InvalidOperationException("O plano e a extrusão não foram gravados.");
+            using var stream = new MemoryStream(studios.Storage.ReadBytes(glb));
+            var reopened = Lunet.Studio.Geometry.GeometryDocument.Import(stream, _ => throw new InvalidOperationException("GLB externo."));
+            if (reopened.Meshes[0].Faces.Length != 8) throw new InvalidOperationException("A malha GLB não corresponde à fonte.");
+            global::Android.Util.Log.Info("lunet-e2e", "geometria=exportada faces=8");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
 
     private async Task RunMusicExportJourney(LunetShell shell)

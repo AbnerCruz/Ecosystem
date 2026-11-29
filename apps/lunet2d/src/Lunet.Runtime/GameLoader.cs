@@ -59,6 +59,7 @@ public static class GameLoader
                 throw new GameLoadException($"{type.FullName} precisa de um construtor público sem parâmetros.");
 
             var game = (Game)Activator.CreateInstance(type)!;
+            game.Services.Add<Lunet.Content.IStaticModelReader>(Graphics.StaticGltfReader.Instance);
             return new LoadedGame(context, game);
         }
         catch (GameLoadException)

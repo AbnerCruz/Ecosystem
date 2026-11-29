@@ -18,6 +18,11 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261129-codex-lunet-geometria — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-wgpu-runtime.
+- Itens LUNET-547/548. Casca Avalonia com Geometria global e no projeto, arquivo de autoria e GLB, codec SharpGLTF em Runtime e composição com sprites no backend.
+- Teste Vulkan Linux lê pixels de malhas com perspectiva, profundidade, recorte de alfa e composição 2D. O teste de codec registrou GLB com zero erros/avisos no Khronos Validator. Recepção por toque e APK offline seguem medidos no CI Android.
+
 ### 20261129-codex-lunet-wgpu-runtime — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-recursos-graficos.
 - Item LUNET-547. Base `4336313c` no PR #1074. Integração opcional do renderer wgpu no Android, incluindo os caminhos normais de jogo e empacotamento.
