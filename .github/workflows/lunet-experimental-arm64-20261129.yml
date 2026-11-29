@@ -1,0 +1,69 @@
+name: Lunet experimental ARM64 (not a release)
+on:
+  pull_request:
+    branches: [codex/lunet-integrated-20261129]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/lunet-experimental-arm64-20261129.yml']
+permissions:
+  contents: read
+jobs:
+  experimental:
+    if: github.head_ref == 'chatgpt/lunet-experimental-arm64-20261129'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/lunet2d
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 7962db401317870ff032d197be952b94f2201b7c
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Android workload
+        run: dotnet workload install android
+      - name: Build embedded ARM64 game host
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build runtime-template/Lunet.GameCode.csproj -c Release -p:GameSourceRoot="$PWD/samples/apk-smoke"
+          dotnet build runtime-template/Lunet.Game.Android.csproj -c Release -p:RuntimeIdentifier=android-arm64 -p:GameSourceRoot="$PWD/samples/apk-smoke" -p:ApplicationId=io.lunet.game.smoke -p:AndroidSdkDirectory="$ANDROID_HOME"
+          template=$(find runtime-template/bin -name '*-Signed.apk' | head -n1)
+          test -n "$template"
+          mkdir -p dist/template
+          cp "$template" dist/template/game-runtime.apk
+      - name: Build ARM64 IDE with existing development signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidSdkDirectory="$ANDROID_HOME" -p:GITHUB_RUN_NUMBER="$(tr -d '[:space:]' < VERSION_CODE)"
+          apk=$(find src/Lunet.Android/bin -path '*android-arm64*' -name '*-Signed.apk' | head -n1)
+          test -n "$apk"
+          mkdir -p dist/experimental
+          cp "$apk" dist/experimental/lunet-experimental-arm64.apk
+      - name: Validate package, signature, alignment and native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=dist/experimental/lunet-experimental-arm64.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n1)
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
+          zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n1)
+          "$aapt" dump badging "$apk" > dist/experimental/package.txt
+          grep -F "package: name='io.lunet.studio'" dist/experimental/package.txt
+          grep -F "versionCode='$(tr -d '[:space:]' < VERSION_CODE)'" dist/experimental/package.txt
+          grep -q "launchable-activity: name='[^']*ShellActivity'" dist/experimental/package.txt
+          "$apksigner" verify --verbose --print-certs --min-sdk-version 29 "$apk" | tee dist/experimental/signature.txt
+          keytool -printcert -jarfile "$apk" | grep -F 'SHA256: 48:07:F9:08:0B:F5:53:5D:20:73:44:76:E3:E3:BC:9F:E6:44:6C:70:E3:84:77:14:86:E6:AC:33:3E:DD:92:07'
+          "$zipalign" -c -P 16 -v 4 "$apk" > dist/experimental/alignment.txt
+          unzip -l "$apk" > dist/experimental/files.txt
+          grep -F 'lib/arm64-v8a/liblunet_wgpu_runtime.so' dist/experimental/files.txt
+          grep -F 'lib/arm64-v8a/libwgpu_native.so' dist/experimental/files.txt
+          grep -F 'assets/templates/game-runtime.apk' dist/experimental/files.txt
+          (cd dist/experimental && sha256sum lunet-experimental-arm64.apk > SHA256SUMS)
+          printf 'EXPERIMENTAL - NOT AN OFFICIAL RELEASE\nSource: 7962db401317870ff032d197be952b94f2201b7c\nVersion: %s\nVersion code: %s\nFull Android journey failed in the source PR. Physical device not tested. Back up projects and library before installing. Do not uninstall the existing app or clear its data.\n' "$(cat VERSION)" "$(cat VERSION_CODE)" > dist/experimental/README.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: lunet-experimental-arm64-7962db4
+          path: apps/lunet2d/dist/experimental/
+          if-no-files-found: error
