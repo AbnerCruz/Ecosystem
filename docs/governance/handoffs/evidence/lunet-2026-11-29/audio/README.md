@@ -33,3 +33,9 @@ Na revisão `14f0abbd`, a Activity emulada solicitou foco às 08:38:45, registro
 ## Cancelamento pela interface desktop
 
 No Lunet Desktop em janela de 412 × 780, abri uma composição de dez minutos com seis notas sustentadas, efeitos e loop. Acrescentei uma nota no piano roll, toquei em salvar e cancelei com a barra de exportação ainda em movimento. A nota continuou visível e a interface informou “Exportação cancelada. As alterações continuam abertas.” A verificação SHA-256 confirmou que o par anterior JSON/WAV permaneceu idêntico. [Exportação em curso](music-cancelling.png) · [Janela após cancelar](music-cancelled.png)
+
+## Jornada final na casca Avalonia Android
+
+Revisão `47fb0d7162809d29c4cf4ca6fed0fbdda06e267e`, emulador x86_64 Android 13. A captura original de 320 × 640 mostra os rótulos Padrão, Música e Parar inteiros. O toque em Música iniciou a composição de 200.076 ms, que apresentou posição de 6 ms no primeiro marcador do harness. O mesmo cliente que adquiriu foco às 08:51:07 devolveu o foco às 08:51:12 após Parar. O toque em Salvar gerou o WAV de 35.293.444 bytes. [Reprodução](music-android-playing.png) · [Retorno após salvar](music-android-exported.png) · [Trecho do logcat](music-android-logcat-excerpt.txt) · [Jornada completa](https://github.com/AbnerCruz/Ecosystem/actions/runs/46243092883/artifacts/15302758494)
+
+O workflow de capturas em modo demo usa a atividade nativa legada em parte do catálogo. A evidência acima vem da jornada da atividade lançadora Avalonia. [Artefato do modo demo](https://github.com/AbnerCruz/Ecosystem/actions/runs/46243092866/artifacts/15303228368)

@@ -1,0 +1,7 @@
+11-29 08:50:54.834  6723  6723 I lunet-e2e: music=pronto
+11-29 08:50:55.329   485  1587 I MediaFocusControl: requestAudioFocus() from uid/pid 10177/6723 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@205a787crc64d5e5a1b5a84d606e.ShellActivity_WavFocusListener@60b3523 callingPack=io.lunet.studio req=2 flags=0x2 sdk=36
+11-29 08:50:55.797   485  1919 I MediaFocusControl: abandonAudioFocus() from uid/pid 10177/6723 clientId=android.media.AudioManager@205a787crc64d5e5a1b5a84d606e.ShellActivity_WavFocusListener@60b3523
+11-29 08:51:07.304   485  2481 I MediaFocusControl: requestAudioFocus() from uid/pid 10177/6723 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@205a787crc64d5e5a1b5a84d606e.ShellActivity_WavFocusListener@c3ffc3e callingPack=io.lunet.studio req=2 flags=0x2 sdk=36
+11-29 08:51:07.512  6723  6723 I lunet-e2e: music=tocando duration=200076 position=6
+11-29 08:51:12.004   485  1991 I MediaFocusControl: abandonAudioFocus() from uid/pid 10177/6723 clientId=android.media.AudioManager@205a787crc64d5e5a1b5a84d606e.ShellActivity_WavFocusListener@c3ffc3e
+11-29 08:51:24.156  6723  6723 I lunet-e2e: music=exportado bytes=35293444
