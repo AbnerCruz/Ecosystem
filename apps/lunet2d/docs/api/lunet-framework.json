@@ -8061,6 +8061,30 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadAtlasPages(System.String,Lunet.Graphics.TextureFilter)",
+          "name": "LoadAtlasPages",
+          "kind": "method",
+          "signature": "public IReadOnlyList\u003CTextureAtlas\u003E LoadAtlasPages(string path, TextureFilter filter = TextureFilter.Point)",
+          "summary": "L\u00EA as p\u00E1ginas de um atlas empacotado pelo Studio.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "\u00CDndice .atlas-set.json relativo a Content."
+            },
+            {
+              "name": "filter",
+              "type": "TextureFilter",
+              "description": "Filtro de amostragem usado nas p\u00E1ginas."
+            }
+          ],
+          "returns": "P\u00E1ginas na ordem do \u00EDndice. Use os nomes das regi\u00F5es em cada p\u00E1gina.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadGraphicsMaterial(System.String)",
           "name": "LoadGraphicsMaterial",
           "kind": "method",
@@ -9314,6 +9338,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.AtlasRegion.OriginalSize",
+          "name": "OriginalSize",
+          "kind": "property",
+          "signature": "public Vector2? OriginalSize { get; init; }",
+          "summary": "Tamanho anterior ao recorte, ou nulo para um atlas sem metadados de recorte.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.AtlasRegion.PivotX",
           "name": "PivotX",
           "kind": "property",
@@ -9332,6 +9369,19 @@
           "kind": "property",
           "signature": "public float PivotY { get; init; }",
           "summary": "Piv\u00F4 vertical da regi\u00E3o (0 = topo, 1 = base).",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.AtlasRegion.TrimOffset",
+          "name": "TrimOffset",
+          "kind": "property",
+          "signature": "public Vector2 TrimOffset { get; init; }",
+          "summary": "Deslocamento do recorte em pixels na imagem original.",
           "remarks": "",
           "parameters": [],
           "returns": "",

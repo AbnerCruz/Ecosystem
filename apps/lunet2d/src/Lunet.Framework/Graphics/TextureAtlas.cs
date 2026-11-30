@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -14,7 +15,14 @@ namespace Lunet.Graphics;
 /// var heroes = new TextureAtlas(texture, new[] { region });
 /// </code>
 /// </example>
-public readonly record struct AtlasRegion(string Name, RectangleF Bounds, float PivotX = 0.5f, float PivotY = 0.5f);
+public readonly record struct AtlasRegion(string Name, RectangleF Bounds, float PivotX = 0.5f, float PivotY = 0.5f)
+{
+    /// <summary>Tamanho anterior ao recorte, ou nulo para um atlas sem metadados de recorte.</summary>
+    public Vector2? OriginalSize { get; init; }
+
+    /// <summary>Deslocamento do recorte em pixels na imagem original.</summary>
+    public Vector2 TrimOffset { get; init; }
+}
 
 /// <summary>Uma textura com várias regiões nomeadas. Formato JSON: veja <see cref="Parse"/>.</summary>
 /// <example>
@@ -23,7 +31,7 @@ public readonly record struct AtlasRegion(string Name, RectangleF Bounds, float 
 /// batch.Draw(sheet, "hero", position, Color.White);
 /// </code>
 /// </example>
-public sealed class TextureAtlas
+public sealed partial class TextureAtlas
 {
     private readonly Dictionary<string, AtlasRegion> _regions;
 
@@ -67,32 +75,46 @@ public sealed class TextureAtlas
     public static (string TexturePath, IReadOnlyList<AtlasRegion> Regions) Parse(string json)
     {
         AtlasFile? file;
-        try { file = JsonSerializer.Deserialize<AtlasFile>(json, JsonOptions); }
+        try { file = JsonSerializer.Deserialize(json, AtlasJsonContext.Default.AtlasFile); }
         catch (JsonException ex) { throw new InvalidDataException("Atlas inválido: " + ex.Message, ex); }
         if (file is null || string.IsNullOrWhiteSpace(file.Texture)) throw new InvalidDataException("Atlas sem o campo \"texture\".");
         var regions = new List<AtlasRegion>();
         foreach (var (name, r) in file.Regions ?? [])
         {
             if (r.Width <= 0 || r.Height <= 0) throw new InvalidDataException($"Região \"{name}\" com tamanho inválido.");
-            regions.Add(new AtlasRegion(name, new RectangleF(r.X, r.Y, r.Width, r.Height), r.PivotX, r.PivotY));
+            var region = new AtlasRegion(name, new RectangleF(r.X, r.Y, r.Width, r.Height), r.PivotX, r.PivotY);
+            if (r.OriginalWidth.HasValue || r.OriginalHeight.HasValue)
+            {
+                if (r.OriginalWidth is not float width || r.OriginalHeight is not float height ||
+                    r.TrimX < 0 || r.TrimY < 0 || !(width >= r.TrimX + r.Width && height >= r.TrimY + r.Height))
+                    throw new InvalidDataException($"Recorte original inválido na região {name}.");
+                region = region with { OriginalSize = new Vector2(width, height), TrimOffset = new(r.TrimX, r.TrimY) };
+            }
+            regions.Add(region);
         }
         return (file.Texture, regions);
     }
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(AtlasFile))]
+    private partial class AtlasJsonContext : JsonSerializerContext;
 
-    private sealed class AtlasFile
+    internal sealed class AtlasFile
     {
         public string? Texture { get; set; }
         public Dictionary<string, RegionFile>? Regions { get; set; }
     }
 
-    private sealed class RegionFile
+    internal sealed class RegionFile
     {
         public float X { get; set; }
         public float Y { get; set; }
         public float Width { get; set; }
         public float Height { get; set; }
+        public float? OriginalWidth { get; set; }
+        public float? OriginalHeight { get; set; }
+        public float TrimX { get; set; }
+        public float TrimY { get; set; }
         [JsonPropertyName("pivotX")] public float PivotX { get; set; } = 0.5f;
         [JsonPropertyName("pivotY")] public float PivotY { get; set; } = 0.5f;
     }

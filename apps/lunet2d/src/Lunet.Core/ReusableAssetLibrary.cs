@@ -269,6 +269,41 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.AtlasPackingExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var atlas = Read(path);
+                var definition = atlas.RootElement;
+                if (definition.ValueKind != JsonValueKind.Object || !definition.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Atlas sem lista de entradas.");
+                foreach (var item in entries.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("texture", out var texture) || texture.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Região do atlas sem textura.");
+                    Add("Content/" + texture.GetString());
+                }
+                Add(path[..^ProjectAssetCatalog.AtlasPackingExtension.Length] + ".atlas-set.json", required: false);
+            }
+            else if (path.EndsWith(".atlas-set.json", StringComparison.OrdinalIgnoreCase))
+            {
+                using var index = Read(path);
+                if (index.RootElement.ValueKind != JsonValueKind.Object || !index.RootElement.TryGetProperty("pages", out var pages) ||
+                    pages.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Índice de atlas inválido.");
+                foreach (var page in pages.EnumerateArray())
+                {
+                    if (page.ValueKind != JsonValueKind.String || !page.GetString()!.EndsWith(".atlas.json", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Página de atlas inválida.");
+                    Add("Content/" + page.GetString());
+                }
+            }
+            else if (path.EndsWith(".atlas.json", StringComparison.OrdinalIgnoreCase))
+            {
+                using var page = Read(path);
+                if (page.RootElement.ValueKind != JsonValueKind.Object || !page.RootElement.TryGetProperty("texture", out var texture) ||
+                    texture.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Página de atlas sem textura.");
+                Add("Content/" + texture.GetString());
+            }
             else if (path.EndsWith(ProjectAssetCatalog.PhysicsExtension, StringComparison.OrdinalIgnoreCase))
             {
                 using var physics = Read(path);

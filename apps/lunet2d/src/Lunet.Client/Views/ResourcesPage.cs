@@ -56,12 +56,13 @@ public sealed class ResourcesPage : UserControl
         var name = Path.GetFileName(fileName);
         if (name.Length == 0) throw new ArgumentException("Arquivo sem nome.");
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        var folder = IsPhysics(name) ? "Content/Physics" : IsComposition(name) ? "Content/Compositions" : IsMaterial(name) ? "Content/Materials" :
+        var folder = IsAtlas(name) ? "Content/Atlases" : IsPhysics(name) ? "Content/Physics" : IsComposition(name) ? "Content/Compositions" : IsMaterial(name) ? "Content/Materials" :
             IsAnimation(name) ? "Content/Animations" : ext switch
         {
             ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif" or ".aseprite" => "Content/Textures",
             ".wav" or ".ogg" or ".mp3" => "Content/Audio",
             ".ttf" or ".otf" => "Content/Fonts",
+            ".svg" => "Content/Vectors",
             ".wgsl" => "Content/Shaders",
             ".json" or ".csv" or ".txt" => "Content/Data",
             _ => "Content",
@@ -123,6 +124,8 @@ public sealed class ResourcesPage : UserControl
             tiles.Children.Add(b);
         }
         Tile(LunetIcons.Edit, "Sprite", () => _workspace.NewSprite(), "NewSprite", primary: true);
+        Tile(LunetIcons.Edit, "Vetor", () => _workspace.OpenVector(), "NewVector");
+        Tile(LunetIcons.Art, "Atlas", () => _workspace.OpenAtlas(), "NewAtlas");
         Tile(LunetIcons.Pulse, "Física", () => _workspace.OpenPhysics(), "NewPhysics");
         Tile(LunetIcons.Map, "Composição", () => _workspace.OpenComposition(), "NewComposition");
         Tile(LunetIcons.Pulse, "Animação", () => _workspace.OpenAnimation(), "NewAnimation");
@@ -146,8 +149,10 @@ public sealed class ResourcesPage : UserControl
             || f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
         && !ProjectFiles.IsCode(f) && !ProjectFiles.IsNote(f) && !ProjectFiles.IsMap(f) && !ProjectFiles.IsSound(f) && !ProjectFiles.IsArt(f)
         && !DataView.IsTable(f) && !f.EndsWith(".schema.json", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase)
-        && !IsGeometry(f) && !IsMaterial(f) && !IsAnimation(f) && !IsComposition(f) && !IsPhysics(f) && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
+        && !IsGeometry(f) && !IsMaterial(f) && !IsAnimation(f) && !IsComposition(f) && !IsPhysics(f) && !IsAtlas(f) && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
 
+    public static bool IsVector(string f) => f.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+    public static bool IsAtlas(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.AtlasPackingExtension, StringComparison.OrdinalIgnoreCase);
     public static bool IsPhysics(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.PhysicsExtension, StringComparison.OrdinalIgnoreCase);
     public static bool IsComposition(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.CompositionExtension, StringComparison.OrdinalIgnoreCase);
     public static bool IsAnimation(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.AnimationExtension, StringComparison.OrdinalIgnoreCase);
@@ -175,6 +180,8 @@ public sealed class ResourcesPage : UserControl
             ("Arte", LunetIcons.Art, visible.Where(ProjectFiles.IsArt).ToArray()),
             ("Mapas", LunetIcons.Map, visible.Where(ProjectFiles.IsMap).ToArray()),
             ("Shaders", LunetIcons.File, visible.Where(IsShader).ToArray()),
+            ("Vetores", LunetIcons.Art, visible.Where(IsVector).ToArray()),
+            ("Atlas", LunetIcons.Art, visible.Where(IsAtlas).ToArray()),
             ("Física", LunetIcons.Pulse, visible.Where(IsPhysics).ToArray()),
             ("Composições", LunetIcons.Map, visible.Where(IsComposition).ToArray()),
             ("Animações", LunetIcons.Pulse, visible.Where(IsAnimation).ToArray()),
@@ -217,7 +224,7 @@ public sealed class ResourcesPage : UserControl
 
     private bool Editable(string f) =>
         f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || ProjectFiles.IsMap(f) || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)
-        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || IsGeometry(f) || IsShader(f) || IsMaterial(f) || IsAnimation(f) || IsComposition(f) || IsPhysics(f) || DataView.IsTable(f);
+        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || IsGeometry(f) || IsShader(f) || IsMaterial(f) || IsAnimation(f) || IsComposition(f) || IsPhysics(f) || IsAtlas(f) || IsVector(f) || DataView.IsTable(f);
 
     /// <summary>A tap on a file: the Studio that edits it, or the details sheet.</summary>
     public void Activate(string f)
@@ -227,6 +234,8 @@ public sealed class ResourcesPage : UserControl
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenSound(f);
         else if (f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenMusic(f);
         else if (IsParticles(f)) _workspace.OpenParticles(f);
+        else if (IsVector(f)) _workspace.OpenVector(f);
+        else if (IsAtlas(f)) _workspace.OpenAtlas(f);
         else if (IsPhysics(f)) _workspace.OpenPhysics(f);
         else if (IsComposition(f)) _workspace.OpenComposition(f);
         else if (IsAnimation(f)) _workspace.OpenAnimation(f);

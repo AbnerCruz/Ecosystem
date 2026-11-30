@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics, Atlas, Vector }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -15,10 +15,11 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
             string path = RuntimePath.Replace("\\", "\\\\").Replace("\"", "\\\"");
             return Kind switch
             {
-                ProjectAssetKind.Sprite or ProjectAssetKind.Image => $"Content.LoadTexture(\"{path}\")",
+                ProjectAssetKind.Sprite or ProjectAssetKind.Image or ProjectAssetKind.Vector => $"Content.LoadTexture(\"{path}\")",
                 ProjectAssetKind.TileMap => $"Content.LoadTileMap(\"{path}\")",
                 ProjectAssetKind.Audio when path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) => $"Content.LoadSound(\"{path}\")",
                 ProjectAssetKind.Audio => $"Content.LoadMusic(\"{path}\")",
+                ProjectAssetKind.Atlas => $"Content.LoadAtlasPages(\"{path}\")",
                 ProjectAssetKind.Physics => $"Content.LoadPhysicsBlueprint(\"{path}\")",
                 ProjectAssetKind.Composition => $"Content.LoadSpatialComposition(\"{path}\")",
                 ProjectAssetKind.Animation => $"Content.LoadAnimationClip(\"{path}\")",
@@ -38,6 +39,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
 /// </summary>
 public static class ProjectAssetCatalog
 {
+    public const string AtlasPackingExtension = ".atlaspack.json";
     public const string PhysicsExtension = ".physics.json";
     public const string CompositionExtension = ".composition.json";
     public const string AnimationExtension = ".animation.json";
@@ -79,6 +81,19 @@ public static class ProjectAssetCatalog
             }
             if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) &&
                 paths.Contains(path[..^4] + GeometrySourceExtension)) continue;
+            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                string png = path[..^4] + ".png";
+                bool rendered = paths.Contains(png);
+                result.Add(new ProjectAsset(path, ProjectAssetKind.Vector, rendered ? png : null, rendered ? ContentPath(png) : null));
+                continue;
+            }
+            if (path.EndsWith(AtlasPackingExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                string index = path[..^AtlasPackingExtension.Length] + ".atlas-set.json";
+                result.Add(new ProjectAsset(path, ProjectAssetKind.Atlas, null, paths.Contains(index) ? ContentPath(index) : null));
+                continue;
+            }
             var kind = Classify(path);
             if (kind is null) continue;
             result.Add(new ProjectAsset(path, kind.Value,
@@ -99,6 +114,7 @@ public static class ProjectAssetCatalog
             path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Font;
         if (path.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Shader;
         if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Geometry;
+        if (path.EndsWith(AtlasPackingExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Atlas;
         if (path.EndsWith(PhysicsExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Physics;
         if (path.EndsWith(CompositionExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Composition;
         if (path.EndsWith(AnimationExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Animation;

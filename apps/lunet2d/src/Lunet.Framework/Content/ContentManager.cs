@@ -204,6 +204,32 @@ public sealed class ContentManager : IDisposable
         return atlas;
     }
 
+    /// <summary>Lê as páginas de um atlas empacotado pelo Studio.</summary>
+    /// <param name="path">Índice .atlas-set.json relativo a Content.</param>
+    /// <param name="filter">Filtro de amostragem usado nas páginas.</param>
+    /// <returns>Páginas na ordem do índice. Use os nomes das regiões em cada página.</returns>
+    public IReadOnlyList<TextureAtlas> LoadAtlasPages(string path, TextureFilter filter = TextureFilter.Point)
+    {
+        using var index = JsonDocument.Parse(ReadText(path));
+        if (index.RootElement.ValueKind != JsonValueKind.Object ||
+            !index.RootElement.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out int revision) || revision != 1 ||
+            !index.RootElement.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Índice de atlas sem páginas.");
+        var result = new List<TextureAtlas>();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in pages.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String || entry.GetString() is not { Length: > 0 } page ||
+                page.IndexOfAny(['\\', ':', '\0']) >= 0 || page.Split('/').Any(segment => segment is "" or "." or "..") ||
+                !paths.Add(page))
+                throw new InvalidDataException("Caminho de página inválido ou duplicado.");
+            result.Add(LoadAtlas(page, filter));
+        }
+        if (result.Count == 0) throw new InvalidDataException("O atlas precisa de pelo menos uma página.");
+        return result.AsReadOnly();
+    }
+
     /// <summary>Carrega um efeito de partículas salvo pelo Particle Studio (<c>.particles.json</c>).</summary>
     /// <param name="path">Caminho do arquivo dentro de `Content/`, por exemplo `Effects/fogo.particles.json`.</param>
     /// <returns>A configuração do efeito.</returns>

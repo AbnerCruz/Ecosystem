@@ -237,6 +237,24 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    public VectorStudioView OpenVector(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new VectorStudioView(storage, path ?? VectorStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public AtlasStudioView OpenAtlas(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new AtlasStudioView(storage, path ?? AtlasStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
     public PhysicsStudioView OpenPhysics(string? path = null)
     {
         var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
@@ -350,6 +368,8 @@ public sealed class WorkspaceView : UserControl
     public bool CloseStudio() => _studio switch
     {
         SpriteStudioView sprite => sprite.Close(),
+        VectorStudioView vector => vector.Close(),
+        AtlasStudioView atlas => atlas.Close(),
         PhysicsStudioView physics => physics.Close(),
         CompositionStudioView composition => composition.Close(),
         AnimationStudioView animation => animation.Close(),
@@ -577,6 +597,8 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
+        if (ResourcesPage.IsVector(path)) { OpenVector(path); return; }
+        if (ResourcesPage.IsAtlas(path)) { OpenAtlas(path); return; }
         if (ResourcesPage.IsPhysics(path)) { OpenPhysics(path); return; }
         if (ResourcesPage.IsComposition(path)) { OpenComposition(path); return; }
         if (ResourcesPage.IsAnimation(path)) { OpenAnimation(path); return; }
