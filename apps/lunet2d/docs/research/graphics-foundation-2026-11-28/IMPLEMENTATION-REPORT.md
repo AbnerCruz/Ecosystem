@@ -93,7 +93,7 @@ O teste `verify-linux.sh` compilou a ponte C/C++, recebeu diagnóstico na linha 
 
 ### Malhas e profundidade
 
-`GraphicsDevice.CreateMesh` carrega posições, UV, cores e índices em buffers do dispositivo wgpu. `DrawMesh` liga esses buffers a um pipeline com amostragem de textura, mistura, descarte de faces e profundidade `Depth32Float`. A câmera mantém a convenção de vetores-linha do Framework. O shader recebe a transformação equivalente para vetores-coluna. `ClearDepth` opera no alvo atual. Sprites usam o mesmo dispositivo e permanecem independentes do teste de profundidade.
+`GraphicsDevice.CreateMesh` carrega posições, UV, cores e índices em buffers do dispositivo wgpu. `DrawMesh` liga esses buffers a um pipeline com amostragem de textura, mistura, descarte de faces e profundidade e stencil no formato `Depth24PlusStencil8`. A câmera mantém a convenção de vetores-linha do Framework. O shader recebe a transformação equivalente para vetores-coluna. `ClearDepth` opera no alvo atual. Sprites usam o mesmo dispositivo e permanecem independentes do teste de profundidade.
 
 O oráculo Linux executou a perspectiva no `GameHost`; a malha mais próxima permaneceu visível após a emissão da mais distante e o sprite seguinte pôde escrever por cima. A jornada Android usa dois triângulos sobrepostos, um alvo intermediário e um shader GLSL. Outro APK de jogo offline usa o backend Vulkan sobre os mesmos recursos editados da jornada de autoria. [Manual](../../manual/desenhar-malhas.md)
 

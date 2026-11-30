@@ -168,6 +168,50 @@ if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).Seq
     Expect(16, 15, new Color(255, 0, 0).PackedRgba);
     Expect(2, 2, Color.Black.PackedRgba);
 }
+{
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    using var hdr = new RenderTarget2D(device, 4, 4, RenderTargetFormat.Rgba16Float, TextureFilter.Point);
+    using var srgb = new RenderTarget2D(device, 4, 4, RenderTargetFormat.Rgba8Srgb, TextureFilter.Point);
+    const string shader = """
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+            let p = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+            return vec4f(p[i], 0, 1);
+        }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(2, -1, 0.5, 1); }
+        """;
+    using var pipeline = device.CreateRenderPipeline(shader, "vs", "fs", [], [], new RasterState(blend: BlendMode.Opaque));
+    using var group = pipeline.Bind([]);
+    if (!backend.BeginFrame()) throw new Exception("format frame");
+    using (device.BeginRenderPass(hdr, Color.Black))
+    {
+        device.DrawPrimitives(group, [], 3);
+        try { hdr.Dispose(); throw new Exception("Descarte indevido do alvo ativo."); }
+        catch (InvalidOperationException) when (!hdr.IsDisposed) { }
+    }
+    var native = new byte[4 * 4 * hdr.BytesPerPixel];
+    hdr.CopyPixels(native);
+    var values = MemoryMarshal.Cast<byte, Half>(native);
+    if ((float)values[0] != 2 || (float)values[1] != -1 || (float)values[2] != 0.5f)
+        throw new Exception("As amostras HDR foram limitadas durante escrita ou leitura.");
+    using (device.BeginRenderPass(srgb, Color.Black)) device.DrawPrimitives(group, [], 3);
+    var encoded = new byte[4 * 4 * srgb.BytesPerPixel];
+    srgb.CopyPixels(encoded);
+    if (encoded[0] != 255 || encoded[1] != 0 || encoded[2] is < 187 or > 188)
+        throw new Exception("O attachment sRGB não codificou a saída linear.");
+    var batch = new SpriteBatch(device);
+    using (device.BeginRenderPass(null, Color.Black))
+    {
+        batch.Begin(BlendState.Opaque);
+        batch.Draw(hdr.Texture, new RectangleF(0, 0, w, h), Color.White);
+        batch.End();
+    }
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    int middle = (15 * w + 16) * 4;
+    if (pixels[middle] != 255 || pixels[middle + 1] != 0 || pixels[middle + 2] is < 127 or > 128)
+        throw new Exception("SpriteBatch não amostrou o attachment HDR.");
+}
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {

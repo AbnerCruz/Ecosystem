@@ -7,7 +7,7 @@ using Lunet.Runtime.Profiling;
 namespace Lunet.Runtime.Graphics;
 
 /// <summary>Runs the sprite contract on a wgpu device. The host owns the render thread and surface.</summary>
-public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IComputeGraphicsBackend, IProgrammableGraphicsBackend, IGraphicsCapabilitiesProvider, IDisposable
+public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGraphicsBackend, IComputeGraphicsBackend, IProgrammableGraphicsBackend, IAdvancedTargetBackend, IGraphicsCapabilitiesProvider, IDisposable
 {
     private readonly record struct Texture(nint Native, TextureFilter Filter);
 
@@ -32,7 +32,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
     public WgpuGraphicsBackend(nint window = 0)
     {
         _offscreen = window == 0;
-        if (Native.RuntimeApiVersion() != 2)
+        if (Native.RuntimeApiVersion() != 3)
             throw new InvalidOperationException("A biblioteca wgpu instalada tem uma versão incompatível com este Framework.");
         _surface = Native.SurfaceOpen(window);
         if (_surface == 0) throw new InvalidOperationException("Não foi possível abrir o dispositivo wgpu.");
@@ -147,12 +147,28 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         _memory.Untrack(handle);
     }
 
-    public int CreateRenderTarget(int width, int height, TextureFilter filter, out int textureHandle)
+    public int CreateRenderTarget(int width, int height, TextureFilter filter, out int textureHandle) =>
+        ((IAdvancedTargetBackend)this).CreateTarget(width, height, RenderTargetFormat.Rgba8, filter, out textureHandle);
+
+    int IAdvancedTargetBackend.CreateTarget(int width, int height, RenderTargetFormat format, TextureFilter filter, out int textureHandle)
     {
-        textureHandle = AddTexture(width, height, [], filter);
+        Guard();
+        nint native = Native.TextureOpenFormat(_renderer, width, height, format);
+        if (native == 0) throw new InvalidOperationException("O dispositivo não abriu o alvo no formato pedido.");
+        textureHandle = checked(_nextHandle++);
+        _textures.Add(textureHandle, new Texture(native, filter));
+        _memory.Track(textureHandle, width, height, format == RenderTargetFormat.Rgba16Float ? 8 : 4);
         int target = checked(_nextHandle++);
         _targets.Add(target, textureHandle);
         return target;
+    }
+
+    void IAdvancedTargetBackend.ReadTarget(int handle, Span<byte> destination)
+    {
+        Guard();
+        fixed (byte* pixels = destination)
+            if (Native.TextureRead(_renderer, _textures[_targets[handle]].Native, pixels, (nuint)destination.Length) == 0)
+                throw new InvalidOperationException("Falha ao copiar os pixels do alvo wgpu.");
     }
 
     public void DeleteRenderTarget(int handle)
@@ -474,6 +490,8 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         [DllImport(Library, EntryPoint = "lunet_surface_end")] public static extern int SurfaceEnd(nint surface, int present);
         [DllImport(Library, EntryPoint = "lunet_sprites_open")] public static extern nint SpritesOpen(nint surface, int maxQuads);
         [DllImport(Library, EntryPoint = "lunet_sprites_close")] public static extern void SpritesClose(nint renderer);
+        [DllImport(Library, EntryPoint = "lunet_texture_open_format")]
+        public static extern nint TextureOpenFormat(nint renderer, int width, int height, RenderTargetFormat format);
         [DllImport(Library, EntryPoint = "lunet_texture_open")] public static extern nint TextureOpen(nint renderer, int width, int height, byte* bytes);
         [DllImport(Library, EntryPoint = "lunet_texture_close")] public static extern void TextureClose(nint texture);
         [DllImport(Library, EntryPoint = "lunet_texture_read")] public static extern int TextureRead(nint renderer, nint texture, byte* destination, nuint size);

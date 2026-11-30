@@ -273,7 +273,7 @@ void lunet_surface_adapter(LunetSurface *surface, char *name, size_t capacity, i
     wgpuAdapterInfoFreeMembers(info);
 }
 
-int lunet_surface_api_version(void) { return 2; }
+int lunet_surface_api_version(void) { return 3; }
 FrameCommands *lunet_surface_commands(LunetSurface *surface) { return surface->frame; }
 uint32_t lunet_surface_uniform_alignment(LunetSurface *surface) { return surface->uniform_alignment; }
 void lunet_commands_begin(LunetSurface *surface) { lunet_frame_open(surface->frame); }

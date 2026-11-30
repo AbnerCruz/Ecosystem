@@ -7,7 +7,7 @@
 
 typedef struct {
     WGPUShaderModule fragment;
-    WGPURenderPipeline pipelines[2][5];
+    WGPURenderPipeline pipelines[LUNET_RENDER_FORMAT_SLOTS][5];
 } SpriteProgram;
 
 typedef struct {
@@ -33,9 +33,21 @@ struct SpriteTexture {
     WGPUTexture texture;
     WGPUTextureView view;
     TextureGroup *groups;
+    int format_slot;
 };
 
 WGPUTextureView lunet_texture_view(const SpriteTexture *texture) { return texture->view; }
+
+int lunet_target_slot(const SpriteTexture *texture) { return texture ? texture->format_slot : 3; }
+
+WGPUTextureFormat lunet_target_format(LunetSurface *surface, int slot) {
+    switch (slot) {
+        case 1: return WGPUTextureFormat_RGBA8UnormSrgb;
+        case 2: return WGPUTextureFormat_RGBA16Float;
+        case 3: return lunet_surface_format(surface);
+        default: return WGPUTextureFormat_RGBA8Unorm;
+    }
+}
 
 typedef struct {
     float x, y, u, v;
@@ -62,7 +74,7 @@ static WGPUBuffer buffer(WGPUDevice device, uint64_t size, WGPUBufferUsage usage
 enum { LUNET_UNIFORM_BYTES = 16384 };
 
 static void release_program(SpriteProgram *program) {
-    for (int target = 0; target < 2; target++)
+    for (int target = 0; target < LUNET_RENDER_FORMAT_SLOTS; target++)
         for (int mode = 0; mode < 5; mode++)
             if (program->pipelines[target][mode]) wgpuRenderPipelineRelease(program->pipelines[target][mode]);
     if (program->fragment) wgpuShaderModuleRelease(program->fragment);
@@ -150,7 +162,7 @@ void lunet_texture_close(SpriteTexture *texture) {
     free(texture);
 }
 
-SpriteTexture *lunet_texture_open(SpriteRenderer *renderer, uint32_t width, uint32_t height, const uint8_t *pixels) {
+static SpriteTexture *open_texture(SpriteRenderer *renderer, uint32_t width, uint32_t height, const uint8_t *pixels, int format) {
     uint32_t limit = lunet_surface_max_texture_2d(renderer->surface);
     if (!width || !height || width > limit || height > limit || lunet_surface_faulted(renderer->surface)) return NULL;
     SpriteTexture *texture = calloc(1, sizeof(*texture));
@@ -158,7 +170,8 @@ SpriteTexture *lunet_texture_open(SpriteRenderer *renderer, uint32_t width, uint
     WGPUDevice device = lunet_surface_device(renderer->surface);
     WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
     desc.dimension = WGPUTextureDimension_2D;
-    desc.format = WGPUTextureFormat_RGBA8Unorm;
+    texture->format_slot = format;
+    desc.format = lunet_target_format(renderer->surface, format);
     desc.size = (WGPUExtent3D){width, height, 1};
     desc.usage = WGPUTextureUsage_TextureBinding |
         (pixels ? WGPUTextureUsage_CopyDst : WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc);
@@ -179,12 +192,20 @@ fail:
 
 
 
+SpriteTexture *lunet_texture_open(SpriteRenderer *renderer, uint32_t width, uint32_t height, const uint8_t *pixels) {
+    return open_texture(renderer, width, height, pixels, 0);
+}
+
+SpriteTexture *lunet_texture_open_format(SpriteRenderer *renderer, uint32_t width, uint32_t height, int slot) {
+    return (unsigned)slot < 3 ? open_texture(renderer, width, height, NULL, slot) : NULL;
+}
+
 static WGPUBlendComponent blend(WGPUBlendFactor source, WGPUBlendFactor destination) {
     return (WGPUBlendComponent){.operation = WGPUBlendOperation_Add, .srcFactor = source, .dstFactor = destination};
 }
 
-static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgram *program, int screen, int mode) {
-    WGPURenderPipeline result = program->pipelines[screen][mode];
+static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgram *program, int format, int mode) {
+    WGPURenderPipeline result = program->pipelines[format][mode];
     if (result) return result;
     WGPUBlendComponent alpha = blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha);
     WGPUBlendComponent add = blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_One);
@@ -198,7 +219,7 @@ static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgra
         {.color = premultiplied, .alpha = premultiplied},
     };
     WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-    target.format = screen ? lunet_surface_format(renderer->surface) : WGPUTextureFormat_RGBA8Unorm;
+    target.format = lunet_target_format(renderer->surface, format);
     target.blend = mode == 2 ? NULL : &blends[mode];
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = program->fragment ? program->fragment : renderer->shader;
@@ -230,7 +251,7 @@ static WGPURenderPipeline sprite_pipeline(SpriteRenderer *renderer, SpriteProgra
     pipeline.fragment = &fragment;
     result = wgpuDeviceCreateRenderPipeline(device, &pipeline);
     wgpuPipelineLayoutRelease(pipeline.layout);
-    return program->pipelines[screen][mode] = result;
+    return program->pipelines[format][mode] = result;
 }
 
 void lunet_sprite_shader_close(SpriteProgram *program) {
@@ -306,7 +327,7 @@ int lunet_sprites_draw(SpriteRenderer *renderer, SpriteTexture *target, SpriteTe
         {.binding = 1, .sampler = sampler},
         {.binding = 2, .buffer = uniform_data.buffer, .size = LUNET_UNIFORM_BYTES},
     };
-    WGPURenderPipeline pipeline = sprite_pipeline(renderer, program ? program : &renderer->builtin, target == NULL, mode);
+    WGPURenderPipeline pipeline = sprite_pipeline(renderer, program ? program : &renderer->builtin, lunet_target_slot(target), mode);
     WGPUBindGroup group = lunet_texture_group(source, device, renderer->layout, uniform_data.buffer, sampler, 2, entries);
     if (!pipeline || !group || lunet_surface_faulted(renderer->surface)) return 0;
     WGPURenderPassEncoder pass = lunet_frame_pass(frame, view, NULL, NULL, NULL);
@@ -328,20 +349,24 @@ static void readback_ready(WGPUMapAsyncStatus status, WGPUStringView message, vo
 }
 
 int lunet_texture_read(SpriteRenderer *renderer, SpriteTexture *texture, uint8_t *destination, size_t destination_size) {
+    if (!lunet_frame_flush(lunet_surface_commands(renderer->surface))) return 0;
     uint32_t width = wgpuTextureGetWidth(texture->texture), height = wgpuTextureGetHeight(texture->texture);
-    uint32_t row_bytes = width * 4, pitch = (row_bytes + 255u) & ~255u;
+    uint32_t row_bytes = width * (texture->format_slot == 2 ? 8 : 4), pitch = (row_bytes + 255u) & ~255u;
     if (destination_size < (size_t)row_bytes * height) return 0;
 
     WGPUDevice device = lunet_surface_device(renderer->surface);
     uint64_t size = (uint64_t)pitch * height;
     WGPUBuffer staging = buffer(device, size, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+    if (!staging) return 0;
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, NULL);
+    if (!encoder) { wgpuBufferRelease(staging); return 0; }
     wgpuCommandEncoderCopyTextureToBuffer(encoder,
         &(const WGPUTexelCopyTextureInfo){.texture = texture->texture, .aspect = WGPUTextureAspect_All},
         &(const WGPUTexelCopyBufferInfo){.buffer = staging, .layout = {.bytesPerRow = pitch, .rowsPerImage = height}},
         &(const WGPUExtent3D){width, height, 1});
     WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
     wgpuCommandEncoderRelease(encoder);
+    if (!commands) { wgpuBufferRelease(staging); return 0; }
     wgpuQueueSubmit(lunet_surface_queue(renderer->surface), 1, &commands);
     wgpuCommandBufferRelease(commands);
 

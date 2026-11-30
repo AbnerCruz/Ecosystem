@@ -11457,6 +11457,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.ColorFormats",
+          "name": "ColorFormats",
+          "kind": "property",
+          "signature": "public IReadOnlyList\u003CRenderTargetFormat\u003E ColorFormats { get; }",
+          "summary": "Formatos de cor dispon\u00EDveis para alvos de desenho.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsCapabilities.Compute",
           "name": "Compute",
           "kind": "property",
@@ -11540,6 +11553,19 @@
           "kind": "property",
           "signature": "public bool Stencil { get; }",
           "summary": "Verdadeiro quando h\u00E1 attachment de profundidade e stencil de oito bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.TargetReadback",
+          "name": "TargetReadback",
+          "kind": "property",
+          "signature": "public bool TargetReadback { get; }",
+          "summary": "Verdadeiro quando a API permite copiar amostras de um alvo para CPU.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -15514,6 +15540,71 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.RenderTarget2D.#ctor(Lunet.Graphics.GraphicsDevice,System.Int32,System.Int32,Lunet.Graphics.RenderTargetFormat,Lunet.Graphics.TextureFilter)",
+          "name": "RenderTarget2D",
+          "kind": "constructor",
+          "signature": "public RenderTarget2D(GraphicsDevice device, int width, int height, RenderTargetFormat format, TextureFilter filter = TextureFilter.Linear)",
+          "summary": "Cria um alvo com formato de cor expl\u00EDcito.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "GraphicsDevice",
+              "description": "Dispositivo gr\u00E1fico."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "description": "Largura em pixels de 1 a 4096."
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "description": "Altura em pixels de 1 a 4096."
+            },
+            {
+              "name": "format",
+              "type": "RenderTargetFormat",
+              "description": "Formato consult\u00E1vel nas capabilities do dispositivo."
+            },
+            {
+              "name": "filter",
+              "type": "TextureFilter",
+              "description": "Filtro da textura resultante."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RenderTarget2D.BytesPerPixel",
+          "name": "BytesPerPixel",
+          "kind": "property",
+          "signature": "public int BytesPerPixel { get; }",
+          "summary": "Quantidade de bytes por pixel armazenado.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RenderTarget2D.Format",
+          "name": "Format",
+          "kind": "property",
+          "signature": "public RenderTargetFormat Format { get; }",
+          "summary": "Formato das amostras de cor armazenadas.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.RenderTarget2D.Height",
           "name": "Height",
           "kind": "property",
@@ -15568,11 +15659,83 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.RenderTarget2D.CopyPixels(System.Span{System.Byte})",
+          "name": "CopyPixels",
+          "kind": "method",
+          "signature": "public void CopyPixels(Span\u003Cbyte\u003E destination)",
+          "summary": "Copia o attachment de cor na sua representa\u00E7\u00E3o nativa, em linhas cont\u00EDguas.",
+          "remarks": "Espera pelo dispositivo. Use para exporta\u00E7\u00E3o ou diagn\u00F3stico, fora do caminho principal do jogo.",
+          "parameters": [
+            {
+              "name": "destination",
+              "type": "Span\u003Cbyte\u003E",
+              "description": "Buffer de pelo menos Width \u00D7 Height \u00D7 BytesPerPixel bytes."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.RenderTarget2D.Dispose",
           "name": "Dispose",
           "kind": "method",
           "signature": "public void Dispose()",
           "summary": "Libera o alvo e a textura.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.RenderTargetFormat",
+      "name": "RenderTargetFormat",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum RenderTargetFormat",
+      "summary": "Formato das amostras de cor do alvo.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.RenderTargetFormat.Rgba16Float",
+          "name": "Rgba16Float",
+          "kind": "enum value",
+          "signature": "public const RenderTargetFormat Rgba16Float = 2",
+          "summary": "Quatro valores de ponto flutuante bin\u00E1rio de 16 bits por pixel.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.RenderTargetFormat.Rgba8",
+          "name": "Rgba8",
+          "kind": "enum value",
+          "signature": "public const RenderTargetFormat Rgba8 = 0",
+          "summary": "Canais RGBA lineares, oito bits normalizados por canal.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.RenderTargetFormat.Rgba8Srgb",
+          "name": "Rgba8Srgb",
+          "kind": "enum value",
+          "signature": "public const RenderTargetFormat Rgba8Srgb = 1",
+          "summary": "Canais RGB em sRGB e alfa linear, oito bits por canal.",
           "remarks": "",
           "parameters": [],
           "returns": "",

@@ -56,6 +56,14 @@ public sealed class GraphicsCapabilities
     public bool Stencil => Render is not null;
     /// <summary>Verdadeiro quando o backend pode desenhar várias instâncias de uma malha.</summary>
     public bool Instancing => SpatialDrawing;
+    /// <summary>Formatos de cor disponíveis para alvos de desenho.</summary>
+    public IReadOnlyList<RenderTargetFormat> ColorFormats => WgslDrawing ? ExtendedFormats : StandardFormats;
+    /// <summary>Verdadeiro quando a API permite copiar amostras de um alvo para CPU.</summary>
+    public bool TargetReadback => WgslDrawing;
+
+    private static readonly IReadOnlyList<RenderTargetFormat> StandardFormats = Array.AsReadOnly(new[] { RenderTargetFormat.Rgba8 });
+    private static readonly IReadOnlyList<RenderTargetFormat> ExtendedFormats = Array.AsReadOnly(Enum.GetValues<RenderTargetFormat>());
+
     /// <summary>Limites de compute, ou nulo quando indisponível.</summary>
     public ComputeLimits? Compute { get; }
 }

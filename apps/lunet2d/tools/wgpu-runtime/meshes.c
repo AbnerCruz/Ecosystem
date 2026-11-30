@@ -10,7 +10,7 @@ typedef struct {
     WGPUBindGroupLayout group_layout;
     WGPUPipelineLayout pipeline_layout;
     WGPUSampler samplers[2][2];
-    WGPURenderPipeline pipelines[2][5][3][4];
+    WGPURenderPipeline pipelines[LUNET_RENDER_FORMAT_SLOTS][5][3][4];
     uint64_t max_buffer;
 } MeshRenderer;
 
@@ -54,7 +54,7 @@ static WGPUBuffer mesh_buffer(MeshRenderer *renderer, uint64_t size, WGPUBufferU
 
 void lunet_mesh_renderer_close(MeshRenderer *renderer) {
     if (!renderer) return;
-    for (int screen = 0; screen < 2; screen++)
+    for (int screen = 0; screen < LUNET_RENDER_FORMAT_SLOTS; screen++)
         for (int alpha = 0; alpha < 5; alpha++)
             for (int cull = 0; cull < 3; cull++)
                 for (int depth = 0; depth < 4; depth++)
@@ -200,7 +200,7 @@ static WGPURenderPipeline mesh_pipeline(MeshRenderer *renderer, int screen, int 
     const WGPUCullMode culling[] = {WGPUCullMode_None, WGPUCullMode_Back, WGPUCullMode_Front};
     WGPUBlendState blend_state = {.color = mixes[mode], .alpha = mixes[mode]};
     WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-    target.format = screen ? lunet_surface_format(renderer->surface) : WGPUTextureFormat_RGBA8Unorm;
+    target.format = lunet_target_format(renderer->surface, screen);
     target.blend = mode == 2 ? NULL : &blend_state;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = renderer->shader;
@@ -256,7 +256,7 @@ int lunet_mesh_draw_instanced(MeshRenderer *renderer, Mesh *mesh, Depth *depth, 
     WGPUTextureView color_view = target ? lunet_texture_view(target) : lunet_surface_view(renderer->surface);
     if (!color_view || target == source_texture) return 0;
     WGPUDevice device = lunet_surface_device(renderer->surface);
-    WGPURenderPipeline pipeline = mesh_pipeline(renderer, target == NULL, mode, cull, depth_flags);
+    WGPURenderPipeline pipeline = mesh_pipeline(renderer, lunet_target_slot(target), mode, cull, depth_flags);
     if (!pipeline || lunet_surface_faulted(renderer->surface)) return 0;
 
     FrameCommands *frame = lunet_surface_commands(renderer->surface);

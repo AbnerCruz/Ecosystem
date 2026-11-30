@@ -20,12 +20,14 @@ public sealed class TextureAllocationTracker
     /// <param name="handle">Handle GL positivo e não registrado.</param>
     /// <param name="width">Largura em pixels.</param>
     /// <param name="height">Altura em pixels.</param>
-    public void Track(int handle, int width, int height)
+    public void Track(int handle, int width, int height) => Track(handle, width, height, 4);
+
+    internal void Track(int handle, int width, int height, int bytesPerPixel)
     {
         if (handle <= 0) throw new ArgumentOutOfRangeException(nameof(handle));
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
-        long bytes = checked((long)width * height * 4L);
+        long bytes = checked((long)width * height * bytesPerPixel);
         if (!_live.TryAdd(handle, bytes)) throw new InvalidOperationException("Handle GL já registrado.");
         long total = Interlocked.Add(ref _liveBytes, bytes);
         if (total > _peakBytes) Interlocked.Exchange(ref _peakBytes, total);

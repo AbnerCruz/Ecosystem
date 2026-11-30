@@ -28,7 +28,7 @@ typedef struct {
     WGPUShaderModule shader;
     WGPUBindGroupLayout bindings;
     WGPUPipelineLayout layout;
-    WGPURenderPipeline pipeline[2][3];
+    WGPURenderPipeline pipeline[LUNET_RENDER_FORMAT_SLOTS][3];
     WGPUVertexAttribute *attributes;
     WGPUVertexBufferLayout *buffers;
     uint32_t buffer_count, binding_count;
@@ -66,7 +66,7 @@ static char *duplicate(const char *value) {
 
 void lunet_program_close(Program *program) {
     if (!program) return;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < LUNET_RENDER_FORMAT_SLOTS; i++)
         for (int index = 0; index < 3; index++)
             if (program->pipeline[i][index]) wgpuRenderPipelineRelease(program->pipeline[i][index]);
     if (program->layout) wgpuPipelineLayoutRelease(program->layout);
@@ -113,7 +113,7 @@ static WGPURenderPipeline pipeline_for(LunetSurface *surface, Program *program, 
     const RasterState state = program->state;
     WGPUBlendState mix = {.color = factors[state.blend], .alpha = factors[state.blend]};
     WGPUColorTargetState color = WGPU_COLOR_TARGET_STATE_INIT;
-    color.format = screen ? lunet_surface_format(surface) : WGPUTextureFormat_RGBA8Unorm;
+    color.format = lunet_target_format(surface, screen);
     color.writeMask = (WGPUColorWriteMask)state.color_mask;
     color.blend = state.blend == 2 ? NULL : &mix;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
@@ -304,7 +304,7 @@ int lunet_program_draw(LunetSurface *surface, Program *program, Bindings *bindin
                        int32_t base_vertex, uint32_t first_instance, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t stencil_reference) {
     if (lunet_surface_faulted(surface)) return 0;
     WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(surface);
-    WGPURenderPipeline pipeline = pipeline_for(surface, program, target == NULL, indices ? index_format + 1 : 0);
+    WGPURenderPipeline pipeline = pipeline_for(surface, program, lunet_target_slot(target), indices ? index_format + 1 : 0);
     if (!color || !pipeline || lunet_surface_faulted(surface)) return 0;
     WGPURenderPassEncoder pass = lunet_frame_pass(lunet_surface_commands(surface), color, lunet_depth_view(depth), NULL, NULL);
     if (!pass) return 0;
