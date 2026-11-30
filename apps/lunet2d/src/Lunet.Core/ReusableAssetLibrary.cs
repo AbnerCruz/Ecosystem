@@ -269,6 +269,28 @@ public sealed class ReusableAssetLibrary
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
             }
+            else if (path.EndsWith(ProjectAssetCatalog.InterfaceExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var layout = Read(path);
+                if (layout.RootElement.ValueKind != JsonValueKind.Object || !layout.RootElement.TryGetProperty("root", out var tree))
+                    throw new InvalidDataException("Interface sem raiz.");
+                var pending = new Stack<JsonElement>();
+                pending.Push(tree);
+                while (pending.TryPop(out var node))
+                {
+                    if (node.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Elemento de interface inválido.");
+                    foreach (string property in new[] { "texture", "font" })
+                    {
+                        if (!node.TryGetProperty(property, out var value) || value.ValueKind == JsonValueKind.Null) continue;
+                        if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                            throw new InvalidDataException("Referência de interface inválida.");
+                        Add("Content/" + value.GetString());
+                    }
+                    if (!node.TryGetProperty("children", out var children)) continue;
+                    if (children.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Filhos da interface inválidos.");
+                    foreach (var child in children.EnumerateArray()) pending.Push(child);
+                }
+            }
             else if (path.EndsWith(ProjectAssetCatalog.AtlasPackingExtension, StringComparison.OrdinalIgnoreCase))
             {
                 using var atlas = Read(path);

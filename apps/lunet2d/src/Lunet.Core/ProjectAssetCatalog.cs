@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics, Atlas, Vector }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics, Atlas, Vector, Interface }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -19,6 +19,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
                 ProjectAssetKind.TileMap => $"Content.LoadTileMap(\"{path}\")",
                 ProjectAssetKind.Audio when path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) => $"Content.LoadSound(\"{path}\")",
                 ProjectAssetKind.Audio => $"Content.LoadMusic(\"{path}\")",
+                ProjectAssetKind.Interface => $"Content.LoadInterface(\"{path}\")",
                 ProjectAssetKind.Atlas => $"Content.LoadAtlasPages(\"{path}\")",
                 ProjectAssetKind.Physics => $"Content.LoadPhysicsBlueprint(\"{path}\")",
                 ProjectAssetKind.Composition => $"Content.LoadSpatialComposition(\"{path}\")",
@@ -39,6 +40,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
 /// </summary>
 public static class ProjectAssetCatalog
 {
+    public const string InterfaceExtension = ".interface.json";
     public const string AtlasPackingExtension = ".atlaspack.json";
     public const string PhysicsExtension = ".physics.json";
     public const string CompositionExtension = ".composition.json";
@@ -114,7 +116,7 @@ public static class ProjectAssetCatalog
             path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Font;
         if (path.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Shader;
         if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Geometry;
-        if (path.EndsWith(AtlasPackingExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Atlas;
+        if (path.EndsWith(InterfaceExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Interface;
         if (path.EndsWith(PhysicsExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Physics;
         if (path.EndsWith(CompositionExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Composition;
         if (path.EndsWith(AnimationExtension, StringComparison.OrdinalIgnoreCase)) return ProjectAssetKind.Animation;

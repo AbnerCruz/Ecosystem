@@ -8104,6 +8104,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Content.ContentManager.LoadInterface(System.String)",
+          "name": "LoadInterface",
+          "kind": "method",
+          "signature": "public InterfaceLayout LoadInterface(string path)",
+          "summary": "Carrega layout declarativo de interface e seus recursos visuais.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "description": "Defini\u00E7\u00E3o .interface.json relativa a Content."
+            }
+          ],
+          "returns": "Interface que o jogo pode posicionar, desenhar e ligar a handlers em C#.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Content.ContentManager.LoadJson\u0060\u00601(System.String)",
           "name": "LoadJson",
           "kind": "method",
@@ -18299,6 +18318,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.TileMap.Metadata",
+          "name": "Metadata",
+          "kind": "property",
+          "signature": "public JsonElement Metadata { get; }",
+          "summary": "Dados arbitr\u00E1rios preservados no mapa. Undefined quando ausentes.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.TileMap.TexturePath",
           "name": "TexturePath",
           "kind": "property",
@@ -18525,6 +18557,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.TileMap.GetLayerOpacity(System.Int32)",
+          "name": "GetLayerOpacity",
+          "kind": "method",
+          "signature": "public float GetLayerOpacity(int layer)",
+          "summary": "Fra\u00E7\u00F5es de opacidade usadas ao desenhar uma camada.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "int",
+              "description": "\u00CDndice da camada."
+            }
+          ],
+          "returns": "Valor de zero a um.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.TileMap.GetTile(System.Int32,Lunet.Pathfinding.GridPoint)",
           "name": "GetTile",
           "kind": "method",
@@ -18587,6 +18638,25 @@
           "since": "0.0.1"
         },
         {
+          "id": "M:Lunet.Graphics.TileMap.IsLayerLocked(System.Int32)",
+          "name": "IsLayerLocked",
+          "kind": "method",
+          "signature": "public bool IsLayerLocked(int layer)",
+          "summary": "Indica se a camada est\u00E1 bloqueada para ferramentas de edi\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "int",
+              "description": "\u00CDndice da camada."
+            }
+          ],
+          "returns": "Verdadeiro para camada bloqueada.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "M:Lunet.Graphics.TileMap.IsLayerVisible(System.Int32)",
           "name": "IsLayerVisible",
           "kind": "method",
@@ -18601,6 +18671,25 @@
             }
           ],
           "returns": "Verdadeiro se desenh\u00E1vel.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.TileMap.LayerMetadata(System.Int32)",
+          "name": "LayerMetadata",
+          "kind": "method",
+          "signature": "public JsonElement LayerMetadata(int layer)",
+          "summary": "Dados arbitr\u00E1rios preservados na camada.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "int",
+              "description": "\u00CDndice da camada."
+            }
+          ],
+          "returns": "Objeto JSON, ou Undefined quando ausente.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -18753,6 +18842,59 @@
             }
           ],
           "returns": "Nova vers\u00E3o imut\u00E1vel do mapa.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.TileMap.WithLayerVisuals(System.Int32,System.Single,System.Boolean,System.Nullable{System.Text.Json.JsonElement})",
+          "name": "WithLayerVisuals",
+          "kind": "method",
+          "signature": "public TileMap WithLayerVisuals(int layer, float opacity, bool locked, JsonElement? metadata = null)",
+          "summary": "Altera opacidade, bloqueio e dados da camada preservando as c\u00E9lulas.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "layer",
+              "type": "int",
+              "description": "\u00CDndice da camada de destino."
+            },
+            {
+              "name": "opacity",
+              "type": "float",
+              "description": "Opacidade de zero a um."
+            },
+            {
+              "name": "locked",
+              "type": "bool",
+              "description": "Bloqueio para ferramentas de autoria."
+            },
+            {
+              "name": "metadata",
+              "type": "JsonElement?",
+              "description": "Dados opcionais. Nulo preserva o valor anterior."
+            }
+          ],
+          "returns": "Mapa atualizado.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.TileMap.WithMetadata(System.Text.Json.JsonElement)",
+          "name": "WithMetadata",
+          "kind": "method",
+          "signature": "public TileMap WithMetadata(JsonElement metadata)",
+          "summary": "Devolve mapa com novos dados de autoria ou jogo, sem mudar a geometria das c\u00E9lulas.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "metadata",
+              "type": "JsonElement",
+              "description": "Objeto JSON, ou Undefined para limpar."
+            }
+          ],
+          "returns": "Nova vers\u00E3o do mapa.",
           "examples": [],
           "related": [],
           "since": "0.0.1"
@@ -24770,6 +24912,140 @@
               "name": "value",
               "type": "T",
               "description": "Objeto a salvar (campos e propriedades p\u00FAblicos)."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.UI.InterfaceLayout",
+      "name": "InterfaceLayout",
+      "namespace": "Lunet.UI",
+      "kind": "class",
+      "signature": "public sealed class InterfaceLayout : IDisposable",
+      "summary": "Interface desenhada pelo Framework a partir de um layout declarativo, com handlers escolhidos pelo jogo.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nusing var layout = content.LoadInterface(\u0022Interface/hud.interface.json\u0022);\nlayout.Arrange(device.SafeArea);\nlayout.Update(input.Pointer, (name, value) =\u003E log.Info(name));\nlayout.Draw(batch);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.Arrange(Lunet.RectangleF)",
+          "name": "Arrange",
+          "kind": "method",
+          "signature": "public void Arrange(RectangleF area)",
+          "summary": "Calcula posi\u00E7\u00F5es dentro de uma \u00E1rea, por exemplo a \u00E1rea segura do dispositivo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "area",
+              "type": "RectangleF",
+              "description": "Ret\u00E2ngulo em coordenadas de jogo, compartilhado com a entrada."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.Bounds(System.String)",
+          "name": "Bounds",
+          "kind": "method",
+          "signature": "public RectangleF Bounds(string id)",
+          "summary": "Consulta os limites de um elemento ap\u00F3s Arrange.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "ID do elemento."
+            }
+          ],
+          "returns": "Ret\u00E2ngulo no espa\u00E7o de entrada e desenho.",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.Dispose",
+          "name": "Dispose",
+          "kind": "method",
+          "signature": "public void Dispose()",
+          "summary": "Libera a fonte de fallback criada para a interface.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.Draw(Lunet.Graphics.SpriteBatch)",
+          "name": "Draw",
+          "kind": "method",
+          "signature": "public void Draw(SpriteBatch batch)",
+          "summary": "Desenha a interface usando batches e recorte do Framework.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "batch",
+              "type": "SpriteBatch",
+              "description": "Batch fechado do dispositivo ativo."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.SetScroll(System.String,System.Single)",
+          "name": "SetScroll",
+          "kind": "method",
+          "signature": "public void SetScroll(string id, float offset)",
+          "summary": "Rola uma lista em unidades de layout.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "ID da lista."
+            },
+            {
+              "name": "offset",
+              "type": "float",
+              "description": "Dist\u00E2ncia n\u00E3o negativa a partir do come\u00E7o."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.UI.InterfaceLayout.Update(Lunet.Input.Pointer,System.Action{System.String,System.Nullable{System.Single}})",
+          "name": "Update",
+          "kind": "method",
+          "signature": "public void Update(Pointer pointer, Action\u003Cstring, float?\u003E handler)",
+          "summary": "Processa ponteiro e entrega eventos pelo ID ou nome expl\u00EDcito do arquivo.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "pointer",
+              "type": "Pointer",
+              "description": "Ponteiro em coordenadas da \u00E1rea definida em Arrange."
+            },
+            {
+              "name": "handler",
+              "type": "Action\u003Cstring, float?\u003E",
+              "description": "Bot\u00F5es entregam nulo. Sliders entregam um valor entre zero e um."
             }
           ],
           "returns": "",

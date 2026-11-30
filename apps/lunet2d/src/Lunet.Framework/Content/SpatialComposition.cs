@@ -32,7 +32,7 @@ public sealed class SpatialComposition : IDisposable
         public MapLayer[]? Layers { get; init; }
         public MeshDrawState? State { get; init; }
     }
-    private sealed record MapLayer(SpatialSprite Sprite, Vector3[] Positions, Vector3 Min, Vector3 Max);
+    private sealed record MapLayer(SpatialSprite Sprite, Vector3[] Positions, Vector3 Min, Vector3 Max, bool Translucent);
 
     internal SpatialComposition(CompositionDocument document, GraphicsDevice device, ContentManager content)
     {
@@ -85,11 +85,12 @@ public sealed class SpatialComposition : IDisposable
                 throw new InvalidDataException($"O mapa {key.Item1} precisa de atlas com tiles completos.");
             int columns = texture.Width / map.TileWidth;
             int capacity = checked(columns * (texture.Height / map.TileHeight));
-            var regions = new Dictionary<int, SpatialSprite>();
+            var regions = new Dictionary<(int Index, byte Alpha), SpatialSprite>();
             var result = new List<MapLayer>();
             for (int layer = 0; layer < map.LayerCount; layer++)
             {
-                if (!map.IsLayerVisible(layer)) continue;
+                byte alpha = (byte)MathF.Round(map.GetLayerOpacity(layer) * 255);
+                if (!map.IsLayerVisible(layer) || alpha == 0) continue;
                 const int chunkSide = 24;
                 var tiles = new Dictionary<(int Region, int X, int Y), List<Vector3>>();
                 for (int y = 0; y < map.Height; y++)
@@ -105,13 +106,13 @@ public sealed class SpatialComposition : IDisposable
                 foreach (var (bucket, positions) in tiles)
                 {
                     int index = bucket.Region;
-                    if (!regions.TryGetValue(index, out var sprite))
+                    if (!regions.TryGetValue((index, alpha), out var sprite))
                     {
                         var source = new RectangleF(index % columns * map.TileWidth, index / columns * map.TileHeight,
                             map.TileWidth, map.TileHeight);
-                        sprite = device.CreateSpatialSprite(texture, key.Item2, Vector2.Zero, source);
+                        sprite = device.CreateSpatialSprite(texture, key.Item2, Vector2.Zero, source, Color.White.WithAlpha(alpha));
                         _owned.Add(sprite);
-                        regions[index] = sprite;
+                        regions[(index, alpha)] = sprite;
                     }
                     Vector3 min = positions[0], max = min;
                     foreach (var position in positions)
@@ -121,7 +122,7 @@ public sealed class SpatialComposition : IDisposable
                     }
                     min.Y -= key.Item2.Y;
                     max.X += key.Item2.X;
-                    result.Add(new MapLayer(sprite, positions.ToArray(), min, max));
+                    result.Add(new MapLayer(sprite, positions.ToArray(), min, max, alpha != 255));
                 }
             }
             return maps[key] = result.ToArray();
@@ -196,7 +197,7 @@ public sealed class SpatialComposition : IDisposable
                     int count = Math.Min(_mapInstances.Length, layer.Positions.Length - offset);
                     for (int i = 0; i < count; i++)
                         _mapInstances[i] = Matrix4x4.CreateTranslation(layer.Positions[offset + i]) * transform;
-                    layer.Sprite.DrawInstances(camera, _mapInstances.AsSpan(0, count), entry.State);
+                    layer.Sprite.DrawInstances(camera, _mapInstances.AsSpan(0, count), layer.Translucent ? null : entry.State);
                 }
             }
         }

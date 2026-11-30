@@ -47,7 +47,7 @@ public sealed class TileStudioSession
     public bool Paint(int x, int y)
     {
         if (_strokeBefore is null) throw new InvalidOperationException("Inicie o gesto antes de pintar.");
-        if ((uint)x >= (uint)Map.Width || (uint)y >= (uint)Map.Height) return false;
+        if ((uint)x >= (uint)Map.Width || (uint)y >= (uint)Map.Height || Map.IsLayerLocked(Layer)) return false;
         TileMap next;
         if (Terrain is { } terrain)
         {
@@ -100,6 +100,10 @@ public sealed class TileStudioSession
 
     public void ToggleVisibility()
         => Change(map => map.WithLayerSettings(Layer, !map.IsLayerVisible(Layer), map.IsCollisionLayer(Layer)));
+
+    public void SetLayerOpacity(float opacity) => Change(map => map.WithLayerVisuals(Layer, opacity, map.IsLayerLocked(Layer)));
+
+    public void ToggleLocked() => Change(map => map.WithLayerVisuals(Layer, map.GetLayerOpacity(Layer), !map.IsLayerLocked(Layer)));
 
     public void MoveLayer(int direction)
     {

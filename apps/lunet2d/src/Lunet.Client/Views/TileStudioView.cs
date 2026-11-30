@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using System.Text;
 using Lunet.Client.Shell;
 using Lunet.Client.Ui;
 using Lunet.Core;
@@ -46,7 +48,8 @@ public sealed class TileCanvas : ZoomCanvas
         {
             for (var layer = 0; layer < map.LayerCount; layer++)
             {
-                if (!map.IsLayerVisible(layer)) continue;
+                if (!map.IsLayerVisible(layer) || map.GetLayerOpacity(layer) <= 0) continue;
+                using var opacity = context.PushOpacity(map.GetLayerOpacity(layer));
                 var collision = map.IsCollisionLayer(layer);
                 using (context.PushOpacity(layer == _layer ? 1 : 0.55))
                     for (var y = 0; y < map.Height; y++)
@@ -145,6 +148,7 @@ public sealed class TileStudioView : UserControl
 
     /// <summary>Where "Tileset" goes outside a game (Home → Studios); null: the workspace's Sprite Studio.</summary>
     public Action<string>? EditTileset { get; set; }
+    public Action<string>? OpenImportedMap { get; set; }
     public TileCanvas Canvas => _canvas;
     public bool Erasing => _erase;
 
@@ -241,6 +245,72 @@ public sealed class TileStudioView : UserControl
     }
     public void Undo() { if (Session.Undo()) { _dirty = true; Refresh(); } }
     public void Redo() { if (Session.Redo()) { _dirty = true; Refresh(); } }
+
+    private async Task ImportTiled()
+    {
+        try
+        {
+            if (_tileset is null) throw new InvalidOperationException("Abra um mapa com o tileset que será usado na importação.");
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } picker) return;
+            var selected = await picker.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Selecionar mapa Tiled e tileset .tsj se houver",
+                AllowMultiple = true,
+                FileTypeFilter = [new FilePickerFileType("Tiled JSON") { Patterns = ["*.tmj", "*.tsj", "*.json"] }]
+            });
+            if (selected.Count == 0) return;
+            var files = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var file in selected)
+            {
+                await using var stream = await file.OpenReadAsync();
+                using var data = new MemoryStream();
+                var buffer = new byte[8192];
+                for (int n; (n = await stream.ReadAsync(buffer)) > 0;)
+                {
+                    if (data.Length + n > 32 * 1024 * 1024) throw new InvalidDataException("O Tiled excede o limite de leitura.");
+                    data.Write(buffer, 0, n);
+                }
+                if (!files.TryAdd(file.Name, Encoding.UTF8.GetString(data.ToArray()).TrimStart('\uFEFF')))
+                    throw new InvalidDataException("Arquivos selecionados com o mesmo nome.");
+            }
+            var maps = files.Where(file => !file.Key.EndsWith(".tsj", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (maps.Length != 1) throw new InvalidDataException("Selecione um único mapa .tmj ou .json.");
+            var map = Lunet.Studio.TiledJson.Import(maps[0].Value, Session.Map.TexturePath, _tileset.PixelSize.Width, _tileset.PixelSize.Height,
+                path => files.TryGetValue(Path.GetFileName(path), out string? selectedSource) ? selectedSource :
+                    throw new FileNotFoundException("Tileset .tsj não selecionado.", path));
+            Save();
+            string basePath = "Content/Data/" + Path.GetFileNameWithoutExtension(maps[0].Key);
+            string target = basePath + ".tilemap.json";
+            for (int i = 2; _storage.Exists(target); i++) target = $"{basePath}-{i}.tilemap.json";
+            _storage.WriteText(target, map.ToJson());
+            if (OpenImportedMap is { } open) open(target);
+            else { _message = "Importado em " + target; Refresh(); }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
+            System.Text.Json.JsonException or InvalidDataException or InvalidOperationException or OverflowException)
+        { _message = error.Message; Refresh(); }
+    }
+
+    private void ExportTiled()
+    {
+        try
+        {
+            if (_tileset is null) throw new InvalidOperationException("O mapa precisa de um tileset disponível.");
+            string stem = "Assets/Exports/" + Path.GetFileName(_path)[..^".tilemap.json".Length];
+            string target = stem;
+            for (int n = 2; _storage.Exists(target + ".tmj") || _storage.Exists(target + ".png"); n++)
+                target = $"{stem}-{n}";
+            string json = Lunet.Studio.TiledJson.Export(Session.Map, Path.GetFileName(target) + ".png",
+                _tileset.PixelSize.Width, _tileset.PixelSize.Height);
+            _storage.WriteBundle((target + ".tmj", Encoding.UTF8.GetBytes(json)),
+                (target + ".png", _storage.ReadBytes("Content/" + Session.Map.TexturePath)));
+            _message = "Exportado em " + target + ".tmj";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidDataException or InvalidOperationException or OverflowException)
+        { _message = error.Message; }
+        Refresh();
+    }
 
     public void Save()
     {
@@ -403,6 +473,13 @@ public sealed class TileStudioView : UserControl
             Chip("Depois →", () => MoveLayer(1), "LayerDown");
             Chip(map.IsLayerVisible(Session.Layer) ? "Esconder" : "Mostrar", () => LayerChange(Session.ToggleVisibility), "LayerVisible");
             Chip("Colisão", () => LayerChange(Session.ToggleCollision), "LayerCollision", map.IsCollisionLayer(Session.Layer));
+            Chip("Travar", () => LayerChange(Session.ToggleLocked), "LayerLock", map.IsLayerLocked(Session.Layer));
+            var opacity = new NumericUpDown { Minimum = 0, Maximum = 100, Value = (decimal)map.GetLayerOpacity(Session.Layer) * 100,
+                Increment = 5, Width = 90 };
+            _context.Children.Add(opacity);
+            Chip("Aplicar opacidade", () => LayerChange(() => Session.SetLayerOpacity((float)(opacity.Value ?? 100) / 100f)), "LayerOpacity");
+            Chip("Importar Tiled", () => _ = ImportTiled(), "TileImportTiled");
+            Chip("Exportar Tiled", ExportTiled, "TileExportTiled");
             var remove = Chip(_confirmRemove ? "Apagar mesmo?" : "Apagar camada", () =>
             {
                 if (!_confirmRemove) { _confirmRemove = true; Refresh(); }

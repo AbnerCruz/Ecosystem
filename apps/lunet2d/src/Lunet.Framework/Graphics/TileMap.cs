@@ -24,8 +24,9 @@ public sealed partial class TileMap
     private const int MaxLayers = 32;
     private readonly TileLayer[] _layers;
     private readonly int _maximumTile;
+    private readonly JsonElement _metadata;
 
-    private TileMap(string texturePath, int width, int height, int tileWidth, int tileHeight, TileLayer[] layers, int maximumTile)
+    private TileMap(string texturePath, int width, int height, int tileWidth, int tileHeight, TileLayer[] layers, int maximumTile, JsonElement metadata = default)
     {
         TexturePath = texturePath;
         Width = width;
@@ -34,6 +35,7 @@ public sealed partial class TileMap
         TileHeight = tileHeight;
         _layers = layers;
         _maximumTile = maximumTile;
+        _metadata = metadata;
     }
 
     /// <summary>Caminho relativo dentro de Content para a imagem tileset.</summary>
@@ -63,6 +65,55 @@ public sealed partial class TileMap
     /// <param name="layer">Índice da camada.</param>
     /// <returns>Verdadeiro se participa da colisão.</returns>
     public bool IsCollisionLayer(int layer) => _layers[layer].Collision;
+
+    /// <summary>Frações de opacidade usadas ao desenhar uma camada.</summary>
+    /// <param name="layer">Índice da camada.</param>
+    /// <returns>Valor de zero a um.</returns>
+    public float GetLayerOpacity(int layer) => _layers[layer].Opacity;
+
+    /// <summary>Indica se a camada está bloqueada para ferramentas de edição.</summary>
+    /// <param name="layer">Índice da camada.</param>
+    /// <returns>Verdadeiro para camada bloqueada.</returns>
+    public bool IsLayerLocked(int layer) => _layers[layer].Locked;
+
+    /// <summary>Dados arbitrários preservados no mapa. Undefined quando ausentes.</summary>
+    public JsonElement Metadata => _metadata;
+
+    /// <summary>Dados arbitrários preservados na camada.</summary>
+    /// <param name="layer">Índice da camada.</param>
+    /// <returns>Objeto JSON, ou Undefined quando ausente.</returns>
+    public JsonElement LayerMetadata(int layer) => _layers[layer].Metadata;
+
+    /// <summary>Devolve mapa com novos dados de autoria ou jogo, sem mudar a geometria das células.</summary>
+    /// <param name="metadata">Objeto JSON, ou Undefined para limpar.</param>
+    /// <returns>Nova versão do mapa.</returns>
+    public TileMap WithMetadata(JsonElement metadata) =>
+        new(TexturePath, Width, Height, TileWidth, TileHeight, _layers, _maximumTile, CopyMetadata(metadata));
+
+    /// <summary>Altera opacidade, bloqueio e dados da camada preservando as células.</summary>
+    /// <param name="layer">Índice da camada de destino.</param>
+    /// <param name="opacity">Opacidade de zero a um.</param>
+    /// <param name="locked">Bloqueio para ferramentas de autoria.</param>
+    /// <param name="metadata">Dados opcionais. Nulo preserva o valor anterior.</param>
+    /// <returns>Mapa atualizado.</returns>
+    public TileMap WithLayerVisuals(int layer, float opacity, bool locked, JsonElement? metadata = null)
+    {
+        CheckLayer(layer);
+        if (!(opacity >= 0 && opacity <= 1)) throw new ArgumentOutOfRangeException(nameof(opacity));
+        var current = _layers[layer];
+        if (current.Opacity == opacity && current.Locked == locked && metadata is null) return this;
+        var layers = (TileLayer[])_layers.Clone();
+        layers[layer] = current with { Opacity = opacity, Locked = locked,
+            Metadata = metadata is JsonElement data ? CopyMetadata(data) : current.Metadata };
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile, _metadata);
+    }
+
+    private static JsonElement CopyMetadata(JsonElement metadata) => metadata.ValueKind switch
+    {
+        JsonValueKind.Undefined or JsonValueKind.Null => default,
+        JsonValueKind.Object => metadata.Clone(),
+        _ => throw new InvalidDataException("Metadados do tilemap devem ser objetos JSON.")
+    };
 
     /// <summary>Identificador do tile (0 vazio, demais começando em 1). Fora da grade lança exceção.</summary>
     /// <param name="layer">Índice da camada.</param>
@@ -183,7 +234,8 @@ public sealed partial class TileMap
         for (int l = 0; l < _layers.Length; l++)
         {
             var layer = _layers[l];
-            if (!layer.Visible) continue;
+            if (!layer.Visible || layer.Opacity <= 0) continue;
+            Color layerTint = layer.Opacity == 1 ? tint : tint.WithAlpha((byte)MathF.Round(tint.A * layer.Opacity));
             for (int y = top; y < bottom; y++)
             for (int x = left; x < right; x++)
             {
@@ -192,7 +244,7 @@ public sealed partial class TileMap
                 int index = id - 1;
                 var src = new RectangleF((index % columns) * TileWidth, (index / columns) * TileHeight, TileWidth, TileHeight);
                 var dest = new RectangleF(origin.X + x * TileWidth, origin.Y + y * TileHeight, TileWidth, TileHeight);
-                batch.Draw(texture, dest, src, tint, 0, Vector2.Zero);
+                batch.Draw(texture, dest, src, layerTint, 0, Vector2.Zero);
             }
         }
     }
@@ -236,7 +288,7 @@ public sealed partial class TileMap
         // Só é necessário recalcular se o maior ID conhecido foi reduzido.
         return previous == _maximumTile && tileId < previous
             ? CopyWith(layers)
-            : new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, Math.Max(_maximumTile, tileId));
+            : new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, Math.Max(_maximumTile, tileId), _metadata);
     }
 
     /// <summary>Devolve novo mapa com visibilidade e colisão atualizadas para uma camada.</summary>
@@ -251,7 +303,7 @@ public sealed partial class TileMap
         if (old.Visible == visible && old.Collision == collision) return this;
         var layers = (TileLayer[])_layers.Clone();
         layers[layer] = old with { Visible = visible, Collision = collision };
-        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile);
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile, _metadata);
     }
 
     /// <summary>Renomeia uma camada sem perder células, ordem, visibilidade ou colisão.</summary>
@@ -265,7 +317,7 @@ public sealed partial class TileMap
         if (_layers[layer].Name == name) return this;
         var layers = (TileLayer[])_layers.Clone();
         layers[layer] = layers[layer] with { Name = name };
-        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile);
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile, _metadata);
     }
 
     /// <summary>Acrescenta camada vazia no topo (até 32), sem alterar as camadas existentes.</summary>
@@ -280,7 +332,7 @@ public sealed partial class TileMap
         var layers = new TileLayer[_layers.Length + 1];
         Array.Copy(_layers, layers, _layers.Length);
         layers[^1] = new TileLayer(name, visible, collision, new int[Width * Height]);
-        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile);
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile, _metadata);
     }
 
     /// <summary>Remove uma camada; o mapa sempre preserva ao menos uma camada.</summary>
@@ -310,7 +362,7 @@ public sealed partial class TileMap
         if (from < to) Array.Copy(layers, from + 1, layers, from, to - from);
         else Array.Copy(layers, to, layers, to + 1, from - to);
         layers[to] = moved;
-        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile);
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, _maximumTile, _metadata);
     }
 
     private void CheckLayer(int layer)
@@ -332,7 +384,7 @@ public sealed partial class TileMap
         foreach (var layer in layers)
             foreach (int tile in layer.Tiles)
                 if (tile > maximum) maximum = tile;
-        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, maximum);
+        return new TileMap(TexturePath, Width, Height, TileWidth, TileHeight, layers, maximum, _metadata);
     }
 
     /// <summary>Lê mapa JSON v1. Cada camada usa array row-major de Width × Height; zero significa vazio.</summary>
@@ -369,9 +421,10 @@ public sealed partial class TileMap
                 if (tile < 0) throw new InvalidDataException("ID de tile negativo na camada " + item.Name);
                 if (tile > maximum) maximum = tile;
             }
-            layers[i] = new TileLayer(item.Name, item.Visible, item.Collision, item.Tiles);
+            if (!(item.Opacity >= 0 && item.Opacity <= 1)) throw new InvalidDataException("Opacidade de camada inválida.");
+            layers[i] = new TileLayer(item.Name, item.Visible, item.Collision, item.Tiles, item.Opacity, item.Locked, CopyMetadata(item.Metadata));
         }
-        return new TileMap(source.Texture!, source.Width, source.Height, source.TileWidth, source.TileHeight, layers, maximum);
+        return new TileMap(source.Texture!, source.Width, source.Height, source.TileWidth, source.TileHeight, layers, maximum, CopyMetadata(source.Metadata));
     }
 
     /// <summary>Exporta o mapa no mesmo contrato JSON v1 aceito por Parse, preservando camadas, visibilidade e colisão.</summary>
@@ -389,6 +442,7 @@ public sealed partial class TileMap
             writer.WriteNumber("height", Height);
             writer.WriteNumber("tileWidth", TileWidth);
             writer.WriteNumber("tileHeight", TileHeight);
+            if (_metadata.ValueKind != JsonValueKind.Undefined) { writer.WritePropertyName("metadata"); _metadata.WriteTo(writer); }
             writer.WriteStartArray("layers");
             foreach (var layer in _layers)
             {
@@ -396,6 +450,9 @@ public sealed partial class TileMap
                 writer.WriteString("name", layer.Name);
                 writer.WriteBoolean("visible", layer.Visible);
                 writer.WriteBoolean("collision", layer.Collision);
+                if (layer.Opacity != 1) writer.WriteNumber("opacity", layer.Opacity);
+                if (layer.Locked) writer.WriteBoolean("locked", true);
+                if (layer.Metadata.ValueKind != JsonValueKind.Undefined) { writer.WritePropertyName("metadata"); layer.Metadata.WriteTo(writer); }
                 writer.WriteStartArray("tiles");
                 foreach (var tile in layer.Tiles) writer.WriteNumberValue(tile);
                 writer.WriteEndArray();
@@ -430,7 +487,7 @@ public sealed partial class TileMap
         return true;
     }
 
-    private sealed record TileLayer(string Name, bool Visible, bool Collision, int[] Tiles);
+    private sealed record TileLayer(string Name, bool Visible, bool Collision, int[] Tiles, float Opacity = 1, bool Locked = false, JsonElement Metadata = default);
     internal sealed class MapFile
     {
         public int Version { get; set; }
@@ -440,6 +497,7 @@ public sealed partial class TileMap
         public int TileWidth { get; set; }
         public int TileHeight { get; set; }
         public LayerFile?[]? Layers { get; set; }
+        public JsonElement Metadata { get; set; }
     }
     internal sealed class LayerFile
     {
@@ -447,5 +505,8 @@ public sealed partial class TileMap
         public bool Visible { get; set; } = true;
         public bool Collision { get; set; }
         public int[]? Tiles { get; set; }
+        public float Opacity { get; set; } = 1;
+        public bool Locked { get; set; }
+        public JsonElement Metadata { get; set; }
     }
 }

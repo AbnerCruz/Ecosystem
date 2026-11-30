@@ -23,7 +23,7 @@ running=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
     adb logcat -d > "$journey/android-logcat.txt"
     if adb shell pidof "$package" | grep -q '[0-9]' &&
-       grep -Fq 'Jornada editada iniciou' "$journey/android-logcat.txt"; then
+       grep -Fq 'Recursos de autoria carregados' "$journey/android-logcat.txt"; then
         running=true
         break
     fi
@@ -54,7 +54,8 @@ presented=false
 for ((attempt=0; attempt<15; attempt++)); do
     adb logcat -d > "$journey/android-wgpu-logcat.txt"
     if adb shell pidof "$package" | grep -q '[0-9]' &&
-       grep -Fq 'Jornada editada iniciou' "$journey/android-wgpu-logcat.txt" &&
+       grep -Fq 'Recursos de autoria carregados' "$journey/android-wgpu-logcat.txt" &&
+       grep -Fq 'Composição Vulkan desenhada' "$journey/android-wgpu-logcat.txt" &&
        grep -Fq 'runtime_presented size=' "$journey/android-wgpu-logcat.txt"; then
         presented=true
         break

@@ -154,6 +154,11 @@ public sealed class ContentManager : IDisposable
         }
     }
 
+    /// <summary>Carrega layout declarativo de interface e seus recursos visuais.</summary>
+    /// <param name="path">Definição .interface.json relativa a Content.</param>
+    /// <returns>Interface que o jogo pode posicionar, desenhar e ligar a handlers em C#.</returns>
+    public Lunet.UI.InterfaceLayout LoadInterface(string path) => new(Lunet.UI.InterfaceLayout.Parse(ReadText(path)), _device, this);
+
     /// <summary>Carrega um clip de sprites da folha e dos metadados publicados pelo Studio.</summary>
     /// <param name="path">Metadados .sprite-clips.json relativos a Content.</param>
     /// <param name="clip">Nome do clip. Nulo usa todos os quadros na ordem da folha.</param>
