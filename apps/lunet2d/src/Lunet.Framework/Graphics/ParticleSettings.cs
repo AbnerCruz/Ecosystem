@@ -70,6 +70,31 @@ public sealed class ParticleSettings
     public float MaxAngularVelocity { get; init; }
     /// <summary>Gradiente de cor ao longo da vida (posições de 0 a 1, em ordem). Vazio usa <see cref="StartColor"/> → <see cref="EndColor"/>.</summary>
     public IReadOnlyList<ParticleColorStop> ColorStops { get; init; } = [];
+    /// <summary>Pontos interiores da curva de tamanho. Os extremos são StartSize e EndSize.</summary>
+    public IReadOnlyList<ParticleSizeKey> SizeKeys { get; init; } = [];
+
+    /// <summary>Tamanho interpolado na fração informada da vida.</summary>
+    /// <param name="amount">Fração da vida, limitada a 0–1.</param>
+    /// <returns>Tamanho em unidades do jogo.</returns>
+    public float SizeAt(double amount)
+    {
+        amount = Math.Clamp(amount, 0, 1);
+        var previous = new ParticleSizeKey(0, StartSize);
+        for (int i = 0; i < SizeKeys.Count; i++)
+        {
+            var key = SizeKeys[i];
+            if (amount <= key.Position) return Interpolate(previous, key, amount);
+            previous = key;
+        }
+        return Interpolate(previous, new ParticleSizeKey(1, EndSize), amount);
+
+        static float Interpolate(ParticleSizeKey a, ParticleSizeKey b, double amount)
+        {
+            double t = (amount - a.Position) / (b.Position - a.Position);
+            return (float)((1 - t) * a.Size + t * b.Size);
+        }
+    }
+
     /// <summary>Sugestão de mistura aditiva (brilho de fogo, magia, faíscas): desenhe com <c>BlendState.Additive</c>.</summary>
     public bool Additive { get; init; }
 
@@ -101,6 +126,14 @@ public sealed class ParticleSettings
             !float.IsFinite(ShapeSize.X) || !float.IsFinite(ShapeSize.Y) || ShapeSize.X < 0 || ShapeSize.Y < 0 || !Ok(Drag, 0, 100) ||
             !Ok(RotationVariance, 0, 360) || !float.IsFinite(MinAngularVelocity) || !float.IsFinite(MaxAngularVelocity) || MaxAngularVelocity < MinAngularVelocity)
             throw new ArgumentOutOfRangeException(nameof(ParticleSettings), "Configuração de partículas fora dos limites.");
+        double previous = 0;
+        foreach (var key in SizeKeys)
+        {
+            if (!double.IsFinite(key.Position) || key.Position <= previous || key.Position >= 1 ||
+                !float.IsFinite(key.Size) || key.Size < 0)
+                throw new ArgumentOutOfRangeException(nameof(SizeKeys), "A curva exige pontos interiores crescentes e tamanhos finitos não negativos.");
+            previous = key.Position;
+        }
         for (int i = 0; i < ColorStops.Count; i++)
             if (!double.IsFinite(ColorStops[i].Position) || ColorStops[i].Position is < 0 or > 1 || i > 0 && ColorStops[i].Position < ColorStops[i - 1].Position)
                 throw new ArgumentOutOfRangeException(nameof(ColorStops), "Gradiente de cor fora de ordem ou de 0–1.");
@@ -165,13 +198,18 @@ public readonly record struct ParticleColorStop(double Position, Color Color);
 /// <param name="Life">Fração da vida já vivida (0 a 1).</param>
 public readonly record struct ParticleSnapshot(Vector2 Position, float Size, float Rotation, Color Color, float Life);
 
+/// <summary>Ponto interior na curva de tamanho de uma partícula.</summary>
+/// <param name="Position">Fração da vida, superior a 0 e inferior a 1.</param>
+/// <param name="Size">Tamanho em unidades do jogo.</param>
+public readonly record struct ParticleSizeKey(double Position, float Size);
+
 internal static class ParticleJson
 {
     private sealed record Stop(double Position, string Color);
     private sealed record Dto(int Version, double Lifetime, float MinSpeed, float MaxSpeed, float GravityX, float GravityY, float StartSize, float EndSize,
         string StartColor, string EndColor, float Direction, float Spread, float LifetimeVariance, float SizeVariance, string Shape, float ShapeWidth,
         float ShapeHeight, float Drag, float RotationVariance, float MinAngularVelocity, float MaxAngularVelocity, List<Stop>? ColorStops, bool Additive,
-        float EmissionRate, int MaxParticles);
+        float EmissionRate, int MaxParticles, ParticleSizeKey[]? SizeKeys = null);
 
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}{c.A:X2}";
     private static Color Parse(string? hex)
@@ -186,7 +224,7 @@ internal static class ParticleJson
         new Dto(1, s.LifetimeSeconds, s.MinSpeed, s.MaxSpeed, s.Gravity.X, s.Gravity.Y, s.StartSize, s.EndSize, Hex(s.StartColor), Hex(s.EndColor),
             s.Direction, s.Spread, s.LifetimeVariance, s.SizeVariance, s.Shape.ToString(), s.ShapeSize.X, s.ShapeSize.Y, s.Drag, s.RotationVariance,
             s.MinAngularVelocity, s.MaxAngularVelocity, s.ColorStops.Select(c => new Stop(c.Position, Hex(c.Color))).ToList(), s.Additive,
-            emissionRate, maxParticles), new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            emissionRate, maxParticles, s.SizeKeys.Count == 0 ? null : s.SizeKeys.ToArray()), new System.Text.Json.JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
 
     public static ParticleSettings Read(string json) => ReadWithEmission(json).Settings;
 
@@ -205,6 +243,7 @@ internal static class ParticleJson
                 Direction = d.Direction, Spread = d.Spread, LifetimeVariance = d.LifetimeVariance, SizeVariance = d.SizeVariance, Shape = shape,
                 ShapeSize = new Vector2(d.ShapeWidth, d.ShapeHeight), Drag = d.Drag, RotationVariance = d.RotationVariance,
                 MinAngularVelocity = d.MinAngularVelocity, MaxAngularVelocity = d.MaxAngularVelocity, Additive = d.Additive,
+                SizeKeys = d.SizeKeys ?? [],
                 ColorStops = (d.ColorStops ?? []).Select(c => new ParticleColorStop(c.Position, Parse(c.Color))).ToArray(),
             };
             settings.Validate();

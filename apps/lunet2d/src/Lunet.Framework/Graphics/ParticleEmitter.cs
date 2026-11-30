@@ -170,7 +170,7 @@ public sealed class ParticleEmitter
             ref readonly var p = ref _particles[i];
             var t = p.Age;
             var amount = t / p.Lifetime;
-            var size = (float)((1 - amount) * s.StartSize + amount * s.EndSize) * p.SizeScale;
+            var size = s.SizeAt(amount) * p.SizeScale;
             Vector2 offset;
             if (s.Drag > 0)
             {

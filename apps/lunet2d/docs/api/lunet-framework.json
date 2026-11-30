@@ -14451,6 +14451,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.ParticleSettings.SizeKeys",
+          "name": "SizeKeys",
+          "kind": "property",
+          "signature": "public IReadOnlyList\u003CParticleSizeKey\u003E SizeKeys { get; init; }",
+          "summary": "Pontos interiores da curva de tamanho. Os extremos s\u00E3o StartSize e EndSize.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.ParticleSettings.SizeVariance",
           "name": "SizeVariance",
           "kind": "property",
@@ -14540,6 +14553,25 @@
           "related": [
             "M:Lunet.Graphics.ParticleSettings.ToJson"
           ],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Graphics.ParticleSettings.SizeAt(System.Double)",
+          "name": "SizeAt",
+          "kind": "method",
+          "signature": "public float SizeAt(double amount)",
+          "summary": "Tamanho interpolado na fra\u00E7\u00E3o informada da vida.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "amount",
+              "type": "double",
+              "description": "Fra\u00E7\u00E3o da vida, limitada a 0\u20131."
+            }
+          ],
+          "returns": "Tamanho em unidades do jogo.",
+          "examples": [],
+          "related": [],
           "since": "0.0.1"
         },
         {
@@ -14662,6 +14694,70 @@
           "related": [
             "P:Lunet.Graphics.ParticleSettings.ShapeSize"
           ],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.ParticleSizeKey",
+      "name": "ParticleSizeKey",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct ParticleSizeKey",
+      "summary": "Ponto interior na curva de tamanho de uma part\u00EDcula.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.ParticleSizeKey.#ctor(System.Double,System.Single)",
+          "name": "ParticleSizeKey",
+          "kind": "constructor",
+          "signature": "public ParticleSizeKey(double Position, float Size)",
+          "summary": "Ponto interior na curva de tamanho de uma part\u00EDcula.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "Position",
+              "type": "double",
+              "description": "Fra\u00E7\u00E3o da vida, superior a 0 e inferior a 1."
+            },
+            {
+              "name": "Size",
+              "type": "float",
+              "description": "Tamanho em unidades do jogo."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.ParticleSizeKey.Position",
+          "name": "Position",
+          "kind": "property",
+          "signature": "public double Position { get; init; }",
+          "summary": "Fra\u00E7\u00E3o da vida, superior a 0 e inferior a 1.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.ParticleSizeKey.Size",
+          "name": "Size",
+          "kind": "property",
+          "signature": "public float Size { get; init; }",
+          "summary": "Tamanho em unidades do jogo.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
           "since": "0.0.1"
         }
       ]
