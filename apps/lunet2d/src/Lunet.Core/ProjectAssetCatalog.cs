@@ -1,7 +1,7 @@
 namespace Lunet.Core;
 
 /// <summary>Tipos de recursos visíveis no painel Assets. A pasta do projeto continua sendo a fonte de verdade.</summary>
-public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics, Atlas, Vector, Interface }
+public enum ProjectAssetKind { Sprite, TileMap, Image, Audio, Font, Data, Geometry, Shader, Material, Animation, Composition, Physics, Atlas, Vector, Interface, Module }
 
 /// <summary>Projeção descartável de um arquivo de projeto; não cria banco de dados nem metadados persistentes.</summary>
 public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? PreviewPath, string? RuntimePath)
@@ -40,6 +40,7 @@ public sealed record ProjectAsset(string Path, ProjectAssetKind Kind, string? Pr
 /// </summary>
 public static class ProjectAssetCatalog
 {
+    public const string ModuleExtension = ".modules.json";
     public const string InterfaceExtension = ".interface.json";
     public const string AtlasPackingExtension = ".atlaspack.json";
     public const string PhysicsExtension = ".physics.json";
@@ -83,6 +84,11 @@ public static class ProjectAssetCatalog
             }
             if (path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) &&
                 paths.Contains(path[..^4] + GeometrySourceExtension)) continue;
+            if (path.EndsWith(ModuleExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add(new ProjectAsset(path, ProjectAssetKind.Module, null, null));
+                continue;
+            }
             if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 string png = path[..^4] + ".png";

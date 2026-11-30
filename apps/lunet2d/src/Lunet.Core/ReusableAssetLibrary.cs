@@ -252,6 +252,7 @@ public sealed class ReusableAssetLibrary
             string path = paths[i];
             if (path.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase))
             {
+                Add(path[..^".sprite.json".Length] + ".png", required: false);
                 Add(path[..^".sprite.json".Length] + ".sprite-clips.json", required: false);
             }
             else if (path.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase))
@@ -268,6 +269,20 @@ public sealed class ReusableAssetLibrary
                      path.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase))
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.ModuleExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var module = Read(path);
+                if (module.RootElement.ValueKind != JsonValueKind.Object || !module.RootElement.TryGetProperty("parts", out var parts) ||
+                    parts.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Montagem sem lista de peças.");
+                foreach (var part in parts.EnumerateArray())
+                {
+                    if (part.ValueKind != JsonValueKind.Object || !part.TryGetProperty("source", out var source) ||
+                        source.ValueKind != JsonValueKind.String || !source.GetString()!.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Peça sem sprite de origem.");
+                    Add("Content/" + source.GetString());
+                }
             }
             else if (path.EndsWith(ProjectAssetCatalog.InterfaceExtension, StringComparison.OrdinalIgnoreCase))
             {

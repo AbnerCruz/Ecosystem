@@ -31,7 +31,9 @@ public sealed class SpriteDocument
     private const int LayerLimit = 32;
     private const long PixelLimit = 4L * 1024 * 1024;
 
-    public static SpriteDocument Create(int size) => new() { Width = size, Height = size, Frames = [new uint[CheckedSize(size, size)]] };
+    public static SpriteDocument Create(int size) => Create(size, size);
+    public static SpriteDocument Create(int width, int height) =>
+        new() { Width = width, Height = height, Frames = [new uint[CheckedSize(width, height)]] };
     private static int CheckedSize(int w, int h)
     {
         if (w is < 1 or > 128 || h is < 1 or > 128) throw new InvalidDataException("Dimensões devem ficar entre 1 e 128 pixels.");

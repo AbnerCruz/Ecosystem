@@ -238,6 +238,17 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    public ModuleStudioView OpenModule(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        path ??= ModuleStudioView.NewPath(storage);
+        var view = new ModuleStudioView(storage, path, () => { _studio = null; Rebuild(); },
+            sprite => OpenSprite(sprite, () => OpenModule(path)));
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
     public InterfaceStudioView OpenInterface(string? path = null)
     {
         var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
@@ -378,6 +389,7 @@ public sealed class WorkspaceView : UserControl
     public bool CloseStudio() => _studio switch
     {
         SpriteStudioView sprite => sprite.Close(),
+        ModuleStudioView module => module.Close(),
         InterfaceStudioView ui => ui.Close(),
         VectorStudioView vector => vector.Close(),
         AtlasStudioView atlas => atlas.Close(),
@@ -608,6 +620,7 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
+        if (ResourcesPage.IsModule(path)) { OpenModule(path); return; }
         if (ResourcesPage.IsInterface(path)) { OpenInterface(path); return; }
         if (ResourcesPage.IsVector(path)) { OpenVector(path); return; }
         if (ResourcesPage.IsAtlas(path)) { OpenAtlas(path); return; }
