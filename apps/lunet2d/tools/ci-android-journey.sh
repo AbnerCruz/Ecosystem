@@ -19,11 +19,28 @@ adb logcat -c
 adb shell am start -W -n "$package/$activity" | tee "$journey/android-launch.txt"
 grep -q 'Status: ok' "$journey/android-launch.txt"
 
+tap_authored_ui() {
+    local log="$1" coords x y
+    coords="$(sed -nE 's/.*Interface autoria x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$log" | tail -n1)"
+    test -n "$coords"
+    read -r x y <<< "$coords"
+    adb shell input tap "$x" "$y"
+    for attempt in $(seq 1 10); do
+        adb logcat -d > "$log"
+        if grep -Fq 'Interface autoria acionada start' "$log"; then return; fi
+        sleep 1
+    done
+    echo "O APK não registrou o toque de autoria em $x × $y." >&2
+    tail -n 80 "$log"
+    return 1
+}
+
 running=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
     adb logcat -d > "$journey/android-logcat.txt"
     if adb shell pidof "$package" | grep -q '[0-9]' &&
-       grep -Fq 'Recursos de autoria carregados' "$journey/android-logcat.txt"; then
+       grep -Fq 'Recursos de autoria carregados' "$journey/android-logcat.txt" &&
+       grep -Fq 'Interface autoria x=' "$journey/android-logcat.txt"; then
         running=true
         break
     fi
@@ -36,6 +53,7 @@ if [[ "$running" != true ]]; then
     exit 1
 fi
 
+tap_authored_ui "$journey/android-logcat.txt"
 adb shell screencap -p /sdcard/journey.png
 adb pull /sdcard/journey.png "$journey/android-screen.png"
 adb shell am force-stop "$package"
@@ -56,6 +74,7 @@ for ((attempt=0; attempt<15; attempt++)); do
     if adb shell pidof "$package" | grep -q '[0-9]' &&
        grep -Fq 'Recursos de autoria carregados' "$journey/android-wgpu-logcat.txt" &&
        grep -Fq 'Composição Vulkan desenhada' "$journey/android-wgpu-logcat.txt" &&
+       grep -Fq 'Interface autoria x=' "$journey/android-wgpu-logcat.txt" &&
        grep -Fq 'runtime_presented size=' "$journey/android-wgpu-logcat.txt"; then
         presented=true
         break
@@ -66,6 +85,7 @@ if [[ "$presented" != true ]]; then
     tail -n 100 "$journey/android-wgpu-logcat.txt"
     exit 1
 fi
+tap_authored_ui "$journey/android-wgpu-logcat.txt"
 adb exec-out screencap -p > "$journey/android-wgpu-screen.png"
 adb shell am force-stop "$package"
 

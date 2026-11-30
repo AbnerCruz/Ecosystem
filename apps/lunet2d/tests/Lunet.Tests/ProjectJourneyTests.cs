@@ -94,6 +94,7 @@ public sealed class ProjectJourneyTests
                         private Lunet.Content.SpatialComposition? composition;
                         private Camera3D? camera;
                         private bool loggedComposition;
+                        private bool loggedTouch;
                     """)
                 .Replace("// Carregue texturas, fontes e áudio quando precisar.", """
                     hero = Content.LoadTexture("Textures/hero.png", TextureFilter.Point);
@@ -113,6 +114,13 @@ public sealed class ProjectJourneyTests
                             Log.Info("Jornada editada iniciou");
                             Log.Info("Recursos de autoria carregados");
                     """)
+                .Replace("// Atualize a lógica do jogo aqui.", """
+                    hud.Arrange(GraphicsDevice.SafeArea);
+                            hud.Update(Input.Pointer, (id, _) =>
+                            {
+                                if (id == "start") Log.Info("Interface autoria acionada start");
+                            });
+                    """)
                 .Replace("GraphicsDevice.Clear(Color.CornflowerBlue);", "GraphicsDevice.Clear(Color.Green);")
                 .Replace("// Desenhe o conteúdo do jogo aqui.", "batch.Draw(hero, System.Numerics.Vector2.Zero, Color.White);")
                 .Replace("batch.End();", """
@@ -129,6 +137,14 @@ public sealed class ProjectJourneyTests
                             }
                             hud.Arrange(GraphicsDevice.SafeArea);
                             hud.Draw(batch);
+                            if (!loggedTouch)
+                            {
+                                var bounds = hud.Bounds("play");
+                                var physical = GraphicsDevice.VirtualToSurface(new System.Numerics.Vector2(
+                                    bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f));
+                                Log.Info($"Interface autoria x={(int)physical.X} y={(int)physical.Y}");
+                                loggedTouch = true;
+                            }
                     """)
                 .Replace("// Libere recursos criados pelo jogo, quando houver.", """
                     composition?.Dispose();
@@ -168,6 +184,7 @@ public sealed class ProjectJourneyTests
                 Assert.Contains(Color.Green, backend.Clears);
                 Assert.Contains(logs, line => line.Contains("Jornada editada iniciou"));
                 Assert.Contains("Recursos de autoria carregados", logs);
+                Assert.Contains(logs, line => line.StartsWith("Interface autoria x=", StringComparison.Ordinal));
                 Assert.Contains(backend.Pixels.Values, p =>
                     p.Width == 1 && p.Height == 1 &&
                     p.Rgba.Length == 4 && p.Rgba[1] == 255 && p.Rgba[3] == 255);
