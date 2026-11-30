@@ -52,6 +52,8 @@ public sealed class GraphicsCapabilities
     public GraphicsPipelineLimits? Render { get; }
     /// <summary>Verdadeiro quando este backend oferece vertex e fragment shaders WGSL.</summary>
     public bool WgslDrawing => Render is not null;
+    /// <summary>Verdadeiro quando há attachment de profundidade e stencil de oito bits.</summary>
+    public bool Stencil => Render is not null;
     /// <summary>Verdadeiro quando o backend pode desenhar várias instâncias de uma malha.</summary>
     public bool Instancing => SpatialDrawing;
     /// <summary>Limites de compute, ou nulo quando indisponível.</summary>

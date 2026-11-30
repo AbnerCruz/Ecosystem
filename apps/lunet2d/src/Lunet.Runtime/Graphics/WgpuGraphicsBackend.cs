@@ -32,6 +32,8 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
     public WgpuGraphicsBackend(nint window = 0)
     {
         _offscreen = window == 0;
+        if (Native.RuntimeApiVersion() != 2)
+            throw new InvalidOperationException("A biblioteca wgpu instalada tem uma versão incompatível com este Framework.");
         _surface = Native.SurfaceOpen(window);
         if (_surface == 0) throw new InvalidOperationException("Não foi possível abrir o dispositivo wgpu.");
         try
@@ -462,6 +464,7 @@ public unsafe partial class WgpuGraphicsBackend : IGraphicsBackend, ISpatialGrap
         public static extern void AdapterInfo(nint surface, byte* name, nuint capacity, out int acceleration, out int maxTexture);
         [DllImport(Library, EntryPoint = "lunet_surface_open")] public static extern nint SurfaceOpen(nint window);
         [DllImport(Library, EntryPoint = "lunet_surface_close")] public static extern void SurfaceClose(nint surface);
+        [DllImport(Library, EntryPoint = "lunet_surface_api_version")] public static extern int RuntimeApiVersion();
         [DllImport(Library, EntryPoint = "lunet_commands_begin")] public static extern void CommandsBegin(nint surface);
         [DllImport(Library, EntryPoint = "lunet_commands_end")] public static extern int CommandsEnd(nint surface, int submit);
         [DllImport(Library, EntryPoint = "lunet_commands_stats")]

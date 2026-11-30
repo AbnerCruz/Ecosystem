@@ -14,7 +14,14 @@ typedef struct {
 } Layout;
 
 typedef struct {
-    int topology, blend, cull, depth_compare, depth_write;
+    int compare, pass, fail, depth_fail;
+} StencilFace;
+
+typedef struct {
+    int topology, blend, cull, depth_compare, depth_write, stencil;
+    StencilFace front, back;
+    uint32_t read_mask, write_mask, color_mask;
+    int clockwise_front;
 } RasterState;
 
 typedef struct {
@@ -76,15 +83,28 @@ static WGPUBlendComponent blend(WGPUBlendFactor source, WGPUBlendFactor destinat
     return (WGPUBlendComponent){.operation = WGPUBlendOperation_Add, .srcFactor = source, .dstFactor = destination};
 }
 
+static const WGPUCompareFunction depth_modes[] = {WGPUCompareFunction_Always, WGPUCompareFunction_Never,
+    WGPUCompareFunction_Less, WGPUCompareFunction_Equal, WGPUCompareFunction_LessEqual, WGPUCompareFunction_Greater,
+    WGPUCompareFunction_NotEqual, WGPUCompareFunction_GreaterEqual, WGPUCompareFunction_Always};
+
+static WGPUStencilFaceState stencil_face(StencilFace face) {
+    const WGPUStencilOperation operations[] = { WGPUStencilOperation_Keep, WGPUStencilOperation_Zero,
+        WGPUStencilOperation_Replace, WGPUStencilOperation_Invert, WGPUStencilOperation_IncrementClamp,
+        WGPUStencilOperation_DecrementClamp, WGPUStencilOperation_IncrementWrap, WGPUStencilOperation_DecrementWrap };
+    return (WGPUStencilFaceState){.compare = depth_modes[face.compare], .passOp = operations[face.pass],
+        .failOp = operations[face.fail], .depthFailOp = operations[face.depth_fail]};
+}
+
+static bool stencil_valid(StencilFace face) {
+    return (unsigned)face.compare < 9 && (unsigned)face.pass < 8 && (unsigned)face.fail < 8 && (unsigned)face.depth_fail < 8;
+}
+
 static WGPURenderPipeline pipeline_for(LunetSurface *surface, Program *program, int screen, int index) {
     if (program->state.topology < 3) index = 0;
     if (program->pipeline[screen][index]) return program->pipeline[screen][index];
     const WGPUPrimitiveTopology topologies[] = {WGPUPrimitiveTopology_TriangleList, WGPUPrimitiveTopology_LineList,
         WGPUPrimitiveTopology_PointList, WGPUPrimitiveTopology_TriangleStrip, WGPUPrimitiveTopology_LineStrip};
     const WGPUCullMode culls[] = {WGPUCullMode_None, WGPUCullMode_Back, WGPUCullMode_Front};
-    const WGPUCompareFunction depth_modes[] = {WGPUCompareFunction_Undefined, WGPUCompareFunction_Never,
-        WGPUCompareFunction_Less, WGPUCompareFunction_Equal, WGPUCompareFunction_LessEqual,
-        WGPUCompareFunction_Greater, WGPUCompareFunction_NotEqual, WGPUCompareFunction_GreaterEqual, WGPUCompareFunction_Always};
     const WGPUBlendComponent factors[] = {
         blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha),
         blend(WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_One), blend(WGPUBlendFactor_One, WGPUBlendFactor_Zero),
@@ -94,6 +114,7 @@ static WGPURenderPipeline pipeline_for(LunetSurface *surface, Program *program, 
     WGPUBlendState mix = {.color = factors[state.blend], .alpha = factors[state.blend]};
     WGPUColorTargetState color = WGPU_COLOR_TARGET_STATE_INIT;
     color.format = screen ? lunet_surface_format(surface) : WGPUTextureFormat_RGBA8Unorm;
+    color.writeMask = (WGPUColorWriteMask)state.color_mask;
     color.blend = state.blend == 2 ? NULL : &mix;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = program->shader;
@@ -102,17 +123,23 @@ static WGPURenderPipeline pipeline_for(LunetSurface *surface, Program *program, 
     fragment.targets = &color;
 
     WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
-    depth.format = WGPUTextureFormat_Depth32Float;
+    depth.format = WGPUTextureFormat_Depth24PlusStencil8;
     depth.depthCompare = depth_modes[state.depth_compare];
     depth.depthWriteEnabled = state.depth_write ? WGPUOptionalBool_True : WGPUOptionalBool_False;
+    if (state.stencil) {
+        depth.stencilFront = stencil_face(state.front);
+        depth.stencilBack = stencil_face(state.back);
+        depth.stencilReadMask = state.read_mask;
+        depth.stencilWriteMask = state.write_mask;
+    }
 
     WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     desc.layout = program->layout;
     desc.primitive.topology = topologies[state.topology];
     if (index) desc.primitive.stripIndexFormat = index == 2 ? WGPUIndexFormat_Uint32 : WGPUIndexFormat_Uint16;
     desc.primitive.cullMode = culls[state.cull];
-    desc.primitive.frontFace = WGPUFrontFace_CCW;
-    desc.depthStencil = state.depth_compare ? &depth : NULL;
+    desc.primitive.frontFace = state.clockwise_front ? WGPUFrontFace_CW : WGPUFrontFace_CCW;
+    desc.depthStencil = (state.depth_compare || state.stencil) ? &depth : NULL;
     desc.vertex.module = program->shader;
     desc.vertex.entryPoint = (WGPUStringView){program->vertex, strlen(program->vertex)};
     desc.vertex.bufferCount = program->buffer_count;
@@ -127,7 +154,8 @@ Program *lunet_program_open(LunetSurface *surface, const char *wgsl, const char 
                             const int *binding_types, uint32_t binding_count, const RasterState *state,
                             char *error, size_t capacity) {
     if (lunet_surface_faulted(surface) || (unsigned)state->topology >= 5 || (unsigned)state->blend >= 5 ||
-        (unsigned)state->cull >= 3 || (unsigned)state->depth_compare >= 9) return NULL;
+        (unsigned)state->cull >= 3 || (unsigned)state->depth_compare >= 9 ||
+        (state->stencil && (!stencil_valid(state->front) || !stencil_valid(state->back)))) return NULL;
     const WGPUVertexFormat formats[] = {WGPUVertexFormat_Float32, WGPUVertexFormat_Float32x2,
         WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Unorm8x4, WGPUVertexFormat_Uint32,
         WGPUVertexFormat_Uint32x2, WGPUVertexFormat_Uint32x4};
@@ -258,13 +286,13 @@ Bindings *lunet_program_bindings_open(LunetSurface *surface, Program *program, c
 typedef struct { WGPUBuffer buffer; uint32_t offset, bytes; } BufferRange;
 
 int lunet_program_begin_pass(LunetSurface *surface, SpriteTexture *target, void *depth,
-                             int clear_color, uint32_t rgba, const float *clear_depth) {
+                             int clear_color, uint32_t rgba, const float *clear_depth, const uint32_t *clear_stencil) {
     FrameCommands *commands = lunet_surface_commands(surface);
     lunet_frame_end_pass(commands);
     WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(surface);
     const WGPUColor clear = {(rgba & 255) / 255.0, ((rgba >> 8) & 255) / 255.0,
                             ((rgba >> 16) & 255) / 255.0, (rgba >> 24) / 255.0};
-    return color && lunet_frame_pass(commands, color, lunet_depth_view(depth), clear_color ? &clear : NULL, clear_depth) &&
+    return color && lunet_frame_pass_stencil(commands, color, lunet_depth_view(depth), clear_color ? &clear : NULL, clear_depth, clear_stencil) &&
            !lunet_surface_faulted(surface);
 }
 
@@ -273,7 +301,7 @@ void lunet_program_end_pass(LunetSurface *surface) { lunet_frame_end_pass(lunet_
 int lunet_program_draw(LunetSurface *surface, Program *program, Bindings *bindings,
                        SpriteTexture *target, void *depth, const BufferRange *vertices,
                        WGPUBuffer indices, int index_format, uint32_t first, uint32_t count, uint32_t instances,
-                       int32_t base_vertex, uint32_t first_instance, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+                       int32_t base_vertex, uint32_t first_instance, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t stencil_reference) {
     if (lunet_surface_faulted(surface)) return 0;
     WGPUTextureView color = target ? lunet_texture_view(target) : lunet_surface_view(surface);
     WGPURenderPipeline pipeline = pipeline_for(surface, program, target == NULL, indices ? index_format + 1 : 0);
@@ -281,6 +309,7 @@ int lunet_program_draw(LunetSurface *surface, Program *program, Bindings *bindin
     WGPURenderPassEncoder pass = lunet_frame_pass(lunet_surface_commands(surface), color, lunet_depth_view(depth), NULL, NULL);
     if (!pass) return 0;
     wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+    if (program->state.stencil) wgpuRenderPassEncoderSetStencilReference(pass, stencil_reference);
     wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height);
     for (uint32_t i = 0; i < program->buffer_count; i++)
         wgpuRenderPassEncoderSetVertexBuffer(pass, i, vertices[i].buffer, vertices[i].offset, vertices[i].bytes);

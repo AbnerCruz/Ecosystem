@@ -16,7 +16,14 @@ public unsafe partial class WgpuGraphicsBackend
     private readonly record struct NativeAttribute(VertexFormat Format, int Offset, int Location);
 
     [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct NativeRaster(PrimitiveTopology Topology, BlendMode Blend, MeshCullMode Cull, DepthCompare Depth, int DepthWrite);
+    private readonly record struct NativeRaster(PrimitiveTopology Topology, BlendMode Blend, MeshCullMode Cull, DepthCompare Depth,
+        int DepthWrite, int Stencil, NativeStencilFace Front, NativeStencilFace Back, uint ReadMask, uint WriteMask, uint ColorMask, int ClockwiseFront);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct NativeStencilFace(DepthCompare Compare, StencilOperation Pass, StencilOperation Fail, StencilOperation DepthFail)
+    {
+        public NativeStencilFace(StencilFace face) : this(face.Comparison, face.Pass, face.Fail, face.DepthFail) { }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NativeResource(nint Resource, RenderBindingKind Kind, int Filter, int Repeat);
@@ -29,12 +36,14 @@ public unsafe partial class WgpuGraphicsBackend
             out int stride, out int groups, out int attachments) == 0 ? null :
             new GraphicsPipelineLimits(checked((long)buffer), checked((long)uniform), slots, attributes, stride, groups, attachments);
 
-    void IProgrammableGraphicsBackend.BeginPass(Color? color, float? depth)
+    void IProgrammableGraphicsBackend.BeginPass(Color? color, float? depth, byte? stencil)
     {
         EnsureFrame();
         float clear = depth.GetValueOrDefault();
-        if (Native.ProgramBeginPass(_surface, CurrentTarget(), depth.HasValue ? DepthBuffer() : 0,
-            color.HasValue ? 1 : 0, color.GetValueOrDefault().PackedRgba, depth.HasValue ? &clear : null) == 0)
+        uint mask = stencil.GetValueOrDefault();
+        if (Native.ProgramBeginPass(_surface, CurrentTarget(), depth.HasValue || stencil.HasValue ? DepthBuffer() : 0,
+            color.HasValue ? 1 : 0, color.GetValueOrDefault().PackedRgba, depth.HasValue ? &clear : null,
+            stencil.HasValue ? &mask : null) == 0)
             throw new InvalidOperationException("O dispositivo não abriu a passagem gráfica.");
     }
 
@@ -80,7 +89,11 @@ public unsafe partial class WgpuGraphicsBackend
             foreach (var attribute in slot.Attributes)
                 attributes[next++] = new NativeAttribute(attribute.Format, attribute.Offset, attribute.Location);
         }
-        var raster = new NativeRaster(state.Topology, state.Blend, state.Cull, state.Depth, state.DepthWrite ? 1 : 0);
+        var stencil = state.Stencil;
+        var raster = new NativeRaster(state.Topology, state.Blend, state.Cull, state.Depth, state.DepthWrite ? 1 : 0,
+            stencil is null ? 0 : 1, new NativeStencilFace(stencil?.Front ?? default), new NativeStencilFace(stencil?.Back ?? default),
+            stencil?.ReadMask ?? 0, stencil?.WriteMask ?? 0,
+            (uint)(state.ColorMask ?? ColorWriteChannels.All), state.ClockwiseFront ? 1 : 0);
         Span<byte> diagnostic = stackalloc byte[4096];
         diagnostic.Clear();
         fixed (NativeLayout* layout = layouts)
@@ -135,7 +148,7 @@ public unsafe partial class WgpuGraphicsBackend
     }
 
     void IProgrammableGraphicsBackend.DrawProgram(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices,
-        GraphicsBuffer? indices, bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? area)
+        GraphicsBuffer? indices, bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? area, byte stencilReference)
     {
         EnsureFrame();
         var clip = Clip(area ?? _viewport);
@@ -143,11 +156,11 @@ public unsafe partial class WgpuGraphicsBackend
         Span<NativeVertexBuffer> buffers = stackalloc NativeVertexBuffer[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)
             buffers[i] = new NativeVertexBuffer(_programBuffers[vertices[i].Handle], 0, vertices[i].Size);
-        nint depth = bindings.Pipeline.State.Depth == DepthCompare.Disabled ? 0 : DepthBuffer();
+        nint depth = bindings.Pipeline.State is { Depth: DepthCompare.Disabled, Stencil: null } ? 0 : DepthBuffer();
         fixed (NativeVertexBuffer* slots = buffers)
             if (Native.ProgramDraw(_surface, _programs[bindings.Pipeline.Handle], _programBindings[bindings.Handle],
                 CurrentTarget(), depth, slots, indices is null ? 0 : _programBuffers[indices.Handle],
-                index32 ? 1 : 0, first, count, instances, baseVertex, firstInstance, clip.X, clip.Y, clip.Width, clip.Height) == 0)
+                index32 ? 1 : 0, first, count, instances, baseVertex, firstInstance, clip.X, clip.Y, clip.Width, clip.Height, stencilReference) == 0)
                 throw new InvalidOperationException("Falha no desenho programável wgpu.");
         FrameDrawCalls++;
     }
@@ -189,10 +202,10 @@ public unsafe partial class WgpuGraphicsBackend
         [DllImport(Library, EntryPoint = "lunet_program_bindings_close")]
         public static extern void ProgramBindingsClose(nint bindings);
         [DllImport(Library, EntryPoint = "lunet_program_begin_pass")]
-        public static extern int ProgramBeginPass(nint surface, nint target, nint depth, int clearColor, uint color, float* depthValue);
+        public static extern int ProgramBeginPass(nint surface, nint target, nint depth, int clearColor, uint color, float* depthValue, uint* stencilValue);
         [DllImport(Library, EntryPoint = "lunet_program_end_pass")] public static extern void ProgramEndPass(nint surface);
         [DllImport(Library, EntryPoint = "lunet_program_draw")]
         public static extern int ProgramDraw(nint surface, nint program, nint bindings, nint target, nint depth,
-            NativeVertexBuffer* slots, nint indices, int index32, int first, int count, int instances, int baseVertex, int firstInstance, int x, int y, int width, int height);
+            NativeVertexBuffer* slots, nint indices, int index32, int first, int count, int instances, int baseVertex, int firstInstance, int x, int y, int width, int height, uint stencilReference);
     }
 }

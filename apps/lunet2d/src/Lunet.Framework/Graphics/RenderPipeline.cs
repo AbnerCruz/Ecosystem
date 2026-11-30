@@ -118,6 +118,24 @@ public sealed class VertexLayout
     public IReadOnlyList<VertexAttribute> Attributes { get; }
 }
 
+/// <summary>Canais de cor que um pipeline pode modificar.</summary>
+[Flags]
+public enum ColorWriteChannels
+{
+    /// <summary>Preserva todos os canais.</summary>
+    None = 0,
+    /// <summary>Canal vermelho.</summary>
+    Red = 1,
+    /// <summary>Canal verde.</summary>
+    Green = 2,
+    /// <summary>Canal azul.</summary>
+    Blue = 4,
+    /// <summary>Canal alfa.</summary>
+    Alpha = 8,
+    /// <summary>Todos os canais.</summary>
+    All = Red | Green | Blue | Alpha
+}
+
 /// <summary>Configuração da rasterização programável.</summary>
 /// <example><code>var state = new RasterState(depth: DepthCompare.Less, depthWrite: true);</code></example>
 public readonly struct RasterState
@@ -142,6 +160,12 @@ public readonly struct RasterState
     public DepthCompare Depth { get; }
     /// <summary>Ativa escrita de profundidade.</summary>
     public bool DepthWrite { get; }
+    /// <summary>Configuração do stencil. Nulo desativa o teste.</summary>
+    public StencilState? Stencil { get; init; }
+    /// <summary>Máscara de gravação de cor. Nulo grava todos os canais.</summary>
+    public ColorWriteChannels? ColorMask { get; init; }
+    /// <summary>Trata vértices em sentido horário como a frente da primitiva.</summary>
+    public bool ClockwiseFront { get; init; }
 }
 
 /// <summary>Recurso gráfico persistente com conteúdo binário atualizável.</summary>
@@ -344,7 +368,7 @@ public sealed class GraphicsPass : IDisposable
 
 internal interface IProgrammableGraphicsBackend
 {
-    void BeginPass(Color? color, float? depth);
+    void BeginPass(Color? color, float? depth, byte? stencil);
     void EndPass();
     int CreateBuffer(int bytes, GraphicsBufferKind kind);
     void DeleteBuffer(int handle);
@@ -354,5 +378,5 @@ internal interface IProgrammableGraphicsBackend
     int CreateBindings(int program, ReadOnlySpan<RenderBinding> entries);
     void DeleteBindings(int handle);
     void DrawProgram(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices, GraphicsBuffer? indices,
-        bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? clip);
+        bool index32, int first, int count, int instances, int baseVertex, int firstInstance, RectI? clip, byte stencilReference);
 }

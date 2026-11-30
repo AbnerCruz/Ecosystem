@@ -88,7 +88,12 @@ void lunet_frame_open(FrameCommands *frame) {
 
 WGPURenderPassEncoder lunet_frame_pass(FrameCommands *frame, WGPUTextureView color, WGPUTextureView depth,
                                      const WGPUColor *clear_color, const float *clear_depth) {
-    if (frame->pass && frame->color == color && frame->depth == depth && !clear_color && !clear_depth)
+    return lunet_frame_pass_stencil(frame, color, depth, clear_color, clear_depth, NULL);
+}
+
+WGPURenderPassEncoder lunet_frame_pass_stencil(FrameCommands *frame, WGPUTextureView color, WGPUTextureView depth,
+                                     const WGPUColor *clear_color, const float *clear_depth, const uint32_t *clear_stencil) {
+    if (frame->pass && frame->color == color && frame->depth == depth && !clear_color && !clear_depth && !clear_stencil)
         return frame->pass;
     lunet_frame_end_pass(frame);
     if (!frame->encoder) frame->encoder = wgpuDeviceCreateCommandEncoder(lunet_surface_device(frame->surface), NULL);
@@ -102,6 +107,9 @@ WGPURenderPassEncoder lunet_frame_pass(FrameCommands *frame, WGPUTextureView col
     da.view = depth;
     da.depthLoadOp = clear_depth ? WGPULoadOp_Clear : WGPULoadOp_Load;
     da.depthStoreOp = WGPUStoreOp_Store;
+    da.stencilLoadOp = clear_stencil ? WGPULoadOp_Clear : WGPULoadOp_Load;
+    da.stencilStoreOp = WGPUStoreOp_Store;
+    if (clear_stencil) da.stencilClearValue = *clear_stencil;
     if (clear_depth) da.depthClearValue = *clear_depth;
     WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
     desc.colorAttachmentCount = color ? 1 : 0;

@@ -167,7 +167,7 @@ Depth *lunet_depth_open(MeshRenderer *renderer, uint32_t width, uint32_t height)
     if (!depth) return NULL;
     WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
     desc.dimension = WGPUTextureDimension_2D;
-    desc.format = WGPUTextureFormat_Depth32Float;
+    desc.format = WGPUTextureFormat_Depth24PlusStencil8;
     desc.size = (WGPUExtent3D){width, height, 1};
     desc.usage = WGPUTextureUsage_RenderAttachment;
     depth->texture = wgpuDeviceCreateTexture(lunet_surface_device(renderer->surface), &desc);
@@ -230,7 +230,7 @@ static WGPURenderPipeline mesh_pipeline(MeshRenderer *renderer, int screen, int 
     instance_layout.attributes = instance_attributes;
     const WGPUVertexBufferLayout layouts[] = {vertex_layout, instance_layout};
     WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
-    depth.format = WGPUTextureFormat_Depth32Float;
+    depth.format = WGPUTextureFormat_Depth24PlusStencil8;
     depth.depthCompare = depth_flags & 1 ? WGPUCompareFunction_LessEqual : WGPUCompareFunction_Always;
     depth.depthWriteEnabled = depth_flags & 2 ? WGPUOptionalBool_True : WGPUOptionalBool_False;
     WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;

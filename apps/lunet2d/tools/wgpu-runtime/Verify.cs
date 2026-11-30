@@ -136,6 +136,38 @@ if (!System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(computed).Seq
     Expect(21, 22, new Color(0, 255, 0).PackedRgba);
     Expect(30, 10, new Color(12, 14, 18).PackedRgba);
 }
+{
+    const string shader = """
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+            let p = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+            return vec4f(p[i], 0.5, 1);
+        }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0, 0, 1); }
+        """;
+    var device = new GraphicsDevice(backend, w, h);
+    device.Resize(w, h);
+    var write = new StencilFace(DepthCompare.Always, pass: StencilOperation.Replace);
+    var read = new StencilFace(DepthCompare.Equal, pass: StencilOperation.Keep);
+    using var writer = device.CreateRenderPipeline(shader, "vs", "fs", [], [], new RasterState(blend: BlendMode.Opaque)
+        { Stencil = new StencilState(write, write), ColorMask = ColorWriteChannels.None });
+    using var reader = device.CreateRenderPipeline(shader, "vs", "fs", [], [], new RasterState(blend: BlendMode.Opaque)
+        { Stencil = new StencilState(read, read, writeMask: 0) });
+    using var writeGroup = writer.Bind([]);
+    using var readGroup = reader.Bind([]);
+    if (!backend.BeginFrame()) throw new Exception("stencil frame");
+    using (device.BeginRenderPass(null, Color.Black, clearStencil: 0))
+        device.DrawPrimitives(writeGroup, [], 3, clip: new RectangleF(8, 8, 16, 16), stencilReference: 2);
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(16, 15, Color.Black.PackedRgba);
+    if (!backend.BeginFrame()) throw new Exception("stencil read frame");
+    using (device.BeginRenderPass(null))
+        device.DrawPrimitives(readGroup, [], 3, stencilReference: 2);
+    backend.EndFrame(true);
+    backend.CopyScreenRgba(pixels);
+    Expect(16, 15, new Color(255, 0, 0).PackedRgba);
+    Expect(2, 2, Color.Black.PackedRgba);
+}
 Console.WriteLine("GameHost Vulkan readback matched expected pixels");
 sealed class Scene(WgpuGraphicsBackend nativeBackend) : Game
 {

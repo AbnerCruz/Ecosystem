@@ -10354,6 +10354,98 @@
       ]
     },
     {
+      "id": "T:Lunet.Graphics.ColorWriteChannels",
+      "name": "ColorWriteChannels",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum ColorWriteChannels",
+      "summary": "Canais de cor que um pipeline pode modificar.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.All",
+          "name": "All",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels All = 15",
+          "summary": "Todos os canais.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.Alpha",
+          "name": "Alpha",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels Alpha = 8",
+          "summary": "Canal alfa.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.Blue",
+          "name": "Blue",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels Blue = 4",
+          "summary": "Canal azul.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.Green",
+          "name": "Green",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels Green = 2",
+          "summary": "Canal verde.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.None",
+          "name": "None",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels None = 0",
+          "summary": "Preserva todos os canais.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.ColorWriteChannels.Red",
+          "name": "Red",
+          "kind": "enum value",
+          "signature": "public const ColorWriteChannels Red = 1",
+          "summary": "Canal vermelho.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.ComputeLimits",
       "name": "ComputeLimits",
       "namespace": "Lunet.Graphics",
@@ -11443,6 +11535,19 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.GraphicsCapabilities.Stencil",
+          "name": "Stencil",
+          "kind": "property",
+          "signature": "public bool Stencil { get; }",
+          "summary": "Verdadeiro quando h\u00E1 attachment de profundidade e stencil de oito bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.GraphicsCapabilities.WgslDrawing",
           "name": "WgslDrawing",
           "kind": "property",
@@ -11739,10 +11844,10 @@
           "since": "0.0.1"
         },
         {
-          "id": "M:Lunet.Graphics.GraphicsDevice.BeginRenderPass(Lunet.Graphics.RenderTarget2D,System.Nullable{Lunet.Graphics.Color},System.Nullable{System.Single})",
+          "id": "M:Lunet.Graphics.GraphicsDevice.BeginRenderPass(Lunet.Graphics.RenderTarget2D,System.Nullable{Lunet.Graphics.Color},System.Nullable{System.Single},System.Nullable{System.Byte})",
           "name": "BeginRenderPass",
           "kind": "method",
-          "signature": "public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null)",
+          "signature": "public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null, byte? clearStencil = null)",
           "summary": "Abre uma passagem ordenada no alvo indicado durante um quadro.",
           "remarks": "",
           "parameters": [
@@ -11760,6 +11865,11 @@
               "name": "clearDepth",
               "type": "float?",
               "description": "Profundidade inicial de zero a um. Nulo mant\u00E9m o conte\u00FAdo."
+            },
+            {
+              "name": "clearStencil",
+              "type": "byte?",
+              "description": "Valor de stencil para todo o attachment. Nulo mant\u00E9m o conte\u00FAdo."
             }
           ],
           "returns": "Escopo que encerra o passe e restaura o alvo anterior.",
@@ -12146,10 +12256,10 @@
           "since": "0.0.1"
         },
         {
-          "id": "M:Lunet.Graphics.GraphicsDevice.DrawPrimitives(Lunet.Graphics.RenderBindings,System.ReadOnlySpan{Lunet.Graphics.GraphicsBuffer},System.Int32,System.Int32,System.Int32,Lunet.Graphics.GraphicsBuffer,System.Boolean,System.Int32,System.Int32,System.Nullable{Lunet.RectangleF})",
+          "id": "M:Lunet.Graphics.GraphicsDevice.DrawPrimitives(Lunet.Graphics.RenderBindings,System.ReadOnlySpan{Lunet.Graphics.GraphicsBuffer},System.Int32,System.Int32,System.Int32,Lunet.Graphics.GraphicsBuffer,System.Boolean,System.Int32,System.Int32,System.Nullable{Lunet.RectangleF},System.Byte)",
           "name": "DrawPrimitives",
           "kind": "method",
-          "signature": "public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan\u003CGraphicsBuffer\u003E vertices, int count, int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false, int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null)",
+          "signature": "public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan\u003CGraphicsBuffer\u003E vertices, int count, int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false, int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null, byte stencilReference = 0)",
           "summary": "Desenha v\u00E9rtices ou \u00EDndices com o pipeline associado ao grupo de bindings.",
           "remarks": "",
           "parameters": [
@@ -12202,6 +12312,11 @@
               "name": "clip",
               "type": "RectangleF?",
               "description": "\u00C1rea de recorte em coordenadas do alvo atual."
+            },
+            {
+              "name": "stencilReference",
+              "type": "byte",
+              "description": "Refer\u00EAncia de oito bits usada pelo teste e pela opera\u00E7\u00E3o Replace."
             }
           ],
           "returns": "",
@@ -14793,6 +14908,32 @@
           "since": "0.0.1"
         },
         {
+          "id": "P:Lunet.Graphics.RasterState.ClockwiseFront",
+          "name": "ClockwiseFront",
+          "kind": "property",
+          "signature": "public bool ClockwiseFront { get; init; }",
+          "summary": "Trata v\u00E9rtices em sentido hor\u00E1rio como a frente da primitiva.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.ColorMask",
+          "name": "ColorMask",
+          "kind": "property",
+          "signature": "public ColorWriteChannels? ColorMask { get; init; }",
+          "summary": "M\u00E1scara de grava\u00E7\u00E3o de cor. Nulo grava todos os canais.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
           "id": "P:Lunet.Graphics.RasterState.Cull",
           "name": "Cull",
           "kind": "property",
@@ -14824,6 +14965,19 @@
           "kind": "property",
           "signature": "public bool DepthWrite { get; }",
           "summary": "Ativa escrita de profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.RasterState.Stencil",
+          "name": "Stencil",
+          "kind": "property",
+          "signature": "public StencilState? Stencil { get; init; }",
+          "summary": "Configura\u00E7\u00E3o do stencil. Nulo desativa o teste.",
           "remarks": "",
           "parameters": [],
           "returns": "",
@@ -17651,6 +17805,328 @@
           "kind": "field",
           "signature": "public Vector2 TexCoord",
           "summary": "Coordenada de textura de 0 a 1.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.StencilFace",
+      "name": "StencilFace",
+      "namespace": "Lunet.Graphics",
+      "kind": "struct",
+      "signature": "public readonly struct StencilFace",
+      "summary": "Compara\u00E7\u00E3o e opera\u00E7\u00F5es de stencil para um lado da malha.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar write = new StencilFace(DepthCompare.Always, pass: StencilOperation.Replace);\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.StencilFace.#ctor(Lunet.Graphics.DepthCompare,Lunet.Graphics.StencilOperation,Lunet.Graphics.StencilOperation,Lunet.Graphics.StencilOperation)",
+          "name": "StencilFace",
+          "kind": "constructor",
+          "signature": "public StencilFace(DepthCompare comparison, StencilOperation pass = StencilOperation.Keep, StencilOperation fail = StencilOperation.Keep, StencilOperation depthFail = StencilOperation.Keep)",
+          "summary": "Configura as opera\u00E7\u00F5es para o resultado da compara\u00E7\u00E3o e do teste de profundidade.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "comparison",
+              "type": "DepthCompare",
+              "description": "Compara a refer\u00EAncia aos bits armazenados. Disabled aceita todos."
+            },
+            {
+              "name": "pass",
+              "type": "StencilOperation",
+              "description": "Opera\u00E7\u00E3o quando stencil e profundidade passam."
+            },
+            {
+              "name": "fail",
+              "type": "StencilOperation",
+              "description": "Opera\u00E7\u00E3o quando stencil falha."
+            },
+            {
+              "name": "depthFail",
+              "type": "StencilOperation",
+              "description": "Opera\u00E7\u00E3o quando stencil passa e profundidade falha."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilFace.Comparison",
+          "name": "Comparison",
+          "kind": "property",
+          "signature": "public DepthCompare Comparison { get; }",
+          "summary": "Compara\u00E7\u00E3o aplic\u00E1vel ao lado da malha.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilFace.DepthFail",
+          "name": "DepthFail",
+          "kind": "property",
+          "signature": "public StencilOperation DepthFail { get; }",
+          "summary": "Opera\u00E7\u00E3o ap\u00F3s falha de profundidade.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilFace.Fail",
+          "name": "Fail",
+          "kind": "property",
+          "signature": "public StencilOperation Fail { get; }",
+          "summary": "Opera\u00E7\u00E3o ap\u00F3s falha de stencil.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilFace.Pass",
+          "name": "Pass",
+          "kind": "property",
+          "signature": "public StencilOperation Pass { get; }",
+          "summary": "Opera\u00E7\u00E3o ap\u00F3s aprova\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.StencilOperation",
+      "name": "StencilOperation",
+      "namespace": "Lunet.Graphics",
+      "kind": "enum",
+      "signature": "public enum StencilOperation",
+      "summary": "Opera\u00E7\u00E3o aplicada ao valor de stencil de um fragmento.",
+      "remarks": "",
+      "examples": [],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.DecrementClamp",
+          "name": "DecrementClamp",
+          "kind": "enum value",
+          "signature": "public const StencilOperation DecrementClamp = 5",
+          "summary": "Decrementa com satura\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.DecrementWrap",
+          "name": "DecrementWrap",
+          "kind": "enum value",
+          "signature": "public const StencilOperation DecrementWrap = 7",
+          "summary": "Decrementa com retorno ao maior valor.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.IncrementClamp",
+          "name": "IncrementClamp",
+          "kind": "enum value",
+          "signature": "public const StencilOperation IncrementClamp = 4",
+          "summary": "Incrementa com satura\u00E7\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.IncrementWrap",
+          "name": "IncrementWrap",
+          "kind": "enum value",
+          "signature": "public const StencilOperation IncrementWrap = 6",
+          "summary": "Incrementa com retorno a zero.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.Invert",
+          "name": "Invert",
+          "kind": "enum value",
+          "signature": "public const StencilOperation Invert = 3",
+          "summary": "Inverte os bits.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.Keep",
+          "name": "Keep",
+          "kind": "enum value",
+          "signature": "public const StencilOperation Keep = 0",
+          "summary": "Preserva o valor.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.Replace",
+          "name": "Replace",
+          "kind": "enum value",
+          "signature": "public const StencilOperation Replace = 2",
+          "summary": "Grava a refer\u00EAncia do draw.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "F:Lunet.Graphics.StencilOperation.Zero",
+          "name": "Zero",
+          "kind": "enum value",
+          "signature": "public const StencilOperation Zero = 1",
+          "summary": "Grava zero.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Graphics.StencilState",
+      "name": "StencilState",
+      "namespace": "Lunet.Graphics",
+      "kind": "class",
+      "signature": "public sealed class StencilState",
+      "summary": "Estados de stencil separados por face e m\u00E1scaras de bits.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nvar face = new StencilFace(DepthCompare.Equal);\nvar mask = new RasterState(blend: BlendMode.Opaque) { Stencil = new StencilState(face, face) };\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Graphics.StencilState.#ctor(Lunet.Graphics.StencilFace,Lunet.Graphics.StencilFace,System.Byte,System.Byte)",
+          "name": "StencilState",
+          "kind": "constructor",
+          "signature": "public StencilState(StencilFace front, StencilFace back, byte readMask = 255, byte writeMask = 255)",
+          "summary": "Define os dois lados e as m\u00E1scaras para o attachment de oito bits.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "front",
+              "type": "StencilFace",
+              "description": "Configura\u00E7\u00E3o para faces frontais."
+            },
+            {
+              "name": "back",
+              "type": "StencilFace",
+              "description": "Configura\u00E7\u00E3o para faces traseiras."
+            },
+            {
+              "name": "readMask",
+              "type": "byte",
+              "description": "Bits usados para comparar."
+            },
+            {
+              "name": "writeMask",
+              "type": "byte",
+              "description": "Bits que podem ser gravados."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilState.Back",
+          "name": "Back",
+          "kind": "property",
+          "signature": "public StencilFace Back { get; }",
+          "summary": "Configura\u00E7\u00E3o do lado traseiro.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilState.Front",
+          "name": "Front",
+          "kind": "property",
+          "signature": "public StencilFace Front { get; }",
+          "summary": "Configura\u00E7\u00E3o do lado frontal.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilState.ReadMask",
+          "name": "ReadMask",
+          "kind": "property",
+          "signature": "public byte ReadMask { get; }",
+          "summary": "M\u00E1scara aplicada aos bits lidos.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "P:Lunet.Graphics.StencilState.WriteMask",
+          "name": "WriteMask",
+          "kind": "property",
+          "signature": "public byte WriteMask { get; }",
+          "summary": "M\u00E1scara aplicada aos bits gravados.",
           "remarks": "",
           "parameters": [],
           "returns": "",

@@ -14,8 +14,9 @@ public sealed partial class GraphicsDevice
     /// <param name="target">Alvo de cor, ou nulo para desenhar na superfície.</param>
     /// <param name="clearColor">Cor inicial para todo o attachment. Nulo mantém o conteúdo.</param>
     /// <param name="clearDepth">Profundidade inicial de zero a um. Nulo mantém o conteúdo.</param>
+    /// <param name="clearStencil">Valor de stencil para todo o attachment. Nulo mantém o conteúdo.</param>
     /// <returns>Escopo que encerra o passe e restaura o alvo anterior.</returns>
-    public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null)
+    public GraphicsPass BeginRenderPass(RenderTarget2D? target, Color? clearColor = null, float? clearDepth = null, byte? clearStencil = null)
     {
         GuardSpatialState();
         if (_explicitPass is not null) throw new InvalidOperationException("Já existe uma passagem gráfica explícita.");
@@ -26,7 +27,7 @@ public sealed partial class GraphicsDevice
         SetRenderTarget(target);
         try
         {
-            backend.BeginPass(clearColor, clearDepth);
+            backend.BeginPass(clearColor, clearDepth, clearStencil);
             return _explicitPass = new GraphicsPass(this, previous);
         }
         catch
@@ -73,7 +74,8 @@ public sealed partial class GraphicsDevice
         if (source.Contains('\0') || vertex.Contains('\0') || fragment.Contains('\0'))
             throw new ArgumentException("WGSL e pontos de entrada não podem conter bytes nulos.");
         if (!Enum.IsDefined(state.Topology) || !Enum.IsDefined(state.Blend) || !Enum.IsDefined(state.Cull) ||
-            !Enum.IsDefined(state.Depth) || (state.DepthWrite && state.Depth == DepthCompare.Disabled))
+            !Enum.IsDefined(state.Depth) || (state.DepthWrite && state.Depth == DepthCompare.Disabled) ||
+            (state.ColorMask is { } channels && (channels & ~ColorWriteChannels.All) != ColorWriteChannels.None))
             throw new ArgumentException("Estado de rasterização inválido.", nameof(state));
         var locations = new HashSet<int>();
         VertexLayout[] slots = layouts.ToArray();
@@ -115,9 +117,10 @@ public sealed partial class GraphicsDevice
     /// <param name="baseVertex">Deslocamento aplicado aos índices antes de acessar os vértices.</param>
     /// <param name="firstInstance">Primeira instância usada pelo vertex shader.</param>
     /// <param name="clip">Área de recorte em coordenadas do alvo atual.</param>
+    /// <param name="stencilReference">Referência de oito bits usada pelo teste e pela operação Replace.</param>
     public void DrawPrimitives(RenderBindings bindings, ReadOnlySpan<GraphicsBuffer> vertices, int count,
         int first = 0, int instances = 1, GraphicsBuffer? indices = null, bool index32 = false,
-        int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null)
+        int baseVertex = 0, int firstInstance = 0, RectangleF? clip = null, byte stencilReference = 0)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         RenderPipeline pipeline = bindings.Pipeline;
@@ -154,6 +157,6 @@ public sealed partial class GraphicsDevice
         GuardSpatialState();
         if (count != 0 && instances != 0)
             Programmable.DrawProgram(bindings, vertices, indices, index32, first, count, instances, baseVertex, firstInstance,
-                clip is { } rect ? ToScissor(rect) : null);
+                clip is { } rect ? ToScissor(rect) : null, stencilReference);
     }
 }

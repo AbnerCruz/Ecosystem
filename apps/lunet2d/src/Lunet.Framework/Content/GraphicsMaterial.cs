@@ -56,7 +56,12 @@ public sealed class GraphicsMaterial : IDisposable
     {
         VertexLayout[] layouts = definition.Slots.Select(slot => new VertexLayout(slot.Stride, slot.PerInstance,
             slot.Attributes.Select(a => new VertexAttribute(a.Location, a.Format, a.Offset)).ToArray())).ToArray();
-        var state = new RasterState(definition.Topology, definition.Blend, definition.Cull, definition.Depth, definition.DepthWrite);
+        var state = new RasterState(definition.Topology, definition.Blend, definition.Cull, definition.Depth, definition.DepthWrite)
+        {
+            ColorMask = definition.ColorMask,
+            ClockwiseFront = definition.ClockwiseFront,
+            Stencil = definition.Stencil?.Build()
+        };
         RenderPipeline pipeline = device.CreateRenderPipeline(source(definition.Shader), definition.Vertex, definition.Fragment,
             layouts, definition.Bindings.Select(binding => binding.Kind).ToArray(), state);
         var uniforms = new GraphicsBuffer?[definition.Bindings.Length];
@@ -97,6 +102,24 @@ public sealed class GraphicsMaterial : IDisposable
     }
 }
 
+internal sealed class MaterialStencilFace
+{
+    public DepthCompare Compare { get; set; } = DepthCompare.Always;
+    public StencilOperation Pass { get; set; }
+    public StencilOperation Fail { get; set; }
+    public StencilOperation DepthFail { get; set; }
+    internal StencilFace Build() => new(Compare, Pass, Fail, DepthFail);
+}
+
+internal sealed class MaterialStencil
+{
+    public MaterialStencilFace Front { get; set; } = new();
+    public MaterialStencilFace Back { get; set; } = new();
+    public byte ReadMask { get; set; } = 255;
+    public byte WriteMask { get; set; } = 255;
+    internal StencilState Build() => new(Front?.Build() ?? default, Back?.Build() ?? default, ReadMask, WriteMask);
+}
+
 internal sealed record MaterialAttribute(int Location, VertexFormat Format, int Offset);
 internal sealed record MaterialSlot(int Stride, bool PerInstance, MaterialAttribute[] Attributes);
 internal sealed record MaterialBinding(RenderBindingKind Kind, string? Path = null, float[]? Values = null,
@@ -113,6 +136,9 @@ internal sealed record MaterialDefinition
     public MeshCullMode Cull { get; set; }
     public DepthCompare Depth { get; set; }
     public bool DepthWrite { get; set; }
+    public ColorWriteChannels? ColorMask { get; set; }
+    public bool ClockwiseFront { get; set; }
+    public MaterialStencil? Stencil { get; set; }
     public MaterialSlot[] Slots { get; set; } = [];
     public MaterialBinding[] Bindings { get; set; } = [];
 
