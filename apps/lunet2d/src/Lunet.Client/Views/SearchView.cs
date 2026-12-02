@@ -99,7 +99,23 @@ public sealed class SearchView : UserControl
     }
 
     /// <summary>Runs the search now (the pause in typing elapsed; tests call it directly).</summary>
-    public async Task RunAsync()
+    public Task RunAsync()
+    {
+        var run = RunCoreAsync();
+        _latest = run;
+        return Settle(run);
+    }
+
+    private Task _latest = Task.CompletedTask;
+
+    /// <summary>A search that a newer one replaced completes only when the newest is done: whoever awaits sees fresh results.</summary>
+    private async Task Settle(Task run)
+    {
+        await run;
+        while (!ReferenceEquals(_latest, run) && !_latest.IsCompleted) { run = _latest; await run; }
+    }
+
+    private async Task RunCoreAsync()
     {
         _debounce.Stop();
         _running?.Cancel();
