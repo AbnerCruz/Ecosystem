@@ -124,7 +124,8 @@
     "Nada desta revisão foi testado no aparelho. Os 22 FPS (BASE) e 15 FPS (MAX) do Moto G32 são do APK experimental 7962db40, anterior ao agrupamento de comandos.",
     "Os números do benchmark no emulador vêm de SwiftShader e não medem desempenho físico.",
     "O GLES continua padrão. O wgpu é opcional por projeto até a comparação no aparelho.",
-    "O ganho da compilação otimizada e do GLES sem JNI no aparelho não foi medido. Os 22/15 FPS são anteriores a essas mudanças."
+    "O ganho da compilação otimizada e do GLES sem JNI no aparelho não foi medido. Os 22/15 FPS são anteriores a essas mudanças.",
+    "Divergência de documentos: o AGENTS.md raiz §1.4 resume a linguagem visual como 'profundidade por tom, não por borda', mas docs/design/linguagem-visual.md (normativo) trata borda e sombra como ferramentas conforme função. Prevalece o documento normativo (NN-010). Por isso o D6 do LUNET-537 (remover bordas) não foi executado. A correção do resumo no AGENTS.md raiz fica para quem cuida da governança."
   ],
   "blockers": [],
   "next_actions": [
