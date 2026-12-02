@@ -4,6 +4,7 @@
 
 - Backend wgpu/Vulkan opcional por projeto (`"graphicsBackend": "wgpu"` em `lunet.json`). O GLES continua padrão até a comparação no aparelho. Comandos agrupados num encoder, instancing, buffers, pipelines WGSL de vértice, fragmento e compute, stencil, alvos lineares/sRGB/HDR, malhas e profundidade, importação GLB estática e shaders GLSL legados compilados localmente.
 - Studios de sprites (camadas e clips), geometria, composição, animação, shaders, física, vetor/SVG, atlas, peças, interface, partículas, tilemaps (Tiled), áudio em blocos com WAV e dados (CSV).
+- Desempenho: o código dos jogos passa a ser compilado com otimização, no Preview, em Jogar e no APK exportado. Antes, o assembly Debug desligava as otimizações do JIT para o jogo inteiro. O APK do Lunet também passa a ser compilado em Release. Os números de linha dos erros continuam vindo do PDB.
 - Benchmark reproduzível GLES × wgpu em `samples/graphics-bench`, executado também no emulador do CI.
 - SPEC e ADR 0014: Lunet IDE é o produto; especialização 2D/2.5D sem restringir a capacidade; Lunet Engine é só conceito futuro.
 - Sem validação no aparelho desta revisão (DEVICE pendente).

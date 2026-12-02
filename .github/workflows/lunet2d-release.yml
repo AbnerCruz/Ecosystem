@@ -241,14 +241,16 @@ jobs:
             apps/lunet2d/dist/bench/bench.tsv
             apps/lunet2d/dist/bench/android-bench-*
           if-no-files-found: warn
+      # Release: the IDE, Framework and Runtime that run the games ship optimized (a Debug build disables
+      # compiler optimizations for every assembly of the app; LUNET-535/547).
       - name: Build APK
         run: >
-          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug
+          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Release
           -p:AndroidSdkDirectory="$ANDROID_HOME"
           -p:GITHUB_RUN_NUMBER="$(tr -d '[:space:]' < VERSION_CODE)"
       - name: Collect APK
         run: |
-          apk=$(find src/Lunet.Android/bin -name '*-Signed.apk' | head -n1)
+          apk=$(find src/Lunet.Android/bin/Release -name '*-Signed.apk' | head -n1)
           test -n "$apk" || { echo "APK assinado não encontrado"; find src/Lunet.Android/bin -name '*.apk'; exit 1; }
           mkdir -p dist
           cp "$apk" dist/lunet.apk

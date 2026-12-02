@@ -139,6 +139,16 @@ A sessão do Codex parou por limite de uso no head `f8a630a`. O trabalho continu
 | Emulação com logs e capturas | ver CI do PR | Jornadas `ci-android-journey.sh`, `ci-android-bench.sh` e `ci-android-shell.sh` no Android 13 x86_64. |
 | CI, merge e release | em andamento | Versão `0.0.1-dev.1000623`, que atualiza por cima de 1000622. |
 
+### Compilação otimizada (02/12)
+
+Até a versão 1000622, dois pontos tiravam desempenho de todo jogo:
+- **Jogo em modo Debug:** `GameCompiler` compilava o jogo em `OptimizationLevel.Debug`. O assembly levava `DebuggableAttribute(DisableOptimizations)`, e o JIT gerava código sem otimização no Preview, em Jogar e no APK exportado.
+- **App em modo Debug:** o APK publicado do Lunet era compilado com `-c Debug`.
+
+Agora as duas coisas são compiladas em Release. O teste `GameCompilerOptimizationTests` confere que o JIT fica livre para otimizar e que erros continuam com arquivo e linha.
+
+Os 22/15 FPS do Moto G32 foram medidos antes dessa mudança. O ganho no aparelho ainda não foi medido.
+
 ### DEVICE (não executado por agente)
 
 Roteiro físico: `samples/graphics-bench/README.md` (GLES × wgpu, duas séries de cada) e, com o mesmo APK, um projeto existente aberto, editado, salvo, reaberto e exportado offline. Nenhum desses itens foi validado no aparelho por esta sessão.
