@@ -64,7 +64,7 @@ public sealed class CompositionStudioView : UserControl
         var root = new DockPanel();
         var header = LunetUi.StudioHeader("Composição", path, () => Close(), ActionButton("Salvar", () => Save()));
         Add(root, header, Dock.Top);
-        var previewActions = Row(_camera, ActionButton("Prévia", () => _ = Preview()), ActionButton("Salvar PNG", ExportFrame));
+        var previewActions = Row(LunetUi.Labeled("Câmera", _camera), ActionButton("Prévia", () => _ = Preview()), ActionButton("Salvar PNG", ExportFrame));
         Add(root, previewActions, Dock.Top);
         Add(root, _image, Dock.Top);
         _notice.TextWrapping = TextWrapping.Wrap;
@@ -75,18 +75,18 @@ public sealed class CompositionStudioView : UserControl
             Avalonia.Threading.DispatcherPriority.Background);
 
         var sections = new StackPanel { Spacing = LunetTokens.Space.Xs, Margin = new Thickness(LunetTokens.Space.S) };
-        sections.Children.Add(Row(_assets, ActionButton("Instanciar", () => Change(() =>
+        sections.Children.Add(Row(LunetUi.Labeled("Recurso", _assets), ActionButton("Instanciar", () => Change(() =>
         {
             if (_assets.SelectedItem is not AssetOption asset) throw new InvalidOperationException("Selecione um recurso.");
             var node = _objects.SelectedItem as CompositionItem;
             return _editor.Add(asset.Kind, asset.ContentPath, node?.Kind == CompositionResource.Group ? node.Id : null);
         })), ActionButton("Adicionar grupo", () => Change(() => _editor.Add(CompositionResource.Group, null)))));
-        sections.Children.Add(Row(_objects, ActionButton("Duplicar", () => Change(() => _editor.Duplicate(Selected().Id))),
+        sections.Children.Add(Row(LunetUi.Labeled("Instância", _objects), ActionButton("Duplicar", () => Change(() => _editor.Duplicate(Selected().Id))),
             ActionButton("Remover", () => Change(() => { _editor.Remove(Selected().Id); return null; }))));
         sections.Children.Add(Row(ActionButton("Mover antes", () => Move(-1)), ActionButton("Mover depois", () => Move(1)),
             ActionButton("Desfazer", () => Change(() => { _editor.Undo(); return null; })),
             ActionButton("Refazer", () => Change(() => { _editor.Redo(); return null; }))));
-        sections.Children.Add(Row(_name, _parent, _hidden, _billboard));
+        sections.Children.Add(Row(_name, LunetUi.Labeled("Grupo pai", _parent), _hidden, LunetUi.Labeled("Orientação", _billboard)));
         sections.Children.Add(Row(_position, _scale, _rotation, _pivot, _size, _alphaCutoff, ActionButton("Aplicar instância", Apply)));
         sections.Children.Add(Row(_cameraId, _eye, _aim, _orthographic, ActionButton("Aplicar câmera", ApplyCamera)));
         var color = Field("Fundo R G B A (0–255)");

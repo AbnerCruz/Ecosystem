@@ -65,7 +65,7 @@ public sealed class AnimationStudioView : UserControl
         var controls = new StackPanel { Spacing = LunetTokens.Space.Xxs, Margin = new Thickness(LunetTokens.Space.S) };
         controls.Children.Add(new WrapPanel
         {
-            Children = { _name, _duration, _wrap, Button("Aplicar clip", () => Edit(() =>
+            Children = { _name, _duration, LunetUi.Labeled("Repetição", _wrap), Button("Aplicar clip", () => Edit(() =>
                 _editor.Settings(_name.Text ?? "", Parse(_duration), Pick<AnimationWrap>(_wrap)))) }
         });
         var target = Field("ID do alvo");
@@ -73,16 +73,16 @@ public sealed class AnimationStudioView : UserControl
         var type = Choices<AnimationValueType>();
         controls.Children.Add(new WrapPanel
         {
-            Children = { target, property, type, Button("Adicionar trilha", () => Edit(() =>
+            Children = { target, property, LunetUi.Labeled("Tipo de valor", type), Button("Adicionar trilha", () => Edit(() =>
                 _editor.AddTrack(target.Text ?? "", property.Text ?? "", Pick<AnimationValueType>(type)))) }
         });
-        controls.Children.Add(new WrapPanel { Children = { _tracks, Button("Remover trilha", () => Edit(() => _editor.RemoveTrack(SelectedTrack()))) } });
-        controls.Children.Add(new WrapPanel { Children = { _keys, Button("Remover chave", () => Edit(() => _editor.RemoveKey(SelectedTrack(), Parse(_seconds)))) } });
+        controls.Children.Add(new WrapPanel { Children = { LunetUi.Labeled("Trilha", _tracks), Button("Remover trilha", () => Edit(() => _editor.RemoveTrack(SelectedTrack()))) } });
+        controls.Children.Add(new WrapPanel { Children = { LunetUi.Labeled("Chave", _keys), Button("Remover chave", () => Edit(() => _editor.RemoveKey(SelectedTrack(), Parse(_seconds)))) } });
         controls.Children.Add(new WrapPanel
         {
             Children =
             {
-                _seconds, _values, _ease, _step,
+                _seconds, _values, LunetUi.Labeled("Curva", _ease), _step,
                 Button("Usar cursor", () => { _seconds.Text = Number(_time.Value); FillValues(_time.Value); }),
                 Button("Gravar chave", () => Edit(() => _editor.SetKey(SelectedTrack(), Parse(_seconds),
                     (_values.Text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)

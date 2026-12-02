@@ -218,6 +218,21 @@ public static class LunetUi
         return bar;
     }
 
+    /// <summary>
+    /// A compact label over a choice (a ComboBox in a tool row): once a value is picked the placeholder is gone, and
+    /// "Once" or "Linear" alone does not say what was chosen. The label also names the control for a screen reader.
+    /// </summary>
+    public static StackPanel Labeled(string label, Control control)
+    {
+        if (string.IsNullOrEmpty(AutomationProperties.GetName(control))) AutomationProperties.SetName(control, label);
+        control.VerticalAlignment = VerticalAlignment.Bottom;
+        return new StackPanel
+        {
+            Spacing = 2, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, LunetTokens.Space.Xxs, 0),
+            Children = { Text(label, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary, FontWeight.Medium), control },
+        };
+    }
+
     public static TextBlock Section(string text)
     {
         var t = Text(text.ToUpperInvariant(), LunetTokens.Type.Label, LunetTokens.Color.TextTertiary, FontWeight.SemiBold);
