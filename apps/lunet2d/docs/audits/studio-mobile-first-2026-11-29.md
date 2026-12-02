@@ -33,3 +33,26 @@ No Android, o MediaPlayer solicita foco após preparar e libera o foco ao parar,
 A captura Android da primeira execução mostrou os rótulos do transporte cortados a 320 px. O teste da casca reproduziu `Padrão` com 52 DIP de texto a partir de x=44 em um botão de 91 DIP. Os três rótulos passam a usar todo o espaço necessário, com alvos de 52 DIP. O teste de layout verifica as três ações nessa largura.
 
 Em Linux, uma segunda execução nativa usou a saída SDL de captura cadenciada. A saída do padrão cresceu de 45.056 para 135.168 bytes e permaneceu em 135.168 bytes após **Parar**. Na reprodução inteira, os primeiros 1.024 frames foram silêncio de saída. Os 27.648 frames seguintes conferiram com as amostras PCM16 do WAV salvo. Essa medição não inclui alto-falantes físicos.
+
+## Retomada de 02/12/2026 (Claude, PR #1074)
+
+O Codex parou em `f8a630a`. A retomada continuou na mesma branch, sem reset nem force-push.
+
+| Achado | Correção | Evidência |
+|---|---|---|
+| Animação, Peças, Atlas e Composição não tinham teste de interface | Jornadas pela própria tela: criar, editar, salvar, reabrir e consumir pelo `ContentManager` | `StudioJourneyTests` (4) |
+| A auditoria UX12 não cobria nenhum Studio | Cobre os 15. `ComboBox` e `CheckBox` subiram de 32 dp para 48 dp; as amostras de cor (28 a 36 dp) ganharam área de toque de 48 dp, com o mesmo círculo; os tiles do mapa passaram a 48 dp | `StudioAccessibilityTests` (2) |
+| Os Studios de formulário tinham título solto, botões encostados na borda e campos só com placeholder | `LunetUi.StudioHeader` em nove Studios, margem lateral e o nome do campo visível acima do valor | Capturas headless a 412 dp, antes e depois |
+| No editor escuro, o JSON escondia dois-pontos e vírgulas, e o XML ficava em azul-escuro | `CodeSurface.JsonHighlighting` e `XmlHighlighting` com a paleta do C# | Captura da Física |
+| Sem a biblioteca wgpu, Geometria e Composição mostravam a lista de caminhos do carregador nativo | Uma frase, e a edição continua | Captura da Geometria |
+| O Vetor cortava os campos de 56 dp | Área de ferramentas comporta duas linhas | Captura do Vetor |
+| A Composição abria com a prévia preta | Renderiza a câmera ao abrir | — |
+| A jornada integrada não consumia partículas nem som | O jogo C# carrega os dois | `ProjectJourneyTests` |
+| Faltava manual de como o jogo usa cada Studio | `docs/manual/recursos-dos-studios.md`, com exemplo completo compilado | `ManualF5Tests` |
+
+Verificado e sem mudança:
+- O `SpriteBatch` não aloca com 10.000 sprites, ordenados ou não, com uma ou duas texturas.
+- O laço do jogo não aloca por quadro. Isso virou `GameLoopAllocationTests`.
+- Abrir e fechar os Studios 20 vezes não mostrou vazamento próprio. Até um controle trivial fica retido pelo harness headless, então a medida só serve como comparação.
+
+Suíte completa: 1.530 testes, Debug. Nada foi testado no aparelho.
