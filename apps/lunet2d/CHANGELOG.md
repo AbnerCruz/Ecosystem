@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1-dev.1000623 — Fundação gráfica espacial e Studios de autoria (LUNET-547/548)
+
+- Backend wgpu/Vulkan opcional por projeto (`"graphicsBackend": "wgpu"` em `lunet.json`). O GLES continua padrão até a comparação no aparelho. Comandos agrupados num encoder, instancing, buffers, pipelines WGSL de vértice, fragmento e compute, stencil, alvos lineares/sRGB/HDR, malhas e profundidade, importação GLB estática e shaders GLSL legados compilados localmente.
+- Studios de sprites (camadas e clips), geometria, composição, animação, shaders, física, vetor/SVG, atlas, peças, interface, partículas, tilemaps (Tiled), áudio em blocos com WAV e dados (CSV).
+- Benchmark reproduzível GLES × wgpu em `samples/graphics-bench`, executado também no emulador do CI.
+- SPEC e ADR 0014: Lunet IDE é o produto; especialização 2D/2.5D sem restringir a capacidade; Lunet Engine é só conceito futuro.
+- Sem validação no aparelho desta revisão (DEVICE pendente).
+
 ## 0.0.1-dev.1000622 — Interoperabilidade Point e Size
 
 - Novos projetos no perfil Amplo recebem aliases Point e Size, sem importar Color ou RectangleF de System.Drawing. Projetos existentes continuam intactos.

@@ -1,0 +1,127 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261202-lunet-547-548-retomada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-02T12:00:00Z",
+  "agent": {
+    "id": "claude-lunet-547-548",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-547",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "codex/lunet-integrated-20261129",
+  "base_commit": "f8a630a64759957349045ff7781a4377809290f2",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1074",
+  "files_changed": [
+    ".github/workflows/lunet2d-release.yml",
+    "apps/lunet2d/AgentsChat.md",
+    "apps/lunet2d/CHANGELOG.md",
+    "apps/lunet2d/ROADMAP.md",
+    "apps/lunet2d/VERSION",
+    "apps/lunet2d/VERSION_CODE",
+    "apps/lunet2d/docs/SPEC.md",
+    "apps/lunet2d/docs/adr/0007-framework-ide-studio-code-first.md",
+    "apps/lunet2d/docs/adr/0014-lunet-ide-e-engine-conceitual.md",
+    "apps/lunet2d/docs/api/lunet-framework.json",
+    "apps/lunet2d/docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md",
+    "apps/lunet2d/docs/research/lunet-ide-engine-delimitacao-2026-11-29.md",
+    "apps/lunet2d/samples/graphics-bench/Game.cs",
+    "apps/lunet2d/samples/graphics-bench/README.md",
+    "apps/lunet2d/samples/graphics-bench/lunet.json",
+    "apps/lunet2d/src/Lunet.Framework/Graphics/ParticleSettings.cs",
+    "apps/lunet2d/tests/Lunet.Tests/GraphicsBenchSampleTests.cs",
+    "apps/lunet2d/tools/ci-android-bench.sh",
+    "docs/governance/handoffs/HO-20261202-lunet-547-548-retomada.json"
+  ],
+  "work_completed": [
+    "Retomada do PR #1074 no head f8a630a do Codex, preservando os 49 commits, sem reset nem force-push.",
+    "ParticleSizeKey ganhou exemplo compilável e a API foi regenerada pelo processo oficial (LUNET_UPDATE_DOCS=1), sem enfraquecer o teste.",
+    "O commit documental 78dba0b foi incorporado e SPEC §1/§2/§13 e ADR 0007 foram reconciliados pelo ADR 0014: Lunet IDE é o produto; especialização 2D/2.5D sem restringir a capacidade; Lunet Engine é só conceito futuro.",
+    "Benchmark reproduzível GLES × wgpu (samples/graphics-bench) com cargas 100/2048/10000, ordenadas e com textura alternada, exportado e executado nos dois backends no emulador do CI.",
+    "Versão 0.0.1-dev.1000623 e relatório de aceite com o estado real de cada critério."
+  ],
+  "verification": [
+    {
+      "check": "Suíte Debug completa: 1.521 testes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/Lunet.Tests"
+    },
+    {
+      "check": "Suíte Release completa: 1.521 testes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/Lunet.Tests -c Release"
+    },
+    {
+      "check": "DocumentedExamplesTests e cobertura da documentação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "30 testes de documentação após a regeneração"
+    },
+    {
+      "check": "GraphicsBenchSampleTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O projeto compila no compilador de produção e emite 18 janelas BENCH no host de gravação"
+    },
+    {
+      "check": "Consistência do Ecosystem: 22 checks",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs"
+    }
+  ],
+  "known_issues": [
+    "Nada desta revisão foi testado no aparelho. Os 22 FPS (BASE) e 15 FPS (MAX) do Moto G32 são do APK experimental 7962db40, anterior ao agrupamento de comandos.",
+    "Os números do benchmark no emulador vêm de SwiftShader e não medem desempenho físico.",
+    "O GLES continua padrão. O wgpu é opcional por projeto até a comparação no aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI verde do PR #1074, integração pelo integrador governado e release 1000623.",
+    "Roteiro DEVICE: benchmark GLES × wgpu (samples/graphics-bench/README.md) e jornada de projeto existente no Moto G32."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "apps/lunet2d/docs/adr/0007-framework-ide-studio-code-first.md",
+    "apps/lunet2d/docs/research/lunet-ide-engine-delimitacao-2026-11-29.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "CI, emulador e host de gravação não são declarados como teste no aparelho."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A mudança de definição do produto vem da ordem do proprietário no PR #1074 e está registrada no ADR 0014."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Só o número da versão do Lunet foi incrementado; o estágio dev foi preservado."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Nenhum produto, projeto ou pacote do Lunet Engine foi criado."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-graphics-bench",
+      "status": "product-specific",
+      "rationale": "Benchmark do backend gráfico do Lunet."
+    }
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
+}

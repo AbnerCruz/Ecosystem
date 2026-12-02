@@ -122,3 +122,23 @@ O Framework oferece buffers de vértice, índice e uniformes, layouts por vérti
 O oráculo Vulkan/llvmpipe leu pixels de uma faixa indexada com dois slots de vértices, dois draws instanciados e profundidade. Entre os draws, o teste mudou o conteúdo dos mesmos buffers de vértices e de parâmetros. As regiões esperadas permaneceram verdes e vermelhas, respectivamente, depois que um SpriteBatch compôs o alvo intermediário na tela.
 
 O material `.material.json` editorial usa caminhos relativos a `Content`, número de versão 1, fonte WGSL, pontos de entrada, estados, slots e bindings ordenados no grupo zero. Uniformes podem usar uma lista de palavras `f32` ou bytes Base64 para layouts escritos pelo jogo. Texturas PNG e samplers são bindings explícitos. O jogo pode usar `Content.LoadGraphicsMaterial`, substituir bytes de uniformes e fornecer geometria própria a `DrawPrimitives`. A Biblioteca publica as dependências PNG e WGSL junto com a definição. O teste nativo carregou um PNG verde, aplicou um uniform de intensidade 0,25 pela GPU e conferiu a cor RGBA esperada na leitura de pixels.
+
+## Estado de aceite na retomada de 02/12/2026
+
+A sessão do Codex parou por limite de uso no head `f8a630a`. O trabalho continuou na mesma branch e no mesmo PR (#1074), sem reset nem force-push. Cada item foi confrontado com o checklist do §6 da especificação.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| SHA inicial e alterações concorrentes | feito | Base `a8281047`. A retomada parte de `f8a630a`, que já contém a `main`. O commit documental `78dba0b` foi trazido por cherry-pick (`a515fef`). |
+| Biblioteca com prova vertical no host real | feito em emulador e Linux Vulkan; **DEVICE pendente** | wgpu-native v29.0.1.1 com hash fixado. Prova Vulkan na Activity Android x86_64 (SwiftShader) e no llvmpipe. Nenhum Adreno, Mali ou PowerVR foi exercitado. |
+| Contrato gráfico geral, 2D preservado | feito | Buffers, layouts, instancing, pipelines WGSL de vértice, fragmento e compute, stencil, máscaras, alvos lineares/sRGB/HDR, malhas e profundidade, câmeras e capacidades. Suítes Debug e Release completas passaram (1.521 testes cada) com `ParticleSizeKey` documentado. |
+| Shaders offline e legado | feito | GLSL ES legado compilado localmente (glslang → SPIR-V) no renderer wgpu. Diagnóstico WGSL com linha e coluna. Fonte inválida não derruba o app. |
+| Preview, superfície e standalone na mesma implementação | feito; **padrão continua GLES** | `"graphicsBackend": "wgpu"` seleciona Vulkan no preview, no isolado, em Jogar e no APK exportado. O padrão só muda depois da comparação no aparelho (ROADMAP LUNET-547). |
+| Importação GLB e integração Studio/IDE | feito, recorte estático | Arquivos com skins, animações ou extensões obrigatórias fora do subconjunto são recusados com erro explícito (`StaticGltfReader`), nunca importados com perda silenciosa. Animação esquelética, morph targets e rigging estão fora do escopo (ADR 0014). |
+| Benchmark comparativo | harness feito; **números físicos pendentes** | `samples/graphics-bench` roda as cargas 100, 2048 e 10.000, com variantes ordenadas e de textura alternada, nos dois backends. O CI exporta os dois APKs e executa ambos no emulador (`tools/ci-android-bench.sh`, artefato `bench.tsv`): isso prova ausência de crash e dá dados de SwiftShader, não desempenho. Linux/Vulkan: 322 passes → 3 e 322 submissões → 1, com o mesmo hash de pixels. Moto G32 com o APK experimental `7962db40`: ~22 FPS BASE e ~15 FPS MAX no Frontier 2. Esse APK é anterior ao agrupamento de comandos. |
+| Emulação com logs e capturas | ver CI do PR | Jornadas `ci-android-journey.sh`, `ci-android-bench.sh` e `ci-android-shell.sh` no Android 13 x86_64. |
+| CI, merge e release | em andamento | Versão `0.0.1-dev.1000623`, que atualiza por cima de 1000622. |
+
+### DEVICE (não executado por agente)
+
+Roteiro físico: `samples/graphics-bench/README.md` (GLES × wgpu, duas séries de cada) e, com o mesmo APK, um projeto existente aberto, editado, salvo, reaberto e exportado offline. Nenhum desses itens foi validado no aparelho por esta sessão.

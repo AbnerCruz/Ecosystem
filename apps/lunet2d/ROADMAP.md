@@ -36,7 +36,7 @@ Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [
 ## LUNET-524 · F6 — Mapas mentais e Studios
 
 - [ ] Confirmar mapas, Studios globais, pacotes versionados e APK oficial. [Manual e operações](docs/manual/mapas-e-studios.md).
-- [ ] **LUNET-548 — Autoria integrada mobile-first:** transações de gesto, persistência e fluxos completos de edição, reuso, preview e exportação em Android e desktop. A integração espacial acompanha LUNET-547.
+- [ ] **LUNET-548 — Autoria integrada mobile-first (feito, sem validação em aparelho):** transações de gesto, persistência e fluxos completos de edição, reuso, preview e exportação em Android e desktop. A integração espacial acompanha LUNET-547. Os Studios estão integrados ao PR #1074 com as jornadas no emulador; o teste no aparelho continua pendente (NN-017).
 
 ## LUNET-523 · F5 — Aprender e manual offline
 
@@ -257,7 +257,7 @@ Matemática
 - [x] `Transform2D`, `Ray2D`, `Geometry` (distância, interseções de segmentos, polígonos, SAT).
 
 Graphics
-- [ ] **LUNET-547 · Fundação gráfica espacial (§7):** geometria e comandos gráficos gerais no mesmo projeto C#, preservando a ergonomia e a compatibilidade 2D. Validar o backend no Android e no APK independente antes de habilitá-lo por padrão.
+- [ ] **LUNET-547 · Fundação gráfica espacial (§7):** geometria e comandos gráficos gerais no mesmo projeto C#, preservando a ergonomia e a compatibilidade 2D. Validar o backend no Android e no APK independente antes de habilitá-lo por padrão. Estado 02/12: implementado, opcional por `graphicsBackend: "wgpu"`, validado em emulador e Linux Vulkan; benchmark `samples/graphics-bench` pronto para o aparelho. O GLES continua padrão até a comparação física. Relatório: `docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md`.
 - [x] `GraphicsDevice`, `Texture2D`, `SpriteBatch`, `SpriteSheet`, resolução virtual com letterbox, filtro Point/Linear, fonte bitmap embutida.
 - [x] `Sprite` (textura/região, origem, cor, escala, rotação; `SpriteBatch.Draw(sprite, posição)`; `Sprite.FromAtlas`).
 - [x] `RenderTarget2D` (FBO no OpenGL ES; testado com backend em memória) (validado em aparelho na v0.0.1-dev.53).

@@ -18,6 +18,23 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-geometria.
+- Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.
+- Trabalho:
+  - `4fa7677`: exemplo de `ParticleSizeKey` e API regenerada com `LUNET_UPDATE_DOCS=1`, sem mudar o teste.
+  - `a515fef`: cherry-pick do commit documental `78dba0b`.
+  - `6a3dee3`: SPEC §1/§2/§13, ADR 0007 e o novo ADR 0014 (Lunet IDE; Engine só conceito; especialização 2D/2.5D sem restringir a capacidade).
+  - `4b58ebd`: `samples/graphics-bench`, que roda o mesmo jogo em GLES e wgpu, com a execução no emulador (`tools/ci-android-bench.sh`).
+  - Versão 1000623 e relatório de aceite em `docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md`.
+- Verificação:
+  - Debug e Release completos: 1.521 testes cada, todos passaram.
+  - `GraphicsBenchSampleTests` passou.
+  - Consistência do Ecosystem: 22 checks.
+  - Emulador e APK: pelo CI do PR.
+- Bloqueios: DEVICE. Benchmark físico GLES × wgpu e jornada no Moto G32 dependem do proprietário (roteiro no README do benchmark). O PR #1075 não é integrado.
+- Próximo passo: CI verde, integração pelo fluxo governado e release 1000623.
+
 ### 20261129-codex-lunet-geometria — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-wgpu-runtime.
 - Itens LUNET-547/548. Casca Avalonia com Geometria global e no projeto, arquivo de autoria e GLB, codec SharpGLTF em Runtime e composição com sprites no backend.
