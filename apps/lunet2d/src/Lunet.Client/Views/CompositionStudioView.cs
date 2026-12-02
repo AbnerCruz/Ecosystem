@@ -62,10 +62,7 @@ public sealed class CompositionStudioView : UserControl
         _assets.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal))
             .Select(file => Asset(file[8..])).OfType<AssetOption>().ToArray();
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, ActionButton("Voltar", () => Close()), Dock.Left);
-        Add(header, ActionButton("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Composição"));
+        var header = LunetUi.StudioHeader("Composição", path, () => Close(), ActionButton("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var previewActions = Row(_camera, ActionButton("Prévia", () => _ = Preview()), ActionButton("Salvar PNG", ExportFrame));
         Add(root, previewActions, Dock.Top);
@@ -97,7 +94,7 @@ public sealed class CompositionStudioView : UserControl
             return null;
         }))));
         root.Children.Add(new ScrollViewer { Content = sections });
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _objects.SelectionChanged += (_, _) => { if (!_changing) ShowObject(); };
         _camera.SelectionChanged += (_, _) => { if (!_changing) ShowCamera(); };
@@ -358,7 +355,7 @@ public sealed class CompositionStudioView : UserControl
 
     private CompositionItem Selected() => _objects.SelectedItem as CompositionItem ??
         throw new InvalidOperationException("Selecione uma instância.");
-    private static TextBox Field(string placeholder) => new() { PlaceholderText = placeholder, MinWidth = 116 };
+    private static TextBox Field(string placeholder) => new() { UseFloatingPlaceholder = true, MinHeight = 56, PlaceholderText = placeholder, MinWidth = 116 };
     private static Button ActionButton(string title, Action execute) => LunetUi.Button(title, ButtonKind.Ghost, null, execute);
     private static WrapPanel Row(params Control[] elements)
     {

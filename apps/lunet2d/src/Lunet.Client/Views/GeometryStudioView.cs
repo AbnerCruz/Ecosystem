@@ -63,10 +63,7 @@ public sealed class GeometryStudioView : UserControl
             (sequence, message) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed && sequence == _sequence) Say(message); }));
 
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        AddDocked(header, Action("Voltar", () => Close(), "GeometryBack"), Dock.Left);
-        AddDocked(header, Action("Salvar", () => _ = Save(), "GeometrySave"), Dock.Right);
-        header.Children.Add(LunetUi.Title("Geometria"));
+        var header = LunetUi.StudioHeader("Geometria", path, () => Close(), Action("Salvar", () => _ = Save(), "GeometrySave"), "GeometryBack");
         AddDocked(root, header, Dock.Top);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xxs };
@@ -94,7 +91,7 @@ public sealed class GeometryStudioView : UserControl
         _viewport.PointerCaptureLost += (_, e) => _touches.Remove(e.Pointer.Id);
         _viewport.PointerWheelChanged += (_, e) => { ScaleDistance(e.Delta.Y > 0 ? 0.83 : 1.2); e.Handled = true; };
         root.Children.Add(_viewport);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
         DetachedFromVisualTree += (_, _) => DisposePreview();
         RefreshTools();
         FocusSelection();

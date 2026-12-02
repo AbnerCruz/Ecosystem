@@ -48,12 +48,9 @@ public sealed class ShaderStudioView : UserControl
         AutomationProperties.SetName(_fragment, "Ponto de entrada fragment");
 
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, LunetUi.Button("Voltar", ButtonKind.Ghost, LunetIcons.Back, () => Close()), Dock.Left);
         var save = LunetUi.Button("Salvar", ButtonKind.Ghost, null, () => Save());
         save.Name = "ShaderSave";
-        Add(header, save, Dock.Right);
-        header.Children.Add(LunetUi.Title(_isMaterial ? "Material" : "WGSL"));
+        var header = LunetUi.StudioHeader(_isMaterial ? "Material" : "WGSL", path, () => Close(), save);
         Add(root, header, Dock.Top);
 
         var editorAndPreview = new Grid();
@@ -92,7 +89,7 @@ public sealed class ShaderStudioView : UserControl
         Layout(false);
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(editorAndPreview);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
         _status.Text = _isMaterial ? "A prévia usa as texturas, parâmetros e estados definidos no JSON." :
             "A prévia desenha um triângulo com vertex_index e sem bindings.";
         _source.TextChanged += () => _status.Text = _image is null ? "Execute para verificar as alterações." :

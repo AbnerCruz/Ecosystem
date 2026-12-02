@@ -45,10 +45,7 @@ public sealed class AnimationStudioView : UserControl
         _editor = new TimelineEditor(_savedSource ?? TimelineEditor.InitialJson);
         _graph = new TrackGraph(this) { MinHeight = 110, MaxHeight = 260 };
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        AddDocked(header, Button("Voltar", CloseAction), Dock.Left);
-        AddDocked(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Animação"));
+        var header = LunetUi.StudioHeader("Animação", path, CloseAction, Button("Salvar", () => Save()));
         AddDocked(root, header, Dock.Top);
         var transport = new WrapPanel();
         transport.Children.Add(Button("Reproduzir", Play));
@@ -101,7 +98,7 @@ public sealed class AnimationStudioView : UserControl
                 _editor.AddEvent(_time.Value, eventName.Text ?? "", payload.Text ?? ""))) }
         });
         root.Children.Add(new ScrollViewer { Content = controls });
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _time.PropertyChanged += (_, change) =>
         {
@@ -243,7 +240,7 @@ public sealed class AnimationStudioView : UserControl
     private static string Number(float value) => value.ToString("R", CultureInfo.InvariantCulture);
     private static T Pick<T>(ComboBox box) => (T)box.SelectedItem!;
     private static ComboBox Choices<T>() where T : struct, Enum => new() { ItemsSource = Enum.GetValues<T>(), SelectedIndex = 0 };
-    private static TextBox Field(string placeholder) => new() { PlaceholderText = placeholder, MinWidth = 100 };
+    private static TextBox Field(string placeholder) => new() { UseFloatingPlaceholder = true, MinHeight = 56, PlaceholderText = placeholder, MinWidth = 100 };
     private static Button Button(string name, Action execute) => LunetUi.Button(name, ButtonKind.Secondary, null, execute);
 
     private static void AddDocked(DockPanel panel, Control child, Dock dock)

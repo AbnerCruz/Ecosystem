@@ -45,10 +45,7 @@ public sealed class PhysicsStudioView : UserControl
         _view = new ColliderView(this) { ClipToBounds = true };
 
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, Button("Voltar", () => Close()), Dock.Left);
-        Add(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Física"));
+        var header = LunetUi.StudioHeader("Física", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -93,7 +90,7 @@ public sealed class PhysicsStudioView : UserControl
         Layout(false);
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(editorAndPreview);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _play.Tick += (_, _) =>
         {

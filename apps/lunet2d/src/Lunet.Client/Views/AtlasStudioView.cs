@@ -38,10 +38,7 @@ public sealed class AtlasStudioView : UserControl
             p.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Select(p => p[8..]).ToArray();
 
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, Button("Voltar", () => Close()), Dock.Left);
-        Add(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Atlas"));
+        var header = LunetUi.StudioHeader("Atlas", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -71,7 +68,7 @@ public sealed class AtlasStudioView : UserControl
         Layout(false);
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(layout);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _pages.SelectionChanged += (_, _) => ShowPage();
         _source.TextChanged += () =>

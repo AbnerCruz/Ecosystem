@@ -41,10 +41,7 @@ public sealed class VectorStudioView : UserControl
         _source.Text = _saved ?? SvgArtwork.Initial;
         _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".xml");
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, Button("Voltar", () => Close()), Dock.Left);
-        Add(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Vetor SVG"));
+        var header = LunetUi.StudioHeader("Vetor SVG", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -79,7 +76,7 @@ public sealed class VectorStudioView : UserControl
         Layout(false);
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(grid);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _stage.PointerPressed += (_, e) =>
         {
@@ -244,7 +241,7 @@ public sealed class VectorStudioView : UserControl
     private static XElement[] Shapes(SvgArtwork art) => art.Root.Descendants().Where(item => item.Name.LocalName != "g").ToArray();
     private static bool Known(Exception ex) => ex is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or
         ArgumentException or UnauthorizedAccessException or FormatException or OverflowException;
-    private static TextBox Field(string label, string text) => new() { Text = text, PlaceholderText = label, MinWidth = 72 };
+    private static TextBox Field(string label, string text) => new() { UseFloatingPlaceholder = true, MinHeight = 56, Text = text, PlaceholderText = label, MinWidth = 72 };
     private static Button Button(string label, Action action) => LunetUi.Button(label, ButtonKind.Ghost, null, action);
     private static void Add(DockPanel panel, Control item, Dock dock) { DockPanel.SetDock(item, dock); panel.Children.Add(item); }
 

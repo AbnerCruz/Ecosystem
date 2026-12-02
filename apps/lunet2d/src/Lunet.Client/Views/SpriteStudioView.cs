@@ -788,7 +788,7 @@ public sealed class SpriteStudioView : UserControl
         if (Document.Clips.Count > 0) clips.Children.Add(LunetUi.Secondary(string.Join(" · ", Document.Clips.Select(item => item.Name))));
         _layerTools.Children.Add(clips);
 
-        static TextBox Field(string label, string? value) => new() { Text = value, PlaceholderText = label, MinWidth = 78 };
+        static TextBox Field(string label, string? value) => new() { UseFloatingPlaceholder = true, MinHeight = 56, Text = value, PlaceholderText = label, MinWidth = 78 };
         static double Number(TextBox field) => double.Parse(field.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 

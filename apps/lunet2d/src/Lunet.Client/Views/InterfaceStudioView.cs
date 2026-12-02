@@ -35,10 +35,7 @@ public sealed class InterfaceStudioView : UserControl
         _source.Text = _saved ?? InterfacePreviewSession.Initial;
         _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".json");
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, Button("Voltar", () => Close()), Dock.Left);
-        Add(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Interface"));
+        var header = LunetUi.StudioHeader("Interface", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
 
         var parent = Field("ID do pai", "hud");
@@ -76,7 +73,7 @@ public sealed class InterfaceStudioView : UserControl
         Arrange(false);
         root.SizeChanged += (_, e) => Arrange(e.NewSize.Width >= 780);
         root.Children.Add(grid);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _ids.SelectionChanged += (_, _) => Present();
         _viewport.SelectionChanged += (_, _) => Rebuild();
@@ -201,7 +198,7 @@ public sealed class InterfaceStudioView : UserControl
 
     private static bool Known(Exception ex) => ex is ArgumentException or InvalidOperationException or InvalidDataException or IOException or
         UnauthorizedAccessException or System.Text.Json.JsonException or OverflowException;
-    private static TextBox Field(string label, string? value = null) => new() { PlaceholderText = label, Text = value, MinWidth = 85 };
+    private static TextBox Field(string label, string? value = null) => new() { UseFloatingPlaceholder = true, MinHeight = 56, PlaceholderText = label, Text = value, MinWidth = 85 };
     private static Button Button(string label, Action action) => LunetUi.Button(label, ButtonKind.Ghost, null, action);
     private static void Add(DockPanel panel, Control item, Dock dock) { DockPanel.SetDock(item, dock); panel.Children.Add(item); }
 }

@@ -35,10 +35,7 @@ public sealed class ModuleStudioView : UserControl
         _parts.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal) &&
             file.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)).Select(file => file[8..]).ToArray();
         var root = new DockPanel();
-        var header = new DockPanel { MinHeight = 56 };
-        Add(header, Button("Voltar", () => Close()), Dock.Left);
-        Add(header, Button("Salvar", () => Save()), Dock.Right);
-        header.Children.Add(LunetUi.Title("Peças"));
+        var header = LunetUi.StudioHeader("Peças", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var actions = new WrapPanel
         {
@@ -74,7 +71,7 @@ public sealed class ModuleStudioView : UserControl
         Layout(false);
         root.SizeChanged += (_, e) => Layout(e.NewSize.Width >= 780);
         root.Children.Add(grid);
-        Content = root;
+        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
 
         _frames.SelectionChanged += (_, _) => Present();
         _source.TextChanged += () =>
