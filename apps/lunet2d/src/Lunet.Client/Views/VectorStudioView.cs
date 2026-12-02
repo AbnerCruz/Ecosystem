@@ -39,7 +39,7 @@ public sealed class VectorStudioView : UserControl
         (_storage, _path, _close) = (storage, path, close);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
         _source.Text = _saved ?? SvgArtwork.Initial;
-        _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".xml");
+        _source.Editor.SyntaxHighlighting = CodeSurface.XmlHighlighting();
         var root = new DockPanel();
         var header = LunetUi.StudioHeader("Vetor SVG", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
@@ -51,7 +51,7 @@ public sealed class VectorStudioView : UserControl
                 Button("Desfazer", _source.Undo), Button("Refazer", _source.Redo)
             }
         };
-        Add(root, new ScrollViewer { Content = tools, MaxHeight = 105 }, Dock.Top);
+        Add(root, new ScrollViewer { Content = tools, MaxHeight = 128 }, Dock.Top); // two rows of 56 dp fields
         _notice.TextWrapping = TextWrapping.Wrap;
         Add(root, _notice, Dock.Bottom);
 
@@ -62,7 +62,7 @@ public sealed class VectorStudioView : UserControl
             Children = { _elements, Button("Aplicar estilo", ApplyStyle), Button("Agrupar", Group),
                 _width, _height, ExportButton() }
         };
-        Add(stagePanel, new ScrollViewer { Content = stageTools, MaxHeight = 96 }, Dock.Top);
+        Add(stagePanel, new ScrollViewer { Content = stageTools, MaxHeight = 128 }, Dock.Top);
         stagePanel.Children.Add(_stage);
         grid.Children.Add(stagePanel);
         grid.Children.Add(_source.View);

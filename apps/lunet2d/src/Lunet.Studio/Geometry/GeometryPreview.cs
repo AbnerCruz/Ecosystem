@@ -87,7 +87,11 @@ public sealed class GeometryPreview : IDisposable
                 catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
                     BadImageFormatException or InvalidOperationException or InvalidDataException or IOException or ArgumentException or NotSupportedException)
                 {
-                    _failed(request.Sequence, "Prévia Vulkan indisponível: " + ex.Message);
+                    // A missing native library is the environment, not the model: say it in one line, not the loader's
+                    // list of probed paths. The model is still edited and saved; only the picture is missing.
+                    _failed(request.Sequence, ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
+                        ? "Prévia Vulkan indisponível neste ambiente (biblioteca wgpu ausente). A geometria continua editável e é salva normalmente."
+                        : "Prévia Vulkan indisponível: " + FirstLine(ex.Message));
                 }
             }
         }
@@ -109,5 +113,11 @@ public sealed class GeometryPreview : IDisposable
             _latest = null;
             _updated.Set();
         }
+    }
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Split('\n', 2)[0].Trim();
+        return line.Length > 200 ? line[..200] + "…" : line;
     }
 }

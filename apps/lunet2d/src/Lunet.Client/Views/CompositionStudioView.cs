@@ -321,7 +321,10 @@ public sealed class CompositionStudioView : UserControl
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException or
             NotSupportedException or InvalidDataException or KeyNotFoundException or DllNotFoundException or EntryPointNotFoundException or UnauthorizedAccessException)
         {
-            if (!_closed && _pending == current) _notice.Text = ex.Message;
+            if (!_closed && _pending == current)
+                _notice.Text = ex is DllNotFoundException or EntryPointNotFoundException
+                    ? "Prévia Vulkan indisponível neste ambiente (biblioteca wgpu ausente). A composição continua editável e é salva normalmente."
+                    : ex.Message.Split('\n', 2)[0];
         }
         finally { if (_pending == current) _pending = null; }
     }
