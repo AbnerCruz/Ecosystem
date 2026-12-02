@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- F9 smoke template. A game APK never embeds the Lunet IDE or its signing key. -->
   <PropertyGroup>
+    <!-- GlesBackend writes vertices straight into the direct buffer's native memory (no JNI array per draw). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
     <RootNamespace>Lunet.Standalone</RootNamespace>
