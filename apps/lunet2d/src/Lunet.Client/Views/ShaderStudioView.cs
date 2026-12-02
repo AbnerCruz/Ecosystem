@@ -40,7 +40,7 @@ public sealed class ShaderStudioView : UserControl
     {
         (_storage, _path, _close) = (storage, path, close);
         _isMaterial = path.EndsWith(ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase);
-        _source.Editor.SyntaxHighlighting = _isMaterial ? HighlightingManager.Instance.GetDefinitionByExtension(".json") : ShaderHighlighting;
+        _source.Editor.SyntaxHighlighting = _isMaterial ? CodeSurface.JsonHighlighting() : ShaderHighlighting;
         _savedSource = storage.Exists(path) ? storage.ReadText(path) : null;
         _source.Text = _savedSource ?? (_isMaterial ? ShaderPreview.InitialMaterial(materialShader ?? "") : ShaderPreview.InitialSource);
         AutomationProperties.SetName(_source.Editor.TextArea, _isMaterial ? "Definição JSON de material" : "Código WGSL");

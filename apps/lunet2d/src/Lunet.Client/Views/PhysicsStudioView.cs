@@ -39,7 +39,7 @@ public sealed class PhysicsStudioView : UserControl
     {
         (_storage, _path, _close) = (storage, path, close);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
-        _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".json");
+        _source.Editor.SyntaxHighlighting = CodeSurface.JsonHighlighting();
         _source.Text = _saved ?? PhysicsPreviewSession.Initial;
         AutomationProperties.SetName(_source.Editor.TextArea, "Dados de física");
         _view = new ColliderView(this) { ClipToBounds = true };

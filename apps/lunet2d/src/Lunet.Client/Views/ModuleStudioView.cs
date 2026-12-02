@@ -31,7 +31,7 @@ public sealed class ModuleStudioView : UserControl
         (_storage, _path, _close, _editSprite) = (storage, path, close, editSprite);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
         _source.Text = _saved ?? ModularSprite.Initial;
-        _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".json");
+        _source.Editor.SyntaxHighlighting = CodeSurface.JsonHighlighting();
         _parts.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal) &&
             file.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)).Select(file => file[8..]).ToArray();
         var root = new DockPanel();

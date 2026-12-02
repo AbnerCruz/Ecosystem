@@ -33,7 +33,7 @@ public sealed class InterfaceStudioView : UserControl
         (_storage, _path, _close) = (storage, path, close);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
         _source.Text = _saved ?? InterfacePreviewSession.Initial;
-        _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".json");
+        _source.Editor.SyntaxHighlighting = CodeSurface.JsonHighlighting();
         var root = new DockPanel();
         var header = LunetUi.StudioHeader("Interface", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);

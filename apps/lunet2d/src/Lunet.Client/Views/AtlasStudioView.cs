@@ -33,7 +33,7 @@ public sealed class AtlasStudioView : UserControl
         (_storage, _path, _close) = (storage, path, close);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
         _source.Text = _saved ?? AtlasPacking.Initial;
-        _source.Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(".json");
+        _source.Editor.SyntaxHighlighting = CodeSurface.JsonHighlighting();
         _assets.ItemsSource = storage.ListFiles().Where(p => p.StartsWith("Content/", StringComparison.Ordinal) &&
             p.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Select(p => p[8..]).ToArray();
 
