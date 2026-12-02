@@ -197,9 +197,10 @@ jobs:
           dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
             dist/template/game-runtime-x64.apk "$game" dist/bench/bench-wgpu.apk \
             io.lunet.game.bench.wgpu portrait "$project" wgpu
+      # Same configuration as the published APK (Release), so the emulator journey exercises what ships.
       - name: Build Lunet for the emulator (x86_64, e2e hook of the shell)
         run: |
-          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug \
+          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Release \
             -p:AndroidSdkDirectory="$ANDROID_HOME" -p:LunetEmulatorBuild=true
           mkdir -p dist/shell
           cp "$(find src/Lunet.Android/bin -path '*android-x64*' -name '*-Signed.apk' | head -n1)" dist/shell/lunet-x64.apk
