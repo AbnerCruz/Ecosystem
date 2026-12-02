@@ -40,7 +40,16 @@
     "apps/lunet2d/tests/Lunet.Tests/GameCompilerOptimizationTests.cs",
     "apps/lunet2d/tests/Lunet.Tests/GameLoopAllocationTests.cs",
     "apps/lunet2d/tests/Lunet.Tests/ProjectJourneyTests.cs",
-    "apps/lunet2d/tools/ci-android-journey.sh"
+    "apps/lunet2d/tools/ci-android-journey.sh",
+    "apps/lunet2d/src/Lunet.Client/LunetApp.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioAccessibilityTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/TypingLatencyTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdePersistenceTests.cs"
   ],
   "work_completed": [
     "Retomada do PR #1074 no head f8a630a do Codex, preservando os 49 commits, sem reset nem force-push.",
@@ -51,7 +60,9 @@
     "Desempenho: o código dos jogos passa a ser compilado com otimização. Antes, o DebuggableAttribute(DisableOptimizations) desligava o JIT otimizado no Preview, em Jogar e no APK exportado. O APK do Lunet passa a ser compilado em Release.",
     "GLES: os vértices são escritos direto na memória nativa do ByteBuffer, sem array Java via JNI por chamada de desenho, e a projeção só é reenviada quando muda.",
     "A jornada Android relê a posição do botão autorado e repete o toque. A verificação, adicionada em 1232e3d, nunca tinha passado no CI.",
-    "Regressão: o laço do jogo não aloca por quadro após o aquecimento (GameLoopAllocationTests). SpriteBatch medido sem alocação em 10.000 sprites, ordenado ou não."
+    "Regressão: o laço do jogo não aloca por quadro após o aquecimento (GameLoopAllocationTests). SpriteBatch medido sem alocação em 10.000 sprites, ordenado ou não.",
+    "Jornadas pela interface dos Studios de Animação, Peças, Atlas e Composição (criar, editar, salvar, reabrir e consumir pelo ContentManager). Eram os quatro Studios sem teste de interface.",
+    "A auditoria de acessibilidade UX12 passou a cobrir os 15 Studios. ComboBox e CheckBox estavam com 32 dp e as amostras de cor com 28 a 36 dp: alvos de 48 dp, com o mesmo visual. Testes de tempo rodam fora do paralelismo, com os limites inalterados."
   ],
   "verification": [
     {
@@ -95,6 +106,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "dotnet build src/Lunet.Android -c Release -p:LunetWgpuAbi= -t:Compile"
+    },
+    {
+      "check": "Suíte completa duas vezes seguidas: 1.530 testes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/Lunet.Tests"
     }
   ],
   "known_issues": [
