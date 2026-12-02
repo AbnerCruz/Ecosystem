@@ -70,6 +70,9 @@ public sealed class CompositionStudioView : UserControl
         _notice.TextWrapping = TextWrapping.Wrap;
         Add(root, _notice, Dock.Bottom);
         root.SizeChanged += (_, change) => _image.Height = Math.Clamp(change.NewSize.Height * 0.30, 112, 340);
+        // The camera's view on opening, not an empty black box (edits already refresh it).
+        AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed && _image.Source is null) _ = Preview(); },
+            Avalonia.Threading.DispatcherPriority.Background);
 
         var sections = new StackPanel { Spacing = LunetTokens.Space.Xs, Margin = new Thickness(LunetTokens.Space.S) };
         sections.Children.Add(Row(_assets, ActionButton("Instanciar", () => Change(() =>
