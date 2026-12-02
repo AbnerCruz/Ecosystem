@@ -14706,7 +14706,9 @@
       "signature": "public readonly struct ParticleSizeKey",
       "summary": "Ponto interior na curva de tamanho de uma part\u00EDcula.",
       "remarks": "",
-      "examples": [],
+      "examples": [
+        "\u0060\u0060\u0060\nvar fumaca = new ParticleSettings(startSize: 4, endSize: 2)\n{\n    SizeKeys = [new ParticleSizeKey(0.3, 24)], // cresce at\u00E9 24 em 30% da vida e encolhe at\u00E9 o fim\n};\nLog.Info(fumaca.SizeAt(0.3).ToString());\n\u0060\u0060\u0060"
+      ],
       "related": [],
       "since": "0.0.1",
       "members": [
@@ -14730,7 +14732,9 @@
             }
           ],
           "returns": "",
-          "examples": [],
+          "examples": [
+            "\u0060\u0060\u0060\nvar fumaca = new ParticleSettings(startSize: 4, endSize: 2)\n{\n    SizeKeys = [new ParticleSizeKey(0.3, 24)], // cresce at\u00E9 24 em 30% da vida e encolhe at\u00E9 o fim\n};\nLog.Info(fumaca.SizeAt(0.3).ToString());\n\u0060\u0060\u0060"
+          ],
           "related": [],
           "since": "0.0.1"
         },

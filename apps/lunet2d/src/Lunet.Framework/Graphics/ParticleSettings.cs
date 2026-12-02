@@ -199,6 +199,15 @@ public readonly record struct ParticleColorStop(double Position, Color Color);
 public readonly record struct ParticleSnapshot(Vector2 Position, float Size, float Rotation, Color Color, float Life);
 
 /// <summary>Ponto interior na curva de tamanho de uma partícula.</summary>
+/// <example>
+/// <code>
+/// var fumaca = new ParticleSettings(startSize: 4, endSize: 2)
+/// {
+///     SizeKeys = [new ParticleSizeKey(0.3, 24)], // cresce até 24 em 30% da vida e encolhe até o fim
+/// };
+/// Log.Info(fumaca.SizeAt(0.3).ToString());
+/// </code>
+/// </example>
 /// <param name="Position">Fração da vida, superior a 0 e inferior a 1.</param>
 /// <param name="Size">Tamanho em unidades do jogo.</param>
 public readonly record struct ParticleSizeKey(double Position, float Size);
