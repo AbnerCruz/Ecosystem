@@ -182,6 +182,21 @@ jobs:
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Textures/hero.png'
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Data/level.tilemap.json'
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Audio/beep.wav'
+      # LUNET-547 §5.2: the same benchmark project exported with GLES and with wgpu/Vulkan.
+      - name: Export the graphics benchmark (GLES and wgpu) offline
+        run: |
+          mkdir -p dist/bench
+          project="$PWD/samples/graphics-bench"
+          dotnet build runtime-template/Lunet.GameCode.csproj -c Release -t:Rebuild \
+            -p:GameSourceRoot="$project" -p:LunetSdkImportsVersion=1
+          game="runtime-template/bin/Release/net10.0/CompiledGame.dll"
+          test -s "$game"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/bench/bench-gles.apk \
+            io.lunet.game.bench.gles portrait "$project"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/bench/bench-wgpu.apk \
+            io.lunet.game.bench.wgpu portrait "$project" wgpu
       - name: Build Lunet for the emulator (x86_64, e2e hook of the shell)
         run: |
           dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug \
@@ -210,6 +225,7 @@ jobs:
             adb shell pm list packages | grep -q 'package:io.lunet.game.offline.landscape'
             # Run as one shell: android-emulator-runner runs each script line separately.
             bash apps/lunet2d/tools/ci-android-journey.sh
+            bash apps/lunet2d/tools/ci-android-bench.sh
             bash apps/lunet2d/tools/ci-android-shell.sh
       - name: Archive reproducible journey evidence
         if: always()
@@ -222,6 +238,8 @@ jobs:
             apps/lunet2d/dist/journey/android-*.txt
             apps/lunet2d/dist/journey/android-*.png
             apps/lunet2d/dist/shell/android-*
+            apps/lunet2d/dist/bench/bench.tsv
+            apps/lunet2d/dist/bench/android-bench-*
           if-no-files-found: warn
       - name: Build APK
         run: >
