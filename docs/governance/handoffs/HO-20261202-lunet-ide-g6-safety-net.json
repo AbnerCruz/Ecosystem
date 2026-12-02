@@ -1,0 +1,35 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261202-lunet-ide-g6-safety-net",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-02T12:00:00Z",
+  "agent": { "id": "claude-lunet-ide", "kind": "ai-agent" },
+  "task_id": "LUNET-536",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "ccr-0dc592a4-9d3w98",
+  "base_commit": "f7ef4afbfbd2faac39e3db129c8bc76f5c731333",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1076",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdeSafetyNetTests.cs",
+    "docs/governance/handoffs/HO-20261202-lunet-ide-g6-safety-net.json"
+  ],
+  "work_completed": [
+    "IDE G6: exceções não tratadas na thread de UI e em tarefas não observadas não fecham mais o app. O texto aberto é salvo com gravação verificada, com o diário de autosave como reserva, e o erro vai para o Console com o stack."
+  ],
+  "verification": [
+    { "check": "IdeSafetyNetTests", "kind": "automated", "result": "passed", "evidence": "dotnet test --filter IdeSafetyNetTests" },
+    { "check": "Suíte completa: 1.454 testes", "kind": "automated", "result": "passed", "evidence": "dotnet test --project tests/Lunet.Tests" }
+  ],
+  "known_issues": ["Não testado no aparelho. Latência e crash no uso real dependem de medição física."],
+  "blockers": [],
+  "next_actions": ["F5 (remover a cópia de trabalho) só depois que o F4 for conferido no aparelho."],
+  "decisions_required": [],
+  "normative_sources": ["AGENTS.md", "apps/lunet2d/AGENTS.md", "apps/lunet2d/docs/plans/lunet-ide-mobile-first-2026-11-27.md"],
+  "invariants": [{ "id": "NN-017", "evidence": "Testes headless não são declarados como teste no aparelho." }],
+  "reuse_assessment": [{ "subject": "lunet-shell-safety-net", "status": "product-specific", "rationale": "Casca do Lunet." }],
+  "criticality": { "declared": "routine" }
+}
