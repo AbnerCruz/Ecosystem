@@ -193,4 +193,46 @@ public sealed class StudioJourneyTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
     }
+
+    [Fact]
+    public void SystemBack_FromEveryStudioWithASource_SavesTheEdit()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-back-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new Lunet.Client.LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var studios = shell.Home.ShowStudios();
+                var storage = studios.Storage;
+                var opened = new (string Name, Func<Control> Open, string Path)[]
+                {
+                    ("Atlas", () => studios.OpenAtlas("Content/Atlases/v.atlaspack.json"), "Content/Atlases/v.atlaspack.json"),
+                    ("Peças", () => studios.OpenModule("Content/Modules/v.modules.json"), "Content/Modules/v.modules.json"),
+                    ("Física", () => studios.OpenPhysics("Content/Physics/v.physics.json"), "Content/Physics/v.physics.json"),
+                    ("Interface", () => studios.OpenInterface("Content/Interface/v.interface.json"), "Content/Interface/v.interface.json"),
+                    ("Shader", () => studios.OpenShader("Content/Shaders/v.wgsl"), "Content/Shaders/v.wgsl"),
+                    ("Vetor", () => studios.OpenVector("Content/Vectors/v.svg"), "Content/Vectors/v.svg"),
+                };
+                foreach (var (name, open, path) in opened)
+                {
+                    var view = open();
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var editor = view.GetLogicalDescendants().OfType<AvaloniaEdit.TextEditor>().First();
+                    var edited = editor.Text.TrimEnd() + "\n\n";
+                    editor.Text = edited;
+                    var back = studios.Back();                          // the system Back
+                    Assert.True(back, name + ": " + string.Join(" | ", view.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t))) + " :: " + editor.Text);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Assert.True(storage.Exists(path), name);
+                    Assert.Equal(edited, storage.ReadText(path));
+                }
+                window.Close();
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

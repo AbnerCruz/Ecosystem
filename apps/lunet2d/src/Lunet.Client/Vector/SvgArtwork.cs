@@ -35,7 +35,9 @@ internal sealed class SvgArtwork
                 IgnoreComments = false, IgnoreProcessingInstructions = false
             });
             var document = XDocument.Load(xml);
-            if (document.Nodes().Any(node => node is not (XElement or XComment)))
+            // Whitespace around the root (a file ending in a newline, as most editors write) is not an instruction;
+            // processing instructions and DOCTYPE still are.
+            if (document.Nodes().Any(node => node is not (XElement or XComment) && !(node is XText t && string.IsNullOrWhiteSpace(t.Value))))
                 throw new InvalidDataException("O SVG contém instruções externas.");
             var root = document.Root;
             if (root?.Name != Svg + "svg") throw new InvalidDataException("O documento precisa de um SVG com namespace padrão.");

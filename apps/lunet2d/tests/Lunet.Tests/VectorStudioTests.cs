@@ -52,4 +52,31 @@ public sealed class VectorStudioTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
     }
+
+    [Fact]
+    public void ASvgEndingInANewline_OpensAndSaves_ButInstructionsAreStillRefused()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "lunet-svg-nl-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var storage = new StudioAssetWorkspace(root);
+                const string path = "Content/Vectors/nl.svg";
+                const string source = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\" fill=\"#00ff00\"/></svg>\n";
+                storage.WriteText(path, source);
+                var view = new VectorStudioView(storage, path, () => { });
+                var editor = view.GetLogicalDescendants().OfType<TextEditor>().Single();
+                editor.Text = source + "\n";
+                Assert.True(view.Close());
+                Assert.Equal(source + "\n", storage.ReadText(path));
+
+                var refused = new VectorStudioView(storage, path, () => { });
+                refused.GetLogicalDescendants().OfType<TextEditor>().Single().Text = "<?xml-stylesheet href=\"x.css\"?>" + source;
+                Assert.False(refused.Close());
+                Assert.Equal(source + "\n", storage.ReadText(path));
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+    }
 }
