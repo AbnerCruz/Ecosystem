@@ -1,6 +1,9 @@
+using Avalonia;
 using System.Numerics;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Lunet.Client.Views;
@@ -155,7 +158,7 @@ public sealed class StudioJourneyTests
     }
 
     [Fact]
-    public void Composition_InstanceMoveSaveReopen_KeepsThePlacement()
+    public void Composition_AddFromResources_EditByAxis_DragInTheViewport_SaveReopen()
     {
         string root = Path.Combine(Path.GetTempPath(), "lunet-comp-" + Guid.NewGuid().ToString("N"));
         try
@@ -163,32 +166,48 @@ public sealed class StudioJourneyTests
             UiSession.Run(() =>
             {
                 var storage = new StudioAssetWorkspace(root);
-                storage.WriteBytes("Content/Sprites/arvore.png", Lunet.Client.Shell.PngEncoder.Rgba(4, 4, Enumerable.Repeat((byte)200, 64).ToArray()));
-                var path = CompositionStudioView.NewPath(storage);
-                var view = new CompositionStudioView(storage, path, () => { });
+                CompositionFixture.Write(storage);
+                var view = new CompositionStudioView(storage, CompositionFixture.Path, () => { });
                 var window = new Window { Width = 412, Height = 915, Content = view };
                 window.Show();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                int before = view.Editor.Items.Count;
 
-                var assets = view.GetLogicalDescendants().OfType<ComboBox>().First(c => c.PlaceholderText == "Recurso Content");
-                assets.SelectedItem = assets.Items.Cast<object>().First(a => a.ToString()!.Contains("arvore"));
-                Press(view, "Instanciar");
-                Field(view, "Posição X Y Z").Text = "3 0 -2";
-                Press(view, "Aplicar instância");
+                // Sprite tool → the game's images → a tap adds one, selected.
+                Press(view, "Sprite");
+                var asset = view.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "CompositionAsset-Textures/heroi.png");
+                asset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(before + 1, view.Editor.Items.Count);
+                var added = view.Selected!;
+                Assert.Equal("Textures/heroi.png", view.Editor.Items.Single(i => i.Id == added).Resource);
+
+                // Position by axis (Enter applies).
+                var x = view.GetLogicalDescendants().OfType<TextBox>().First(t => t.Name == "CompositionPositionX");
+                x.Text = "2";
+                x.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(2, view.Editor.Items.Single(i => i.Id == added).Position.X, 3);
+
+                // Tap on the house selects it; dragging it left moves it in the document (one undoable step).
+                var house = view.Editor.Items.Single(i => i.Name == "casa");
+                var at = view.Viewport.TranslatePoint(view.PointOf(house.Id)!.Value, window)!.Value;
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseMove(at - new Point(20, 0));
+                window.MouseMove(at - new Point(40, 0));
+
+                window.MouseUp(at - new Point(40, 0), MouseButton.Left);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(house.Id, view.Selected);
+                Assert.True(view.Editor.Items.Single(i => i.Id == house.Id).Position.X < house.Position.X - 0.1f,
+                    $"at={at} before={house.Position} after={view.Editor.Items.Single(i => i.Id == house.Id).Position} anchorNow={view.PointOf(house.Id)}");
+
                 Assert.True(view.Close());
                 window.Close();
-
-                var saved = new Lunet.Studio.Composition.CompositionEditor(storage.ReadText(path));
-                var node = Assert.Single(saved.Items);
-                Assert.Contains("arvore", node.Resource);
-                Assert.Equal(new Vector3(3, 0, -2), node.Position);
-
-                var reopened = new CompositionStudioView(storage, path, () => { });
-                var again = new Window { Width = 412, Height = 915, Content = reopened };
-                again.Show();
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Assert.Single(reopened.GetLogicalDescendants().OfType<ComboBox>().First(c => c.PlaceholderText == "Instância").Items);
-                again.Close();
+                var saved = new Lunet.Studio.Composition.CompositionEditor(storage.ReadText(CompositionFixture.Path));
+                Assert.Equal(before + 1, saved.Items.Count);
+                Assert.Equal(2, saved.Items.Single(i => i.Id == added).Position.X, 3);
+                Assert.True(saved.Items.Single(i => i.Id == house.Id).Position.X < house.Position.X - 0.1f);
             });
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
@@ -261,7 +280,7 @@ public sealed class StudioJourneyTests
 
                 var composition = studios.OpenComposition("Content/Compositions/v.composition.json");
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Press(composition, "Adicionar grupo");
+                Press(composition, "Grupo");
                 Assert.True(studios.Back(), "Composição");
                 Assert.Single(new Lunet.Studio.Composition.CompositionEditor(storage.ReadText("Content/Compositions/v.composition.json")).Items);
 

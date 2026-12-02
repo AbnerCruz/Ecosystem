@@ -131,6 +131,26 @@ public sealed class CompositionEditor
         return _document.Worlds(out _)[index];
     }
 
+    /// <summary>
+    /// The camera as the game will build it (same formula as SpatialComposition.CreateCamera), with no GPU: the
+    /// Studio projects and picks on it whether or not the Vulkan preview is available.
+    /// </summary>
+    public Camera3D CameraFor(string id, float aspect)
+    {
+        if (!(aspect > 0 && float.IsFinite(aspect))) throw new ArgumentOutOfRangeException(nameof(aspect));
+        var camera = _document.Cameras.FirstOrDefault(item => item.Id == id) ?? throw new KeyNotFoundException($"Câmera ausente: {id}");
+        var eye = CompositionDocument.Vector3(camera.Eye, default);
+        var target = CompositionDocument.Vector3(camera.Target, default);
+        var up = CompositionDocument.Vector3(camera.Up, Vector3.UnitY);
+        Matrix4x4 projection = camera.OrthographicHeight is float height
+            ? Matrix4x4.CreateOrthographic(height * aspect, height, camera.Near, camera.Far)
+            : Matrix4x4.CreatePerspectiveFieldOfView(camera.VerticalFov, aspect, camera.Near, camera.Far);
+        return new Camera3D(Matrix4x4.CreateLookAt(eye, target, up), projection);
+    }
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+
     public bool Undo() => Restore(_undo, _redo);
     public bool Redo() => Restore(_redo, _undo);
 

@@ -97,10 +97,10 @@ public sealed class PhysicsStudioView : UserControl
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
-        var bottom = new StackPanel { Children = { tools, _sheet } };
-        DockPanel.SetDock(bottom, Dock.Bottom);
-        root.Children.Add(bottom);
-        root.Children.Add(_work);
+        // Tools and the sheet float over the bottom of the content: opening the inspector never resizes the view (the
+        // camera's aspect and the scene under the finger stay put).
+        var bottom = new StackPanel { Children = { tools, _sheet }, VerticalAlignment = VerticalAlignment.Bottom };
+        root.Children.Add(new Panel { Children = { _work, bottom } });
         root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.38, 180, 360);
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
