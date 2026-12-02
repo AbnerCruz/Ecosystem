@@ -642,7 +642,7 @@ public sealed class SpriteStudioView : UserControl
         // The first swatch is the colour in use: a tap opens the picker (hue, saturation, brightness, alpha, hex).
         var current = new Button
         {
-            Width = 44, Height = 36, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+            Width = LunetTokens.MinTouch, Height = 40, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
             Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(Color)),
             BorderBrush = LunetTokens.Brush(LunetTokens.Color.TextPrimary), BorderThickness = new Thickness(2), Name = "ColorPicker",
             Content = LunetIcons.Create(LunetIcons.Edit, ((Color >> 16 & 0xff) * 0.3 + (Color >> 8 & 0xff) * 0.59 + (Color & 0xff) * 0.11) > 140 ? "#000000" : "#ffffff", 16),
@@ -656,12 +656,18 @@ public sealed class SpriteStudioView : UserControl
         foreach (var c in GamePalette)
         {
             var selected = c == Color && Tool is SpriteTool.Pencil or SpriteTool.Fill;
+            // A 36 dp dot inside a 48 dp touch target (UX12).
             var swatch = new Button
             {
-                Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.Pill),
-                Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(c)),
-                BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong),
-                BorderThickness = new Thickness(selected ? 3 : 1),
+                Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), Background = LunetTokens.Brush("#00000000"),
+                BorderThickness = new Thickness(0),
+                Content = new Border
+                {
+                    Width = 36, Height = 36, CornerRadius = new CornerRadius(LunetTokens.Radius.Pill),
+                    Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(c)),
+                    BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong),
+                    BorderThickness = new Thickness(selected ? 3 : 1),
+                },
             };
             AutomationProperties.SetName(swatch, "Cor " + SpriteColor.ToHex(c));
             var color = c;

@@ -405,7 +405,7 @@ public sealed class TileStudioView : UserControl
             var selected = !_erase && Session.Tile == t;
             var b = new Button
             {
-                Content = face, Width = 46, Height = 46, Padding = new Thickness(3), CornerRadius = new CornerRadius(LunetTokens.Radius.S),
+                Content = face, Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(3), CornerRadius = new CornerRadius(LunetTokens.Radius.S),
                 Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised),
                 BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.Primary : LunetTokens.Color.Border), BorderThickness = new Thickness(selected ? 2 : 1),
                 Name = "Tile-" + t,

@@ -343,11 +343,17 @@ public sealed class ParticleStudioView : UserControl
         {
             var c = new LColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)(argb >> 24));
             var selected = c.R == current.R && c.G == current.G && c.B == current.B && c.A == current.A;
+            // A 28 dp dot inside a 48 dp touch target (UX12).
             var swatch = new Button
             {
-                Width = 28, Height = 28, Padding = new Thickness(0), CornerRadius = new CornerRadius(14),
-                Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(c.A == 0 ? (byte)40 : c.A, c.R, c.G, c.B)),
-                BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(selected ? 3 : 1),
+                Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), Background = LunetTokens.Brush("#00000000"),
+                BorderThickness = new Thickness(0),
+                Content = new Border
+                {
+                    Width = 28, Height = 28, CornerRadius = new CornerRadius(14),
+                    Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(c.A == 0 ? (byte)40 : c.A, c.R, c.G, c.B)),
+                    BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(selected ? 3 : 1),
+                },
             };
             AutomationProperties.SetName(swatch, c.A == 0 ? "Transparente" : $"Cor #{c.R:X2}{c.G:X2}{c.B:X2}");
             swatch.Click += (_, _) => { set(c); Changed(); };

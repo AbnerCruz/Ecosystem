@@ -58,6 +58,7 @@ public sealed class AnimationStudioView : UserControl
         transport.Children.Add(Button("Desfazer", () => Edit(() => _editor.Undo())));
         transport.Children.Add(Button("Refazer", () => Edit(() => _editor.Redo())));
         AddDocked(root, transport, Dock.Top);
+        Avalonia.Automation.AutomationProperties.SetName(_time, "Tempo do clip");
         AddDocked(root, _time, Dock.Top);
         AddDocked(root, _value, Dock.Top);
         AddDocked(root, _graph, Dock.Top);

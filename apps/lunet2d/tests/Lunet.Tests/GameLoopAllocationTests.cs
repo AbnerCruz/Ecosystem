@@ -4,6 +4,7 @@ using Lunet.Graphics;
 using Lunet.Runtime;
 namespace Lunet.Tests;
 /// <summary>LUNET-547 §5.2: after warm-up, a frame of the game loop with 500 sprites allocates nothing (no GC per sprite or per frame).</summary>
+[Collection("Frame allocation")]
 public sealed class GameLoopAllocationTests
 {
     private sealed class G : Game

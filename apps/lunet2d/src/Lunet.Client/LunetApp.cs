@@ -4,6 +4,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Styling;
@@ -247,7 +248,12 @@ public class LunetApp : Application
         combo.Setters.Add(new Setter(TemplatedControl.FontSizeProperty, LunetTokens.Type.Body));
         combo.Setters.Add(new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(LunetTokens.Radius.M)));
         combo.Setters.Add(new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 0, 8, 0)));
+        // Touch target (UX12): the theme's ComboBoxThemeMinHeight does not reach every template; set it on the control.
+        combo.Setters.Add(new Setter(Layoutable.MinHeightProperty, LunetTokens.MinTouch));
         styles.Add(combo);
+        var check = new Style(x => x.OfType<CheckBox>());
+        check.Setters.Add(new Setter(Layoutable.MinHeightProperty, LunetTokens.MinTouch));
+        styles.Add(check);
         var window = new Style(x => x.OfType<TopLevel>());
         window.Setters.Add(new Setter(TemplatedControl.FontFamilyProperty, LunetTokens.UiFont));
         styles.Add(window);
