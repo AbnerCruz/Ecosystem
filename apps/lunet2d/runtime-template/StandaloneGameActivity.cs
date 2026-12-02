@@ -15,7 +15,10 @@ using Lunet.Storage;
 namespace Lunet.Android;
 
 /// <summary>Minimal standalone game host for the F9 packaging experiment; no editor UI.</summary>
+// A game owns the whole screen: no title bar, no status bar (the default theme drew a "Lunet Game" action bar over
+// every exported game and shifted its surface down, so touches landed above what they aimed at).
 [Activity(Label = "Lunet Game", MainLauncher = true, Exported = true,
+    Theme = "@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen",
     ScreenOrientation = ScreenOrientation.Portrait,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize)]
 public sealed class StandaloneGameActivity : Activity
@@ -25,6 +28,31 @@ public sealed class StandaloneGameActivity : Activity
     private WgpuSurfaceView? _wgpuSurface;
     private PreviewRenderer? _renderer;
     private AndroidGameImagePicker? _imagePicker;
+
+    /// <summary>Immersive: the system bars come back with a swipe from the edge and hide again (games, not apps).</summary>
+    private void HideSystemBars()
+    {
+        if (Window is not { } window) return;
+        if (OperatingSystem.IsAndroidVersionAtLeast(30) && window.InsetsController is { } insets)
+        {
+            window.SetDecorFitsSystemWindows(false);
+            insets.Hide(WindowInsets.Type.SystemBars());
+            insets.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+        }
+        else
+        {
+#pragma warning disable CA1422 // the pre-30 path
+            window.DecorView.SystemUiVisibility = (StatusBarVisibility)(SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation
+                | SystemUiFlags.ImmersiveSticky | SystemUiFlags.LayoutStable | SystemUiFlags.LayoutFullscreen | SystemUiFlags.LayoutHideNavigation);
+#pragma warning restore CA1422
+        }
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) HideSystemBars();
+    }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -60,6 +88,7 @@ public sealed class StandaloneGameActivity : Activity
                 _glSurface.RenderMode = Rendermode.Continuously;
             }
             _surface.Touch += OnTouch;
+            HideSystemBars();
             _renderer.SetDisplay(Resources!.DisplayMetrics!.Density, 0, 0, 0, 0);
             SetContentView(_surface);
         }
