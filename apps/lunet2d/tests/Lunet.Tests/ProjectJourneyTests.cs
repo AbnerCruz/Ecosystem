@@ -94,7 +94,7 @@ public sealed class ProjectJourneyTests
                         private Lunet.Content.SpatialComposition? composition;
                         private Camera3D? camera;
                         private bool loggedComposition;
-                        private bool loggedTouch;
+                        private System.Numerics.Vector2 loggedTouch = new(-1, -1);
                     """)
                 .Replace("// Carregue texturas, fontes e áudio quando precisar.", """
                     hero = Content.LoadTexture("Textures/hero.png", TextureFilter.Point);
@@ -137,13 +137,16 @@ public sealed class ProjectJourneyTests
                             }
                             hud.Arrange(GraphicsDevice.SafeArea);
                             hud.Draw(batch);
-                            if (!loggedTouch)
+                            // Logged again whenever the surface changes (the first frame can precede the final
+                            // size); the emulator journey taps the last position written.
+                            var bounds = hud.Bounds("play");
+                            var physical = GraphicsDevice.VirtualToSurface(new System.Numerics.Vector2(
+                                bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f));
+                            physical = new System.Numerics.Vector2((int)physical.X, (int)physical.Y);
+                            if (physical != loggedTouch)
                             {
-                                var bounds = hud.Bounds("play");
-                                var physical = GraphicsDevice.VirtualToSurface(new System.Numerics.Vector2(
-                                    bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f));
                                 Log.Info($"Interface autoria x={(int)physical.X} y={(int)physical.Y}");
-                                loggedTouch = true;
+                                loggedTouch = physical;
                             }
                     """)
                 .Replace("// Libere recursos criados pelo jogo, quando houver.", """

@@ -21,13 +21,15 @@ grep -q 'Status: ok' "$journey/android-launch.txt"
 
 tap_authored_ui() {
     local log="$1" coords x y
-    coords="$(sed -nE 's/.*Interface autoria x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$log" | tail -n1)"
-    test -n "$coords"
-    read -r x y <<< "$coords"
-    adb shell input tap "$x" "$y"
-    for attempt in $(seq 1 10); do
+    sleep 2 # let the first frames settle the surface size
+    for attempt in $(seq 1 15); do
         adb logcat -d > "$log"
         if grep -Fq 'Interface autoria acionada start' "$log"; then return; fi
+        # Re-read the latest position each time: the game logs it again when the surface changes.
+        coords="$(sed -nE 's/.*Interface autoria x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$log" | tail -n1)"
+        test -n "$coords"
+        read -r x y <<< "$coords"
+        if (( attempt % 3 == 1 )); then adb shell input tap "$x" "$y"; fi
         sleep 1
     done
     echo "O APK não registrou o toque de autoria em $x × $y." >&2
