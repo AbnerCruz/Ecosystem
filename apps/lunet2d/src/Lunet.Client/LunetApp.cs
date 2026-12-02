@@ -227,6 +227,11 @@ public class LunetApp : Application
             styles.Add(State(cls, ":pressed", press));
         }
 
+        // An icon action that is unavailable (undo with nothing to undo) keeps no plate: only its dimmed glyph.
+        var iconOff = new Style(x => x.OfType<Button>().Class("lunet-icon").Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"));
+        iconOff.Setters.Add(new Setter(ContentPresenter.BackgroundProperty, LunetTokens.Brush("#00000000")));
+        styles.Add(iconOff);
+
         // Fields and combos fade between rest, hover and focus.
         foreach (var type in new[] { typeof(TextBox), typeof(ComboBox) })
         {

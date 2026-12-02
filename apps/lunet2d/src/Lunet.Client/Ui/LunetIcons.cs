@@ -66,6 +66,12 @@ public static class LunetIcons
     public const string FlipH = "M12 3v18 M9 7L3 17h6z M15 7l6 10h-6z";
     public const string FlipV = "M3 12h18 M7 9L17 3v6z M7 15l10 6v-6z";
     public const string Redo = "M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3";
+    // Shapes and bodies (Physics, Composition): what the tool makes, not a generic plus.
+    public const string ShapeBox = "M5 5h14v14H5z";
+    public const string ShapeCircle = "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z";
+    public const string ShapeCapsule = "M9 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z";
+    public const string BodyDynamic = "M10 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M17 8h4 M18 12h4 M17 16h4";
+    public const string BodyStatic = "M3 15h18 M6 15l-2 4 M10 15l-2 4 M14 15l-2 4 M18 15l-2 4 M8 8h8v7H8z";
     public const string Speed = "M12 13l4-4 M4 17a8 8 0 1 1 16 0";
 
     /// <summary>An icon as a stroked path, sized for a toolbar (20 dp) unless told otherwise.</summary>

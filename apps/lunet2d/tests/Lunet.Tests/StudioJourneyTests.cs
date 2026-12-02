@@ -220,6 +220,7 @@ public sealed class StudioJourneyTests
                 foreach (var (name, open, path) in opened)
                 {
                     var view = open();
+                    if (view is PhysicsStudioView physics) physics.ShowCode(true);   // the JSON is a mode of the viewport Studio
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     var editor = view.GetLogicalDescendants().OfType<AvaloniaEdit.TextEditor>().First();
                     var edited = editor.Text.TrimEnd() + "\n\n";
