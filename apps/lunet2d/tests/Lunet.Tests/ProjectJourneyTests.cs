@@ -102,7 +102,9 @@ public sealed class ProjectJourneyTests
                                 Content.LoadAnimationClip("Animations/door.animation.json").Tracks.Count != 1 ||
                                 Content.LoadPhysicsBlueprint("Physics/test.physics.json").Gravity.Y >= 0 ||
                                 Content.LoadSpriteClip("Textures/hero.sprite-clips.json", "idle").FrameCount != 1 ||
-                                Content.LoadAtlasPages("Atlases/hero.atlas-set.json")[0].Count != 1)
+                                Content.LoadAtlasPages("Atlases/hero.atlas-set.json")[0].Count != 1 ||
+                                Content.LoadParticles("Effects/fogo.particles.json").LifetimeSeconds <= 0 ||
+                                Content.LoadSound("Audio/beep.wav") is null)
                                 throw new System.Exception("Recursos de autoria não carregados.");
                             hud = Content.LoadInterface("Interface/menu.interface.json");
                             if (GraphicsDevice.SupportsProgrammableDrawing)
@@ -234,6 +236,8 @@ public sealed class ProjectJourneyTests
         project.WriteText("Content/Animations/door.animation.json", timeline.Source);
         project.WriteText("Content/Interface/menu.interface.json", InterfacePreviewSession.Initial);
         project.WriteText("Content/Physics/test.physics.json", PhysicsPreviewSession.Initial);
+        // Particle Studio: the same draft the screen edits, from a preset.
+        project.WriteText("Content/Effects/fogo.particles.json", ParticleDraft.From(ParticlePresets.All[0]).ToJson());
 
         var atlas = new AtlasPacking { Version = 1, Entries = [new("hero", "Textures/hero.png")] };
         var page = Assert.Single(atlas.Pack(_ => Convert.FromBase64String(GreenPng), TestContext.Current.CancellationToken));
