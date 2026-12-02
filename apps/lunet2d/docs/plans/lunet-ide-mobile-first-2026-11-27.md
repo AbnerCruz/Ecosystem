@@ -145,3 +145,21 @@ O chat segue os componentes da casca existente. A [linguagem visual global do Ec
 - **Atividade.** O histórico usa os eventos observáveis que a sessão já salva. Históricos anteriores sem etapas exibem a resposta normalmente. O progresso em execução é atualizado em um único bloco a cada 100 ms no máximo, com o detalhamento visual atualizado somente quando mudam as etapas.
 - **Revisão.** Em Fazer, a conversa expandida permanece aberta ao concluir. **Ver no editor** leva à revisão no arquivo. No compacto, a revisão abre no arquivo ao concluir, conforme o fluxo da IDE. As alterações também podem ser inspecionadas na conversa e desfeitas pelo checkpoint.
 - **Capturas.** `Lunet --screens` inclui compacto, expandido e etapas abertas. O ambiente headless usa uma conversa de demonstração e renderiza os controles reais da casca. `LUNET_SCREENS_ALL=1` acrescenta 320 dp, 360 dp e paisagem.
+
+## 8. Latência de digitação: o que o teste headless mede (02/12/2026)
+
+O teste `TypingLatencyTests` mediu p50 de 19 ms e p95 de 29 ms por tecla num arquivo de 3.000 linhas, no runner e em Release. Com paralelismo, o p95 já passou de 50 ms. Uma sonda separou as partes de uma tecla:
+
+| Etapa | Mediana |
+|---|---:|
+| Inserção no documento | 0,3 ms |
+| `TextArea.PerformTextInput` | 1,1 ms |
+| Quadro renderizado após a edição | 5,5 ms |
+| `KeyTextInput` do harness | 28–33 ms |
+
+O rastro do `dotnet-trace` mostra que cerca de dois terços do tempo dentro do `KeyTextInput` estão no render forçado do harness headless. `SurfaceRenderTarget.Blit` e a criação do `WriteableBitmap` a cada quadro somam cerca de 62%. Esses custos não existem no app. Do editor, aparecem `TextFormatter.FormatLine` (10%) e `LineNumberMargin.Render` (6%).
+
+Conclusões:
+- A variação do teste vem do harness. O limite de 50 ms continua valendo como alarme de regressão grosseira.
+- O custo real do editor por tecla está na faixa de 1–7 ms no runner. No aparelho, a medição continua pendente (NN-017).
+- Se o aparelho mostrar atraso, o primeiro alvo é a margem de números de linha, que reformata todos os números visíveis a cada quadro.
