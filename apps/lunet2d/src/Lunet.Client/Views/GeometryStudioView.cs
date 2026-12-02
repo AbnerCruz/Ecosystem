@@ -54,8 +54,15 @@ public sealed class GeometryStudioView : UserControl
         _storage = storage;
         _path = path;
         _close = close;
-        _edit = new GeometryEditor(storage.ListFiles().Contains(path)
-            ? GeometryDocument.Parse(storage.ReadText(path)) : GeometryDocument.Empty);
+        // A model this Lunet cannot read opens as a notice, never a crash, and is never overwritten.
+        GeometryDocument document;
+        try { document = storage.ListFiles().Contains(path) ? GeometryDocument.Parse(storage.ReadText(path)) : GeometryDocument.Empty; }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException)
+        {
+            _unreadable = e.Message;
+            document = GeometryDocument.Empty;
+        }
+        _edit = new GeometryEditor(document);
         _object = Document.Objects.FirstOrDefault()?.Id;
         _overlay = new ViewportOverlay(this);
         _preview = new GeometryPreview(
@@ -92,6 +99,11 @@ public sealed class GeometryStudioView : UserControl
         _viewport.PointerWheelChanged += (_, e) => { ScaleDistance(e.Delta.Y > 0 ? 0.83 : 1.2); e.Handled = true; };
         root.Children.Add(_viewport);
         Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
+        if (_unreadable is not null)
+        {
+            foreach (var part in root.Children.Where(c => c != header && c != _notice)) part.IsEnabled = false;
+            Say("Este modelo não pôde ser aberto: " + _unreadable + " O arquivo foi preservado sem mudanças.");
+        }
         DetachedFromVisualTree += (_, _) => DisposePreview();
         RefreshTools();
         FocusSelection();
@@ -115,6 +127,7 @@ public sealed class GeometryStudioView : UserControl
     private async Task Save(bool close = false)
     {
         if (_saving || _closed) return;
+        if (_unreadable is not null) { if (close) { DisposePreview(); _close(); } return; } // never overwrite what was not read
         _saving = true;
         try
         {
@@ -628,6 +641,7 @@ public sealed class GeometryStudioView : UserControl
     private void ScaleDistance(double factor) { _distance = Math.Clamp(_distance * (float)factor, 0.2f, 1000); RequestPreview(); }
     private Viewport Screen() => new(0, 0, Math.Max(1, (int)_viewport.Bounds.Width), Math.Max(1, (int)_viewport.Bounds.Height));
     private void Say(string message) => _notice.Text = message;
+    private readonly string? _unreadable;
 
     private void DisposePreview()
     {

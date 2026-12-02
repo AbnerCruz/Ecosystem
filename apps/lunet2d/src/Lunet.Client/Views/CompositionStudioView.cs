@@ -21,6 +21,7 @@ public sealed class CompositionStudioView : UserControl
     private readonly string _path;
     private readonly Action _close;
     private readonly CompositionEditor _editor;
+    private readonly string? _unreadable;
     private readonly ComboBox _objects = new() { PlaceholderText = "Instância" };
     private readonly ComboBox _parent = new() { PlaceholderText = "Grupo pai" };
     private readonly ComboBox _camera = new() { PlaceholderText = "Câmera da prévia" };
@@ -58,7 +59,13 @@ public sealed class CompositionStudioView : UserControl
     {
         (_storage, _path, _close) = (storage, path, close);
         _saved = storage.Exists(path) ? storage.ReadText(path) : null;
-        _editor = new CompositionEditor(_saved ?? CompositionEditor.Initial);
+        // A composition this Lunet cannot read opens as a notice, never a crash, and is never overwritten.
+        try { _editor = new CompositionEditor(_saved ?? CompositionEditor.Initial); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException)
+        {
+            _unreadable = e.Message;
+            _editor = new CompositionEditor(CompositionEditor.Initial);
+        }
         _assets.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal))
             .Select(file => Asset(file[8..])).OfType<AssetOption>().ToArray();
         var root = new DockPanel();
@@ -71,7 +78,7 @@ public sealed class CompositionStudioView : UserControl
         Add(root, _notice, Dock.Bottom);
         root.SizeChanged += (_, change) => _image.Height = Math.Clamp(change.NewSize.Height * 0.30, 112, 340);
         // The camera's view on opening, not an empty black box (edits already refresh it).
-        AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed && _image.Source is null) _ = Preview(); },
+        AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed && _unreadable is null && _image.Source is null) _ = Preview(); },
             Avalonia.Threading.DispatcherPriority.Background);
 
         var sections = new StackPanel { Spacing = LunetTokens.Space.Xs, Margin = new Thickness(LunetTokens.Space.S) };
@@ -98,6 +105,11 @@ public sealed class CompositionStudioView : UserControl
         }))));
         root.Children.Add(new ScrollViewer { Content = sections });
         Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
+        if (_unreadable is not null)
+        {
+            sections.IsEnabled = false; previewActions.IsEnabled = false;
+            _notice.Text = "Esta composição não pôde ser aberta: " + _unreadable + " O arquivo foi preservado sem mudanças.";
+        }
 
         _objects.SelectionChanged += (_, _) => { if (!_changing) ShowObject(); };
         _camera.SelectionChanged += (_, _) => { if (!_changing) ShowCamera(); };
@@ -170,7 +182,7 @@ public sealed class CompositionStudioView : UserControl
     {
         try
         {
-            if (_saved == _editor.Source) return true;
+            if (_unreadable is not null || _saved == _editor.Source) return true; // never overwrite what was not read
             string? current = _storage.Exists(_path) ? _storage.ReadText(_path) : null;
             if (current != _saved) throw new IOException("O arquivo mudou desde que foi aberto.");
             _storage.WriteText(_path, _editor.Source);

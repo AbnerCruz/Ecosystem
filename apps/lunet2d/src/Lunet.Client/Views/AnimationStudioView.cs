@@ -37,12 +37,20 @@ public sealed class AnimationStudioView : UserControl
     private double _elapsed;
     private bool _refreshing;
     private string? _savedSource;
+    private readonly string? _unreadable;
 
     public AnimationStudioView(StudioAssetWorkspace storage, string path, Action close)
     {
         (_storage, _path, _close) = (storage, path, close);
         _savedSource = storage.Exists(path) ? storage.ReadText(path) : null;
-        _editor = new TimelineEditor(_savedSource ?? TimelineEditor.InitialJson);
+        // A clip this Lunet cannot read (a newer version, a damaged file) opens as a notice, never a crash, and is
+        // never overwritten: the file stays as it is for a newer Lunet or for fixing it in the code editor.
+        try { _editor = new TimelineEditor(_savedSource ?? TimelineEditor.InitialJson); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException)
+        {
+            _unreadable = e.Message;
+            _editor = new TimelineEditor(TimelineEditor.InitialJson);
+        }
         _graph = new TrackGraph(this) { MinHeight = 110, MaxHeight = 260 };
         var root = new DockPanel();
         var header = LunetUi.StudioHeader("Animação", path, CloseAction, Button("Salvar", () => Save()));
@@ -128,6 +136,11 @@ public sealed class AnimationStudioView : UserControl
         };
         DetachedFromVisualTree += (_, _) => _clock.Stop();
         Refresh();
+        if (_unreadable is not null)
+        {
+            transport.IsEnabled = false; controls.IsEnabled = false; _time.IsEnabled = false;
+            _notice.Text = "Este clip não pôde ser aberto: " + _unreadable + " O arquivo foi preservado sem mudanças.";
+        }
     }
 
     public static string NewPath(StudioAssetWorkspace storage)
@@ -151,7 +164,7 @@ public sealed class AnimationStudioView : UserControl
     {
         try
         {
-            if (_savedSource == _editor.Source) return true;
+            if (_unreadable is not null || _savedSource == _editor.Source) return true; // never overwrite what was not read
             string? onDisk = _storage.Exists(_path) ? _storage.ReadText(_path) : null;
             if (onDisk != _savedSource)
             {
