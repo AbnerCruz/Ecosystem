@@ -47,7 +47,7 @@ public sealed class VectorStudioView : UserControl
         {
             Children =
             {
-                _shape, _fill, _stroke, _strokeWidth, Button("Atualizar prévia", () => Refresh()),
+                LunetUi.Labeled("Forma", _shape), _fill, _stroke, _strokeWidth, Button("Atualizar prévia", () => Refresh()),
                 Button("Desfazer", _source.Undo), Button("Refazer", _source.Redo)
             }
         };
@@ -59,7 +59,7 @@ public sealed class VectorStudioView : UserControl
         var stagePanel = new DockPanel { ClipToBounds = true };
         var stageTools = new WrapPanel
         {
-            Children = { _elements, Button("Aplicar estilo", ApplyStyle), Button("Agrupar", Group),
+            Children = { LunetUi.Labeled("Elemento", _elements), Button("Aplicar estilo", ApplyStyle), Button("Agrupar", Group),
                 _width, _height, ExportButton() }
         };
         Add(stagePanel, new ScrollViewer { Content = stageTools, MaxHeight = 128 }, Dock.Top);

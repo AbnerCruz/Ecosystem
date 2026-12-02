@@ -51,9 +51,9 @@ public sealed class PhysicsStudioView : UserControl
         {
             Children =
             {
-                _bodies, _id, _bodyType,
+                LunetUi.Labeled("Corpo", _bodies), _id, LunetUi.Labeled("Tipo de corpo", _bodyType),
                 Button("Novo corpo", () => Modify(text => PhysicsPreviewSession.AddBody(text, Id(), (PhysicsBodyType)_bodyType.SelectedItem!))),
-                _shape, _sensor,
+                LunetUi.Labeled("Forma", _shape), _sensor,
                 Button("Nova forma", () => Modify(text => PhysicsPreviewSession.AddShape(text, Selected(), Id(), (AuthoredShape)_shape.SelectedItem!, _sensor.IsChecked == true))),
                 Button("Posicionar", () => { _place = true; _notice.Text = "Toque no plano para mover o corpo selecionado."; })
             }

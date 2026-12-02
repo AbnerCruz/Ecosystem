@@ -41,7 +41,7 @@ public sealed class ModuleStudioView : UserControl
         {
             Children =
             {
-                _parts, Button("Adicionar peça", AddPart),
+                LunetUi.Labeled("Sprite", _parts), Button("Adicionar peça", AddPart),
                 Button("Editar peça", () =>
                 {
                     if (_parts.SelectedItem is string file && Save()) _editSprite?.Invoke("Content/" + file);
@@ -57,7 +57,7 @@ public sealed class ModuleStudioView : UserControl
         Add(root, _status, Dock.Bottom);
         var grid = new Grid();
         var preview = new DockPanel { ClipToBounds = true };
-        Add(preview, _frames, Dock.Top);
+        Add(preview, LunetUi.Labeled("Quadro", _frames), Dock.Top);
         preview.Children.Add(_canvas);
         grid.Children.Add(_source.View);
         grid.Children.Add(preview);

@@ -42,7 +42,7 @@ public sealed class InterfaceStudioView : UserControl
         var child = Field("ID do elemento");
         var kind = new ComboBox { ItemsSource = Enum.GetValues<InterfaceElement>(), SelectedIndex = 5 };
         var body = Field("Texto ou caminho do PNG");
-        var tools = new WrapPanel { Children = { parent, child, kind, body, Button("Adicionar", () =>
+        var tools = new WrapPanel { Children = { parent, child, LunetUi.Labeled("Elemento", kind), body, Button("Adicionar", () =>
         {
             try
             {
@@ -59,7 +59,7 @@ public sealed class InterfaceStudioView : UserControl
 
         var grid = new Grid();
         var panel = new DockPanel { ClipToBounds = true };
-        Add(panel, new WrapPanel { Children = { _viewport, _safe, _ids, Button("Atualizar", () => Rebuild()) } }, Dock.Top);
+        Add(panel, new WrapPanel { Children = { LunetUi.Labeled("Tela", _viewport), _safe, LunetUi.Labeled("Mostrar limites de", _ids), Button("Atualizar", () => Rebuild()) } }, Dock.Top);
         panel.Children.Add(_screen);
         grid.Children.Add(_source.View);
         grid.Children.Add(panel);

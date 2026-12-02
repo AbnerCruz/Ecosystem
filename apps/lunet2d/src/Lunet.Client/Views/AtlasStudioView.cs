@@ -44,7 +44,7 @@ public sealed class AtlasStudioView : UserControl
         {
             Children =
             {
-                _assets, Button("Adicionar imagem", AddImage), Button("Empacotar", () => _ = Pack()),
+                LunetUi.Labeled("Imagem", _assets), Button("Adicionar imagem", AddImage), Button("Empacotar", () => _ = Pack()),
                 Button("Cancelar", () => _packing?.Cancel()), Button("Exportar páginas", Export)
             }
         };
@@ -54,7 +54,7 @@ public sealed class AtlasStudioView : UserControl
 
         var layout = new Grid();
         var preview = new DockPanel { ClipToBounds = true };
-        Add(preview, _pages, Dock.Top);
+        Add(preview, LunetUi.Labeled("Página", _pages), Dock.Top);
         preview.Children.Add(_preview);
         layout.Children.Add(_source.View);
         layout.Children.Add(preview);
