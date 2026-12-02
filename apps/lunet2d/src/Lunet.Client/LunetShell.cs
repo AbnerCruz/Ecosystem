@@ -490,6 +490,39 @@ public sealed class LunetShell : UserControl
         if (_inputPane is not null) _inputPane.StateChanged += OnInputPane;
         if (_insets is not null) _insets.SafeAreaChanged += OnSafeArea;
         _keyboardClosed.Tick += OnKeyboardClosed;
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += OnUnhandled;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTask;
+    }
+
+    /// <summary>The failures the safety net caught (tests, Console).</summary>
+    public int CaughtFailures { get; private set; }
+
+    /// <summary>
+    /// The safety net of the IDE ("sem crash"): an exception in a UI handler no longer closes the app. The open text
+    /// is saved (verified write; the autosave journal keeps the draft if the disk refuses), and the error goes to the
+    /// Console with its stack, so it can be fixed instead of lost.
+    /// </summary>
+    public void RecoverFrom(Exception error)
+    {
+        CaughtFailures++;
+        try { _workspaceView.SaveAll(); }
+        catch (Exception saveError) { error = new AggregateException(error, saveError); }
+        try { Report("Erro interno recuperado (o trabalho foi salvo): " + error.GetType().Name + ": " + error.Message + "\n" + error.StackTrace); }
+        catch { LastReport = error.Message; }
+    }
+
+    private void OnUnhandled(object? sender, Avalonia.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+        // A fault of the machine itself is not ours to hide.
+        if (e.Exception is OutOfMemoryException or StackOverflowException or AccessViolationException) return;
+        e.Handled = true;
+        RecoverFrom(e.Exception);
+    }
+
+    private void OnUnobservedTask(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        e.SetObserved();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => RecoverFrom(e.Exception.Flatten().InnerException ?? e.Exception));
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -499,6 +532,8 @@ public sealed class LunetShell : UserControl
         if (_insets is not null) _insets.SafeAreaChanged -= OnSafeArea;
         _keyboardClosed.Tick -= OnKeyboardClosed;
         _keyboardClosed.Stop();
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException -= OnUnhandled;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTask;
         _top = null; _inputPane = null; _insets = null;
         base.OnDetachedFromVisualTree(e);
     }
