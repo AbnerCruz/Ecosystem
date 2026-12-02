@@ -235,4 +235,48 @@ public sealed class StudioJourneyTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Fact]
+    public void SystemBack_FromTheFormStudios_SavesTheEdit()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-back-forms-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new Lunet.Client.LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var studios = shell.Home.ShowStudios();
+                var storage = studios.Storage;
+
+                var animation = studios.OpenAnimation("Content/Animations/v.animation.json");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Field(animation, "Nome do clip").Text = "abrir";
+                Press(animation, "Aplicar clip");
+                Assert.True(studios.Back(), "Animação");
+                Assert.Contains("abrir", storage.ReadText("Content/Animations/v.animation.json"));
+
+                var composition = studios.OpenComposition("Content/Compositions/v.composition.json");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Press(composition, "Adicionar grupo");
+                Assert.True(studios.Back(), "Composição");
+                Assert.Single(new Lunet.Studio.Composition.CompositionEditor(storage.ReadText("Content/Compositions/v.composition.json")).Items);
+
+                var geometry = studios.OpenGeometry("Content/Models/v.geometry.json");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Press(geometry, "Caixa");
+                Assert.True(studios.Back(), "Geometria");                 // saves in the background, then closes
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (!storage.Exists("Content/Models/v.geometry.json") && DateTime.UtcNow < deadline)
+                { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+                Assert.True(storage.Exists("Content/Models/v.geometry.json"));
+                Assert.True(storage.Exists("Content/Models/v.glb"));
+                Assert.Contains("\"", storage.ReadText("Content/Models/v.geometry.json"));
+                window.Close();
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }
