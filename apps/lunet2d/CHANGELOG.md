@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.1-dev.1000623 — Fundação gráfica espacial e Studios de autoria (LUNET-547/548)
+## 0.0.1-dev.1000624 — Fundação gráfica espacial e Studios de autoria (LUNET-547/548)
 
 - Backend wgpu/Vulkan opcional por projeto (`"graphicsBackend": "wgpu"` em `lunet.json`). O GLES continua padrão até a comparação no aparelho. Comandos agrupados num encoder, instancing, buffers, pipelines WGSL de vértice, fragmento e compute, stencil, alvos lineares/sRGB/HDR, malhas e profundidade, importação GLB estática e shaders GLSL legados compilados localmente.
 - Studios de sprites (camadas e clips), geometria, composição, animação, shaders, física, vetor/SVG, atlas, peças, interface, partículas, tilemaps (Tiled), áudio em blocos com WAV e dados (CSV).

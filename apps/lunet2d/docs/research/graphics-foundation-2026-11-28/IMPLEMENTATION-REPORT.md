@@ -137,7 +137,7 @@ A sessão do Codex parou por limite de uso no head `f8a630a`. O trabalho continu
 | Importação GLB e integração Studio/IDE | feito, recorte estático | Arquivos com skins, animações ou extensões obrigatórias fora do subconjunto são recusados com erro explícito (`StaticGltfReader`), nunca importados com perda silenciosa. Animação esquelética, morph targets e rigging estão fora do escopo (ADR 0014). |
 | Benchmark comparativo | harness feito; **números físicos pendentes** | `samples/graphics-bench` roda as cargas 100, 2048 e 10.000, com variantes ordenadas e de textura alternada, nos dois backends. O CI exporta os dois APKs e executa ambos no emulador (`tools/ci-android-bench.sh`, artefato `bench.tsv`): isso prova ausência de crash e dá dados de SwiftShader, não desempenho. Linux/Vulkan: 322 passes → 3 e 322 submissões → 1, com o mesmo hash de pixels. Moto G32 com o APK experimental `7962db40`: ~22 FPS BASE e ~15 FPS MAX no Frontier 2. Esse APK é anterior ao agrupamento de comandos. |
 | Emulação com logs e capturas | ver CI do PR | Jornadas `ci-android-journey.sh`, `ci-android-bench.sh` e `ci-android-shell.sh` no Android 13 x86_64. |
-| CI, merge e release | em andamento | Versão `0.0.1-dev.1000623`, que atualiza por cima de 1000622. |
+| CI, merge e release | em andamento | Versão `0.0.1-dev.1000624`, que atualiza por cima de 1000623. |
 
 ### Compilação otimizada (02/12)
 
