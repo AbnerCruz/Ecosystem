@@ -177,8 +177,15 @@ public sealed class SpriteStudioView : UserControl
         _close = close;
         // A game's folder, or the standalone Studio folder (Home → Studios) when given.
         _storage = storage ?? new StudioAssetWorkspace(shell.Workspace.Project!.Files);
-        Document = _storage.Exists(path)
-            ? SpriteDocument.Parse(_storage.ReadText(path)) : SpriteDocument.Create(16);
+        // A sprite this Lunet cannot read (newer version, damaged) opens empty with a notice and is never overwritten.
+        try { Document = _storage.Exists(path) ? SpriteDocument.Parse(_storage.ReadText(path)) : SpriteDocument.Create(16); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException or NotSupportedException) { _unreadable = e.Message; Document = SpriteDocument.Create(16); }
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_unreadable is null) return;
+            _info.Text = "Este arquivo não pôde ser aberto: " + _unreadable + " Ele foi preservado sem mudanças; nada será salvo por cima.";
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        };
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         if (PaletteView.Load(shell) is { Colors.Count: > 0 } palette) GamePalette = palette.Argb;
         _canvas.Paint += PaintCanvas;
@@ -575,8 +582,11 @@ public sealed class SpriteStudioView : UserControl
     }
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason (nothing is lost).</summary>
+    private readonly string? _unreadable;
+
     public bool Close()
     {
+        if (_unreadable is not null) { _playTimer.Stop(); _close(); return true; } // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {

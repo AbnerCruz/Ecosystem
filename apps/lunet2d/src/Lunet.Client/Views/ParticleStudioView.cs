@@ -51,13 +51,24 @@ public sealed class ParticleStudioView : UserControl
         _dot = Lunet.Graphics.Texture2D.CreateCircle(_device, 8, LColor.White);
         if (_storage.Exists(path))
         {
-            var json = _storage.ReadText(path);
-            Draft = ParticleDraft.From(Lunet.Graphics.ParticleSettings.FromJson(json));
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("EmissionRate", out var rate)) Draft.EmissionRate = rate.GetSingle();
-            if (doc.RootElement.TryGetProperty("MaxParticles", out var max)) Draft.MaxParticles = max.GetInt32();
+            // An effect this Lunet cannot read opens with a preset and a notice, and is never overwritten.
+            try
+            {
+                var json = _storage.ReadText(path);
+                Draft = ParticleDraft.From(Lunet.Graphics.ParticleSettings.FromJson(json));
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("EmissionRate", out var rate)) Draft.EmissionRate = rate.GetSingle();
+                if (doc.RootElement.TryGetProperty("MaxParticles", out var max)) Draft.MaxParticles = max.GetInt32();
+            }
+            catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException or NotSupportedException) { _unreadable = e.Message; Draft = ParticleDraft.From(ParticlePresets.All[0]); }
         }
         else { Draft = ParticleDraft.From(ParticlePresets.All[0]); _dirty = true; }
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_unreadable is null) return;
+            _info.Text = "Este arquivo não pôde ser aberto: " + _unreadable + " Ele foi preservado sem mudanças; nada será salvo por cima.";
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        };
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         RenderOptions.SetBitmapInterpolationMode(_image, BitmapInterpolationMode.LowQuality);
         _image.Source = _frame;
@@ -190,8 +201,11 @@ public sealed class ParticleStudioView : UserControl
         _dirty = false;
     }
 
+    private readonly string? _unreadable;
+
     public bool Close()
     {
+        if (_unreadable is not null) { _timer.Stop(); _close(); return true; } // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {

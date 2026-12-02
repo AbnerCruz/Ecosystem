@@ -102,7 +102,16 @@ public sealed class TileStudioView : UserControl
         _close = close;
         // A game's folder, or the standalone Studio folder (Home → Studios) when given.
         _storage = storage ?? new StudioAssetWorkspace(shell.Workspace.Project!.Files);
-        var map = TileMap.Parse(_storage.ReadText(path));
+        // A map this Lunet cannot read opens empty with a notice and is never overwritten.
+        TileMap map;
+        try { map = TileMap.Parse(_storage.ReadText(path)); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException or NotSupportedException) { _unreadable = e.Message; map = TileMap.Create("Textures/tiles.png", 16, 16, 16, 16); }
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_unreadable is null) return;
+            _info.Text = "Este arquivo não pôde ser aberto: " + _unreadable + " Ele foi preservado sem mudanças; nada será salvo por cima.";
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        };
         _tileset = LoadTileset(map);
         var tiles = _tileset is null ? 1 : Math.Max(1, (int)(_tileset.PixelSize.Width / map.TileWidth) * (int)(_tileset.PixelSize.Height / map.TileHeight));
         Session = new TileStudioSession(map, tiles);
@@ -320,8 +329,11 @@ public sealed class TileStudioView : UserControl
     }
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason.</summary>
+    private readonly string? _unreadable;
+
     public bool Close()
     {
+        if (_unreadable is not null) { _close(); return true; } // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
