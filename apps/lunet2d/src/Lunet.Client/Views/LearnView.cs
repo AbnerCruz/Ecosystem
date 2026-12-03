@@ -122,7 +122,8 @@ public sealed class LearnView : UserControl
             var steps = LearningCatalog.Projects.Where(p => p.CourseId == course.Id).Sum(p => p.Steps.Count);
             var c = course;
             _page.Children.Add(Row(course.Title,
-                course.Available ? $"{course.Id} · {done} de {steps} objetivos" : $"{course.Id} · em breve",
+                // The course id is the catalog's identity, not something to read: it stays in the automation id only.
+                course.Available ? (done == 0 ? $"{steps} objetivos" : $"{done} de {steps} objetivos") : "Em breve",
                 course.Available ? () => Go(() => ShowCourse(c.Id)) : null, "Course-" + course.Id));
         }
     }
@@ -372,11 +373,18 @@ public sealed class LearnView : UserControl
 
     private static Control Row(string title, string detail, Action? onClick, string name)
     {
-        var stack = new StackPanel { Spacing = 2 };
+        var stack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(LunetUi.Text(title, LunetTokens.Type.Callout, onClick is null ? LunetTokens.Color.TextTertiary : LunetTokens.Color.TextPrimary, FontWeight.SemiBold));
-        if (detail.Length > 0) stack.Children.Add(LunetUi.Text(detail, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary));
+        if (detail.Length > 0) stack.Children.Add(LunetUi.Text(detail, LunetTokens.Type.Caption, onClick is null ? LunetTokens.Color.TextTertiary : LunetTokens.Color.TextSecondary));
         if (onClick is null) return new Border { Child = stack, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S), MinHeight = LunetTokens.MinTouch };
-        var b = Tappable(stack, onClick, title);
+        // A chevron says the row opens something (a list row, not a card to read).
+        var chevron = LunetIcons.Create(LunetIcons.ChevronRight, LunetTokens.Color.TextTertiary, 20);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        var line = new DockPanel();
+        DockPanel.SetDock(chevron, Dock.Right);
+        line.Children.Add(chevron);
+        line.Children.Add(stack);
+        var b = Tappable(line, onClick, title);
         b.Name = name;
         return b;
     }
