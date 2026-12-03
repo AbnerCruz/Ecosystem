@@ -127,7 +127,8 @@ public static class StudioKit
 public sealed class StudioSheet : UserControl
 {
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
-    private readonly ContentControl _body = new();
+    // Fields stay a readable width on a wide screen instead of stretching across it.
+    private readonly ContentControl _body = new() { MaxWidth = 640 };
     private readonly Button _toggle;
     private readonly List<(string Title, Func<Control> Build, Button Tab)> _pages = [];
     private int _page;
