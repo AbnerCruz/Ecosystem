@@ -32,6 +32,12 @@ public sealed class StandaloneGameActivity : Activity
     /// <summary>Immersive: the system bars come back with a swipe from the edge and hide again (games, not apps).</summary>
     private void HideSystemBars()
     {
+        try { HideSystemBarsCore(); }
+        catch (Java.Lang.Exception ex) { global::Android.Util.Log.Warn("LunetGame", "Barras do sistema mantidas: " + ex.Message); }
+    }
+
+    private void HideSystemBarsCore()
+    {
         if (Window is not { } window) return;
         if (OperatingSystem.IsAndroidVersionAtLeast(30) && window.InsetsController is { } insets)
         {
@@ -88,9 +94,9 @@ public sealed class StandaloneGameActivity : Activity
                 _glSurface.RenderMode = Rendermode.Continuously;
             }
             _surface.Touch += OnTouch;
-            HideSystemBars();
             _renderer.SetDisplay(Resources!.DisplayMetrics!.Density, 0, 0, 0, 0);
             SetContentView(_surface);
+            HideSystemBars(); // after the content: the insets controller needs the window's decor
         }
         catch (Exception ex)
         {
