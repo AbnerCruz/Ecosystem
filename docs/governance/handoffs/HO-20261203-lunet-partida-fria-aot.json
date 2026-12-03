@@ -11,7 +11,7 @@
   "branch": "claude/lunet-partida-fria",
   "base_commit": "365f10c8b1b83abef91e1cc49ea8201d9c30f0e8",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1081",
   "files_changed": [ "apps/lunet2d/src/Lunet.Android/Lunet.Android.csproj", "apps/lunet2d/ROADMAP.md", "docs/governance/handoffs/HO-20261203-lunet-partida-fria-aot.json" ],
   "work_completed": [
     "Linha de base: Release sem AOT, TotalTime 3.138 ms no emulador do CI (lunet2d-v0.0.1-dev.1000626).",
