@@ -851,7 +851,7 @@ public sealed class ShellActivity : AvaloniaActivity
                 throw new InvalidOperationException("O Studio não apresentou uma prévia de geometria.");
 
             var viewport = view.PreviewViewport;
-            var point = viewport.PointToScreen(new Avalonia.Point(viewport.Bounds.Width / 2, viewport.Bounds.Height * 0.45));
+            var point = viewport.PointToScreen(view.ModelPoint());
             var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
             if (content?.GetChildAt(0) is not AvaloniaView host) throw new InvalidOperationException("Host Android ausente.");
             int[] origin = [0, 0];

@@ -176,6 +176,60 @@ public sealed class StudioJourneyTests
         finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
     }
 
+    /// <summary>
+    /// The Geometry Studio as a tool (03/12): the tool sheet opens with the actions, the Faces mode puts Extrudir first,
+    /// the model's centre stays above the sheet that floats over the view, and a tap there picks the face to extrude.
+    /// </summary>
+    [Fact]
+    public void Geometry_PlaneFaceTapExtrude_SavesEightFaces()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "lunet-geo-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.RunAsync(async () =>
+            {
+                var storage = new StudioAssetWorkspace(root);
+                var path = GeometryStudioView.NewPath(storage);
+                var view = new GeometryStudioView(storage, path, () => { });
+                var window = new Window { Width = 412, Height = 915, Content = view };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var sheet = view.GetLogicalDescendants().OfType<Lunet.Client.Ui.StudioSheet>().Single();
+                Assert.Equal("Ferramentas", sheet.Page);
+                Press(view, "Plano");
+                Assert.Single(view.Document.Objects);
+
+                view.FaceTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal("Ferramentas", sheet.Page);
+                var actions = sheet.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)
+                    .Select(b => AutomationProperties.GetName(b)).Where(n => !string.IsNullOrEmpty(n)).ToList();
+                Assert.Equal("Extrudir", actions.First(n => n is not ("Ferramentas" or "Recolher painel" or "Abrir painel")));
+
+                // The point the Android journey taps: where the framed model shows, above the sheet.
+                var viewport = view.PreviewViewport;
+                var tap = viewport.TranslatePoint(view.ModelPoint(), window)!.Value;
+                var sheetTop = sheet.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                Assert.True(tap.Y < sheetTop - 48, $"o toque em {tap.Y:0} cai sob o painel (topo em {sheetTop:0})");
+                window.MouseDown(tap, MouseButton.Left);
+                window.MouseUp(tap, MouseButton.Left);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Press(view, "Extrudir");
+                Assert.True(8 == view.Document.Meshes[0].Faces.Length, string.Join(" | ", view.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => t?.Length > 20)));
+                Press(view, "Salvar");
+                string glb = path[..^GeometryStudioView.Extension.Length] + ".glb";
+                for (int i = 0; i < 500 && !(storage.Exists(path) && storage.Exists(glb)); i++) await Task.Delay(10);
+                Assert.Equal(8, Lunet.Studio.Geometry.GeometryDocument.Parse(storage.ReadText(path)).Meshes[0].Faces.Length);
+                Assert.True(storage.Exists(glb));
+                view.Close();
+                window.Close();
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+    }
+
     [Fact]
     public void Atlas_AddPackExport_AndTheGameLoadsTheRegions()
     {
