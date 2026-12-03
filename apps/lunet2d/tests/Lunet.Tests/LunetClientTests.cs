@@ -116,7 +116,7 @@ public sealed class LunetClientTests
             Assert.Equal(GameState.Stopped, session.State);
             Assert.Null(session.Game);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class LunetClientTests
             Assert.Equal(GameState.CompileErrors, session.State);
             Assert.Contains(session.Problems, p => p.Contains("CS1525"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -304,7 +304,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -467,7 +467,7 @@ public sealed class LunetClientTests
             Assert.Equal(["Draw", "Begin", "End"], catalog.MostUsed().Select(m => m.Name));    // most used first, ties alphabetical
             Assert.Equal(["Begin", "End", "Draw"], new MethodCatalog(path).Recent().Select(m => m.Name));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -540,7 +540,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -572,7 +572,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -634,7 +634,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -669,7 +669,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -717,7 +717,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -749,7 +749,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -797,7 +797,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -874,7 +874,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class MemoryVault : Lunet.Ai.ISecretVault
@@ -953,7 +953,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1021,7 +1021,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1197,7 +1197,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1235,7 +1235,7 @@ public sealed class LunetClientTests
                 window.Close(); window2.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     /// <summary>Runs the UI dispatcher until a task started on it completes (headless tests).</summary>
@@ -1289,5 +1289,21 @@ internal static class UiSession
     {
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>().UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
+}
+
+/// <summary>
+/// Removes a test's temporary folder. The shell saves in the background, so a write can land while the folder is
+/// being deleted ("Directory not empty"); the delete is retried briefly. Cleanup only: no assertion depends on it.
+/// </summary>
+internal static class TempDirectory
+{
+    public static void Delete(string root)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, true); return; }
+            catch (IOException) when (attempt < 10) { Thread.Sleep(50); }
+        }
     }
 }
