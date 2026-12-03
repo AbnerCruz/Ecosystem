@@ -299,6 +299,7 @@ public sealed class StudioJourneyTests
                 {
                     var view = open();
                     if (view is PhysicsStudioView physics) physics.ShowCode(true);   // the JSON is a mode of the viewport Studio
+                    if (view is InterfaceStudioView ui) ui.ShowCode(true);           // and of the layout canvas
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     var editor = view.GetLogicalDescendants().OfType<AvaloniaEdit.TextEditor>().First();
                     var edited = editor.Text.TrimEnd() + "\n\n";
