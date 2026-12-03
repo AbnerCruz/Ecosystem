@@ -18,21 +18,10 @@
     <!-- APK autônomo (sem fast deployment) para poder ser baixado do GitHub Releases e instalado. -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <AndroidUseSharedRuntime>false</AndroidUseSharedRuntime>
-    <!-- Roslyn e o Preview dependem de reflexão sobre assemblies, e os jogos compilados no aparelho podem chamar qualquer
-         API do .NET: nada é removido. LUNET-535: na Release, AOT perfilado (só os métodos do perfil de partida; o resto,
-         incluindo os jogos, continua no JIT). O SDK só aceita AOT com o trimmer ligado (XA1030), então ele roda com a
-         ação "copy" em todas as assemblies (alvo KeepEveryAssemblyWhole): liga o AOT sem retirar nenhum tipo ou membro. -->
+    <!-- Roslyn e o Preview dependem de reflexão sobre assemblies; sem trimming. -->
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
-    <RunAOTCompilation>true</RunAOTCompilation>
-    <AndroidEnableProfiledAot>true</AndroidEnableProfiledAot>
-  </PropertyGroup>
-  <PropertyGroup>
-    <AndroidLinkMode Condition="'$(Configuration)' != 'Release'">None</AndroidLinkMode>
+    <AndroidLinkMode>None</AndroidLinkMode>
     <!-- Assinatura estável das builds de desenvolvimento: sem ela cada build usa uma chave nova e o Android
          recusa atualizar uma versão sobre a outra (ADR 0004). Chave pública, só para desenvolvimento. -->
     <AndroidKeyStore>true</AndroidKeyStore>
@@ -88,10 +77,4 @@
   </ItemGroup>
   <ItemGroup><AndroidAsset Include="../../third-party/sharpgltf/LICENSE.txt" Link="licenses/SharpGLTF/LICENSE.txt" /></ItemGroup>
   <Import Project="../../tools/wgpu-runtime/Android.targets" />
-  <!-- LUNET-535: o trimmer só existe para liberar o AOT. Cada assembly, inclusive as do .NET, é copiada inteira. -->
-  <Target Name="KeepEveryAssemblyWhole" AfterTargets="PrepareForILLink" Condition="'$(PublishTrimmed)' == 'true'">
-    <ItemGroup>
-      <ManagedAssemblyToLink Update="@(ManagedAssemblyToLink)" TrimMode="copy" />
-    </ItemGroup>
-  </Target>
 </Project>

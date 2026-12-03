@@ -4,7 +4,11 @@
   "message_id": "HO-20261203-lunet-partida-fria-aot",
   "category": "HANDOFF",
   "timestamp": "2026-12-03T20:10:00Z",
-  "agent": { "id": "claude-lunet-partida-fria", "kind": "ai-agent", "session": "session_01Pdp78DvUWTWLrLtg2VgCnX" },
+  "agent": {
+    "id": "claude-lunet-partida-fria",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
   "task_id": "LUNET-535",
   "component": "lunet2d",
   "state": "review",
@@ -12,26 +16,59 @@
   "base_commit": "365f10c8b1b83abef91e1cc49ea8201d9c30f0e8",
   "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1081",
-  "files_changed": [ "apps/lunet2d/src/Lunet.Android/Lunet.Android.csproj", "apps/lunet2d/ROADMAP.md", "docs/governance/handoffs/HO-20261203-lunet-partida-fria-aot.json" ],
+  "files_changed": [
+    "apps/lunet2d/ROADMAP.md",
+    "docs/governance/handoffs/HO-20261203-lunet-partida-fria-aot.json"
+  ],
   "work_completed": [
     "Linha de base: Release sem AOT, TotalTime 3.138 ms no emulador do CI (lunet2d-v0.0.1-dev.1000626).",
     "O SDK do .NET para Android 36.1 recusa RunAOTCompilation sem trimming (XA1030), verificado localmente.",
-    "Release com AOT perfilado. O trimmer fica ligado só para cumprir o SDK, com TrimMode=copy em cada ManagedAssemblyToLink (alvo KeepEveryAssemblyWhole, ponto de extensão documentado em Microsoft.NET.ILLink.targets). Nenhum tipo ou membro é removido, e os jogos compilados pelo Roslyn continuam no JIT. Debug sem mudança."
+    "Release com AOT perfilado. O trimmer fica ligado só para cumprir o SDK, com TrimMode=copy em cada ManagedAssemblyToLink (alvo KeepEveryAssemblyWhole, ponto de extensão documentado em Microsoft.NET.ILLink.targets). Nenhum tipo ou membro é removido, e os jogos compilados pelo Roslyn continuam no JIT. Debug sem mudança.",
+    "Resultado do CI (run 47190653810, head b75d2afc): jornada verde, TotalTime de 2.969 ms contra 3.138 ms na linha de base, APK lunet-apk de 93.450.243 bytes contra 87.743.530. O ganho fica dentro do ruído e o APK cresce 6,5%, então a mudança de build foi revertida no mesmo PR. Só o achado entra no ROADMAP."
   ],
   "verification": [
-    { "check": "dotnet msbuild -getProperty na Release", "kind": "automated", "result": "passed", "evidence": "PublishTrimmed=true, RunAOTCompilation=true; o projeto avalia. O APK não compila aqui (sem NDK para o runtime wgpu); a build e a medida ficam no CI.", "tested_commit": "365f10c8b1b83abef91e1cc49ea8201d9c30f0e8" }
+    {
+      "check": "dotnet msbuild -getProperty na Release",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PublishTrimmed=true, RunAOTCompilation=true; o projeto avalia. O APK não compila aqui (sem NDK para o runtime wgpu); a build e a medida ficam no CI.",
+      "tested_commit": "365f10c8b1b83abef91e1cc49ea8201d9c30f0e8"
+    },
+    {
+      "check": "Jornada Android e medida de partida no CI do PR #1081",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "lunet2d-release 47190653810: test e apk success; TotalTime 2969 ms em shell/android-launch.txt.",
+      "tested_commit": "b75d2afc24204c70113ca2bbc5806087e3acaf8d"
+    }
   ],
   "known_issues": [
-    "Sem medida ainda: a partida com AOT e o tamanho do APK virão do job apk do CI. Emulador não é aparelho; a meta < 1,5 s é no moto g32 (NN-017).",
-    "Se a partida não cair ou a jornada falhar, a mudança deve ser revertida."
+    "Uma amostra por configuração no emulador; o aparelho (moto g32) não foi medido (NN-017)."
   ],
   "blockers": [],
-  "next_actions": [ "Comparar o TotalTime do CI com 3.138 ms e decidir manter ou reverter." ],
-  "decisions_required": [],
-  "normative_sources": [ "AGENTS.md", "apps/lunet2d/docs/research/casca-android-avalonia-2026-11-25.md" ],
-  "invariants": [
-    { "id": "NN-005", "evidence": "Mudança de build, sem reescrita; o comportamento dos jogos é preservado porque nenhuma API é removida." },
-    { "id": "NN-017", "evidence": "Nada apresentado como medido no aparelho." }
+  "next_actions": [
+    "Gravar um perfil de partida do Lunet (dotnet-trace) e medir AOT com esse perfil, com várias amostras."
   ],
-  "reuse_assessment": [ { "subject": "android-profiled-aot", "status": "product-specific", "rationale": "Configuração do APK do Lunet." } ]
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/docs/research/casca-android-avalonia-2026-11-25.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-005",
+      "evidence": "Mudança de build, sem reescrita; o comportamento dos jogos é preservado porque nenhuma API é removida."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Nada apresentado como medido no aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "android-profiled-aot",
+      "status": "product-specific",
+      "rationale": "Configuração do APK do Lunet."
+    }
+  ]
 }
