@@ -5,7 +5,7 @@
       "title": "Usar no jogo o que foi criado nos Studios",
       "category": "tasks",
       "terms": ["Studio", "Content", "LoadParticleEmitter", "LoadInterface", "LoadAnimationClip", "LoadSpriteClip", "LoadAtlasPages", "LoadPhysicsBlueprint", "LoadSound", "LoadJson", "recurso"],
-      "since": "0.0.1-dev.1000623"
+      "since": "0.0.1-dev.1000624"
     },
     {
       "id": "integer-geometry",

@@ -60,7 +60,7 @@
     "ParticleSizeKey ganhou exemplo compilável e a API foi regenerada pelo processo oficial (LUNET_UPDATE_DOCS=1), sem enfraquecer o teste.",
     "O commit documental 78dba0b foi incorporado e SPEC §1/§2/§13 e ADR 0007 foram reconciliados pelo ADR 0014: Lunet IDE é o produto; especialização 2D/2.5D sem restringir a capacidade; Lunet Engine é só conceito futuro.",
     "Benchmark reproduzível GLES × wgpu (samples/graphics-bench) com cargas 100/2048/10000, ordenadas e com textura alternada, exportado e executado nos dois backends no emulador do CI.",
-    "Versão 0.0.1-dev.1000623 e relatório de aceite com o estado real de cada critério.",
+    "Versão 0.0.1-dev.1000624 (a 1000623 foi publicada pela proteção contra crash da IDE, #1076) e relatório de aceite com o estado real de cada critério.",
     "Desempenho: o código dos jogos passa a ser compilado com otimização. Antes, o DebuggableAttribute(DisableOptimizations) desligava o JIT otimizado no Preview, em Jogar e no APK exportado. O APK do Lunet passa a ser compilado em Release.",
     "GLES: os vértices são escritos direto na memória nativa do ByteBuffer, sem array Java via JNI por chamada de desenho, e a projeção só é reenviada quando muda.",
     "A jornada Android relê a posição do botão autorado e repete o toque. A verificação, adicionada em 1232e3d, nunca tinha passado no CI.",
@@ -129,7 +129,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "CI verde do PR #1074, integração pelo integrador governado e release 1000623.",
+    "CI verde do PR #1074, integração pelo integrador governado e release 1000624.",
     "Roteiro DEVICE: benchmark GLES × wgpu (samples/graphics-bench/README.md) e jornada de projeto existente no Moto G32."
   ],
   "decisions_required": [],
