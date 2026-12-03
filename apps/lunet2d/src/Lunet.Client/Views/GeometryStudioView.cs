@@ -38,6 +38,7 @@ public sealed class GeometryStudioView : UserControl
     private readonly StudioSheet _sheet = new() { Name = "GeometrySheet" };
     private readonly TextBlock _state = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
     private readonly Dictionary<SelectionMode, Button> _modeTools = [];
+    private Control? _covering;
     private Button _undoButton = null!, _redoButton = null!, _perspectiveButton = null!, _edgesButton = null!;
     private Guid? _object;
     private Guid? _material;
@@ -96,7 +97,13 @@ public sealed class GeometryStudioView : UserControl
         var strip = StudioKit.Strip(modes.ToArray());
 
         // Framing and display float over the model, where their effect is seen.
-        _perspectiveButton = LunetUi.IconButton(LunetIcons.Expand, "Perspectiva", () => { _perspective = !_perspective; MarkView(); RequestPreview(); });
+        _perspectiveButton = new Button
+        {
+            Content = LunetUi.Text("Persp", LunetTokens.Type.Caption, LunetTokens.Color.TextPrimary), MinHeight = LunetTokens.MinTouch, MinWidth = 52,
+            BorderThickness = new Thickness(0), Padding = new Thickness(6, 0), VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        _perspectiveButton.Click += (_, _) => { _perspective = !_perspective; MarkView(); RequestPreview(); };
         _edgesButton = LunetUi.IconButton(LunetIcons.ElementStack, "Arestas", () => { _wireframe = !_wireframe; MarkView(); _overlay.InvalidateVisual(); });
         var views = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (label, yaw, pitch) in new[] { ("Frente", 0f, 0f), ("Topo", 0f, 1.55f), ("Lado", MathF.PI / 2, 0f) })
@@ -132,6 +139,8 @@ public sealed class GeometryStudioView : UserControl
         var root = new DockPanel();
         AddDocked(root, header, Dock.Top);
         var bottom = new StackPanel { Children = { strip, _sheet }, VerticalAlignment = VerticalAlignment.Bottom };
+        _covering = bottom;
+        bottom.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) RequestPreview(); };
         // The model view keeps its size: the sheet floats over the bottom, the camera's aspect never changes under the finger.
         root.Children.Add(new Panel { Children = { _viewport, floating, _notice, bottom } });
         root.SizeChanged += (_, change) => _sheet.OpenHeight = Math.Clamp(change.NewSize.Height * 0.4, 200, 380);
@@ -319,12 +328,13 @@ public sealed class GeometryStudioView : UserControl
         var actions = new WrapPanel { ItemHeight = 48 };
         // The modelling actions come first; selection helpers follow (a tap on the model is the main way to pick).
         var distance = Number("Distância", 0.5m);
+        distance.Width = 140;
         actions.Children.Add(Action("Extrudir", () => Apply(() =>
         {
             if (_faces.Count != 1) throw new InvalidDataException("Selecione uma face para extrudir.");
             _edit.Extrude(obj.Id, _faces.First(), Value(distance));
         }), "GeometryExtrude"));
-        actions.Children.Add(distance);
+        actions.Children.Add(LunetUi.Labeled("Distância", distance));
         AddSelectionControl(actions);
         actions.Children.Add(Action("Selecionar todas", () =>
         {
@@ -527,6 +537,10 @@ public sealed class GeometryStudioView : UserControl
         var view = Matrix4x4.CreateLookAt(_center + offset * _distance, _center, Vector3.UnitY);
         var projection = _perspective ? Matrix4x4.CreatePerspectiveFieldOfView(1.0f, aspect, 0.02f, 1500) :
             Matrix4x4.CreateOrthographic(_distance * aspect, _distance, 0.02f, 1500);
+        // Lens shift: the tools and sheet cover the bottom of the view without resizing it, so the camera centres the
+        // part still visible. The overlay projects with the same matrix, so selection stays on the model.
+        double covered = Math.Clamp(_covering?.Bounds.Height ?? 0, 0, height * 0.7);
+        projection *= Matrix4x4.CreateTranslation(0, (float)(covered / height), 0);
         _camera = new Camera3D(view, projection);
         double scale = Math.Min(1.0, 1200.0 / Math.Max(width, height));
         _preview.Render(Document, _camera, Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)), ++_sequence);
@@ -662,7 +676,8 @@ public sealed class GeometryStudioView : UserControl
 
     private void MarkView()
     {
-        _perspectiveButton.Background = LunetTokens.Brush(_perspective ? LunetTokens.Color.PrimarySoft : "#00000000");
+        _perspectiveButton.Background = LunetTokens.Brush("#00000000");
+        if (_perspectiveButton.Content is TextBlock projection) projection.Text = _perspective ? "Persp" : "Orto";
         AutomationProperties.SetName(_perspectiveButton, _perspective ? "Perspectiva (toque para ortográfica)" : "Ortográfica (toque para perspectiva)");
         _edgesButton.Background = LunetTokens.Brush(_wireframe ? LunetTokens.Color.PrimarySoft : "#00000000");
         AutomationProperties.SetName(_edgesButton, _wireframe ? "Arestas visíveis" : "Mostrar arestas");
