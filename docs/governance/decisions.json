@@ -2492,6 +2492,33 @@
         "docs/design/estudo-global-2026-11-28.md"
       ],
       "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0070",
+      "status": "pending",
+      "component": "institution",
+      "blocking": false,
+      "title": "Instituição: manter loop de agentes próprio ou convergir com o AgentRuntime (ADR-0033)",
+      "context": "O MVP da plataforma institucional foi implementado em apps/institution com um loop de agentes próprio (lease durável, fencing, checkpoint, orçamento por escopo, autoridade central por concessão). O ADR-0033 pede revisão antes de um terceiro Runtime. Ver ADR-0052.",
+      "question": "A Instituição mantém seu loop próprio ou abre uma Extraction Review para convergir com o AgentRuntime.Core?",
+      "alternatives": [
+        {
+          "option": "A — Manter o loop próprio dentro do Product (sem extração)",
+          "consequences": "Funciona hoje, isolado; dois loops no monorepo até haver dois consumidores reais de um contrato comum."
+        },
+        {
+          "option": "B — Abrir Extraction Review (NN-022) para um contrato de execução durável comum",
+          "consequences": "Trabalho de plataforma adicional; muda o contrato do AgentRuntime.Core para seus consumidores."
+        }
+      ],
+      "consequences": "Pendente.",
+      "manifestCompatibility": "NN-002, NN-020, NN-022, ADR-0033: nenhuma extração nem dependência entre Products foi feita.",
+      "raisedBy": "claude-code-institution",
+      "raisedAt": "2026-12-03",
+      "related": [
+        "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+        "apps/institution/README.md"
+      ]
     }
   ]
 }

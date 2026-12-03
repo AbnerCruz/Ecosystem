@@ -1,0 +1,52 @@
+{
+  "dataset": "synthetic: 100 orgs, 500 idle agents, 1000 missions, 10000 messages",
+  "seed_seconds": 5.1,
+  "organizations.list": {
+    "n": 200,
+    "p50_ms": 6.92,
+    "p95_ms": 8.7,
+    "max_ms": 10.54
+  },
+  "organizations.get": {
+    "n": 200,
+    "p50_ms": 0.18,
+    "p95_ms": 0.24,
+    "max_ms": 1.86
+  },
+  "agents.list(org)": {
+    "n": 200,
+    "p50_ms": 0.42,
+    "p95_ms": 0.57,
+    "max_ms": 2.09
+  },
+  "missions.list(open,limit 50)": {
+    "n": 200,
+    "p50_ms": 2.35,
+    "p95_ms": 3.2,
+    "max_ms": 6.3
+  },
+  "messages.list(page 50)": {
+    "n": 300,
+    "p50_ms": 0.29,
+    "p95_ms": 0.78,
+    "max_ms": 2.97
+  },
+  "messages.send": {
+    "n": 300,
+    "p50_ms": 0.2,
+    "p95_ms": 0.34,
+    "max_ms": 13.53
+  },
+  "organizations.update": {
+    "n": 200,
+    "p50_ms": 0.18,
+    "p95_ms": 0.33,
+    "max_ms": 10.88
+  },
+  "rss_mib_after": 79.1,
+  "peak_rss_mib": 79.9,
+  "db_mib": 10.6,
+  "cpus": 4,
+  "os": "Ubuntu 24.04.5 LTS",
+  "arch": "X64"
+}
