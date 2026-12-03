@@ -45,8 +45,8 @@ public static class J
     }
     public static string? Opt(JsonObject a, string k) => a[k] is JsonValue v ? v.ToString() : null;
     public static bool Bool(JsonObject a, string k, bool d = false) => a[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : d;
-    public static int Int(JsonObject a, string k, int d) => a[k] is JsonValue v && v.TryGetValue<int>(out var i) ? i : (a[k] is JsonValue s && int.TryParse(s.ToString(), out var j) ? j : d);
-    public static long? Ver(JsonObject a) => a["expected_version"] is JsonValue v && v.TryGetValue<long>(out var x) ? x : null;
+    public static int Int(JsonObject a, string k, int d) => a[k] is JsonValue v && decimal.TryParse(v.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var i) ? (int)Math.Clamp(i, int.MinValue, int.MaxValue) : d;
+    public static long? Ver(JsonObject a) => a["expected_version"] is JsonValue v && long.TryParse(v.ToString(), out var x) ? x : null;
 
     /// <summary>Canonical JSON (sorted keys) for hashing approvals to exact parameters.</summary>
     public static string Canonical(JsonNode? n) => n switch

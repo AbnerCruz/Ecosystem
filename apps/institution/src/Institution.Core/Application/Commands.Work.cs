@@ -148,7 +148,7 @@ public sealed partial class Platform
             {
                 var e = Must(x.C, null, "executions", J.Req(a, "id"));
                 if (e["agent_id"] as string != x.Actor.PrincipalId) x.Require("executions.read", OrgOf(x.C, null, "agents", (string)e["agent_id"]!, "home_org_id"));
-                var head = J.RowToJson(e, "usage", "result");
+                var head = J.RowToJson(e, "usage");
                 head.Remove("checkpoint");
                 head["log"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, kind, data, at FROM exec_log WHERE execution_id=$i AND id>$after ORDER BY id LIMIT $l", ("$i", e["id"]), ("$after", J.Int(a, "after_id", 0)), ("$l", Math.Clamp(J.Int(a, "limit", 200), 1, 1000)))
                     .Select(r => (JsonNode)J.RowToJson(r, "data")).ToArray());

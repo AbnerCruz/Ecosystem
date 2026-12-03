@@ -46,8 +46,6 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         Capabilities = new(supportsTools, false, false, null, _openRouter);
     }
 
-    public static Func<Platform, Dictionary<string, object?>, IModelAdapter>? Override { get; set; }
-
     public static ChatCompletionsAdapter For(Platform p, Dictionary<string, object?> provider)
     {
         var key = provider["secret_ref"] is string s ? p.Secrets.Get(s) : null;
@@ -56,7 +54,7 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         return new ChatCompletionsAdapter(http, (string)provider["base_url"]!, key, (long)provider["supports_tools"]! == 1);
     }
 
-    public static IModelAdapter Resolve(Platform p, Dictionary<string, object?> provider) => Override?.Invoke(p, provider) ?? For(p, provider);
+    public static IModelAdapter Resolve(Platform p, Dictionary<string, object?> provider) => p.ModelAdapterFactory?.Invoke(provider) ?? For(p, provider);
 
     private HttpRequestMessage Req(HttpMethod m, string path, JsonNode? body = null)
     {

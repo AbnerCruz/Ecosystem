@@ -330,7 +330,7 @@ public sealed partial class Platform
                 return new JsonObject { ["state"] = J.Req(a, "decision") };
             }, AgentTool: false));
         Add(new("approvals.list", "List approvals (default: pending).", Sch.Obj([], ("state", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
-            new JsonArray(Db.Rows(x.C, null, "SELECT a.*, p.name AS requester_name FROM approvals a JOIN principals p ON p.id=a.requester_id WHERE state=COALESCE($s,'pending') AND ($o=1 OR requester_id=$me) ORDER BY created_at DESC LIMIT 200",
+            new JsonArray(Db.Rows(x.C, null, "SELECT a.*, p.name AS requester_name FROM approvals a JOIN principals p ON p.id=a.requester_id WHERE a.state=COALESCE($s,'pending') AND ($o=1 OR a.requester_id=$me) ORDER BY a.created_at DESC LIMIT 200",
                 ("$s", J.Opt(a, "state")), ("$o", x.Actor.IsOwner ? 1 : 0), ("$me", x.Actor.PrincipalId)).Select(r => (JsonNode)J.RowToJson(r, "params")).ToArray())));
 
         // ---------- Conversations & messages ----------

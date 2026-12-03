@@ -82,12 +82,12 @@ public static class JsonSchema
             if (!ok) { errors.Add($"{path}: expected {t}"); return; }
         }
         if (s["enum"] is JsonArray en && !en.Any(e => JsonNode.DeepEquals(e, v))) errors.Add($"{path}: not in enum");
-        if (v is JsonValue str && str.GetValueKind() == JsonValueKind.String && s["maxLength"] is JsonValue ml && str.ToString().Length > ml.GetValue<int>()) errors.Add($"{path}: too long");
+        if (v is JsonValue str && str.GetValueKind() == JsonValueKind.String && s["maxLength"] is JsonValue ml && str.ToString().Length > int.Parse(ml.ToJsonString())) errors.Add($"{path}: too long");
         if (v is JsonValue num && num.GetValueKind() == JsonValueKind.Number)
         {
-            var d = num.GetValue<double>();
-            if (s["minimum"] is JsonValue mn && d < mn.GetValue<double>()) errors.Add($"{path}: below minimum");
-            if (s["maximum"] is JsonValue mx && d > mx.GetValue<double>()) errors.Add($"{path}: above maximum");
+            var d = double.Parse(num.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture);
+            if (s["minimum"] is JsonValue mn && d < double.Parse(mn.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture)) errors.Add($"{path}: below minimum");
+            if (s["maximum"] is JsonValue mx && d > double.Parse(mx.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture)) errors.Add($"{path}: above maximum");
         }
         if (v is JsonObject o)
         {

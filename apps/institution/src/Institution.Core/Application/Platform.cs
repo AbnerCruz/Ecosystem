@@ -49,6 +49,8 @@ public sealed partial class Platform
     public string WorkspaceRoot { get; }
     public Dictionary<string, CommandDef> Commands { get; } = new(StringComparer.Ordinal);
     public Func<HttpMessageHandler>? HttpHandlerFactory { get; set; }
+    /// <summary>Test seam: replaces the cognitive adapter (scripted models are never presented as real AI).</summary>
+    public Func<Dictionary<string, object?>, Runtime.IModelAdapter>? ModelAdapterFactory { get; set; }
     public event Action<long>? EventAppended;
 
     public Platform(PlatformOptions options, IClock? clock = null, Sandbox? sandbox = null)
@@ -92,6 +94,7 @@ public sealed partial class Platform
         var clean = (JsonObject)args.DeepClone();
         clean.Remove("approval_id");
         clean.Remove("idempotency_key");
+        foreach (var k in clean.Where(kv => kv.Value is null).Select(kv => kv.Key).ToList()) clean.Remove(k); // null == absent
         idempotencyKey ??= J.Opt(args, "idempotency_key");
         JsonSchema.Validate(def.Schema, clean, "args");
 
