@@ -118,6 +118,80 @@ public class GraphicsStateTests
         Assert.Equal(target.Texture.Handle, backend.Batches[^1].Texture);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchRejectsForeignResourcesAndActiveTargetSampling(bool sorted)
+    {
+        var (device, backend) = New();
+        var (foreign, _) = New();
+        using var foreignShader = Shader.FromFragmentSource(foreign, "void main() {}");
+        using var foreignTexture = Texture2D.CreateSolid(foreign, 1, 1, Color.White);
+        using var foreignTarget = new RenderTarget2D(foreign, 32, 32);
+        using var target = new RenderTarget2D(device, 32, 32);
+        var batch = new SpriteBatch(device);
+
+        void Begin(Shader? shader = null)
+        {
+            if (sorted) batch.BeginSorted(shader: shader);
+            else batch.Begin(shader: shader);
+        }
+
+        Assert.Throws<ArgumentException>(() => device.SetRenderTarget(foreignTarget));
+        Assert.Null(device.RenderTarget);
+        Assert.Empty(backend.TargetSwitches);
+        Assert.Throws<ArgumentException>(() => Begin(foreignShader));
+        device.SetRenderTarget(target);
+        Begin();
+        Assert.Throws<ArgumentException>(() => batch.Draw(foreignTexture, Vector2.Zero, Color.White));
+        Assert.Throws<InvalidOperationException>(() => batch.Draw(target.Texture, Vector2.Zero, Color.White));
+        batch.End();
+        Assert.Empty(backend.Batches);
+
+        device.SetRenderTarget(null);
+        DrawOne(batch, target.Texture, () => Begin());
+        Assert.Single(backend.Batches);
+    }
+
+    [Fact]
+    public void DeferredFlushRejectsResourcesDisposedOrReboundAfterDraw()
+    {
+        var (device, backend) = New();
+        using var target = new RenderTarget2D(device, 32, 32);
+        using var texture = Texture2D.CreateSolid(device, 1, 1, Color.White);
+        using var shader = Shader.FromFragmentSource(device, "void main() {}");
+        var batch = new SpriteBatch(device);
+
+        batch.Begin();
+        batch.Draw(target.Texture, Vector2.Zero, Color.White);
+        device.SetRenderTarget(target);
+        Assert.Throws<InvalidOperationException>(batch.End);
+        device.SetRenderTarget(null);
+
+        batch.Begin(shader: shader);
+        batch.Draw(target.Texture, Vector2.Zero, Color.White);
+        shader.Dispose();
+        Assert.Throws<ObjectDisposedException>(batch.End);
+
+        batch.Begin();
+        batch.Draw(texture, Vector2.Zero, Color.White);
+        texture.Dispose();
+        Assert.Throws<ObjectDisposedException>(batch.End);
+
+        Assert.Empty(backend.Batches);
+        DrawOne(batch, target.Texture, () => batch.Begin());
+        Assert.Single(backend.Batches);
+    }
+
+    [Fact]
+    public void SpriteOnlyBackendReportsSpatialDrawingAsUnsupported()
+    {
+        var (device, _) = New();
+        Assert.False(device.SupportsSpatialDrawing);
+        Assert.Throws<GraphicsFeatureException>(() => device.ClearDepth());
+        Assert.Throws<GraphicsFeatureException>(() => device.CreateMesh([], []));
+    }
+
     [Fact]
     public void Shader_CompilesWithPreludeAndCarriesUniformsToTheDrawState()
     {

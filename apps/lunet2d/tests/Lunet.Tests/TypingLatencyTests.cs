@@ -9,6 +9,10 @@ namespace Lunet.Tests;
 /// The numbers are written to the test output; they are not phone numbers (no claim about the moto g32). The test only
 /// fails on a gross regression (p95 above 50 ms here), and checks that a key never reads the whole file.
 /// </summary>
+// Timing must not compete with the rest of the suite for CPU: under parallel load the headless harness's software
+// render (most of each key's time here, see docs/plans/lunet-ide-mobile-first-2026-11-27.md §8) pushed p95 over the
+// limit now and then. The 50 ms limit itself is unchanged.
+[Collection("Frame allocation")]
 public sealed class TypingLatencyTests
 {
     [Fact]

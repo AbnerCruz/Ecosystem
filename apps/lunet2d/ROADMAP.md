@@ -2,7 +2,7 @@
 
 Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [`docs/plans/lunet-casca-avalonia-2026-11-25.md`](docs/plans/lunet-casca-avalonia-2026-11-25.md). Trabalho novo de interface só em `src/Lunet.Client`; a casca de Views Android recebe apenas correções de dados/distribuição. Explorar, novos cursos, mapas mentais e novas APIs isoladas ficam congelados até o portão da Onda 2.
 
-- [ ] **LUNET-530 · Casca `Lunet.Client` — fatia 1 (feito, sem validação em aparelho):** Home de jogos, Workspace com abas Código · Jogo · Arte · Mapa · Som · Notas, Console/Problemas como folha inferior (celular) ou coluna (≥ 840 dp), jogo embutido com pausar/passo/velocidade, Back/Esc, gravação verificada, tokens AA da família Numa com acento violeta. Desktop usa a casca; `Lunet --screens` gera capturas no CI. Testes: `LunetClientTests`. Editor ainda é `TextBox` provisório; Arte/Mapa/Som listam arquivos e dizem que o Studio chega na Onda 3.
+- [ ] **LUNET-530 · Casca `Lunet.Client` — fatia 1 (feito, sem validação em aparelho):** Home de jogos, Workspace com abas Código · Jogo · Arte · Mapa · Som · Notas, Console/Problemas como folha inferior (celular) ou coluna (≥ 840 dp), jogo embutido com pausar/passo/velocidade, Back/Esc, gravação verificada, tokens AA da família Numa com acento violeta. Desktop usa a casca; `Lunet --screens` gera capturas no CI. Testes: `LunetClientTests`. (Na fatia 1 o editor era um `TextBox` provisório; hoje é o AvaloniaEdit do LUNET-537 D1, e os Studios estão na casca.)
 - [ ] **LUNET-531 · Um só Lunet com a casca Avalonia (feito, sem validação em aparelho):** ordem do proprietário de 25/11 ("esquece esse lance de Lunet Novo, Lunet é Lunet"). O app `io.lunet.studio` abre pela casca (`ShellActivity`, `AvaloniaActivity` com Avalonia iniciado sob demanda) e atualiza por cima do instalado, com a mesma chave e os mesmos jogos (`Arquivos/Projects` ou a cópia compartilhada do `settings.json`). Os recursos ainda não migrados abrem as telas atuais por rota (`MainActivity.Route`): Jogar, Studios, Aprender, Biblioteca, Explorar, Ajustes, IA, Recursos, Notas, Git, Gerar APK e Editor completo. Voltar salva e retorna à casca, que relê o que mudou. O CI instala no emulador Android 13, mede a partida e roda um jogo na casca. Falta: migrar cada recurso para a casca (LUNET-536) e as provas no aparelho.
 - [ ] **LUNET-534 · Teclado próprio da IDE — Teclas · Atalhos · Métodos (feito, sem validação em aparelho):** ordem do proprietário no PR #1040. Estudo: [`docs/research/teclado-nativo-ide-2026-11-25.md`](docs/research/teclado-nativo-ide-2026-11-25.md). `LunetKeyboard` substitui o teclado do sistema no editor de código (`InputMethod.IsInputMethodEnabled = false`); `KeyboardLayout`, `MethodCatalog` (API gerada + Roslyn do jogo, recentes e mais usados). A `CodeKeyBar` virou a aba Atalhos. Teclado físico e leitor de tela respeitados; tecla 🌐 volta ao sistema. Falta: acentos, latência e repetição no aparelho; teste com TalkBack.
 - [ ] **LUNET-538 · IDE G1 — Busca no jogo (feito, sem validação em aparelho):** lupa no Explorador, Ctrl+Shift+F e "Buscar no jogo…" na paleta. Diferenciar maiúsculas, palavra inteira e regex; resultados por arquivo com o trecho destacado; tocar vai à linha. Substituir em todos pede confirmação com a contagem. Busca fora da thread de UI, cancelável e com pausa de digitação; desenha até 200 linhas por vez. Testes: `IdeSearchTests`. Plano: [`docs/plans/lunet-ide-mobile-first-2026-11-27.md`](docs/plans/lunet-ide-mobile-first-2026-11-27.md).
@@ -23,7 +23,7 @@ Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [
 
 - [ ] **LUNET-537 · Design de produto (teclado e app inteiro):** o proprietário julgou o design amador (25/11). Estudo: [`docs/research/design-produto-2026-11-25.md`](docs/research/design-produto-2026-11-25.md). Feito (sem validação em aparelho): D1, editor de código AvaloniaEdit (cores C#, números de linha, linha atual); D2, teclado com faixa de sugestões, teclas de letra e modificadoras, balão de prévia e acentos sobre a tecla; D7, vibração por gancho. D3: barra de topo com estado do jogo e um botão de painéis (≤ 3 ações); D4: abas M3 de 64 dp com pílula 56×28; D5: Home com contagem, cartões coloridos por jogo e "editado há…", destinos em ícones. Falta: D6 (superfícies tonais) e revisão visual de Studios/Aprender quando migrarem.
 - [ ] **LUNET-532 · Extraction Review `Ecosystem.Ui`:** NN-022 com Numa e Lunet como consumidores; extrair só com saldo positivo.
-- [ ] **LUNET-533 · View de código própria sobre `PieceTable`** (Onda 2), substituindo o `TextBox` provisório.
+- [x] **LUNET-533 · View de código própria sobre `PieceTable` — cancelado (02/12/2026):** o `TextBox` provisório foi substituído pelo AvaloniaEdit no D1 do LUNET-537 (`CodeSurface`, documento em rope). Não há view própria a construir; a latência por tecla foi medida em `docs/plans/lunet-ide-mobile-first-2026-11-27.md` §8.
 
 ## LUNET-512 · F8 — Explorar referências e experimentos (Issue #1034)
 
@@ -36,6 +36,7 @@ Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [
 ## LUNET-524 · F6 — Mapas mentais e Studios
 
 - [ ] Confirmar mapas, Studios globais, pacotes versionados e APK oficial. [Manual e operações](docs/manual/mapas-e-studios.md).
+- [ ] **LUNET-548 — Autoria integrada mobile-first (feito, sem validação em aparelho):** transações de gesto, persistência e fluxos completos de edição, reuso, preview e exportação em Android e desktop. A integração espacial acompanha LUNET-547. Os Studios estão integrados ao PR #1074 com as jornadas no emulador; o teste no aparelho continua pendente (NN-017).
 
 ## LUNET-523 · F5 — Aprender e manual offline
 
@@ -256,6 +257,7 @@ Matemática
 - [x] `Transform2D`, `Ray2D`, `Geometry` (distância, interseções de segmentos, polígonos, SAT).
 
 Graphics
+- [ ] **LUNET-547 · Fundação gráfica espacial (§7):** geometria e comandos gráficos gerais no mesmo projeto C#, preservando a ergonomia e a compatibilidade 2D. Validar o backend no Android e no APK independente antes de habilitá-lo por padrão. Estado 02/12: implementado, opcional por `graphicsBackend: "wgpu"`, validado em emulador e Linux Vulkan; benchmark `samples/graphics-bench` pronto para o aparelho. O GLES continua padrão até a comparação física. Relatório: `docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md`.
 - [x] `GraphicsDevice`, `Texture2D`, `SpriteBatch`, `SpriteSheet`, resolução virtual com letterbox, filtro Point/Linear, fonte bitmap embutida.
 - [x] `Sprite` (textura/região, origem, cor, escala, rotação; `SpriteBatch.Draw(sprite, posição)`; `Sprite.FromAtlas`).
 - [x] `RenderTarget2D` (FBO no OpenGL ES; testado com backend em memória) (validado em aparelho na v0.0.1-dev.53).

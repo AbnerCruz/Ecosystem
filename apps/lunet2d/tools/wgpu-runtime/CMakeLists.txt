@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.22)
+project(lunet_wgpu_runtime LANGUAGES C CXX)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory("${LUNET_GLSLANG_SOURCE}" glslang EXCLUDE_FROM_ALL)
+
+add_library(wgpu_native SHARED IMPORTED)
+set_target_properties(wgpu_native PROPERTIES
+    IMPORTED_LOCATION "${LUNET_WGPU_SDK}/lib/libwgpu_native.so"
+    IMPORTED_NO_SONAME TRUE)
+
+add_library(lunet_wgpu_runtime SHARED surface.c frame.c sprites.c meshes.c program.c compute.c glsl.c)
+set_target_properties(lunet_wgpu_runtime PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
+target_compile_options(lunet_wgpu_runtime PRIVATE -Wall -Wextra -Werror)
+target_include_directories(lunet_wgpu_runtime PRIVATE "${LUNET_WGPU_SDK}/include")
+target_link_libraries(lunet_wgpu_runtime PRIVATE wgpu_native glslang glslang-default-resource-limits)
+if(ANDROID)
+    set_target_properties(lunet_wgpu_runtime PROPERTIES SKIP_BUILD_RPATH TRUE)
+    target_link_options(lunet_wgpu_runtime PRIVATE "-Wl,-z,max-page-size=16384")
+    target_link_libraries(lunet_wgpu_runtime PRIVATE log android)
+else()
+    find_package(Threads REQUIRED)
+    target_link_libraries(lunet_wgpu_runtime PRIVATE Threads::Threads)
+endif()

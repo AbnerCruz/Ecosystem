@@ -2,5 +2,6 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\\Lunet.Framework\\Lunet.Framework.csproj" />
+    <ProjectReference Include="../Lunet.Runtime/Lunet.Runtime.csproj" />
   </ItemGroup>
 </Project>

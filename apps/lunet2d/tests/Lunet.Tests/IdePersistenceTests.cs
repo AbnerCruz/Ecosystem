@@ -7,6 +7,8 @@ using Lunet.Core;
 
 namespace Lunet.Tests;
 
+// Measures typing p95; runs outside the parallel suite like TypingLatencyTests (same 50 ms limit).
+[Collection("Frame allocation")]
 public sealed class IdePersistenceTests
 {
     [Fact]

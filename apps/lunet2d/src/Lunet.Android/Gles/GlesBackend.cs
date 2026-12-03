@@ -7,12 +7,14 @@ using Lunet.Graphics;
 namespace Lunet.Android.Gles;
 
 /// <summary>Backend gráfico OpenGL ES 3.0. Deve ser usado somente na thread do GLSurfaceView.</summary>
-internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority, IDisposable
+internal sealed class GlesBackend : IPreviewGraphicsBackend, IContextGraphicsAuthority, IGraphicsCapabilitiesProvider
 {
     private readonly int _glThread = Environment.CurrentManagedThreadId;
     // Renderer enters Start/Tick/Step only from GLSurfaceView callbacks. Never
     // authorize ambient access during teardown (the old EGL context can be lost).
     bool IContextGraphicsAuthority.ContextGraphicsAllowed => Environment.CurrentManagedThreadId == _glThread;
+    GraphicsCapabilities IGraphicsCapabilitiesProvider.Capabilities => _capabilities;
+    private readonly GraphicsCapabilities _capabilities;
     private const string VertexShader = """
         #version 300 es
         layout(location = 0) in vec2 aPos;
@@ -45,6 +47,8 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
         public int Id { get; } = id;
         public int ProjectionLocation { get; } = projectionLocation;
         public Dictionary<string, int> Locations { get; } = new(StringComparer.Ordinal);
+        /// <summary>The projection this program's uniform holds (GL keeps uniforms per program), or null.</summary>
+        public Matrix4x4? Projection { get; set; }
     }
 
     private readonly ShaderProgram _defaultProgram;
@@ -52,9 +56,9 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
     private readonly Dictionary<int, (int Fbo, int Texture)> _targets = new();
     // Bytes RGBA8 conhecidos; não mede a VRAM total do driver ou custos de buffers.
     private readonly Lunet.Runtime.Profiling.TextureAllocationTracker _textureMemory = new();
-    internal long EstimatedTextureBytes => _textureMemory.LiveBytes;
-    internal long PeakTextureBytes => _textureMemory.PeakBytes;
-    internal int LiveTextureCount => _textureMemory.LiveCount;
+    public long EstimatedTextureBytes => _textureMemory.LiveBytes;
+    public long PeakTextureBytes => _textureMemory.PeakBytes;
+    public int LiveTextureCount => _textureMemory.LiveCount;
     private readonly Dictionary<int, TextureFilter> _textureFilters = new();
     private readonly Dictionary<int, (TextureFilter Filter, TextureWrap Wrap)> _appliedSampler = new();
     private ShaderProgram _current;
@@ -66,22 +70,23 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
     private readonly int _vbo;
     private readonly int _ibo;
     private readonly ByteBuffer _vertexStaging;
+    private readonly IntPtr _vertexStagingAddress;
     private readonly byte[] _vertexBytes = new byte[SpriteBatch.MaxQuads * 4 * SpriteVertex.SizeInBytes];
     private readonly float[] _matrix = new float[16];
 
     // Contadores GL reais, reiniciados pela thread de desenho apenas quando o Profiler está ligado.
     private bool _profilerActive;
-    internal int FrameDrawCalls { get; private set; }
-    internal int FrameTriangles { get; private set; }
+    public int FrameDrawCalls { get; private set; }
+    public int FrameTriangles { get; private set; }
 
-    internal void BeginProfileFrame()
+    public void BeginProfileFrame()
     {
         FrameDrawCalls = 0;
         FrameTriangles = 0;
         _profilerActive = true;
     }
 
-    internal void EndProfileFrame() => _profilerActive = false;
+    public void EndProfileFrame() => _profilerActive = false;
 
     public GlesBackend()
     {
@@ -89,6 +94,12 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
         _current = _defaultProgram;
 
         var ids = new int[1];
+        GLES30.GlGetIntegerv(GLES30.GlMaxTextureSize, ids, 0);
+        string renderer = GLES30.GlGetString(GLES30.GlRenderer) ?? "";
+        var acceleration = renderer.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase) ||
+            renderer.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+            ? GraphicsAcceleration.Software : GraphicsAcceleration.Unknown;
+        _capabilities = new GraphicsCapabilities("OpenGL ES", renderer, acceleration, ids[0], false, true, null);
         GLES30.GlGenVertexArrays(1, ids, 0);
         _vao = ids[0];
         GLES30.GlBindVertexArray(_vao);
@@ -123,6 +134,9 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
         GLES30.GlBufferData(GLES30.GlElementArrayBuffer, indexBytes.Length, indexBuffer, GLES30.GlStaticDraw);
 
         _vertexStaging = ByteBuffer.AllocateDirect(_vertexBytes.Length)!.Order(ByteOrder.NativeOrder())!;
+        // The direct buffer's native memory, written straight from the vertex span: Put(byte[]) marshals the managed
+        // array into a new Java array through JNI on every draw call (two copies and a JNI round trip per draw).
+        _vertexStagingAddress = global::Android.Runtime.JNIEnv.GetDirectBufferAddress(_vertexStaging.Handle);
 
         GLES30.GlEnable(GLES30.GlBlend);
         GLES30.GlBlendFunc(GLES30.GlSrcAlpha, GLES30.GlOneMinusSrcAlpha);
@@ -174,13 +188,26 @@ internal sealed class GlesBackend : IGraphicsBackend, IContextGraphicsAuthority,
     {
         if (quadCount == 0) return;
         var bytes = MemoryMarshal.AsBytes(vertices);
-        bytes.CopyTo(_vertexBytes);
-        _vertexStaging.Clear();
-        _vertexStaging.Put(_vertexBytes, 0, bytes.Length);
-        _vertexStaging.Position(0);
+        if (bytes.Length > _vertexBytes.Length) throw new ArgumentOutOfRangeException(nameof(vertices));
+        if (_vertexStagingAddress != IntPtr.Zero)
+        {
+            unsafe { bytes.CopyTo(new Span<byte>((void*)_vertexStagingAddress, bytes.Length)); }
+        }
+        else
+        {
+            bytes.CopyTo(_vertexBytes);
+            _vertexStaging.Clear();
+            _vertexStaging.Put(_vertexBytes, 0, bytes.Length);
+            _vertexStaging.Position(0);
+        }
 
-        WriteMatrix(in projection);
-        GLES30.GlUniformMatrix4fv(_current.ProjectionLocation, 1, false, _matrix, 0);
+        // The projection rarely changes between draws; float[] arguments are marshalled through JNI on every call.
+        if (_current.Projection != projection)
+        {
+            WriteMatrix(in projection);
+            GLES30.GlUniformMatrix4fv(_current.ProjectionLocation, 1, false, _matrix, 0);
+            _current.Projection = projection;
+        }
         GLES30.GlActiveTexture(GLES30.GlTexture0);
         GLES30.GlBindTexture(GLES30.GlTexture2d, textureHandle);
         ApplySampler(textureHandle);

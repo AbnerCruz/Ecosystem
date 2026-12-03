@@ -3,7 +3,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
-using Lunet.Android.Gles;
 using Lunet.Content;
 using Lunet.Core;
 using Lunet.Storage;
@@ -134,10 +133,10 @@ public sealed class IsolatedPreviewActivity : Activity
                 () => new AndroidAudioBackend(audio, message => RunOnUiThread(() => Write(LogLevel.Error, message))),
                 saves, new AndroidHaptics(this),
                 (level, message) => RunOnUiThread(() => Write(level, message)),
-                _picker, onFatal: message => RunOnUiThread(() => Fail(message)), waitForWindowFocus: true);
+                _picker, onFatal: message => RunOnUiThread(() => Fail(message)), waitForWindowFocus: true, defaults: new Lunet.Runtime.ProjectGameDefaults(project.Manifest.VirtualWidth, project.Manifest.VirtualHeight, project.Manifest.UpdatesPerSecond, project.Manifest.ViewportScaling));
             var highRefresh = Intent?.GetBooleanExtra(IsolatedPreviewFiles.ExtraHighRefresh, true) ?? true;
             _host = new PreviewHost(this, renderer, project.ListFiles,
-                Finish, highRefresh);
+                Finish, highRefresh, useWgpu: project.Manifest.GraphicsBackend == "wgpu");
             Window?.AddFlags(WindowManagerFlags.Fullscreen);
             SetContentView(_host);
 #if LUNET_EMULATOR
@@ -183,7 +182,9 @@ public sealed class IsolatedPreviewActivity : Activity
     private void Write(LogLevel level, string message)
     {
 #if LUNET_EMULATOR
-        if (message == "LUNET_G6_UPDATE_BLOQUEADO")
+        if (message is "LUNET_G6_UPDATE_BLOQUEADO" ||
+            message.StartsWith("runtime_manifest ", StringComparison.Ordinal) ||
+            message.StartsWith("runtime_compute ", StringComparison.Ordinal))
             global::Android.Util.Log.Info("lunet-e2e", message);
 #endif
         var prefix = level switch { LogLevel.Error => "[erro] ", LogLevel.Warning => "[aviso] ", _ => "" };

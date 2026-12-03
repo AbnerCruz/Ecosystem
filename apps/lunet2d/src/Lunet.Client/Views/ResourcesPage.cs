@@ -56,11 +56,14 @@ public sealed class ResourcesPage : UserControl
         var name = Path.GetFileName(fileName);
         if (name.Length == 0) throw new ArgumentException("Arquivo sem nome.");
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        var folder = ext switch
+        var folder = IsModule(name) ? "Content/Modules" : IsInterface(name) ? "Content/Interface" : IsAtlas(name) ? "Content/Atlases" : IsPhysics(name) ? "Content/Physics" : IsComposition(name) ? "Content/Compositions" : IsMaterial(name) ? "Content/Materials" :
+            IsAnimation(name) ? "Content/Animations" : ext switch
         {
             ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif" or ".aseprite" => "Content/Textures",
             ".wav" or ".ogg" or ".mp3" => "Content/Audio",
             ".ttf" or ".otf" => "Content/Fonts",
+            ".svg" => "Content/Vectors",
+            ".wgsl" => "Content/Shaders",
             ".json" or ".csv" or ".txt" => "Content/Data",
             _ => "Content",
         };
@@ -121,6 +124,15 @@ public sealed class ResourcesPage : UserControl
             tiles.Children.Add(b);
         }
         Tile(LunetIcons.Edit, "Sprite", () => _workspace.NewSprite(), "NewSprite", primary: true);
+        Tile(LunetIcons.Art, "Peças", () => _workspace.OpenModule(), "NewModule");
+        Tile(LunetIcons.File, "Interface", () => _workspace.OpenInterface(), "NewInterface");
+        Tile(LunetIcons.Edit, "Vetor", () => _workspace.OpenVector(), "NewVector");
+        Tile(LunetIcons.Art, "Atlas", () => _workspace.OpenAtlas(), "NewAtlas");
+        Tile(LunetIcons.Pulse, "Física", () => _workspace.OpenPhysics(), "NewPhysics");
+        Tile(LunetIcons.Map, "Composição", () => _workspace.OpenComposition(), "NewComposition");
+        Tile(LunetIcons.Pulse, "Animação", () => _workspace.OpenAnimation(), "NewAnimation");
+        Tile(LunetIcons.File, "Shader", () => _workspace.OpenShader(), "NewShader");
+        Tile(LunetIcons.Art, "Geometria", () => _workspace.NewGeometry(), "NewGeometry");
         Tile(LunetIcons.Map, "Mapa", () => _workspace.NewMap(), "NewMap");
         Tile(LunetIcons.Sound, "Efeito", () => _workspace.NewSound(), "NewSound");
         Tile(LunetIcons.Sound, "Música", () => _workspace.NewMusic(), "NewMusic");
@@ -139,8 +151,18 @@ public sealed class ResourcesPage : UserControl
             || f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
         && !ProjectFiles.IsCode(f) && !ProjectFiles.IsNote(f) && !ProjectFiles.IsMap(f) && !ProjectFiles.IsSound(f) && !ProjectFiles.IsArt(f)
         && !DataView.IsTable(f) && !f.EndsWith(".schema.json", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase)
-        && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
+        && !IsGeometry(f) && !IsMaterial(f) && !IsAnimation(f) && !IsComposition(f) && !IsPhysics(f) && !IsAtlas(f) && !IsInterface(f) && !IsModule(f) && !f.EndsWith(Lunet.Core.ProjectMindMap.Extension, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(".", StringComparison.Ordinal);
 
+    public static bool IsModule(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.ModuleExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsInterface(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.InterfaceExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsVector(string f) => f.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+    public static bool IsAtlas(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.AtlasPackingExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsPhysics(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.PhysicsExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsComposition(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.CompositionExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsAnimation(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.AnimationExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsMaterial(string f) => f.EndsWith(Lunet.Core.ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsShader(string f) => f.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase);
+    private static bool IsGeometry(string f) => f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase);
     private static bool IsParticles(string f) => f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The groups and their files, without the generated twins of editable sources.</summary>
@@ -149,8 +171,11 @@ public sealed class ResourcesPage : UserControl
         var set = all.ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Twin(string f)
         {
+            if (f.EndsWith(".sprite-clips.json", StringComparison.OrdinalIgnoreCase) &&
+                set.Contains(f[..^".sprite-clips.json".Length] + ".sprite.json")) return true;
             if (f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && set.Contains(f[..^4] + ".sprite.json")) return true;
             if (f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) && (set.Contains(f[..^4] + ".sfx.json") || set.Contains(f[..^4] + ".song.json"))) return true;
+            if (f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) && set.Contains(f[..^4] + GeometryStudioView.Extension)) return true;
             return false;
         }
         var visible = all.Where(f => !Twin(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -158,6 +183,16 @@ public sealed class ResourcesPage : UserControl
         [
             ("Arte", LunetIcons.Art, visible.Where(ProjectFiles.IsArt).ToArray()),
             ("Mapas", LunetIcons.Map, visible.Where(ProjectFiles.IsMap).ToArray()),
+            ("Shaders", LunetIcons.File, visible.Where(IsShader).ToArray()),
+            ("Peças", LunetIcons.Art, visible.Where(IsModule).ToArray()),
+            ("Interfaces", LunetIcons.File, visible.Where(IsInterface).ToArray()),
+            ("Vetores", LunetIcons.Art, visible.Where(IsVector).ToArray()),
+            ("Atlas", LunetIcons.Art, visible.Where(IsAtlas).ToArray()),
+            ("Física", LunetIcons.Pulse, visible.Where(IsPhysics).ToArray()),
+            ("Composições", LunetIcons.Map, visible.Where(IsComposition).ToArray()),
+            ("Animações", LunetIcons.Pulse, visible.Where(IsAnimation).ToArray()),
+            ("Materiais", LunetIcons.Art, visible.Where(IsMaterial).ToArray()),
+            ("Geometria", LunetIcons.Art, visible.Where(f => IsGeometry(f) || f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)).ToArray()),
             ("Sons", LunetIcons.Sound, visible.Where(f => ProjectFiles.IsSound(f) || f.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)).ToArray()),
             ("Partículas", LunetIcons.Pulse, visible.Where(IsParticles).ToArray()),
             ("Dados", LunetIcons.File, visible.Where(DataView.IsTable).ToArray()),
@@ -195,7 +230,7 @@ public sealed class ResourcesPage : UserControl
 
     private bool Editable(string f) =>
         f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || ProjectFiles.IsMap(f) || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)
-        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || DataView.IsTable(f);
+        || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase) || IsParticles(f) || IsGeometry(f) || IsShader(f) || IsMaterial(f) || IsAnimation(f) || IsComposition(f) || IsPhysics(f) || IsAtlas(f) || IsVector(f) || IsInterface(f) || IsModule(f) || DataView.IsTable(f);
 
     /// <summary>A tap on a file: the Studio that edits it, or the details sheet.</summary>
     public void Activate(string f)
@@ -205,6 +240,15 @@ public sealed class ResourcesPage : UserControl
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenSound(f);
         else if (f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)) _workspace.OpenMusic(f);
         else if (IsParticles(f)) _workspace.OpenParticles(f);
+        else if (IsModule(f)) _workspace.OpenModule(f);
+        else if (IsInterface(f)) _workspace.OpenInterface(f);
+        else if (IsVector(f)) _workspace.OpenVector(f);
+        else if (IsAtlas(f)) _workspace.OpenAtlas(f);
+        else if (IsPhysics(f)) _workspace.OpenPhysics(f);
+        else if (IsComposition(f)) _workspace.OpenComposition(f);
+        else if (IsAnimation(f)) _workspace.OpenAnimation(f);
+        else if (IsShader(f) || IsMaterial(f)) _workspace.OpenShader(f);
+        else if (IsGeometry(f)) _workspace.OpenGeometry(f);
         else if (DataView.IsTable(f))
         {
             // A .json in Content/Data that is not a table (an object, a config) opens as text instead.

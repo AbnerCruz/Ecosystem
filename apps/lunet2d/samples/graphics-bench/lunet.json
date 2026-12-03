@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "name": "graphics-bench",
+  "gameId": "75c22534-5470-4547-8547-547547547547",
+  "packageId": "com.lunet.samples.graphicsbench",
+  "version": "0.1.0",
+  "frameworkVersion": "0.1.0",
+  "entryPoint": "Game.cs",
+  "orientation": "portrait",
+  "virtualWidth": 720,
+  "virtualHeight": 1280,
+  "graphicsBackend": "gles"
+}

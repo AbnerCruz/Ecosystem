@@ -108,6 +108,7 @@ public sealed class GameHost
             var configuration = _game.Configuration;
             var device = new GraphicsDevice(_backend, configuration.VirtualWidth, configuration.VirtualHeight);
             _content = new ContentManager(_contentSource, device, _audio);
+            if (_game.Services.TryGet<IStaticModelReader>(out var modelReader)) _content.StaticModelReader = modelReader;
             _game.Attach(device, Input, _content, new SaveData(_saveStore), _haptics, _backend is HeadlessGraphicsBackend);
             _contextAttached = _contextActive = true;
             ContextGeneration++;

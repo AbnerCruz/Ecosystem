@@ -168,6 +168,69 @@ public sealed class MusicStudioTests
         }
     }
 
+    [Theory]
+    [InlineData(31, false)]
+    [InlineData(257, true)]
+    [InlineData(8192, true)]
+    public void StreamedWavMatchesPreviewAcrossBlockBoundaries(int blockFrames, bool loop)
+    {
+        var song = MusicSong.Starter("Blocos", bpm: 137);
+        song.Swing = 0.23f;
+        song.Loop = loop;
+        song.Tracks[0] = song.Tracks[0] with { Echo = 0.7f, Reverb = 0.4f };
+        foreach (var pattern in song.Patterns) pattern.Notes.Reverse();
+        var renderer = new MusicRenderer(8000);
+        var token = TestContext.Current.CancellationToken;
+        using var output = new MemoryStream();
+        renderer.WriteWav(output, song, cancellationToken: token, blockFrames: blockFrames);
+        Assert.Equal(renderer.RenderWav(song, cancellationToken: token), output.ToArray());
+    }
+
+    [Fact]
+    public void StreamsLongArrangementWithBoundedManagedAllocation()
+    {
+        var song = MusicSong.Empty("Composição longa");
+        song.Bpm = 120;
+        song.Loop = false;
+        song.Patterns[0].Notes.Add(new MusicNote(0, 0, 36, 16, 1));
+        song.Order = Enumerable.Repeat(0, 100).ToList();
+        var renderer = new MusicRenderer(44_100, memoryBudgetBytes: 8 * 1024 * 1024);
+        var token = TestContext.Current.CancellationToken;
+        Assert.Throws<InvalidDataException>(() => renderer.RenderWav(song, cancellationToken: token));
+
+        var temporary = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        using var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        renderer.WriteWav(output, song, cancellationToken: token);
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Assert.InRange(output.Length, 180L * 44_100 * 4, 203L * 44_100 * 4);
+        Assert.InRange(allocated, 0, 8 * 1024 * 1024);
+        output.Position = 4;
+        using var reader = new BinaryReader(output);
+        Assert.Equal(output.Length - 8, reader.ReadInt32());
+    }
+
+    [Fact]
+    public void StreamingObservesCancellationBetweenAudioBlocks()
+    {
+        var song = MusicSong.Starter("Cancelar");
+        song.Loop = false;
+        using var cancellation = new CancellationTokenSource();
+        using var destination = new CancelAfterFirstPcmBlock(cancellation);
+        Assert.Throws<OperationCanceledException>(() => new MusicRenderer(8000).WriteWav(destination, song,
+            cancellationToken: cancellation.Token, blockFrames: 257));
+        Assert.InRange(destination.Length, 44 + 257 * 4, 44 + 257 * 4);
+    }
+
+    private sealed class CancelAfterFirstPcmBlock(CancellationTokenSource cancellation) : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            base.Write(buffer, offset, count);
+            if (count == 257 * 4) cancellation.Cancel();
+        }
+    }
+
     [Fact]
     public void AllPresets_RenderWithoutNaN()
     {

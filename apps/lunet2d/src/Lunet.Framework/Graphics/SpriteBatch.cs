@@ -56,6 +56,7 @@ public sealed class SpriteBatch
     {
         if (_begun) throw new InvalidOperationException("End() deve ser chamado antes de outro Begin().");
         if (shader is { IsDisposed: true }) throw new ObjectDisposedException(nameof(Shader));
+        if (shader is not null && !ReferenceEquals(shader.Device, _device)) throw new ArgumentException("Shader de outro dispositivo.", nameof(shader));
         _device.OpenBatch(this, false, shader);
         _begun = true;
         _shader = shader;
@@ -279,12 +280,9 @@ public sealed class SpriteBatch
     {
         if (!_begun) throw new InvalidOperationException("Chame Begin() antes de Draw().");
         ArgumentNullException.ThrowIfNull(texture);
-        if (texture.IsDisposed) throw new ObjectDisposedException(nameof(Texture2D));
-        if (_sorted)
-        {
-            if (!ReferenceEquals(texture.Device, _device)) throw new ArgumentException("Textura de outro dispositivo.", nameof(texture));
-        }
-        else
+        if (!ReferenceEquals(texture.Device, _device)) throw new ArgumentException("Textura de outro dispositivo.", nameof(texture));
+        ValidateSampledTexture(texture);
+        if (!_sorted)
         {
             if (_texture is not null && !ReferenceEquals(_texture, texture)) Flush();
             if (_quads == MaxQuads) Flush();
@@ -416,7 +414,7 @@ public sealed class SpriteBatch
             if (_shader is { IsDisposed: true }) throw new ObjectDisposedException(nameof(Shader));
             if (_device.RenderTarget is { IsDisposed: true }) throw new ObjectDisposedException(nameof(RenderTarget2D));
             foreach (var quad in pending)
-                if (quad.Texture.IsDisposed) throw new ObjectDisposedException(nameof(Texture2D));
+                ValidateSampledTexture(quad.Texture);
             var orders = _orders!;
             orders.Sort(_direction == SpriteSortDirection.Ascending ? Ascending : Descending);
             foreach (var entry in orders)
@@ -458,11 +456,20 @@ public sealed class SpriteBatch
     private void Flush()
     {
         if (_quads == 0 || _texture is null) return;
+        if (_shader is { IsDisposed: true }) throw new ObjectDisposedException(nameof(Shader));
+        ValidateSampledTexture(_texture);
         var projection = _device.Projection;
         // Os uniforms do shader são lidos no momento do desenho (o jogo pode mudá-los entre lotes).
         _device.Backend.SetDrawState(_shader is null ? _state : _state with { Uniforms = _shader.Values });
         _device.Backend.DrawQuads(_texture.Handle, _vertices.AsSpan(0, _quads * 4), _quads, in projection);
         _quads = 0;
         _texture = null;
+    }
+
+    private void ValidateSampledTexture(Texture2D texture)
+    {
+        ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
+        if (ReferenceEquals(_device.RenderTarget?.Texture, texture))
+            throw new InvalidOperationException("A textura do alvo atual só pode ser amostrada depois de trocar o alvo.");
     }
 }

@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 
-namespace Lunet.Android.Audio;
+namespace Lunet.Runtime.Audio;
 
-// Host-internal streaming reader. No framework API or project-format change.
-internal sealed class PcmWaveStream : IDisposable
+/// <summary>Forward PCM frames from a validated seekable RIFF/WAVE stream.</summary>
+public sealed class PcmWaveStream : IDisposable
 {
     private readonly Stream _source;
     private readonly long _start, _length;

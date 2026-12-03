@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- F9 smoke template. A game APK never embeds the Lunet IDE or its signing key. -->
   <PropertyGroup>
+    <!-- GlesBackend writes vertices straight into the direct buffer's native memory (no JNI array per draw). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
     <RootNamespace>Lunet.Standalone</RootNamespace>
@@ -28,7 +30,10 @@
     <ProjectReference Include="../src/Lunet.Runtime/Lunet.Runtime.csproj" />
     <!-- Reuse the *real* OpenGL and Android audio hosts without bundling the IDE UI. -->
     <Compile Include="../src/Lunet.Android/Gles/GlesBackend.cs" Link="Gles/GlesBackend.cs" />
-    <Compile Include="../src/Lunet.Android/Gles/PreviewRenderer.cs" Link="Gles/PreviewRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/Gles/GlesSurfaceRenderer.cs" Link="Gles/GlesSurfaceRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/Wgpu/WgpuSurfaceView.cs" Link="Wgpu/WgpuSurfaceView.cs" />
+    <Compile Include="../src/Lunet.Android/PreviewRenderer.cs" Link="PreviewRenderer.cs" />
+    <Compile Include="../src/Lunet.Android/IPreviewGraphicsBackend.cs" Link="IPreviewGraphicsBackend.cs" />
     <Compile Include="../src/Lunet.Android/AndroidAudioBackend.cs" Link="AndroidAudioBackend.cs" />
     <Compile Include="../src/Lunet.Android/AndroidHaptics.cs" Link="AndroidHaptics.cs" />
     <Compile Include="../src/Lunet.Android/AndroidGameImagePicker.cs" Link="AndroidGameImagePicker.cs" />
@@ -36,7 +41,11 @@
   </ItemGroup>
   <ItemGroup>
     <AndroidAsset Include="$(GameAssembly)" Link="game/Game.dll" />
+    <AndroidAsset Include="$(GameSourceRoot)/lunet.json" Link="game/lunet.json"
+                  Condition="Exists('$(GameSourceRoot)/lunet.json')" />
     <AndroidAsset Include="$(GameSourceRoot)/Content/**/*" Link="game/Content/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="$(GameSourceRoot)/Assets/**/*" Link="game/Assets/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup><AndroidAsset Include="../third-party/sharpgltf/LICENSE.txt" Link="licenses/SharpGLTF/LICENSE.txt" /></ItemGroup>
+  <Import Project="../tools/wgpu-runtime/Android.targets" />
 </Project>

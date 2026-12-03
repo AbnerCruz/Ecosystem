@@ -1,0 +1,92 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261128-lunet-studio-mobile-first",
+  "category": "HANDOFF",
+  "timestamp": "2026-11-28T21:13:16Z",
+  "agent": {
+    "id": "codex-lunet-studio-mobile",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-548",
+  "component": "lunet2d",
+  "state": "verifying",
+  "branch": "feat/lunet-studio-mobile-first-20261128",
+  "base_commit": "69a4a6f50035a541109271421e174c05e5a02cf8",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/tests/Lunet.Tests/StudioCanvasGestureTests.cs",
+    "apps/lunet2d/AgentsChat.md",
+    "apps/lunet2d/ROADMAP.md",
+    "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/MusicStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ZoomCanvas.cs",
+    "apps/lunet2d/src/Lunet.Studio/SpriteHistory.cs",
+    "apps/lunet2d/src/Lunet.Studio/TileStudioSession.cs",
+    "apps/lunet2d/tests/Lunet.Tests/SpriteCanvasTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/TileStudioSessionTests.cs",
+    "apps/lunet2d/tools/ci-android-shell.sh",
+    "docs/governance/handoffs/HO-20261128-lunet-studio-mobile-first.json"
+  ],
+  "work_completed": [
+    "O canvas aguarda a liberação do toque ou movimento de 6 DIP antes de editar. Captura perdida e entrada em pinça cancelam edição ativa.",
+    "Sprite e Mapa restauram o conteúdo de uma edição cancelada sem criar um passo no histórico. O Piano Roll restaura as notas e o estado de gravação.",
+    "A jornada de emulação do Sprite Studio global usa toque Android real, relê a fonte salva e verifica a presença do PNG."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests Debug",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1.459 testes em Debug com Fontconfig apontando para TrueType DejaVu. 45 testes focalizados também passaram."
+    },
+    {
+      "check": "Capturas da casca Avalonia",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "114 PNGs headless produzidos pelo comando --screens. Capturas compactas de Sprite, Mapa e Música inspecionadas."
+    },
+    {
+      "check": "Jornada de toque Android no Sprite Studio",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "ci-android-shell.sh registra toque, conteúdo e capturas de antes e depois."
+    }
+  ],
+  "known_issues": [
+    "As capturas headless não demonstram comportamento em Android, pinça física nem rota em Vulkan. A fundação do PR #1071 ainda usa GLES em produção.",
+    "A missão de autoria composicional continua incompleta, incluindo geometria, materiais e composição espacial."
+  ],
+  "blockers": [
+    "A autoria espacial requer buffers, superfícies e materiais funcionais da fundação LUNET-547."
+  ],
+  "next_actions": [
+    "Validar a jornada Android do toque no CI e preservar as evidências no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "apps/lunet2d/docs/adr/0007-framework-ide-studio-code-first.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A fonte dos documentos continua em StudioAssetWorkspace. A transação de gesto existe apenas em memória até a confirmação."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "A mudança fica no Lunet."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Emulação, captura headless e teste em aparelho são registrados separadamente."
+    }
+  ]
+}

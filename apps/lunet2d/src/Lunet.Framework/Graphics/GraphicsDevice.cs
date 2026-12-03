@@ -13,7 +13,7 @@ namespace Lunet.Graphics;
 /// Vector2 virtualPoint = device.SurfaceToVirtual(new Vector2(540, 960));
 /// </code>
 /// </example>
-public sealed class GraphicsDevice
+public sealed partial class GraphicsDevice
 {
     private int _surfaceWidth = 1;
     private int _surfaceHeight = 1;
@@ -25,6 +25,7 @@ public sealed class GraphicsDevice
     private RectI _insets;
     private Texture2D? _white;
     private readonly List<SpriteBatch> _openBatches = new();
+    private readonly HashSet<Mesh3D> _meshes = [];
     private SpriteBatch? _defaultBatch;
 
     // Resolve only unambiguous passes. Legacy explicit callers may still overlap batches.
@@ -214,6 +215,8 @@ public sealed class GraphicsDevice
 
     internal void ReleaseResources()
     {
+        foreach (var mesh in _meshes.ToArray()) mesh.Dispose();
+        ReleaseComputeResources();
         _white?.Dispose();
         _white = null;
         _defaultBatch = null;
@@ -226,10 +229,13 @@ public sealed class GraphicsDevice
     /// <param name="target">Alvo de desenho, ou nulo para voltar à tela.</param>
     public void SetRenderTarget(RenderTarget2D? target)
     {
+        if (_explicitPass is not null) throw new InvalidOperationException("Encerre a passagem antes de trocar o alvo.");
         if (target is { IsDisposed: true }) throw new ObjectDisposedException(nameof(RenderTarget2D));
+        if (target is not null && !ReferenceEquals(target.Device, this))
+            throw new ArgumentException("Alvo de outro dispositivo.", nameof(target));
         GuardSortedState();
-        RenderTarget = target;
         Backend.SetRenderTarget(target?.Handle ?? 0, target?.Width ?? _surfaceWidth, target?.Height ?? _surfaceHeight);
+        RenderTarget = target;
         if (target is null)
         {
             // Ao sair do render target, restaura o viewport Fit ou Fill real;
@@ -258,6 +264,106 @@ public sealed class GraphicsDevice
         Backend.SetViewport(v.X, v.Y, v.Width, v.Height);
         Backend.Clear(color);
     }
+
+    /// <summary>Verdadeiro quando o backend atual executa malhas espaciais e profundidade.</summary>
+    public bool SupportsSpatialDrawing => Backend is ISpatialGraphicsBackend;
+
+    /// <summary>Cria uma malha de triângulos. Cada conjunto de três índices define um triângulo.</summary>
+    /// <param name="vertices">Vértices finitos enviados ao dispositivo antes do retorno.</param>
+    /// <param name="indices">Índices zero-based referenciando os vértices.</param>
+    /// <returns>Malha de propriedade deste dispositivo.</returns>
+    public Mesh3D CreateMesh(ReadOnlySpan<MeshVertex> vertices, ReadOnlySpan<uint> indices)
+    {
+        var backend = SpatialBackend();
+        if (vertices.Length < 3) throw new ArgumentException("São necessários pelo menos três vértices.", nameof(vertices));
+        if (indices.IsEmpty || indices.Length % 3 != 0) throw new ArgumentException("São esperados índices em grupos de três.", nameof(indices));
+        foreach (var vertex in vertices)
+        {
+            var p = vertex.Position;
+            var uv = vertex.TexCoord;
+            if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z) ||
+                !float.IsFinite(uv.X) || !float.IsFinite(uv.Y))
+                throw new ArgumentException("Posições e coordenadas UV devem ser finitas.", nameof(vertices));
+        }
+        foreach (uint index in indices)
+            if (index >= vertices.Length) throw new ArgumentOutOfRangeException(nameof(indices), "Índice fora da malha.");
+        int handle = backend.CreateMesh(vertices, indices);
+        var mesh = new Mesh3D(this, handle, vertices.Length, indices.Length);
+        _meshes.Add(mesh);
+        return mesh;
+    }
+
+    internal void ReleaseMesh(Mesh3D mesh)
+    {
+        SpatialBackend().DeleteMesh(mesh.Handle);
+        _meshes.Remove(mesh);
+    }
+
+    /// <summary>Limpa somente a profundidade do alvo atual, no intervalo de zero a um.</summary>
+    /// <param name="depth">Valor de profundidade, um por padrão.</param>
+    public void ClearDepth(float depth = 1)
+    {
+        GuardSpatialState();
+        if (!(depth >= 0 && depth <= 1)) throw new ArgumentOutOfRangeException(nameof(depth));
+        SpatialBackend().ClearDepth(depth);
+    }
+
+    /// <summary>Desenha uma malha no alvo atual, usando o viewport do dispositivo e a projeção da câmera.</summary>
+    /// <param name="mesh">Malha deste dispositivo.</param>
+    /// <param name="camera">Câmera que define vista e projeção.</param>
+    /// <param name="world">Transformação da malha para o mundo.</param>
+    /// <param name="texture">Textura deste dispositivo. Nulo usa branco.</param>
+    /// <param name="state">Estado de mistura e profundidade. Nulo usa o padrão.</param>
+    /// <param name="clip">Área opcional de recorte em coordenadas do alvo de desenho.</param>
+    public void DrawMesh(Mesh3D mesh, Camera3D camera, Matrix4x4 world, Texture2D? texture = null,
+        MeshDrawState? state = null, RectangleF? clip = null) =>
+        DrawMeshInstances(mesh, camera, [world], texture, state, clip);
+
+    /// <summary>Desenha várias instâncias de uma mesma malha com o mesmo estado e textura.</summary>
+    /// <param name="mesh">Malha pertencente a este dispositivo.</param>
+    /// <param name="camera">Vista e projeção compartilhadas pelas instâncias.</param>
+    /// <param name="worlds">Transformações de mundo na ordem de desenho.</param>
+    /// <param name="texture">Textura compartilhada. Nulo usa branco.</param>
+    /// <param name="state">Estado comum de desenho.</param>
+    /// <param name="clip">Área de recorte opcional no alvo de desenho.</param>
+    public void DrawMeshInstances(Mesh3D mesh, Camera3D camera, ReadOnlySpan<Matrix4x4> worlds, Texture2D? texture = null,
+        MeshDrawState? state = null, RectangleF? clip = null)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(camera);
+        GuardSpatialState();
+        var backend = SpatialBackend();
+        ObjectDisposedException.ThrowIf(mesh.IsDisposed, mesh);
+        if (!ReferenceEquals(mesh.Device, this)) throw new ArgumentException("Malha de outro dispositivo.", nameof(mesh));
+        texture ??= WhiteTexture;
+        ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
+        if (!ReferenceEquals(texture.Device, this)) throw new ArgumentException("Textura de outro dispositivo.", nameof(texture));
+        if (ReferenceEquals(RenderTarget?.Texture, texture))
+            throw new InvalidOperationException("A textura do alvo atual só pode ser amostrada depois de trocar o alvo.");
+        state ??= MeshDrawState.Default;
+        ArgumentNullException.ThrowIfNull(state.Blend);
+        if (!Enum.IsDefined(state.Cull) || (state.AlphaCutoff is float cutoff && !(cutoff >= 0 && cutoff <= 1)))
+            throw new ArgumentOutOfRangeException(nameof(state));
+        var matrix = camera.ViewProjection;
+        if (worlds.IsEmpty) return;
+        foreach (var world in worlds)
+            if (!Camera3D.IsFinite(world * matrix)) throw new ArgumentException("Transformação da malha deve ser finita.", nameof(worlds));
+        if (RenderTarget is { } rt) Backend.SetViewport(0, 0, rt.Width, rt.Height);
+        else
+        {
+            var view = Viewport;
+            Backend.SetViewport(view.X, view.Y, view.Width, view.Height);
+        }
+        backend.DrawMeshInstances(mesh.Handle, texture.Handle, worlds, in matrix, state, clip is { } rect ? ToScissor(rect) : null);
+    }
+
+    private void GuardSpatialState()
+    {
+        if (_openBatches.Count != 0) throw new InvalidOperationException("Encerre o SpriteBatch antes de começar a desenhar malhas.");
+    }
+
+    private ISpatialGraphicsBackend SpatialBackend() => Backend as ISpatialGraphicsBackend ??
+        throw new GraphicsFeatureException("Este backend não oferece desenho espacial. Selecione um backend compatível.");
 
     /// <summary>Converte pixels da superfície (ex.: toque) para coordenadas virtuais.</summary>
     /// <param name="surfacePoint">Ponto em pixels da superfície de desenho.</param>

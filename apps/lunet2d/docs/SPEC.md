@@ -32,8 +32,12 @@ A prioridade absoluta é:
 
 ## 1. DEFINIÇÃO DO PRODUTO
 
-Lunet é um ambiente completo e **code-first** de desenvolvimento de jogos 2D
-em C#, criado especificamente para Android. Um único Product instalado, **Lunet**,
+Lunet é um ambiente completo e **code-first** de desenvolvimento de jogos em C#,
+especializado em 2D e 2.5D sobre uma fundação gráfica dimensionalmente
+agnóstica, criado especificamente para Android. A especialização está na
+experiência (conveniências, Studios, exemplos), nunca num limite da capacidade:
+o usuário pode escrever aplicações inteiramente 3D, pipelines e abstrações
+próprias (ADR 0014). Um único Product instalado, **Lunet**,
 possui três camadas sobre **o mesmo projeto**:
 
 - **Lunet Framework**: APIs e runtime permitem construir jogos inteiramente por código, independente da IDE, Studio, IA e control plane do ecossistema.
@@ -81,7 +85,11 @@ Considere estas regras constitucionais do projeto:
     Avalonia, começando por um spike mensurável (DEC-0062, alternativa A;
     ADR 0012). Navegador e iOS dependem de decisão própria depois do spike.
 -   Mobile first.
--   2D only.
+-   Especialização 2D e 2.5D, não restrição: a fundação gráfica é geral
+    (buffers, pipelines, shaders, profundidade, câmeras) e não há modo 2D/3D,
+    cena, ECS ou árvore de nós obrigatórios (ADR 0014). Animação esquelética
+    3D, morph targets e editor de rigging não fazem parte do produto atual;
+    a fundação mantém a extensibilidade para implementações do usuário.
 -   C# como linguagem principal dos jogos.
 -   Offline first.
 -   Nenhuma conta obrigatória.
@@ -466,8 +474,10 @@ pasta com `lunet.json`. Navegação é incremental, mobile-first e offline-first
 `Lunet.Studio` só nasce como boundary de código quando a primeira ferramenta
 real justificar. Framework, Runtime e Compiler nunca dependem dele; Android
 compõe, Editor implementa a IDE. Não criar `.csproj` vazio ou renomear projetos
-existentes por estética. `LunetEngine` não é nome da camada visual; Engine pode
-conceitualmente designar Framework + Runtime, sem mudar `Lunet.Runtime`.
+existentes por estética. `LunetEngine` não é nome da camada visual. **Lunet Engine** é apenas um
+conceito futuro (editor de cenas, hierarquia e viewport do mundo) e não existe
+como app, projeto, pacote, namespace ou roadmap; o produto atual é o
+**Lunet IDE** (ADR 0014, relatório de delimitação de 29/11/2026).
 
 ### Sprite Studio
 

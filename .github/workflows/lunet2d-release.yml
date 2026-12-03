@@ -151,7 +151,9 @@ jobs:
       - name: Test journey and materialize the edited project
         run: |
           mkdir -p dist/journey
-          LUNET_JOURNEY_OUTPUT="$PWD/dist/journey" dotnet test --project tests/Lunet.Tests
+          dotnet build tests/Lunet.Tests -c Debug
+          LUNET_JOURNEY_OUTPUT="$PWD/dist/journey" \
+            dotnet tests/Lunet.Tests/bin/Debug/net10.0/Lunet.Tests.dll -class Lunet.Tests.ProjectJourneyTests
           test -s dist/journey/projects/JourneyPortrait/Game.cs
           test -s dist/journey/projects/JourneyPortrait/Content/Textures/hero.png
           test -s dist/journey/journey-export.zip
@@ -167,6 +169,9 @@ jobs:
           dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
             dist/template/game-runtime-x64.apk "$game" dist/journey/journey.apk \
             "$package" "$orientation" "$project"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/journey/journey-wgpu.apk \
+            io.lunet.game.offline.wgpu "$orientation" "$project" wgpu
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n1)
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
           zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n1)
@@ -177,9 +182,25 @@ jobs:
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Textures/hero.png'
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Data/level.tilemap.json'
           unzip -l dist/journey/journey.apk | grep -F 'assets/game/Content/Audio/beep.wav'
+      # LUNET-547 §5.2: the same benchmark project exported with GLES and with wgpu/Vulkan.
+      - name: Export the graphics benchmark (GLES and wgpu) offline
+        run: |
+          mkdir -p dist/bench
+          project="$PWD/samples/graphics-bench"
+          dotnet build runtime-template/Lunet.GameCode.csproj -c Release -t:Rebuild \
+            -p:GameSourceRoot="$project" -p:LunetSdkImportsVersion=1
+          game="runtime-template/bin/Release/net10.0/CompiledGame.dll"
+          test -s "$game"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/bench/bench-gles.apk \
+            io.lunet.game.bench.gles portrait "$project"
+          dotnet run --project tools/offline-apk-check/OfflineApkCheck.csproj -- \
+            dist/template/game-runtime-x64.apk "$game" dist/bench/bench-wgpu.apk \
+            io.lunet.game.bench.wgpu portrait "$project" wgpu
+      # Same configuration as the published APK (Release), so the emulator journey exercises what ships.
       - name: Build Lunet for the emulator (x86_64, e2e hook of the shell)
         run: |
-          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug \
+          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Release \
             -p:AndroidSdkDirectory="$ANDROID_HOME" -p:LunetEmulatorBuild=true
           mkdir -p dist/shell
           cp "$(find src/Lunet.Android/bin -path '*android-x64*' -name '*-Signed.apk' | head -n1)" dist/shell/lunet-x64.apk
@@ -205,6 +226,7 @@ jobs:
             adb shell pm list packages | grep -q 'package:io.lunet.game.offline.landscape'
             # Run as one shell: android-emulator-runner runs each script line separately.
             bash apps/lunet2d/tools/ci-android-journey.sh
+            bash apps/lunet2d/tools/ci-android-bench.sh
             bash apps/lunet2d/tools/ci-android-shell.sh
       - name: Archive reproducible journey evidence
         if: always()
@@ -215,17 +237,21 @@ jobs:
             apps/lunet2d/dist/journey/journey-export.zip
             apps/lunet2d/dist/journey/journey.apk
             apps/lunet2d/dist/journey/android-*.txt
-            apps/lunet2d/dist/journey/android-screen.png
+            apps/lunet2d/dist/journey/android-*.png
             apps/lunet2d/dist/shell/android-*
+            apps/lunet2d/dist/bench/bench.tsv
+            apps/lunet2d/dist/bench/android-bench-*
           if-no-files-found: warn
+      # Release: the IDE, Framework and Runtime that run the games ship optimized (a Debug build disables
+      # compiler optimizations for every assembly of the app; LUNET-535/547).
       - name: Build APK
         run: >
-          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Debug
+          dotnet build src/Lunet.Android/Lunet.Android.csproj -c Release
           -p:AndroidSdkDirectory="$ANDROID_HOME"
           -p:GITHUB_RUN_NUMBER="$(tr -d '[:space:]' < VERSION_CODE)"
       - name: Collect APK
         run: |
-          apk=$(find src/Lunet.Android/bin -name '*-Signed.apk' | head -n1)
+          apk=$(find src/Lunet.Android/bin/Release -name '*-Signed.apk' | head -n1)
           test -n "$apk" || { echo "APK assinado não encontrado"; find src/Lunet.Android/bin -name '*.apk'; exit 1; }
           mkdir -p dist
           cp "$apk" dist/lunet.apk

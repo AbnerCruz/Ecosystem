@@ -48,6 +48,26 @@ public sealed class SpriteCanvasTests
     }
 
     [Fact]
+    public void CancelledFrameStrokeRestoresPixelsAndKeepsExistingRedo()
+    {
+        var doc = SpriteDocument.Create(8);
+        var history = new SpriteHistory();
+        history.CheckpointFrame(doc, 0);
+        doc.Frames[0][1] = 0xff123456;
+        history.Undo(doc);
+
+        history.BeginFrameStroke(doc, 0);
+        doc.Frames[0][3] = 0xffffffff;
+        history.FinishFrameStroke(doc, cancelled: true);
+
+        Assert.Equal(0u, doc.Frames[0][3]);
+        Assert.False(history.CanUndo);
+        Assert.True(history.CanRedo);
+        history.Redo(doc);
+        Assert.Equal(0xff123456u, doc.Frames[0][1]);
+    }
+
+    [Fact]
     public void BrushSize_PaintsSquareAndClipsAtEdges()
     {
         var doc = SpriteDocument.Create(8);

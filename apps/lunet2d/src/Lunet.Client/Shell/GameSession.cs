@@ -25,6 +25,7 @@ public sealed class GameSession : IDisposable
 
     /// <summary>The head's GPU preview (Android: GLES); null keeps the portable CPU host (desktop, tests).</summary>
     public GpuPreviewFactory? GpuFactory { get; set; }
+    public GpuPreviewFactory? WgpuFactory { get; set; }
 
     /// <summary>The game running on the GPU now, or null (CPU path or stopped).</summary>
     public IGpuGamePreview? Gpu => _gpu;

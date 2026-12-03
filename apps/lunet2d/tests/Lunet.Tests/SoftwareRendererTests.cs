@@ -100,4 +100,32 @@ public sealed class SoftwareRendererTests
         Assert.Equal([0, 0, 255, 255], rgba[..4]);
         Assert.Equal([0, 0, 0, 255], rgba[(47 * 64 * 4)..(47 * 64 * 4 + 4)]);
     }
+
+    [Fact]
+    public void FitClearPreservesOnePixelBarWhenTheViewportOriginRoundsToZero()
+    {
+        var backend = new SoftwareGraphicsBackend(33, 32);
+        var graphics = new GraphicsDevice(backend, 32, 32);
+        graphics.Resize(33, 32);
+        graphics.Clear(Color.Red);
+
+        Assert.Equal(Color.Red, backend.ScreenPixel(31, 16));
+        Assert.Equal(Color.Black, backend.ScreenPixel(32, 16));
+    }
+
+    [Fact]
+    public void DeletingAnOffscreenTargetReleasesItsBackingTexture()
+    {
+        var backend = new SoftwareGraphicsBackend(16, 16);
+        var graphics = new GraphicsDevice(backend, 16, 16);
+        using var target = new RenderTarget2D(graphics, 8, 8);
+        var vertices = new SpriteVertex[4];
+        int textureHandle = target.Texture.Handle;
+
+        backend.DrawQuads(textureHandle, vertices, 1, Matrix4x4.Identity);
+        Assert.Equal(1, backend.QuadsDrawn);
+        target.Dispose();
+        backend.DrawQuads(textureHandle, vertices, 1, Matrix4x4.Identity);
+        Assert.Equal(1, backend.QuadsDrawn);
+    }
 }

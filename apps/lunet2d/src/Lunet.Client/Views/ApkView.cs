@@ -108,7 +108,11 @@ public sealed class ApkView : UserControl
             Say("Empacotando o jogo e os recursos e assinando…", LunetTokens.Color.TextSecondary);
             var apk = await Task.Run(() =>
             {
-                var files = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["game/Game.dll"] = compiled.Assembly };
+                var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+                {
+                    ["game/Game.dll"] = compiled.Assembly,
+                    ["game/lunet.json"] = System.Text.Encoding.UTF8.GetBytes(project.Manifest.ToJson()),
+                };
                 foreach (var relative in project.ListFiles())
                 {
                     if (!relative.StartsWith("Content/", StringComparison.Ordinal) && !relative.StartsWith("Assets/", StringComparison.Ordinal)) continue;

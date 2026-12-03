@@ -59,7 +59,9 @@ public sealed class GameCompiler
         foreach (var gone in _treeCache.Keys.Where(k => !live.Contains(k)).ToList()) _treeCache.Remove(gone);
 
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
-            .WithOptimizationLevel(OptimizationLevel.Debug)
+            // Release: a Debug assembly carries DebuggableAttribute(DisableOptimizations) and the JIT then emits
+            // unoptimized code for the whole game. The PDB still maps exceptions to file and line.
+            .WithOptimizationLevel(OptimizationLevel.Release)
             .WithNullableContextOptions(NullableContextOptions.Enable)
             .WithConcurrentBuild(false);
 

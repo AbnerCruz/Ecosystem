@@ -187,6 +187,52 @@ public static class LunetUi
     };
 
     /// <summary>A section header (§6.4): label 13/600 in capitals, ink 10, 24 above and 8 below.</summary>
+    /// <summary>
+    /// The top bar of a Studio (the same as Sprite and Particles): back as an icon that saves and returns, the
+    /// Studio's name with the file under it, and one action on the right. 56 dp, no box (§3).
+    /// </summary>
+    public static DockPanel StudioHeader(string title, string? file, Action back, Control? trailing = null, string? backName = null)
+    {
+        var bar = new DockPanel { Height = 56, Margin = new Thickness(-LunetTokens.Space.Xs, 0, 0, 0) };
+        var backButton = IconButton(LunetIcons.Back, "Salvar e voltar", back);
+        if (backName is not null) backButton.Name = backName;
+        DockPanel.SetDock(backButton, Dock.Left);
+        bar.Children.Add(backButton);
+        if (trailing is not null)
+        {
+            trailing.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(trailing, Dock.Right);
+            bar.Children.Add(trailing);
+        }
+        var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(LunetTokens.Space.Xxs, 0) };
+        var name = Title(title);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        heading.Children.Add(name);
+        if (!string.IsNullOrEmpty(file))
+        {
+            var sub = Text(System.IO.Path.GetFileName(file), LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            heading.Children.Add(sub);
+        }
+        bar.Children.Add(heading);
+        return bar;
+    }
+
+    /// <summary>
+    /// A compact label over a choice (a ComboBox in a tool row): once a value is picked the placeholder is gone, and
+    /// "Once" or "Linear" alone does not say what was chosen. The label also names the control for a screen reader.
+    /// </summary>
+    public static StackPanel Labeled(string label, Control control)
+    {
+        if (string.IsNullOrEmpty(AutomationProperties.GetName(control))) AutomationProperties.SetName(control, label);
+        control.VerticalAlignment = VerticalAlignment.Bottom;
+        return new StackPanel
+        {
+            Spacing = 2, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, LunetTokens.Space.Xxs, 0),
+            Children = { Text(label, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary, FontWeight.Medium), control },
+        };
+    }
+
     public static TextBlock Section(string text)
     {
         var t = Text(text.ToUpperInvariant(), LunetTokens.Type.Label, LunetTokens.Color.TextTertiary, FontWeight.SemiBold);

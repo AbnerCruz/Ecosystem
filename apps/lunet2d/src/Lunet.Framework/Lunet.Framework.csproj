@@ -13,6 +13,7 @@
     <InternalsVisibleTo Include="Lunet.Android" />
     <InternalsVisibleTo Include="Lunet.Host" />
     <InternalsVisibleTo Include="Lunet.Runtime" />
+    <InternalsVisibleTo Include="Lunet.Studio" />
     <InternalsVisibleTo Include="Lunet.Standalone.Android" />
   </ItemGroup>
 </Project>

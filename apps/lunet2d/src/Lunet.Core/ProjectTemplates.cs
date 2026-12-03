@@ -193,14 +193,8 @@ public static class ProjectTemplates
 
     /// <summary>Esqueleto de jogo pronto para programar, sem entidades, sprites ou lógica de demonstração.</summary>
     public static string BlankGameSource(string className, int virtualWidth = 360, int virtualHeight = 640,
-        int updatesPerSecond = 60, string viewportScaling = "Fit") => $$"""
-        using Lunet;
-        using Lunet.Graphics;
-
-        public sealed class {{className}} : Game
-        {
-            private SpriteBatch batch = null!;
-
+        int updatesPerSecond = 60, string viewportScaling = "Fit") =>
+        Blank(className, $$"""
             protected override void Initialize()
             {
                 Configuration.VirtualWidth = {{virtualWidth}};
@@ -208,7 +202,24 @@ public static class ProjectTemplates
                 Configuration.UpdatesPerSecond = {{updatesPerSecond}};
                 Configuration.ViewportScaling = ViewportScalingMode.{{viewportScaling}};
             }
+        """);
 
+    internal static string ProjectBlankGameSource(string className) => Blank(className, """
+            protected override void Initialize()
+            {
+                // O projeto fornece os valores iniciais. Sobrescreva Configuration aqui quando precisar.
+            }
+        """);
+
+    private static string Blank(string className, string initialize) => $$"""
+        using Lunet;
+        using Lunet.Graphics;
+
+        public sealed class {{className}} : Game
+        {
+            private SpriteBatch batch = null!;
+
+        {{initialize}}
             protected override void LoadContent()
             {
                 batch = new SpriteBatch(GraphicsDevice);

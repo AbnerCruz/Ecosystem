@@ -250,7 +250,12 @@ public sealed class ReusableAssetLibrary
         for (int i = 0; i < paths.Count; i++)
         {
             string path = paths[i];
-            if (path.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(path[..^".sprite.json".Length] + ".png", required: false);
+                Add(path[..^".sprite.json".Length] + ".sprite-clips.json", required: false);
+            }
+            else if (path.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase))
             {
                 using var map = Read(path);
                 if (!map.RootElement.TryGetProperty("texture", out var texture) || texture.ValueKind != JsonValueKind.String)
@@ -264,6 +269,150 @@ public sealed class ReusableAssetLibrary
                      path.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase))
             {
                 Add(path[..path.LastIndexOf('.', path.Length - 6)] + ".wav", required: false);
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.ModuleExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var module = Read(path);
+                if (module.RootElement.ValueKind != JsonValueKind.Object || !module.RootElement.TryGetProperty("parts", out var parts) ||
+                    parts.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Montagem sem lista de peças.");
+                foreach (var part in parts.EnumerateArray())
+                {
+                    if (part.ValueKind != JsonValueKind.Object || !part.TryGetProperty("source", out var source) ||
+                        source.ValueKind != JsonValueKind.String || !source.GetString()!.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Peça sem sprite de origem.");
+                    Add("Content/" + source.GetString());
+                }
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.InterfaceExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var layout = Read(path);
+                if (layout.RootElement.ValueKind != JsonValueKind.Object || !layout.RootElement.TryGetProperty("root", out var tree))
+                    throw new InvalidDataException("Interface sem raiz.");
+                var pending = new Stack<JsonElement>();
+                pending.Push(tree);
+                while (pending.TryPop(out var node))
+                {
+                    if (node.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Elemento de interface inválido.");
+                    foreach (string property in new[] { "texture", "font" })
+                    {
+                        if (!node.TryGetProperty(property, out var value) || value.ValueKind == JsonValueKind.Null) continue;
+                        if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                            throw new InvalidDataException("Referência de interface inválida.");
+                        Add("Content/" + value.GetString());
+                    }
+                    if (!node.TryGetProperty("children", out var children)) continue;
+                    if (children.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Filhos da interface inválidos.");
+                    foreach (var child in children.EnumerateArray()) pending.Push(child);
+                }
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.AtlasPackingExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var atlas = Read(path);
+                var definition = atlas.RootElement;
+                if (definition.ValueKind != JsonValueKind.Object || !definition.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Atlas sem lista de entradas.");
+                foreach (var item in entries.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("texture", out var texture) || texture.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Região do atlas sem textura.");
+                    Add("Content/" + texture.GetString());
+                }
+                Add(path[..^ProjectAssetCatalog.AtlasPackingExtension.Length] + ".atlas-set.json", required: false);
+            }
+            else if (path.EndsWith(".atlas-set.json", StringComparison.OrdinalIgnoreCase))
+            {
+                using var index = Read(path);
+                if (index.RootElement.ValueKind != JsonValueKind.Object || !index.RootElement.TryGetProperty("pages", out var pages) ||
+                    pages.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Índice de atlas inválido.");
+                foreach (var page in pages.EnumerateArray())
+                {
+                    if (page.ValueKind != JsonValueKind.String || !page.GetString()!.EndsWith(".atlas.json", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Página de atlas inválida.");
+                    Add("Content/" + page.GetString());
+                }
+            }
+            else if (path.EndsWith(".atlas.json", StringComparison.OrdinalIgnoreCase))
+            {
+                using var page = Read(path);
+                if (page.RootElement.ValueKind != JsonValueKind.Object || !page.RootElement.TryGetProperty("texture", out var texture) ||
+                    texture.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Página de atlas sem textura.");
+                Add("Content/" + texture.GetString());
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.PhysicsExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var physics = Read(path);
+                var json = physics.RootElement;
+                if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Documento de física inválido.");
+                if (json.TryGetProperty("reference", out var image) && image.ValueKind != JsonValueKind.Null)
+                {
+                    if (image.ValueKind != JsonValueKind.String || !image.GetString()!.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("A referência visual da física deve ser um PNG.");
+                    string reference = "Content/" + image.GetString();
+                    Add(reference);
+                    Add(reference[..^4] + ".sprite.json", required: false);
+                }
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.CompositionExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var composition = Read(path);
+                var json = composition.RootElement;
+                if (json.ValueKind != JsonValueKind.Object ||
+                    !json.TryGetProperty("objects", out var objects) || objects.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("A composição precisa de um array de objetos.");
+                foreach (var node in objects.EnumerateArray())
+                {
+                    if (node.ValueKind != JsonValueKind.Object ||
+                        !node.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Instância de composição sem tipo explícito.");
+                    string extension = kind.GetString()?.ToLowerInvariant() switch
+                    {
+                        "group" => "",
+                        "mesh" => ".glb",
+                        "sprite" => ".png",
+                        "tilemap" => ".tilemap.json",
+                        _ => throw new InvalidDataException("Tipo de instância não reconhecido na composição.")
+                    };
+                    if (extension.Length == 0) continue;
+                    if (!node.TryGetProperty("source", out var resource) || resource.ValueKind != JsonValueKind.String ||
+                        !resource.GetString()!.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("A instância precisa referenciar um recurso compatível.");
+                    string reference = "Content/" + resource.GetString();
+                    Add(reference);
+                    if (extension == ".png") Add(reference[..^4] + ".sprite.json", required: false);
+                    if (extension == ".glb") Add(reference[..^4] + ProjectAssetCatalog.GeometrySourceExtension, required: false);
+                }
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.MaterialExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                using var material = Read(path);
+                var json = material.RootElement;
+                if (json.ValueKind != JsonValueKind.Object ||
+                    !json.TryGetProperty("shader", out var shader) || shader.ValueKind != JsonValueKind.String ||
+                    !shader.GetString()!.EndsWith(".wgsl", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("O material precisa referenciar um shader WGSL.");
+                Add("Content/" + shader.GetString());
+                if (!json.TryGetProperty("bindings", out var bindings)) continue;
+                if (bindings.ValueKind != JsonValueKind.Array) throw new InvalidDataException("O material precisa declarar bindings em um array.");
+                foreach (var binding in bindings.EnumerateArray())
+                {
+                    if (binding.ValueKind != JsonValueKind.Object || !binding.TryGetProperty("kind", out var kind) ||
+                        kind.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("Binding de material sem tipo.");
+                    if (!string.Equals(kind.GetString(), "texture", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!binding.TryGetProperty("path", out var texture) || texture.ValueKind != JsonValueKind.String ||
+                        !texture.GetString()!.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("O binding de textura precisa referenciar um PNG.");
+                    string png = "Content/" + texture.GetString();
+                    Add(png);
+                    Add(png[..^4] + ".sprite.json", required: false);
+                }
+            }
+            else if (path.EndsWith(ProjectAssetCatalog.GeometrySourceExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(path[..^ProjectAssetCatalog.GeometrySourceExtension.Length] + ".glb", required: false);
             }
             else if (path.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase))
             {

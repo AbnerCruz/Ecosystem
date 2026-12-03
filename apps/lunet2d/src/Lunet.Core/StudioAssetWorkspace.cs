@@ -92,11 +92,18 @@ public sealed class StudioAssetWorkspace
 
     /// <summary>Prepare every output before replacing files. If commit fails, restore the previous
     /// files that still contain this operation's bytes. Publication commits its own immutable directory.</summary>
-    public void WriteBundle(params (string Path, byte[] Bytes)[] files)
+    public void WriteBundle(params (string Path, byte[] Bytes)[] files) =>
+        WriteStreamBundle(files.Select(file => (file.Path, (Func<Stream>)(() => new MemoryStream(file.Bytes, writable: false)))).ToArray());
+
+    /// <summary>Saves a pair of studio assets using stream factories. Each stream is opened once and disposed.</summary>
+    public void WriteStreamPair(string first, Func<Stream> openFirst, string second, Func<Stream> openSecond) =>
+        WriteStreamBundle((first, openFirst), (second, openSecond));
+
+    private void WriteStreamBundle(params (string Path, Func<Stream> Open)[] files)
     {
         lock (BundleGate)
         {
-            var entries = files.Select(file => (file.Path, Target: Resolve(file.Path), file.Bytes)).ToArray();
+            var entries = files.Select(file => (file.Path, Target: Resolve(file.Path), file.Open)).ToArray();
             if (entries.Select(entry => entry.Target).Distinct(StringComparer.OrdinalIgnoreCase).Count() != entries.Length)
                 throw new ArgumentException("Arquivos duplicados no pacote.");
 
@@ -110,15 +117,16 @@ public sealed class StudioAssetWorkspace
                 for (int i = 0; i < entries.Length; i++)
                 {
                     var entry = entries[i];
-                    _files.Write(staging + "/" + i + ".next", entry.Bytes);
+                    var next = staging + "/" + i + ".next";
+                    using (var input = entry.Open()) _files.WriteStream(next, input);
                     string? before = null;
                     if (_files.FileExists(entry.Target))
                     {
-                        var previous = _files.Read(entry.Target);
-                        _files.Write(staging + "/" + i + ".before", previous);
-                        before = Hash(previous);
+                        var backup = staging + "/" + i + ".before";
+                        Copy(entry.Target, backup);
+                        before = CurrentHash(backup);
                     }
-                    prepared.Add(new(entry.Path, before, Hash(entry.Bytes)));
+                    prepared.Add(new(entry.Path, before, CurrentHash(next) ?? throw new IOException("Arquivo preparado indisponível.")));
                 }
 
                 _files.Write(journal, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(prepared)));
@@ -127,7 +135,7 @@ public sealed class StudioAssetWorkspace
                     var target = entries[i].Target;
                     if (CurrentHash(target) != prepared[i].Before)
                         throw new IOException("Outro editor alterou " + entries[i].Path + " durante a gravação.");
-                    _files.Write(target, entries[i].Bytes);
+                    Copy(staging + "/" + i + ".next", target);
                     // Gone .next = this output was written (the recovery's "committed" mark per file).
                     _files.Delete(staging + "/" + i + ".next");
                 }
@@ -168,18 +176,26 @@ public sealed class StudioAssetWorkspace
                 if (item.Before is null) _files.Delete(target);
                 else
                 {
-                    var previous = _files.FileExists(backup) ? _files.Read(backup) : null;
-                    if (previous is null || Hash(previous) != item.Before) throw new InvalidDataException("Backup do Studio inconsistente.");
-                    _files.Write(target, previous);
+                    if (CurrentHash(backup) != item.Before) throw new InvalidDataException("Backup do Studio inconsistente.");
+                    Copy(backup, target);
                 }
             }
         }
         _files.Delete(staging);
     }
 
-    private string? CurrentHash(string path) => _files.FileExists(path) ? Hash(_files.Read(path)) : null;
+    private void Copy(string source, string destination)
+    {
+        using var input = _files.OpenRead(source);
+        _files.WriteStream(destination, input);
+    }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private string? CurrentHash(string path)
+    {
+        if (!_files.FileExists(path)) return null;
+        using var input = _files.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(input));
+    }
 
     public void WriteTextPair(string first, string firstText, string second, string secondText) =>
         WriteBundle((first, Encoding.UTF8.GetBytes(firstText)), (second, Encoding.UTF8.GetBytes(secondText)));

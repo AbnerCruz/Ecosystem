@@ -555,6 +555,75 @@ public sealed class LunetClientPaletteTests
     }
 
     [Fact]
+    public void DataStudio_CopiesAnExplicitCSharpClassThroughTheSystemClipboard()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-data-copy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.RunAsync(async () =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                try
+                {
+                    var studios = shell.Home.ShowStudios();
+                    var data = studios.NewData("Itens");
+                    window.UpdateLayout();
+                    var copy = data.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DataCopyClass");
+                    copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    var clipboard = Assert.IsAssignableFrom<Avalonia.Input.Platform.IClipboard>(window.Clipboard);
+                    var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
+                    Assert.Equal(data.Table.ToCSharp(), text);
+                    Assert.DoesNotContain(studios.Storage.ListFiles(), path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void DataStudio_VirtualizesLargeTablesAndCanOpenTheLastRecord()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-data-large-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                try
+                {
+                    var studios = shell.Home.ShowStudios();
+                    const string path = "Content/Data/large.json";
+                    const int count = 10_000;
+                    var records = Enumerable.Range(0, count).Select(index => new { id = index, name = "Item " + index });
+                    studios.Storage.WriteText(path, System.Text.Json.JsonSerializer.Serialize(records));
+                    var data = studios.OpenData(path);
+                    window.UpdateLayout();
+
+                    Button[] VisibleCards() => data.GetVisualDescendants().OfType<Button>()
+                        .Where(button => button.Name?.StartsWith("Record-", StringComparison.Ordinal) == true).ToArray();
+
+                    Assert.Equal(count, data.Table.Rows.Count);
+                    Assert.Contains(VisibleCards(), card => card.Name == "Record-0");
+                    Assert.InRange(VisibleCards().Length, 1, 100);
+                    var scroll = data.GetVisualDescendants().OfType<ScrollViewer>().First();
+                    scroll.ScrollToEnd();
+                    window.UpdateLayout();
+                    var last = Assert.Single(VisibleCards(), button => button.Name == "Record-" + (count - 1));
+                    last.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(count - 1, data.Record);
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void DataStudio_CreatesATableEditsRecordsAndColumnsAndSavesDataAndSchemaTogether()
     {
         var root = Path.Combine(Path.GetTempPath(), "lunet-data-" + Guid.NewGuid().ToString("N"));

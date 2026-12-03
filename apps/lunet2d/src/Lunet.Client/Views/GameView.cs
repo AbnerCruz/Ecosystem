@@ -103,7 +103,7 @@ public sealed class GameView : UserControl
             {
                 // M5: the GPU game has its own Inspector and profiler, measured by the GLES backend itself.
                 _bar.Children.Add(LunetUi.IconButton(LunetIcons.Rotate, "Reiniciar o jogo", gpu.Restart));
-                _bar.Children.Add(LunetUi.IconButton(LunetIcons.Inspector, "Inspector", gpu.ToggleInspector));
+                if (gpu.CanInspect) _bar.Children.Add(LunetUi.IconButton(LunetIcons.Inspector, "Inspector", gpu.ToggleInspector));
                 _bar.Children.Add(LunetUi.IconButton(LunetIcons.Pulse, "Desempenho (GPU)", gpu.ToggleProfiler));
             }
             else

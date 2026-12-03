@@ -61,6 +61,7 @@ public sealed class ParticleDraft
     public ParticleShape Shape = ParticleShape.Point;
     public Color StartColor = Color.White, EndColor = Color.White.WithAlpha(0);
     public List<ParticleColorStop> Stops = [];
+    public List<ParticleSizeKey> SizeKeys = [];
     public bool Additive;
     public float EmissionRate = 30;
     public int MaxParticles = 256, Burst = 30;
@@ -78,7 +79,7 @@ public sealed class ParticleDraft
         StartSize = s.StartSize, EndSize = s.EndSize, Direction = s.Direction, Spread = s.Spread, LifetimeVariance = s.LifetimeVariance,
         SizeVariance = s.SizeVariance, ShapeWidth = s.ShapeSize.X, ShapeHeight = s.ShapeSize.Y, Drag = s.Drag, RotationVariance = s.RotationVariance,
         MinSpin = s.MinAngularVelocity, MaxSpin = s.MaxAngularVelocity, Shape = s.Shape, StartColor = s.StartColor, EndColor = s.EndColor,
-        Stops = s.ColorStops.ToList(), Additive = s.Additive,
+        Stops = s.ColorStops.ToList(), SizeKeys = s.SizeKeys.ToList(), Additive = s.Additive,
     };
 
     public ParticleSettings Build()
@@ -90,6 +91,7 @@ public sealed class ParticleDraft
             SizeVariance = Math.Clamp(SizeVariance, 0, 1), Shape = Shape, ShapeSize = new Vector2(Math.Max(0, ShapeWidth), Math.Max(0, ShapeHeight)),
             Drag = Math.Clamp(Drag, 0, 100), RotationVariance = Math.Clamp(RotationVariance, 0, 360),
             MinAngularVelocity = Math.Min(MinSpin, MaxSpin), MaxAngularVelocity = Math.Max(MinSpin, MaxSpin),
+            SizeKeys = SizeKeys.OrderBy(key => key.Position).ToArray(),
             ColorStops = Stops.OrderBy(s => s.Position).Select(s => s with { Position = Math.Clamp(s.Position, 0, 1) }).ToArray(), Additive = Additive,
         };
         settings.Validate();

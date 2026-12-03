@@ -38,7 +38,9 @@ public sealed class GameLoadException(string message, Exception? inner = null) :
 /// <summary>Carrega o assembly compilado de um jogo e instancia sua classe <see cref="Game"/>.</summary>
 public static class GameLoader
 {
-    public static LoadedGame Load(byte[] assembly, byte[]? symbols = null)
+    public static LoadedGame Load(byte[] assembly, byte[]? symbols = null) => Load(assembly, symbols, null);
+
+    public static LoadedGame Load(byte[] assembly, byte[]? symbols, ProjectGameDefaults? defaults)
     {
         ArgumentNullException.ThrowIfNull(assembly);
         var context = new GameLoadContext();
@@ -59,6 +61,8 @@ public static class GameLoader
                 throw new GameLoadException($"{type.FullName} precisa de um construtor público sem parâmetros.");
 
             var game = (Game)Activator.CreateInstance(type)!;
+            defaults?.Apply(game.Configuration);
+            game.Services.Add<Lunet.Content.IStaticModelReader>(Graphics.StaticGltfReader.Instance);
             return new LoadedGame(context, game);
         }
         catch (GameLoadException)

@@ -36,6 +36,7 @@ public sealed class ParticleStudioView : UserControl
     private readonly TextBlock _info = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private Lunet.Graphics.ParticleEmitter? _emitter;
     private bool _dirty;
+    private bool _paused;
 
     public ParticleStudioView(LunetShell shell, string path, Action close, StudioAssetWorkspace? storage = null)
     {
@@ -50,13 +51,24 @@ public sealed class ParticleStudioView : UserControl
         _dot = Lunet.Graphics.Texture2D.CreateCircle(_device, 8, LColor.White);
         if (_storage.Exists(path))
         {
-            var json = _storage.ReadText(path);
-            Draft = ParticleDraft.From(Lunet.Graphics.ParticleSettings.FromJson(json));
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("EmissionRate", out var rate)) Draft.EmissionRate = rate.GetSingle();
-            if (doc.RootElement.TryGetProperty("MaxParticles", out var max)) Draft.MaxParticles = max.GetInt32();
+            // An effect this Lunet cannot read opens with a preset and a notice, and is never overwritten.
+            try
+            {
+                var json = _storage.ReadText(path);
+                Draft = ParticleDraft.From(Lunet.Graphics.ParticleSettings.FromJson(json));
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("EmissionRate", out var rate)) Draft.EmissionRate = rate.GetSingle();
+                if (doc.RootElement.TryGetProperty("MaxParticles", out var max)) Draft.MaxParticles = max.GetInt32();
+            }
+            catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException or NotSupportedException) { _unreadable = e.Message; Draft = ParticleDraft.From(ParticlePresets.All[0]); }
         }
         else { Draft = ParticleDraft.From(ParticlePresets.All[0]); _dirty = true; }
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_unreadable is null) return;
+            _info.Text = "Este arquivo não pôde ser aberto: " + _unreadable + " Ele foi preservado sem mudanças; nada será salvo por cima.";
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        };
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         RenderOptions.SetBitmapInterpolationMode(_image, BitmapInterpolationMode.LowQuality);
         _image.Source = _frame;
@@ -68,7 +80,7 @@ public sealed class ParticleStudioView : UserControl
             var ox = (_image.Bounds.Width - Size * scale) / 2; var oy = (_image.Bounds.Height - Size * scale) / 2;
             Burst(new System.Numerics.Vector2((float)((p.X - ox) / scale), (float)((p.Y - oy) / scale)));
         };
-        _timer.Tick += (_, _) => Step(0.033);
+        _timer.Tick += (_, _) => { if (!_paused) Step(0.033); };
         AttachedToVisualTree += (_, _) => _timer.Start();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
 
@@ -95,6 +107,24 @@ public sealed class ParticleStudioView : UserControl
         };
         var page = new StackPanel { Spacing = LunetTokens.Space.S, Margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.L) };
         page.Children.Add(stage);
+        var playback = new WrapPanel();
+        var pause = LunetUi.Button("Pausar");
+        var pauseLabel = (TextBlock)((StackPanel)pause.Content!).Children[0];
+        void SetPaused(bool value)
+        {
+            _paused = value;
+            pauseLabel.Text = _paused ? "Continuar" : "Pausar";
+            AutomationProperties.SetName(pause, pauseLabel.Text);
+        }
+        pause.Click += (_, _) => SetPaused(!_paused);
+        playback.Children.Add(pause);
+        playback.Children.Add(LunetUi.Button("Passo", onClick: () =>
+        {
+            SetPaused(true);
+            Step(1.0 / 30);
+        }));
+        playback.Children.Add(LunetUi.Button("Reiniciar", onClick: () => Changed(dirty: false)));
+        page.Children.Add(playback);
         page.Children.Add(LunetUi.Text("Toque na prévia para soltar uma explosão ali.", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary));
         page.Children.Add(Section("Começar de"));
         page.Children.Add(presets);
@@ -130,7 +160,7 @@ public sealed class ParticleStudioView : UserControl
         if (_emitter is null) return;
         _emitter.Update(seconds);
         _device.Clear(new LColor(12, 13, 16));
-        _batch.Begin();
+        _batch.Begin(_emitter.Settings.Additive ? Lunet.Graphics.BlendState.Additive : Lunet.Graphics.BlendState.Alpha);
         _emitter.Draw(_batch);
         _batch.End();
         using (var buffer = _frame.Lock())
@@ -138,7 +168,11 @@ public sealed class ParticleStudioView : UserControl
         _image.InvalidateVisual();
     }
 
-    public void Burst(System.Numerics.Vector2 at) => _emitter?.Burst(Math.Max(1, Draft.Burst), at);
+    public void Burst(System.Numerics.Vector2 at)
+    {
+        _emitter?.Burst(Math.Max(1, Draft.Burst), at);
+        if (_paused) Step(0);
+    }
 
     private void Changed(bool dirty = true)
     {
@@ -156,6 +190,7 @@ public sealed class ParticleStudioView : UserControl
             _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
         }
         if (dirty) _dirty = true;
+        if (_paused) Step(0);
         BuildKnobs();
     }
 
@@ -166,8 +201,11 @@ public sealed class ParticleStudioView : UserControl
         _dirty = false;
     }
 
+    private readonly string? _unreadable;
+
     public bool Close()
     {
+        if (_unreadable is not null) { _timer.Stop(); _close(); return true; } // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
@@ -191,15 +229,43 @@ public sealed class ParticleStudioView : UserControl
     private void BuildKnobs()
     {
         _knobs.Children.Clear();
+        Draft.SizeKeys.Sort((a, b) => a.Position.CompareTo(b.Position));
         Knob("Quantidade por segundo", 0, 400, Draft.EmissionRate, v => Draft.EmissionRate = v, "Rate");
         Knob("Explosão (partículas)", 1, 300, Draft.Burst, v => Draft.Burst = (int)v, "BurstCount");
-        Knob("Velocidade", 0, 600, Draft.MaxSpeed, v => { Draft.MaxSpeed = v; Draft.MinSpeed = Math.Min(Draft.MinSpeed, v); }, "Speed");
+        Knob("Limite de partículas", 1, 10_000, Draft.MaxParticles, v => Draft.MaxParticles = (int)v, "Capacity");
+        Knob("Velocidade mínima", 0, Math.Max(600, Draft.MaxSpeed), Draft.MinSpeed, v =>
+        {
+            Draft.MinSpeed = v;
+            Draft.MaxSpeed = Math.Max(Draft.MaxSpeed, v);
+        }, "MinSpeed");
+        Knob("Velocidade máxima", 0, Math.Max(600, Draft.MaxSpeed), Draft.MaxSpeed, v =>
+        {
+            Draft.MaxSpeed = v;
+            Draft.MinSpeed = Math.Min(Draft.MinSpeed, v);
+        }, "Speed");
         Knob("Direção (graus)", -180, 180, Draft.Direction, v => Draft.Direction = v, "Direction");
         Knob("Abertura (graus)", 0, 360, Draft.Spread, v => Draft.Spread = v, "Spread");
-        Knob("Gravidade", -600, 600, Draft.GravityY, v => Draft.GravityY = v, "Gravity");
+        Knob("Gravidade X", -600, 600, Draft.GravityX, v => Draft.GravityX = v, "GravityX");
+        Knob("Gravidade Y", -600, 600, Draft.GravityY, v => Draft.GravityY = v, "Gravity");
+        Knob("Arrasto", 0, 100, Draft.Drag, v => Draft.Drag = v, "Drag");
+        Knob("Variação de vida (%)", 0, 100, Draft.LifetimeVariance * 100, v => Draft.LifetimeVariance = v / 100, "LifeVariation");
+        Knob("Variação de tamanho (%)", 0, 100, Draft.SizeVariance * 100, v => Draft.SizeVariance = v / 100, "SizeVariation");
+        Knob("Variação de giro inicial", 0, 360, Draft.RotationVariance, v => Draft.RotationVariance = v, "RotationVariation");
+        Knob("Giro mínimo (°/s)", -720, 720, Draft.MinSpin, v =>
+        {
+            Draft.MinSpin = v;
+            Draft.MaxSpin = Math.Max(Draft.MaxSpin, v);
+        }, "MinSpin");
+        Knob("Giro máximo (°/s)", -720, 720, Draft.MaxSpin, v =>
+        {
+            Draft.MaxSpin = v;
+            Draft.MinSpin = Math.Min(Draft.MinSpin, v);
+        }, "MaxSpin");
+        BuildShape();
         Knob("Vida (s)", 0.05, 5, Draft.Lifetime, v => Draft.Lifetime = v, "Lifetime");
         Knob("Tamanho no início", 0, 48, Draft.StartSize, v => Draft.StartSize = v, "StartSize");
         Knob("Tamanho no fim", 0, 48, Draft.EndSize, v => Draft.EndSize = v, "EndSize");
+        BuildSizeKeys();
         Colors("Cor no início", Draft.StartColor, c => Draft.StartColor = c);
         Colors("Cor no fim", Draft.EndColor, c => Draft.EndColor = c);
         var glow = new ToggleSwitch { MinHeight = LunetTokens.MinTouch, IsChecked = Draft.Additive, OnContent = null, OffContent = null, Name = "Additive" };
@@ -210,6 +276,60 @@ public sealed class ParticleStudioView : UserControl
         row.Children.Add(glow);
         row.Children.Add(LunetUi.Text("Brilho somado (fogo, magia)", LunetTokens.Type.Callout));
         _knobs.Children.Add(row);
+    }
+
+    private void BuildShape()
+    {
+        var shapes = new (Lunet.Graphics.ParticleShape Shape, string Label)[]
+        {
+            (Lunet.Graphics.ParticleShape.Point, "Ponto"), (Lunet.Graphics.ParticleShape.Circle, "Círculo"),
+            (Lunet.Graphics.ParticleShape.Rectangle, "Retângulo"), (Lunet.Graphics.ParticleShape.Line, "Linha"),
+        };
+        _knobs.Children.Add(Section("Forma da emissão"));
+        var row = new WrapPanel();
+        foreach (var (shape, label) in shapes)
+        {
+            row.Children.Add(LunetUi.Button(label, Draft.Shape == shape ? ButtonKind.Selected : ButtonKind.Secondary,
+                onClick: () => { Draft.Shape = shape; Changed(); }));
+        }
+        _knobs.Children.Add(row);
+        if (Draft.Shape == Lunet.Graphics.ParticleShape.Point) return;
+        Knob(Draft.Shape == Lunet.Graphics.ParticleShape.Circle ? "Raio" : "Largura",
+            0, Math.Max(600, Draft.ShapeWidth), Draft.ShapeWidth, v => Draft.ShapeWidth = v, "ShapeWidth");
+        if (Draft.Shape == Lunet.Graphics.ParticleShape.Rectangle)
+            Knob("Altura", 0, Math.Max(600, Draft.ShapeHeight), Draft.ShapeHeight, v => Draft.ShapeHeight = v, "ShapeHeight");
+    }
+
+    private void BuildSizeKeys()
+    {
+        _knobs.Children.Add(Section("Curva de tamanho"));
+        for (int i = 0; i < Draft.SizeKeys.Count; i++)
+        {
+            int index = i;
+            var key = Draft.SizeKeys[i];
+            Knob($"Vida do ponto {i + 1} (%)", 1, 99, key.Position * 100, value =>
+            {
+                double position = Math.Round(value) / 100;
+                if (Draft.SizeKeys.Where((_, other) => other != index).All(other => other.Position != position))
+                    Draft.SizeKeys[index] = key with { Position = position };
+            }, $"SizeKeyPosition{i}");
+            Knob($"Tamanho do ponto {i + 1}", 0, Math.Max(48, key.Size), key.Size,
+                value => Draft.SizeKeys[index] = key with { Size = value }, $"SizeKeyValue{i}");
+            _knobs.Children.Add(LunetUi.Button($"Remover ponto {i + 1}", ButtonKind.Secondary, null, () =>
+            {
+                Draft.SizeKeys.RemoveAt(index);
+                Changed();
+            }));
+        }
+        if (Draft.SizeKeys.Count >= 99) return;
+        _knobs.Children.Add(LunetUi.Button("Adicionar ponto", ButtonKind.Secondary, null, () =>
+        {
+            int percent = Enumerable.Range(1, 99).OrderBy(value => Math.Abs(value - 50))
+                .First(value => Draft.SizeKeys.All(key => key.Position != value / 100.0));
+            double position = percent / 100.0;
+            Draft.SizeKeys.Add(new(position, Draft.Build().SizeAt(position)));
+            Changed();
+        }));
     }
 
     private void Knob(string label, double min, double max, double value, Action<float> set, string name)
@@ -237,11 +357,17 @@ public sealed class ParticleStudioView : UserControl
         {
             var c = new LColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)(argb >> 24));
             var selected = c.R == current.R && c.G == current.G && c.B == current.B && c.A == current.A;
+            // A 28 dp dot inside a 48 dp touch target (UX12).
             var swatch = new Button
             {
-                Width = 28, Height = 28, Padding = new Thickness(0), CornerRadius = new CornerRadius(14),
-                Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(c.A == 0 ? (byte)40 : c.A, c.R, c.G, c.B)),
-                BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(selected ? 3 : 1),
+                Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), Background = LunetTokens.Brush("#00000000"),
+                BorderThickness = new Thickness(0),
+                Content = new Border
+                {
+                    Width = 28, Height = 28, CornerRadius = new CornerRadius(14),
+                    Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(c.A == 0 ? (byte)40 : c.A, c.R, c.G, c.B)),
+                    BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(selected ? 3 : 1),
+                },
             };
             AutomationProperties.SetName(swatch, c.A == 0 ? "Transparente" : $"Cor #{c.R:X2}{c.G:X2}{c.B:X2}");
             swatch.Click += (_, _) => { set(c); Changed(); };

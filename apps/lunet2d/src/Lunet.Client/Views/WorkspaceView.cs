@@ -169,6 +169,7 @@ public sealed class WorkspaceView : UserControl
     public TileStudioView OpenMap(string path)
     {
         var view = new TileStudioView(_shell, path, () => { _studio = null; Rebuild(); });
+        view.OpenImportedMap = imported => OpenMap(imported);
         _studio = view;
         Rebuild();
         return view;
@@ -237,6 +238,96 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    public ModuleStudioView OpenModule(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        path ??= ModuleStudioView.NewPath(storage);
+        var view = new ModuleStudioView(storage, path, () => { _studio = null; Rebuild(); },
+            sprite => OpenSprite(sprite, () => OpenModule(path)));
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public InterfaceStudioView OpenInterface(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new InterfaceStudioView(storage, path ?? InterfaceStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public VectorStudioView OpenVector(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new VectorStudioView(storage, path ?? VectorStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public AtlasStudioView OpenAtlas(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new AtlasStudioView(storage, path ?? AtlasStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public PhysicsStudioView OpenPhysics(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new PhysicsStudioView(storage, path ?? PhysicsStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public CompositionStudioView OpenComposition(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new CompositionStudioView(storage, path ?? CompositionStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public AnimationStudioView OpenAnimation(string? path = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new AnimationStudioView(storage, path ?? AnimationStudioView.NewPath(storage), () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public ShaderStudioView OpenShader(string? path = null, string? materialShader = null)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new ShaderStudioView(storage, path ?? ShaderStudioView.NewPath(storage), () => { _studio = null; Rebuild(); },
+            shader => OpenShader(ShaderStudioView.NewMaterialPath(storage), shader), materialShader);
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public GeometryStudioView OpenGeometry(string path)
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        var view = new GeometryStudioView(storage, path, () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    public GeometryStudioView NewGeometry()
+    {
+        var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
+        return OpenGeometry(GeometryStudioView.NewPath(storage));
+    }
+
     /// <summary>Opens a data table of the game (A5, Data Studio).</summary>
     public DataView OpenData(string path)
     {
@@ -298,6 +389,15 @@ public sealed class WorkspaceView : UserControl
     public bool CloseStudio() => _studio switch
     {
         SpriteStudioView sprite => sprite.Close(),
+        ModuleStudioView module => module.Close(),
+        InterfaceStudioView ui => ui.Close(),
+        VectorStudioView vector => vector.Close(),
+        AtlasStudioView atlas => atlas.Close(),
+        PhysicsStudioView physics => physics.Close(),
+        CompositionStudioView composition => composition.Close(),
+        AnimationStudioView animation => animation.Close(),
+        ShaderStudioView shader => shader.Close(),
+        GeometryStudioView geometry => geometry.Close(),
         TileStudioView map => map.Close(),
         SoundStudioView sound => sound.Close(),
         MindMapView mind => mind.Close(),
@@ -520,6 +620,15 @@ public sealed class WorkspaceView : UserControl
             return;
         }
         if (lower.EndsWith(".wav")) { ResourcesTab.EditWave(path); return; }
+        if (ResourcesPage.IsModule(path)) { OpenModule(path); return; }
+        if (ResourcesPage.IsInterface(path)) { OpenInterface(path); return; }
+        if (ResourcesPage.IsVector(path)) { OpenVector(path); return; }
+        if (ResourcesPage.IsAtlas(path)) { OpenAtlas(path); return; }
+        if (ResourcesPage.IsPhysics(path)) { OpenPhysics(path); return; }
+        if (ResourcesPage.IsComposition(path)) { OpenComposition(path); return; }
+        if (ResourcesPage.IsAnimation(path)) { OpenAnimation(path); return; }
+        if (ResourcesPage.IsShader(path) || ResourcesPage.IsMaterial(path)) { OpenShader(path); return; }
+        if (lower.EndsWith(GeometryStudioView.Extension)) { OpenGeometry(path); return; }
         var asset = lower.EndsWith(".sprite.json") || lower.EndsWith(".sfx.json") || lower.EndsWith(".song.json") || ProjectFiles.IsMap(path)
             || lower.EndsWith(".png") || lower.EndsWith(".jpg") || lower.EndsWith(".jpeg") || lower.EndsWith(".ogg") || lower.EndsWith(".mp3")
             || lower.EndsWith(".ttf") || lower.EndsWith(".otf") || lower.EndsWith(".particles.json") || lower.StartsWith("content/data/");

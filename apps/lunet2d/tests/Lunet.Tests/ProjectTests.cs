@@ -60,7 +60,7 @@ public class ProjectTests : IDisposable
     }
 
     [Fact]
-    public void Create_FullSettingsRoundTripAndGenerateMatchingGameConfiguration()
+    public void Create_FullSettingsRoundTripAndUseManifestDefaultsOnRun()
     {
         var store = new ProjectStore(_root);
         var settings = new ProjectCreationSettings("MeuJogo", "landscape", 800, 450, 120, "Fill",
@@ -76,10 +76,16 @@ public class ProjectTests : IDisposable
         Assert.Equal("com.exemplo.meujogo", reopened.Manifest.PackageId);
         Assert.True(Guid.TryParse(reopened.Manifest.GameId, out _));
         string source = reopened.ReadText("Game.cs");
-        Assert.Contains("Configuration.VirtualWidth = 800;", source);
-        Assert.Contains("Configuration.VirtualHeight = 450;", source);
-        Assert.Contains("Configuration.UpdatesPerSecond = 120;", source);
-        Assert.Contains("Configuration.ViewportScaling = ViewportScalingMode.Fill;", source);
+        Assert.DoesNotContain("Configuration.Virtual", source);
+        var workspace = new Lunet.Host.WorkspaceSession(_root);
+        workspace.Open("MeuJogo");
+        using var running = workspace.Run(1280, 720)!;
+        Assert.Equal(800, running.Game.Configuration.VirtualWidth);
+        Assert.Equal(450, running.Game.Configuration.VirtualHeight);
+        Assert.Equal(120, running.Game.Configuration.UpdatesPerSecond);
+        Assert.Equal(Lunet.Graphics.ViewportScalingMode.Fill, running.Host.GraphicsDevice!.ViewportScaling);
+        Assert.Equal(new System.Numerics.Vector2(400, 225),
+            running.Host.GraphicsDevice.SurfaceToVirtual(new System.Numerics.Vector2(640, 360)));
         Assert.DoesNotContain("CreateCircle", source);
     }
 

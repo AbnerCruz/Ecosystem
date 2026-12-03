@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
+using NativeAudio = Android.Media;
 using Avalonia;
 using Avalonia.Android;
 using Lunet.Client;
@@ -127,6 +128,7 @@ public sealed class ShellActivity : AvaloniaActivity
             RecoveryPath = Path.Combine(files, "editor-drafts"),
             // A4: the sound Studio plays its WAV through MediaPlayer (a temp file in the cache).
             PlaySound = wav => _ = PlayWav(wav),
+            TryPlayPreparedWav = TryPlayPreparedWav,
             StopSound = StopWav,
             IsSoundPlaying = () => _player is not null || _wavWrite is not null,
             // P7: the same settings.json as the previous screens.
@@ -262,6 +264,7 @@ public sealed class ShellActivity : AvaloniaActivity
     private global::Android.Media.MediaPlayer? _player;
     private CancellationTokenSource? _wavWrite;
     private string? _wavFile;
+    private (NativeAudio.AudioManager Manager, NativeAudio.AudioFocusRequestClass Request, WavFocusListener Listener)? _wavFocus;
     private bool _paused;
 
     /// <summary>The previous screen's packing (MainActivity.GameBuild): runtime template from the app's assets, the
@@ -292,26 +295,10 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             await File.WriteAllBytesAsync(file, wav, write.Token);
             if (write.IsCancellationRequested) return;
-            _wavFile = file;
-            var player = new global::Android.Media.MediaPlayer();
-            _player = player;
-            player.Prepared += (_, _) =>
-            {
-                if (!ReferenceEquals(_player, player)) return;
-                try { player.Start(); }
-                catch (Java.Lang.Exception e) { WavFailed(e.Message ?? "Falha ao iniciar o áudio."); }
-            };
-            player.Completion += (_, _) => { if (ReferenceEquals(_player, player)) StopWav(); };
-            player.Error += (_, e) =>
-            {
-                e.Handled = true;
-                if (ReferenceEquals(_player, player)) WavFailed($"{e.What}/{e.Extra}");
-            };
-            player.SetDataSource(file);
-            player.PrepareAsync();
+            BeginWav(file);
         }
         catch (System.OperationCanceledException) when (write.IsCancellationRequested) { }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.Exception)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.Exception or InvalidOperationException)
         {
             if (!write.IsCancellationRequested) WavFailed(e.Message);
         }
@@ -320,6 +307,104 @@ public sealed class ShellActivity : AvaloniaActivity
             if (ReferenceEquals(_wavWrite, write)) _wavWrite = null;
             if (_wavFile != file) DeleteWav(file);
             write.Dispose();
+        }
+    }
+
+    private bool TryPlayPreparedWav(string file)
+    {
+        if (_paused) return false;
+        StopWav();
+        try
+        {
+            BeginWav(file);
+            return true;
+        }
+        catch (Exception e) when (e is Java.Lang.Exception or InvalidOperationException)
+        {
+            WavFailed(e.Message);
+            return false;
+        }
+    }
+
+    private void BeginWav(string file)
+    {
+        _wavFile = file;
+        var player = new global::Android.Media.MediaPlayer();
+        _player = player;
+        player.Prepared += (_, _) =>
+        {
+            if (!ReferenceEquals(_player, player)) return;
+            try
+            {
+                if (!RequestWavFocus(player))
+                {
+                    WavFailed("O Android recusou o foco de áudio.");
+                    return;
+                }
+                player.Start();
+#if LUNET_EMULATOR
+                if (_observeMusicJourney) _ = ObserveMusicPlayback(player);
+#endif
+            }
+            catch (Exception e) when (e is Java.Lang.Exception or InvalidOperationException) { WavFailed(e.Message); }
+        };
+        player.Completion += (_, _) => { if (ReferenceEquals(_player, player)) StopWav(); };
+        player.Error += (_, e) =>
+        {
+            e.Handled = true;
+            if (ReferenceEquals(_player, player)) WavFailed($"{e.What}/{e.Extra}");
+        };
+        using (var attributes = CreateWavAttributes()) player.SetAudioAttributes(attributes);
+        player.SetDataSource(file);
+        player.PrepareAsync();
+    }
+
+    private static NativeAudio.AudioAttributes CreateWavAttributes()
+    {
+        using var builder = new NativeAudio.AudioAttributes.Builder();
+        builder.SetUsage(NativeAudio.AudioUsageKind.Media);
+        builder.SetContentType(NativeAudio.AudioContentType.Music);
+        return builder.Build() ?? throw new InvalidOperationException("Atributos de áudio não disponíveis.");
+    }
+
+    private bool RequestWavFocus(NativeAudio.MediaPlayer player)
+    {
+        if (GetSystemService(AudioService) is not NativeAudio.AudioManager manager) return false;
+        using var attributes = CreateWavAttributes();
+        using var builder = new NativeAudio.AudioFocusRequestClass.Builder(NativeAudio.AudioFocus.GainTransient);
+        var listener = new WavFocusListener(() =>
+        {
+            if (ReferenceEquals(_player, player)) StopWav();
+        });
+        NativeAudio.AudioFocusRequestClass? request = null;
+        try
+        {
+            builder.SetAudioAttributes(attributes);
+            builder.SetOnAudioFocusChangeListener(listener);
+            builder.SetWillPauseWhenDucked(true);
+            request = builder.Build();
+            if (request is null || manager.RequestAudioFocus(request) != NativeAudio.AudioFocusRequest.Granted)
+                return false;
+            _wavFocus = (manager, request, listener);
+            return true;
+        }
+        finally
+        {
+            if (_wavFocus is null)
+            {
+                request?.Dispose();
+                listener.Dispose();
+            }
+        }
+    }
+
+    private sealed class WavFocusListener(Action lost) : Java.Lang.Object, NativeAudio.AudioManager.IOnAudioFocusChangeListener
+    {
+        public void OnAudioFocusChange(NativeAudio.AudioFocus focusChange)
+        {
+            if (focusChange is NativeAudio.AudioFocus.Loss or NativeAudio.AudioFocus.LossTransient
+                or NativeAudio.AudioFocus.LossTransientCanDuck)
+                Avalonia.Threading.Dispatcher.UIThread.Post(lost);
         }
     }
 
@@ -341,6 +426,14 @@ public sealed class ShellActivity : AvaloniaActivity
             try { player.Release(); }
             catch (Java.Lang.Exception e) { global::Android.Util.Log.Warn("Lunet.Sound", e.Message); }
             finally { player.Dispose(); }
+        }
+
+        if (_wavFocus is { } focus)
+        {
+            _wavFocus = null;
+            try { focus.Manager.AbandonAudioFocusRequest(focus.Request); }
+            catch (Java.Lang.Exception e) { global::Android.Util.Log.Warn("Lunet.Sound", e.Message); }
+            finally { focus.Request.Dispose(); focus.Listener.Dispose(); }
         }
 
         if (_wavFile is { } file)
@@ -483,6 +576,7 @@ public sealed class ShellActivity : AvaloniaActivity
 
 #if LUNET_EMULATOR
     private bool _safJourneyPicking;
+    private bool _observeMusicJourney;
     private bool _previewJourney;
     private string? _journeyFile;
     private string? _journeyHealthyCode;
@@ -491,6 +585,30 @@ public sealed class ShellActivity : AvaloniaActivity
     {
         base.OnPostResume();
         if (_shell is not { } shell) return;
+        if (Intent?.GetBooleanExtra("lunet.studio.touch", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.touch");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunStudioTouchJourney(shell));
+            return;
+        }
+        if (Intent?.GetBooleanExtra("lunet.studio.shader", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.shader");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunShaderJourney(shell));
+            return;
+        }
+        if (Intent?.GetBooleanExtra("lunet.studio.geometry", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.geometry");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunGeometryJourney(shell));
+            return;
+        }
+        if (Intent?.GetBooleanExtra("lunet.studio.music", false) == true)
+        {
+            Intent.RemoveExtra("lunet.studio.music");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunMusicExportJourney(shell));
+            return;
+        }
         if (Intent?.GetBooleanExtra("lunet.files.ux", false) == true)
         {
             Intent.RemoveExtra("lunet.files.ux");
@@ -527,6 +645,114 @@ public sealed class ShellActivity : AvaloniaActivity
         {
             Intent.RemoveExtra("lunet.saf.verify");
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = VerifySafJourney(shell));
+            return;
+        }
+        if (Intent?.GetBooleanExtra("lunet.wgpu.runtime", false) == true)
+        {
+            Intent.RemoveExtra("lunet.wgpu.runtime");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    shell.CreateProject();
+                    var project = shell.Workspace.Project!;
+                    project.Manifest.GraphicsBackend = "wgpu";
+                    project.Manifest.VirtualWidth = 960;
+                    project.Manifest.VirtualHeight = 540;
+                    project.Manifest.UpdatesPerSecond = 75;
+                    project.WriteText("lunet.json", project.Manifest.ToJson());
+                    var code = shell.WorkspaceView.Code;
+                    code.Surface.Text = """
+                        using System.Numerics;
+                        using Lunet;
+                        using Lunet.Graphics;
+
+                        public sealed class VulkanPreview : Game
+                        {
+                            SpriteBatch batch = null!;
+                            RenderTarget2D target = null!;
+                            Shader shader = null!;
+                            Mesh3D near = null!, far = null!;
+                            Camera3D camera = null!;
+                            StorageBuffer storage = null!;
+                            ComputePipeline compute = null!;
+                            System.Threading.Tasks.Task<byte[]>? readback;
+                            bool computeVerified;
+
+                            protected override void LoadContent()
+                            {
+                                if (GraphicsDevice.VirtualWidth != 960 || GraphicsDevice.VirtualHeight != 540 || Configuration.UpdatesPerSecond != 75)
+                                    throw new System.InvalidOperationException("O preview não aplicou o manifesto.");
+                                Log.Info("runtime_manifest 960x540 75Hz");
+                                batch = new SpriteBatch(GraphicsDevice);
+                                target = new RenderTarget2D(GraphicsDevice, 32, 32, TextureFilter.Point);
+                                shader = Shader.FromFragmentSource(GraphicsDevice,
+                                    "uniform float uBlue; void main() { vec4 color = texture(uTex, vUv) * vColor; outColor = vec4(color.rg, uBlue, color.a); }");
+                                shader.SetFloat("uBlue", 0.5f);
+                                storage = GraphicsDevice.CreateStorageBuffer(16);
+                                storage.Write<uint>([3u, 1u, 5u, 9u]);
+                                compute = GraphicsDevice.CreateComputePipeline(
+                                    "@group(0) @binding(0) var<storage, read_write> values: array<u32>;" +
+                                    "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) p: vec3u) { values[p.x] *= 2u; }",
+                                    [StorageAccess.ReadWrite]);
+                                near = Triangle(new Color(48, 240, 110));
+                                far = Triangle(new Color(250, 180, 24));
+                                camera = new(Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(1, GraphicsDevice.VirtualWidth / (float)GraphicsDevice.VirtualHeight, 0.1f, 30));
+                            }
+
+                            private Mesh3D Triangle(Color color)
+                            {
+                                return GraphicsDevice.CreateMesh(
+                                    [new(new(-0.65f, -0.43f, 0), Vector2.Zero, color.PackedRgba),
+                                     new(new(0.65f, -0.43f, 0), Vector2.Zero, color.PackedRgba),
+                                     new(new(0, 0.7f, 0), Vector2.Zero, color.PackedRgba)],
+                                    [0u, 1u, 2u]);
+                            }
+
+                            protected override void Draw(GameTime time)
+                            {
+                                if (readback is null)
+                                {
+                                    GraphicsDevice.Dispatch(compute, [storage], 4);
+                                    readback = storage.ReadAsync(0, 16);
+                                }
+                                else if (!computeVerified && readback.IsCompleted)
+                                {
+                                    byte[] result = readback.GetAwaiter().GetResult();
+                                    for (int i = 0; i < 4; i++)
+                                        if (System.BitConverter.ToUInt32(result, i * 4) != new uint[] { 6, 2, 10, 18 }[i])
+                                            throw new System.InvalidOperationException("Resultado de compute divergente.");
+                                    computeVerified = true;
+                                    Log.Info("runtime_compute values=6,2,10,18");
+                                }
+                                GraphicsDevice.SetRenderTarget(target);
+                                GraphicsDevice.Clear(new Color(255, 32, 32));
+                                GraphicsDevice.SetRenderTarget(null);
+                                GraphicsDevice.Clear(new Color(20, 60, 200));
+                                batch.Begin(BlendState.Opaque, shader: shader);
+                                var size = GraphicsDevice.ViewSize;
+                                batch.Draw(target.Texture, new RectangleF(size.X / 4, size.Y / 4, size.X / 2, size.Y / 2), Color.White);
+                                batch.End();
+                                GraphicsDevice.ClearDepth();
+                                GraphicsDevice.DrawMesh(near, camera, Matrix4x4.CreateTranslation(0, 0, -2));
+                                GraphicsDevice.DrawMesh(far, camera, Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(0, 0, -4));
+                            }
+
+                            protected override void UnloadContent()
+                            {
+                                compute?.Dispose();
+                                storage?.Dispose();
+                                near?.Dispose();
+                                far?.Dispose();
+                                shader?.Dispose();
+                                target?.Dispose();
+                            }
+                        }
+                        """;
+                    global::Android.Util.Log.Info("lunet-e2e", "vulkan=editor-pronto");
+                }
+                catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+            });
             return;
         }
         if (Intent?.GetBooleanExtra("lunet.e2e", false) != true) return;
@@ -569,6 +795,173 @@ public sealed class ShellActivity : AvaloniaActivity
             }
             catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
         }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private async Task ObserveMusicPlayback(global::Android.Media.MediaPlayer player)
+    {
+        try
+        {
+            for (int attempt = 0; attempt < 20 && ReferenceEquals(_player, player); attempt++)
+            {
+                if (player.IsPlaying && player.CurrentPosition > 0)
+                {
+                    global::Android.Util.Log.Info("lunet-e2e", $"music=tocando duration={player.Duration} position={player.CurrentPosition}");
+                    return;
+                }
+                await Task.Delay(100);
+            }
+        }
+        catch (Java.Lang.Exception e)
+        {
+            if (ReferenceEquals(_player, player)) WavFailed(e.Message);
+        }
+    }
+
+    private static async Task RunShaderJourney(LunetShell shell)
+    {
+        try
+        {
+            var studios = shell.Home.ShowStudios();
+            string path = Lunet.Client.Views.ShaderStudioView.NewPath(studios.Storage);
+            var view = studios.OpenShader(path);
+            global::Android.Util.Log.Info("lunet-e2e", "shader=aberto");
+            for (int attempt = 0; attempt < 150 && !view.HasPreviewFrame; attempt++) await Task.Delay(200);
+            if (!view.HasPreviewFrame) throw new InvalidOperationException("A prévia WGSL não apresentou pixels.");
+            global::Android.Util.Log.Info("lunet-e2e", "shader=vulkan");
+            for (int attempt = 0; attempt < 150 && !studios.Storage.Exists(path); attempt++) await Task.Delay(200);
+            if (!studios.Storage.Exists(path) || !studios.Storage.ReadText(path).Contains("@fragment", StringComparison.Ordinal))
+                throw new InvalidOperationException("A fonte WGSL não foi salva.");
+            global::Android.Util.Log.Info("lunet-e2e", "shader=salvo");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+    }
+
+    private async Task RunGeometryJourney(LunetShell shell)
+    {
+        try
+        {
+            var studios = shell.Home.ShowStudios();
+            string path = Lunet.Client.Views.GeometryStudioView.NewPath(studios.Storage);
+            string glb = path[..^Lunet.Client.Views.GeometryStudioView.Extension.Length] + ".glb";
+            var view = studios.OpenGeometry(path);
+            global::Android.Util.Log.Info("lunet-e2e", "geometria=aberta");
+            for (int attempt = 0; attempt < 150 && (view.Document.Objects.Length == 0 || !view.HasPreviewFrame); attempt++)
+                await Task.Delay(100);
+            if (view.Document.Objects.Length != 1 || !view.HasPreviewFrame)
+                throw new InvalidOperationException("O Studio não apresentou uma prévia de geometria.");
+
+            var viewport = view.PreviewViewport;
+            var point = viewport.PointToScreen(new Avalonia.Point(viewport.Bounds.Width / 2, viewport.Bounds.Height * 0.45));
+            var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
+            if (content?.GetChildAt(0) is not AvaloniaView host) throw new InvalidOperationException("Host Android ausente.");
+            int[] origin = [0, 0];
+            host.GetLocationOnScreen(origin);
+            var tab = view.FaceTab.PointToScreen(new Avalonia.Point(view.FaceTab.Bounds.Width / 2, view.FaceTab.Bounds.Height / 2));
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano x={point.X + origin[0]} y={point.Y + origin[1]} tabX={tab.X + origin[0]} tabY={tab.Y + origin[1]}");
+
+            for (int attempt = 0; attempt < 250 && !studios.Storage.Exists(glb); attempt++) await Task.Delay(200);
+            if (!studios.Storage.Exists(glb)) throw new InvalidOperationException("O Studio não exportou a geometria.");
+            var saved = Lunet.Studio.Geometry.GeometryDocument.Parse(studios.Storage.ReadText(path));
+            if (saved.Meshes.Length != 1 || saved.Meshes[0].Faces.Length != 8)
+                throw new InvalidOperationException("O plano e a extrusão não foram gravados.");
+            using var stream = new MemoryStream(studios.Storage.ReadBytes(glb));
+            var reopened = Lunet.Studio.Geometry.GeometryDocument.Import(stream, _ => throw new InvalidOperationException("GLB externo."));
+            if (reopened.Meshes[0].Faces.Length != 8) throw new InvalidOperationException("A malha GLB não corresponde à fonte.");
+            global::Android.Util.Log.Info("lunet-e2e", "geometria=exportada faces=8");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+    }
+
+    private async Task RunMusicExportJourney(LunetShell shell)
+    {
+        try
+        {
+            const string source = "Content/Audio/ci-musica-longa.song.json";
+            const string output = "Content/Audio/ci-musica-longa.wav";
+            var studios = shell.Home.ShowStudios();
+            var song = Lunet.Studio.Music.MusicSong.Empty("Música longa do CI");
+            song.Bpm = 120;
+            song.Loop = false;
+            song.Order = Enumerable.Repeat(0, 100).ToList();
+            song.Patterns[0].Notes.Add(new(0, 0, 36, 16, 1));
+            studios.Storage.WriteText(source, song.ToJson());
+            var view = studios.OpenMusic(source);
+            view.Toggle(8, 0, first: true);
+            _observeMusicJourney = true;
+            global::Android.Util.Log.Info("lunet-e2e", "music=pronto");
+
+            for (int attempt = 0; attempt < 200; attempt++)
+            {
+                if (studios.Storage.Exists(output))
+                {
+                    using var wav = File.OpenRead(Path.Combine(studios.Storage.RootDirectory, output));
+                    using var reader = new BinaryReader(wav);
+                    bool header = reader.ReadUInt32() == 0x46464952 && reader.ReadUInt32() == wav.Length - 8
+                        && reader.ReadUInt32() == 0x45564157;
+                    if (!header || wav.Length < 180L * 44_100 * 4)
+                        throw new InvalidOperationException("Cabeçalho ou duração WAV inválidos.");
+                    var saved = Lunet.Studio.Music.MusicSong.Parse(studios.Storage.ReadText(source));
+                    if (saved.Patterns[0].Notes.Count != 2)
+                        throw new InvalidOperationException("A edição da música não foi gravada.");
+                    global::Android.Util.Log.Info("lunet-e2e", $"music=exportado bytes={wav.Length}");
+                    return;
+                }
+                await Task.Delay(250);
+            }
+            throw new InvalidOperationException("O Music Studio não gravou o WAV.");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+    }
+
+    private async Task RunStudioTouchJourney(LunetShell shell)
+    {
+        try
+        {
+            const string source = "Content/Textures/ci-touch.sprite.json";
+            var studios = shell.Home.ShowStudios();
+            var sprite = studios.OpenSprite(source);
+            var canvas = sprite.Canvas;
+            for (int attempt = 0; attempt < 30 && canvas.Area.Width < 16; attempt++)
+                await Task.Delay(100);
+            var area = canvas.Area;
+            if (area.Width < 16 || area.Height < 16) throw new InvalidOperationException("Canvas Sprite sem área útil.");
+
+            const uint color = 0xffffa300;
+            sprite.SelectColor(color);
+            int width = sprite.Document.Width;
+            int height = sprite.Document.Height;
+            int x = width / 2;
+            int y = height / 2;
+            var tap = canvas.PointToScreen(new Avalonia.Point(
+                area.X + (x + 0.5) * area.Width / width,
+                area.Y + (y + 0.5) * area.Height / height));
+            // Avalonia 12.1.3's Android PointToScreen returns pixels relative to the native host.
+            // ADB input uses physical screen coordinates, including the host's inset.
+            var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
+            if (content?.GetChildAt(0) is not AvaloniaView host)
+                throw new InvalidOperationException("Host Android do canvas não encontrado.");
+            var hostOrigin = new int[2];
+            host.GetLocationOnScreen(hostOrigin);
+            void VerifySavedStroke()
+            {
+                canvas.StrokeEnded -= VerifySavedStroke;
+                try
+                {
+                    if (sprite.Document.Frames[0][y * width + x] != color)
+                        throw new InvalidOperationException("O toque não pintou a célula prevista.");
+                    sprite.Save();
+                    var saved = Lunet.Studio.SpriteDocument.Parse(studios.Storage.ReadText(source));
+                    if (saved.Frames[0][y * width + x] != color || !studios.Storage.Exists("Content/Textures/ci-touch.png"))
+                        throw new InvalidOperationException("A fonte reaberta ou o PNG não correspondem à edição.");
+                    global::Android.Util.Log.Info("lunet-e2e", "studio=toque-salvo");
+                }
+                catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
+            }
+
+            canvas.StrokeEnded += VerifySavedStroke;
+            global::Android.Util.Log.Info("lunet-e2e", $"studio=pronto x={tap.X + hostOrigin[0]} y={tap.Y + hostOrigin[1]}");
+        }
+        catch (Exception ex) { global::Android.Util.Log.Error("lunet-e2e", "falhou: " + ex); }
     }
 
     private static async Task RunAiStabilityJourney(Lunet.Client.LunetShell shell)

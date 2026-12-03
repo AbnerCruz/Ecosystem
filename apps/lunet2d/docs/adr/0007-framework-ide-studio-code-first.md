@@ -7,6 +7,10 @@ Aceito — direção explicitamente instruída pelo proprietário no documento
 em 2026-10-03. Registro canônico da direção em SPEC §1/§13/§16/§37; tarefa
 LUNET-302, Issue #149. Não inventa resposta pelo portal nem nova decisão pendente.
 
+**Complementado por [ADR 0014](0014-lunet-ide-e-engine-conceitual.md) (29/11/2026):** a
+rejeição de fragmentar Framework/IDE/Studio continua; "Engine" deixa de poder
+designar Framework + Runtime e passa a nomear só um produto futuro conceitual.
+
 ## Contexto
 
 Já existem Framework, Editor, Compiler, Runtime e Android, com testes de

@@ -18,6 +18,60 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-geometria.
+- Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.
+- Trabalho:
+  - `4fa7677`: exemplo de `ParticleSizeKey` e API regenerada com `LUNET_UPDATE_DOCS=1`, sem mudar o teste.
+  - `a515fef`: cherry-pick do commit documental `78dba0b`.
+  - `6a3dee3`: SPEC §1/§2/§13, ADR 0007 e o novo ADR 0014 (Lunet IDE; Engine só conceito; especialização 2D/2.5D sem restringir a capacidade).
+  - `4b58ebd`: `samples/graphics-bench`, que roda o mesmo jogo em GLES e wgpu, com a execução no emulador (`tools/ci-android-bench.sh`).
+  - Versão 1000623 e relatório de aceite em `docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md`.
+- Verificação:
+  - Debug e Release completos: 1.521 testes cada, todos passaram.
+  - `GraphicsBenchSampleTests` passou.
+  - Consistência do Ecosystem: 22 checks.
+  - Emulador e APK: pelo CI do PR.
+- Bloqueios: DEVICE. Benchmark físico GLES × wgpu e jornada no Moto G32 dependem do proprietário (roteiro no README do benchmark). O PR #1075 não é integrado.
+- Próximo passo: CI verde, integração pelo fluxo governado e release 1000623.
+
+### 20261129-codex-lunet-geometria — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-wgpu-runtime.
+- Itens LUNET-547/548. Casca Avalonia com Geometria global e no projeto, arquivo de autoria e GLB, codec SharpGLTF em Runtime e composição com sprites no backend.
+- Teste Vulkan Linux lê pixels de malhas com perspectiva, profundidade, recorte de alfa e composição 2D. O teste de codec registrou GLB com zero erros/avisos no Khronos Validator. Recepção por toque e APK offline seguem medidos no CI Android.
+
+### 20261129-codex-lunet-wgpu-runtime — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-recursos-graficos.
+- Item LUNET-547. Base `4336313c` no PR #1074. Integração opcional do renderer wgpu no Android, incluindo os caminhos normais de jogo e empacotamento.
+- O teste Linux leu do dispositivo Vulkan imagens renderizadas por GameHost. A jornada Android da revisão é verificada pelo CI. [Registro técnico](docs/research/graphics-foundation-2026-11-28/IMPLEMENTATION-REPORT.md)
+
+### 20261129-codex-lunet-recursos-graficos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-integrado.
+- Item LUNET-547. Base `47fb0d71` no PR #1074. Validação de propriedade e uso de recursos no caminho de sprites antes da integração do novo backend.
+- Reproduzidas três falhas com os testes de propriedade, feedback de textura e descarte antes do envio. Ajustadas as fixtures do atlas e das partículas para desenhar no dispositivo que carregou a textura. Os 22 checks locais de consistência passaram.
+- No backend software, descarte do alvo agora libera a textura correspondente e o clear respeita o viewport mesmo quando a origem arredonda a zero. Os dois casos foram reproduzidos por testes antes da correção.
+
+### 20261129-codex-lunet-audio-blocos — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Responde a: 20261129-codex-lunet-integrado.
+- Item LUNET-548, síntese e exportação WAV. Base `1247c17b` no PR #1074, sem alterações locais.
+- Verificação: as duas capturas PCM de referência conferiram byte a byte. Os testes cobrem saída longa, cancelamento, prévia tardia e journal. A reprodução Linux foi observada em janela nativa com saída PCM da ALSA. [Auditoria](docs/audits/studio-mobile-first-2026-11-29.md)
+
+### 20261129-codex-lunet-integrado — 2026-11-29 (UTC) — Codex → próximos agentes — em andamento
+- Itens LUNET-547 e LUNET-548. Base main `f7ef4afbfbd2faac39e3db129c8bc76f5c731333`.
+- Branch `codex/lunet-integrated-20261129` reúne os heads de #1071, #1072 e #1073 com main.
+- Data Studio: transferência CSV pelo seletor do sistema, lista virtualizada e teste com 10.000 registros. Canvas: continuidade do deslocamento após a pinça.
+- Evidências e limites no [registro de execução](docs/audits/studio-mobile-first-2026-11-29.md) e no PR #1074, em rascunho.
+
+### 20261128-codex-studio-mobile — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — verificação
+- Item: LUNET-548. Base `69a4a6f5` do PR #1071, preservado como ancestral desta branch.
+- Código: canvas compartilhado por Sprite, Mapa e Música. Toque inicial pendente; pinça sem edição no toque inicial; cancelamento restaura pixels, tiles e notas. Base gráfica preservada no ancestral.
+- Evidência: 1.459 testes em Debug e 114 capturas Avalonia headless com fontes TrueType. A jornada Android foi acrescentada à esteira existente para validar um toque, conteúdo salvo e PNG no Sprite Studio global. A autoria completa e a integração espacial continuam abertas.
+
+### 20261128-codex-fundacao-grafica — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — em andamento
+- Item: LUNET-547. Base limpa `a8281047c6823d9817099e4e877db2a9e7793f89`, branch `feat/lunet-graphics-foundation-20261128`.
+- Escopo: backend e API de jogo, preview normal/isolado, APK independente, ferramentas gráficas do Studio e testes. Preservar as alterações de Random, IDE e Point/Size.
+- Verificação inicial: wgpu-native v29.0.1.1 em Vulkan/llvmpipe no Linux concluiu captura fora de tela e aceitou uma fonte WGSL válida antes e depois de diagnosticar uma fonte inválida. ARM64 e x86_64 Android têm segmentos ELF com alinhamento de 16 KiB. A comprovação da superfície Android continua em andamento.
+
 ### 20261128-codex-ide-estabilidade — 2026-11-28 (America/Sao_Paulo) — Codex → próximos agentes — pronto para revisão
 - Item: LUNET-545/LUNET-513 e LUNET-543. Base inspecionada: main `a854f1e05a1a4ccd5756acade1a3e3daaec691dd`.
 - IA: requisição em segundo plano com build no projeto capturado, histórico por troca, símbolos validados por conteúdo e transcript virtualizado. Editor: criação separada da abertura e salvamento verificado do documento anterior.
