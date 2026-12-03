@@ -11,7 +11,7 @@
   "branch": "claude/lunet-d6-superficies",
   "base_commit": "988ef923b476a3b7e70392b17eb0b4fea33c0b54",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1080",
   "files_changed": [
     "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
     "apps/lunet2d/ROADMAP.md",
