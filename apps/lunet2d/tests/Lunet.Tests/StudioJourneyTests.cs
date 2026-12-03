@@ -350,7 +350,7 @@ public sealed class StudioJourneyTests
                 Press(geometry, "Caixa");
                 Assert.True(studios.Back(), "Geometria");                 // saves in the background, then closes
                 var deadline = DateTime.UtcNow.AddSeconds(10);
-                while (!storage.Exists("Content/Models/v.geometry.json") && DateTime.UtcNow < deadline)
+                while ((!storage.Exists("Content/Models/v.geometry.json") || !storage.Exists("Content/Models/v.glb")) && DateTime.UtcNow < deadline)
                 { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
                 Assert.True(storage.Exists("Content/Models/v.geometry.json"));
                 Assert.True(storage.Exists("Content/Models/v.glb"));
