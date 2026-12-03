@@ -14,10 +14,12 @@ O servidor precisa de um computador Linux ligado o tempo todo. **O celular é s�
 
 No Android, instale um cliente SSH (Termux com `pkg install openssh`, ou JuiceSSH). Depois rode:
 
+Hoje os pacotes vêm como anexos desta entrega ou como artefatos do workflow `institution-ci`. Ainda não há release pública. Copie o pacote e o `install.sh` para o servidor. Pelo Termux, por exemplo:
+
 ```bash
+scp institution-linux-arm64.tar.gz install.sh usuario@SEU_SERVIDOR:
 ssh usuario@SEU_SERVIDOR
-curl -LO https://github.com/AbnerCruz/Ecosystem/releases/download/institution-v0.1.0/institution-linux-arm64.tar.gz
-curl -LO https://raw.githubusercontent.com/AbnerCruz/Ecosystem/main/apps/institution/deploy/linux/install.sh
+sha256sum institution-linux-arm64.tar.gz   # confira com o SHA256SUMS
 sudo bash install.sh institution-linux-arm64.tar.gz
 ```
 
