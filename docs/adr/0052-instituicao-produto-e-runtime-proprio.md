@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposto. Fica pendente da decisão DEC-0070 do proprietário, que avalia o loop próprio frente ao ADR-0033. O código existe em `apps/institution` e funciona sozinho. Nenhum outro Product depende dele.
+Aceito (DEC-0070, decisão delegada pelo proprietário em 03/12/2026, opção A: loop próprio, sem extração). O código existe em `apps/institution` e funciona sozinho. Nenhum outro Product depende dele.
 
 ## Contexto
 

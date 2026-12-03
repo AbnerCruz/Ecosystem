@@ -18,6 +18,7 @@
   "files_changed": [
     ".github/integrator/integrate.sh",
     ".github/workflows/institution-ci.yml",
+    ".github/workflows/institution-release.yml",
     ".github/workflows/integrate.yml",
     "apps/institution/.gitignore",
     "apps/institution/AGENTS.md",
@@ -80,8 +81,10 @@
     "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
     "apps/institution/tests/Institution.Tests/InstitutionTests.cs",
     "apps/institution/tests/Institution.Tests/packages.lock.json",
+    "apps/institution/tools/institution-dev.keystore",
     "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
     "docs/adr/README.md",
+    "docs/distribution/direct-releases.md",
     "docs/governance/decisions.json",
     "ecosystem.json"
   ],
@@ -130,21 +133,18 @@
     "A07/A12 com IA real não testados: sem credencial de provedor nesta sessão.",
     "install.sh não executado sob systemd real; linux-arm64 compilado mas não executado.",
     "Telas de Mensagens, Missão, Agente, Permissões e Backup não percorridas no emulador (TCG lento).",
-    "APK só assinado com chave de debug: release pública depende da chave do proprietário.",
-    "Integração depende de mudança no integrate.yml/integrate.sh (classe extreme): espera review do proprietário."
+    "Integração depende de mudança no integrate.yml/integrate.sh (classe extreme): espera review do proprietário.",
+    "APK assinado com chave beta PÚBLICA (DEC-0071): atualiza por cima, não prova autoria."
   ],
   "blockers": [
-    "Assinatura de release do APK: chave do proprietário (extreme).",
-    "Mudança no portão de integração para incluir institution-ci (extreme)."
+    "Mudança no portão de integração (integrate.yml/integrate.sh, classe extreme) autorizada pelo proprietário nesta conversa; integração exige PR com review do proprietário no head."
   ],
   "next_actions": [
     "Proprietário: smoke A07/A12 com sua chave (OPERACAO.md §Smoke).",
-    "Proprietário: decidir DEC-0070.",
+    "Após integração na main, institution-release.yml publica a pré-release institution-v0.1.0.",
     "Percorrer as telas restantes em emulador acelerado ou aparelho."
   ],
-  "decisions_required": [
-    "DEC-0070"
-  ],
+  "decisions_required": [],
   "normative_sources": [
     "AGENTS.md",
     "MANIFEST.md",

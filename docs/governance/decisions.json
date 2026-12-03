@@ -2495,7 +2495,7 @@
     },
     {
       "id": "DEC-0070",
-      "status": "pending",
+      "status": "decided",
       "component": "institution",
       "blocking": false,
       "title": "Instituição: manter loop de agentes próprio ou convergir com o AgentRuntime (ADR-0033)",
@@ -2511,14 +2511,49 @@
           "consequences": "Trabalho de plataforma adicional; muda o contrato do AgentRuntime.Core para seus consumidores."
         }
       ],
-      "consequences": "Pendente.",
+      "consequences": "ADR-0052 passa a Aceito. Dois loops coexistem no monorepo; nenhuma dependência entre Products.",
       "manifestCompatibility": "NN-002, NN-020, NN-022, ADR-0033: nenhuma extração nem dependência entre Products foi feita.",
       "raisedBy": "claude-code-institution",
       "raisedAt": "2026-12-03",
       "related": [
         "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
         "apps/institution/README.md"
-      ]
+      ],
+      "decidedAt": "2026-12-03",
+      "decision": "A — manter o loop próprio dentro do Product, sem extração. O proprietário delegou nesta conversa (03/12/2026: 'a decisão você toma conforme o documento que te enviei'); o contrato do MVP exige backend C# próprio, execução durável com autoridade central e independência de fornecedor, que o loop próprio já cumpre. Convergência futura só por Extraction Review (NN-022) com dois consumidores reais.",
+      "record": "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0071",
+      "status": "decided",
+      "component": "institution",
+      "blocking": false,
+      "title": "Instituição: assinatura do APK com chave beta pública do canal",
+      "context": "A release do APK precisa de uma chave estável para que atualizações instalem por cima. Opções apresentadas ao proprietário: chave privada dele (segredos no GitHub) ou chave beta pública versionada, como a do Urbe.",
+      "question": "Com qual chave o APK da Instituição é assinado?",
+      "alternatives": [
+        {
+          "option": "A — Chave privada do proprietário via segredos do GitHub",
+          "consequences": "Prova autoria; exige que o proprietário crie e guarde a chave."
+        },
+        {
+          "option": "B — Chave beta pública versionada (apps/institution/tools/institution-dev.keystore)",
+          "consequences": "Atualização por cima entre builds; não prova autoria; canal identificado como beta."
+        }
+      ],
+      "decision": "B, por ordem direta do proprietário nesta conversa (03/12/2026: 'B. E o portão pode fazer tb').",
+      "consequences": "Keystore público versionado; institution-release.yml confere hash do keystore e certificado do APK e publica pré-release imutável institution-v<VERSION>. Identidade estável privada exige decisão própria.",
+      "manifestCompatibility": "Chave pública declarada como tal (não é chave de teste disfarçada); NN-017: release não é teste no aparelho.",
+      "raisedBy": "claude-code-institution",
+      "raisedAt": "2026-12-03",
+      "decidedAt": "2026-12-03",
+      "record": "docs/distribution/direct-releases.md",
+      "related": [
+        "apps/institution/tools/institution-dev.keystore",
+        ".github/workflows/institution-release.yml"
+      ],
+      "consequencesApplied": true
     }
   ]
 }

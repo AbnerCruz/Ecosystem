@@ -18,8 +18,15 @@
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
-    <!-- Signing: CI passes the keystore; see tools/build-android.sh. No key material in the repository. -->
     <!-- Incremental builds left stale marshal-method stubs (UnsatisfiedLinkError on n_onCreate); dynamic registration is robust. -->
     <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+  </PropertyGroup>
+  <!-- Canal beta: chave PÚBLICA e estável (DEC-0071). Garante atualização por cima entre builds; não prova autoria. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)../../tools/institution-dev.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>institution</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>institution-dev</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>institution-dev</AndroidSigningKeyPass>
   </PropertyGroup>
 </Project>

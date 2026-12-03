@@ -81,4 +81,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 
 | [0049](0049-autonomia-por-escopo-e-releases-automaticas.md) | Autonomia por escopo e releases automáticas | Aceito |
 | [0050](0050-lunet-canal-exclusivo-ecosystem.md) | Lunet com autoridade e distribuição exclusivas no Ecosystem | Aceito (DEC-0064) |
-| [0052](0052-instituicao-produto-e-runtime-proprio.md) | Instituição: Product independente, servidor C# com SQLite e loop de agentes próprio | Proposto (DEC-0070) |
+| [0052](0052-instituicao-produto-e-runtime-proprio.md) | Instituição: Product independente, servidor C# com SQLite e loop de agentes próprio | Aceito (DEC-0070) |
