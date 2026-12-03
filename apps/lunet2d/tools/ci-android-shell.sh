@@ -132,6 +132,10 @@ read -r geometry_x geometry_y face_x face_y <<< "$coords"
 adb exec-out screencap -p > "$out/android-geometry-plane.png"
 adb shell input tap "$face_x" "$face_y"
 adb shell input tap "$geometry_x" "$geometry_y"
+# The face actions sit below the selection tools on a 320x640 screen: scroll the tool panel (it starts under
+# the viewport) until Extrudir is above the bottom navigation, instead of tapping an off-screen node.
+for swipe in 1 2; do adb shell input swipe "$geometry_x" $((geometry_y + 300)) "$geometry_x" $((geometry_y + 150)) 300; done
+adb exec-out screencap -p > "$out/android-geometry-face-actions.png"
 tap_accessible Extrudir GeometryExtrude
 sleep 2
 adb exec-out screencap -p > "$out/android-geometry-extruded.png"
