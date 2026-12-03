@@ -53,6 +53,13 @@ public sealed class GeometryStudioView : UserControl
     public Control PreviewViewport => _viewport;
     public Control FaceTab { get; } = null!;
     public bool HasPreviewFrame => _frame is not null;
+    /// <summary>Where the framed model's centre shows in the view (after the lens shift that keeps it above the sheet), for a tap.</summary>
+    public Point ModelPoint()
+    {
+        if (_camera is null) return new Point(_viewport.Bounds.Width / 2, _viewport.Bounds.Height / 2);
+        var p = _camera.Project(_center, Screen());
+        return new Point(p.X, p.Y);
+    }
 
     public GeometryStudioView(StudioAssetWorkspace storage, string path, Action close)
     {
