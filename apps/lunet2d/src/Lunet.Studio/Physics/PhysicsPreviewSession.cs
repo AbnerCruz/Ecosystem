@@ -99,6 +99,56 @@ public sealed class PhysicsPreviewSession : IDisposable
         body["fixtures"]!.AsArray().Add(fixture);
     });
 
+    /// <summary>A body as the Studio shows it: type, position and its shapes (read from the source, not the running world).</summary>
+    public sealed record BodyInfo(string Id, string Type, Vector2 Position, IReadOnlyList<(string Id, string Kind, bool Sensor)> Fixtures);
+
+    public static IReadOnlyList<BodyInfo> Describe(string json)
+    {
+        var root = JsonNode.Parse(json)?.AsObject();
+        if (root?["bodies"] is not JsonArray bodies) return [];
+        return bodies.OfType<JsonObject>().Select(body =>
+        {
+            var position = body["position"] is JsonArray p && p.Count == 2 ? new Vector2(p[0]!.GetValue<float>(), p[1]!.GetValue<float>()) : Vector2.Zero;
+            var fixtures = body["fixtures"] is JsonArray f
+                ? f.OfType<JsonObject>().Select(x => (x["id"]?.GetValue<string>() ?? "", x["kind"]?.GetValue<string>() ?? "", x["sensor"]?.GetValue<bool>() ?? false)).ToArray()
+                : [];
+            return new BodyInfo(body["id"]?.GetValue<string>() ?? "", body["type"]?.GetValue<string>() ?? "dynamic", position, fixtures);
+        }).ToArray();
+    }
+
+    /// <summary>A free id like "corpo-3" (the Studio names new things; the person may rename them in the source).</summary>
+    public static string FreeId(IEnumerable<string> taken, string stem)
+    {
+        var used = taken.ToHashSet(StringComparer.Ordinal);
+        for (int n = 1; ; n++) if (!used.Contains($"{stem}-{n}")) return $"{stem}-{n}";
+    }
+
+    public static string SetBodyType(string json, string bodyId, PhysicsBodyType type) => Edit(json, root => FindBody(root, bodyId)["type"] = type.ToString());
+
+    public static string RemoveBody(string json, string bodyId) => Edit(json, root =>
+    {
+        var bodies = root["bodies"]!.AsArray();
+        bodies.Remove(FindBody(root, bodyId));
+        // Joints that pointed at it go with it: a joint without its bodies is not a valid document.
+        if (root["joints"] is JsonArray joints)
+            foreach (var joint in joints.OfType<JsonObject>().Where(j => j["a"]?.GetValue<string>() == bodyId || j["b"]?.GetValue<string>() == bodyId).ToArray())
+                joints.Remove(joint);
+    });
+
+    public static string RemoveShape(string json, string bodyId, string fixtureId) => Edit(json, root =>
+    {
+        var fixtures = FindBody(root, bodyId)["fixtures"]?.AsArray() ?? throw new ArgumentException("O corpo não tem formas.");
+        var fixture = fixtures.OfType<JsonObject>().FirstOrDefault(f => f["id"]?.GetValue<string>() == fixtureId) ?? throw new ArgumentException("Forma inexistente.");
+        fixtures.Remove(fixture);
+    });
+
+    public static string SetSensor(string json, string bodyId, string fixtureId, bool sensor) => Edit(json, root =>
+    {
+        var fixture = FindBody(root, bodyId)["fixtures"]?.AsArray().OfType<JsonObject>().FirstOrDefault(f => f["id"]?.GetValue<string>() == fixtureId)
+            ?? throw new ArgumentException("Forma inexistente.");
+        fixture["sensor"] = sensor;
+    });
+
     private static JsonNode FindBody(JsonObject root, string id) =>
         root["bodies"]?.AsArray().FirstOrDefault(node => node?["id"]?.GetValue<string>() == id) ??
         throw new ArgumentException("Selecione um corpo existente.", nameof(id));

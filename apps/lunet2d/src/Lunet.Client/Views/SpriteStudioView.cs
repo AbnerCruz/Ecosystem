@@ -150,7 +150,8 @@ public sealed class SpriteStudioView : UserControl
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _colors = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly StackPanel _frames = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
-    private readonly TextBlock _title = LunetUi.Title("");
+    private readonly TextBlock _state = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
+    private Button _undoButton = null!, _redoButton = null!;
     private readonly TextBlock _info = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new();
     private readonly Border _picker = new() { IsVisible = false, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S) };
@@ -198,21 +199,18 @@ public sealed class SpriteStudioView : UserControl
             ShowCanvas();
         };
 
-        var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
-        _title.Text = Path.GetFileName(path).Replace(".sprite.json", "", StringComparison.OrdinalIgnoreCase);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _info } };
-        var play = LunetUi.IconButton(LunetIcons.Play, "Prévia da animação", TogglePlay);
+        // The same top bar as the other Studios: back (saves), file and save state, icon actions.
+        _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", Undo, LunetTokens.Color.TextSecondary);
+        _undoButton.Name = "SpriteUndo";
+        _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
+        _redoButton.Name = "SpriteRedo";
+        var play = LunetUi.IconButton(LunetIcons.Play, "Prévia da animação", TogglePlay, LunetTokens.Color.TextSecondary);
         play.Name = "PlayAnimation";
-        var fit = LunetUi.IconButton(LunetIcons.Fit, "Ver o sprite inteiro (dois dedos aproximam)", () => _canvas.ResetView());
+        var fit = LunetUi.IconButton(LunetIcons.Fit, "Ver o sprite inteiro (dois dedos aproximam)", () => _canvas.ResetView(), LunetTokens.Color.TextSecondary);
         fit.Name = "FitView";
-        DockPanel.SetDock(fit, Dock.Right);
-        var bar = new DockPanel { Height = 56, Margin = new Thickness(LunetTokens.Space.Xxs, 0, LunetTokens.Space.Xs, 0) };
-        DockPanel.SetDock(back, Dock.Left);
-        DockPanel.SetDock(play, Dock.Right);
-        bar.Children.Add(back);
-        bar.Children.Add(play);
-        bar.Children.Add(fit);
-        bar.Children.Add(titles);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        save.Name = "SpriteSave";
+        var bar = StudioKit.TopBar("Sprite", path, () => Close(), _state, _undoButton, _redoButton, play, fit, save);
 
         var framesRow = new ScrollViewer { Content = _frames, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs) };
         _selectionRow = new ScrollViewer { Content = _selectionBar, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, 0), IsVisible = false };
@@ -224,10 +222,26 @@ public sealed class SpriteStudioView : UserControl
         {
             if (e.Property == Expander.IsExpandedProperty && _layers.IsExpanded) LayerControls();
         };
+        // The colour picker, the layers and the selection actions float over the canvas bottom, so opening them
+        // never resizes the canvas (the drawing stays where the finger left it).
+        var overlay = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Bottom, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            Children = { _picker, _layers, _selectionRow },
+        };
+        _info.IsHitTestVisible = false;
+        _info.VerticalAlignment = VerticalAlignment.Top;
+        _info.HorizontalAlignment = HorizontalAlignment.Left;
+        _info.TextWrapping = TextWrapping.Wrap;
+        _info.Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.Xs);
+        var stage = new Grid
+        {
+            Children = { new Border { Child = _canvas, Margin = new Thickness(LunetTokens.Space.S) }, _info, overlay },
+        };
         var bottom = new StackPanel
         {
             Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Children = { _picker, _layers, framesRow, colorsRow, _selectionRow,
+            Children = { framesRow, colorsRow,
                 new ScrollViewer { Content = _tools, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } },
         };
@@ -236,7 +250,7 @@ public sealed class SpriteStudioView : UserControl
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bar);
         root.Children.Add(bottom);
-        root.Children.Add(new Border { Child = _canvas, Margin = new Thickness(LunetTokens.Space.S) });
+        root.Children.Add(stage);
         Content = root;
         Refresh(frames: true);
     }
@@ -579,6 +593,22 @@ public sealed class SpriteStudioView : UserControl
         }
         else _storage.WriteBundle((_path, source), (sheetPath, png));
         _dirty = false;
+        MarkState();
+    }
+
+    /// <summary>Saves in place; a failure shows the reason and keeps everything (nothing is lost).</summary>
+    private bool TrySave()
+    {
+        if (_unreadable is not null) return false; // never overwrite what was not read
+        try { Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            return false;
+        }
+        Refresh(frames: false);
+        return true;
     }
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason (nothing is lost).</summary>
@@ -606,8 +636,17 @@ public sealed class SpriteStudioView : UserControl
         if (_playing) _playTimer.Start(); else { _playTimer.Stop(); Refresh(frames: true); }
     }
 
+    /// <summary>The save state and what undo/redo can do now (dimmed, never a grey disabled fill).</summary>
+    private void MarkState()
+    {
+        _state.Text = _dirty ? "· não salvo" : "· salvo";
+        _undoButton.Opacity = _history.CanUndo || _floating is not null ? 1 : 0.35;
+        _redoButton.Opacity = _history.CanRedo && _floating is null ? 1 : 0.35;
+    }
+
     private void ShowCanvas()
     {
+        MarkState();
         _canvas.Outline = _selection?.OutlineSegments() ?? [];
         _canvas.Marquee = _selecting && SelectionMode == SpriteSelectMode.Rectangle ? (_selStart.X, _selStart.Y, _selEnd.X, _selEnd.Y) : null;
         _canvas.LassoPath = _selecting && SelectionMode == SpriteSelectMode.Lasso ? _lasso.ToArray() : [];
@@ -625,16 +664,9 @@ public sealed class SpriteStudioView : UserControl
         void ToolKey(SpriteTool tool, string icon, string label)
         {
             var selected = tool == Tool;
-            var b = new Button
-            {
-                Width = 52, Height = 52, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
-                Background = LunetTokens.Brush(selected ? LunetTokens.Color.PrimarySoft : "#00000000"), BorderThickness = new Thickness(0),
-                Content = LunetIcons.Create(icon, selected ? LunetTokens.Color.Primary : LunetTokens.Color.TextPrimary, 22),
-                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Name = "Tool-" + tool,
-            };
+            var b = StudioKit.Tool(icon, label, () => SelectTool(tool), "Tool-" + tool);
+            StudioKit.Select(b, selected);
             AutomationProperties.SetName(b, label + (selected ? ", escolhido" : ""));
-            ToolTip.SetTip(b, label);
-            b.Click += (_, _) => SelectTool(tool);
             _tools.Children.Add(b);
         }
         ToolKey(SpriteTool.Pencil, LunetIcons.Edit, "Lápis");
@@ -642,9 +674,7 @@ public sealed class SpriteStudioView : UserControl
         ToolKey(SpriteTool.Fill, LunetIcons.Bucket, "Balde");
         ToolKey(SpriteTool.Picker, LunetIcons.Dropper, "Conta-gotas");
         ToolKey(SpriteTool.Select, LunetIcons.Select, "Selecionar");
-        _tools.Children.Add(new Border { Width = 1, Height = 28, Margin = new Thickness(6, 0), Background = LunetTokens.Brush(LunetTokens.Color.BorderStrong), VerticalAlignment = VerticalAlignment.Center });
-        _tools.Children.Add(Action("↶", "Desfazer", Undo, _history.CanUndo || _floating is not null));
-        _tools.Children.Add(Action("↷", "Refazer", Redo, _history.CanRedo));
+        MarkState();
 
         BuildSelectionBar();
 
@@ -652,7 +682,7 @@ public sealed class SpriteStudioView : UserControl
         // The first swatch is the colour in use: a tap opens the picker (hue, saturation, brightness, alpha, hex).
         var current = new Button
         {
-            Width = LunetTokens.MinTouch, Height = 40, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+            Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
             Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(Color)),
             BorderBrush = LunetTokens.Brush(LunetTokens.Color.TextPrimary), BorderThickness = new Thickness(2), Name = "ColorPicker",
             Content = LunetIcons.Create(LunetIcons.Edit, ((Color >> 16 & 0xff) * 0.3 + (Color >> 8 & 0xff) * 0.59 + (Color & 0xff) * 0.11) > 140 ? "#000000" : "#ffffff", 16),
@@ -873,7 +903,7 @@ public sealed class SpriteStudioView : UserControl
         {
             var b = new Button
             {
-                Height = 44, MinWidth = 44, Padding = new Thickness(LunetTokens.Space.S, 0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+                Height = LunetTokens.MinTouch, MinWidth = LunetTokens.MinTouch, Padding = new Thickness(LunetTokens.Space.S, 0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
                 Background = LunetTokens.Brush(on ? LunetTokens.Color.PrimarySoft : "#00000000"), BorderThickness = new Thickness(0), Name = name,
                 Content = new StackPanel
                 {

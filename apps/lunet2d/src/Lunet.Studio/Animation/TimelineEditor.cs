@@ -86,6 +86,28 @@ public sealed class TimelineEditor
         });
     }
 
+    /// <summary>Moves a key in time and sets its values in one undoable step, keeping its curve (a drag on the timeline).</summary>
+    public void MoveKey(int track, double from, double to, IReadOnlyList<float> values)
+    {
+        var (step, ease) = KeyCurve(track, from);
+        if (from == to) { SetKey(track, to, values, step, ease); return; }
+        Edit(root =>
+        {
+            var keys = Tracks(root)[track]!["keys"]!.AsArray();
+            for (int i = 0; i < keys.Count; i++)
+                if (keys[i]!["seconds"]!.GetValue<double>() is var s && (s == from || s == to)) keys.RemoveAt(i--);
+            int at = 0;
+            while (at < keys.Count && keys[at]!["seconds"]!.GetValue<double>() < to) at++;
+            keys.Insert(at, new JsonObject
+            {
+                ["seconds"] = to,
+                ["values"] = new JsonArray(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
+                ["step"] = step,
+                ["ease"] = ease.ToString()
+            });
+        });
+    }
+
     public void RemoveKey(int track, double seconds) => Edit(root =>
     {
         var keys = Tracks(root)[track]!["keys"]!.AsArray();

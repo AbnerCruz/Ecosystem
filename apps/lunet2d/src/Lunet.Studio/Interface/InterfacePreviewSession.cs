@@ -56,6 +56,7 @@ public sealed class InterfacePreviewSession : IDisposable
         catch { _content.Dispose(); _graphics.ReleaseResources(); throw; }
         _batch = new SpriteBatch(_graphics);
         Ids = ReadIds(definition.Root!).ToArray();
+        Depths = ReadDepths(definition.Root!, 0).ToArray();
     }
 
     public int Width => _backend.Width;
@@ -89,11 +90,143 @@ public sealed class InterfacePreviewSession : IDisposable
         return rgba;
     }
 
+    /// <summary>An element's rectangle on the preview surface (pixels of <see cref="Frame"/>).</summary>
+    public RectangleF SurfaceBounds(string id)
+    {
+        var r = _layout.Bounds(id);
+        var a = _graphics.VirtualToSurface(new Vector2(r.X, r.Y));
+        var b = _graphics.VirtualToSurface(new Vector2(r.Right, r.Bottom));
+        return new RectangleF(a.X, a.Y, b.X - a.X, b.Y - a.Y);
+    }
+
+    /// <summary>The deepest element under a surface point (the one a tap means), or null outside the layout.</summary>
+    public string? Hit(Vector2 surface)
+    {
+        string? found = null;
+        foreach (string id in Ids) // pre-order: a later match is a descendant or a sibling drawn above
+            if (SurfaceBounds(id) is var r && surface.X >= r.X && surface.X < r.Right && surface.Y >= r.Y && surface.Y < r.Bottom) found = id;
+        return found;
+    }
+
+    /// <summary>Depth of each element in the tree, in the order of <see cref="Ids"/> (for the hierarchy).</summary>
+    public IReadOnlyList<int> Depths { get; private set; } = [];
+
     private static IEnumerable<string> ReadIds(LayoutSource node)
     {
         yield return node.Id;
         foreach (var child in node.Children)
         foreach (var name in ReadIds(child)) yield return name;
+    }
+
+    private static IEnumerable<int> ReadDepths(LayoutSource node, int depth)
+    {
+        yield return depth;
+        foreach (var child in node.Children)
+        foreach (int d in ReadDepths(child, depth + 1)) yield return d;
+    }
+
+    private static readonly JsonSerializerOptions Indented = new(JsonSerializerOptions.Default) { WriteIndented = true };
+
+    private static (JsonObject Document, JsonObject Root) Open(string json)
+    {
+        var document = JsonNode.Parse(json)?.AsObject() ?? throw new InvalidDataException("Layout sem raiz.");
+        return (document, document["root"]?.AsObject() ?? throw new InvalidDataException("Layout sem raiz."));
+    }
+
+    /// <summary>A copy of an element's own properties (without its children), for the inspector.</summary>
+    public static JsonObject Properties(string json, string id)
+    {
+        var node = Find(Open(json).Root, id) ?? throw new InvalidDataException("Elemento inexistente.");
+        var copy = node.DeepClone().AsObject();
+        copy.Remove("children");
+        return copy;
+    }
+
+    /// <summary>The kind of an element's parent ("panel", "stack", "list"), or null for the root.</summary>
+    public static string? ParentKind(string json, string id)
+    {
+        var parent = Parent(Open(json).Root, id);
+        return parent?["kind"]?.GetValue<string>().ToLowerInvariant() ?? (parent is null ? null : "panel");
+    }
+
+    /// <summary>Sets (or with null removes) one property of an element. Renaming the ID keeps it unique.</summary>
+    public static string Set(string json, string id, string property, JsonNode? value)
+    {
+        var (document, root) = Open(json);
+        var node = Find(root, id) ?? throw new InvalidDataException("Elemento inexistente.");
+        if (property == "id")
+        {
+            string next = value?.GetValue<string>()?.Trim() ?? "";
+            if (next.Length == 0) throw new ArgumentException("Informe o ID.");
+            if (next != id && Find(root, next) is not null) throw new InvalidDataException("Já existe um elemento com esse ID.");
+        }
+        if (property == "children") throw new ArgumentException("Use a hierarquia para mudar os filhos.");
+        if (value is null) node.Remove(property); else node[property] = value.DeepClone();
+        return document.ToJsonString(Indented);
+    }
+
+    /// <summary>Removes an element and its children (never the root).</summary>
+    public static string Remove(string json, string id)
+    {
+        var (document, root) = Open(json);
+        var parent = Parent(root, id) ?? throw new InvalidDataException("A raiz não pode ser apagada.");
+        var children = parent["children"]!.AsArray();
+        children.Remove(children.First(c => c?["id"]?.GetValue<string>() == id));
+        return document.ToJsonString(Indented);
+    }
+
+    /// <summary>Moves an element among its siblings (the order of a stack or list).</summary>
+    public static string Reorder(string json, string id, int index)
+    {
+        var (document, root) = Open(json);
+        var parent = Parent(root, id) ?? throw new InvalidDataException("A raiz não tem irmãos.");
+        var children = parent["children"]!.AsArray();
+        var node = children.First(c => c?["id"]?.GetValue<string>() == id)!;
+        children.Remove(node);
+        children.Insert(Math.Clamp(index, 0, children.Count), node);
+        return document.ToJsonString(Indented);
+    }
+
+    /// <summary>Index of an element among its siblings.</summary>
+    public static int IndexOf(string json, string id)
+    {
+        var parent = Parent(Open(json).Root, id);
+        return parent is null ? 0 : parent["children"]!.AsArray().Select(c => c?["id"]?.GetValue<string>()).ToList().IndexOf(id);
+    }
+
+    /// <summary>Shifts an anchored element (a child of a panel) by moving both offsets: a drag on the canvas.</summary>
+    public static string Offset(string json, string id, float dx, float dy)
+    {
+        var (document, root) = Open(json);
+        var node = Find(root, id) ?? throw new InvalidDataException("Elemento inexistente.");
+        foreach (string key in new[] { "offsetMin", "offsetMax" })
+        {
+            float x = node[key]?[0]?.GetValue<float>() ?? 0, y = node[key]?[1]?.GetValue<float>() ?? 0;
+            node[key] = new JsonArray(MathF.Round(x + dx), MathF.Round(y + dy));
+        }
+        return document.ToJsonString(Indented);
+    }
+
+    /// <summary>A free ID from a base name (botao, botao-2, …).</summary>
+    public static string FreeId(string json, string name)
+    {
+        var root = Open(json).Root;
+        if (Find(root, name) is null) return name;
+        int n = 2;
+        while (Find(root, $"{name}-{n}") is not null) n++;
+        return $"{name}-{n}";
+    }
+
+    private static JsonObject? Parent(JsonObject node, string id)
+    {
+        if (node["children"] is not JsonArray children) return null;
+        foreach (var child in children)
+        {
+            if (child is not JsonObject item) continue;
+            if (item["id"]?.GetValue<string>() == id) return node;
+            if (Parent(item, id) is { } found) return found;
+        }
+        return null;
     }
 
     public static string Add(string json, string parent, string id, InterfaceElement kind, string? content)

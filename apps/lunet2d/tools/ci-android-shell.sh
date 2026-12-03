@@ -91,7 +91,7 @@ test -n "$coords"
 read -r sprite_x sprite_y <<< "$coords"
 # The canvas has been measured when it logs studio=pronto, but Android can still present Home.
 # Wait for the editor's title in the window's accessibility tree before injecting the one real tap.
-if ! wait_visible ci-touch "$out/android-studio-layout.xml"; then
+if ! wait_visible ci-touch.sprite.json "$out/android-studio-layout.xml"; then
     adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
     exit 1
 fi

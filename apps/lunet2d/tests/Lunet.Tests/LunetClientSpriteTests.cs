@@ -99,6 +99,59 @@ public sealed class LunetClientSpriteTests
     }
 }
 
+/// <summary>Sprite Studio: the shared top bar, the visible tool, a stable canvas.</summary>
+public sealed class SpriteStudioKitTests
+{
+    [Fact]
+    public void SpriteStudio_UsesTheStudioBar_ShowsSaveStateAndTool_AndKeepsTheCanvasWhenPanelsOpen()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-spritekit-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var studio = shell.WorkspaceView.NewSprite();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var buttons = () => studio.GetVisualDescendants().OfType<Button>().ToList();
+                string Name(Button b) => Avalonia.Automation.AutomationProperties.GetName(b) ?? "";
+                var states = () => studio.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+
+                Assert.Contains(buttons(), b => b.Name == "StudioBack");
+                Assert.Contains("· salvo", states());
+                var undo = buttons().Single(b => b.Name == "SpriteUndo");
+                Assert.Equal(0.35, undo.Opacity);
+                Assert.Contains(buttons(), b => Name(b) == "Lápis, escolhido" && b.Classes.Contains("selected"));
+                Assert.All(buttons().Where(b => b.Name is "SpriteUndo" or "SpriteRedo" or "SpriteSave" or "Tool-Pencil"),
+                    b => Assert.True(b.Bounds.Width >= 48 && b.Bounds.Height >= 48, b.Name));
+
+                studio.Paint(2, 2, first: true);
+                Assert.Contains("· não salvo", states());
+                studio.Canvas.GetType();
+                studio.SelectTool(SpriteTool.Eraser);
+                Assert.Contains(buttons(), b => Name(b) == "Borracha, escolhido");
+                Assert.DoesNotContain(buttons(), b => Name(b) == "Lápis, escolhido");
+
+                var before = studio.Canvas.Bounds;
+                studio.TogglePicker();
+                studio.SelectTool(SpriteTool.Select);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(before, studio.Canvas.Bounds); // the picker and the selection bar float over the canvas
+
+                buttons().Single(b => b.Name == "SpriteSave").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Contains("· salvo", states());
+                Assert.True(File.Exists(Path.Combine(shell.Workspace.Project!.Directory, "Content", "Textures", "sprite-1.sprite.json")));
+                window.Close();
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+}
+
 /// <summary>A2: the Tile Studio in the shell.</summary>
 public sealed class LunetClientTileTests
 {

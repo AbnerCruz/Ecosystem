@@ -35,6 +35,11 @@ public sealed class GeometryStudioView : UserControl
     private readonly HashSet<Guid> _vertices = [], _faces = [];
     private readonly Dictionary<long, Point> _touches = [];
     private readonly ViewportOverlay _overlay;
+    private readonly StudioSheet _sheet = new() { Name = "GeometrySheet" };
+    private readonly TextBlock _state = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
+    private readonly Dictionary<SelectionMode, Button> _modeTools = [];
+    private Control? _covering;
+    private Button _undoButton = null!, _redoButton = null!, _perspectiveButton = null!, _edgesButton = null!;
     private Guid? _object;
     private Guid? _material;
     private SelectionMode _mode;
@@ -42,7 +47,7 @@ public sealed class GeometryStudioView : UserControl
     private WriteableBitmap? _frame;
     private Vector3 _center;
     private float _yaw = 0.45f, _pitch = 0.25f, _distance = 4.5f;
-    private bool _perspective = true, _wireframe, _moved, _multi, _closed, _saving;
+    private bool _perspective = true, _wireframe = true, _moved, _multi, _closed, _saving;
     private long _sequence;
     public GeometryDocument Document => _edit.Document;
     public Control PreviewViewport => _viewport;
@@ -69,25 +74,57 @@ public sealed class GeometryStudioView : UserControl
             (sequence, pixels) => Avalonia.Threading.Dispatcher.UIThread.Post(() => AcceptFrame(sequence, pixels)),
             (sequence, message) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed && sequence == _sequence) Say(message); }));
 
-        var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Geometria", path, () => Close(), Action("Salvar", () => _ = Save(), "GeometrySave"), "GeometryBack");
-        AddDocked(root, header, Dock.Top);
+        _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", () => Apply(() => _edit.Undo()), LunetTokens.Color.TextSecondary);
+        _undoButton.Name = "GeometryUndo";
+        _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", () => Apply(() => _edit.Redo()), LunetTokens.Color.TextSecondary);
+        _redoButton.Name = "GeometryRedo";
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => _ = Save(), LunetTokens.Color.TextSecondary);
+        save.Name = "GeometrySave";
+        var header = StudioKit.TopBar("Geometria", path, () => Close(), _state, _undoButton, _redoButton, save);
+        if (header.Children.OfType<Button>().FirstOrDefault(b => b.Name == "StudioBack") is { } back) back.Name = "GeometryBack";
 
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xxs };
-        foreach (var (mode, label) in new[] { (SelectionMode.Object, "Objetos"), (SelectionMode.Vertex, "Vértices"),
-                     (SelectionMode.Face, "Faces"), (SelectionMode.Uv, "UV"), (SelectionMode.Material, "Materiais") })
+        // The selection mode is the tool: what a tap on the model picks (object, vertex, face) and which actions the sheet offers.
+        var modes = new List<Control>();
+        foreach (var (mode, label, icon) in new[] { (SelectionMode.Object, "Objetos", LunetIcons.ShapeBox), (SelectionMode.Vertex, "Vértices", LunetIcons.Dropper),
+                     (SelectionMode.Face, "Faces", LunetIcons.Select), (SelectionMode.Uv, "UV", LunetIcons.ElementImage), (SelectionMode.Material, "Materiais", LunetIcons.Art) })
         {
-            var tab = Action(label, () => { _mode = mode; RefreshTools(); _overlay.InvalidateVisual(); }, "GeometryTab" + mode);
-            if (mode == SelectionMode.Face) FaceTab = tab;
-            tabs.Children.Add(tab);
+            var m = mode;
+            var tool = StudioKit.Tool(icon, label, () => { _mode = m; RefreshTools(); _sheet.Open("Ferramentas"); _overlay.InvalidateVisual(); }, "GeometryTab" + mode);
+            _modeTools[mode] = tool;
+            if (mode == SelectionMode.Face) FaceTab = tool;
+            modes.Add(tool);
         }
+        var strip = StudioKit.Strip(modes.ToArray());
+
+        // Framing and display float over the model, where their effect is seen.
+        _perspectiveButton = new Button
+        {
+            Content = LunetUi.Text("Persp", LunetTokens.Type.Caption, LunetTokens.Color.TextPrimary), MinHeight = LunetTokens.MinTouch, MinWidth = 52,
+            BorderThickness = new Thickness(0), Padding = new Thickness(6, 0), VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        _perspectiveButton.Click += (_, _) => { _perspective = !_perspective; MarkView(); RequestPreview(); };
+        _edgesButton = LunetUi.IconButton(LunetIcons.ElementStack, "Arestas", () => { _wireframe = !_wireframe; MarkView(); _overlay.InvalidateVisual(); });
+        var views = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (label, yaw, pitch) in new[] { ("Frente", 0f, 0f), ("Topo", 0f, 1.55f), ("Lado", MathF.PI / 2, 0f) })
+        {
+            var b = new Button
+            {
+                Content = LunetUi.Text(label, LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary), MinHeight = LunetTokens.MinTouch, MinWidth = 44,
+                Background = LunetTokens.Brush("#00000000"), BorderThickness = new Thickness(0), Padding = new Thickness(6, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            AutomationProperties.SetName(b, "Vista " + label);
+            b.Click += (_, _) => { _yaw = yaw; _pitch = pitch; RequestPreview(); };
+            views.Children.Add(b);
+        }
+        var floating = StudioKit.Floating(LunetUi.IconButton(LunetIcons.Fit, "Enquadrar", FocusSelection), views, _perspectiveButton, _edgesButton);
+        floating.HorizontalAlignment = HorizontalAlignment.Right;
+        floating.VerticalAlignment = VerticalAlignment.Top;
         _notice.TextWrapping = TextWrapping.Wrap;
-        var dock = new DockPanel { MaxHeight = 310, Background = LunetTokens.Brush(LunetTokens.Color.Surface) };
-        AddDocked(dock, _notice, Dock.Bottom);
-        AddDocked(dock, Horizontal(tabs), Dock.Top);
-        dock.Children.Add(new ScrollViewer { Content = _tools, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
-        AddDocked(root, dock, Dock.Bottom);
-        root.SizeChanged += (_, change) => dock.Height = Math.Clamp(change.NewSize.Height * 0.45, 110, 290);
+        _notice.Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S);
+        _notice.VerticalAlignment = VerticalAlignment.Bottom;
+        _notice.IsHitTestVisible = false;
 
         _viewport.Children.Add(_image);
         _viewport.Children.Add(_overlay);
@@ -97,11 +134,23 @@ public sealed class GeometryStudioView : UserControl
         _viewport.PointerReleased += OnRelease;
         _viewport.PointerCaptureLost += (_, e) => _touches.Remove(e.Pointer.Id);
         _viewport.PointerWheelChanged += (_, e) => { ScaleDistance(e.Delta.Y > 0 ? 0.83 : 1.2); e.Handled = true; };
-        root.Children.Add(_viewport);
-        Content = new Border { Child = root, Padding = new Thickness(LunetTokens.Space.M, 0) };
+
+        _sheet.Add("Ferramentas", () => _tools);
+        var root = new DockPanel();
+        AddDocked(root, header, Dock.Top);
+        var bottom = new StackPanel { Children = { strip, _sheet }, VerticalAlignment = VerticalAlignment.Bottom };
+        _covering = bottom;
+        bottom.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) RequestPreview(); };
+        // The model view keeps its size: the sheet floats over the bottom, the camera's aspect never changes under the finger.
+        root.Children.Add(new Panel { Children = { _viewport, floating, _notice, bottom } });
+        root.SizeChanged += (_, change) => _sheet.OpenHeight = Math.Clamp(change.NewSize.Height * 0.4, 200, 380);
+        Content = root;
+        Background = LunetTokens.Brush(LunetTokens.Color.Background);
+        _sheet.Expanded = true;
+        MarkView();
         if (_unreadable is not null)
         {
-            foreach (var part in root.Children.Where(c => c != header && c != _notice)) part.IsEnabled = false;
+            _viewport.IsEnabled = bottom.IsEnabled = floating.IsEnabled = _undoButton.IsEnabled = _redoButton.IsEnabled = false;
             Say("Este modelo não pôde ser aberto: " + _unreadable + " O arquivo foi preservado sem mudanças.");
         }
         DetachedFromVisualTree += (_, _) => DisposePreview();
@@ -150,30 +199,11 @@ public sealed class GeometryStudioView : UserControl
     private void RefreshTools()
     {
         _tools.Children.Clear();
-        var history = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xxs };
-        var undo = Action("Desfazer", () => Apply(() => _edit.Undo()), "GeometryUndo");
-        var redo = Action("Refazer", () => Apply(() => _edit.Redo()), "GeometryRedo");
-        undo.IsEnabled = _edit.CanUndo;
-        redo.IsEnabled = _edit.CanRedo;
-        history.Children.Add(undo);
-        history.Children.Add(redo);
-        history.Children.Add(Action(_perspective ? "Perspectiva" : "Ortográfica", () =>
-        {
-            _perspective = !_perspective;
-            RefreshTools();
-            RequestPreview();
-        }));
-        history.Children.Add(Action(_wireframe ? "Arestas visíveis" : "Mostrar arestas", () =>
-        {
-            _wireframe = !_wireframe;
-            RefreshTools();
-            _overlay.InvalidateVisual();
-        }));
-        history.Children.Add(Action("Enquadrar", FocusSelection));
-        history.Children.Add(Action("Frente", () => { _yaw = _pitch = 0; RequestPreview(); }));
-        history.Children.Add(Action("Topo", () => { _yaw = 0; _pitch = 1.55f; RequestPreview(); }));
-        history.Children.Add(Action("Lado", () => { _yaw = MathF.PI / 2; _pitch = 0; RequestPreview(); }));
-        _tools.Children.Add(Horizontal(history));
+        _undoButton.IsEnabled = _edit.CanUndo && _unreadable is null;
+        _redoButton.IsEnabled = _edit.CanRedo && _unreadable is null;
+        foreach (var (mode, tool) in _modeTools) StudioKit.Select(tool, mode == _mode);
+        _state.Text = _unreadable is not null ? "só leitura" : _saving ? "salvando…" : "";
+        _sheet.Refresh();
 
         var obj = Document.Objects.FirstOrDefault(o => o.Id == _object);
         if (obj is null) _object = null;
@@ -296,6 +326,15 @@ public sealed class GeometryStudioView : UserControl
     {
         var mesh = _edit.Mesh(obj.Id);
         var actions = new WrapPanel { ItemHeight = 48 };
+        // The modelling actions come first; selection helpers follow (a tap on the model is the main way to pick).
+        var distance = Number("Distância", 0.5m);
+        distance.Width = 140;
+        actions.Children.Add(Action("Extrudir", () => Apply(() =>
+        {
+            if (_faces.Count != 1) throw new InvalidDataException("Selecione uma face para extrudir.");
+            _edit.Extrude(obj.Id, _faces.First(), Value(distance));
+        }), "GeometryExtrude"));
+        actions.Children.Add(LunetUi.Labeled("Distância", distance));
         AddSelectionControl(actions);
         actions.Children.Add(Action("Selecionar todas", () =>
         {
@@ -303,13 +342,6 @@ public sealed class GeometryStudioView : UserControl
             RefreshTools();
             _overlay.InvalidateVisual();
         }));
-        var distance = Number("Distância", 0.5m);
-        actions.Children.Add(distance);
-        actions.Children.Add(Action("Extrudir", () => Apply(() =>
-        {
-            if (_faces.Count != 1) throw new InvalidDataException("Selecione uma face para extrudir.");
-            _edit.Extrude(obj.Id, _faces.First(), Value(distance));
-        }), "GeometryExtrude"));
         actions.Children.Add(Action("Subdividir", () => Apply(() => _edit.Subdivide(obj.Id, _faces))));
         actions.Children.Add(Action("Remover faces", () => Apply(() => { _edit.RemoveFaces(obj.Id, _faces); _faces.Clear(); })));
         _tools.Children.Add(actions);
@@ -505,6 +537,10 @@ public sealed class GeometryStudioView : UserControl
         var view = Matrix4x4.CreateLookAt(_center + offset * _distance, _center, Vector3.UnitY);
         var projection = _perspective ? Matrix4x4.CreatePerspectiveFieldOfView(1.0f, aspect, 0.02f, 1500) :
             Matrix4x4.CreateOrthographic(_distance * aspect, _distance, 0.02f, 1500);
+        // Lens shift: the tools and sheet cover the bottom of the view without resizing it, so the camera centres the
+        // part still visible. The overlay projects with the same matrix, so selection stays on the model.
+        double covered = Math.Clamp(_covering?.Bounds.Height ?? 0, 0, height * 0.7);
+        projection *= Matrix4x4.CreateTranslation(0, (float)(covered / height), 0);
         _camera = new Camera3D(view, projection);
         double scale = Math.Min(1.0, 1200.0 / Math.Max(width, height));
         _preview.Render(Document, _camera, Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)), ++_sequence);
@@ -638,6 +674,15 @@ public sealed class GeometryStudioView : UserControl
         return Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
     }
 
+    private void MarkView()
+    {
+        _perspectiveButton.Background = LunetTokens.Brush("#00000000");
+        if (_perspectiveButton.Content is TextBlock projection) projection.Text = _perspective ? "Persp" : "Orto";
+        AutomationProperties.SetName(_perspectiveButton, _perspective ? "Perspectiva (toque para ortográfica)" : "Ortográfica (toque para perspectiva)");
+        _edgesButton.Background = LunetTokens.Brush(_wireframe ? LunetTokens.Color.PrimarySoft : "#00000000");
+        AutomationProperties.SetName(_edgesButton, _wireframe ? "Arestas visíveis" : "Mostrar arestas");
+    }
+
     private void ScaleDistance(double factor) { _distance = Math.Clamp(_distance * (float)factor, 0.2f, 1000); RequestPreview(); }
     private Viewport Screen() => new(0, 0, Math.Max(1, (int)_viewport.Bounds.Width), Math.Max(1, (int)_viewport.Bounds.Height));
     private void Say(string message) => _notice.Text = message;
@@ -736,9 +781,59 @@ public sealed class GeometryStudioView : UserControl
         private static readonly Pen Edge = new(new SolidColorBrush(Avalonia.Media.Color.FromArgb(175, 124, 156, 222)), 1);
         private static readonly Pen Selected = new(new SolidColorBrush(Colors.Orange), 2);
         private static readonly IBrush Vertex = new SolidColorBrush(Colors.Orange);
+        private static readonly Pen Grid = new(new SolidColorBrush(Avalonia.Media.Color.FromArgb(40, 255, 255, 255)), 1);
+        private static readonly Pen GridAxisX = new(new SolidColorBrush(Avalonia.Media.Color.FromArgb(150, 255, 107, 122)), 1.5);
+        private static readonly Pen GridAxisZ = new(new SolidColorBrush(Avalonia.Media.Color.FromArgb(150, 124, 179, 255)), 1.5);
+
+        private static bool Visible(Camera3D camera, Vector3 world)
+        {
+            var clip = Vector4.Transform(new Vector4(world, 1), camera.ViewProjection);
+            return clip.W > 0 && clip.Z >= 0 && clip.Z <= clip.W;
+        }
+
+        /// <summary>The ground grid (y = 0) and the axis gizmo: orientation on an unlit model, drawn by the editor, not the runtime.</summary>
+        private void Guides(DrawingContext context, Camera3D camera, Viewport screen)
+        {
+            const int half = 5;
+            for (int i = -half; i <= half; i++)
+            {
+                Line(context, camera, screen, new Vector3(i, 0, -half), new Vector3(i, 0, half), i == 0 ? GridAxisZ : Grid);
+                Line(context, camera, screen, new Vector3(-half, 0, i), new Vector3(half, 0, i), i == 0 ? GridAxisX : Grid);
+            }
+            // Gizmo: the view's rotation applied to the unit axes, in the bottom-left corner.
+            var origin = new Point(36, Bounds.Height - 36);
+            foreach (var (axis, color, name) in new[] { (Vector3.UnitX, LunetTokens.Color.Danger, "X"), (Vector3.UnitY, LunetTokens.Color.Success, "Y"), (Vector3.UnitZ, LunetTokens.Color.Info, "Z") })
+            {
+                var d = Vector3.TransformNormal(axis, camera.View);
+                var tip = new Point(origin.X + d.X * 22, origin.Y - d.Y * 22);
+                var pen = new Pen(LunetTokens.Brush(color), 2);
+                context.DrawLine(pen, origin, tip);
+                context.DrawText(new FormattedText(name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(LunetTokens.UiFont), 10,
+                    LunetTokens.Brush(color)), new Point(tip.X + (d.X >= 0 ? 2 : -9), tip.Y - 6));
+            }
+        }
+
+        private static void Line(DrawingContext context, Camera3D camera, Viewport screen, Vector3 a, Vector3 b, Pen pen)
+        {
+            // Clip the segment to the part in front of the camera, so a grid line behind it never wraps across the view.
+            const int steps = 10;
+            Point? last = null;
+            for (int i = 0; i <= steps; i++)
+            {
+                var p = Vector3.Lerp(a, b, i / (float)steps);
+                if (!Visible(camera, p)) { last = null; continue; }
+                var v = camera.Project(p, screen);
+                var point = new Point(v.X, v.Y);
+                if (last is { } l) context.DrawLine(pen, l, point);
+                last = point;
+            }
+        }
+
         public override void Render(DrawingContext context)
         {
             base.Render(context);
+            if (owner._camera is not { } cam) return;
+            Guides(context, cam, owner.Screen());
             if (owner._camera is not { } camera || owner._object is not Guid id || owner._edit.Object(id).Mesh is null) return;
             var screen = owner.Screen();
             var mesh = owner._edit.Mesh(id);
