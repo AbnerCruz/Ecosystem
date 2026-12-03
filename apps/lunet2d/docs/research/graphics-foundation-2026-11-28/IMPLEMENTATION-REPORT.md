@@ -139,6 +139,22 @@ A sessão do Codex parou por limite de uso no head `f8a630a`. O trabalho continu
 | Emulação com logs e capturas | ver CI do PR | Jornadas `ci-android-journey.sh`, `ci-android-bench.sh` e `ci-android-shell.sh` no Android 13 x86_64. |
 | CI, merge e release | em andamento | Versão `0.0.1-dev.1000624`, que atualiza por cima de 1000623. |
 
+### Emulador do CI (SwiftShader, run 47094572426): não é desempenho do aparelho
+
+Medianas das janelas: FPS e P95 em ms.
+
+| Cenário | GLES (software) | wgpu/Vulkan |
+|---|---|---|
+| 100 | 59,6 · 18,7 | 58,8 · 18,1 |
+| 2048 | 60,0 · 18,6 | 58,4 · 19,2 |
+| 2048-alt | 5,6 · 217–306 | 23,5 · 48,9 |
+| 2048-sorted | — | 58,8 · 18,2 |
+| 10000 | — | 36,8 · 33,0 |
+| 10000-alt-sorted | — | 8,5 · 169 |
+
+No GLES sob SwiftShader, a troca de texturas (2048-alt) colapsa: o caminho GLES por emulação de CPU não mede o aparelho. O GLES não chegou a terminar as cargas maiores dentro do tempo do job. Nenhuma conclusão sobre o padrão de backend sai daqui; ela depende do roteiro físico do README.
+
+
 ### Compilação otimizada (02/12)
 
 Até a versão 1000622, dois pontos tiravam desempenho de todo jogo:
