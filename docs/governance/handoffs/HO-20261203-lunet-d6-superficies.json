@@ -1,0 +1,40 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261203-lunet-d6-superficies",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-03T18:50:00Z",
+  "agent": { "id": "claude-lunet-d6-superficies", "kind": "ai-agent", "session": "session_01Pdp78DvUWTWLrLtg2VgCnX" },
+  "task_id": "LUNET-537",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-d6-superficies",
+  "base_commit": "988ef923b476a3b7e70392b17eb0b4fea33c0b54",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "apps/lunet2d/ROADMAP.md",
+    "docs/governance/handoffs/HO-20261203-lunet-d6-superficies.json"
+  ],
+  "work_completed": [
+    "D6 do estudo de design (superfícies tonais): o teste Tokens_TonalSurfacesStepUpAndKeepTextAA fiscaliza a escada fundo < barras < superfície < elevada < folhas e deck < modificadoras < letras < tecla pressionada, com texto primário, secundário, destaque e código AA (>= 4,5:1) em todas e o terciário AA até as folhas.",
+    "Os tokens existentes já cumpriam a medida de aceite; nenhum valor de cor mudou.",
+    "ROADMAP: D6 registrado em LUNET-537; a revisão dos Studios aponta para LUNET-548 (PR #1077). Resta a revisão visual de Aprender."
+  ],
+  "verification": [
+    { "check": "dotnet test --project tests/Lunet.Tests -- --filter-method *Tokens_*", "kind": "automated", "result": "passed", "evidence": "4 testes, 0 falhas, em apps/lunet2d.", "tested_commit": "988ef923b476a3b7e70392b17eb0b4fea33c0b54" }
+  ],
+  "known_issues": [
+    "Contraste medido por cálculo; a percepção das superfícies em tela real não foi validada no aparelho (NN-017)."
+  ],
+  "blockers": [],
+  "next_actions": [ "Revisão visual de Aprender (LUNET-537).", "Jornada de interface da Geometria (modos, painel, lens shift)." ],
+  "decisions_required": [],
+  "normative_sources": [ "AGENTS.md", "apps/lunet2d/docs/research/design-produto-2026-11-25.md", "docs/design/linguagem-visual.md" ],
+  "invariants": [
+    { "id": "NN-001", "evidence": "Os valores continuam vindo de LunetTokens (cópia de docs/design/tokens.json); nenhum valor novo foi criado." },
+    { "id": "NN-017", "evidence": "Nada foi apresentado como validado no aparelho." }
+  ],
+  "reuse_assessment": [ { "subject": "tonal-surface-test", "status": "product-specific", "rationale": "Teste dos tokens do Lunet; sem segundo consumidor." } ]
+}

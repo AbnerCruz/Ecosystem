@@ -161,6 +161,31 @@ public sealed class LunetClientTests
         Assert.True(LunetTokens.Contrast("#FFFFFF", LunetTokens.Color.InfoSolid) >= 4.5);
     }
 
+    /// <summary>
+    /// D6 (design study 25/11): tonal surfaces step up in light from the app background to the sheets, the keyboard keys
+    /// sit above their deck with modifiers between, and the text tokens stay AA on every one of them.
+    /// </summary>
+    [Fact]
+    public void Tokens_TonalSurfacesStepUpAndKeepTextAA()
+    {
+        static double L(string hex) => LunetTokens.Contrast(hex, "#000000");
+        string[] ladder = [LunetTokens.Color.Background, LunetTokens.Color.BackgroundSubtle, LunetTokens.Color.Surface,
+            LunetTokens.Color.SurfaceRaised, LunetTokens.Color.SurfaceOverlay];
+        for (int i = 1; i < ladder.Length; i++)
+            Assert.True(L(ladder[i]) > L(ladder[i - 1]), $"{ladder[i]} deveria ser mais claro que {ladder[i - 1]}");
+        Assert.True(L(LunetTokens.Color.KeyboardDeck) < L(LunetTokens.Color.KeyModifier));
+        Assert.True(L(LunetTokens.Color.KeyModifier) < L(LunetTokens.Color.Key));
+        Assert.True(L(LunetTokens.Color.Key) < L(LunetTokens.Color.KeyPressed));
+
+        string[] surfaces = [.. ladder, LunetTokens.Color.Key, LunetTokens.Color.KeyModifier, LunetTokens.Color.KeyPressed];
+        foreach (var bg in surfaces)
+        foreach (var fg in new[] { LunetTokens.Color.TextPrimary, LunetTokens.Color.TextSecondary, LunetTokens.Color.Primary, LunetTokens.Color.Code })
+            Assert.True(LunetTokens.Contrast(fg, bg) >= 4.5, $"{fg} sobre {bg}: {LunetTokens.Contrast(fg, bg):0.00}");
+        // Tertiary text (captions, hints) stays AA up to the overlay sheets.
+        foreach (var bg in ladder)
+            Assert.True(LunetTokens.Contrast(LunetTokens.Color.TextTertiary, bg) >= 4.5, $"terciário sobre {bg}: {LunetTokens.Contrast(LunetTokens.Color.TextTertiary, bg):0.00}");
+    }
+
     /// <summary>APCA (SAPC 0.0.98G) for light text on dark, as the visual language requires (§11).</summary>
     private static double Apca(string text, string background)
     {
