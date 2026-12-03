@@ -19,16 +19,22 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
 
     public void Signal() { if (_signal.CurrentCount == 0) _signal.Release(); }
 
-    public void AcquireSingleton()
+    /// <param name="wait">How long to wait for a previous process (e.g. one being restarted) to release the lock.</param>
+    public void AcquireSingleton(TimeSpan wait = default)
     {
         var path = Path.Combine(p.Options.DataDir, "scheduler.lock");
-        try { _lock = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException) { throw new InvalidOperationException("Another scheduler is already running on this data directory."); }
+        var until = DateTime.UtcNow + wait;
+        while (true)
+        {
+            try { _lock = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); return; }
+            catch (IOException) when (DateTime.UtcNow < until) { Thread.Sleep(500); }
+            catch (IOException) { throw new InvalidOperationException("Another scheduler is already running on this data directory."); }
+        }
     }
 
     public async Task RunAsync(CancellationToken stop)
     {
-        AcquireSingleton();
+        AcquireSingleton(TimeSpan.FromSeconds(15));
         p.EventAppended += _ => Signal();
         var running = new List<Task>();
         var lastTick = DateTimeOffset.MinValue;

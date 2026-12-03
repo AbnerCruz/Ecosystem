@@ -58,6 +58,8 @@ public sealed partial class Platform
         Options = options;
         Clock = clock ?? new SystemClock();
         Directory.CreateDirectory(options.DataDir);
+        // The data directory holds the database, workspaces and artifacts: owner-only on Unix.
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(options.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Db = new Db(Path.Combine(options.DataDir, "institution.db"));
         Secrets = new SecretStore(Path.Combine(options.DataDir, "secrets.json"));
         ArtifactDir = Path.Combine(options.DataDir, "artifacts");

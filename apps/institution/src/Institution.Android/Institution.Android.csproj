@@ -19,5 +19,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <!-- Signing: CI passes the keystore; see tools/build-android.sh. No key material in the repository. -->
+    <!-- Incremental builds left stale marshal-method stubs (UnsatisfiedLinkError on n_onCreate); dynamic registration is robust. -->
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
   </PropertyGroup>
 </Project>

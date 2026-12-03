@@ -51,7 +51,7 @@ public class MainActivity : Activity
         _back = new ImageButton(this); _back.SetImageResource(global::Android.Resource.Drawable.IcMenuRevert); _back.SetBackgroundColor(Color.Transparent); _back.SetColorFilter(P.Fg);
         _back.ContentDescription = "Voltar"; _back.Click += (_, _) => GoBack();
         bar.AddView(_back, new LinearLayout.LayoutParams(Dp(this, 44), Dp(this, 44)));
-        var titles = Col(this);
+        var titles = Col(this); titles.SetPadding(Dp(this, 12), 0, 0, 0);
         _title = Text(this, "", 20, bold: true, maxLines: 1); _status = Text(this, "", 12, muted: true, maxLines: 1);
         titles.AddView(_title); titles.AddView(_status);
         bar.AddView(titles, Weight());
@@ -62,13 +62,19 @@ public class MainActivity : Activity
         for (var i = 0; i < _tabs.Length; i++)
         {
             var idx = i;
-            var b = Text(this, _tabs[i], 13, bold: false); b.Gravity = GravityFlags.Center; b.SetPadding(0, Dp(this, 14), 0, Dp(this, 14));
+            var b = Text(this, _tabs[i], 13, bold: false); b.Gravity = GravityFlags.Center; b.SetPadding(Dp(this, 2), Dp(this, 14), Dp(this, 2), Dp(this, 14));
+            // One line always: on narrow screens the label shrinks instead of wrapping ("Mensagen/s").
+            b.SetMaxLines(1); b.SetAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, (int)global::Android.Util.ComplexUnitType.Sp);
             b.Clickable = true; b.Click += (_, _) => SwitchTab(idx); Ripple(this, b);
             _nav.AddView(b, Weight());
         }
         _root.AddView(Divider(this));
         _root.AddView(_nav, Wide());
         SetContentView(_root);
+        // Dark icons on the light palette, light icons on the dark one: status bar always readable.
+        var night = (Resources!.Configuration!.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
+        Window.InsetsController?.SetSystemBarsAppearance(night ? 0 : (int)(global::Android.Views.WindowInsetsControllerAppearance.LightStatusBars | global::Android.Views.WindowInsetsControllerAppearance.LightNavigationBars),
+            (int)(global::Android.Views.WindowInsetsControllerAppearance.LightStatusBars | global::Android.Views.WindowInsetsControllerAppearance.LightNavigationBars));
 
         var (server, token) = SecureStore.Load(this);
         if (server != null && token != null) { Api = new Api(server, token); StartSession(); }
@@ -132,7 +138,7 @@ public class MainActivity : Activity
     public void Render()
     {
         var s = CurrentScreen; if (s == null) return;
-        _back.Visibility = _stacks[_tab].Count > 1 ? ViewStates.Visible : ViewStates.Invisible;
+        _back.Visibility = _stacks[_tab].Count > 1 ? ViewStates.Visible : ViewStates.Gone;
         Show(s);
     }
     public void SetTitle(string t) => _title.Text = t;

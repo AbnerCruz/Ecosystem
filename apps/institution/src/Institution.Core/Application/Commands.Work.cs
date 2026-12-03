@@ -139,7 +139,7 @@ public sealed partial class Platform
             return new JsonObject { ["cancelled"] = true };
         }, (c, tx, a) => OrgOf(c, tx, "agents", Db.Scalar(c, tx, "SELECT agent_id FROM executions WHERE id=$i", ("$i", J.Opt(a, "id"))) as string ?? "", "home_org_id")));
         Add(new("executions.list", "Recent runs (filter by agent, state).", Sch.Obj([], ("agent_id", Sch.Str()), ("state", Sch.Str()), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
-            new JsonArray(Db.Rows(x.C, null, "SELECT e.id, e.agent_id, p.name AS agent_name, e.mission_id, e.trigger, e.state, e.wait_reason, e.step, e.error, e.usage, e.created_at, e.updated_at FROM executions e JOIN principals p ON p.id=e.agent_id WHERE ($a IS NULL OR agent_id=$a) AND ($s IS NULL OR state=$s) ORDER BY e.created_at DESC LIMIT $l",
+            new JsonArray(Db.Rows(x.C, null, "SELECT e.id, e.agent_id, p.name AS agent_name, e.mission_id, e.trigger, e.state, e.wait_reason, e.step, e.error, e.usage, e.created_at, e.updated_at FROM executions e JOIN principals p ON p.id=e.agent_id WHERE ($a IS NULL OR e.agent_id=$a) AND ($s IS NULL OR e.state=$s) ORDER BY e.created_at DESC LIMIT $l",
                 ("$a", J.Opt(a, "agent_id")), ("$s", J.Opt(a, "state")), ("$l", Math.Clamp(J.Int(a, "limit", 100), 1, 500)))
                 .Where(r => r["agent_id"] as string == x.Actor.PrincipalId || x.Allowed("executions.read", OrgOf(x.C, null, "agents", (string)r["agent_id"]!, "home_org_id")))
                 .Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray())));

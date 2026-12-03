@@ -22,7 +22,7 @@ public sealed class ApiException(string code, string message, int status, JsonOb
         "forbidden" => "Sem permissão: " + Message,
         "approval_required" => "Esta ação requer aprovação.",
         "version_conflict" => "Alguém alterou este item antes. Recarregue e tente de novo.",
-        _ => Message,
+        _ => string.IsNullOrWhiteSpace(Message) ? $"Falha no servidor ({(Status > 0 ? Status.ToString() : Code)})." : Message,
     };
 }
 

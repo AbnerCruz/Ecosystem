@@ -58,6 +58,17 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddSingleton(platform);
 builder.Services.AddHostedService<WorkerHost>();
 var app = builder.Build();
+// Never an empty 500: any unhandled exception becomes {error:{code,message}}; details stay in the server log only.
+app.Use(async (ctx, next) =>
+{
+    try { await next(ctx); }
+    catch (Exception ex) when (!ctx.Response.HasStarted && ex is not OperationCanceledException)
+    {
+        app.Logger.LogError(ex, "Unhandled error on {Path}", ctx.Request.Path);
+        ctx.Response.Clear(); ctx.Response.StatusCode = 500;
+        await ctx.Response.WriteAsJsonAsync(new JsonObject { ["error"] = new JsonObject { ["code"] = "internal_error", ["message"] = "Internal server error. The server log has the details." } });
+    }
+});
 
 if (codeFile != null) Console.WriteLine($"Instance not installed yet. Single-use install code written to {codeFile} (readable only by this user). Open the app and use it with this server address.");
 Console.WriteLine($"Institution {Platform.ProductVersion} listening on {urls}; data in {cli.DataDir}; executor: {platform.Sandbox.Mode}{(platform.Sandbox.Reason is null ? "" : " (" + platform.Sandbox.Reason + ")")}");
@@ -91,7 +102,9 @@ app.MapGet("/ready", () =>
 var api = app.MapGroup("/api/v1");
 api.MapPost("/bootstrap", async (HttpContext ctx) =>
 {
-    var body = await JsonNode.ParseAsync(ctx.Request.Body) as JsonObject ?? new();
+    JsonObject body;
+    try { body = await JsonNode.ParseAsync(ctx.Request.Body) as JsonObject ?? new(); }
+    catch (System.Text.Json.JsonException) { return Err("invalid_json", "Body must be a JSON object", 400); }
     try { return Ok(platform.Bootstrap(J.Req(body, "install_code"), J.Req(body, "owner_name"), J.Opt(body, "device_label") ?? "android")); }
     catch (DomainException ex) { return Err(ex.Code, ex.Message, ex.Status); }
 });

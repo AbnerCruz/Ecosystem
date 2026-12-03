@@ -322,6 +322,14 @@ public class RecoveryTests
 
 public class OperationsTests
 {
+    [Fact]
+    public void Data_directory_is_owner_only()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var t = new Inst();
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(t.Dir));
+    }
+
     [Fact] // A20
     public void Backup_restore_into_new_instance_preserves_ids_hashes_and_excludes_secrets()
     {
@@ -397,5 +405,27 @@ public class OperationsTests
         t.Do("tokens.revoke", new() { ["token_id"] = tokId });
         Assert.Null(t.P.Authenticate(tok));
         Assert.DoesNotContain(tok, File.ReadAllText(Path.Combine(t.Dir, "institution.db"), System.Text.Encoding.Latin1));
+    }
+}
+
+public class CatalogSweepTests
+{
+    /// <summary>Every read-only command without required inputs must answer on a populated instance (owner and agent),
+    /// so a query bug (e.g. ambiguous SQL column) cannot hide behind filters the tests happen to pass.</summary>
+    [Fact]
+    public void Every_query_without_required_inputs_answers_on_a_populated_instance()
+    {
+        using var t = new Inst();
+        var o = t.Org("Holding"); var ag = t.Agent("A", o);
+        t.Do("missions.create", new() { ["title"] = "m", ["organization_id"] = o, ["assignee_id"] = ag });
+        t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "p" });
+        var agentActor = new Actor(ag, false, "agent");
+        foreach (var c in t.P.Commands.Values.Where(c => c.Mode == Mode.Query && c.Schema["required"] is not JsonArray { Count: > 0 }))
+        {
+            try { Assert.True(t.P.Execute(t.Owner, c.Name, new JsonObject()) != null, c.Name); }
+            catch (DomainException ex) { Assert.True(ex.Code is "workspace_required" or "unavailable", $"{c.Name}: {ex.Code} {ex.Message}"); }
+            try { t.P.Execute(agentActor, c.Name, new JsonObject()); }
+            catch (DomainException) { } // refusal is fine; a crash is not
+        }
     }
 }

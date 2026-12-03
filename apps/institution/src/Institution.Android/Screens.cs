@@ -70,7 +70,8 @@ public sealed class SetupScreen(MainActivity a, string? server) : Screen(a)
     {
         var c = Col(A, 20);
         c.AddView(Text(A, "Conecte este aplicativo ao seu servidor. O servidor guarda a instituição; o aplicativo é só o cliente.", 14, muted: true));
-        var url = Field(A, "Endereço do servidor (ex.: https://meu-servidor.tail1234.ts.net)", server ?? "", type: global::Android.Text.InputTypes.TextVariationUri);
+        var url = Field(A, "Endereço do servidor (ex.: https://meu-servidor.tail1234.ts.net)", server ?? "", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationUri | global::Android.Text.InputTypes.TextFlagNoSuggestions);
+        url.ImeOptions = global::Android.Views.InputMethods.ImeAction.Done;
         c.AddView(url, Wide());
         var status = Text(A, "", 13, muted: true); c.AddView(status);
         c.AddView(Action(A, "Testar conexão", async () =>
@@ -87,7 +88,9 @@ public sealed class SetupScreen(MainActivity a, string? server) : Screen(a)
         }));
         c.AddView(Section(A, "Primeira instalação"));
         c.AddView(Text(A, "O código de uso único está no servidor, em install-code.txt dentro da pasta de dados (veja o guia).", 13, muted: true));
-        var code = Field(A, "Código de instalação"); var name = Field(A, "Seu nome (proprietário)");
+        var code = Field(A, "Código de instalação", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagNoSuggestions | global::Android.Text.InputTypes.TextVariationVisiblePassword);
+        var name = Field(A, "Seu nome (proprietário)", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationPersonName | global::Android.Text.InputTypes.TextFlagCapWords);
+        code.ImeOptions = global::Android.Views.InputMethods.ImeAction.Next; name.ImeOptions = global::Android.Views.InputMethods.ImeAction.Done;
         c.AddView(code, Wide()); c.AddView(name, Wide());
         c.AddView(Action(A, "Instalar e entrar", async () =>
         {

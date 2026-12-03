@@ -15,6 +15,7 @@ public sealed partial class Platform
         if (requested == null)
         {
             var mission = actor.ExecutionId != null ? Db.Scalar(c, null, "SELECT mission_id FROM executions WHERE id=$i", ("$i", actor.ExecutionId)) as string : null;
+            if (mission == null && actor.Kind != "agent") throw new DomainException("workspace_required", "Choose a workspace: 'agent:<id>' or 'mission:<id>'");
             requested = mission != null ? "mission:" + mission : "agent:" + actor.PrincipalId;
         }
         string dir;
