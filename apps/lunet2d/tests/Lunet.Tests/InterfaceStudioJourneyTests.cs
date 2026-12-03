@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Lunet.Client;
 using Lunet.Client.Views;
 using Lunet.Core;
 using Lunet.Studio.Interface;
@@ -107,5 +108,56 @@ public sealed class InterfaceStudioJourneyTests
         Assert.Throws<InvalidDataException>(() => InterfacePreviewSession.Properties(removed, "play"));
         string offset = InterfacePreviewSession.Offset(json, "hud", 4, -2);
         Assert.Equal("[16,10]", InterfacePreviewSession.Properties(offset, "hud")["offsetMin"]!.ToJsonString());
+    }
+}
+
+/// <summary>Particles: the aim is dragged on the preview, the knobs are grouped in the sheet, and the file saves.</summary>
+public sealed class ParticleStudioJourneyTests
+{
+    [Fact]
+    public void DraggingTheAimChangesTheDirection_AndTheEffectSaves()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "lunet-fx-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                var storage = new StudioAssetWorkspace(Path.Combine(root, "fx"));
+                const string path = "Content/Effects/fogo.particles.json";
+                var view = new ParticleStudioView(shell, path, () => { }, storage);
+                window.Content = view;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                view.Draft.Spread = 60;
+                view.Draft.Direction = 0;
+                view.GetLogicalDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Reiniciar")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                // Drag the aim handle from "right" to straight down (90° on screen).
+                var tip = view.AimHandle;
+                var below = new Point(tip.X - 100, tip.Y + 100);
+                window.MouseDown(tip, MouseButton.Left);
+                window.MouseMove(new Point(tip.X - 50, tip.Y + 50));
+                window.MouseMove(below);
+                window.MouseUp(below, MouseButton.Left);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.InRange(view.Draft.Direction, 60, 120);
+
+                var sheet = view.GetLogicalDescendants().OfType<Lunet.Client.Ui.StudioSheet>().Single();
+                sheet.Open("Movimento");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var direction = view.GetLogicalDescendants().OfType<Slider>().Single(s => s.Name == "Direction");
+                Assert.Equal(view.Draft.Direction, direction.Value, 0);
+
+                Assert.True(view.Close());
+                var saved = Lunet.Graphics.ParticleSettings.FromJson(storage.ReadText(path));
+                Assert.Equal(view.Draft.Direction, saved.Direction, 0);
+                window.Close();
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
     }
 }
