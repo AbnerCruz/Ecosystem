@@ -1,0 +1,4 @@
+bin/
+obj/
+*.user
+android-preview/

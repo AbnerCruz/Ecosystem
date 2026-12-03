@@ -1,0 +1,129 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Institution.Core.Application;
+using Institution.Core.Execution;
+
+namespace Institution.Core.Runtime;
+
+public enum ProviderFailure { Auth, NoCredits, RateLimited, Transient, BadRequest, UnknownOutcome, NotConfigured }
+
+public sealed class ProviderException(ProviderFailure kind, string message, TimeSpan? retryAfter = null) : Exception(message)
+{
+    public ProviderFailure Kind { get; } = kind;
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
+
+public sealed record ModelReply(JsonObject Message, long? InputTokens, long? OutputTokens, decimal? ReportedCost, string? FinishReason, string? ServedModel, long LatencyMs);
+
+/// <summary>Declared capabilities of a cognitive adapter; the loop adapts instead of assuming.</summary>
+public sealed record AdapterCapabilities(bool SupportsTools, bool Streaming, bool StructuredOutput, int? ContextTokens, bool ReportsCost);
+
+public interface IModelAdapter
+{
+    AdapterCapabilities Capabilities { get; }
+    Task<ModelReply> CompleteAsync(string model, JsonArray messages, JsonArray? tools, int maxTokens, CancellationToken ct);
+}
+
+/// <summary>
+/// OpenAI-compatible /chat/completions adapter (OpenRouter, OpenAI, local llama.cpp/Ollama servers, others).
+/// Endpoint, model and secret come from configuration; nothing is hard-coded.
+/// </summary>
+public sealed class ChatCompletionsAdapter : IModelAdapter
+{
+    private readonly HttpClient _http;
+    private readonly string _base;
+    private readonly string? _key;
+    private readonly bool _openRouter;
+    public AdapterCapabilities Capabilities { get; }
+
+    public ChatCompletionsAdapter(HttpClient http, string baseUrl, string? key, bool supportsTools)
+    {
+        _http = http; _base = baseUrl.TrimEnd('/'); _key = key;
+        _openRouter = Uri.TryCreate(_base, UriKind.Absolute, out var u) && u.Host.EndsWith("openrouter.ai");
+        Capabilities = new(supportsTools, false, false, null, _openRouter);
+    }
+
+    public static Func<Platform, Dictionary<string, object?>, IModelAdapter>? Override { get; set; }
+
+    public static ChatCompletionsAdapter For(Platform p, Dictionary<string, object?> provider)
+    {
+        var key = provider["secret_ref"] is string s ? p.Secrets.Get(s) : null;
+        var http = p.HttpHandlerFactory != null ? new HttpClient(p.HttpHandlerFactory()) : new HttpClient();
+        http.Timeout = TimeSpan.FromSeconds(180);
+        return new ChatCompletionsAdapter(http, (string)provider["base_url"]!, key, (long)provider["supports_tools"]! == 1);
+    }
+
+    public static IModelAdapter Resolve(Platform p, Dictionary<string, object?> provider) => Override?.Invoke(p, provider) ?? For(p, provider);
+
+    private HttpRequestMessage Req(HttpMethod m, string path, JsonNode? body = null)
+    {
+        var r = new HttpRequestMessage(m, _base + path);
+        if (_key != null) r.Headers.Authorization = new("Bearer", _key);
+        if (_openRouter) { r.Headers.Add("X-Title", "Institution Platform (self-hosted)"); }
+        if (body != null) r.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        return r;
+    }
+
+    public async Task<JsonObject> ListModels(CancellationToken ct)
+    {
+        using var resp = await Send(Req(HttpMethod.Get, "/models"), ct, sent: false);
+        var j = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct)) as JsonObject ?? new();
+        var data = j["data"] as JsonArray ?? new JsonArray();
+        var models = new JsonArray(data.Take(400).Select(m => (JsonNode)new JsonObject
+        {
+            ["id"] = m?["id"]?.ToString(),
+            ["tools"] = m?["supported_parameters"] is JsonArray sp ? sp.Any(x => x?.ToString() == "tools") : null,
+            ["prompt_price"] = m?["pricing"]?["prompt"]?.ToString(), ["completion_price"] = m?["pricing"]?["completion"]?.ToString(),
+            ["context"] = m?["context_length"]?.DeepClone(),
+        }).ToArray());
+        return new JsonObject { ["ok"] = true, ["count"] = data.Count, ["models"] = models, ["key_configured"] = _key != null };
+    }
+
+    public async Task<ModelReply> CompleteAsync(string model, JsonArray messages, JsonArray? tools, int maxTokens, CancellationToken ct)
+    {
+        var body = new JsonObject { ["model"] = model, ["messages"] = messages.DeepClone(), ["max_tokens"] = maxTokens };
+        if (tools is { Count: > 0 } && Capabilities.SupportsTools) { body["tools"] = tools.DeepClone(); body["tool_choice"] = "auto"; }
+        if (_openRouter) body["usage"] = new JsonObject { ["include"] = true };
+        var sw = Stopwatch.StartNew();
+        using var resp = await Send(Req(HttpMethod.Post, "/chat/completions", body), ct, sent: true);
+        string text;
+        try { text = await resp.Content.ReadAsStringAsync(ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        { throw new ProviderException(ProviderFailure.UnknownOutcome, "Response lost after the request was sent: " + ex.Message); }
+        JsonObject j;
+        try { j = JsonNode.Parse(text) as JsonObject ?? throw new FormatException(); }
+        catch { throw new ProviderException(ProviderFailure.UnknownOutcome, "Unparseable provider response"); }
+        if (j["error"] is JsonObject err) throw new ProviderException(ProviderFailure.Transient, "Provider error: " + (err["message"]?.ToString() ?? err.ToJsonString()));
+        var choice = (j["choices"] as JsonArray)?.FirstOrDefault() as JsonObject ?? throw new ProviderException(ProviderFailure.UnknownOutcome, "No choices in response");
+        var msg = (choice["message"] as JsonObject)?.DeepClone() as JsonObject ?? new JsonObject();
+        msg.Remove("reasoning"); msg.Remove("reasoning_details"); msg.Remove("refusal"); // never persist hidden reasoning
+        var usage = j["usage"] as JsonObject;
+        decimal? cost = usage?["cost"] is JsonValue cv && decimal.TryParse(cv.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var cd) ? cd : null;
+        return new ModelReply(msg, usage?["prompt_tokens"]?.GetValue<long>(), usage?["completion_tokens"]?.GetValue<long>(), cost, choice["finish_reason"]?.ToString(), j["model"]?.ToString(), sw.ElapsedMilliseconds);
+    }
+
+    private async Task<HttpResponseMessage> Send(HttpRequestMessage req, CancellationToken ct, bool sent)
+    {
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(req, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (TaskCanceledException) { throw new ProviderException(sent ? ProviderFailure.UnknownOutcome : ProviderFailure.Transient, "Provider timeout"); }
+        catch (HttpRequestException ex) { throw new ProviderException(ProviderFailure.Transient, "Network error: " + ex.Message); }
+        if (resp.IsSuccessStatusCode) return resp;
+        var body = Platform.Truncate(await resp.Content.ReadAsStringAsync(ct), 600);
+        var retry = resp.Headers.RetryAfter?.Delta;
+        var kind = resp.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ProviderFailure.Auth,
+            HttpStatusCode.PaymentRequired => ProviderFailure.NoCredits,
+            HttpStatusCode.TooManyRequests => ProviderFailure.RateLimited,
+            HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity => ProviderFailure.BadRequest,
+            _ => ProviderFailure.Transient,
+        };
+        resp.Dispose();
+        throw new ProviderException(kind, $"HTTP {(int)resp.StatusCode}: {body}", retry);
+    }
+}

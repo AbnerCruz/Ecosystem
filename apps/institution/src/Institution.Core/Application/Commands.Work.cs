@@ -1,0 +1,353 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Institution.Core.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace Institution.Core.Application;
+
+public sealed partial class Platform
+{
+    /// <summary>Live cancellation handles for runs currently executing in this process.</summary>
+    public ConcurrentDictionary<string, CancellationTokenSource> Running { get; } = new();
+
+    public static readonly string[] OpenMissionStates = ["open", "ready", "in_progress", "waiting_dependency", "waiting_approval", "blocked", "review"];
+
+    private void RegisterWork()
+    {
+        Add(new("goals.create", "Create a goal (continuous or finite purpose) for an organization.", Sch.Obj(["title"], ("title", Sch.Str(max: 300)), ("description", Sch.Str()), ("organization_id", Sch.Str()), ("priority", Sch.Int())),
+            Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var id = Ids.New("gol");
+                Db.Exec(x.C, x.Tx, "INSERT INTO goals(id,organization_id,title,description,priority,created_by,created_at) VALUES($i,$o,$t,$d,$p,$c,$n)",
+                    ("$i", id), ("$o", J.Opt(a, "organization_id")), ("$t", J.Req(a, "title")), ("$d", J.Opt(a, "description") ?? ""), ("$p", J.Int(a, "priority", 0)), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
+                x.Event("goal.created", id, J.Opt(a, "organization_id"), new JsonObject { ["title"] = J.Req(a, "title") });
+                return new JsonObject { ["id"] = id };
+            }, (c, tx, a) => J.Opt(a, "organization_id")));
+        Add(new("goals.list", "List goals.", Sch.Obj([], ("organization_id", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
+            new JsonArray(Db.Rows(x.C, null, "SELECT * FROM goals WHERE ($o IS NULL OR organization_id=$o) ORDER BY priority DESC, created_at", ("$o", J.Opt(a, "organization_id")))
+                .Where(r => x.Allowed("goals.read", r["organization_id"] as string)).Select(r => (JsonNode)J.RowToJson(r)).ToArray())));
+
+        Add(new("missions.create", "Create a mission (unit of work) with acceptance criteria, optional assignee and dependencies.",
+            Sch.Obj(["title"], ("title", Sch.Str(max: 300)), ("description", Sch.Str(max: 50000)), ("organization_id", Sch.Str()), ("goal_id", Sch.Str()), ("parent_id", Sch.Str()),
+                ("acceptance", Sch.Str(max: 10000)), ("requires_evidence", Sch.Bool()), ("requires_human_acceptance", Sch.Bool()), ("assignee_id", Sch.Str()), ("priority", Sch.Int()),
+                ("due_at", Sch.Str()), ("depends_on", Sch.Arr(Sch.Str()))),
+            Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var id = Ids.New("mis"); var org = J.Opt(a, "organization_id");
+                if (org != null) Must(x.C, x.Tx, "organizations", org);
+                Db.Exec(x.C, x.Tx, """
+                    INSERT INTO missions(id,organization_id,goal_id,parent_id,title,description,acceptance,requires_evidence,requires_human_acceptance,priority,due_at,created_by,created_at,updated_at)
+                    VALUES($i,$o,$g,$p,$t,$d,$ac,$re,$rh,$pr,$du,$c,$n,$n)
+                    """, ("$i", id), ("$o", org), ("$g", J.Opt(a, "goal_id")), ("$p", J.Opt(a, "parent_id")), ("$t", J.Req(a, "title")), ("$d", J.Opt(a, "description") ?? ""),
+                    ("$ac", J.Opt(a, "acceptance") ?? ""), ("$re", J.Bool(a, "requires_evidence") ? 1 : 0), ("$rh", J.Bool(a, "requires_human_acceptance") ? 1 : 0), ("$pr", J.Int(a, "priority", 0)),
+                    ("$du", J.Opt(a, "due_at")), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
+                foreach (var d in (a["depends_on"] as JsonArray) ?? []) AddDependency(x, id, d!.ToString());
+                x.Event("mission.created", id, org, new JsonObject { ["title"] = J.Req(a, "title") });
+                if (J.Opt(a, "assignee_id") is string who) Assign(x, id, who);
+                else Refresh(x, id);
+                return GetMission(x.C, x.Tx, id);
+            }, (c, tx, a) => J.Opt(a, "organization_id")));
+        Add(new("missions.assign", "Assign (or delegate) a mission to a principal. Assigning across organizations requires authority in both.",
+            Sch.Obj(["id", "assignee_id"], ("id", Sch.Str()), ("assignee_id", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
+                Assign(x, J.Req(a, "id"), J.Req(a, "assignee_id"));
+                return GetMission(x.C, x.Tx, J.Req(a, "id"));
+            }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
+        Add(new("missions.update", "Edit title, description, acceptance, priority, due date.", Sch.Obj(["id"], ("id", Sch.Str()), ("title", Sch.Str(max: 300)), ("description", Sch.Str(max: 50000)),
+            ("acceptance", Sch.Str(max: 10000)), ("priority", Sch.Int()), ("due_at", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
+                Db.Exec(x.C, x.Tx, "UPDATE missions SET title=COALESCE($t,title), description=COALESCE($d,description), acceptance=COALESCE($ac,acceptance), priority=COALESCE($p,priority), due_at=COALESCE($du,due_at), updated_at=$n, version=version+1 WHERE id=$i",
+                    ("$t", J.Opt(a, "title")), ("$d", J.Opt(a, "description")), ("$ac", J.Opt(a, "acceptance")), ("$p", a["priority"] is null ? null : J.Int(a, "priority", 0)), ("$du", J.Opt(a, "due_at")), ("$n", x.Now), ("$i", row["id"]));
+                x.Event("mission.updated", (string)row["id"]!, row["organization_id"] as string, new JsonObject());
+                return GetMission(x.C, x.Tx, (string)row["id"]!);
+            }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
+        Add(new("missions.add_dependency", "Mission 'id' depends on 'depends_on'. Cycles are rejected.", Sch.Obj(["id", "depends_on"], ("id", Sch.Str()), ("depends_on", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
+        {
+            AddDependency(x, J.Req(a, "id"), J.Req(a, "depends_on")); Refresh(x, J.Req(a, "id"));
+            return GetMission(x.C, x.Tx, J.Req(a, "id"));
+        }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
+        Add(new("missions.cancel", "Cancel a mission and its running executions.", Sch.Obj(["id"], ("id", Sch.Str()), ("reason", Sch.Str(max: 2000))), Mode.Mutate, Auth.Grant, (x, a) =>
+        {
+            var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
+            if (!OpenMissionStates.Contains((string)row["state"]!)) throw new DomainException("invalid_transition", $"Mission is {row["state"]}", 409);
+            SetMissionState(x, (string)row["id"]!, "cancelled", J.Opt(a, "reason"));
+            foreach (var e in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state IN ('queued','acquired','running','waiting')", ("$m", row["id"])))
+                CancelExecution(x, (string)e["id"]!, "mission cancelled");
+            return GetMission(x.C, x.Tx, (string)row["id"]!);
+        }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
+        Add(new("missions.submit", "Assignee submits a result with evidence (artifact ids, URLs). Completes the mission or sends it to review.",
+            Sch.Obj(["id", "result"], ("id", Sch.Str()), ("result", Sch.Str(max: 50000)), ("evidence", Sch.Arr(Sch.Str()))), Mode.Mutate, Auth.Self, (x, a) =>
+            {
+                var row = Must(x.C, x.Tx, "missions", J.Req(a, "id"));
+                if (row["assignee_id"] as string != x.Actor.PrincipalId) x.Require("missions.submit", row["organization_id"] as string);
+                if (!OpenMissionStates.Contains((string)row["state"]!) || (string)row["state"]! == "waiting_dependency") throw new DomainException("invalid_transition", $"Mission is {row["state"]}", 409);
+                var ev = (a["evidence"] as JsonArray) ?? new JsonArray();
+                if ((long)row["requires_evidence"]! == 1 && ev.Count == 0) throw new DomainException("evidence_required", "This mission requires evidence", 422);
+                foreach (var e in ev) if (e!.ToString().StartsWith("art_") && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM artifacts WHERE id=$i", ("$i", e.ToString())) == null)
+                        throw new DomainException("invalid_evidence", $"Artifact {e} does not exist", 422);
+                Db.Exec(x.C, x.Tx, "UPDATE missions SET result=$r, evidence=$e, updated_at=$n, version=version+1 WHERE id=$i", ("$r", J.Req(a, "result")), ("$e", J.S(ev)), ("$n", x.Now), ("$i", row["id"]));
+                SetMissionState(x, (string)row["id"]!, (long)row["requires_human_acceptance"]! == 1 ? "review" : "done", null);
+                return GetMission(x.C, x.Tx, (string)row["id"]!);
+            }));
+        Add(new("missions.review", "Accept or reject a submitted mission. Rejection returns it to the assignee with feedback.",
+            Sch.Obj(["id", "decision"], ("id", Sch.Str()), ("decision", Sch.Enum("", "accept", "reject")), ("feedback", Sch.Str(max: 10000))), Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
+                if ((string)row["state"]! != "review") throw new DomainException("invalid_transition", "Mission is not in review", 409);
+                if ((long)row["requires_human_acceptance"]! == 1 && Db.Scalar(x.C, x.Tx, "SELECT kind FROM principals WHERE id=$i", ("$i", x.Actor.PrincipalId)) as string != "human")
+                    throw new DomainException("human_acceptance_required", "This mission requires acceptance by a human", 403);
+                if (row["assignee_id"] as string == x.Actor.PrincipalId) throw new DomainException("forbidden", "The assignee cannot review its own delivery", 403);
+                if (J.Req(a, "decision") == "accept") SetMissionState(x, (string)row["id"]!, "done", J.Opt(a, "feedback"));
+                else
+                {
+                    SetMissionState(x, (string)row["id"]!, "in_progress", J.Opt(a, "feedback"));
+                    if (row["assignee_id"] is string asg && asg.StartsWith("agt_"))
+                        EnqueueRun(x, asg, (string)row["id"]!, "mission.rejected", new JsonObject { ["feedback"] = J.Opt(a, "feedback") });
+                }
+                return GetMission(x.C, x.Tx, (string)row["id"]!);
+            }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
+        Add(new("missions.list", "List missions you can see; filter by state, assignee, organization.",
+            Sch.Obj([], ("state", Sch.Str()), ("assignee_id", Sch.Str()), ("organization_id", Sch.Str()), ("open_only", Sch.Bool()), ("q", Sch.Str(max: 200)), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
+            {
+                var rows = Db.Rows(x.C, null, $"""
+                    SELECT m.*, p.name AS assignee_name, o.name AS organization_name FROM missions m LEFT JOIN principals p ON p.id=m.assignee_id LEFT JOIN organizations o ON o.id=m.organization_id
+                    WHERE ($s IS NULL OR m.state=$s) AND ($a IS NULL OR m.assignee_id=$a) AND ($o IS NULL OR m.organization_id=$o) AND ($q IS NULL OR m.title LIKE $ql)
+                    {(J.Bool(a, "open_only") ? "AND m.state NOT IN ('done','failed','cancelled')" : "")}
+                    ORDER BY CASE WHEN m.state IN ('done','cancelled','failed') THEN 1 ELSE 0 END, m.priority DESC, m.updated_at DESC LIMIT $l
+                    """, ("$s", J.Opt(a, "state")), ("$a", J.Opt(a, "assignee_id")), ("$o", J.Opt(a, "organization_id")), ("$q", J.Opt(a, "q")), ("$ql", "%" + J.Opt(a, "q") + "%"), ("$l", Math.Clamp(J.Int(a, "limit", 200), 1, 1000)));
+                return new JsonArray(rows.Where(r => r["assignee_id"] as string == x.Actor.PrincipalId || r["created_by"] as string == x.Actor.PrincipalId || x.Allowed("missions.read", r["organization_id"] as string))
+                    .Select(r => (JsonNode)J.RowToJson(r, "evidence")).ToArray());
+            }));
+        Add(new("missions.get", "Mission details with dependencies, executions and artifacts.", Sch.Obj(["id"], ("id", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
+        {
+            var m = GetMission(x.C, null, J.Req(a, "id"));
+            if (m["assignee_id"]?.ToString() != x.Actor.PrincipalId && m["created_by"]?.ToString() != x.Actor.PrincipalId) x.Require("missions.read", m["organization_id"]?.ToString());
+            m["executions"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, agent_id, state, wait_reason, step, trigger, created_at, updated_at, usage FROM executions WHERE mission_id=$i ORDER BY created_at DESC LIMIT 50", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray());
+            m["artifacts"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, name, version, sha256, size, media_type, source FROM artifacts WHERE mission_id=$i ORDER BY created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
+            return m;
+        }));
+
+        // ---------- Executions ----------
+        Add(new("executions.start", "Start a run of an agent now with a prompt (manual activation).", Sch.Obj(["agent_id", "prompt"], ("agent_id", Sch.Str()), ("prompt", Sch.Str(max: 50000)), ("mission_id", Sch.Str())),
+            Mode.Mutate, Auth.Grant, (x, a) => new JsonObject { ["execution_id"] = EnqueueRun(x, J.Req(a, "agent_id"), J.Opt(a, "mission_id"), "manual", new JsonObject { ["prompt"] = J.Req(a, "prompt") }) },
+            (c, tx, a) => OrgOf(c, tx, "agents", J.Opt(a, "agent_id") ?? "", "home_org_id")));
+        Add(new("executions.cancel", "Cancel a run: stops dispatch and terminates its subprocesses.", Sch.Obj(["id"], ("id", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
+        {
+            CancelExecution(x, J.Req(a, "id"), "cancelled by " + x.Actor.PrincipalId);
+            return new JsonObject { ["cancelled"] = true };
+        }, (c, tx, a) => OrgOf(c, tx, "agents", Db.Scalar(c, tx, "SELECT agent_id FROM executions WHERE id=$i", ("$i", J.Opt(a, "id"))) as string ?? "", "home_org_id")));
+        Add(new("executions.list", "Recent runs (filter by agent, state).", Sch.Obj([], ("agent_id", Sch.Str()), ("state", Sch.Str()), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
+            new JsonArray(Db.Rows(x.C, null, "SELECT e.id, e.agent_id, p.name AS agent_name, e.mission_id, e.trigger, e.state, e.wait_reason, e.step, e.error, e.usage, e.created_at, e.updated_at FROM executions e JOIN principals p ON p.id=e.agent_id WHERE ($a IS NULL OR agent_id=$a) AND ($s IS NULL OR state=$s) ORDER BY e.created_at DESC LIMIT $l",
+                ("$a", J.Opt(a, "agent_id")), ("$s", J.Opt(a, "state")), ("$l", Math.Clamp(J.Int(a, "limit", 100), 1, 500)))
+                .Where(r => r["agent_id"] as string == x.Actor.PrincipalId || x.Allowed("executions.read", OrgOf(x.C, null, "agents", (string)r["agent_id"]!, "home_org_id")))
+                .Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray())));
+        Add(new("executions.log", "Public log of a run: model calls, tool calls, results, decisions (no hidden reasoning). Paginated by after_id.",
+            Sch.Obj(["id"], ("id", Sch.Str()), ("after_id", Sch.Int()), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
+            {
+                var e = Must(x.C, null, "executions", J.Req(a, "id"));
+                if (e["agent_id"] as string != x.Actor.PrincipalId) x.Require("executions.read", OrgOf(x.C, null, "agents", (string)e["agent_id"]!, "home_org_id"));
+                var head = J.RowToJson(e, "usage", "result");
+                head.Remove("checkpoint");
+                head["log"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, kind, data, at FROM exec_log WHERE execution_id=$i AND id>$after ORDER BY id LIMIT $l", ("$i", e["id"]), ("$after", J.Int(a, "after_id", 0)), ("$l", Math.Clamp(J.Int(a, "limit", 200), 1, 1000)))
+                    .Select(r => (JsonNode)J.RowToJson(r, "data")).ToArray());
+                return head;
+            }));
+
+        // ---------- Triggers & events ----------
+        Add(new("triggers.create", "Wake an agent on a schedule ('interval' seconds >= 60, 'daily' HH:mm UTC) or on an event type ('event', e.g. 'mission.done').",
+            Sch.Obj(["agent_id", "kind", "spec", "prompt"], ("agent_id", Sch.Str()), ("kind", Sch.Enum("", "interval", "daily", "event")), ("spec", Sch.Str(max: 120)), ("prompt", Sch.Str(max: 10000))),
+            Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                Must(x.C, x.Tx, "agents", J.Req(a, "agent_id"));
+                var kind = J.Req(a, "kind"); var spec = J.Req(a, "spec");
+                var next = Scheduling.Next(kind, spec, Clock.Now);
+                var id = Ids.New("trg");
+                Db.Exec(x.C, x.Tx, "INSERT INTO triggers(id,agent_id,kind,spec,prompt,next_at,created_by,created_at) VALUES($i,$a,$k,$s,$p,$nx,$c,$n)",
+                    ("$i", id), ("$a", J.Req(a, "agent_id")), ("$k", kind), ("$s", spec), ("$p", J.Req(a, "prompt")), ("$nx", next is null ? null : Ids.Ts(next.Value)), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
+                x.Event("trigger.created", id, null, new JsonObject { ["kind"] = kind, ["spec"] = spec });
+                return new JsonObject { ["id"] = id, ["next_at"] = next is null ? null : Ids.Ts(next.Value) };
+            }, (c, tx, a) => OrgOf(c, tx, "agents", J.Opt(a, "agent_id") ?? "", "home_org_id")));
+        Add(new("triggers.set_enabled", "Enable or disable a trigger.", Sch.Obj(["id", "enabled"], ("id", Sch.Str()), ("enabled", Sch.Bool())), Mode.Mutate, Auth.Grant, (x, a) =>
+        {
+            var t = Must(x.C, x.Tx, "triggers", J.Req(a, "id"));
+            var en = J.Bool(a, "enabled");
+            var next = en ? Scheduling.Next((string)t["kind"]!, (string)t["spec"]!, Clock.Now) : null;
+            Db.Exec(x.C, x.Tx, "UPDATE triggers SET enabled=$e, next_at=$nx, version=version+1 WHERE id=$i", ("$e", en ? 1 : 0), ("$nx", next is null ? null : Ids.Ts(next.Value)), ("$i", t["id"]));
+            return new JsonObject { ["enabled"] = en };
+        }, (c, tx, a) => OrgOf(c, tx, "agents", Db.Scalar(c, tx, "SELECT agent_id FROM triggers WHERE id=$i", ("$i", J.Opt(a, "id"))) as string ?? "", "home_org_id")));
+        Add(new("triggers.list", "List triggers.", Sch.Obj([], ("agent_id", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
+            new JsonArray(Db.Rows(x.C, null, "SELECT t.*, p.name AS agent_name FROM triggers t JOIN principals p ON p.id=t.agent_id WHERE ($a IS NULL OR agent_id=$a) ORDER BY created_at DESC", ("$a", J.Opt(a, "agent_id")))
+                .Where(r => r["agent_id"] as string == x.Actor.PrincipalId || x.Allowed("triggers.read", OrgOf(x.C, null, "agents", (string)r["agent_id"]!, "home_org_id")))
+                .Select(r => (JsonNode)J.RowToJson(r)).ToArray())));
+        Add(new("events.emit", "Record an explicit institutional event (type + payload); event triggers may react to it.",
+            Sch.Obj(["type"], ("type", Sch.Str(max: 120)), ("organization_id", Sch.Str()), ("payload", Sch.Any())), Mode.Mutate, Auth.Grant, (x, a) =>
+            {
+                var type = J.Req(a, "type");
+                if (!type.StartsWith("custom.")) type = "custom." + type;
+                var seq = x.Event(type, null, J.Opt(a, "organization_id"), a["payload"]?.DeepClone() ?? new JsonObject());
+                return new JsonObject { ["seq"] = seq, ["type"] = type };
+            }, (c, tx, a) => J.Opt(a, "organization_id")));
+        Add(new("events.list", "Institutional event stream (owner), after a cursor.", Sch.Obj([], ("after", Sch.Int()), ("limit", Sch.Int())), Mode.Query, Auth.Owner, (x, a) =>
+            new JsonArray(Db.Rows(x.C, null, "SELECT * FROM events WHERE seq>$a ORDER BY seq LIMIT $l", ("$a", J.Int(a, "after", 0)), ("$l", Math.Clamp(J.Int(a, "limit", 200), 1, 1000))).Select(r => (JsonNode)J.RowToJson(r, "payload")).ToArray()), AgentTool: false));
+        Add(new("audit.list", "Append-only audit trail (owner).", Sch.Obj([], ("before", Sch.Int()), ("limit", Sch.Int()), ("actor_id", Sch.Str())), Mode.Query, Auth.Owner, (x, a) =>
+            new JsonArray(Db.Rows(x.C, null, "SELECT a.*, p.name AS actor_name FROM audit a LEFT JOIN principals p ON p.id=a.actor_id WHERE seq<$b AND ($ac IS NULL OR actor_id=$ac) ORDER BY seq DESC LIMIT $l",
+                ("$b", J.Int(a, "before", int.MaxValue)), ("$ac", J.Opt(a, "actor_id")), ("$l", Math.Clamp(J.Int(a, "limit", 100), 1, 500))).Select(r => (JsonNode)J.RowToJson(r, "params")).ToArray()), AgentTool: false));
+    }
+
+    // ---------------- Mission helpers ----------------
+    private void Assign(Ctx x, string missionId, string assignee)
+    {
+        var m = Must(x.C, x.Tx, "missions", missionId);
+        var p = Must(x.C, x.Tx, "principals", assignee);
+        if ((string)p["kind"]! == "agent")
+        {
+            var home = OrgOf(x.C, x.Tx, "agents", assignee, "home_org_id");
+            var morg = m["organization_id"] as string;
+            // Cross-organization delegation needs explicit authority in the assignee's organization too.
+            if (home != null && (morg == null || !Authz.Ancestors(x.C, x.Tx, home).Contains(morg))) x.Require("missions.assign", home);
+        }
+        Db.Exec(x.C, x.Tx, "UPDATE missions SET assignee_id=$a, updated_at=$n, version=version+1 WHERE id=$i", ("$a", assignee), ("$n", x.Now), ("$i", missionId));
+        x.Event("mission.assigned", missionId, m["organization_id"] as string, new JsonObject { ["assignee_id"] = assignee });
+        Refresh(x, missionId, wake: true);
+    }
+
+    private void AddDependency(Ctx x, string id, string dep)
+    {
+        Must(x.C, x.Tx, "missions", id); Must(x.C, x.Tx, "missions", dep);
+        if (id == dep || Reachable(x.C, x.Tx, dep, id)) throw new DomainException("dependency_cycle", "Dependency would create a cycle", 409);
+        Db.Exec(x.C, x.Tx, "INSERT OR IGNORE INTO mission_deps(mission_id, depends_on) VALUES($m,$d)", ("$m", id), ("$d", dep));
+    }
+
+    private static bool Reachable(SqliteConnection c, SqliteTransaction? tx, string from, string to)
+    {
+        var seen = new HashSet<string>(); var stack = new Stack<string>(); stack.Push(from);
+        while (stack.Count > 0)
+        {
+            var cur = stack.Pop();
+            if (cur == to) return true;
+            if (!seen.Add(cur)) continue;
+            foreach (var r in Db.Rows(c, tx, "SELECT depends_on FROM mission_deps WHERE mission_id=$m", ("$m", cur))) stack.Push((string)r["depends_on"]!);
+        }
+        return false;
+    }
+
+    /// <summary>Recompute readiness from dependencies; wakes the assignee when it becomes ready.</summary>
+    private void Refresh(Ctx x, string id, bool wake = false)
+    {
+        var m = Must(x.C, x.Tx, "missions", id);
+        var st = (string)m["state"]!;
+        if (!OpenMissionStates.Contains(st) || st is "review" or "waiting_approval" or "blocked") return;
+        var pending = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "SELECT COUNT(*) FROM mission_deps d JOIN missions o ON o.id=d.depends_on WHERE d.mission_id=$i AND o.state!='done'", ("$i", id)));
+        var assignee = m["assignee_id"] as string;
+        var target = pending > 0 ? "waiting_dependency" : st == "in_progress" ? "in_progress" : assignee != null ? "ready" : "open";
+        if (target != st) SetMissionState(x, id, target, null);
+        if (target == "ready" && (wake || st == "waiting_dependency") && assignee != null && assignee.StartsWith("agt_"))
+        {
+            var act = J.O(Db.Scalar(x.C, x.Tx, "SELECT activation FROM agents WHERE id=$i", ("$i", assignee)) as string);
+            if (J.Bool(act, "on_mission", true)) EnqueueRun(x, assignee, id, st == "waiting_dependency" ? "dependency.resolved" : "mission.assigned", new JsonObject(), dedupe: $"mission:{id}:{assignee}:{m["version"]}");
+        }
+    }
+
+    private void SetMissionState(Ctx x, string id, string state, string? note)
+    {
+        Db.Exec(x.C, x.Tx, "UPDATE missions SET state=$s, updated_at=$n, version=version+1 WHERE id=$i", ("$s", state), ("$n", x.Now), ("$i", id));
+        x.Event("mission." + state, id, OrgOf(x.C, x.Tx, "missions", id), new JsonObject { ["note"] = note });
+        if (state == "done")
+            foreach (var r in Db.Rows(x.C, x.Tx, "SELECT mission_id FROM mission_deps WHERE depends_on=$i", ("$i", id))) Refresh(x, (string)r["mission_id"]!);
+    }
+
+    internal static JsonObject GetMission(SqliteConnection c, SqliteTransaction? tx, string id)
+    {
+        var m = J.RowToJson(Must(c, tx, "missions", id), "evidence");
+        m["depends_on"] = new JsonArray(Db.Rows(c, tx, "SELECT d.depends_on AS id, o.title, o.state FROM mission_deps d JOIN missions o ON o.id=d.depends_on WHERE d.mission_id=$i", ("$i", id)).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
+        m["assignee_name"] = Db.Scalar(c, tx, "SELECT name FROM principals WHERE id=$i", ("$i", m["assignee_id"]?.ToString())) as string;
+        return m;
+    }
+
+    // ---------------- Execution helpers ----------------
+    internal string EnqueueRun(Ctx x, string agentId, string? missionId, string trigger, JsonObject input, string? dedupe = null)
+    {
+        var agent = Must(x.C, x.Tx, "agents", agentId);
+        if ((string)agent["state"]! != "active") throw new DomainException("agent_inactive", "Agent is not active", 409);
+        var depth = x.Actor.Depth + (x.Actor.Kind == "agent" ? 1 : 0);
+        if (depth > Options.MaxChainDepth) throw new DomainException("chain_limit", $"Causal chain depth limit ({Options.MaxChainDepth}) reached; not waking {agentId}", 429);
+        if (x.Actor.ExecutionId != null)
+        {
+            var spawned = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "SELECT COUNT(*) FROM exec_log WHERE execution_id=$e AND kind='spawn'", ("$e", x.Actor.ExecutionId)));
+            if (spawned >= Options.MaxFanOutPerRun) throw new DomainException("fanout_limit", $"Fan-out limit ({Options.MaxFanOutPerRun}) reached for this run", 429);
+        }
+        if (dedupe != null && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM jobs WHERE dedupe_key=$d", ("$d", dedupe)) != null)
+            return (string)Db.Scalar(x.C, x.Tx, "SELECT json_extract(payload,'$.execution_id') FROM jobs WHERE dedupe_key=$d", ("$d", dedupe))!;
+        var id = Ids.New("exe");
+        var cp = new JsonObject { ["input"] = input, ["messages"] = new JsonArray() };
+        Db.Exec(x.C, x.Tx, "INSERT INTO executions(id,agent_id,mission_id,trigger,correlation_id,depth,provider_id,model,checkpoint,created_at,updated_at) VALUES($i,$a,$m,$t,$c,$d,$p,$mo,$cp,$n,$n)",
+            ("$i", id), ("$a", agentId), ("$m", missionId), ("$t", trigger), ("$c", x.Actor.CorrelationId ?? Ids.New("cor")), ("$d", depth),
+            ("$p", agent["provider_id"]), ("$mo", agent["model"]), ("$cp", J.S(cp)), ("$n", x.Now));
+        Db.Exec(x.C, x.Tx, "INSERT INTO jobs(id,kind,payload,dedupe_key,run_at,created_at,updated_at) VALUES($i,'run_step',$p,$d,$n,$n,$n)",
+            ("$i", Ids.New("job")), ("$p", J.S(new JsonObject { ["execution_id"] = id })), ("$d", dedupe), ("$n", x.Now));
+        if (x.Actor.ExecutionId != null) LogExec(x.C, x.Tx!, x.Actor.ExecutionId, "spawn", new JsonObject { ["execution_id"] = id, ["agent_id"] = agentId }, x.Now);
+        x.Event("execution.queued", id, agent["home_org_id"] as string, new JsonObject { ["agent_id"] = agentId, ["trigger"] = trigger, ["mission_id"] = missionId });
+        return id;
+    }
+
+    internal static void LogExec(SqliteConnection c, SqliteTransaction tx, string exec, string kind, JsonNode data, string now)
+        => Db.Exec(c, tx, "INSERT INTO exec_log(execution_id,kind,data,at) VALUES($e,$k,$d,$n)", ("$e", exec), ("$k", kind), ("$d", J.S(data)), ("$n", now));
+
+    internal void CancelExecution(Ctx x, string id, string reason)
+    {
+        var e = Must(x.C, x.Tx, "executions", id);
+        if ((string)e["state"]! is "completed" or "failed" or "cancelled") return;
+        Db.Exec(x.C, x.Tx, "UPDATE executions SET state='cancelled', error=$r, updated_at=$n, version=version+1 WHERE id=$i", ("$r", reason), ("$n", x.Now), ("$i", id));
+        Db.Exec(x.C, x.Tx, "UPDATE jobs SET state='cancelled', updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i AND state IN ('queued','waiting','leased')", ("$n", x.Now), ("$i", id));
+        LogExec(x.C, x.Tx!, id, "cancelled", new JsonObject { ["reason"] = reason }, x.Now);
+        x.Event("execution.cancelled", id, null, new JsonObject { ["reason"] = reason });
+        if (Running.TryGetValue(id, out var cts)) cts.Cancel();
+    }
+
+    private void CancelRunning(Ctx x, string reason)
+    {
+        foreach (var r in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE state IN ('acquired','running')")) CancelExecution(x, (string)r["id"]!, reason);
+    }
+    private void CancelRunningForAgent(Ctx x, string agent, string reason)
+    {
+        foreach (var r in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE agent_id=$a AND state IN ('queued','acquired','running','waiting')", ("$a", agent))) CancelExecution(x, (string)r["id"]!, reason);
+    }
+    private void CancelRunningInOrg(Ctx x, string org, string reason)
+    {
+        foreach (var r in Db.Rows(x.C, x.Tx, "SELECT e.id, a.home_org_id FROM executions e JOIN agents a ON a.id=e.agent_id WHERE e.state IN ('queued','acquired','running','waiting') AND a.home_org_id IS NOT NULL"))
+            if (Authz.Ancestors(x.C, x.Tx, (string)r["home_org_id"]!).Contains(org)) CancelExecution(x, (string)r["id"]!, reason);
+    }
+
+    internal void ResumeExecution(SqliteConnection c, SqliteTransaction tx, string execId, string why)
+    {
+        var n = Db.Exec(c, tx, "UPDATE jobs SET state='queued', run_at=$n, updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));
+        if (n > 0)
+        {
+            Db.Exec(c, tx, "UPDATE executions SET state='queued', wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));
+            LogExec(c, tx, execId, "resumed", new JsonObject { ["why"] = why }, Ids.Ts(Clock.Now));
+        }
+    }
+}
+
+public static class Scheduling
+{
+    public static DateTimeOffset? Next(string kind, string spec, DateTimeOffset now)
+    {
+        switch (kind)
+        {
+            case "interval":
+                if (!int.TryParse(spec, out var s) || s < 60) throw new DomainException("invalid_argument", "interval spec must be seconds >= 60");
+                return now.AddSeconds(s);
+            case "daily":
+                if (!TimeOnly.TryParseExact(spec, "HH:mm", out var t)) throw new DomainException("invalid_argument", "daily spec must be HH:mm (UTC)");
+                var today = new DateTimeOffset(now.UtcDateTime.Date + t.ToTimeSpan(), TimeSpan.Zero);
+                return today > now ? today : today.AddDays(1);
+            case "event":
+                if (string.IsNullOrWhiteSpace(spec)) throw new DomainException("invalid_argument", "event spec must be an event type");
+                return null;
+            default: throw new DomainException("invalid_argument", "unknown trigger kind");
+        }
+    }
+}

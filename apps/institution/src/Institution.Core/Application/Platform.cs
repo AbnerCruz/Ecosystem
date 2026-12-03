@@ -1,0 +1,208 @@
+using System.Text.Json.Nodes;
+using Institution.Core.Execution;
+using Institution.Core.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace Institution.Core.Application;
+
+public enum Mode { Mutate, Query, External }
+public enum Auth { Grant, Owner, Self }
+
+public sealed class Ctx(Platform p, Actor actor, SqliteConnection c, SqliteTransaction? tx)
+{
+    public Platform P { get; } = p;
+    public Actor Actor { get; } = actor;
+    public SqliteConnection C { get; } = c;
+    public SqliteTransaction? Tx { get; } = tx;
+    public string Now => Ids.Ts(P.Clock.Now);
+    public long Event(string type, string? subject, string? org, JsonNode payload) => Journal.Event(C, Tx!, P.Clock, type, Actor, subject, org, payload);
+    public void Require(string action, string? org) => Authz.Require(C, Tx, P.Clock, Actor, action, org);
+    public bool Allowed(string action, string? org) => Authz.Allowed(C, Tx, P.Clock, Actor, action, org);
+}
+
+public sealed record CommandDef(
+    string Name, string Description, JsonObject Schema, Mode Mode, Auth Auth,
+    Func<Ctx, JsonObject, JsonNode?> Handler,
+    Func<SqliteConnection, SqliteTransaction?, JsonObject, string?>? Target = null,
+    bool AgentTool = true);
+
+public sealed class PlatformOptions
+{
+    public required string DataDir { get; init; }
+    public int MaxConcurrentRuns { get; set; } = 2;
+    public int MaxChainDepth { get; set; } = 6;
+    public int MaxFanOutPerRun { get; set; } = 8;
+}
+
+/// <summary>
+/// The institutional kernel. Humans (API) and agents (tools) call exactly the same commands
+/// through <see cref="Execute"/>: central authorization, approvals, idempotency and audit.
+/// </summary>
+public sealed partial class Platform
+{
+    public Db Db { get; }
+    public IClock Clock { get; }
+    public SecretStore Secrets { get; }
+    public PlatformOptions Options { get; }
+    public Sandbox Sandbox { get; }
+    public string ArtifactDir { get; }
+    public string WorkspaceRoot { get; }
+    public Dictionary<string, CommandDef> Commands { get; } = new(StringComparer.Ordinal);
+    public Func<HttpMessageHandler>? HttpHandlerFactory { get; set; }
+    public event Action<long>? EventAppended;
+
+    public Platform(PlatformOptions options, IClock? clock = null, Sandbox? sandbox = null)
+    {
+        Options = options;
+        Clock = clock ?? new SystemClock();
+        Directory.CreateDirectory(options.DataDir);
+        Db = new Db(Path.Combine(options.DataDir, "institution.db"));
+        Secrets = new SecretStore(Path.Combine(options.DataDir, "secrets.json"));
+        ArtifactDir = Path.Combine(options.DataDir, "artifacts");
+        WorkspaceRoot = Path.Combine(options.DataDir, "workspaces");
+        Directory.CreateDirectory(ArtifactDir);
+        Directory.CreateDirectory(WorkspaceRoot);
+        Sandbox = sandbox ?? Sandbox.Detect();
+        RegisterAll();
+        EnsureLocalNode();
+    }
+
+    public void NotifyEvents() => EventAppended?.Invoke(LastEventSeq());
+    public long LastEventSeq() => Db.Read(c => Convert.ToInt64(Db.Scalar(c, null, "SELECT COALESCE(MAX(seq),0) FROM events")));
+
+    public string? Setting(string key) => Db.Read(c => Db.Scalar(c, null, "SELECT value FROM settings WHERE key=$k", ("$k", key)) as string);
+    internal static void SetSetting(SqliteConnection c, SqliteTransaction tx, string key, string value)
+        => Db.Exec(c, tx, "INSERT INTO settings(key,value) VALUES($k,$v) ON CONFLICT(key) DO UPDATE SET value=$v", ("$k", key), ("$v", value));
+
+    private void Add(CommandDef d) => Commands[d.Name] = d;
+
+    public Actor ActorFor(string principalId, string? executionId = null, string? correlation = null, int depth = 0)
+        => Db.Read(c =>
+        {
+            var r = Db.Row(c, null, "SELECT kind, is_owner FROM principals WHERE id=$i", ("$i", principalId)) ?? throw new DomainException("unknown_principal", "Unknown principal", 401);
+            return new Actor(principalId, (long)r["is_owner"]! == 1, (string)r["kind"]!, executionId, correlation ?? Ids.New("cor"), depth);
+        });
+
+    /// <summary>Single entry point for every command, from the API or from an agent's tool call.</summary>
+    public JsonNode? Execute(Actor actor, string name, JsonObject? args, string? idempotencyKey = null)
+    {
+        args ??= new JsonObject();
+        if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
+        var approvalId = J.Opt(args, "approval_id");
+        var clean = (JsonObject)args.DeepClone();
+        clean.Remove("approval_id");
+        clean.Remove("idempotency_key");
+        idempotencyKey ??= J.Opt(args, "idempotency_key");
+        JsonSchema.Validate(def.Schema, clean, "args");
+
+        if (idempotencyKey != null)
+        {
+            var prior = Db.Read(c => Db.Row(c, null, "SELECT command, result FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", idempotencyKey), ("$p", actor.PrincipalId)));
+            if (prior != null)
+            {
+                if ((string)prior["command"]! != name) throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
+                return J.P((string)prior["result"]!);
+            }
+        }
+
+        // Central authorization (recomputed on every call, including resumed runs).
+        Db.Read(c =>
+        {
+            if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
+            else if (def.Auth == Auth.Grant)
+            {
+                var target = def.Target?.Invoke(c, null, clean);
+                var g = Authz.Require(c, null, Clock, actor, name, target);
+                if (g is { RequiresApproval: true }) CheckApproval(c, actor, name, g.Scope, clean, approvalId);
+            }
+            else Authz.EnsureActive(c, null, actor);
+            return 0;
+        });
+
+        JsonNode? result;
+        try
+        {
+            result = def.Mode switch
+            {
+                Mode.Mutate => Db.Write((c, tx) =>
+                {
+                    var r = def.Handler(new Ctx(this, actor, c, tx), clean);
+                    if (approvalId != null) Db.Exec(c, tx, "UPDATE approvals SET used_at=$n, state='used' WHERE id=$i AND used_at IS NULL", ("$n", Ids.Ts(Clock.Now)), ("$i", approvalId));
+                    Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), clean, "ok");
+                    if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
+                        ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
+                    return r;
+                }),
+                Mode.Query => Db.Read(c => def.Handler(new Ctx(this, actor, c, null), clean)),
+                _ => RunExternal(def, actor, clean, approvalId, idempotencyKey),
+            };
+        }
+        catch (DomainException ex)
+        {
+            if (def.Mode != Mode.Query) Db.Write((c, tx) => { Journal.Audit(c, tx, Clock, actor, name, null, clean, "error:" + ex.Code); return 0; });
+            throw;
+        }
+        if (def.Mode != Mode.Query) NotifyEvents();
+        return result;
+    }
+
+    private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem)
+    {
+        using var c = Db.Open();
+        var r = def.Handler(new Ctx(this, actor, c, null), args);
+        Db.Write((wc, tx) =>
+        {
+            if (approvalId != null) Db.Exec(wc, tx, "UPDATE approvals SET used_at=$n, state='used' WHERE id=$i AND used_at IS NULL", ("$n", Ids.Ts(Clock.Now)), ("$i", approvalId));
+            Journal.Audit(wc, tx, Clock, actor, def.Name, null, args, "ok");
+            if (idem != null) Db.Exec(wc, tx, "INSERT OR IGNORE INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
+                ("$k", idem), ("$p", actor.PrincipalId), ("$c", def.Name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
+            return 0;
+        });
+        return r;
+    }
+
+    private void CheckApproval(SqliteConnection c, Actor actor, string action, string scope, JsonObject args, string? approvalId)
+    {
+        var hash = Ids.Sha256(action + "\n" + J.Canonical(args));
+        if (approvalId != null)
+        {
+            var a = Db.Row(c, null, "SELECT * FROM approvals WHERE id=$i", ("$i", approvalId));
+            if (a == null) throw new DomainException("approval_invalid", "Unknown approval", 403);
+            if ((string)a["requester_id"]! != actor.PrincipalId || (string)a["action"]! != action || (string)a["params_hash"]! != hash)
+                throw new DomainException("approval_mismatch", "Approval is bound to another identity, action or parameters", 403);
+            if (a["used_at"] != null) throw new DomainException("approval_replayed", "Approval already used", 403);
+            if ((string)a["state"]! != "approved") throw new DomainException("approval_pending", $"Approval {approvalId} is {(string)a["state"]!}", 409);
+            if (a["expires_at"] is string e && string.CompareOrdinal(e, Ids.Ts(Clock.Now)) <= 0) throw new DomainException("approval_expired", "Approval expired", 403);
+            return;
+        }
+        throw new ApprovalRequiredException(action, scope, args, hash);
+    }
+
+    /// <summary>Creates (or reuses a pending) approval request bound to exact action+params+identity.</summary>
+    public string RequestApproval(Actor actor, string action, string scope, JsonObject args, string reason)
+    {
+        var hash = Ids.Sha256(action + "\n" + J.Canonical(args));
+        var id = Db.Write((c, tx) =>
+        {
+            var existing = Db.Scalar(c, tx, "SELECT id FROM approvals WHERE requester_id=$r AND params_hash=$h AND state='pending'", ("$r", actor.PrincipalId), ("$h", hash)) as string;
+            if (existing != null) return existing;
+            var aid = Ids.New("apr");
+            Db.Exec(c, tx, "INSERT INTO approvals(id,requester_id,action,scope,params_hash,params,reason,execution_id,expires_at,created_at) VALUES($i,$r,$a,$s,$h,$p,$re,$e,$x,$n)",
+                ("$i", aid), ("$r", actor.PrincipalId), ("$a", action), ("$s", scope), ("$h", hash), ("$p", Journal.Redact(args)), ("$re", reason), ("$e", actor.ExecutionId),
+                ("$x", Ids.Ts(Clock.Now.AddDays(7))), ("$n", Ids.Ts(Clock.Now)));
+            Journal.Event(c, tx, Clock, "approval.requested", actor, aid, null, new JsonObject { ["action"] = action, ["reason"] = reason, ["execution_id"] = actor.ExecutionId });
+            return aid;
+        });
+        NotifyEvents();
+        return id;
+    }
+}
+
+public sealed class ApprovalRequiredException(string action, string scope, JsonObject args, string hash)
+    : Exception($"Action '{action}' requires approval")
+{
+    public string Action { get; } = action;
+    public string Scope { get; } = scope;
+    public JsonObject Args { get; } = args;
+    public string Hash { get; } = hash;
+}
