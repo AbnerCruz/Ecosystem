@@ -1,0 +1,66 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-lunet-geometria-jornada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T11:45:12Z",
+  "agent": {
+    "id": "claude-lunet-geometria-jornada",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
+  "task_id": "LUNET-548",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-geometria-jornada",
+  "base_commit": "da89ffe0fdc1ee9fc2ed95834535f394307b27e2",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1088",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
+    "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
+    "apps/lunet2d/tools/ci-android-shell.sh",
+    "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
+    "docs/governance/handoffs/HO-20261204-lunet-geometria-jornada.json"
+  ],
+  "work_completed": [
+    "Jornada Android da Geometria intermitente (QA do proprietário no PR #1087; run 47185614341): o ponto de toque era calculado antes de abrir Faces, e o centro do modelo cai na diagonal compartilhada pelos dois triângulos do plano.",
+    "Agora a jornada só registra o ponto depois que Faces abriu e o layout assentou (500 ms), e o ponto é o centróide de um triângulo (FacePoint). Antes de Extrudir, ela confere que exatamente uma face foi selecionada (geometria=face selecionadas=1). Sem Button.Click nem timeout maior.",
+    "O teste headless usa o mesmo FacePoint e verifica SelectedFaces == 1."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --filter-class StudioJourneyTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "12 testes verdes localmente; a jornada Android roda no CI do PR.",
+      "tested_commit": "da89ffe0fdc1ee9fc2ed95834535f394307b27e2"
+    }
+  ],
+  "known_issues": [
+    "Não testado no aparelho; a jornada roda no emulador do CI (NN-017).",
+    "A comparação 320×640 contra 412×915 sugerida não foi feita aqui."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar a jornada verde no emulador em execuções repetidas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Emulador não é apresentado como aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "geometry-face-point",
+      "status": "product-specific",
+      "rationale": "Jornada de teste do Studio de Geometria."
+    }
+  ]
+}

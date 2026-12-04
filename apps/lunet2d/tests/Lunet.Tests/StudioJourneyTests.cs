@@ -207,14 +207,16 @@ public sealed class StudioJourneyTests
                     .Select(b => AutomationProperties.GetName(b)).Where(n => !string.IsNullOrEmpty(n)).ToList();
                 Assert.Equal("Extrudir", actions.First(n => n is not ("Ferramentas" or "Recolher painel" or "Abrir painel")));
 
-                // The point the Android journey taps: where the framed model shows, above the sheet.
+                // The point the Android journey taps after Faces opened: a face's centroid, above the sheet.
+                Assert.True(view.FaceMode);
                 var viewport = view.PreviewViewport;
-                var tap = viewport.TranslatePoint(view.ModelPoint(), window)!.Value;
+                var tap = viewport.TranslatePoint(view.FacePoint(), window)!.Value;
                 var sheetTop = sheet.TranslatePoint(new Point(0, 0), window)!.Value.Y;
                 Assert.True(tap.Y < sheetTop - 48, $"o toque em {tap.Y:0} cai sob o painel (topo em {sheetTop:0})");
                 window.MouseDown(tap, MouseButton.Left);
                 window.MouseUp(tap, MouseButton.Left);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(1, view.SelectedFaces);
 
                 Press(view, "Extrudir");
                 Assert.True(8 == view.Document.Meshes[0].Faces.Length, string.Join(" | ", view.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => t?.Length > 20)));

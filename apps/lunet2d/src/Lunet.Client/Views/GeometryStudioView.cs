@@ -61,6 +61,26 @@ public sealed class GeometryStudioView : UserControl
         return new Point(p.X, p.Y);
     }
 
+    /// <summary>Whether the Faces tools are active, and how many faces are selected (journeys check before acting).</summary>
+    public bool FaceMode => _mode == SelectionMode.Face;
+    public int SelectedFaces => _faces.Count;
+
+    /// <summary>
+    /// Where the first face's centroid shows in the view. Inside one triangle, never on an edge it shares with
+    /// another (the model's centre falls on a plane's diagonal, where a tap may pick either half).
+    /// </summary>
+    public Point FacePoint()
+    {
+        var obj = Document.Objects.FirstOrDefault(o => o.Mesh is not null);
+        if (_camera is null || obj is null) return ModelPoint();
+        var mesh = _edit.Mesh(obj.Id);
+        var world = _edit.World(obj.Id);
+        var face = mesh.Faces[0];
+        var at = mesh.Vertices.ToDictionary(v => v.Id, v => Vector3.Transform(v.Position, world));
+        var p = _camera.Project((at[face.A] + at[face.B] + at[face.C]) / 3f, Screen());
+        return new Point(p.X, p.Y);
+    }
+
     public GeometryStudioView(StudioAssetWorkspace storage, string path, Action close)
     {
         _storage = storage;

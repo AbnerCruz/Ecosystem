@@ -126,12 +126,18 @@ adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.geometry true
 wait_log 'geometria=aberta'
 tap_accessible Plano GeometryPlane
 wait_log 'geometria=plano'
-coords="$(sed -nE 's/.*geometria=plano x=([0-9]+) y=([0-9]+) tabX=([0-9]+) tabY=([0-9]+).*/\1 \2 \3 \4/p' "$out/android-logcat.txt" | tail -n1)"
+coords="$(sed -nE 's/.*geometria=plano tabX=([0-9]+) tabY=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
 test -n "$coords"
-read -r geometry_x geometry_y face_x face_y <<< "$coords"
+read -r face_x face_y <<< "$coords"
 adb exec-out screencap -p > "$out/android-geometry-plane.png"
 adb shell input tap "$face_x" "$face_y"
+# The face point is logged only after Faces opened and the layout settled (it is a triangle's centroid).
+wait_log 'geometria=faces'
+coords="$(sed -nE 's/.*geometria=faces x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
+test -n "$coords"
+read -r geometry_x geometry_y <<< "$coords"
 adb shell input tap "$geometry_x" "$geometry_y"
+wait_log 'geometria=face selecionadas=1'
 # Extrudir is the first action of the Faces tools, in the sheet that opens expanded: no scrolling needed.
 adb exec-out screencap -p > "$out/android-geometry-face-actions.png"
 tap_accessible Extrudir GeometryExtrude
