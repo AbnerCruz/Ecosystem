@@ -340,16 +340,41 @@ public sealed class HomeView : UserControl
         return "editado em " + utc.ToLocalTime().ToString("dd/MM/yyyy");
     }
 
+    // Latency (LUNET-549): "editado há…" walked every file of every game on each return to the Home. Games change
+    // through the Lunet, so a game's time is kept until it is opened again (Forget) or the app restarts.
+    private readonly Dictionary<string, DateTime> _edited = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Drops the remembered edit time of a game (the shell calls it for the game being left).</summary>
+    public void Forget(string? name) { if (name is not null) _edited.Remove(name); }
+
     private DateTime LastEdited(string name)
+    {
+        if (_edited.TryGetValue(name, out var known)) return known;
+        var time = ScanLastEdited(name);
+        _edited[name] = time;
+        return time;
+    }
+
+    private DateTime ScanLastEdited(string name)
     {
         if (_shell.Workspace.Store.Root.LocalDirectory is not { } root) return DateTime.MinValue;
         var folder = Path.Combine(root, name);
         if (!Directory.Exists(folder)) return DateTime.MinValue;
         try
         {
-            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(Path.DirectorySeparatorChar + ".lunet" + Path.DirectorySeparatorChar))
-                .Select(File.GetLastWriteTimeUtc).DefaultIfEmpty(Directory.GetLastWriteTimeUtc(folder)).Max();
+            var latest = DateTime.MinValue;
+            bool any = false;
+            var pending = new Stack<DirectoryInfo>([new DirectoryInfo(folder)]);
+            while (pending.TryPop(out var dir))
+            {
+                foreach (var entry in dir.EnumerateFileSystemInfos())
+                {
+                    if (entry is DirectoryInfo sub) { if (sub.Name != ".lunet") pending.Push(sub); continue; }
+                    any = true;
+                    if (entry.LastWriteTimeUtc > latest) latest = entry.LastWriteTimeUtc;
+                }
+            }
+            return any ? latest : Directory.GetLastWriteTimeUtc(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
     }

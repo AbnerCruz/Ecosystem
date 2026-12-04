@@ -302,6 +302,7 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
+        _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
         {
@@ -674,6 +675,7 @@ public sealed class LunetShell : UserControl
             if (ReferenceEquals(Content, _home)) return;
             _workspaceViewOrNull?.SaveAll();
             StopGame();
+            _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             Content = _home;
             return;

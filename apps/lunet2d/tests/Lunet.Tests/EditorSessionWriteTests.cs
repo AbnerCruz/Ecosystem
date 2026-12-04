@@ -35,3 +35,42 @@ public sealed class EditorSessionWriteTests
         finally { TempDirectory.Delete(root); }
     }
 }
+
+/// <summary>LUNET-549: the Home keeps each game's edit time, and re-reads the one that was open.</summary>
+public sealed class HomeEditTimeTests
+{
+    [Fact]
+    public void TheGameJustEdited_BecomesContinue_EvenWithOthersRemembered()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "lunet-home-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                void Pump() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                shell.CreateProject(); Pump();
+                string first = shell.State.Project!;
+                shell.GoHome(); Pump();
+                shell.CreateProject(); Pump();
+                string second = shell.State.Project!;
+                shell.GoHome(); Pump();
+                // Age both games, then the Home remembers those times.
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                    File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-2));
+                shell.OpenProject(second); Pump(); shell.GoHome(); Pump();
+                shell.OpenProject(first); Pump(); shell.GoHome(); Pump();
+                Assert.NotNull(shell.Home.Arranged.Continue);
+
+                shell.OpenProject(second); Pump();
+                File.WriteAllText(Path.Combine(shell.Workspace.Project!.Directory, "Novo.cs"), "// editado");
+                shell.GoHome(); Pump();
+                Assert.Equal(second, shell.Home.Arranged.Continue!.Name);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+}
