@@ -2492,6 +2492,68 @@
         "docs/design/estudo-global-2026-11-28.md"
       ],
       "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0070",
+      "status": "decided",
+      "component": "institution",
+      "blocking": false,
+      "title": "Instituição: manter loop de agentes próprio ou convergir com o AgentRuntime (ADR-0033)",
+      "context": "O MVP da plataforma institucional foi implementado em apps/institution com um loop de agentes próprio (lease durável, fencing, checkpoint, orçamento por escopo, autoridade central por concessão). O ADR-0033 pede revisão antes de um terceiro Runtime. Ver ADR-0052.",
+      "question": "A Instituição mantém seu loop próprio ou abre uma Extraction Review para convergir com o AgentRuntime.Core?",
+      "alternatives": [
+        {
+          "option": "A — Manter o loop próprio dentro do Product (sem extração)",
+          "consequences": "Funciona hoje, isolado; dois loops no monorepo até haver dois consumidores reais de um contrato comum."
+        },
+        {
+          "option": "B — Abrir Extraction Review (NN-022) para um contrato de execução durável comum",
+          "consequences": "Trabalho de plataforma adicional; muda o contrato do AgentRuntime.Core para seus consumidores."
+        }
+      ],
+      "consequences": "ADR-0052 passa a Aceito. Dois loops coexistem no monorepo; nenhuma dependência entre Products.",
+      "manifestCompatibility": "NN-002, NN-020, NN-022, ADR-0033: nenhuma extração nem dependência entre Products foi feita.",
+      "raisedBy": "claude-code-institution",
+      "raisedAt": "2026-12-03",
+      "related": [
+        "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+        "apps/institution/README.md"
+      ],
+      "decidedAt": "2026-12-03",
+      "decision": "A — manter o loop próprio dentro do Product, sem extração. O proprietário delegou nesta conversa (03/12/2026: 'a decisão você toma conforme o documento que te enviei'); o contrato do MVP exige backend C# próprio, execução durável com autoridade central e independência de fornecedor, que o loop próprio já cumpre. Convergência futura só por Extraction Review (NN-022) com dois consumidores reais.",
+      "record": "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0071",
+      "status": "decided",
+      "component": "institution",
+      "blocking": false,
+      "title": "Instituição: assinatura do APK com chave beta pública do canal",
+      "context": "A release do APK precisa de uma chave estável para que atualizações instalem por cima. Opções apresentadas ao proprietário: chave privada dele (segredos no GitHub) ou chave beta pública versionada, como a do Urbe.",
+      "question": "Com qual chave o APK da Instituição é assinado?",
+      "alternatives": [
+        {
+          "option": "A — Chave privada do proprietário via segredos do GitHub",
+          "consequences": "Prova autoria; exige que o proprietário crie e guarde a chave."
+        },
+        {
+          "option": "B — Chave beta pública versionada (apps/institution/tools/institution-dev.keystore)",
+          "consequences": "Atualização por cima entre builds; não prova autoria; canal identificado como beta."
+        }
+      ],
+      "decision": "B, por ordem direta do proprietário nesta conversa (03/12/2026: 'B. E o portão pode fazer tb').",
+      "consequences": "Keystore público versionado; institution-release.yml confere hash do keystore e certificado do APK e publica pré-release imutável institution-v<VERSION>. Identidade estável privada exige decisão própria.",
+      "manifestCompatibility": "Chave pública declarada como tal (não é chave de teste disfarçada); NN-017: release não é teste no aparelho.",
+      "raisedBy": "claude-code-institution",
+      "raisedAt": "2026-12-03",
+      "decidedAt": "2026-12-03",
+      "record": "docs/distribution/direct-releases.md",
+      "related": [
+        "apps/institution/tools/institution-dev.keystore",
+        ".github/workflows/institution-release.yml"
+      ],
+      "consequencesApplied": true
     }
   ]
 }

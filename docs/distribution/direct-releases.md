@@ -14,6 +14,7 @@ da raiz. Nenhum app depende do Hub. Releases têm tags prefixadas por produto.
 | Urbe | urbe-build.yml / urbe-release.yml | tag urbe-v<package.version> | Mesma chave privada obrigatória para publicação Android; pipeline preparado |
 | Hub | hub-release.yml | política existente | Chave dev do Hub |
 | Ecosystem AI | ecosystem-ai-ci.yml | sem artefato instalável nesta fase | Não criar release fictícia |
+| Instituição | institution-release.yml | main (pré-release imutável institution-v<VERSION>) | Chave beta PÚBLICA `apps/institution/tools/institution-dev.keystore` (DEC-0071; alias `institution`, senha `institution-dev`; keystore SHA-256 `9b302e28…b5ea`; certificado SHA-256 `43:89:54:1E:78:2F:AB:C4:83:9B:17:5F:C2:15:FD:AE:86:21:60:6D:21:D0:5F:34:78:C6:C4:41:DC:F4:1D:74`). Atualiza por cima; não prova autoria. |
 
 ## Lunet
 
