@@ -1,0 +1,196 @@
+{
+ "gerado_por": "docs/product-plans/numa-dinamico/tools/gerar_rastreio_ordens.py",
+ "fonte": "apps/urbe/docs/csharp/OWNER-ORDERS-STATUS.md (pin e187d0e)",
+ "itens": {
+  "memória-dos-agentes-pr-952-15-11-2026#p0-recallmemory-listconversations-falhavam-com-inteiros-offset-maxchars-limit-st": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p0-paginação-sem-lacunas-duplicações-nem-truncamentos": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-aprender-preferências-decisões-e-procedimentos-em-várias-conversas": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-formas-comuns-de-dizer-eu-gosto-mudei-de-ideia-amo-detesto-adorei-x-mas": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-contradições-resolvidas-sem-apagar-substituição-datada-e-ligada": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-preferência-específica-não-é-contradição-da-geral-strogonoff-de-frango-strogo": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-episódios-com-pedido-truncado": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-busca-por-tema-devolvia-fragmentos-de-execução": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#observação-o-usuário-só-vê-memórias-episódicas-no-contexto": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-não-vazar-lembranças-entre-agentes": [
+   "CAP-142",
+   "CAP-143"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-grafo-de-memória-navegável-uc-87-88-4-como-projeção-com-proveniência-conflito": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#p1-grafo-com-muitas-lembranças-escala-e-conforto-no-android-tablet": [
+   "CAP-142",
+   "CAP-003"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#observação-troca-de-modelo-no-export-gpt-6-luna-pro-deepseek": [
+   "CAP-139"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#observação-memória-achada-pelo-plural-estrelas-estrela": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#sinônimo-puro-sem-palavra-em-comum": [
+   "CAP-142"
+  ],
+  "memória-dos-agentes-pr-952-15-11-2026#aceite-aprendizagem-comprovada-em-conversas-reais-no-android": [
+   "CAP-142",
+   "CAP-006"
+  ],
+  "pdf-anexos-954-963-caso-01#alocação-de-512-mib-por-anexo-pdf": [
+   "CAP-136"
+  ],
+  "pdf-anexos-954-963-caso-01#erro-ambíguo-não-encontrado-ou-acima-do-limite": [
+   "CAP-136"
+  ],
+  "pdf-anexos-954-963-caso-01#listnotes-escondia-pdfs-e-imagens": [
+   "CAP-136"
+  ],
+  "pdf-anexos-954-963-caso-01#pdf-de-450-páginas-vindo-de-downloads-no-aparelho": [
+   "CAP-136",
+   "CAP-006"
+  ],
+  "auditoria-dos-8-exports-963#02-03-05-06-contradições-entre-conversas": [
+   "CAP-142"
+  ],
+  "auditoria-dos-8-exports-963#04-somente-leitura-memória": [
+   "CAP-142",
+   "CAP-131"
+  ],
+  "auditoria-dos-8-exports-963#08-crítica-depois-de-elogio-a-transparência-ficou-horrível": [
+   "CAP-142"
+  ],
+  "auditoria-dos-8-exports-963#07-busca-irrelevante-receita-de-jogo": [
+   "CAP-142"
+  ],
+  "auditoria-dos-8-exports-963#08-elogio-seguido-de-crítica": [
+   "CAP-142"
+  ],
+  "auditoria-dos-8-exports-963#versão-0-1-0-no-export": [
+   "CAP-132"
+  ],
+  "auditoria-dos-8-exports-963#excluir-a-branch-de-diagnóstico": [
+   "CAP-190"
+  ],
+  "chat-e-pop-up-955#estudo-de-chatgpt-claude-e-outros-com-comunidade": [
+   "CAP-147",
+   "CAP-141"
+  ],
+  "chat-e-pop-up-955#etapas-do-agente-em-palavras": [
+   "CAP-144"
+  ],
+  "chat-e-pop-up-955#pop-up-auditoria-visual-dois-desenhos-painel-acima-da-digitação": [
+   "CAP-141",
+   "CAP-135"
+  ],
+  "chat-e-pop-up-955#estado-de-erro-no-cartão-compacto": [
+   "CAP-141",
+   "CAP-135"
+  ],
+  "chat-e-pop-up-955#cópia-exata-de-código-e-texto": [
+   "CAP-141",
+   "CAP-135"
+  ],
+  "chat-e-pop-up-955#conversa-longa-sem-travar-a-interface": [
+   "CAP-020"
+  ],
+  "chat-e-pop-up-955#aprovação-do-proprietário-ao-novo-pop-up": [
+   "CAP-135",
+   "CAP-006"
+  ],
+  "notebooklm-estudo-956#a-sessões-de-estudo-por-referência-sem-cópia": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#c-flashcards-sm-2-e-quiz": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#mapa-da-sessão": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#e-podcast-de-duas-vozes-com-roteiro-em-nota-editorial": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#infográfico-vetorial-svg-png": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#d-produtos-pelo-motor-de-publicações-vídeo-por-motion-graphics": [
+   "CAP-164",
+   "CAP-090",
+   "CAP-100"
+  ],
+  "notebooklm-estudo-956#aceite-2-mesma-fonte-em-3-sessões-e-2-publicações-revisão-detectada": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#aceite-4-editar-relações-do-mapa-de-estudo-sem-tocar-o-grafo-de-memória": [
+   "CAP-164"
+  ],
+  "notebooklm-estudo-956#aceite-5-editar-uma-cena-e-re-renderizar-o-mp4": [
+   "CAP-100"
+  ],
+  "notebooklm-estudo-956#aceites-1-8-e-9-no-aparelho": [
+   "CAP-164",
+   "CAP-006"
+  ],
+  "estudo-no-celular-902#painel-vazio-e-seletor-universal-pdf-textual-com-citação": [
+   "CAP-160",
+   "CAP-161",
+   "CAP-163"
+  ],
+  "estudo-no-celular-902#retomada-de-leitura-destaques-e-anotações": [
+   "CAP-160",
+   "CAP-161",
+   "CAP-163"
+  ],
+  "estudo-no-celular-902#ocr-e-figuras-do-livro": [
+   "CAP-160",
+   "CAP-161",
+   "CAP-163"
+  ],
+  "estudo-no-celular-902#navegador-de-estudo": [
+   "CAP-162"
+  ],
+  "estudo-no-celular-902#provas-no-aparelho-de-toque-ime-rotação-e-tablet": [
+   "CAP-006",
+   "CAP-030"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#986-writepublication-em-loop-por-documentid": [
+   "CAP-100"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#p1-ia-vê-a-própria-saída-quadros-reais-e-corrige-só-o-trecho": [
+   "CAP-100"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#p1-revisão-audiovisual-verificável-quadro-área-segura-corte-contraste-colisões-l": [
+   "CAP-100"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#p1-sincronização-com-a-duração-real-da-fala": [
+   "CAP-101"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#p2-edição-por-toque-keyframes-timeline-visual": [
+   "CAP-100"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#p2-desempenho-e-reexportação": [
+   "CAP-100",
+   "CAP-003"
+  ],
+  "motion-graphics-986-p0-e-auditoria-do-956-18-11-2026#aceite-no-moto-g32-com-modelo-multimodal-e-mp4": [
+   "CAP-100",
+   "CAP-006"
+  ]
+ }
+}
