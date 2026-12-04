@@ -1,0 +1,13 @@
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv/Institution.Core.deps.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv/Institution.Core.dll
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv/Institution.Core.pdb
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.csproj.AssemblyReference.cache
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.AssemblyInfoInputs.cache
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.AssemblyInfo.cs
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.csproj.CoreCompileInputs.cache
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.dll
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/refint/Institution.Core.dll
+/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/ref/Institution.Core.dll
+/home/user/Ecosystem/apps/institution/src/Institution.Core/bin/Release/net10.0/Institution.Core.deps.json
+/home/user/Ecosystem/apps/institution/src/Institution.Core/bin/Release/net10.0/Institution.Core.dll

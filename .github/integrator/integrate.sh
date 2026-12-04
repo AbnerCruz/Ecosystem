@@ -359,7 +359,7 @@ finish() {
         hub) result="${R_HUB:-missing}" ;; ecosystem-ai) result="${R_ECOSYSTEM_AI:-missing}" ;;
         tabletop-rpg) result="${R_TABLETOP_RPG:-missing}" ;; math-authoring) result="${R_MATH_AUTHORING:-missing}" ;;
         atlas-forge) result="${R_ATLAS_FORGE:-missing}" ;; numa-dinamico) result="${R_NUMA_DINAMICO:-missing}" ;;
-        *) result=missing ;;
+        institution) result="${R_INSTITUTION:-missing}" ;; *) result=missing ;;
       esac
       [ "$result" = success ] || failed="${failed} $product($result)"
     done < <(jq -r '.[]' <<<"${PRODUCTS:-[]}")
@@ -372,6 +372,7 @@ finish() {
     case "${R_MATH_AUTHORING:-}" in success|skipped|"") ;; *) failed="${failed} math-authoring-ci(${R_MATH_AUTHORING})" ;; esac
     case "${R_ATLAS_FORGE:-}" in success|skipped|"") ;; *) failed="${failed} atlas-forge-ci(${R_ATLAS_FORGE})" ;; esac
     case "${R_NUMA_DINAMICO:-}" in success|skipped|"") ;; *) failed="${failed} numa-dinamico-ci(${R_NUMA_DINAMICO})" ;; esac
+    case "${R_INSTITUTION:-}" in success|skipped|"") ;; *) failed="${failed} institution-ci(${R_INSTITUTION})" ;; esac
     # Rotina: os checks da main sobre o candidato também precisam passar. Crítico: a divergência vira informação para o proprietário.
     [ "${TRUSTED:-success}" = success ] || failed="${failed} confiável-main(${TRUSTED_FAILURES:-?})"
     if [ -n "$failed" ]; then
