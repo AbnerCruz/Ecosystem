@@ -11,7 +11,7 @@ public sealed class LearningFeatureTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        TempDirectory.Delete(_folder);
     }
 
     [Fact]

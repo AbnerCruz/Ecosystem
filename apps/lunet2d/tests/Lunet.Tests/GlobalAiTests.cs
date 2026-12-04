@@ -82,7 +82,7 @@ public sealed class GlobalAiTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -121,7 +121,7 @@ public sealed class ConnectionsTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -192,7 +192,7 @@ public sealed class AiStreamingRenderTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class AiStreamingRenderTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -270,6 +270,6 @@ public sealed class AiStreamingRenderTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

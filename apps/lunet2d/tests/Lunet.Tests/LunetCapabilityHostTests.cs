@@ -38,7 +38,7 @@ public class LunetCapabilityHostTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            TempDirectory.Delete(root);
         }
     }
 
@@ -62,7 +62,7 @@ public class LunetCapabilityHostTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            TempDirectory.Delete(root);
         }
     }
 
@@ -122,7 +122,7 @@ public class LunetCapabilityHostTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            TempDirectory.Delete(root);
         }
     }
 }

@@ -42,7 +42,7 @@ public sealed class IdePersistenceTests
                 Assert.Null(journal.ReadBuffer(file));
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -96,6 +96,6 @@ public sealed class IdePersistenceTests
                 shell.Shutdown();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

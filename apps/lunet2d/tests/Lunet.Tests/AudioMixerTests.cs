@@ -17,7 +17,7 @@ public class AudioMixerTests : IDisposable
         File.WriteAllBytes(Path.Combine(_root, "theme.ogg"), [4, 5, 6]);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TempDirectory.Delete(_root);
 
     private sealed class Recorder : IAudioBackend
     {

@@ -260,6 +260,6 @@ public class AnimationTests
             Assert.True(Field<SpriteAnimator>("animator").IsPlaying);
             Assert.NotEmpty(backend.Batches); Assert.False(host.IsFaulted, host.Fault?.ToString());
         }
-        finally { if (Directory.Exists(projectRoot)) Directory.Delete(projectRoot, true); }
+        finally { TempDirectory.Delete(projectRoot); }
     }
 }

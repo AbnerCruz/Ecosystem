@@ -432,8 +432,6 @@ public sealed class WorkspaceView : UserControl
         _keyboardOpen = _shell.KeyboardOpen || (CodeVisible && _code.KeyboardVisible); // per tab, recomputed on each switch
         _place = place;
         _tabBar = _sheet = _bottomPanel = null;
-        foreach (var c in new Control[] { _code, _notes, _game, _support }) Detach(c);
-        if (_explorer is not null) Detach(_explorer);
         var state = _shell.State;
         var expanded = state.Layout == ShellLayout.Expanded && state.Tab != WorkspaceTab.Game;
         _support.HeaderInPanel = false;
@@ -441,6 +439,7 @@ public sealed class WorkspaceView : UserControl
         if (state.AiExpanded)
         {
             _support.Refresh();
+            Detach(_support);
             Content = new Border
             {
                 Name = "AiExpandedHost",
@@ -452,43 +451,38 @@ public sealed class WorkspaceView : UserControl
         }
 
         // The Preview starts at full workspace height. The same panel can shrink to show the editor underneath.
-        var root = new DockPanel();
-        if (_topHost.Parent is Panel oldTop) oldTop.Children.Remove(_topHost);
+        // Latency (04/12): the root and the hosts around the heavy controls (editor, panels, game) persist between states;
+        // a control only leaves the tree when its place changes. Re-attaching the editor re-measured every visible line,
+        // and that was about 85% of a tab or panel switch (sampling profile in the PR).
+        var root = _root;
+        var children = new List<Control>();
         _topHost.Child = TopBar();
         DockPanel.SetDock(_topHost, Dock.Top);
-        root.Children.Add(_topHost);
-        if (_statusHost.Parent is Panel oldStatus) oldStatus.Children.Remove(_statusHost);
+        children.Add(_topHost);
         _statusHost.Child = StatusBar();
         _statusHost.IsVisible = !_keyboardOpen;
         DockPanel.SetDock(_statusHost, Dock.Bottom);
-        root.Children.Add(_statusHost);
+        children.Add(_statusHost);
         _tabBar = _statusHost;
 
         if (expanded)
         {
             if (!_explorerHidden)
             {
-                var column = new Border
-                {
-                    Width = 260, Child = Explorer, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-                    BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 0, 1, 0), Name = "ExplorerColumn",
-                };
-                DockPanel.SetDock(column, Dock.Left);
-                root.Children.Add(column);
+                Host(_leftColumn, Explorer);
+                DockPanel.SetDock(_leftColumn, Dock.Left);
+                children.Add(_leftColumn);
             }
             if (state.Panel is not (SupportPanel.None or SupportPanel.Explorer))
             {
-                var column = new Border
-                {
-                    Width = 380, Child = _support, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-                    BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(1, 0, 0, 0),
-                };
-                DockPanel.SetDock(column, Dock.Right);
-                root.Children.Add(column);
+                Host(_rightColumn, _support);
+                DockPanel.SetDock(_rightColumn, Dock.Right);
+                children.Add(_rightColumn);
             }
-            root.Children.Add(Body());
+            children.Add(Body());
+            Place(root, children);
             _support.Refresh();
-            Content = root;
+            ShowRoot(null);
             Refocus(focused);
             return;
         }
@@ -498,21 +492,16 @@ public sealed class WorkspaceView : UserControl
         if (sheetPanel)
         {
             // AI, Inspector, Documentação…: a sheet over the bottom; the game stays above it when it is running.
-            var sheet = new Border
-            {
-                Height = state.Panel == SupportPanel.Ai ? CompactAiHeight(Bounds.Height)
-                    : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives && Bounds.Height > 0
-                        ? Math.Max(280, Math.Round(Bounds.Height * 0.5)) : 280,
-                Child = _support, Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised),
-                CornerRadius = new CornerRadius(LunetTokens.Radius.Xl, LunetTokens.Radius.Xl, 0, 0),
-                BorderBrush = LunetTokens.Brush(LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(0, 1, 0, 0),
-                BoxShadow = LunetTokens.Low,
-            };
+            var sheet = _sheetHost;
+            sheet.Height = state.Panel == SupportPanel.Ai ? CompactAiHeight(Bounds.Height)
+                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives && Bounds.Height > 0
+                    ? Math.Max(280, Math.Round(Bounds.Height * 0.5)) : 280;
+            Host(sheet, _support);
             DockPanel.SetDock(sheet, Dock.Bottom);
             _sheet = sheet;
             sheet.IsVisible = !_keyboardOpen || _typingInSheet || ReferenceEquals(focused, _support.Ai.Input);
-            root.Children.Add(sheet);
-            root.Children.Add(state.Tab == WorkspaceTab.Game ? _game : Body());
+            children.Add(sheet);
+            children.Add(state.Tab == WorkspaceTab.Game ? _game : Body());
         }
         else if (state.Tab == WorkspaceTab.Game || inPanel)
         {
@@ -521,17 +510,19 @@ public sealed class WorkspaceView : UserControl
             panel.IsVisible = _panelFull || !_keyboardOpen;
             if (_panelFull)
             {
-                root.Children.Add(panel);
+                panel.ClearValue(HeightProperty);
+                children.Add(panel);
             }
             else
             {
                 panel.Height = Bounds.Height > 0 ? Math.Max(240, Math.Round(Bounds.Height * 0.45)) : 320;
                 DockPanel.SetDock(panel, Dock.Bottom);
-                root.Children.Add(panel);
-                root.Children.Add(state.Tab is WorkspaceTab.Notes ? _notes : _code);
+                children.Add(panel);
+                children.Add(state.Tab is WorkspaceTab.Notes ? _notes : _code);
             }
         }
-        else root.Children.Add(Body());
+        else children.Add(Body());
+        Place(root, children);
         _support.Refresh();
 
         if (state.Panel == SupportPanel.Explorer)
@@ -539,15 +530,85 @@ public sealed class WorkspaceView : UserControl
             // The Explorer as a drawer from the left, over the code; a tap outside closes it.
             var scrim = new Border { Background = LunetTokens.Brush(LunetTokens.Color.Scrim), Name = "ExplorerScrim" };
             scrim.PointerPressed += (_, e) => { CancelFileCreation(); _shell.State.ShowPanel(SupportPanel.None); e.Handled = true; };
-            var drawer = new Border
-            {
-                Child = Explorer, Width = Bounds.Width > 0 ? Math.Min(340, Math.Round(Bounds.Width * 0.85)) : 320, HorizontalAlignment = HorizontalAlignment.Left,
-                Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised), BoxShadow = LunetTokens.Low, Name = "ExplorerDrawer",
-            };
-            Content = new Grid { Children = { root, LunetUi.Enter(scrim, 0, LunetTokens.Motion.Fast), LunetUi.Enter(drawer, 0, LunetTokens.Motion.Fast) } };
+            if (Explorer.Parent is not null && !ReferenceEquals(Explorer.Parent, _drawer)) Detach(Explorer);
+            _drawer.Child = Explorer;
+            _drawer.Width = Bounds.Width > 0 ? Math.Min(340, Math.Round(Bounds.Width * 0.85)) : 320;
+            ShowRoot([LunetUi.Enter(scrim, 0, LunetTokens.Motion.Fast), LunetUi.Enter(_drawer, 0, LunetTokens.Motion.Fast)]);
         }
-        else Content = root;
+        else ShowRoot(null);
         Refocus(focused);
+    }
+
+    // Persistent hosts (see Rebuild): created once, reused in every state.
+    private readonly DockPanel _root = new();
+    private readonly Grid _frame = new() { Name = "WorkspaceFrame" };
+    private readonly Border _sheetHost = new()
+    {
+        Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised),
+        CornerRadius = new CornerRadius(LunetTokens.Radius.Xl, LunetTokens.Radius.Xl, 0, 0),
+        BorderBrush = LunetTokens.Brush(LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(0, 1, 0, 0),
+        BoxShadow = LunetTokens.Low,
+    };
+    private readonly Border _leftColumn = new()
+    {
+        Width = 260, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+        BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 0, 1, 0), Name = "ExplorerColumn",
+    };
+    private readonly Border _rightColumn = new()
+    {
+        Width = 380, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+        BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(1, 0, 0, 0),
+    };
+    private readonly Border _drawer = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Left, Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised),
+        BoxShadow = LunetTokens.Low, Name = "ExplorerDrawer",
+    };
+    private readonly Border _bottomHost = new()
+    {
+        Name = "BottomPanel", Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+        BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 1, 0, 0),
+    };
+    private readonly DockPanel _bottomBody = new();
+    private readonly Grid _sideBySide = new() { ColumnDefinitions = new ColumnDefinitions("*,1,*") };
+    private readonly Control _sideDivider = LunetUi.Divider(vertical: true);
+
+    /// <summary>The root in the frame, with overlays (the Explorer drawer) above it; the root itself never moves.</summary>
+    private void ShowRoot(Control[]? overlays)
+    {
+        var want = new List<Control> { _root };
+        if (overlays is not null) want.AddRange(overlays);
+        Place(_frame, want);
+        if (!ReferenceEquals(Content, _frame))
+        {
+            if (_root.Parent is not null && !ReferenceEquals(_root.Parent, _frame)) Detach(_root);
+            Content = _frame;
+        }
+    }
+
+    /// <summary>Makes <paramref name="panel"/> hold exactly <paramref name="want"/>, in order, moving only what changed.</summary>
+    private static void Place(Panel panel, IReadOnlyList<Control> want)
+    {
+        var keep = new HashSet<Control>(want);
+        for (int i = panel.Children.Count - 1; i >= 0; i--)
+            if (!keep.Contains(panel.Children[i])) panel.Children.RemoveAt(i);
+        for (int i = 0; i < want.Count; i++)
+        {
+            var c = want[i];
+            int at = panel.Children.IndexOf(c);
+            if (at == i) continue;
+            if (at >= 0) { panel.Children.Move(at, i); continue; }
+            if (c.Parent is not null) Detach(c);
+            panel.Children.Insert(Math.Min(i, panel.Children.Count), c);
+        }
+    }
+
+    /// <summary>Puts <paramref name="child"/> in <paramref name="host"/>, leaving it attached when it is already there.</summary>
+    private static void Host(Decorator host, Control child)
+    {
+        if (ReferenceEquals(host.Child, child)) return;
+        if (child.Parent is not null) Detach(child);
+        host.Child = child;
     }
 
     private Border? _bottomPanel;
@@ -706,16 +767,11 @@ public sealed class WorkspaceView : UserControl
             tabs.Children.Add(b);
         }
         header.Children.Add(new ScrollViewer { Content = tabs, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
-        var body = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
-        body.Children.Add(header);
-        if (showSupport) { _support.HeaderInPanel = true; body.Children.Add(_support); }
-        else body.Children.Add(_game);
-        return new Border
-        {
-            Child = body, Name = "BottomPanel", Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 1, 0, 0),
-        };
+        if (showSupport) _support.HeaderInPanel = true;
+        Place(_bottomBody, [header, showSupport ? _support : _game]);
+        Host(_bottomHost, _bottomBody);
+        return _bottomHost;
     }
 
     private Control StatusBar()
@@ -783,12 +839,9 @@ public sealed class WorkspaceView : UserControl
         var state = _shell.State;
         if (state.CodeAndGameSideBySide)
         {
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*") };
-            grid.Children.Add(_code);
-            var divider = LunetUi.Divider(vertical: true); Grid.SetColumn(divider, 1); grid.Children.Add(divider);
-            Grid.SetColumn(_game, 2); grid.Children.Add(_game);
-            Grid.SetColumn(_code, 0);
-            return grid;
+            Grid.SetColumn(_code, 0); Grid.SetColumn(_sideDivider, 1); Grid.SetColumn(_game, 2);
+            Place(_sideBySide, [_code, _sideDivider, _game]);
+            return _sideBySide;
         }
         Grid.SetColumn(_code, 0); Grid.SetColumn(_game, 0);
         return state.Tab switch
@@ -871,10 +924,19 @@ public sealed class WorkspaceView : UserControl
 
     private Control AssetsView(WorkspaceTab tab)
     {
-        // Rebuilt from disk each time the tab is shown (a Studio may have added files).
+        // Rebuilt from disk each time the tab is entered (a Studio may have added files). While it stays on screen
+        // (a panel opened or closed over it) the same page is kept: rebuilding it was most of that switch (LUNET-549).
+        if (_resources?.Parent is not null) return _resources;
+        // Re-entering with the same project and the same files keeps the page too (its rows are only names).
+        var key = _shell.Workspace.Project is { } project
+            ? project.Name + "\n" + string.Join("\n", _shell.Workspace.Files()) : null;
+        if (_resources is not null && key is not null && key == _resourcesKey) return _resources;
         _resources = new ResourcesPage(_shell, this);
+        _resourcesKey = key;
         return _resources;
     }
+
+    private string? _resourcesKey;
 
     private static void Detach(Control c)
     {

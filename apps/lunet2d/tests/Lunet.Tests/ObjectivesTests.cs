@@ -48,7 +48,7 @@ public sealed class ObjectivesTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class NullVault : Lunet.Ai.ISecretVault
@@ -92,7 +92,7 @@ public sealed class RunButtonLayoutTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -122,7 +122,7 @@ public sealed class WorkspaceTabsTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -150,6 +150,6 @@ public sealed class DirtyTabTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

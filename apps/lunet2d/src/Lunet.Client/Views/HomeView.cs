@@ -113,12 +113,7 @@ public sealed class HomeView : UserControl
     /// </summary>
     private void BuildNav()
     {
-        var items = new List<(Destination Destination, string Label, string Icon)>
-        {
-            (Destination.Games, "Início", LunetIcons.Game), (Destination.Play, "Jogar", LunetIcons.Play),
-            (Destination.Learn, "Aprender", LunetIcons.Book), (Destination.Studios, "Studios", LunetIcons.Art),
-            (Destination.More, "Mais", LunetIcons.More),
-        };
+        var items = NavDestinations.Select(d => (Destination: d, NavItem(d).Label, NavItem(d).Icon)).ToList();
         _navGrid.Children.Clear();
         _navGrid.ColumnDefinitions = _rail ? new ColumnDefinitions("*") : new ColumnDefinitions(string.Join(",", items.Select(_ => "*")));
         _navGrid.RowDefinitions = _rail ? new RowDefinitions(string.Join(",", items.Select(_ => "Auto"))) : new RowDefinitions("*");
@@ -149,11 +144,34 @@ public sealed class HomeView : UserControl
         }
     }
 
+    private bool ReplaceNavTab(Destination destination)
+    {
+        var old = _navGrid.Children.OfType<Button>().FirstOrDefault(b => b.Name == "Nav-" + destination);
+        if (old is null) return !NavDestinations.Contains(destination); // not on the bar: nothing to change
+        var (label, icon) = NavItem(destination);
+        var tab = LunetUi.Tab(icon, label, destination == Selected, () => Go(destination));
+        tab.Name = old.Name;
+        Grid.SetRow(tab, Grid.GetRow(old)); Grid.SetColumn(tab, Grid.GetColumn(old)); tab.Margin = old.Margin;
+        _navGrid.Children[_navGrid.Children.IndexOf(old)] = tab;
+        return true;
+    }
+
+    private static readonly Destination[] NavDestinations = [Destination.Games, Destination.Play, Destination.Learn, Destination.Studios, Destination.More];
+
+    private static (string Label, string Icon) NavItem(Destination d) => d switch
+    {
+        Destination.Games => ("Início", LunetIcons.Game), Destination.Play => ("Jogar", LunetIcons.Play),
+        Destination.Learn => ("Aprender", LunetIcons.Book), Destination.Studios => ("Studios", LunetIcons.Art),
+        _ => ("Mais", LunetIcons.More),
+    };
+
     private void Select(Destination destination)
     {
         if (Selected == destination) return;
+        var previous = Selected;
         Selected = destination;
-        BuildNav();
+        // Latency (LUNET-549): only the two tabs whose state changed are replaced, not the whole bar.
+        if (!ReplaceNavTab(previous) || !ReplaceNavTab(destination)) BuildNav();
     }
 
     /// <summary>Mais: the destinations that still live in the previous screens.</summary>
@@ -340,16 +358,41 @@ public sealed class HomeView : UserControl
         return "editado em " + utc.ToLocalTime().ToString("dd/MM/yyyy");
     }
 
+    // Latency (LUNET-549): "editado há…" walked every file of every game on each return to the Home. Games change
+    // through the Lunet, so a game's time is kept until it is opened again (Forget) or the app restarts.
+    private readonly Dictionary<string, DateTime> _edited = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Drops the remembered edit time of a game (the shell calls it for the game being left).</summary>
+    public void Forget(string? name) { if (name is not null) _edited.Remove(name); }
+
     private DateTime LastEdited(string name)
+    {
+        if (_edited.TryGetValue(name, out var known)) return known;
+        var time = ScanLastEdited(name);
+        _edited[name] = time;
+        return time;
+    }
+
+    private DateTime ScanLastEdited(string name)
     {
         if (_shell.Workspace.Store.Root.LocalDirectory is not { } root) return DateTime.MinValue;
         var folder = Path.Combine(root, name);
         if (!Directory.Exists(folder)) return DateTime.MinValue;
         try
         {
-            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(Path.DirectorySeparatorChar + ".lunet" + Path.DirectorySeparatorChar))
-                .Select(File.GetLastWriteTimeUtc).DefaultIfEmpty(Directory.GetLastWriteTimeUtc(folder)).Max();
+            var latest = DateTime.MinValue;
+            bool any = false;
+            var pending = new Stack<DirectoryInfo>([new DirectoryInfo(folder)]);
+            while (pending.TryPop(out var dir))
+            {
+                foreach (var entry in dir.EnumerateFileSystemInfos())
+                {
+                    if (entry is DirectoryInfo sub) { if (sub.Name != ".lunet") pending.Push(sub); continue; }
+                    any = true;
+                    if (entry.LastWriteTimeUtc > latest) latest = entry.LastWriteTimeUtc;
+                }
+            }
+            return any ? latest : Directory.GetLastWriteTimeUtc(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
     }

@@ -241,6 +241,6 @@ public class ParticleTests
             Tap(290, 64); Assert.Equal(0, emitter.Count);
             Assert.NotEmpty(backend.Batches); Assert.False(host.IsFaulted, host.Fault?.ToString());
         }
-        finally { if (Directory.Exists(projectRoot)) Directory.Delete(projectRoot, true); }
+        finally { TempDirectory.Delete(projectRoot); }
     }
 }

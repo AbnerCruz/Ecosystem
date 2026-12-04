@@ -69,6 +69,6 @@ public class ButtonLaboratoryTests
             Assert.False(host.IsFaulted, host.Fault?.ToString()); host.Stop();
             Assert.Empty(backend.LiveTargets); Assert.Empty(backend.LiveShaders);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

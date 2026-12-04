@@ -95,7 +95,7 @@ public sealed class ProjectFolderTests
             // A different folder while the current copy has unpublished work: refused, nothing changes.
             Assert.Throws<IOException>(() => sync.Connect(back, "content://outra", new DiskTree(Path.Combine(files, "outra"))));
         }
-        finally { if (Directory.Exists(files)) Directory.Delete(files, true); }
+        finally { TempDirectory.Delete(files); }
     }
 
     [Fact]
@@ -138,6 +138,6 @@ public sealed class ProjectFolderTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(files)) Directory.Delete(files, true); }
+        finally { TempDirectory.Delete(files); }
     }
 }

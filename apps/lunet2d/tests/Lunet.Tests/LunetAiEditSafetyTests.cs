@@ -46,7 +46,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Throws<InvalidOperationException>(() => files.Write("Hero.cs", "", excerpt.Sha256));
             Assert.Equal(original, project.ReadText("Hero.cs"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Throws<InvalidOperationException>(() => files.Write("Hero.cs", string.Join("\n", lines), sha));
             Assert.Equal(original, project.ReadText("Hero.cs"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class LunetAiEditSafetyTests
             var small = files.Write("Small.cs", "class A {}\nclass B {}\n", "").Sha256;
             files.Write("Small.cs", "class A {}\n", small);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- surgical replace ----------
@@ -119,7 +119,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Contains("return 44;", project.ReadText("Hero.cs"));
             Assert.DoesNotContain("| ", project.ReadText("Hero.cs"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Contains("linhas 9", missing.Message);
             Assert.Equal(BigSource(3), project.ReadText("Hero.cs"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.False(outcome.IsError);
             Assert.Contains(" 3| public sealed class Hero", outcome.Content);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- undo survives cancel and restart ----------
@@ -198,7 +198,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.False(File.Exists(Path.Combine(project.Directory, "Enemy.cs")));
             Assert.True(new LunetAiSession(project, historyPath).CheckpointFor(answer)!.IsReverted);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- the model sees the real code ----------
@@ -222,7 +222,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Contains(LunetAiProjectFiles.Hash(BigSource(3)), prompt);
             Assert.Contains("lunet.files.replace", LunetAiSession.SystemPrompt);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- editor never overwrites the AI silently ----------
@@ -256,7 +256,7 @@ public sealed class LunetAiEditSafetyTests
             Assert.Contains("// minha", project.ReadText(entry));
             Assert.False(editor.ChangedOnDisk(project));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- helpers ----------

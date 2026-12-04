@@ -8,7 +8,7 @@ public sealed class ProjectZipImportTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "lunet-zip-" + Guid.NewGuid().ToString("N"));
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        TempDirectory.Delete(_root);
     }
 
     [Fact]

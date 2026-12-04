@@ -52,7 +52,7 @@ public sealed class LunetAiPromptSpeedTests
             project.Delete("Hero.cs");
             Assert.Empty(map.Symbols("Hero.cs"));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]

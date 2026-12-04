@@ -140,7 +140,7 @@ public sealed class AdvancedPhysicsLaboratoryTests
             Assert.Empty(backend.LiveTargets);
             Assert.Empty(backend.LiveShaders);
             loaded.Dispose();
-            Directory.Delete(root, true);
+            TempDirectory.Delete(root);
         }
     }
 }

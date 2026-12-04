@@ -74,7 +74,7 @@ public sealed class BackSequenceTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class NullVault : Lunet.Ai.ISecretVault

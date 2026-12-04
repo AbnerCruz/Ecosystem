@@ -112,6 +112,6 @@ public sealed class FrameworkAdvancedGateTests
             Assert.Empty(backend.LiveTextures); Assert.Empty(backend.LiveTargets); Assert.Empty(backend.LiveShaders);
             Assert.Equal(0, audio.LiveSounds);
         }
-        finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
+        finally { TempDirectory.Delete(temp); }
     }
 }

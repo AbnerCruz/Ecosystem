@@ -90,7 +90,7 @@ public sealed class StudioJourneyTests
                 Assert.Equal(5f, clip.Tracks.Single().Sample(1).X, 3);
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class StudioJourneyTests
                 Assert.Equal(view.Source, storage.ReadText(path));
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class StudioJourneyTests
                 Assert.Contains("corpo", reopened.GetLogicalDescendants().OfType<AvaloniaEdit.TextEditor>().Single().Text);
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     /// <summary>
@@ -229,7 +229,7 @@ public sealed class StudioJourneyTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class StudioJourneyTests
                 Assert.Equal(2, pages.Sum(p => p.Count));
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public sealed class StudioJourneyTests
                 Assert.True(saved.Items.Single(i => i.Id == house.Id).Position.X < house.Position.X - 0.1f);
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public sealed class StudioJourneyTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -414,6 +414,6 @@ public sealed class StudioJourneyTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

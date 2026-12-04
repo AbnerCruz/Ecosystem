@@ -39,6 +39,6 @@ public sealed class UpgradeDataTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

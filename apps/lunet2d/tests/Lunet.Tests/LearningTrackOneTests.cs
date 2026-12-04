@@ -10,7 +10,7 @@ public sealed class LearningTrackOneTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     [Fact]

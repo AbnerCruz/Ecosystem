@@ -385,7 +385,7 @@ public sealed class LunetAiIntentTests
     // ---------- helpers ----------
 
     private static string Temp() => Path.Combine(Path.GetTempPath(), "lunet-ai-intent-" + Guid.NewGuid().ToString("N"));
-    private static void Delete(string root) { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    private static void Delete(string root) { TempDirectory.Delete(root); }
 
     private static ToolContext Context() =>
         new("run", new AgentIdentity("a", "a", "a"), ContextPath.Create(new ContextStep(ContextLevel.Project, "p")));

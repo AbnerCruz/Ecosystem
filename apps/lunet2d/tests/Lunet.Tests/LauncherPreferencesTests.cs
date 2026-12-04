@@ -9,7 +9,7 @@ public sealed class LauncherPreferencesTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+        TempDirectory.Delete(_folder);
     }
 
     [Fact]

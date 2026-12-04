@@ -77,7 +77,7 @@ public sealed class AccessibilityAuditTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -113,7 +113,7 @@ public sealed class AccessibilityAuditTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class NullVault : Lunet.Ai.ISecretVault

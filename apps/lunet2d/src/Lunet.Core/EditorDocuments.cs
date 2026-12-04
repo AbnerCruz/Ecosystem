@@ -117,7 +117,10 @@ public sealed class EditorDocuments
         return new();
     }
 
-    public void Save(LunetProject project, string relativePath) => project.WriteText(relativePath, JsonSerializer.Serialize(this));
+    public void Save(LunetProject project, string relativePath) => project.WriteText(relativePath, ToJson());
+
+    /// <summary>The state as written to disk (callers compare it to skip writing what did not change).</summary>
+    public string ToJson() => JsonSerializer.Serialize(this);
 
     public static EditorDocuments Load(string path)
     {

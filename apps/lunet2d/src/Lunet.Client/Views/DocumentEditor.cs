@@ -233,6 +233,10 @@ public sealed class DocumentEditor : UserControl
         _sessionProject = _shell.Workspace.Project;
         _sessionFile = _sessionProject is null ? null : _tab == WorkspaceTab.Code ? ".lunet/editor-session.json" : ".lunet/notes-session.json"; // inside the game, through its files
         var session = _sessionProject is null ? new Lunet.Core.EditorDocuments() : Lunet.Core.EditorDocuments.Load(_sessionProject, _sessionFile!);
+        // What is on disk now: SaveSession skips the write while the state still serializes to the same text.
+        _savedSessionJson = null;
+        try { if (_sessionProject is not null && _sessionProject.Exists(_sessionFile!)) (_savedSessionJson, _savedSessionProject, _savedSessionFile) = (_sessionProject.ReadText(_sessionFile!), _sessionProject, _sessionFile); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException) { }
         session.Reconcile(_shell.Workspace.Files().Where(f => ProjectFiles.For(_tab, [f]).Count > 0));
         OpenPath = null; // the previous game's file must not be saved into this one
         _saved = null;
@@ -329,11 +333,21 @@ public sealed class DocumentEditor : UserControl
     }
 
     /// <summary>Writes the session next to the game (a lost session never loses code: it is only positions).</summary>
+    private string? _savedSessionJson, _savedSessionFile;
+    private object? _savedSessionProject;
+
     public void SaveSession()
     {
         if (_session is null || _sessionFile is null || _sessionProject is null) return;
         CaptureViewport();
-        try { _session.Save(_sessionProject, _sessionFile); }
+        // Latency (LUNET-549): leaving a game wrote this file every time; on the phone each write is a verified save.
+        var json = _session.ToJson();
+        if (json == _savedSessionJson && ReferenceEquals(_savedSessionProject, _sessionProject) && _savedSessionFile == _sessionFile) return;
+        try
+        {
+            _sessionProject.WriteText(_sessionFile, json);
+            (_savedSessionJson, _savedSessionProject, _savedSessionFile) = (json, _sessionProject, _sessionFile);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException) { }
     }
 

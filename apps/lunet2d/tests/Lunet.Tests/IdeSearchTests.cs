@@ -60,7 +60,7 @@ public sealed class IdeSearchTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class IdeSearchTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -109,6 +109,6 @@ public sealed class IdeSearchTests
 
             Assert.Equal("[x] [x] [x]\n", project.ReadText("C.cs"));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

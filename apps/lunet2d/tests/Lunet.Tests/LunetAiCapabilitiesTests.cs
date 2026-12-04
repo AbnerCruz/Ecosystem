@@ -22,7 +22,7 @@ public sealed class LunetAiCapabilitiesTests
             Assert.Empty(files.Search("missing", 5));
             Assert.Throws<ArgumentOutOfRangeException>(() => files.Search("dragon", 0));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class LunetAiCapabilitiesTests
             Assert.Throws<ArgumentOutOfRangeException>(() => files.ReadExcerpt("Content/Data/story.txt", 0, 3));
             Assert.Throws<ArgumentOutOfRangeException>(() => files.ReadExcerpt("Content/Data/story.txt", 1, LunetAiProjectFiles.MaxExcerptLines + 1));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class LunetAiCapabilitiesTests
             Assert.Equal(changed.Sha256, files.Read("Content/Data/config.txt").Sha256);
             Assert.Throws<InvalidOperationException>(() => files.Replace("Content/Data/config.txt", "saved", "oops", initial.Sha256));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]

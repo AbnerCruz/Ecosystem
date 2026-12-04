@@ -139,7 +139,7 @@ public sealed class LunetAiExpertiseTests
                 JsonSerializer.SerializeToElement(new { path = "../x.png" })), Ctx(), TestContext.Current.CancellationToken);
             Assert.True(outside.IsError);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class FakeImages(LunetAiImage image) : ILunetAiImages
@@ -178,7 +178,7 @@ public sealed class LunetAiExpertiseTests
             Assert.False(outcome.IsError);
             Assert.Contains("contorno escuro", outcome.Content);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class LunetAiExpertiseTests
             Assert.Contains("#00FF00", outcome.Content);
             Assert.Contains("16×16", outcome.Content);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class LunetAiExpertiseTests
             Assert.True(File.Exists(Path.Combine(project.Directory, "Assets", "desenho.png")));
             Assert.Contains(reply.Changes, c => c.Path == "Assets/desenho.sprite.json");
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class Scripted(params (string Tool, object Input)[] calls) : IModelProvider

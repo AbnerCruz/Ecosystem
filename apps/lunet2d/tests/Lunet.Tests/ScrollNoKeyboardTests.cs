@@ -68,6 +68,6 @@ public sealed class ScrollNoKeyboardTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

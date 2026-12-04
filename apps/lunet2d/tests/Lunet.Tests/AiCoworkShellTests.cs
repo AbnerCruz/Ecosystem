@@ -95,7 +95,7 @@ public sealed class AiCoworkShellTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class AiCoworkShellTests
                 Assert.Null(AvaloniaAiImages.Instance.Load(Path.Combine(dir, "c.png"), "c.png")); // unreadable ≠ crash
             });
         }
-        finally { Directory.Delete(dir, true); }
+        finally { TempDirectory.Delete(dir); }
     }
 
     private sealed class Hold(List<string> log) : IDisposable { public void Dispose() => log.Add("release"); }
@@ -177,6 +177,6 @@ public sealed class AiCoworkShellTests
                 }
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

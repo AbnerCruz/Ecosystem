@@ -20,7 +20,10 @@ public sealed class LunetShell : UserControl
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly System.Diagnostics.Stopwatch _clock = new();
     private readonly HomeView _home;
-    private readonly WorkspaceView _workspaceView;
+    // Latency (LUNET-549): the Workspace (editor, panels, Explorer) is built on first use, not at start;
+    // it was about two thirds of the shell constructor, paid even when the person stays on Home.
+    private WorkspaceView? _workspaceViewOrNull;
+    private WorkspaceView _workspaceView => _workspaceViewOrNull ??= new WorkspaceView(this);
     private double _lastTick;
     private WorkspaceTab _visibleWorkspaceTab;
 
@@ -39,7 +42,6 @@ public sealed class LunetShell : UserControl
         Methods = new MethodCatalog(Path.Combine(projectsRoot, ".lunet", "metodos.json"));
         Game = new GameSession(Workspace);
         _home = new HomeView(this);
-        _workspaceView = new WorkspaceView(this);
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         FontFamily = LunetTokens.UiFont;
 
@@ -50,7 +52,7 @@ public sealed class LunetShell : UserControl
             _workspaceView.RefreshTopBar();
             if (State.Panel != SupportPanel.None) _workspaceView.Support.Refresh();
         };
-        Game.Log += line => Avalonia.Threading.Dispatcher.UIThread.Post(() => _workspaceView.Support.Append(line));
+        Game.Log += line => Avalonia.Threading.Dispatcher.UIThread.Post(() => (_workspaceViewOrNull ?? _workspaceView).Support.Append(line));
         _timer.Tick += (_, _) => TickGame();
         // A finger lifted on a text field asks for the keyboard explicitly (after focus has settled on it).
         // Only a tap on the field itself: a key of the code bar or its ⌄ (which closes the keyboard) keep their meaning.
@@ -157,7 +159,7 @@ public sealed class LunetShell : UserControl
     /// <summary>Applies the settings to what is open: the code editor and the screen.</summary>
     public void ApplySettings()
     {
-        if (_workspaceView?.Code.Surface is CodeSurface code) code.Apply(Settings);
+        if (_workspaceViewOrNull?.Code.Surface is CodeSurface code) code.Apply(Settings);
         KeepScreenOn?.Invoke(Settings.KeepScreenOn);
     }
 
@@ -300,6 +302,7 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
+        _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
         {
@@ -317,7 +320,26 @@ public sealed class LunetShell : UserControl
         _ = DocsLibrary.WarmUpAsync(); // after the game opens, never on the cold start path
         _workspaceView.Load();
         ApplySettings();
+        CompileWarmUp = WarmUpCompiler(project);
     }
+
+    /// <summary>
+    /// Latency (LUNET-549): the first ▶ of a game paid for loading and JIT-compiling Roslyn (about 1 s on a desktop,
+    /// several on a phone). Shortly after the game opens, it is compiled once in the background; ▶ then finds the
+    /// result cached, or recompiles only what changed. Errors here are ignored: ▶ reports them as usual.
+    /// </summary>
+    public Task CompileWarmUp { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Delay before the background compile, so it never competes with the game's first frames.</summary>
+    public static TimeSpan CompileWarmUpDelay { get; set; } = TimeSpan.FromSeconds(1.5);
+
+    private Task WarmUpCompiler(Lunet.Core.LunetProject project) => Task.Run(async () =>
+    {
+        await Task.Delay(CompileWarmUpDelay);
+        if (!ReferenceEquals(Workspace.Project, project) || Game.State == GameState.Compiling) return;
+        try { Workspace.Compile(project); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException or InvalidOperationException) { }
+    });
 
     private static IEnumerable<(string Path, string Text)> ReadEditorSources(Lunet.Core.LunetProject project)
     {
@@ -382,7 +404,7 @@ public sealed class LunetShell : UserControl
     /// <summary>Writes a game as a ZIP (the same format as the previous screens and the importer). The open game is saved first.</summary>
     public void ExportProjectZip(string name, Stream destination)
     {
-        if (State.Project == name) _workspaceView.SaveAll();
+        if (State.Project == name) _workspaceViewOrNull?.SaveAll();
         Workspace.Store.Open(name).ExportZip(destination);
     }
 
@@ -402,7 +424,7 @@ public sealed class LunetShell : UserControl
     }
 
     /// <summary>Back to the Home. Saving and stopping happen in <see cref="Render"/>, so every way back (button, Back, Esc) does it.</summary>
-    public void GoHome() { if (_workspaceView.SaveAll()) State.GoHome(); }
+    public void GoHome() { if (TrySaveAll()) State.GoHome(); }
 
     /// <summary>
     /// Plays a game: full screen on its own (Android: the head's <see cref="PlayGame"/>), else running in the
@@ -509,7 +531,7 @@ public sealed class LunetShell : UserControl
     public void RecoverFrom(Exception error)
     {
         CaughtFailures++;
-        try { _workspaceView.SaveAll(); }
+        try { _workspaceViewOrNull?.SaveAll(); }
         catch (Exception saveError) { error = new AggregateException(error, saveError); }
         try { Report("Erro interno recuperado (o trabalho foi salvo): " + error.GetType().Name + ": " + error.Message + "\n" + error.StackTrace); }
         catch { LastReport = error.Message; }
@@ -573,7 +595,7 @@ public sealed class LunetShell : UserControl
     /// <summary>Saves open documents and stops the game (the head calls it when the app goes away).</summary>
     /// <summary>Saves the open documents now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
-    public bool TrySaveAll() => _workspaceView.SaveAll();
+    public bool TrySaveAll() => _workspaceViewOrNull?.SaveAll() ?? true;
 
     public void CancelStudioAudio()
     {
@@ -670,8 +692,9 @@ public sealed class LunetShell : UserControl
         if (State.Level == ShellLevel.Home)
         {
             if (ReferenceEquals(Content, _home)) return;
-            _workspaceView.SaveAll();
+            _workspaceViewOrNull?.SaveAll();
             StopGame();
+            _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             Content = _home;
             return;

@@ -221,7 +221,7 @@ public sealed class ProjectJourneyTests
         finally
         {
             if (!keepArtifacts && Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                TempDirectory.Delete(root);
         }
     }
     private static void AddAuthoredResources(LunetProject project, SpriteDocument sprite)

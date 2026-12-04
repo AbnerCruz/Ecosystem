@@ -190,6 +190,6 @@ public class SceneTests
             Tap(100, 23); Assert.Equal(6, Field("page")); for (int next = 7; next < 12; next++) { Tap(100, 23); Assert.Equal(next, Field("page")); } Tap(100, 23); Assert.Equal(0, Field("page")); start = entity.Transform.Position; host.Tick(1.0 / 60); Assert.Equal(start, entity.Transform.Position);
             Assert.False(host.IsFaulted, host.Fault?.ToString()); host.Stop(); Assert.Empty(backend.LiveTargets); Assert.Empty(backend.LiveShaders);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

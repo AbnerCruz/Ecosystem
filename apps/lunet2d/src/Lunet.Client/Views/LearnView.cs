@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -83,6 +84,7 @@ public sealed class LearnView : UserControl
         _title.Text = title;
         Showing = showing;
         _page.Children.Clear();
+        _generation++;
         _scroll.Offset = default;
     }
 
@@ -108,6 +110,11 @@ public sealed class LearnView : UserControl
             card.Children.Add(resume);
             _page.Children.Add(LunetUi.Card(card));
         }
+        // Latency (LUNET-549): about 60 rows of text were laid out before the first frame, most of them below the
+        // fold. The first screenful goes in now; the rest follows right after, in the same order.
+        int generation = _generation;
+        var later = new List<Control>();
+        void Add(Control c) { if (_page.Children.Count < FirstScreenful) _page.Children.Add(c); else later.Add(c); }
         string? track = null;
         foreach (var course in LearningCatalog.Courses)
         {
@@ -116,17 +123,26 @@ public sealed class LearnView : UserControl
                 track = course.Track;
                 var heading = LunetUi.Text(track, LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary, FontWeight.SemiBold);
                 heading.Margin = new Thickness(0, LunetTokens.Space.M, 0, 0);
-                _page.Children.Add(heading);
+                Add(heading);
             }
             var done = progress is null ? 0 : LearningCatalog.Projects.Where(p => p.CourseId == course.Id).Sum(p => progress.CompletedCountFor(p.Id));
             var steps = LearningCatalog.Projects.Where(p => p.CourseId == course.Id).Sum(p => p.Steps.Count);
             var c = course;
-            _page.Children.Add(Row(course.Title,
+            Add(Row(course.Title,
                 // The course id is the catalog's identity, not something to read: it stays in the automation id only.
                 course.Available ? (done == 0 ? $"{steps} objetivos" : $"{done} de {steps} objetivos") : "Em breve",
                 course.Available ? () => Go(() => ShowCourse(c.Id)) : null, "Course-" + course.Id));
         }
+        if (later.Count > 0)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (generation != _generation) return; // the page changed meanwhile
+                foreach (var c in later) _page.Children.Add(c);
+            }, DispatcherPriority.Background);
     }
+
+    private const int FirstScreenful = 16;
+    private int _generation;
 
     // ---- course ----
 

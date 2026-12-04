@@ -46,7 +46,7 @@ public sealed class DirectProjectFolderTests
             Assert.DoesNotContain("Novo", target.List());
             Assert.Equal("Novo", target.Restore(trash.Id).Name);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class Folder(DiskProjectFiles disk) : IProjectFiles

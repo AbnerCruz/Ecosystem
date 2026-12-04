@@ -12,7 +12,7 @@ public class ContentTests : IDisposable
 
     public ContentTests() => Directory.CreateDirectory(_root);
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TempDirectory.Delete(_root);
 
     /// <summary>Codifica um PNG (CRC zerado: o decodificador não o verifica).</summary>
     internal static byte[] EncodePng(int width, int height, int colorType, byte[] scanlines, byte[]? palette = null, byte[]? trns = null)
@@ -253,7 +253,7 @@ public class AudioTests : IDisposable
         File.WriteAllBytes(Path.Combine(_root, "jump.wav"), [1, 2, 3]);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TempDirectory.Delete(_root);
 
     private sealed class FakeAudio : Lunet.Audio.IAudioBackend
     {

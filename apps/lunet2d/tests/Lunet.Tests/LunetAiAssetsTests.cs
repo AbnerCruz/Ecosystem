@@ -65,7 +65,7 @@ public sealed class LunetAiAssetsTests
             Assert.False(File.Exists(Path.Combine(project.Directory, "Assets/heroi.png")));
             Assert.False(File.Exists(Path.Combine(project.Directory, "Assets/heroi.sprite.json")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class LunetAiAssetsTests
             Assert.Equal("alterado por outro processo", File.ReadAllText(outside));
             Assert.Empty(reply.Changes);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class ScriptedEscape : IModelProvider
@@ -120,6 +120,6 @@ public sealed class LunetAiAssetsTests
             Assert.True(outcome.IsError);
             Assert.Equal(before, project.ListFiles().Count);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

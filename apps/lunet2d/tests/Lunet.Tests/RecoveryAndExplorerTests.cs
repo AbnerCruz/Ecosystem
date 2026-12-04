@@ -8,7 +8,7 @@ public class RecoveryAndExplorerTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     private LunetProject NewProject() => new ProjectStore(_root).Create("p");
@@ -165,7 +165,7 @@ public class EditorSessionTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     [Fact]

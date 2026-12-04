@@ -91,6 +91,6 @@ public sealed class PhysicsStudioJourneyTests
                 PhysicsPreviewSession.Validate(storage.ReadText(path));
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

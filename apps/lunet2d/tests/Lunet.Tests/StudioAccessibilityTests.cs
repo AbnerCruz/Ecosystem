@@ -37,7 +37,7 @@ public sealed class StudioAccessibilityTests
                 Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -73,6 +73,6 @@ public sealed class StudioAccessibilityTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
