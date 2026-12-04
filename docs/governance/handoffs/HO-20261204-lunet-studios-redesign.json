@@ -33,7 +33,7 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "1555/1555; teste vermelho antes (modelo visível 276 de 588 em 320x640)",
-      "tested_commit": "working-tree on 545e34c"
+      "tested_commit": "196e45e"
     }
   ],
   "known_issues": [
