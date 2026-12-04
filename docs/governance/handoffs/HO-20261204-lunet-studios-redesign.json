@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261204-lunet-studios-redesign",
   "category": "HANDOFF",
-  "timestamp": "2026-12-04T15:05:56Z",
+  "timestamp": "2026-12-04T15:46:08Z",
   "agent": {
     "id": "claude-lunet-geometria-jornada",
     "kind": "ai-agent",
@@ -46,12 +46,20 @@
       "result": "passed",
       "evidence": "1557/1557 (inclui StudioSheetDetentTests e jornada Geometria 320x640/412x915)",
       "tested_commit": "67fb10c"
+    },
+    {
+      "check": "Jornada Geometria no emulador Android 13 (API 33), lunet2d-release run 47361511373",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "logcat: geometria=face selecionadas=1; geometria=exportada faces=8 (docs/audits/studios-redesign-2026-12-04/README.md)",
+      "tested_commit": "c9a31f7"
     }
   ],
   "known_issues": [
     "Não testado em aparelho físico: toque, arrasto do painel, layout e percepção da espiada no telefone real.",
     "Studios Sprite/Mapa/Som/Vetor/Atlas/Shader/Módulo/Música não usam StudioSheet.Fit; ainda sem a altura grande dimensionada pela tela.",
-    "Valores de peek do Material 3 não confirmados no spec (página não lida)."
+    "Valores de peek do Material 3 não confirmados no spec (página não lida).",
+    "No Android a barra de navegação do app fica visível sobre o Studio e ocupa ~64 dp do modelo (captura do emulador)."
   ],
   "blockers": [],
   "next_actions": [
