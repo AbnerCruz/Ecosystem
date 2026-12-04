@@ -927,9 +927,16 @@ public sealed class WorkspaceView : UserControl
         // Rebuilt from disk each time the tab is entered (a Studio may have added files). While it stays on screen
         // (a panel opened or closed over it) the same page is kept: rebuilding it was most of that switch (LUNET-549).
         if (_resources?.Parent is not null) return _resources;
+        // Re-entering with the same project and the same files keeps the page too (its rows are only names).
+        var key = _shell.Workspace.Project is { } project
+            ? project.Name + "\n" + string.Join("\n", _shell.Workspace.Files()) : null;
+        if (_resources is not null && key is not null && key == _resourcesKey) return _resources;
         _resources = new ResourcesPage(_shell, this);
+        _resourcesKey = key;
         return _resources;
     }
+
+    private string? _resourcesKey;
 
     private static void Detach(Control c)
     {
