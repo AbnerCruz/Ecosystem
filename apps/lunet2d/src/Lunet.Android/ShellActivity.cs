@@ -850,14 +850,22 @@ public sealed class ShellActivity : AvaloniaActivity
             if (view.Document.Objects.Length != 1 || !view.HasPreviewFrame)
                 throw new InvalidOperationException("O Studio não apresentou uma prévia de geometria.");
 
-            var viewport = view.PreviewViewport;
-            var point = viewport.PointToScreen(view.ModelPoint());
             var content = FindViewById<global::Android.Views.ViewGroup>(global::Android.Resource.Id.Content);
             if (content?.GetChildAt(0) is not AvaloniaView host) throw new InvalidOperationException("Host Android ausente.");
             int[] origin = [0, 0];
             host.GetLocationOnScreen(origin);
             var tab = view.FaceTab.PointToScreen(new Avalonia.Point(view.FaceTab.Bounds.Width / 2, view.FaceTab.Bounds.Height / 2));
-            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano x={point.X + origin[0]} y={point.Y + origin[1]} tabX={tab.X + origin[0]} tabY={tab.Y + origin[1]}");
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=plano tabX={tab.X + origin[0]} tabY={tab.Y + origin[1]}");
+
+            // The face point is taken only after Faces opened and the layout settled: the tools sheet can move the view.
+            for (int attempt = 0; attempt < 150 && !view.FaceMode; attempt++) await Task.Delay(100);
+            if (!view.FaceMode) throw new InvalidOperationException("As ferramentas de Faces não abriram.");
+            await Task.Delay(500);
+            var point = view.PreviewViewport.PointToScreen(view.FacePoint());
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=faces x={point.X + origin[0]} y={point.Y + origin[1]}");
+            for (int attempt = 0; attempt < 150 && view.SelectedFaces == 0; attempt++) await Task.Delay(100);
+            global::Android.Util.Log.Info("lunet-e2e", $"geometria=face selecionadas={view.SelectedFaces}");
+            if (view.SelectedFaces != 1) throw new InvalidOperationException($"O toque selecionou {view.SelectedFaces} faces.");
 
             for (int attempt = 0; attempt < 250 && !studios.Storage.Exists(glb); attempt++) await Task.Delay(200);
             if (!studios.Storage.Exists(glb)) throw new InvalidOperationException("O Studio não exportou a geometria.");
