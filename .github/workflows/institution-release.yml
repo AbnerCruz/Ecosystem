@@ -73,7 +73,8 @@ jobs:
           dotnet build src/Institution.Android -c Release -p:AndroidBuildNumber=${{ github.run_number }}
           v=$(tr -d '[:space:]' < VERSION)
           apk=src/Institution.Android/bin/Release/net10.0-android/io.ecosystem.institution-Signed.apk
-          cert=$("$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          cert=$("$signer" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           [ "$cert" = "$CERT_SHA256" ] || { echo "certificado inesperado: $cert"; exit 1; }
           cp "$apk" release/instituicao-$v-beta.apk
           (cd release && sha256sum * > SHA256SUMS)
