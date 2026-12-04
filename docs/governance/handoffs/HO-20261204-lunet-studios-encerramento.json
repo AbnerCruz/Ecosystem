@@ -1,0 +1,77 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-lunet-studios-encerramento",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T00:30:00Z",
+  "agent": {
+    "id": "claude-lunet-studios-encerramento",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
+  "task_id": "LUNET-548",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-studios-pendencias",
+  "base_commit": "c934da7217e90c85f337113f1b18a3572d821d1b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md",
+    "docs/governance/handoffs/HO-20261204-lunet-studios-encerramento.json"
+  ],
+  "work_completed": [
+    "Missão de implementação dos Studios encerrada por ordem do proprietário (04/12). Nenhuma alteração de produto neste registro.",
+    "Conclusão técnica registrada: 0.0.1-dev.1000624 (PR #1074) preservada integralmente; 0.0.1-dev.1000626 (PRs #1077 e #1080) com suíte headless e jornada no emulador verdes.",
+    "Maturidade do produto separada da conclusão técnica: validação física, qualidade da UX dos Studios, espaço do modelo na Geometria em tela pequena e partida a frio continuam não demonstrados.",
+    "Uma alteração exploratória não commitada (workspace construído no primeiro uso, LUNET-535) foi descartada ao encerrar a missão; não entrou em nenhum PR."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks.",
+      "tested_commit": "c934da7217e90c85f337113f1b18a3572d821d1b"
+    }
+  ],
+  "known_issues": [
+    "Não testado no aparelho: 0.0.1-dev.1000624 (fundação gráfica, Frontier BASE/MAX, GLES × wgpu); https://github.com/AbnerCruz/Ecosystem/releases/tag/lunet2d-v0.0.1-dev.1000624 . Aguarda o retorno do proprietário.",
+    "Não testado no aparelho: Studios da 0.0.1-dev.1000626 (Animação, Interface, Partículas, Geometria, Sprite, Aprender), inclusive toque, arraste, pinça, layout, desempenho percebido e instalação por cima; https://github.com/AbnerCruz/Ecosystem/releases/tag/lunet2d-v0.0.1-dev.1000626 . Aguarda o retorno do proprietário.",
+    "Conclusão técnica não equivale a maturidade: CI, headless e emulador não validam toque, layout, desempenho percebido nem instalação (NN-017).",
+    "A estrutura atual dos Studios não foi comparada com ferramentas profissionais de autoria mobile; não deve ser tratada como desenho final.",
+    "Geometria em tela pequena (emulador 320×640): o modelo fica numa faixa estreita com o painel aberto.",
+    "Partida a frio 3.138 ms no emulador; meta < 1,5 s no moto g32 não atingida (LUNET-535, PR #1081)."
+  ],
+  "blockers": [
+    "Retorno dos testes físicos do proprietário."
+  ],
+  "next_actions": [
+    "Aguardar o retorno dos testes físicos.",
+    "Missão independente: estudo aprofundado de ferramentas profissionais de autoria mobile e, depois, reformulação estrutural dos Studios."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "O que não foi testado no aparelho está em known_issues (ADD-0035); nada de CI ou emulador apresentado como teste no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado review: a missão está encerrada tecnicamente, sem afirmar maturidade do produto."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "studios-closing-record",
+      "status": "product-specific",
+      "rationale": "Registro de estado do Lunet."
+    }
+  ]
+}

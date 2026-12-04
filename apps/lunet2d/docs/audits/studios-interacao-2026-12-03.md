@@ -88,3 +88,27 @@ Fontes desta auditoria: commits da branch (`git log origin/main..HEAD`), seus co
 - **Capturas incompletas.** Não há captura registrada para a linha do tempo da Animação, a Interface reformulada, as Partículas com palco e a Geometria com lens shift.
 - **Versão.** As entradas foram adicionadas à seção de topo do CHANGELOG (`0.0.1-dev.1000623`), conforme a instrução desta revisão. A numeração e o estágio continuam com o proprietário.
 - **Suíte completa não rodada nesta revisão.** Esta auditoria é documental; os testes citados são os do estado registrado nos commits.
+
+## Encerramento da missão (04/12/2026, ordem do proprietário)
+
+A missão de implementação dos Studios está **encerrada**. Nenhuma alteração nova de produto entra a partir daqui; a reformulação estrutural dos Studios será uma **missão independente**, depois de um estudo aprofundado de ferramentas profissionais de autoria mobile.
+
+### Conclusão técnica (o que está feito e verificado por automação)
+
+| Versão | O que entrou | Evidência automática |
+|---|---|---|
+| `0.0.1-dev.1000624` (PR #1074) | Fundação gráfica espacial e Studios de autoria (LUNET-547/548). **Preservada integralmente.** | CI verde, jornada e benchmark GLES × wgpu no emulador; APK, SHA-256 e roteiro no PR #1074. |
+| `0.0.1-dev.1000626` (PRs #1077 e #1080) | Studios com viewport, linha do tempo e tela; Sprite refinado; D6; Aprender sem IDs; jornada da Geometria corrigida (`ModelPoint`). | Suíte headless de 1.550 testes; jornada completa no emulador do CI. |
+
+As jornadas pendentes desta auditoria foram fechadas depois: a Geometria tem jornada de interface (`Geometry_PlaneFaceTapExtrude_SavesEightFaces`) e o script do emulador foi ajustado (PR #1080).
+
+### Maturidade do produto (o que **não** está demonstrado)
+
+Conclusão técnica não é maturidade. Nada abaixo foi validado em aparelho, e CI, headless ou emulador não substituem esse teste (NN-017):
+
+- **Validação física pendente** das versões 1000624 e 1000626: toque, arraste, pinça, desempenho percebido, instalação por cima e legibilidade em tela real.
+- **Qualidade da UX dos Studios não comprovada.** A revisão de 02–03/12 mudou a estrutura (conteúdo como área principal, ferramentas em ícones, painel recolhível), mas não foi comparada com ferramentas profissionais de autoria mobile nem testada por quem cria. Ela não deve ser tratada como o desenho final.
+- **Limite observado no emulador (320×640):** com o painel da Geometria aberto, o modelo fica com uma faixa estreita no topo da tela. Registrado para a missão de reformulação, sem correção nesta missão.
+- **Partida a frio (LUNET-535):** 3.138 ms no emulador. O AOT perfilado padrão não compensou (PR #1081); meta de < 1,5 s no moto g32 não atingida.
+
+O próximo passo depende do retorno dos testes físicos do proprietário.
