@@ -114,3 +114,28 @@ public sealed class WorkspaceReconcileTests
         finally { TempDirectory.Delete(root); }
     }
 }
+
+/// <summary>LUNET-549: a game is compiled in the background after it opens, so the first ▶ finds it ready.</summary>
+public sealed class CompileWarmUpTests
+{
+    [Fact]
+    public void OpeningAGame_CompilesItInTheBackground_SoTheFirstRunIsCached()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "lunet-warm-" + Guid.NewGuid().ToString("N"));
+        var delay = LunetShell.CompileWarmUpDelay;
+        LunetShell.CompileWarmUpDelay = TimeSpan.Zero;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                shell.CreateProject();
+                Assert.True(shell.CompileWarmUp.Wait(TimeSpan.FromSeconds(60)));
+                var result = shell.Workspace.Compile(shell.Workspace.Project!);
+                Assert.True(result.Success);
+                Assert.True(result.FromCache);
+            });
+        }
+        finally { LunetShell.CompileWarmUpDelay = delay; TempDirectory.Delete(root); }
+    }
+}

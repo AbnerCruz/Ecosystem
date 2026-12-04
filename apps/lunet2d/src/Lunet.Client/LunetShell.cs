@@ -320,7 +320,26 @@ public sealed class LunetShell : UserControl
         _ = DocsLibrary.WarmUpAsync(); // after the game opens, never on the cold start path
         _workspaceView.Load();
         ApplySettings();
+        CompileWarmUp = WarmUpCompiler(project);
     }
+
+    /// <summary>
+    /// Latency (LUNET-549): the first ▶ of a game paid for loading and JIT-compiling Roslyn (about 1 s on a desktop,
+    /// several on a phone). Shortly after the game opens, it is compiled once in the background; ▶ then finds the
+    /// result cached, or recompiles only what changed. Errors here are ignored: ▶ reports them as usual.
+    /// </summary>
+    public Task CompileWarmUp { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Delay before the background compile, so it never competes with the game's first frames.</summary>
+    public static TimeSpan CompileWarmUpDelay { get; set; } = TimeSpan.FromSeconds(1.5);
+
+    private Task WarmUpCompiler(Lunet.Core.LunetProject project) => Task.Run(async () =>
+    {
+        await Task.Delay(CompileWarmUpDelay);
+        if (!ReferenceEquals(Workspace.Project, project) || Game.State == GameState.Compiling) return;
+        try { Workspace.Compile(project); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException or InvalidOperationException) { }
+    });
 
     private static IEnumerable<(string Path, string Text)> ReadEditorSources(Lunet.Core.LunetProject project)
     {
