@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using Lunet.Client.Shell;
 using Lunet.Client.Ui;
 using Lunet.Core;
 using SpriteDocument = Lunet.Studio.SpriteDocument;
+using SpriteLayerBlend = Lunet.Studio.SpriteLayerBlend;
 using SpriteHistory = Lunet.Studio.SpriteHistory;
 using SpriteColor = Lunet.Studio.SpriteColor;
 using SpriteFloating = Lunet.Studio.SpriteFloating;
@@ -18,7 +20,7 @@ using SpriteSelection = Lunet.Studio.SpriteSelection;
 namespace Lunet.Client.Views;
 
 /// <summary>The drawing tools of the Sprite Studio.</summary>
-public enum SpriteTool { Pencil, Eraser, Fill, Picker, Select }
+public enum SpriteTool { Pencil, Eraser, Fill, Picker, Select, Line, Rectangle, Ellipse }
 
 /// <summary>How the Select tool picks pixels.</summary>
 public enum SpriteSelectMode { Rectangle, Lasso, Wand }
@@ -31,6 +33,7 @@ public sealed class PixelCanvas : ZoomCanvas
 {
     private WriteableBitmap? _bitmap, _onion;
     private SpriteDocument _doc = SpriteDocument.Create(16);
+    private uint[] _composite = [];
 
     public PixelCanvas() => AutomationProperties.SetName(this, "Tela de pintura");
 
@@ -46,15 +49,28 @@ public sealed class PixelCanvas : ZoomCanvas
     public void Show(SpriteDocument doc, int frame, bool onion, uint[]? pixels = null)
     {
         _doc = doc;
-        _bitmap = Bitmap(pixels ?? doc.Frames[frame], _bitmap);
-        _onion = onion && frame > 0 ? Bitmap(doc.Frames[frame - 1], _onion) : null;
+        int count = doc.Width * doc.Height;
+        if (_composite.Length != count) _composite = new uint[count];
+        doc.CompositeFrame(frame, _composite, pixels);
+        _bitmap = Bitmap(_composite, _bitmap);
+        if (onion && frame > 0)
+        {
+            doc.CompositeFrame(frame - 1, _composite);
+            _onion = Bitmap(_composite, _onion);
+        }
+        else if (_onion is not null) { _onion.Dispose(); _onion = null; }
         InvalidateVisual();
     }
 
     private WriteableBitmap Bitmap(uint[] pixels, WriteableBitmap? reuse)
     {
-        var bitmap = reuse is { } b && b.PixelSize.Width == _doc.Width && b.PixelSize.Height == _doc.Height ? b
-            : new WriteableBitmap(new PixelSize(_doc.Width, _doc.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+        if (reuse is not null && reuse.PixelSize != new PixelSize(_doc.Width, _doc.Height))
+        {
+            reuse.Dispose();
+            reuse = null;
+        }
+        var bitmap = reuse ?? new WriteableBitmap(new PixelSize(_doc.Width, _doc.Height), new Vector(96, 96),
+            PixelFormat.Bgra8888, AlphaFormat.Unpremul);
         using var buffer = bitmap.Lock();
         unsafe
         {
@@ -134,12 +150,18 @@ public sealed class SpriteStudioView : UserControl
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _colors = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly StackPanel _frames = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
-    private readonly TextBlock _title = LunetUi.Title("");
+    private readonly TextBlock _state = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
+    private Button _undoButton = null!, _redoButton = null!;
     private readonly TextBlock _info = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new();
     private readonly Border _picker = new() { IsVisible = false, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S) };
     private readonly StackPanel _selectionBar = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly ScrollViewer _selectionRow;
+    private readonly StackPanel _layerTools = new() { Spacing = 3 };
+    private readonly Expander _layers = new() { Header = "Camadas e animação" };
+    private bool _onionEnabled = true;
+    private (int X, int Y) _shapeStart;
+    private uint[]? _shapeOriginal;
     private bool _dirty;
     private bool _playing;
     private SpriteSelection? _selection;
@@ -156,51 +178,79 @@ public sealed class SpriteStudioView : UserControl
         _close = close;
         // A game's folder, or the standalone Studio folder (Home → Studios) when given.
         _storage = storage ?? new StudioAssetWorkspace(shell.Workspace.Project!.Files);
-        Document = _storage.Exists(path)
-            ? SpriteDocument.Parse(_storage.ReadText(path)) : SpriteDocument.Create(16);
+        // A sprite this Lunet cannot read (newer version, damaged) opens empty with a notice and is never overwritten.
+        try { Document = _storage.Exists(path) ? SpriteDocument.Parse(_storage.ReadText(path)) : SpriteDocument.Create(16); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException or NotSupportedException) { _unreadable = e.Message; Document = SpriteDocument.Create(16); }
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_unreadable is null) return;
+            _info.Text = "Este arquivo não pôde ser aberto: " + _unreadable + " Ele foi preservado sem mudanças; nada será salvo por cima.";
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+        };
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         if (PaletteView.Load(shell) is { Colors.Count: > 0 } palette) GamePalette = palette.Argb;
-        _canvas.Paint += Paint;
-        _canvas.StrokeEnded += () => { if (Tool == SpriteTool.Select) EndSelectStroke(); else Refresh(frames: true); };
-        // Two fingers mean zoom: the dot the first finger left is taken back (a selection being drawn is dropped).
-        _canvas.StrokeCancelled += () =>
+        _canvas.Paint += PaintCanvas;
+        _canvas.StrokeEnded += () => FinishCanvasStroke(cancelled: false);
+        _canvas.StrokeCancelled += () => FinishCanvasStroke(cancelled: true);
+        _playTimer.Tick += (_, _) =>
         {
-            if (Tool == SpriteTool.Select) { _selecting = false; _moving = false; ShowCanvas(); return; }
-            Document = _history.Rollback(Document); ShowCanvas();
+            Frame = (Frame + 1) % Document.Frames.Count;
+            _playTimer.Interval = TimeSpan.FromSeconds(Document.FrameDuration(Frame));
+            ShowCanvas();
         };
-        _playTimer.Tick += (_, _) => { Frame = (Frame + 1) % Document.Frames.Count; ShowCanvas(); };
 
-        var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
-        _title.Text = Path.GetFileName(path).Replace(".sprite.json", "", StringComparison.OrdinalIgnoreCase);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _info } };
-        var play = LunetUi.IconButton(LunetIcons.Play, "Prévia da animação", TogglePlay);
+        // The same top bar as the other Studios: back (saves), file and save state, icon actions.
+        _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", Undo, LunetTokens.Color.TextSecondary);
+        _undoButton.Name = "SpriteUndo";
+        _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
+        _redoButton.Name = "SpriteRedo";
+        var play = LunetUi.IconButton(LunetIcons.Play, "Prévia da animação", TogglePlay, LunetTokens.Color.TextSecondary);
         play.Name = "PlayAnimation";
-        var fit = LunetUi.IconButton(LunetIcons.Fit, "Ver o sprite inteiro (dois dedos aproximam)", () => _canvas.ResetView());
+        var fit = LunetUi.IconButton(LunetIcons.Fit, "Ver o sprite inteiro (dois dedos aproximam)", () => _canvas.ResetView(), LunetTokens.Color.TextSecondary);
         fit.Name = "FitView";
-        DockPanel.SetDock(fit, Dock.Right);
-        var bar = new DockPanel { Height = 56, Margin = new Thickness(LunetTokens.Space.Xxs, 0, LunetTokens.Space.Xs, 0) };
-        DockPanel.SetDock(back, Dock.Left);
-        DockPanel.SetDock(play, Dock.Right);
-        bar.Children.Add(back);
-        bar.Children.Add(play);
-        bar.Children.Add(fit);
-        bar.Children.Add(titles);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        save.Name = "SpriteSave";
+        var bar = StudioKit.TopBar("Sprite", path, () => Close(), _state, _undoButton, _redoButton, play, fit, save);
 
         var framesRow = new ScrollViewer { Content = _frames, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs) };
         _selectionRow = new ScrollViewer { Content = _selectionBar, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, 0), IsVisible = false };
         var colorsRow = new ScrollViewer { Content = _colors, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs) };
         // Everything the thumb needs is at the bottom: frames, colours, then tools.
+        _layers.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _layers.Content = new ScrollViewer { Content = _layerTools, MaxHeight = 220 };
+        _layers.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Expander.IsExpandedProperty && _layers.IsExpanded) LayerControls();
+        };
+        // The colour picker, the layers and the selection actions float over the canvas bottom, so opening them
+        // never resizes the canvas (the drawing stays where the finger left it).
+        var overlay = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Bottom, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            Children = { _picker, _layers, _selectionRow },
+        };
+        _info.IsHitTestVisible = false;
+        _info.VerticalAlignment = VerticalAlignment.Top;
+        _info.HorizontalAlignment = HorizontalAlignment.Left;
+        _info.TextWrapping = TextWrapping.Wrap;
+        _info.Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.Xs);
+        var stage = new Grid
+        {
+            Children = { new Border { Child = _canvas, Margin = new Thickness(LunetTokens.Space.S) }, _info, overlay },
+        };
         var bottom = new StackPanel
         {
             Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Children = { _picker, framesRow, colorsRow, _selectionRow, new Border { Child = _tools, Padding = new Thickness(0, 0, 0, LunetTokens.Space.Xs) } },
+            Children = { framesRow, colorsRow,
+                new ScrollViewer { Content = _tools, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } },
         };
         var root = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bar);
         root.Children.Add(bottom);
-        root.Children.Add(new Border { Child = _canvas, Margin = new Thickness(LunetTokens.Space.S) });
+        root.Children.Add(stage);
         Content = root;
         Refresh(frames: true);
     }
@@ -218,6 +268,7 @@ public sealed class SpriteStudioView : UserControl
 
     public void SelectTool(SpriteTool tool)
     {
+        _shapeOriginal = null;
         if (tool != SpriteTool.Select) { CommitFloating(); _selection = null; }
         Tool = tool;
         Refresh(frames: false);
@@ -283,6 +334,7 @@ public sealed class SpriteStudioView : UserControl
 
     private void OnFloating(Action<SpriteFloating> change)
     {
+        if (!Document.CanEditLayer) return;
         EnsureFloating();
         if (_floating is null) return;
         change(_floating);
@@ -292,6 +344,7 @@ public sealed class SpriteStudioView : UserControl
     /// <summary>Stamps a copy: the lifted pixels stay floating, a copy is written where they are.</summary>
     public void DuplicateSelection()
     {
+        if (!Document.CanEditLayer) return;
         if (_floating is { } floating) { floating.Stamp(Document, Frame); _dirty = true; Refresh(frames: true); return; }
         EnsureFloating(copy: true);
         _floating?.MoveBy(2, 2);
@@ -301,6 +354,7 @@ public sealed class SpriteStudioView : UserControl
     /// <summary>Erases the selected pixels (or drops the lifted ones).</summary>
     public void DeleteSelection()
     {
+        if (!Document.CanEditLayer) return;
         if (_floating is not null)
         {
             _floating = null;
@@ -384,21 +438,107 @@ public sealed class SpriteStudioView : UserControl
         if (Tool == SpriteTool.Select) EndSelectStroke();
     }
 
-    /// <summary>One touch of a tool at a pixel (the canvas calls it; tests too). <paramref name="first"/> starts an undo step.</summary>
-    public void Paint(int x, int y, bool first)
+    private SpriteTool? _canvasTool;
+    private bool _canvasDirtyBefore;
+    private uint _canvasColorBefore;
+    private SpriteSelection? _canvasSelectionBefore;
+    private SpriteFloating? _canvasFloatingBefore;
+    private (float X, float Y)? _floatingCenterBefore;
+    private uint[]? _frameBeforeFloatingCommit;
+
+    private void PaintCanvas(int x, int y, bool first)
     {
+        if (!Document.CanEditLayer && Tool != SpriteTool.Picker) return;
+        if (first)
+        {
+            _canvasTool = Tool;
+            _canvasDirtyBefore = _dirty;
+            _canvasColorBefore = Color;
+            _canvasSelectionBefore = _selection;
+            _canvasFloatingBefore = _floating;
+            _floatingCenterBefore = _floating is { } floating ? (floating.CenterX, floating.CenterY) : null;
+            _frameBeforeFloatingCommit = Tool == SpriteTool.Select && _floating is not null && !InsideFloating(x, y)
+                ? (uint[])Document.Frames[Frame].Clone()
+                : null;
+            if (Tool is not (SpriteTool.Select or SpriteTool.Picker))
+                _history.BeginFrameStroke(Document, Frame);
+        }
+        if (_canvasTool == SpriteTool.Picker && !first) return;
+        Paint(x, y, first, recordHistory: false);
+    }
+
+    private void FinishCanvasStroke(bool cancelled)
+    {
+        var tool = _canvasTool;
+        _canvasTool = null;
+        _shapeOriginal = null;
+        if (tool == SpriteTool.Select)
+        {
+            if (cancelled && _moving && _floating is { } floating && _floatingCenterBefore is { } center)
+                floating.MoveBy(center.X - floating.CenterX, center.Y - floating.CenterY);
+            else if (cancelled && _moving && _floatingCenterBefore is null)
+            {
+                _floating = null;
+                Document = _history.Rollback(Document);
+            }
+            if (cancelled)
+            {
+                _selecting = _moving = false;
+                _selection = _canvasSelectionBefore;
+                _floating = _canvasFloatingBefore;
+                if (_frameBeforeFloatingCommit is { } pixels) Document.Frames[Frame] = pixels;
+                _dirty = _canvasDirtyBefore;
+                Refresh(frames: true);
+            }
+            else EndSelectStroke();
+            _frameBeforeFloatingCommit = null;
+            _canvasFloatingBefore = null;
+            _canvasSelectionBefore = null;
+            return;
+        }
+        if (cancelled && tool == SpriteTool.Picker)
+        {
+            Color = _canvasColorBefore;
+            Tool = SpriteTool.Picker;
+        }
+        _history.FinishFrameStroke(Document, cancelled);
+        if (cancelled) _dirty = _canvasDirtyBefore;
+        Refresh(frames: true);
+    }
+
+    /// <summary>One touch of a tool at a pixel (the canvas calls it; tests too). <paramref name="first"/> starts an undo step.</summary>
+    public void Paint(int x, int y, bool first) => Paint(x, y, first, recordHistory: true);
+
+    private void Paint(int x, int y, bool first, bool recordHistory)
+    {
+        if (!Document.CanEditLayer && Tool != SpriteTool.Picker) return;
         if (Tool == SpriteTool.Select) { SelectTouch(x, y, first); return; }
         if (Tool == SpriteTool.Picker)
         {
-            var picked = Document.Frames[Frame][y * Document.Width + x];
+            var pixels = new uint[Document.Width * Document.Height];
+            Document.CompositeFrame(Frame, pixels);
+            var picked = pixels[y * Document.Width + x];
             if ((picked >> 24) != 0) Color = picked;
             Tool = SpriteTool.Pencil;
             Refresh(frames: false);
             return;
         }
-        if (first) _history.CheckpointFrame(Document, Frame);
+        if (first && recordHistory) _history.CheckpointFrame(Document, Frame);
         var color = Tool == SpriteTool.Eraser ? 0u : Color;
         if (Tool == SpriteTool.Fill) { if (first) Document.Fill(Frame, x, y, color); }
+        else if (Tool is SpriteTool.Line or SpriteTool.Rectangle or SpriteTool.Ellipse)
+        {
+            if (first || _shapeOriginal is null)
+            {
+                _shapeStart = (x, y);
+                _shapeOriginal = (uint[])Document.Frames[Frame].Clone();
+            }
+            _shapeOriginal.CopyTo(Document.Frames[Frame], 0);
+            var (sx, sy) = _shapeStart;
+            if (Tool == SpriteTool.Line) Document.Stroke(Frame, sx, sy, x, y, color);
+            if (Tool == SpriteTool.Rectangle) Document.Rectangle(Frame, sx, sy, x, y, color);
+            if (Tool == SpriteTool.Ellipse) Document.Ellipse(Frame, sx, sy, x, y, color);
+        }
         else
         {
             var (px, py) = first || _lastPaint is null ? (x, y) : _lastPaint.Value;
@@ -444,13 +584,39 @@ public sealed class SpriteStudioView : UserControl
         if (!_dirty) return;
         var sheetPath = _path[..^".sprite.json".Length] + ".png";
         var png = PngEncoder.Rgba(Document.Width * Document.Frames.Count, Document.Height, Document.SheetRgba());
-        _storage.WriteBundle((_path, System.Text.Encoding.UTF8.GetBytes(Document.ToJson())), (sheetPath, png));
+        byte[] source = System.Text.Encoding.UTF8.GetBytes(Document.ToJson());
+        if (Document.Version == 2)
+        {
+            string texture = sheetPath.StartsWith("Content/", StringComparison.Ordinal) ? sheetPath[8..] : sheetPath;
+            string clips = _path[..^".sprite.json".Length] + ".sprite-clips.json";
+            _storage.WriteBundle((_path, source), (sheetPath, png), (clips, Document.ClipMetadata(texture)));
+        }
+        else _storage.WriteBundle((_path, source), (sheetPath, png));
         _dirty = false;
+        MarkState();
+    }
+
+    /// <summary>Saves in place; a failure shows the reason and keeps everything (nothing is lost).</summary>
+    private bool TrySave()
+    {
+        if (_unreadable is not null) return false; // never overwrite what was not read
+        try { Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            return false;
+        }
+        Refresh(frames: false);
+        return true;
     }
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason (nothing is lost).</summary>
+    private readonly string? _unreadable;
+
     public bool Close()
     {
+        if (_unreadable is not null) { _playTimer.Stop(); _close(); return true; } // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
@@ -466,17 +632,26 @@ public sealed class SpriteStudioView : UserControl
     private void TogglePlay()
     {
         _playing = !_playing;
-        _playTimer.Interval = TimeSpan.FromSeconds(1.0 / Math.Max(1, Document.Fps));
+        _playTimer.Interval = TimeSpan.FromSeconds(Document.FrameDuration(Frame));
         if (_playing) _playTimer.Start(); else { _playTimer.Stop(); Refresh(frames: true); }
+    }
+
+    /// <summary>The save state and what undo/redo can do now (dimmed, never a grey disabled fill).</summary>
+    private void MarkState()
+    {
+        _state.Text = _dirty ? "· não salvo" : "· salvo";
+        _undoButton.Opacity = _history.CanUndo || _floating is not null ? 1 : 0.35;
+        _redoButton.Opacity = _history.CanRedo && _floating is null ? 1 : 0.35;
     }
 
     private void ShowCanvas()
     {
+        MarkState();
         _canvas.Outline = _selection?.OutlineSegments() ?? [];
         _canvas.Marquee = _selecting && SelectionMode == SpriteSelectMode.Rectangle ? (_selStart.X, _selStart.Y, _selEnd.X, _selEnd.Y) : null;
         _canvas.LassoPath = _selecting && SelectionMode == SpriteSelectMode.Lasso ? _lasso.ToArray() : [];
         _canvas.FloatingCorners = _floating?.Corners();
-        _canvas.Show(Document, Frame, onion: !_playing, _floating?.Compose());
+        _canvas.Show(Document, Frame, onion: !_playing && _onionEnabled, _floating?.Compose());
     }
 
     private void Refresh(bool frames)
@@ -489,16 +664,9 @@ public sealed class SpriteStudioView : UserControl
         void ToolKey(SpriteTool tool, string icon, string label)
         {
             var selected = tool == Tool;
-            var b = new Button
-            {
-                Width = 52, Height = 52, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
-                Background = LunetTokens.Brush(selected ? LunetTokens.Color.PrimarySoft : "#00000000"), BorderThickness = new Thickness(0),
-                Content = LunetIcons.Create(icon, selected ? LunetTokens.Color.Primary : LunetTokens.Color.TextPrimary, 22),
-                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Name = "Tool-" + tool,
-            };
+            var b = StudioKit.Tool(icon, label, () => SelectTool(tool), "Tool-" + tool);
+            StudioKit.Select(b, selected);
             AutomationProperties.SetName(b, label + (selected ? ", escolhido" : ""));
-            ToolTip.SetTip(b, label);
-            b.Click += (_, _) => SelectTool(tool);
             _tools.Children.Add(b);
         }
         ToolKey(SpriteTool.Pencil, LunetIcons.Edit, "Lápis");
@@ -506,9 +674,7 @@ public sealed class SpriteStudioView : UserControl
         ToolKey(SpriteTool.Fill, LunetIcons.Bucket, "Balde");
         ToolKey(SpriteTool.Picker, LunetIcons.Dropper, "Conta-gotas");
         ToolKey(SpriteTool.Select, LunetIcons.Select, "Selecionar");
-        _tools.Children.Add(new Border { Width = 1, Height = 28, Margin = new Thickness(6, 0), Background = LunetTokens.Brush(LunetTokens.Color.BorderStrong), VerticalAlignment = VerticalAlignment.Center });
-        _tools.Children.Add(Action("↶", "Desfazer", Undo, _history.CanUndo || _floating is not null));
-        _tools.Children.Add(Action("↷", "Refazer", Redo, _history.CanRedo));
+        MarkState();
 
         BuildSelectionBar();
 
@@ -516,7 +682,7 @@ public sealed class SpriteStudioView : UserControl
         // The first swatch is the colour in use: a tap opens the picker (hue, saturation, brightness, alpha, hex).
         var current = new Button
         {
-            Width = 44, Height = 36, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+            Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
             Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(Color)),
             BorderBrush = LunetTokens.Brush(LunetTokens.Color.TextPrimary), BorderThickness = new Thickness(2), Name = "ColorPicker",
             Content = LunetIcons.Create(LunetIcons.Edit, ((Color >> 16 & 0xff) * 0.3 + (Color >> 8 & 0xff) * 0.59 + (Color & 0xff) * 0.11) > 140 ? "#000000" : "#ffffff", 16),
@@ -530,12 +696,18 @@ public sealed class SpriteStudioView : UserControl
         foreach (var c in GamePalette)
         {
             var selected = c == Color && Tool is SpriteTool.Pencil or SpriteTool.Fill;
+            // A 36 dp dot inside a 48 dp touch target (UX12).
             var swatch = new Button
             {
-                Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.Pill),
-                Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(c)),
-                BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong),
-                BorderThickness = new Thickness(selected ? 3 : 1),
+                Width = LunetTokens.MinTouch, Height = LunetTokens.MinTouch, Padding = new Thickness(0), Background = LunetTokens.Brush("#00000000"),
+                BorderThickness = new Thickness(0),
+                Content = new Border
+                {
+                    Width = 36, Height = 36, CornerRadius = new CornerRadius(LunetTokens.Radius.Pill),
+                    Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromUInt32(c)),
+                    BorderBrush = LunetTokens.Brush(selected ? LunetTokens.Color.TextPrimary : LunetTokens.Color.BorderStrong),
+                    BorderThickness = new Thickness(selected ? 3 : 1),
+                },
             };
             AutomationProperties.SetName(swatch, "Cor " + SpriteColor.ToHex(c));
             var color = c;
@@ -544,6 +716,7 @@ public sealed class SpriteStudioView : UserControl
         }
 
         if (!frames) return;
+        if (_layers.IsExpanded) LayerControls();
         _frames.Children.Clear();
         for (var i = 0; i < Document.Frames.Count; i++)
         {
@@ -563,6 +736,100 @@ public sealed class SpriteStudioView : UserControl
         _frames.Children.Add(Action("+", "Novo quadro vazio", () => AddFrame(duplicate: false), true));
         _frames.Children.Add(Action("⧉", "Duplicar este quadro", () => AddFrame(duplicate: true), true));
         _frames.Children.Add(Action("✕", "Apagar este quadro", RemoveFrame, Document.Frames.Count > 1));
+    }
+
+    private void LayerControls()
+    {
+        _layerTools.Children.Clear();
+        var layers = Document.Layers;
+        int active = Document.ActiveLayer;
+        var current = layers.Count == 0 ? null : layers[active];
+        var choose = new ComboBox { ItemsSource = layers.Count == 0 ? new[] { "Base" } : layers.Select(layer => layer.Name).ToArray(),
+            SelectedIndex = active, MinWidth = 78 };
+        choose.SelectionChanged += (_, _) =>
+        {
+            if (choose.SelectedIndex < 0 || choose.SelectedIndex == Document.ActiveLayer) return;
+            CommitFloating();
+            _selection = null;
+            Document.SelectLayer(choose.SelectedIndex);
+            Refresh(frames: true);
+        };
+        var name = new TextBox { Text = current?.Name ?? "Base", PlaceholderText = "Nome da camada", MinWidth = 92 };
+        var opacity = new TextBox { Text = (current?.Opacity ?? 255).ToString(CultureInfo.InvariantCulture), PlaceholderText = "Opacidade 0–255", Width = 70 };
+        var visible = new CheckBox { Content = "Visível", IsChecked = current?.Visible ?? true };
+        var locked = new CheckBox { Content = "Trava", IsChecked = current?.Locked ?? false };
+        var blend = new ComboBox { ItemsSource = Enum.GetValues<SpriteLayerBlend>(), SelectedItem = current?.Blend ?? SpriteLayerBlend.Normal };
+
+        void Edit(Action change)
+        {
+            try
+            {
+                CommitFloating();
+                _selection = null;
+                _history.ChangeDocument(Document, change);
+                _dirty = true;
+                Refresh(frames: true);
+            }
+            catch (Exception e) when (e is ArgumentException or FormatException or OverflowException or InvalidOperationException)
+            {
+                _info.Text = e.Message;
+                _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            }
+        }
+
+        var first = new WrapPanel();
+        first.Children.Add(choose);
+        first.Children.Add(Action("+", "Adicionar camada", () => Edit(() => Document.AddLayer($"Camada {Math.Max(1, layers.Count) + 1}")), true));
+        first.Children.Add(Action("↑", "Subir camada", () => Edit(() => Document.MoveLayer(active, 1)), active + 1 < layers.Count));
+        first.Children.Add(Action("↓", "Descer camada", () => Edit(() => Document.MoveLayer(active, -1)), active > 0));
+        first.Children.Add(Action("×", "Remover camada", () => Edit(() => Document.RemoveLayer(active)), layers.Count > 1));
+        _layerTools.Children.Add(first);
+
+        var inspector = new WrapPanel { Children = { name, opacity, visible, locked, blend } };
+        inspector.Children.Add(LunetUi.Button("Aplicar camada", ButtonKind.Ghost, null, () => Edit(() =>
+            Document.SetLayer(active, name.Text ?? "", byte.Parse(opacity.Text ?? "", CultureInfo.InvariantCulture),
+                visible.IsChecked == true, locked.IsChecked == true, (SpriteLayerBlend)blend.SelectedItem!))));
+        _layerTools.Children.Add(inspector);
+
+        var shape = new WrapPanel();
+        foreach (var (tool, label) in new[] { (SpriteTool.Line, "Linha"), (SpriteTool.Rectangle, "Retângulo"), (SpriteTool.Ellipse, "Elipse") })
+            shape.Children.Add(LunetUi.Button(label, ButtonKind.Ghost, null, () => SelectTool(tool)));
+        var onion = new CheckBox { Content = "Quadro anterior", IsChecked = _onionEnabled };
+        onion.IsCheckedChanged += (_, _) => { _onionEnabled = onion.IsChecked == true; ShowCanvas(); };
+        shape.Children.Add(onion);
+        _layerTools.Children.Add(shape);
+
+        var info = Document.FrameInfo.Count == 0 ? null : Document.FrameInfo[Frame];
+        var duration = Field("Duração (s)", info?.Duration?.ToString("R", CultureInfo.InvariantCulture));
+        var pivotX = Field("Pivô X", (info?.PivotX ?? 0).ToString("R", CultureInfo.InvariantCulture));
+        var pivotY = Field("Pivô Y", (info?.PivotY ?? 0).ToString("R", CultureInfo.InvariantCulture));
+        var frame = new WrapPanel { Children = { duration, pivotX, pivotY } };
+        frame.Children.Add(LunetUi.Button("Aplicar quadro", ButtonKind.Ghost, null, () => Edit(() =>
+            Document.SetFrameInfo(Frame, string.IsNullOrWhiteSpace(duration.Text) ? null : Number(duration),
+                (float)Number(pivotX), (float)Number(pivotY)))));
+        _layerTools.Children.Add(frame);
+        var anchorName = Field("Nome do ponto", null);
+        var anchorX = Field("Ponto X", "0");
+        var anchorY = Field("Ponto Y", "0");
+        var anchors = new WrapPanel { Children = { anchorName, anchorX, anchorY } };
+        anchors.Children.Add(LunetUi.Button("Gravar ponto", ButtonKind.Ghost, null, () => Edit(() =>
+            Document.SetAnchor(Frame, anchorName.Text ?? "", (float)Number(anchorX), (float)Number(anchorY)))));
+        if (info?.Anchors.Count > 0) anchors.Children.Add(LunetUi.Secondary(string.Join(" · ", info.Anchors.Keys)));
+        _layerTools.Children.Add(anchors);
+
+        var clip = Field("Nome do clip", null);
+        var start = Field("Primeiro quadro", "1");
+        var end = Field("Último quadro", Document.Frames.Count.ToString(CultureInfo.InvariantCulture));
+        var loop = new CheckBox { Content = "Loop", IsChecked = true };
+        var clips = new WrapPanel { Children = { clip, start, end, loop } };
+        clips.Children.Add(LunetUi.Button("Gravar clip", ButtonKind.Ghost, null, () => Edit(() => Document.SetClip(clip.Text ?? "",
+            int.Parse(start.Text ?? "", CultureInfo.InvariantCulture) - 1, int.Parse(end.Text ?? "", CultureInfo.InvariantCulture) - 1,
+            loop.IsChecked == true))));
+        if (Document.Clips.Count > 0) clips.Children.Add(LunetUi.Secondary(string.Join(" · ", Document.Clips.Select(item => item.Name))));
+        _layerTools.Children.Add(clips);
+
+        static TextBox Field(string label, string? value) => new() { UseFloatingPlaceholder = true, MinHeight = 56, Text = value, PlaceholderText = label, MinWidth = 78 };
+        static double Number(TextBox field) => double.Parse(field.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     /// <summary>Opens or closes the colour picker above the palette.</summary>
@@ -636,7 +903,7 @@ public sealed class SpriteStudioView : UserControl
         {
             var b = new Button
             {
-                Height = 44, MinWidth = 44, Padding = new Thickness(LunetTokens.Space.S, 0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+                Height = LunetTokens.MinTouch, MinWidth = LunetTokens.MinTouch, Padding = new Thickness(LunetTokens.Space.S, 0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
                 Background = LunetTokens.Brush(on ? LunetTokens.Color.PrimarySoft : "#00000000"), BorderThickness = new Thickness(0), Name = name,
                 Content = new StackPanel
                 {

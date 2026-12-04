@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.0.1-dev.1000625 — Studios como ferramentas de criação (LUNET-548)
+
+- Studios de viewport, linha do tempo e tela (revisão de UX de 02–03/12). Física, Composição, Interface e Geometria passam a ter a vista como área principal, com manipulação direta; o JSON vira um modo da mesma tela. O formato dos arquivos não muda.
+  - Física: tocar seleciona pelo contorno, arrastar move o corpo, arrastar no vazio desloca a vista, pinça e roda dão zoom no ponto sob os dedos. Ícones criam corpos e formas; o inspetor recolhível edita tipo, formas e sensores; Elementos lista os corpos. Desfazer e refazer. A vista fica ancorada quando o painel abre.
+  - Composição: o viewport mostra a composição pela câmera, com a prévia Vulkan quando existe e uma camada de edição projetada pela mesma câmera (rotulada como esquema sem Vulkan). Tocar seleciona e arrastar move no plano. A barra cria Sprite, Malha, Mapa e Grupo a partir dos recursos do jogo. O painel tem Propriedades, Hierarquia, Recursos, Câmera e Cena. Desfazer e refazer. O painel flutua sobre o viewport e não muda a proporção da câmera.
+  - Animação: curvas e folha de chaves ocupam a tela, no mesmo eixo de tempo. O cursor é arrastado na régua; as chaves são losangos arrastáveis no tempo, e seus valores se arrastam na curva. Clip, trilhas, chave exata e eventos ficam num painel recolhível. `TimelineEditor.MoveKey` move a chave em um único passo de desfazer.
+  - Interface: a tela renderizada pelo Framework ocupa a vista. Tocar seleciona o elemento; arrastar move o elemento ancorado ou reordena o elemento numa pilha. Os elementos entram por ferramentas de ícone. Propriedades e hierarquia ficam no painel; âncoras e margens em Avançado. "Testar toques" entrega o toque ao layout. `InterfacePreviewSession` ganhou Hit, SurfaceBounds, Set, Remove, Reorder, Offset e FreeId.
+  - Partículas: a prévia ocupa o palco e o transporte flutua sobre ela. Arrastar a seta mira a emissão, a borda do cone muda a abertura e o centro move o emissor. Os controles saem da rolagem única e vão para um painel com Emissão, Movimento, Aparência e Modelos, cada um com o seu valor.
+  - Geometria: a prévia continua sendo o `StaticModel` do runtime wgpu, a biblioteca gráfica de fato disponível. Como o material padrão desenha sem luz, o editor desenha por cima arestas (ligadas por padrão), grade do chão e gizmo de eixos. Objetos, Vértices, Faces, UV e Materiais são ferramentas de ícone; Enquadrar, vistas, perspectiva e arestas flutuam sobre a vista; as ações do modo ficam num painel que não redimensiona a câmera, com deslocamento de lente (lens shift) que mantém o modelo na parte visível. Sem a biblioteca wgpu, a prévia mostra uma frase, e a edição segue.
+  - Sprite: preservado e refinado. Usa a barra de topo comum (desfazer, refazer e salvar sem sair, com estado salvo/não salvo), a ferramenta ativa fica marcada, os alvos têm 48 dp e os painéis flutuam sem redimensionar a tela.
+  - Sem validação no aparelho desta revisão (DEVICE pendente). Testes headless e capturas não substituem o teste em aparelho.
+
+## 0.0.1-dev.1000624 — Fundação gráfica espacial e Studios de autoria (LUNET-547/548)
+
+- Backend wgpu/Vulkan opcional por projeto (`"graphicsBackend": "wgpu"` em `lunet.json`). O GLES continua padrão até a comparação no aparelho. Comandos agrupados num encoder, instancing, buffers, pipelines WGSL de vértice, fragmento e compute, stencil, alvos lineares/sRGB/HDR, malhas e profundidade, importação GLB estática e shaders GLSL legados compilados localmente.
+- Studios de sprites (camadas e clips), geometria, composição, animação, shaders, física, vetor/SVG, atlas, peças, interface, partículas, tilemaps (Tiled), áudio em blocos com WAV e dados (CSV).
+- Desempenho: o código dos jogos passa a ser compilado com otimização, no Preview, em Jogar e no APK exportado. Antes, o assembly Debug desligava as otimizações do JIT para o jogo inteiro. O APK do Lunet também passa a ser compilado em Release. Os números de linha dos erros continuam vindo do PDB.
+- GLES no Android: os vértices vão direto para a memória nativa do buffer, sem copiar um array Java por chamada de desenho, e a projeção só é reenviada quando muda.
+- Studios:
+  - todos com alvos de toque de 48 dp e controles com nome para o leitor de tela;
+  - os Studios de formulário ganham o cabeçalho comum (voltar, nome e arquivo, Salvar) e campos com o nome visível acima do valor;
+  - JSON e SVG ficam legíveis no editor escuro;
+  - quando a prévia Vulkan não está disponível, o aviso é uma frase;
+  - a Composição mostra a câmera ao abrir.
+- Benchmark reproduzível GLES × wgpu em `samples/graphics-bench`, executado também no emulador do CI.
+- SPEC e ADR 0014: Lunet IDE é o produto; especialização 2D/2.5D sem restringir a capacidade; Lunet Engine é só conceito futuro.
+- Sem validação no aparelho desta revisão (DEVICE pendente).
+
 ## 0.0.1-dev.1000622 — Interoperabilidade Point e Size
 
 - Novos projetos no perfil Amplo recebem aliases Point e Size, sem importar Color ou RectangleF de System.Drawing. Projetos existentes continuam intactos.

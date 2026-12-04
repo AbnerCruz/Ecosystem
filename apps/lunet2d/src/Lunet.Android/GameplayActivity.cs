@@ -3,7 +3,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
-using Lunet.Android.Gles;
 using Lunet.Content;
 using Lunet.Core;
 using Lunet.Storage;
@@ -61,8 +60,8 @@ public sealed class GameplayActivity : Activity
                 {
                     try { File.WriteAllText(Path.Combine(data, "last-played"), DateTimeOffset.UtcNow.ToString("O")); }
                     catch (IOException ex) { global::Android.Util.Log.Warn("Lunet.Gameplay", ex.Message); }
-                });
-            _host = new PreviewHost(this, renderer, () => [], Complete, highRefresh: true, gameplay: true);
+                }, defaults: new Lunet.Runtime.ProjectGameDefaults(manifest.VirtualWidth, manifest.VirtualHeight, manifest.UpdatesPerSecond, manifest.ViewportScaling));
+            _host = new PreviewHost(this, renderer, () => [], Complete, highRefresh: true, gameplay: true, useWgpu: manifest.GraphicsBackend == "wgpu");
             SetContentView(_host);
         }
         catch (Exception ex)

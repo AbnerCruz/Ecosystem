@@ -1,0 +1,84 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261203-lunet-studios-interacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-03T12:00:00Z",
+  "agent": {
+    "id": "claude-lunet-studios-interacao",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
+  "task_id": "LUNET-547",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-studios-interacao",
+  "base_commit": "f7ef4afbfbd2faac39e3db129c8bc76f5c731333",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1077",
+  "files_changed": [
+    "apps/lunet2d/CHANGELOG.md",
+    "apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md",
+    "docs/governance/handoffs/HO-20261203-lunet-studios-interacao.json"
+  ],
+  "work_completed": [
+    "Registro no CHANGELOG da seção 0.0.1-dev.1000623: Física, Composição, Animação, Interface, Partículas e Geometria como viewport, linha do tempo ou tela com manipulação direta; Sprite preservado com robustez de arquivo ilegível e alvos de toque.",
+    "Auditoria por Studio em apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md: antes e depois (quando o commit descreve), jornada de autoria que cobre cada Studio, capturas headless registradas nos commits e known issues.",
+    "Este handoff registra o estado da branch em 915cb5c, com PR #1077 em review. Nenhum arquivo .cs foi alterado nesta entrega.",
+    "Documentação escrita a partir dos commits da branch (git log origin/main..HEAD) e dos testes citados; nenhuma suíte foi executada nesta entrega."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run tests/consistency/Check.cs (raiz do worktree, com o .NET SDK em /root/.dotnet)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs executado na raiz do worktree; checks de SCHEMA, ROADMAP, HANDOFFS e demais passam após a correção das fontes normativas. Ver a saída final no PR.",
+      "tested_commit": "915cb5c"
+    }
+  ],
+  "known_issues": [
+    "Nenhum teste no aparelho: toque, arraste, pinça, layout em celular, painel flutuante e comportamento da Geometria e da linha do tempo não foram validados em DEVICE. CI e headless não são teste no aparelho (NN-017).",
+    "A Geometria não tem jornada de interface própria. Os testes GeometryStudioTests cobrem o modelo (formas, extrusão, vértices, UV, instância), não o painel de modos, as ferramentas de ícone nem o lens shift.",
+    "tools/ci-android-journey.sh não referencia a Geometria nem os Studios; toca só a interface autorada do jogo exportado. Não há evidência de que o layout novo da Geometria quebre a jornada do emulador, e a verificação não foi executada. Ajuste pode ser necessário se a jornada passar a incluir o Studio.",
+    "Capturas headless não registradas nos commits para a linha do tempo da Animação, a Interface na nova tela, as Partículas com palco e a Geometria com lens shift.",
+    "As entradas do CHANGELOG foram adicionadas à seção 0.0.1-dev.1000623, conforme a instrução desta revisão. A numeração e o estágio da versão continuam com o proprietário."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Adicionar jornada de interface para a Geometria: modos por ícone, painel de ações e lens shift.",
+    "Verificar no emulador do CI se o layout da Geometria mantém os alvos de toque; ajustar ci-android-journey.sh apenas se a jornada passar a tocar o Studio.",
+    "Registrar capturas da linha do tempo, da Interface, das Partículas e da Geometria no próximo ciclo de revisão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/lunet2d/docs/audits/studio-mobile-first-2026-11-29.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Auditoria e handoff tornam observáveis o escopo, os testes citados por Studio, as capturas registradas e as pendências."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "O antes e o depois foram escritos a partir dos commits e dos testes da branch, não de resumos. Onde o commit não descreve o estado anterior, a auditoria diz isso."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Known_issues declara que nada foi validado no aparelho; CI e headless não foram apresentados como teste no aparelho. Nenhuma verificação human pending foi criada (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado review, não done: a integração e a validação dependem de checks do PR e de DEVICE."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "studio-direct-manipulation",
+      "status": "product-specific",
+      "rationale": "Viewport com manipulação direta e painéis flutuantes foram implementados nos Studios do Lunet (StudioKit, c132d03). Nenhum segundo consumidor real foi identificado nesta entrega; a extração exige Extraction Review (ADR-0011)."
+    }
+  ]
+}

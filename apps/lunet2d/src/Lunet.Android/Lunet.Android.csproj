@@ -33,6 +33,18 @@
     <!-- Avisos de anotação de nulidade dos bindings Android não devem quebrar o build. -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
+    <LunetWgpuProbePath>$(MSBuildThisFileDirectory)obj/wgpu-probe</LunetWgpuProbePath>
+  </PropertyGroup>
+  <Target Name="BuildLunetWgpuProbe" BeforeTargets="PrepareForBuild"
+          Condition="'$(LunetEmulatorBuild)' == 'true'"
+          Inputs="$(MSBuildThisFileDirectory)../../tools/wgpu-probe/probe.c;$(MSBuildThisFileDirectory)../../tools/wgpu-probe/build-android.sh"
+          Outputs="$(LunetWgpuProbePath)/x86_64/liblunet_wgpu_probe.so;$(LunetWgpuProbePath)/x86_64/libwgpu_native.so">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../../tools/wgpu-probe/build-android.sh&quot; &quot;$(LunetWgpuProbePath)&quot;" />
+  </Target>
+  <ItemGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
+    <AndroidNativeLibrary Include="$(LunetWgpuProbePath)/x86_64/liblunet_wgpu_probe.so" />
+  </ItemGroup>
   <ItemGroup Condition="'$(LunetEmulatorBuild)' == 'true'">
     <EmbeddedResource Include="../../samples/random-coins/Game.cs" LogicalName="lunet.ci.random-coins/Game.cs" />
     <EmbeddedResource Include="../../samples/random-coins/Project/Imports.cs" LogicalName="lunet.ci.random-coins/Project/Imports.cs" />
@@ -63,4 +75,6 @@
     <ProjectReference Include="../Lunet.Networking/Lunet.Networking.csproj" />
     <ProjectReference Include="..\Lunet.Runtime\Lunet.Runtime.csproj" />
   </ItemGroup>
+  <ItemGroup><AndroidAsset Include="../../third-party/sharpgltf/LICENSE.txt" Link="licenses/SharpGLTF/LICENSE.txt" /></ItemGroup>
+  <Import Project="../../tools/wgpu-runtime/Android.targets" />
 </Project>

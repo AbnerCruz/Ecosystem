@@ -66,6 +66,21 @@ public static class LunetIcons
     public const string FlipH = "M12 3v18 M9 7L3 17h6z M15 7l6 10h-6z";
     public const string FlipV = "M3 12h18 M7 9L17 3v6z M7 15l10 6v-6z";
     public const string Redo = "M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3";
+    // Shapes and bodies (Physics, Composition): what the tool makes, not a generic plus.
+    public const string ElementLabel = "M5 6h14 M12 6v13 M9 19h6";
+    public const string ElementButton = "M6 8h12a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3z M9 12h6";
+    public const string ElementImage = "M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M15 9h.01";
+    public const string ElementSlider = "M4 12h16 M10 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z";
+    public const string ElementPanel = "M4 5h16v14H4z M4 9h16";
+    public const string ElementStack = "M5 4h14v4H5z M5 10h14v4H5z M5 16h14v4H5z";
+    public const string ArrowUp = "M12 19V5 M6 11l6-6 6 6";
+    public const string ArrowDown = "M12 5v14 M6 13l6 6 6-6";
+    public const string Touch = "M9 11V5a2 2 0 0 1 4 0v5 M13 9a2 2 0 0 1 4 0v3 M17 11a2 2 0 0 1 3 1.5V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4.5 15a1.8 1.8 0 0 1 2.7-2.4L9 14";
+    public const string ShapeBox = "M5 5h14v14H5z";
+    public const string ShapeCircle = "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z";
+    public const string ShapeCapsule = "M9 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z";
+    public const string BodyDynamic = "M10 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M17 8h4 M18 12h4 M17 16h4";
+    public const string BodyStatic = "M3 15h18 M6 15l-2 4 M10 15l-2 4 M14 15l-2 4 M18 15l-2 4 M8 8h8v7H8z";
     public const string Speed = "M12 13l4-4 M4 17a8 8 0 1 1 16 0";
 
     /// <summary>An icon as a stroked path, sized for a toolbar (20 dp) unless told otherwise.</summary>

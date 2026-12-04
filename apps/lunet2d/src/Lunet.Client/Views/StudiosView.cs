@@ -76,6 +76,15 @@ public sealed class StudiosView : UserControl
             switch (_studio)
             {
                 case SpriteStudioView s: return s.Close();
+                case ModuleStudioView module: return module.Close();
+                case InterfaceStudioView ui: return ui.Close();
+                case VectorStudioView vector: return vector.Close();
+                case AtlasStudioView atlas: return atlas.Close();
+                case PhysicsStudioView physics: return physics.Close();
+                case CompositionStudioView composition: return composition.Close();
+                case AnimationStudioView animation: return animation.Close();
+                case ShaderStudioView shader: return shader.Close();
+                case GeometryStudioView geometry: return geometry.Close();
                 case TileStudioView t: return t.Close();
                 case SoundStudioView so: return so.Close();
                 case MusicStudioView m: return m.Close();
@@ -112,6 +121,7 @@ public sealed class StudiosView : UserControl
     public TileStudioView OpenMap(string path)
     {
         var view = new TileStudioView(_shell, path, Home, Storage);
+        view.OpenImportedMap = imported => OpenMap(imported);
         view.EditTileset = tileset => OpenSprite(tileset, reopen: () => OpenMap(path));
         Show(view);
         return view;
@@ -133,6 +143,72 @@ public sealed class StudiosView : UserControl
 
     public PaletteView NewPalette() => OpenPalette(Unique("Assets", "paleta", ".palette.json"));
 
+    public ModuleStudioView OpenModule(string path)
+    {
+        var view = new ModuleStudioView(Storage, path, Home, sprite => OpenSprite(sprite, () => OpenModule(path)));
+        Show(view);
+        return view;
+    }
+
+    public InterfaceStudioView OpenInterface(string path)
+    {
+        var view = new InterfaceStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public VectorStudioView OpenVector(string path)
+    {
+        var view = new VectorStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public AtlasStudioView OpenAtlas(string path)
+    {
+        var view = new AtlasStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public PhysicsStudioView OpenPhysics(string path)
+    {
+        var view = new PhysicsStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public CompositionStudioView OpenComposition(string path)
+    {
+        var view = new CompositionStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public AnimationStudioView OpenAnimation(string path)
+    {
+        var view = new AnimationStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public ShaderStudioView OpenShader(string path, string? materialShader = null)
+    {
+        var view = new ShaderStudioView(Storage, path, Home,
+            shader => OpenShader(ShaderStudioView.NewMaterialPath(Storage), shader), materialShader);
+        Show(view);
+        return view;
+    }
+
+    public GeometryStudioView OpenGeometry(string path)
+    {
+        var view = new GeometryStudioView(Storage, path, Home);
+        Show(view);
+        return view;
+    }
+
+    public GeometryStudioView NewGeometry() => OpenGeometry(GeometryStudioView.NewPath(Storage));
+
     public SpriteStudioView NewSprite() => OpenSprite(Unique("Content/Textures", "sprite", ".sprite.json"));
     public TileStudioView NewMap() => OpenMap(TileStudioView.Create(Storage, Files()));
     public SoundStudioView NewSound() => OpenSound(Unique("Content/Audio", "efeito", ".sfx.json"));
@@ -144,6 +220,15 @@ public sealed class StudiosView : UserControl
     public bool Activate(string f)
     {
         if (f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)) OpenSprite(f);
+        else if (ResourcesPage.IsModule(f)) OpenModule(f);
+        else if (ResourcesPage.IsInterface(f)) OpenInterface(f);
+        else if (ResourcesPage.IsVector(f)) OpenVector(f);
+        else if (ResourcesPage.IsAtlas(f)) OpenAtlas(f);
+        else if (ResourcesPage.IsPhysics(f)) OpenPhysics(f);
+        else if (ResourcesPage.IsComposition(f)) OpenComposition(f);
+        else if (ResourcesPage.IsAnimation(f)) OpenAnimation(f);
+        else if (ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f)) OpenShader(f);
+        else if (f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)) OpenGeometry(f);
         else if (f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)) OpenMap(f);
         else if (f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase)) OpenSound(f);
         else if (f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)) OpenMusic(f);
@@ -203,6 +288,13 @@ public sealed class StudiosView : UserControl
         }
         var art = Group("Arte");
         Tile(art, LunetIcons.Edit, "Sprite", () => NewSprite(), "StudioNewSprite");
+        Tile(art, LunetIcons.Art, "Peças", () => OpenModule(ModuleStudioView.NewPath(Storage)), "StudioNewModule");
+        Tile(art, LunetIcons.Edit, "Vetor", () => OpenVector(VectorStudioView.NewPath(Storage)), "StudioNewVector");
+        Tile(art, LunetIcons.Art, "Atlas", () => OpenAtlas(AtlasStudioView.NewPath(Storage)), "StudioNewAtlas");
+        Tile(art, LunetIcons.Map, "Composição", () => OpenComposition(CompositionStudioView.NewPath(Storage)), "StudioNewComposition");
+        Tile(art, LunetIcons.Pulse, "Animação", () => OpenAnimation(AnimationStudioView.NewPath(Storage)), "StudioNewAnimation");
+        Tile(art, LunetIcons.File, "Shader", () => OpenShader(ShaderStudioView.NewPath(Storage)), "StudioNewShader");
+        Tile(art, LunetIcons.Art, "Geometria", () => NewGeometry(), "StudioNewGeometry");
         Tile(art, LunetIcons.Map, "Mapa", () => NewMap(), "StudioNewMap");
         Tile(art, LunetIcons.Art, "Paleta", () => NewPalette(), "StudioNewPalette");
         var audio = Group("Áudio");
@@ -210,6 +302,8 @@ public sealed class StudiosView : UserControl
         Tile(audio, LunetIcons.Speaker, "Efeito", () => NewSound(), "StudioNewSound");
         Tile(audio, LunetIcons.Pulse, "Tom (WAV)", () => NewTone(), "StudioNewTone");
         var other = Group("Outros");
+        Tile(other, LunetIcons.File, "Interface", () => OpenInterface(InterfaceStudioView.NewPath(Storage)), "StudioNewInterface");
+        Tile(other, LunetIcons.Pulse, "Física", () => OpenPhysics(PhysicsStudioView.NewPath(Storage)), "StudioNewPhysics");
         Tile(other, LunetIcons.Sparkle, "Partículas", () => NewParticles(), "StudioNewParticles");
         Tile(other, LunetIcons.File, "Tabela", () => NewData(), "StudioNewData");
         return page;
@@ -227,6 +321,7 @@ public sealed class StudiosView : UserControl
         foreach (var (label, icon, files) in ResourcesPage.Groups(all).Append(("Paletas", LunetIcons.Art, (IReadOnlyList<string>)palettes)))
         {
             var editable = files.Where(f => f.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".tilemap.json", StringComparison.OrdinalIgnoreCase)
+                || ResourcesPage.IsShader(f) || ResourcesPage.IsMaterial(f) || ResourcesPage.IsAnimation(f) || ResourcesPage.IsComposition(f) || ResourcesPage.IsPhysics(f) || ResourcesPage.IsAtlas(f) || ResourcesPage.IsVector(f) || ResourcesPage.IsInterface(f) || ResourcesPage.IsModule(f) || f.EndsWith(GeometryStudioView.Extension, StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".sfx.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".song.json", StringComparison.OrdinalIgnoreCase)
                 || f.EndsWith(".particles.json", StringComparison.OrdinalIgnoreCase) || DataView.IsTable(f) || f.EndsWith(".palette.json", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (editable.Length == 0) continue;

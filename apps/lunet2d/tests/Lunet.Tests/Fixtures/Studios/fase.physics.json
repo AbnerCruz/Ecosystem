@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "gravity": [0, -9.81],
+  "bodies": [
+    {"id": "chão", "type": "static", "position": [0, -2.5],
+     "fixtures": [{"id": "base", "kind": "box", "width": 9, "height": 0.4}]},
+    {"id": "rampa", "type": "static", "position": [-2.2, -1.6],
+     "fixtures": [{"id": "plano", "kind": "polygon", "points": [[-1.6, -0.5], [1.4, -0.5], [-1.6, 1.2]]}]},
+    {"id": "caixa-1", "type": "dynamic", "position": [-2.6, 1.4],
+     "fixtures": [{"id": "forma", "kind": "box", "width": 0.7, "height": 0.7}]},
+    {"id": "caixa-2", "type": "dynamic", "position": [0.6, 0.2],
+     "fixtures": [{"id": "forma", "kind": "box", "width": 1.0, "height": 0.6}]},
+    {"id": "bola", "type": "dynamic", "position": [1.8, 2.2],
+     "fixtures": [{"id": "forma", "kind": "circle", "radius": 0.45}]},
+    {"id": "jogador", "type": "dynamic", "position": [2.9, 0.4],
+     "fixtures": [{"id": "corpo", "kind": "capsule", "radius": 0.3, "height": 0.8}]},
+    {"id": "moeda", "type": "static", "position": [3.4, -1.4],
+     "fixtures": [{"id": "coleta", "kind": "circle", "radius": 0.35, "sensor": true}]},
+    {"id": "pêndulo", "type": "dynamic", "position": [-0.4, 2.6],
+     "fixtures": [{"id": "peso", "kind": "circle", "radius": 0.3}]},
+    {"id": "teto", "type": "static", "position": [-0.4, 3.6],
+     "fixtures": [{"id": "gancho", "kind": "box", "width": 0.4, "height": 0.2}]}
+  ],
+  "joints": [{"id": "corda", "kind": "distance", "a": "teto", "b": "pêndulo", "length": 1}]
+}

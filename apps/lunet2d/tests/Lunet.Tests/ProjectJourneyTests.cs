@@ -7,6 +7,13 @@ using Lunet.Graphics;
 using Lunet.Pathfinding;
 using Lunet.Runtime;
 using Lunet.Studio;
+using Lunet.Studio.Animation;
+using Lunet.Studio.Atlas;
+using Lunet.Studio.Composition;
+using Lunet.Studio.Interface;
+using Lunet.Studio.Physics;
+using Lunet.Studio.Shaders;
+using Lunet.Client.Shell;
 
 namespace Lunet.Tests;
 
@@ -66,10 +73,12 @@ public sealed class ProjectJourneyTests
                 project.Import("Content/Audio", "beep.wav", audio);
             Assert.True(WaveAudioDocument.Parse(wav).FrameCount > 0);
 
+            AddAuthoredResources(project, sprite);
+
             // Modify the *created* Game.cs: the preview must use the edited
             // code and the imported asset, never a hard-coded sample assembly.
             string original = project.ReadText("Game.cs");
-            Assert.Equal(ProjectImports.RemoveCoveredFromGenerated(ProjectTemplates.BlankGameSource("JourneyPortrait")), original);
+            Assert.DoesNotContain("Configuration.VirtualWidth =", original);
             Assert.Equal(ProjectImports.ExplicitSdkVersion, project.Manifest.SdkImportsVersion);
             Assert.DoesNotContain("Texture2D", original);
             Assert.Contains("SpriteBatch batch", original);
@@ -78,16 +87,74 @@ public sealed class ProjectJourneyTests
 
             // Edita o esqueleto existente em vez de substituí-lo por uma demo inteira.
             string edited = original
-                .Replace("private SpriteBatch batch = null!;",
-                    "private SpriteBatch batch = null!;\n    private Texture2D hero = null!;")
-                .Replace("// Carregue texturas, fontes e áudio quando precisar.",
-                    "hero = Content.LoadTexture(\"Textures/hero.png\", TextureFilter.Point);\n        " +
-                    "if (Content.LoadTileMap(\"Data/level.tilemap.json\").Width != 2) " +
-                    "throw new System.Exception(\"Mapa não carregado\");\n        " +
-                    "Log.Info(\"Jornada editada iniciou\");")
+                .Replace("private SpriteBatch batch = null!;", """
+                    private SpriteBatch batch = null!;
+                        private Texture2D hero = null!;
+                        private Lunet.UI.InterfaceLayout hud = null!;
+                        private Lunet.Content.SpatialComposition? composition;
+                        private Camera3D? camera;
+                        private bool loggedComposition;
+                        private System.Numerics.Vector2 loggedTouch = new(-1, -1);
+                    """)
+                .Replace("// Carregue texturas, fontes e áudio quando precisar.", """
+                    hero = Content.LoadTexture("Textures/hero.png", TextureFilter.Point);
+                            if (Content.LoadTileMap("Data/level.tilemap.json").Width != 2 ||
+                                Content.LoadAnimationClip("Animations/door.animation.json").Tracks.Count != 1 ||
+                                Content.LoadPhysicsBlueprint("Physics/test.physics.json").Gravity.Y >= 0 ||
+                                Content.LoadSpriteClip("Textures/hero.sprite-clips.json", "idle").FrameCount != 1 ||
+                                Content.LoadAtlasPages("Atlases/hero.atlas-set.json")[0].Count != 1 ||
+                                Content.LoadParticles("Effects/fogo.particles.json").LifetimeSeconds <= 0 ||
+                                Content.LoadSound("Audio/beep.wav") is null)
+                                throw new System.Exception("Recursos de autoria não carregados.");
+                            hud = Content.LoadInterface("Interface/menu.interface.json");
+                            if (GraphicsDevice.SupportsProgrammableDrawing)
+                            {
+                                using var material = Content.LoadGraphicsMaterial("Materials/test.material.json");
+                                composition = Content.LoadSpatialComposition("Compositions/test.composition.json");
+                                camera = composition.CreateCamera("principal", GraphicsDevice.ViewSize.X / GraphicsDevice.ViewSize.Y);
+                            }
+                            Log.Info("Jornada editada iniciou");
+                            Log.Info("Recursos de autoria carregados");
+                    """)
+                .Replace("// Atualize a lógica do jogo aqui.", """
+                    hud.Arrange(GraphicsDevice.SafeArea);
+                            hud.Update(Input.Pointer, (id, _) =>
+                            {
+                                if (id == "start") Log.Info("Interface autoria acionada start");
+                            });
+                    """)
                 .Replace("GraphicsDevice.Clear(Color.CornflowerBlue);", "GraphicsDevice.Clear(Color.Green);")
-                .Replace("// Desenhe o conteúdo do jogo aqui.",
-                    "batch.Draw(hero, System.Numerics.Vector2.Zero, Color.White);");
+                .Replace("// Desenhe o conteúdo do jogo aqui.", "batch.Draw(hero, System.Numerics.Vector2.Zero, Color.White);")
+                .Replace("batch.End();", """
+                    batch.End();
+                            if (composition != null)
+                            {
+                                GraphicsDevice.ClearDepth();
+                                composition.Draw(camera!, System.Numerics.Matrix4x4.Identity);
+                                if (!loggedComposition)
+                                {
+                                    Log.Info("Composição Vulkan desenhada");
+                                    loggedComposition = true;
+                                }
+                            }
+                            hud.Arrange(GraphicsDevice.SafeArea);
+                            hud.Draw(batch);
+                            // Logged again whenever the surface changes (the first frame can precede the final
+                            // size); the emulator journey taps the last position written.
+                            var bounds = hud.Bounds("play");
+                            var physical = GraphicsDevice.VirtualToSurface(new System.Numerics.Vector2(
+                                bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f));
+                            physical = new System.Numerics.Vector2((int)physical.X, (int)physical.Y);
+                            if (physical != loggedTouch)
+                            {
+                                Log.Info($"Interface autoria x={(int)physical.X} y={(int)physical.Y}");
+                                loggedTouch = physical;
+                            }
+                    """)
+                .Replace("// Libere recursos criados pelo jogo, quando houver.", """
+                    composition?.Dispose();
+                            hud?.Dispose();
+                    """);
             Assert.NotEqual(original, edited);
             project.WriteText("Game.cs", edited);
             Assert.Equal(edited, project.ReadText("Game.cs"));
@@ -121,9 +188,12 @@ public sealed class ProjectJourneyTests
                 Assert.False(host.IsFaulted, host.Fault?.ToString());
                 Assert.Contains(Color.Green, backend.Clears);
                 Assert.Contains(logs, line => line.Contains("Jornada editada iniciou"));
+                Assert.Contains("Recursos de autoria carregados", logs);
+                Assert.Contains(logs, line => line.StartsWith("Interface autoria x=", StringComparison.Ordinal));
                 Assert.Contains(backend.Pixels.Values, p =>
                     p.Width == 1 && p.Height == 1 &&
                     p.Rgba.Length == 4 && p.Rgba[1] == 255 && p.Rgba[3] == 255);
+                host.Stop();
             }
 
             using var zipStream = new MemoryStream();
@@ -134,7 +204,8 @@ public sealed class ProjectJourneyTests
             foreach (var path in new[] {
                 "lunet.json", "Game.cs", "Project/Imports.cs", "Content/Textures/hero.sprite.json",
                 "Content/Textures/hero.png", "Content/Data/level.tilemap.json",
-                "Content/Audio/beep.wav" })
+                "Content/Audio/beep.wav", "Content/Textures/hero.sprite-clips.json", "Content/Interface/menu.interface.json",
+                "Content/Materials/test.material.json", "Content/Compositions/test.composition.json", "Content/Atlases/hero.atlas-set.json" })
                 Assert.NotNull(zip.GetEntry(prefix + path));
             Assert.DoesNotContain(zip.Entries, e => e.FullName.Contains("/.lunet/"));
 
@@ -153,4 +224,38 @@ public sealed class ProjectJourneyTests
                 Directory.Delete(root, recursive: true);
         }
     }
+    private static void AddAuthoredResources(LunetProject project, SpriteDocument sprite)
+    {
+        sprite.SetClip("idle", 0, 0, true);
+        project.WriteText("Content/Textures/hero.sprite.json", sprite.ToJson());
+        Import("Content/Textures", "hero.sprite-clips.json", sprite.ClipMetadata("Textures/hero.png"));
+
+        var timeline = new TimelineEditor(TimelineEditor.InitialJson);
+        timeline.AddTrack("door", "elevation", AnimationValueType.Scalar);
+        timeline.SetKey(0, 1, [1], false, Ease.Linear);
+        project.WriteText("Content/Animations/door.animation.json", timeline.Source);
+        project.WriteText("Content/Interface/menu.interface.json", InterfacePreviewSession.Initial);
+        project.WriteText("Content/Physics/test.physics.json", PhysicsPreviewSession.Initial);
+        // Particle Studio: the same draft the screen edits, from a preset.
+        project.WriteText("Content/Effects/fogo.particles.json", ParticleDraft.From(ParticlePresets.All[0]).ToJson());
+
+        var atlas = new AtlasPacking { Version = 1, Entries = [new("hero", "Textures/hero.png")] };
+        var page = Assert.Single(atlas.Pack(_ => Convert.FromBase64String(GreenPng), TestContext.Current.CancellationToken));
+        Import("Content/Atlases", "hero-p1.png", PngEncoder.Rgba(page.Width, page.Height, page.Rgba));
+        Import("Content/Atlases", "hero-p1.atlas.json", page.Metadata("Atlases/hero-p1.png"));
+        project.WriteText("Content/Atlases/hero.atlas-set.json", """{"version":1,"pages":["Atlases/hero-p1.atlas.json"]}""");
+
+        var composition = new CompositionEditor(CompositionEditor.Initial);
+        composition.Add(CompositionResource.Sprite, "Textures/hero.png");
+        project.WriteText("Content/Compositions/test.composition.json", composition.Source);
+        project.WriteText("Content/Shaders/test.wgsl", ShaderPreview.InitialSource);
+        project.WriteText("Content/Materials/test.material.json", ShaderPreview.InitialMaterial("Shaders/test.wgsl"));
+
+        void Import(string directory, string name, byte[] bytes)
+        {
+            using var stream = new MemoryStream(bytes);
+            project.Import(directory, name, stream);
+        }
+    }
+
 }

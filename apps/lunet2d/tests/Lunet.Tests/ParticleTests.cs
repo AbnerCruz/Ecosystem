@@ -45,6 +45,34 @@ public class ParticleTests
     }
 
     [Fact]
+    public void SizeCurveSurvivesJsonAndControlsTheDrawnQuad()
+    {
+        var settings = new ParticleSettings(minSpeed: 0, maxSpeed: 0, startSize: 4, endSize: 2)
+        {
+            SizeKeys = [new(0.5, 20)],
+        };
+        var restored = ParticleSettings.FromJson(settings.ToJson());
+        Assert.Equal(12, restored.SizeAt(0.25));
+        Assert.Equal(11, restored.SizeAt(0.75));
+        var backend = new RecordingBackend();
+        var device = new GraphicsDevice(backend, 360, 640);
+        using var texture = Texture(device);
+        var emitter = new ParticleEmitter(texture, restored);
+        emitter.Burst(1, new Vector2(100, 100));
+        emitter.Update(0.5);
+        var batch = new SpriteBatch(device);
+        batch.Begin();
+        emitter.Draw(batch);
+        batch.End();
+        var quad = backend.Batches[^1].Vertices;
+        Assert.Equal(new Vector2(20), quad[2].Position - quad[0].Position);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ParticleSettings
+        {
+            SizeKeys = [new(0.75, 3), new(0.25, 1)],
+        }.Validate());
+    }
+
+    [Fact]
     public void SeedReproducesVelocitiesAndMovingOriginDoesNotMoveOldParticles()
     {
         Vector2[] Run(ulong seed)

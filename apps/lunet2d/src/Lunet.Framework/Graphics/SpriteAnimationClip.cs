@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Lunet.Graphics;
 
 /// <summary>Quadro de animação: região da textura e tempo de exibição em segundos.</summary>
@@ -8,10 +10,19 @@ public readonly struct SpriteAnimationFrame
     /// <param name="source">Região em pixels.</param>
     /// <param name="durationSeconds">Tempo positivo e finito de exibição.</param>
     public SpriteAnimationFrame(RectangleF source, double durationSeconds)
-    {
-        Source = source;
-        DurationSeconds = durationSeconds;
-    }
+        : this(source, durationSeconds, Vector2.Zero, null) { }
+
+    internal SpriteAnimationFrame(RectangleF source, double durationSeconds, Vector2 pivot, IReadOnlyDictionary<string, Vector2>? anchors)
+        => (Source, DurationSeconds, Pivot, _anchors) = (source, durationSeconds, pivot, anchors);
+
+    private static readonly IReadOnlyDictionary<string, Vector2> NoAnchors =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(new Dictionary<string, Vector2>());
+    private readonly IReadOnlyDictionary<string, Vector2>? _anchors;
+
+    /// <summary>Pivô em pixels locais do quadro, com origem superior esquerda.</summary>
+    public Vector2 Pivot { get; }
+    /// <summary>Pontos de encaixe nomeados em pixels locais do quadro.</summary>
+    public IReadOnlyDictionary<string, Vector2> Anchors => _anchors ?? NoAnchors;
     /// <summary>Região em pixels da textura.</summary>
     public RectangleF Source { get; }
     /// <summary>Duração do quadro em segundos.</summary>

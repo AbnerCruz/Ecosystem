@@ -116,7 +116,7 @@ public sealed class LunetClientTests
             Assert.Equal(GameState.Stopped, session.State);
             Assert.Null(session.Game);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class LunetClientTests
             Assert.Equal(GameState.CompileErrors, session.State);
             Assert.Contains(session.Problems, p => p.Contains("CS1525"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -159,6 +159,31 @@ public sealed class LunetClientTests
         // White on the solid of the main action, and on the blue solid (§1.1).
         Assert.True(LunetTokens.Contrast(LunetTokens.Color.OnAccent, LunetTokens.Color.Accent) >= 4.5);
         Assert.True(LunetTokens.Contrast("#FFFFFF", LunetTokens.Color.InfoSolid) >= 4.5);
+    }
+
+    /// <summary>
+    /// D6 (design study 25/11): tonal surfaces step up in light from the app background to the sheets, the keyboard keys
+    /// sit above their deck with modifiers between, and the text tokens stay AA on every one of them.
+    /// </summary>
+    [Fact]
+    public void Tokens_TonalSurfacesStepUpAndKeepTextAA()
+    {
+        static double L(string hex) => LunetTokens.Contrast(hex, "#000000");
+        string[] ladder = [LunetTokens.Color.Background, LunetTokens.Color.BackgroundSubtle, LunetTokens.Color.Surface,
+            LunetTokens.Color.SurfaceRaised, LunetTokens.Color.SurfaceOverlay];
+        for (int i = 1; i < ladder.Length; i++)
+            Assert.True(L(ladder[i]) > L(ladder[i - 1]), $"{ladder[i]} deveria ser mais claro que {ladder[i - 1]}");
+        Assert.True(L(LunetTokens.Color.KeyboardDeck) < L(LunetTokens.Color.KeyModifier));
+        Assert.True(L(LunetTokens.Color.KeyModifier) < L(LunetTokens.Color.Key));
+        Assert.True(L(LunetTokens.Color.Key) < L(LunetTokens.Color.KeyPressed));
+
+        string[] surfaces = [.. ladder, LunetTokens.Color.Key, LunetTokens.Color.KeyModifier, LunetTokens.Color.KeyPressed];
+        foreach (var bg in surfaces)
+        foreach (var fg in new[] { LunetTokens.Color.TextPrimary, LunetTokens.Color.TextSecondary, LunetTokens.Color.Primary, LunetTokens.Color.Code })
+            Assert.True(LunetTokens.Contrast(fg, bg) >= 4.5, $"{fg} sobre {bg}: {LunetTokens.Contrast(fg, bg):0.00}");
+        // Tertiary text (captions, hints) stays AA up to the overlay sheets.
+        foreach (var bg in ladder)
+            Assert.True(LunetTokens.Contrast(LunetTokens.Color.TextTertiary, bg) >= 4.5, $"terciário sobre {bg}: {LunetTokens.Contrast(LunetTokens.Color.TextTertiary, bg):0.00}");
     }
 
     /// <summary>APCA (SAPC 0.0.98G) for light text on dark, as the visual language requires (§11).</summary>
@@ -279,7 +304,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -315,7 +340,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -442,7 +467,7 @@ public sealed class LunetClientTests
             Assert.Equal(["Draw", "Begin", "End"], catalog.MostUsed().Select(m => m.Name));    // most used first, ties alphabetical
             Assert.Equal(["Begin", "End", "Draw"], new MethodCatalog(path).Recent().Select(m => m.Name));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -515,7 +540,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -547,7 +572,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -609,7 +634,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -644,7 +669,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -692,7 +717,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -724,7 +749,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -772,7 +797,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -849,7 +874,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class MemoryVault : Lunet.Ai.ISecretVault
@@ -928,7 +953,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -996,7 +1021,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1172,7 +1197,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1210,7 +1235,7 @@ public sealed class LunetClientTests
                 window.Close(); window2.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     /// <summary>Runs the UI dispatcher until a task started on it completes (headless tests).</summary>
@@ -1264,5 +1289,21 @@ internal static class UiSession
     {
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>().UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
+}
+
+/// <summary>
+/// Removes a test's temporary folder. The shell saves in the background, so a write can land while the folder is
+/// being deleted ("Directory not empty"); the delete is retried briefly. Cleanup only: no assertion depends on it.
+/// </summary>
+internal static class TempDirectory
+{
+    public static void Delete(string root)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, true); return; }
+            catch (IOException) when (attempt < 10) { Thread.Sleep(50); }
+        }
     }
 }

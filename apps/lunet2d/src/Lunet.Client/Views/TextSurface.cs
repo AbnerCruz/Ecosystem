@@ -243,6 +243,55 @@ public sealed class CodeSurface : ITextSurface
     public bool Focus() => _editor.TextArea.Focus();
 
     /// <summary>C# highlighting recoloured for the dark Lunet theme (the built-in definition is for light themes).</summary>
+    /// <summary>
+    /// JSON with the code palette: AvaloniaEdit's JSON colours are made for a light page, and on the dark editor the
+    /// colons and commas disappeared. Keys in blue, strings green, numbers amber, true/false/null orange, punctuation ink 11.
+    /// </summary>
+    public static IHighlightingDefinition? JsonHighlighting()
+    {
+        var definition = HighlightingManager.Instance.GetDefinitionByExtension(".json");
+        if (definition is null) return null;
+        foreach (var color in definition.NamedHighlightingColors)
+        {
+            var name = color.Name.ToLowerInvariant();
+            var hex = name switch
+            {
+                _ when name.Contains("key") || name.Contains("field") || name.Contains("property") => LunetTokens.Color.Info,
+                _ when name.Contains("string") => "#a5d6a7",
+                _ when name.Contains("number") || name.Contains("digit") => "#f7c97e",
+                _ when name.Contains("bool") || name.Contains("null") || name.Contains("keyword") => "#ff9e80",
+                _ when name.Contains("comment") => LunetTokens.Ink.I10,
+                _ => LunetTokens.Ink.I11,
+            };
+            color.Foreground = new SimpleHighlightingBrush(Color.Parse(hex));
+            color.Background = null;
+        }
+        return definition;
+    }
+
+    /// <summary>XML and SVG with the code palette (the stock colours are for a light page): tags violet, attributes blue, values green.</summary>
+    public static IHighlightingDefinition? XmlHighlighting()
+    {
+        var definition = HighlightingManager.Instance.GetDefinitionByExtension(".xml");
+        if (definition is null) return null;
+        foreach (var color in definition.NamedHighlightingColors)
+        {
+            var name = color.Name.ToLowerInvariant();
+            var hex = name switch
+            {
+                _ when name.Contains("comment") => LunetTokens.Ink.I10,
+                _ when name.Contains("attributevalue") || name.Contains("string") => "#a5d6a7",
+                _ when name.Contains("attribute") => LunetTokens.Color.Info,
+                _ when name.Contains("tag") || name.Contains("xmldeclaration") || name.Contains("doctype") => LunetTokens.Color.Primary,
+                _ when name.Contains("entity") || name.Contains("cdata") => "#f7c97e",
+                _ => LunetTokens.Ink.I11,
+            };
+            color.Foreground = new SimpleHighlightingBrush(Color.Parse(hex));
+            color.Background = null;
+        }
+        return definition;
+    }
+
     private static IHighlightingDefinition? Highlighting()
     {
         var definition = HighlightingManager.Instance.GetDefinition("C#");

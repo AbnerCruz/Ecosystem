@@ -99,7 +99,7 @@ public class ContentDataTests : IDisposable
         WriteAtlasFiles();
         var (content, backend) = New();
         var atlas = content.LoadAtlas("Data/atlas.json");
-        var batch = new SpriteBatch(new GraphicsDevice(backend, 100, 100));
+        var batch = new SpriteBatch(atlas.Texture.Device);
         batch.Begin();
         batch.Draw(atlas, "hero", new Vector2(50, 60), Color.White, scale: 2f); // pivô embaixo-centro
         batch.End();

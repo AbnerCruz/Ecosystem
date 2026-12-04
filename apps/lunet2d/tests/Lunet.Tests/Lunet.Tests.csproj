@@ -26,7 +26,10 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
-    <Compile Include="../../src/Lunet.Android/Audio/PcmWaveStream.cs" Link="Audio/PcmWaveStream.cs" />
     <Compile Include="../../src/Lunet.Android/Audio/PcmStreamPlayer.cs" Link="Audio/PcmStreamPlayer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Representative Studio documents for authoring journeys and screenshots (not empty templates). -->
+    <None Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

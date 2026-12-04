@@ -23,6 +23,8 @@ public sealed class ProjectManifest
     public int VirtualHeight { get; set; } = 640;
     public int UpdatesPerSecond { get; set; } = 60;
     public string ViewportScaling { get; set; } = "Fit";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GraphicsBackend { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
@@ -45,6 +47,8 @@ public sealed class ProjectManifest
             if (manifest.FormatVersion > CurrentFormatVersion)
                 throw new ProjectException($"lunet.json usa o formato {manifest.FormatVersion}, mais novo que este Lunet ({CurrentFormatVersion}). Atualize o aplicativo.");
             if (string.IsNullOrWhiteSpace(manifest.Name)) throw new ProjectException("lunet.json precisa de um \"name\".");
+            if (manifest.GraphicsBackend is not (null or "wgpu" or "gles"))
+                throw new ProjectException("lunet.json: graphicsBackend deve ser wgpu ou gles.");
             return manifest;
         }
         catch (JsonException ex)

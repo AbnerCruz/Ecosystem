@@ -103,10 +103,15 @@ public sealed class MusicStudioView : UserControl
     private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly ScrollViewer _tracksRow, _patternsRow;
     private CancellationTokenSource? _previewCancellation;
+    private CancellationTokenSource? _saveCancellation;
+    private Control? _editor;
+    private Border? _saveOverlay;
+    private Button? _cancelExport;
     private Task _preview = Task.CompletedTask;
     private bool _saving;
     private bool _dirty;
     private bool? _adding;
+    private (MusicPattern Pattern, List<MusicNote> Notes, bool Dirty)? _rollBefore;
     private int? _orderSelected;
 
     public MusicStudioView(LunetShell shell, string path, Action close, StudioAssetWorkspace? storage = null)
@@ -146,9 +151,9 @@ public sealed class MusicStudioView : UserControl
         }
         Pattern = Song.Patterns.Count > 1 ? 1 : 0; // the Tema of a starter song has every track
         FitTrackPitch();
-        _roll.Paint += (step, row, first) => Toggle(step, row, first);
-        _roll.StrokeEnded += () => { _adding = null; Refresh(); };
-        _roll.StrokeCancelled += () => _adding = null;
+        _roll.Paint += PaintNote;
+        _roll.StrokeEnded += () => FinishNoteStroke(cancelled: false);
+        _roll.StrokeCancelled += () => FinishNoteStroke(cancelled: true);
 
         var back = LunetUi.IconButton(LunetIcons.Back, "Salvar e voltar", () => Close());
         var title = LunetUi.Title(Song.Name);
@@ -174,9 +179,9 @@ public sealed class MusicStudioView : UserControl
         _bpmRow.Children.Add(bpmLabel);
         _bpmRow.Children.Add(_bpm);
 
-        var playPattern = LunetUi.Button("Padrão", ButtonKind.Secondary, LunetIcons.Play, () => _ = PlayPattern());
+        var playPattern = LunetUi.Button("Padrão", ButtonKind.Secondary, onClick: () => _ = PlayPattern());
         playPattern.Name = "PlayPattern";
-        var playSong = LunetUi.Button("Música", ButtonKind.Primary, LunetIcons.Play, () => _ = PlaySong());
+        var playSong = LunetUi.Button("Música", ButtonKind.Primary, onClick: () => _ = PlaySong());
         playSong.Name = "PlaySong";
         var stop = LunetUi.Button("Parar", ButtonKind.Secondary, null, StopPreview);
         stop.Name = "StopMusic";
@@ -185,7 +190,13 @@ public sealed class MusicStudioView : UserControl
             Columns = 3, Margin = new Thickness(LunetTokens.Space.S, 0, LunetTokens.Space.S, LunetTokens.Space.S),
             Children = { playPattern, playSong, stop },
         };
-        foreach (var b in plays.Children.OfType<Button>()) { b.Margin = new Thickness(LunetTokens.Space.Xxs); b.HorizontalAlignment = HorizontalAlignment.Stretch; b.MinHeight = 52; }
+        foreach (var button in plays.Children.OfType<Button>())
+        {
+            button.Margin = new Thickness(LunetTokens.Space.Xxs);
+            button.Padding = new Thickness(LunetTokens.Space.Xs, 0);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.MinHeight = 52;
+        }
         _status.Margin = new Thickness(LunetTokens.Space.M, 0);
         _status.TextWrapping = TextWrapping.Wrap;
         _status.IsVisible = false;
@@ -206,7 +217,23 @@ public sealed class MusicStudioView : UserControl
         root.Children.Add(bar);
         root.Children.Add(bottom);
         root.Children.Add(new Border { Child = _roll, Margin = new Thickness(LunetTokens.Space.S) });
-        Content = root;
+        _editor = root;
+        var cancel = LunetUi.Button("Cancelar exportação", ButtonKind.Secondary, null, () => _saveCancellation?.Cancel());
+        cancel.Name = "CancelMusicExport";
+        cancel.MinHeight = 48;
+        _cancelExport = cancel;
+        var progress = new ProgressBar { IsIndeterminate = true, MinWidth = 180 };
+        AutomationProperties.SetName(progress, "Renderizando áudio");
+        _saveOverlay = new Border
+        {
+            IsVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            Padding = new Thickness(LunetTokens.Space.M),
+            Child = new StackPanel { Spacing = LunetTokens.Space.S, Children = { LunetUi.Title("Exportando WAV…"), progress, cancel } },
+        };
+        Content = new Grid { Children = { root, _saveOverlay } };
         // On a phone a pattern is wider than tall: start with the rows filling the height, from the first step.
         _roll.SizeChanged += (_, e) => { if (e.PreviousSize.Height <= 0 && e.NewSize.Height > 0) _roll.FitHeight(); };
         Refresh();
@@ -237,6 +264,30 @@ public sealed class MusicStudioView : UserControl
         else return;
         _dirty = true;
         _roll.Show(Song, Pattern, Track);
+    }
+
+    private void PaintNote(int step, int row, bool first)
+    {
+        if (_saving) return;
+        if (first)
+        {
+            var pattern = Song.Patterns[Pattern];
+            _rollBefore = (pattern, [.. pattern.Notes], _dirty);
+        }
+        if (_rollBefore is not null) Toggle(step, row, first);
+    }
+
+    private void FinishNoteStroke(bool cancelled)
+    {
+        var before = _rollBefore;
+        _rollBefore = null;
+        _adding = null;
+        if (cancelled && before is { } snapshot)
+        {
+            snapshot.Pattern.Notes = snapshot.Notes;
+            _dirty = snapshot.Dirty;
+        }
+        Refresh();
     }
 
     private void PreviewNote(int pitch)
@@ -361,7 +412,7 @@ public sealed class MusicStudioView : UserControl
     private Task PlayPreview(int? pattern)
     {
         if (_saving) return Task.CompletedTask;
-        if (_shell.PlaySound is not { } play)
+        if (_shell.PlaySound is null && _shell.TryPlayPreparedWav is null)
         {
             Say("A prévia de áudio não está disponível nesta plataforma.", error: true);
             return Task.CompletedTask;
@@ -371,21 +422,36 @@ public sealed class MusicStudioView : UserControl
         var cancellation = new CancellationTokenSource();
         _previewCancellation = cancellation;
         Say("Preparando o som…");
-        return _preview = RenderPreview(previous, play, Song.ToJson(), pattern, cancellation);
+        return _preview = RenderPreview(previous, Song.ToJson(), pattern, cancellation);
     }
 
-    private async Task RenderPreview(Task previous, Action<byte[]> play, string snapshot, int? pattern, CancellationTokenSource cancellation)
+    private async Task RenderPreview(Task previous, string snapshot, int? pattern, CancellationTokenSource cancellation)
     {
         var token = cancellation.Token;
         try
         {
             await previous;
-            var wav = await Task.Run(() => new MusicRenderer(32_000).RenderWav(MusicSong.Parse(snapshot), pattern, token), token);
-            if (!token.IsCancellationRequested)
+            token.ThrowIfCancellationRequested();
+            if (_shell.TryPlayPreparedWav is { } playFile)
             {
-                play(wav);
-                Say("");
+                string? temporary = NewTemporaryWav();
+                try
+                {
+                    string path = temporary;
+                    await Task.Run(() => RenderToFile(path, snapshot, pattern, token), token);
+                    token.ThrowIfCancellationRequested();
+                    if (!playFile(path)) throw new IOException("O dispositivo recusou a prévia preparada.");
+                    temporary = null;
+                }
+                finally { if (temporary is not null) DeleteTemporaryWav(temporary); }
             }
+            else if (_shell.PlaySound is { } playBytes)
+            {
+                var wav = await Task.Run(() => new MusicRenderer().RenderWav(MusicSong.Parse(snapshot), pattern, token), token);
+                token.ThrowIfCancellationRequested();
+                playBytes(wav);
+            }
+            Say("");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception e) when (IsAudioError(e))
@@ -433,7 +499,10 @@ public sealed class MusicStudioView : UserControl
         }
 
         _saving = true;
-        IsEnabled = false;
+        using var cancellation = new CancellationTokenSource();
+        _saveCancellation = cancellation;
+        _editor!.IsEnabled = false;
+        _saveOverlay!.IsVisible = true;
         Say("Salvando música…");
         try
         {
@@ -441,13 +510,24 @@ public sealed class MusicStudioView : UserControl
             var source = Song.ToJson();
             var wav = _path[..^".song.json".Length] + ".wav";
             int? fallbackPattern = Song.Order.Count == 0 ? Pattern : null;
-            await Task.Run(() =>
+            var temporary = NewTemporaryWav();
+            try
             {
-                var song = MusicSong.Parse(source);
-                var audio = new MusicRenderer().RenderWav(song, fallbackPattern);
-                _storage.WriteBundle((_path, System.Text.Encoding.UTF8.GetBytes(source)), (wav, audio));
-            });
+                await Task.Run(() => RenderToFile(temporary, source, fallbackPattern, cancellation.Token));
+                cancellation.Token.ThrowIfCancellationRequested();
+                // The transaction is committed as a pair. Cancellation ends at this boundary.
+                _cancelExport!.IsEnabled = false;
+                await Task.Run(() => _storage.WriteStreamPair(
+                    _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
+                    wav, () => File.OpenRead(temporary)));
+            }
+            finally { DeleteTemporaryWav(temporary); }
             _dirty = false;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            Say("Exportação cancelada. As alterações continuam abertas.");
+            return true;
         }
         catch (Exception e) when (IsAudioError(e))
         {
@@ -456,11 +536,30 @@ public sealed class MusicStudioView : UserControl
         }
         finally
         {
+            _saveCancellation = null;
             _saving = false;
-            IsEnabled = true;
+            _editor.IsEnabled = true;
+            _saveOverlay.IsVisible = false;
+            _cancelExport!.IsEnabled = true;
         }
         _close();
         return true;
+    }
+
+    private static string NewTemporaryWav() =>
+        Path.Combine(Path.GetTempPath(), "lunet-studio-" + Guid.NewGuid().ToString("N") + ".wav");
+
+    private static void RenderToFile(string path, string snapshot, int? pattern, CancellationToken token)
+    {
+        var song = MusicSong.Parse(snapshot);
+        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        new MusicRenderer().WriteWav(output, song, pattern, token);
+    }
+
+    private static void DeleteTemporaryWav(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static bool IsAudioError(Exception e) =>

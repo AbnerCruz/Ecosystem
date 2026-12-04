@@ -4,6 +4,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Styling;
@@ -226,6 +227,11 @@ public class LunetApp : Application
             styles.Add(State(cls, ":pressed", press));
         }
 
+        // An icon action that is unavailable (undo with nothing to undo) keeps no plate: only its dimmed glyph.
+        var iconOff = new Style(x => x.OfType<Button>().Class("lunet-icon").Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"));
+        iconOff.Setters.Add(new Setter(ContentPresenter.BackgroundProperty, LunetTokens.Brush("#00000000")));
+        styles.Add(iconOff);
+
         // Fields and combos fade between rest, hover and focus.
         foreach (var type in new[] { typeof(TextBox), typeof(ComboBox) })
         {
@@ -247,7 +253,12 @@ public class LunetApp : Application
         combo.Setters.Add(new Setter(TemplatedControl.FontSizeProperty, LunetTokens.Type.Body));
         combo.Setters.Add(new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(LunetTokens.Radius.M)));
         combo.Setters.Add(new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 0, 8, 0)));
+        // Touch target (UX12): the theme's ComboBoxThemeMinHeight does not reach every template; set it on the control.
+        combo.Setters.Add(new Setter(Layoutable.MinHeightProperty, LunetTokens.MinTouch));
         styles.Add(combo);
+        var check = new Style(x => x.OfType<CheckBox>());
+        check.Setters.Add(new Setter(Layoutable.MinHeightProperty, LunetTokens.MinTouch));
+        styles.Add(check);
         var window = new Style(x => x.OfType<TopLevel>());
         window.Setters.Add(new Setter(TemplatedControl.FontFamilyProperty, LunetTokens.UiFont));
         styles.Add(window);

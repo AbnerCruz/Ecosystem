@@ -99,6 +99,59 @@ public sealed class LunetClientSpriteTests
     }
 }
 
+/// <summary>Sprite Studio: the shared top bar, the visible tool, a stable canvas.</summary>
+public sealed class SpriteStudioKitTests
+{
+    [Fact]
+    public void SpriteStudio_UsesTheStudioBar_ShowsSaveStateAndTool_AndKeepsTheCanvasWhenPanelsOpen()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-spritekit-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var studio = shell.WorkspaceView.NewSprite();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var buttons = () => studio.GetVisualDescendants().OfType<Button>().ToList();
+                string Name(Button b) => Avalonia.Automation.AutomationProperties.GetName(b) ?? "";
+                var states = () => studio.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+
+                Assert.Contains(buttons(), b => b.Name == "StudioBack");
+                Assert.Contains("· salvo", states());
+                var undo = buttons().Single(b => b.Name == "SpriteUndo");
+                Assert.Equal(0.35, undo.Opacity);
+                Assert.Contains(buttons(), b => Name(b) == "Lápis, escolhido" && b.Classes.Contains("selected"));
+                Assert.All(buttons().Where(b => b.Name is "SpriteUndo" or "SpriteRedo" or "SpriteSave" or "Tool-Pencil"),
+                    b => Assert.True(b.Bounds.Width >= 48 && b.Bounds.Height >= 48, b.Name));
+
+                studio.Paint(2, 2, first: true);
+                Assert.Contains("· não salvo", states());
+                studio.Canvas.GetType();
+                studio.SelectTool(SpriteTool.Eraser);
+                Assert.Contains(buttons(), b => Name(b) == "Borracha, escolhido");
+                Assert.DoesNotContain(buttons(), b => Name(b) == "Lápis, escolhido");
+
+                var before = studio.Canvas.Bounds;
+                studio.TogglePicker();
+                studio.SelectTool(SpriteTool.Select);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(before, studio.Canvas.Bounds); // the picker and the selection bar float over the canvas
+
+                buttons().Single(b => b.Name == "SpriteSave").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Contains("· salvo", states());
+                Assert.True(File.Exists(Path.Combine(shell.Workspace.Project!.Directory, "Content", "Textures", "sprite-1.sprite.json")));
+                window.Close();
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+}
+
 /// <summary>A2: the Tile Studio in the shell.</summary>
 public sealed class LunetClientTileTests
 {
@@ -549,6 +602,75 @@ public sealed class LunetClientPaletteTests
                 var again = shell.WorkspaceView.OpenSprite("Content/Textures/sprite-1.sprite.json");
                 Assert.Equal(saved.Argb, again.GamePalette);                       // the Sprite Studio offers the game's colours
                 window.Close();
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void DataStudio_CopiesAnExplicitCSharpClassThroughTheSystemClipboard()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-data-copy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.RunAsync(async () =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                try
+                {
+                    var studios = shell.Home.ShowStudios();
+                    var data = studios.NewData("Itens");
+                    window.UpdateLayout();
+                    var copy = data.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DataCopyClass");
+                    copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    var clipboard = Assert.IsAssignableFrom<Avalonia.Input.Platform.IClipboard>(window.Clipboard);
+                    var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
+                    Assert.Equal(data.Table.ToCSharp(), text);
+                    Assert.DoesNotContain(studios.Storage.ListFiles(), path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void DataStudio_VirtualizesLargeTablesAndCanOpenTheLastRecord()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-data-large-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                try
+                {
+                    var studios = shell.Home.ShowStudios();
+                    const string path = "Content/Data/large.json";
+                    const int count = 10_000;
+                    var records = Enumerable.Range(0, count).Select(index => new { id = index, name = "Item " + index });
+                    studios.Storage.WriteText(path, System.Text.Json.JsonSerializer.Serialize(records));
+                    var data = studios.OpenData(path);
+                    window.UpdateLayout();
+
+                    Button[] VisibleCards() => data.GetVisualDescendants().OfType<Button>()
+                        .Where(button => button.Name?.StartsWith("Record-", StringComparison.Ordinal) == true).ToArray();
+
+                    Assert.Equal(count, data.Table.Rows.Count);
+                    Assert.Contains(VisibleCards(), card => card.Name == "Record-0");
+                    Assert.InRange(VisibleCards().Length, 1, 100);
+                    var scroll = data.GetVisualDescendants().OfType<ScrollViewer>().First();
+                    scroll.ScrollToEnd();
+                    window.UpdateLayout();
+                    var last = Assert.Single(VisibleCards(), button => button.Name == "Record-" + (count - 1));
+                    last.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(count - 1, data.Record);
+                }
+                finally { window.Close(); }
             });
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }

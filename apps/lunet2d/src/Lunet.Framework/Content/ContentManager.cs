@@ -1,6 +1,7 @@
 using Lunet.Audio;
 using System.Text.Json;
 using Lunet.Graphics;
+using Lunet.Physics;
 
 namespace Lunet.Content;
 
@@ -16,6 +17,8 @@ public sealed class ContentManager : IDisposable
 {
     private readonly IContentSource _source;
     private readonly GraphicsDevice _device;
+    internal IStaticModelReader? StaticModelReader { get; set; }
+    private readonly Dictionary<string, StaticModel> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Path, float Size, string Glyphs, int AtlasSize), TrueTypeFont> _trueTypeFonts = new();
 
@@ -128,6 +131,62 @@ public sealed class ContentManager : IDisposable
         catch (JsonException ex) { throw new InvalidDataException($"Não foi possível ler \"{path}\": {ex.Message}", ex); }
     }
 
+    /// <summary>Carrega e guarda em cache um modelo estático glTF 2.0 ou GLB.</summary>
+    /// <param name="path">Caminho relativo a Content. Referências externas ficam na pasta do modelo.</param>
+    /// <returns>Modelo de propriedade do gerenciador de conteúdo.</returns>
+    public StaticModel LoadStaticModel(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (_models.TryGetValue(path, out var existing) && !existing.IsDisposed) return existing;
+        if (!_device.SupportsSpatialDrawing || StaticModelReader is not { } loader)
+            throw new GraphicsFeatureException("O host não oferece carregamento glTF no backend atual.");
+        string directory = path[..(path.LastIndexOf('/') + 1)];
+        using var stream = OpenContent(path);
+        try
+        {
+            var model = new StaticModel(_device, loader.Read(stream, relative => OpenContent(directory + relative)));
+            _models[path] = model;
+            return model;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+        {
+            throw new InvalidDataException($"Não foi possível carregar \"{path}\": {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>Carrega layout declarativo de interface e seus recursos visuais.</summary>
+    /// <param name="path">Definição .interface.json relativa a Content.</param>
+    /// <returns>Interface que o jogo pode posicionar, desenhar e ligar a handlers em C#.</returns>
+    public Lunet.UI.InterfaceLayout LoadInterface(string path) => new(Lunet.UI.InterfaceLayout.Parse(ReadText(path)), _device, this);
+
+    /// <summary>Carrega um clip de sprites da folha e dos metadados publicados pelo Studio.</summary>
+    /// <param name="path">Metadados .sprite-clips.json relativos a Content.</param>
+    /// <param name="clip">Nome do clip. Nulo usa todos os quadros na ordem da folha.</param>
+    /// <returns>Clip com a textura compartilhada e os tempos, pivôs e âncoras dos quadros.</returns>
+    public SpriteAnimationClip LoadSpriteClip(string path, string? clip = null) => SpriteClipFile.Parse(ReadText(path)).Load(this, clip);
+
+    /// <summary>Lê uma definição reutilizável de corpos, fixtures e juntas 2D.</summary>
+    /// <param name="path">Definição .physics.json relativa a Content.</param>
+    /// <returns>Recurso que o jogo pode instanciar em um PhysicsWorld de sua escolha.</returns>
+    public PhysicsBlueprint LoadPhysicsBlueprint(string path) => new(PhysicsBlueprint.Read(ReadText(path)));
+
+    /// <summary>Carrega os recursos e instâncias de uma composição espacial declarativa.</summary>
+    /// <param name="path">Definição .composition.json relativa a Content.</param>
+    /// <returns>Composição que pode ser desenhada no alvo e na ordem escolhidos pelo jogo. O chamador a libera.</returns>
+    public SpatialComposition LoadSpatialComposition(string path) =>
+        new SpatialComposition(CompositionDocument.Parse(ReadText(path)), _device, this);
+
+    /// <summary>Lê um clip com trilhas de animação e eventos de Content.</summary>
+    /// <param name="path">Definição .animation.json relativa a Content.</param>
+    /// <returns>Clip validado, independente de backend, relógio ou objetos de jogo.</returns>
+    public AnimationClip LoadAnimationClip(string path) => AnimationClip.Parse(ReadText(path));
+
+    /// <summary>Carrega um material WGSL e seus parâmetros padrão. O chamador libera o material.</summary>
+    /// <param name="path">Definição .material.json relativa a Content.</param>
+    /// <returns>Material com pipeline e bindings prontos para uso.</returns>
+    public GraphicsMaterial LoadGraphicsMaterial(string path) =>
+        GraphicsMaterial.Create(_device, MaterialDefinition.Parse(ReadText(path)), ReadText, LoadTexture);
+
     /// <summary>Lê um mapa de tiles JSON v1 de Content/Data; o jogo pode carregar a textura por TexturePath.</summary>
     /// <param name="path">Caminho relativo do JSON dentro de Content.</param>
     /// <returns>Mapa imutável, independente de GPU e do Tile Studio.</returns>
@@ -148,6 +207,32 @@ public sealed class ContentManager : IDisposable
         var atlas = new TextureAtlas(LoadTexture(texturePath, filter), regions);
         _atlases[path] = atlas;
         return atlas;
+    }
+
+    /// <summary>Lê as páginas de um atlas empacotado pelo Studio.</summary>
+    /// <param name="path">Índice .atlas-set.json relativo a Content.</param>
+    /// <param name="filter">Filtro de amostragem usado nas páginas.</param>
+    /// <returns>Páginas na ordem do índice. Use os nomes das regiões em cada página.</returns>
+    public IReadOnlyList<TextureAtlas> LoadAtlasPages(string path, TextureFilter filter = TextureFilter.Point)
+    {
+        using var index = JsonDocument.Parse(ReadText(path));
+        if (index.RootElement.ValueKind != JsonValueKind.Object ||
+            !index.RootElement.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out int revision) || revision != 1 ||
+            !index.RootElement.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Índice de atlas sem páginas.");
+        var result = new List<TextureAtlas>();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in pages.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String || entry.GetString() is not { Length: > 0 } page ||
+                page.IndexOfAny(['\\', ':', '\0']) >= 0 || page.Split('/').Any(segment => segment is "" or "." or "..") ||
+                !paths.Add(page))
+                throw new InvalidDataException("Caminho de página inválido ou duplicado.");
+            result.Add(LoadAtlas(page, filter));
+        }
+        if (result.Count == 0) throw new InvalidDataException("O atlas precisa de pelo menos uma página.");
+        return result.AsReadOnly();
     }
 
     /// <summary>Carrega um efeito de partículas salvo pelo Particle Studio (<c>.particles.json</c>).</summary>
@@ -211,6 +296,8 @@ public sealed class ContentManager : IDisposable
     /// <summary>Libera todas as texturas, sons e músicas carregadas.</summary>
     public void Dispose()
     {
+        foreach (var model in _models.Values) model.Dispose();
+        _models.Clear();
         foreach (var texture in _textures.Values) texture.Dispose();
         _textures.Clear();
         foreach (var font in _trueTypeFonts.Values) font.Dispose();

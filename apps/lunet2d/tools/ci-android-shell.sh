@@ -24,20 +24,16 @@ adb shell screencap -p /sdcard/shell-home.png
 adb pull /sdcard/shell-home.png "$out/android-shell-home.png"
 adb shell am force-stop "$package"
 
-# The hook seeds the project and opens the keyboard. Android itself delivers the tap and Back.
-adb logcat -c
-trap 'adb logcat -d > "$out/android-final-logcat.txt" || true' EXIT
-adb shell am start -W -n "$package/$activity" --ez lunet.e2e true > /dev/null
-
 wait_log() {
     local pattern="$1"
+    local tag="${2:-lunet-e2e}"
     for attempt in $(seq 1 30); do
         adb logcat -d > "$out/android-logcat.txt"
-        if grep -q "lunet-e2e.*$pattern" "$out/android-logcat.txt"; then return; fi
+        if grep -q "$tag.*$pattern" "$out/android-logcat.txt"; then return; fi
         if grep -q 'lunet-e2e.*falhou' "$out/android-logcat.txt"; then break; fi
         sleep 2
     done
-    grep -E 'lunet-e2e|LunetPreview|ANR in io.lunet.studio|AndroidRuntime.*FATAL EXCEPTION' "$out/android-logcat.txt" | tail -40 || true
+    grep -E 'lunet-e2e|LunetGraphics|LunetPreview|ANR in io.lunet.studio|AndroidRuntime.*FATAL EXCEPTION' "$out/android-logcat.txt" | tail -40 || true
     echo "O log esperado não chegou: $pattern" >&2
     return 1
 }
@@ -69,6 +65,106 @@ else:
     echo "A ação $label não apareceu na árvore de acessibilidade do Android" >&2
     return 1
 }
+
+wait_visible() {
+    local label="$1" dump="$2"
+    for attempt in $(seq 1 8); do
+        if adb shell uiautomator dump /sdcard/lunet-studio.xml >/dev/null &&
+           adb exec-out cat /sdcard/lunet-studio.xml > "$dump" &&
+           { grep -Fq "text=\"$label\"" "$dump" || grep -Fq "content-desc=\"$label\"" "$dump"; }; then
+            return
+        fi
+        sleep 1
+    done
+    echo "O título $label não apareceu na árvore de acessibilidade do Android" >&2
+    return 1
+}
+
+# A fresh process is required to deliver the test Intent. Let ActivityManager sequence the stop and launch.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.touch true | tee "$out/android-studio-launch.txt"
+grep -q 'Status: ok' "$out/android-studio-launch.txt"
+grep -Fq "Activity: $package/" "$out/android-studio-launch.txt"
+wait_log 'studio=pronto'
+coords="$(sed -nE 's/.*studio=pronto x=([0-9]+) y=([0-9]+).*/\1 \2/p' "$out/android-logcat.txt" | tail -n1)"
+test -n "$coords"
+read -r sprite_x sprite_y <<< "$coords"
+# The canvas has been measured when it logs studio=pronto, but Android can still present Home.
+# Wait for the editor's title in the window's accessibility tree before injecting the one real tap.
+if ! wait_visible ci-touch.sprite.json "$out/android-studio-layout.xml"; then
+    adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-studio-sprite-before.png"
+adb shell input tap "$sprite_x" "$sprite_y"
+if ! wait_log 'studio=toque-salvo'; then
+    adb exec-out screencap -p > "$out/android-studio-sprite-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-studio-sprite-after.png"
+cp "$out/android-logcat.txt" "$out/android-studio-logcat.txt"
+adb shell input keyevent KEYCODE_BACK
+adb shell pidof "$package" | grep -q '[0-9]'
+
+# Compile a vertex/fragment pair offline, capture its output and persist the real WGSL source.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.shader true >/dev/null
+wait_log 'shader=aberto'
+tap_accessible Executar ShaderRun
+if ! wait_log 'shader=vulkan'; then
+    adb exec-out screencap -p > "$out/android-shader-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-shader-vulkan.png"
+tap_accessible Salvar ShaderSave
+wait_log 'shader=salvo'
+cp "$out/android-logcat.txt" "$out/android-shader-logcat.txt"
+
+# Create, select and extrude real geometry through Android input.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.geometry true >/dev/null
+wait_log 'geometria=aberta'
+tap_accessible Plano GeometryPlane
+wait_log 'geometria=plano'
+coords="$(sed -nE 's/.*geometria=plano x=([0-9]+) y=([0-9]+) tabX=([0-9]+) tabY=([0-9]+).*/\1 \2 \3 \4/p' "$out/android-logcat.txt" | tail -n1)"
+test -n "$coords"
+read -r geometry_x geometry_y face_x face_y <<< "$coords"
+adb exec-out screencap -p > "$out/android-geometry-plane.png"
+adb shell input tap "$face_x" "$face_y"
+adb shell input tap "$geometry_x" "$geometry_y"
+# Extrudir is the first action of the Faces tools, in the sheet that opens expanded: no scrolling needed.
+adb exec-out screencap -p > "$out/android-geometry-face-actions.png"
+tap_accessible Extrudir GeometryExtrude
+sleep 2
+adb exec-out screencap -p > "$out/android-geometry-extruded.png"
+tap_accessible Salvar GeometrySave
+wait_log 'geometria=exportada faces=8'
+cp "$out/android-logcat.txt" "$out/android-geometry-logcat.txt"
+
+# A long arrangement exceeds the byte-array preview budget. Exercise the studio save through Android input.
+adb logcat -c
+adb shell am start -S -W -n "$package/$activity" --ez lunet.studio.music true | tee "$out/android-music-launch.txt"
+grep -q 'Status: ok' "$out/android-music-launch.txt"
+wait_log 'music=pronto'
+wait_visible "Música longa do CI" "$out/android-studio-music-layout.xml"
+tap_accessible 'Música' PlaySong
+wait_log 'music=tocando duration='
+duration="$(sed -nE 's/.*music=tocando duration=([0-9]+).*/\1/p' "$out/android-logcat.txt" | tail -n1)"
+test "$duration" -ge 180000
+adb exec-out screencap -p > "$out/android-studio-music-playing.png"
+tap_accessible 'Parar' StopMusic
+tap_accessible 'Salvar e voltar'
+if ! wait_log 'music=exportado bytes='; then
+    adb exec-out screencap -p > "$out/android-studio-music-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-studio-music-exported.png"
+cp "$out/android-logcat.txt" "$out/android-studio-music-logcat.txt"
+
+# The hook seeds the project and opens the keyboard. Android itself delivers the tap and Back.
+adb logcat -c
+trap 'adb logcat -d > "$out/android-final-logcat.txt" || true' EXIT
+adb shell am start -S -W -n "$package/$activity" --ez lunet.e2e true > /dev/null
 
 wait_log 'editor=pronto'
 ide_pid=$(adb shell pidof "$package" | tr -d '\r')
@@ -103,6 +199,24 @@ grep 'lunet-e2e' "$out/android-preview-crash-logcat.txt" "$out/android-logcat.tx
 adb shell am force-stop "$package"
 echo "Lunet: Rodar abriu o preview, a IDE sobreviveu à saída do processo e o segundo Rodar voltou ao arquivo com Voltar."
 
+
+# Run a regular C# project through the runtime Vulkan surface and return to the same IDE.
+adb logcat -c
+adb shell am start -W -n "$package/$activity" --ez lunet.wgpu.runtime true >/dev/null
+wait_log 'vulkan=editor-pronto'
+tap_accessible Rodar
+if ! wait_log 'runtime_presented size=' LunetGraphics; then
+    adb exec-out screencap -p > "$out/android-wgpu-runtime-failure.png"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/android-wgpu-runtime.png"
+wait_log 'runtime_manifest 960x540 75Hz'
+wait_log 'runtime_compute values=6,2,10,18'
+cp "$out/android-logcat.txt" "$out/android-wgpu-runtime-logcat.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell pidof "$package" | grep -q '[0-9]'
+adb shell am force-stop "$package"
 
 # Select an ordinary shared folder through the Android picker, then check the provider files and restart Lunet.
 adb logcat -c
@@ -157,4 +271,3 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb exec-out screencap -p > "$out/android-random-editor.png"
 adb shell pidof "$package" | grep -q '[0-9]'
-adb shell am force-stop "$package"
