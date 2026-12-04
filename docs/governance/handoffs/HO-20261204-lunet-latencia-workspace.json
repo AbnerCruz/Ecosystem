@@ -25,7 +25,10 @@
     "apps/lunet2d/src/Lunet.Core/EditorDocuments.cs",
     "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
     "apps/lunet2d/tests/Lunet.Tests/EditorSessionWriteTests.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs"
+    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/LearnView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientLearnTests.cs",
+    "apps/lunet2d/docs/research/latencia-2026-12-04.md"
   ],
   "work_completed": [
     "Sonda headless (412x915) mediu cada troca: home e área de trabalho 59 ms; abas 29 a 69 ms; painéis 40 a 51 ms; tecla 8 ms.",
@@ -34,7 +37,9 @@
     "WorkspaceView construído no primeiro uso, não na partida: construtor da casca a frio (headless) 261 ms → 98 ms; quem fica na Home não paga editor e painéis.",
     "Testes: limpeza de diretórios temporários com nova tentativa (TempDirectory) em toda a suíte; a falha intermitente de Geometry_PlaneFaceTapExtrude era a pasta de recuperação ainda sendo escrita. Três execuções completas seguidas verdes.",
     "Sessão do editor: sair de um jogo sem mudanças não regrava .lunet/editor-session.json (compara com o texto do disco). Teste EditorSessionWriteTests falha sem a correção e passa com ela.",
-    "Home: o horário \"editado há…\" de cada jogo fica guardado e só o jogo aberto é relido. Antes, cada volta à Home percorria todos os arquivos de todos os jogos. A varredura pula .lunet em vez de filtrar depois."
+    "Home: o horário \"editado há…\" de cada jogo fica guardado e só o jogo aberto é relido. Antes, cada volta à Home percorria todos os arquivos de todos os jogos. A varredura pula .lunet em vez de filtrar depois.",
+    "Aprender: a primeira tela de linhas entra já e o restante do catálogo logo após o primeiro quadro, na mesma ordem. Primeiro layout de 41 para 26 ms (headless). O teste confere que todos os cursos disponíveis aparecem em ordem.",
+    "Medição das telas da Home sem desenho (headless): Jogar 28 ms, Studios 32 ms, Biblioteca 22 ms, Documentação e Ajustes cerca de 43 ms. Com o desenho por software somam cerca de 130 ms a mais, custo do renderizador headless e não do Lunet."
   ],
   "verification": [
     {

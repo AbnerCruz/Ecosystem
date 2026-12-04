@@ -24,6 +24,9 @@ public sealed class LunetClientLearnTests
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.Equal("catalog", learn.Showing);
                 Assert.Null(Find<Button>(learn, "Course-LRN-006")); // not available yet: listed, not tappable
+                // The rows below the first screenful arrive right after the first frame (LUNET-549): all of them, in order.
+                var courseButtons = learn.GetLogicalDescendants().OfType<Button>().Select(b => b.Name ?? "").Where(n => n.StartsWith("Course-")).ToList();
+                Assert.Equal(Lunet.Core.LearningCatalog.Courses.Where(c => c.Available).Select(c => "Course-" + c.Id), courseButtons);
 
                 Click(Find<Button>(learn, "Course-LRN-001")!);
                 Assert.Equal("LRN-001", learn.Showing);
