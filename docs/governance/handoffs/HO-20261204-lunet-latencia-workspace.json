@@ -1,0 +1,45 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-lunet-latencia-workspace",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T11:21:00Z",
+  "agent": { "id": "claude-lunet-latencia", "kind": "ai-agent", "session": "session_01Pdp78DvUWTWLrLtg2VgCnX" },
+  "task_id": "LUNET-549",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-latencia",
+  "base_commit": "6ac6bb5afe416f6d62046a168d8d39d8ede587a1",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/ROADMAP.md",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "docs/governance/handoffs/HO-20261204-lunet-latencia-workspace.json"
+  ],
+  "work_completed": [
+    "Sonda headless (412x915) mediu cada troca: home e área de trabalho 59 ms; abas 29 a 69 ms; painéis 40 a 51 ms; tecla 8 ms.",
+    "Perfil de amostragem (dotnet-trace): cerca de 85% do WorkspaceView.Rebuild era desanexar e reanexar editor, painéis e Explorer, o que remedia todas as linhas do AvaloniaEdit.",
+    "Rebuild passa a reconciliar: raiz, folha, painel inferior, colunas, gaveta e grade lado a lado persistem; um controle só sai da árvore quando seu lugar muda. Depois: painéis 27 a 42 ms, aba Código 27 ms."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test tests/Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1550 testes verdes; o único intermitente também falha na main sem a mudança.",
+      "tested_commit": "6ac6bb5afe416f6d62046a168d8d39d8ede587a1"
+    }
+  ],
+  "known_issues": [
+    "Não testado no aparelho; números são headless no desktop, não DEVICE (NN-017).",
+    "StudioJourneyTests.Geometry_PlaneFaceTapExtrude_SavesEightFaces é intermitente na suíte completa também na main.",
+    "Próximos custos medidos: LunetShell.Render, medida do AvaloniaEdit (TextView, LineNumberMargin) e construção do WorkspaceView na abertura."
+  ],
+  "blockers": [],
+  "next_actions": ["Atacar LunetShell.Render e a construção preguiçosa do WorkspaceView."],
+  "decisions_required": [],
+  "normative_sources": ["AGENTS.md", "apps/lunet2d/AGENTS.md"],
+  "invariants": [{ "id": "NN-017", "evidence": "Nada apresentado como medido no aparelho." }],
+  "reuse_assessment": [{ "subject": "workspace-reconcile", "status": "product-specific", "rationale": "Layout do Workspace do Lunet." }]
+}
