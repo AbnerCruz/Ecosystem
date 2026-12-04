@@ -1,0 +1,6513 @@
+{
+ "gerado_por": "docs/product-plans/numa-dinamico/tools/gerar_feedbacks.py",
+ "metodo": "Regras de palavras sobre título (prioridade) e corpo; classificação por título revista por amostragem. A interpretação detalhada de cada Issue aberta está em E5-feedbacks.md.",
+ "itens": {
+  "issue#2": {
+   "titulo": "P1-2 — Inventário do Urbe",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#6": {
+   "titulo": "P1-3 — Plano de importação de Lunet2D e Urbe",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013",
+    "CAP-014"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013",
+    "ACE-014"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#10": {
+   "titulo": "P1-5 — Importar Urbe com histórico preservado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#16": {
+   "titulo": "Bump chokidar from 4.0.3 to 5.0.0 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#17": {
+   "titulo": "chore(deps): bump gradle-wrapper from 8.14.3 to 9.8.0 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#18": {
+   "titulo": "chore(deps): bump com.google.gms:google-services from 4.4.4 to 4.5.0 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#19": {
+   "titulo": "Bump playwright from 1.56.1 to 1.63.0 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#20": {
+   "titulo": "Bump electron from 38.8.6 to 44.5.1 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#33": {
+   "titulo": "P1-17 — Fluxo multiagente mínimo (ADR-0014): base_commit, --integration e PR como ponto de integração",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#34": {
+   "titulo": "Fase 3 aberta: tarefas P3-x, ADR-0013 (Proposto) e DEC-0022 pendente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#35": {
+   "titulo": "Urbe U-R1: RM-F2-03 — JSZip em vendor/jszip (não mergear sem pedido do proprietário)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#36": {
+   "titulo": "P1-17 — Integração multiagente registrada; self-test não escreve no repositório real",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#40": {
+   "titulo": "Automático por padrão, crítico ao proprietário (ADD-0012): classificador confiável, SHA exato e autorização por ator",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#41": {
+   "titulo": "Urbe: datas corrigidas e registro da integração rotineira automática (canário do ADD-0012)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#42": {
+   "titulo": "P1-19 [x]: evidência ao vivo da política rotina × crítico",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-035",
+    "CAP-062"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-035",
+    "ACE-062"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#44": {
+   "titulo": "Urbe U-R1: RM-F2-01 (hotspots) e RM-F2-02 (harness, [?]) + registro crítico ADR-0016/DEC-0024 (migração para C#)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#47": {
+   "titulo": "Urbe U-R1: E2E no CI do Urbe (job e2e) e RM-F2-02 [x]",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-004"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-004"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#51": {
+   "titulo": "Urbe U-R1: RM-F2-04 — remove window.URBE e resíduos de UI do 1.x (L10/L11), [~]",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#54": {
+   "titulo": "Urbe U-R1: RM-F2-09 — pipeline de Markdown extraído do app.js para src/editor/markdown.js",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#59": {
+   "titulo": "Urbe U-R1: RM-F2-10 (1ª fatia) — serializador Visual → Markdown extraído para src/editor/visual.js, [~]",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#61": {
+   "titulo": "Urbe: corrige código inline com wikilink (marcador U+0002 vazava no preview)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#65": {
+   "titulo": "DEC-0024-B aplicada: ADR-0016 Aceito e programa de migração do Urbe para C# (UC-n); DEC-0025 aberta",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#86": {
+   "titulo": "DEC-0025-C: aplica as consequências (Urbe JavaScript congelado, salvo bug crítico)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-020",
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-020",
+    "ACE-003"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#93": {
+   "titulo": "P3-1: releases e APK do Hub no portal pelo canal declarado",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#116": {
+   "titulo": "feat(lunet2d): importar projetos ZIP",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#119": {
+   "titulo": "P4-8 — Patch Notes e histórico nativo por Product no Hub",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#120": {
+   "titulo": "P4-10 — Build e distribuição direta dos Products pelo Ecosystem",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#122": {
+   "titulo": "P4-8: Patch Notes e histórico nativo por Product no Hub",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#123": {
+   "titulo": "feat(distribution): builds e releases diretos no Ecosystem",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#131": {
+   "titulo": "P4-11: reconciliar tarefas aprovadas e validação dos builds Hub",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#132": {
+   "titulo": "P4-3 — Launcher e instalação Android do Hub",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#138": {
+   "titulo": "UC-1 — Matriz verificável de paridade do Urbe em C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#139": {
+   "titulo": "UC-2 — Corpus e protocolo de aceite independente de linguagem",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#141": {
+   "titulo": "P4-4 — Gate de launcher, updates e uso standalone",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-135"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-135"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#142": {
+   "titulo": "Urbe UC-1/UC-2: matriz de paridade C# e corpus verificável",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#143": {
+   "titulo": "Urbe UC-2: cenários portáveis de vault e restauração",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#144": {
+   "titulo": "P6-4 — Agent Workspace local em dois contextos de Host",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#146": {
+   "titulo": "UC-3 — Contrato projetado do vault e manifesto de fixtures",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#147": {
+   "titulo": "UC-4 — Inventário de dependências para a reescrita C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#148": {
+   "titulo": "UC-7 — Zonas críticas do futuro código C# do Urbe",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#150": {
+   "titulo": "Urbe UC-3/4: contrato verificável do vault e dependências C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#151": {
+   "titulo": "UC-7 crítico: proteger dados, segurança e distribuição do Urbe C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#153": {
+   "titulo": "Urbe UC-2: nove cenários portáveis de armazenamento",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#154": {
+   "titulo": "Urbe UC-2: identidade e GC em 26 casos portáveis",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#160": {
+   "titulo": "P4-4: preparar gate DEVICE de launcher e uso standalone",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#161": {
+   "titulo": "Urbe UC-2: cobrir IndexedDB legado e gestão de vaults",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#162": {
+   "titulo": "P4-10: fechar evidências de releases diretas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#164": {
+   "titulo": "P4-4: fechar gate DEVICE após aprovação",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#165": {
+   "titulo": "Urbe UC-2: provar recuperação após crash multi-arquivo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#166": {
+   "titulo": "P4-9 — Corte de distribuição do Urbe",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#167": {
+   "titulo": "P4-9: preparar versão-ponte do Urbe para releases diretas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#169": {
+   "titulo": "Urbe UC-2: 24 cenários portáveis do contrato nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#171": {
+   "titulo": "Urbe UC-2: atualização por superfície e cliente de referência unificado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#174": {
+   "titulo": "Urbe UC-2: fixtures, storage real e identidade/layout portáveis",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#180": {
+   "titulo": "Urbe UC-2: sincronizar encerramento",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#182": {
+   "titulo": "UC-5 — Proposta de pilha de UI e hosts",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#183": {
+   "titulo": "UC-6 — Estratégia de transição das instalações e canais",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-014"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-014"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#185": {
+   "titulo": "Urbe M0: propor pilha C# e estratégia de transição",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#186": {
+   "titulo": "P4-9: representar releases diretas via ecosystem.repository",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#187": {
+   "titulo": "Urbe M0: reconciliar UC-5 e UC-6",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#188": {
+   "titulo": "P4-9: workflow seguro para tags e release do corte do Urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#191": {
+   "titulo": "Urbe G-C0: aplicar DEC-0035-A e DEC-0036-C",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#192": {
+   "titulo": "UC-8 — Esqueleto C# do Urbe e CI",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#195": {
+   "titulo": "P5-4: prontidão do IPC e correção do bootstrap da simulação",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#196": {
+   "titulo": "Urbe UC-8: base C# compartilhada e builds Web/Windows/Android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#198": {
+   "titulo": "HUB-201: impedir execução após invalidação durante validação de input",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#199": {
+   "titulo": "UC-9 — Leitor C# de vaults históricos com proteção forward",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#201": {
+   "titulo": "Urbe UC-8: registrar conclusão após integração #196",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#203": {
+   "titulo": "Urbe UC-9: leitor C# de vaults com proteção forward",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#208": {
+   "titulo": "UC-10 — Escrita, migração, backup, identidade e GC do vault C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#209": {
+   "titulo": "Urbe UC-10: escrita segura, migração, backup, identidade e GC",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#211": {
+   "titulo": "Urbe: fechar UC-10 e aprovar G-C1",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#212": {
+   "titulo": "UC-11 — Exportar/importar ZIP e manifesto no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#213": {
+   "titulo": "Urbe UC-11: ZIP portátil e manifesto de export/import",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#215": {
+   "titulo": "Urbe: fechar UC-11 e iniciar M2",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#216": {
+   "titulo": "UC-12 — Documentos, artefatos e índice de conhecimento no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#218": {
+   "titulo": "Urbe UC-12: documentos, artefatos e índice de conhecimento",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#220": {
+   "titulo": "Urbe: fechar UC-12 e iniciar UC-13",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#221": {
+   "titulo": "UC-13 — Projeção do mundo e bairros com IDs estáveis no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#223": {
+   "titulo": "Urbe UC-13: projeção do mundo e bairros com IDs estáveis",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#229": {
+   "titulo": "Urbe: fechar UC-13 e iniciar UC-14",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#230": {
+   "titulo": "UC-14 — Markdown render e round-trip Visual no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#232": {
+   "titulo": "Urbe UC-14: Markdown e round-trip Visual no Core C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#248": {
+   "titulo": "P4-9: cortar Urbe direto para o Ecosystem sem espelho",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#249": {
+   "titulo": "UC-15 — Páginas e composições no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#250": {
+   "titulo": "Urbe UC-15: páginas e composições no Core C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#252": {
+   "titulo": "Urbe UC-15: portar blocos semânticos de páginas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#253": {
+   "titulo": "Urbe UC-15: TOC e estrutura de livro no Core C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#254": {
+   "titulo": "Urbe UC-15: portar layout livre responsivo para C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#255": {
+   "titulo": "P4-9: corrigir resumo do corte e registrar publicação pendente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#256": {
+   "titulo": "P4-9: release do Urbe conferida e candidato DEVICE no portal",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#257": {
+   "titulo": "UC-16 — Matemática no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#258": {
+   "titulo": "feat(urbe): edição matemática no Core C# (UC-16)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#261": {
+   "titulo": "URBE-261 — Importação Android/P4-9 e fluxo único Importar",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013",
+    "CAP-014"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013",
+    "ACE-014"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#262": {
+   "titulo": "docs(urbe): registrar falha DEVICE de importação P4-9",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-013",
+    "CAP-014"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-013",
+    "ACE-014"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#264": {
+   "titulo": "Urbe: corrigir importação Android e unificar fluxo com recuperação segura",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#265": {
+   "titulo": "Urbe UC-16: investigar renderer C# com corpus e prova WASM offline",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#268": {
+   "titulo": "HUB-202: corrigir downloads após migração dos releases para o Ecosystem",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#269": {
+   "titulo": "Urbe UC-15: converter blocos para layout livre e compactar páginas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#270": {
+   "titulo": "Urbe UC-15: portar shell, temas e templates de páginas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#271": {
+   "titulo": "PORTAL-20261006.1 — Republicar Portal após publicação de release",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#273": {
+   "titulo": "Urbe UC-15: concluir páginas e composições",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#274": {
+   "titulo": "Urbe UC-16: renderer matemático C# com SVG próprio",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#275": {
+   "titulo": "Urbe UC-16: diagnosticar compatibilidade TeX e macros no Core",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#276": {
+   "titulo": "Urbe UC-16: ligar diagnósticos estruturados ao renderer",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#277": {
+   "titulo": "Urbe UC-16: portar macros matemáticas limitadas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#278": {
+   "titulo": "Urbe UC-16: fechar domínio matemático e aprovar G-C2",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#279": {
+   "titulo": "Urbe C# — UC-17: Shell e navegação",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#280": {
+   "titulo": "Urbe UC-17: shell compartilhado e navegação",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#281": {
+   "titulo": "Urbe C# — UC-18: Editor Visual/Fonte e Explorer",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#282": {
+   "titulo": "MA-001 — Constituição do Product math-authoring",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#283": {
+   "titulo": "Urbe UC-18: sessão compartilhada, Explorer e Editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#285": {
+   "titulo": "Urbe UC-18: abas, undo/redo e wikilinks ausentes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#286": {
+   "titulo": "Urbe UC-18: Explorer com pastas e movimento mouse/toque",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#287": {
+   "titulo": "Urbe UC-18: edição Visual direta sobre Markdown C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#289": {
+   "titulo": "Urbe UC-18: edição visual estrutural sem segunda autoridade Markdown",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#296": {
+   "titulo": "Urbe UC-18: impedir edição visual com round-trip destrutivo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#300": {
+   "titulo": "Urbe UC-18: editor Fonte + Visual em modo dividido responsivo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#301": {
+   "titulo": "Math Authoring MA-003: pacote portátil e recuperação segura",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#305": {
+   "titulo": "Portal: atualizar após releases automáticas de Hub, Lunet e Urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#309": {
+   "titulo": "Urbe UC-18: sinalizar dados voláteis da prévia C# e mostrar sessão real",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#310": {
+   "titulo": "Tabletop RPG RPG-003: mundo persistente, quests, inventário e recursos",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#312": {
+   "titulo": "P4-9: apontar roadmap e validação DEVICE ao Urbe 1.8.4-beta",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#319": {
+   "titulo": "LUNET-407 — Nine-slice para painéis e botões (Fase 4)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#320": {
+   "titulo": "Fase 4: reconciliar enforcement NN-003/NN-023 após DEVICE aprovado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-131"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-131"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#321": {
+   "titulo": "Urbe UC-18: proteger edição rich HTML por round-trip sem perdas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#322": {
+   "titulo": "Math Authoring MA-003: persistência portátil isolada do MA-002",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#323": {
+   "titulo": "PLAT-001 — Recuperar prioridade do núcleo do Ecosystem",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#325": {
+   "titulo": "PLAT-001: priorizar o núcleo quando a tarefa é Ecosystem",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#326": {
+   "titulo": "fix(governance): reconciliar Fase 4 e PLAT-001 após merges #320/#325",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#329": {
+   "titulo": "LUNET-409 — Layout de UI por âncoras e margens (Fase 4)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#333": {
+   "titulo": "Urbe UC-18: relógio, cronômetro e timer em C# no editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#334": {
+   "titulo": "Urbe Core: estabilizar renderização matemática concorrente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#337": {
+   "titulo": "Urbe UC-18: fixar e desafixar abas no editor C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#341": {
+   "titulo": "Urbe UC-18 / REQ-091: painel de referência durante a escrita",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#347": {
+   "titulo": "build(deps-dev): bump electron from 38.8.6 to 44.6.0 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#350": {
+   "titulo": "build(deps-dev): bump @capacitor/filesystem from 8.1.3 to 8.1.4 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#352": {
+   "titulo": "Urbe UC-18 / REQ-093: modelos Markdown com campos no editor C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#357": {
+   "titulo": "Urbe UC-18 / REQ-090: comando de código em linha no modo Fonte C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#379": {
+   "titulo": "feat(urbe): UC-18 Explorer acessível para mover no toque (REQ-096)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#382": {
+   "titulo": "feat(urbe): UC-18 trilha de pastas e busca contextual no Explorer (REQ-096)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#385": {
+   "titulo": "feat(urbe): UC-19 cidade C# interativa para beta, casas e bairros",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#386": {
+   "titulo": "Urbe beta C#: adapter de vault real e APK opt-in (trilha paralela)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#392": {
+   "titulo": "docs(urbe): DEC-0042 ordem do proprietário — beta C# sem migração histórica obrigatória",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#397": {
+   "titulo": "feat(urbe): UC-25 Android SAF abre e grava vault físico com verificação",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#407": {
+   "titulo": "feat(lunet): LUNET-428 toggle on/off mobile reconciliado com main",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#420": {
+   "titulo": "UC-19 — fidelidade de texturas pixel-art 1.8.4-beta no Core C#",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#421": {
+   "titulo": "feat(urbe): UC-19 preserva texturas pixel-art da 1.8.4-beta em C#",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#423": {
+   "titulo": "fix(urbe): incluir sprites 1.8.4-beta ausentes na Cidade Android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#425": {
+   "titulo": "feat(urbe): Cidade Android desenha arte procedural C# em execução, sem PNGs estáticos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#426": {
+   "titulo": "fix(urbe): contrato de desenvolvimento para simulador vivo e arte original",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#428": {
+   "titulo": "feat(urbe): UC-19 infraestrutura procedural C# (simulador ainda pendente)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#430": {
+   "titulo": "CI-INT: simulador do integrador falha 17 cenários na main e bloqueia Lunet #429",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#459": {
+   "titulo": "Validação UC-25: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#460": {
+   "titulo": "Urbe C# — UC-33: cliente nativo sem WebView (spike e gate G-N0)",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#461": {
+   "titulo": "Urbe: o Urbe é a 1.8.4 — DEC-0043/ADR-0032 e cliente nativo com a cidade portada do código original (UC-33/UC-19)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#462": {
+   "titulo": "Destravar a main: handoffs citavam commits fora do histórico",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#463": {
+   "titulo": "fix(urbe): mandato universal de paridade 1.8.4 para todos os agentes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#464": {
+   "titulo": "feat(urbe): ligar vault SAF ao cliente nativo Avalonia com salvamento verificado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#466": {
+   "titulo": "feat(urbe): recuperar relógio e clima 1.8.4 no Core C# sem Blazor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#467": {
+   "titulo": "feat(urbe): botão + cria e grava nota real no vault Android nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#468": {
+   "titulo": "feat(urbe): Explorer nativo de notas, bairros e busca ligado ao editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#469": {
+   "titulo": "feat(urbe): iluminação dia/noite 1.8.4 com Multiply no mundo Avalonia",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#470": {
+   "titulo": "feat(urbe): mapa nativo da 1.8.4 e navegação por toque",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#471": {
+   "titulo": "feat(urbe): restaurar posições das notas e câmera do mapa 1.8.4 no C# nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-161",
+    "CAP-160"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-161",
+    "ACE-160"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#472": {
+   "titulo": "LUNET-434 — menu radial de ações por toque para jogos mobile",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#473": {
+   "titulo": "feat(lunet): LUNET-434 menu radial de comandos mobile",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#476": {
+   "titulo": "revert(lunet): retirar funcionalidade LUNET-434 inserida sem solicitação",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#478": {
+   "titulo": "feat(lunet): LUNET-435 física Box2D da Fase 4 — primeiro incremento",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#479": {
+   "titulo": "feat(urbe): vida do mundo da 1.8.4 (life.js, fauna e moradores) no cliente nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#480": {
+   "titulo": "feat(lunet): ampliar física Fase 4 — sensores, filtros e joints",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#481": {
+   "titulo": "Validação UC-33: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#486": {
+   "titulo": "feat(urbe): cliente nativo abre o vault com o mapa salvo (.urbe/mapa.json) como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#489": {
+   "titulo": "feat(urbe): Windows/desktop abre e grava o vault real numa pasta do computador",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-060"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#490": {
+   "titulo": "feat(urbe): botão + e Nova nota da 1.8.4 criam a nota na cidade e no vault",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#491": {
+   "titulo": "Validação UC-19: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#494": {
+   "titulo": "feat(urbe): Personalização da 1.8.4 no app nativo (Cidade e Arquivo, tema.json)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#499": {
+   "titulo": "feat(lunet): aferição de física Box2D com 64 corpos no Laboratório (Fase 4)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#501": {
+   "titulo": "feat(urbe): o app nativo grava .urbe/mapa.json como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#505": {
+   "titulo": "feat(lunet): ponte de edição imutável de tilemaps JSON v1 (Fase 4)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#507": {
+   "titulo": "feat(urbe): busca rápida, paleta de comandos e atalhos da 1.8.4 no app nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-066"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-066"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#508": {
+   "titulo": "feat(urbe): menu Criar da 1.8.4 no app nativo (pasta, região, construção, importar)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-060"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#509": {
+   "titulo": "feat(urbe): editor de notas da 1.8.4 no app nativo (Visual, Fonte, wikilinks, matemática)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#512": {
+   "titulo": "feat(urbe): seções restantes da Personalização da 1.8.4 no app nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-170"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-170"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#513": {
+   "titulo": "docs(governance): DEC-0044 pendente — plugins do Urbe no app nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-170"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-170"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#514": {
+   "titulo": "Validação UC-19: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#524": {
+   "titulo": "Validação UC-19: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#529": {
+   "titulo": "feat(urbe): renomear nota no app nativo como a 1.8.4, com o arquivo movido no vault",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-060"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#530": {
+   "titulo": "feat(urbe): mover nota para outro bairro ou a raiz como a 1.8.4 (Explorer: segurar)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#531": {
+   "titulo": "feat(urbe): excluir nota para a lixeira como a 1.8.4 (painel da casa e editor)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#532": {
+   "titulo": "feat(urbe): Lixeira em Notas e Copiar nota de verdade no app nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#533": {
+   "titulo": "feat(urbe): seleção da tela Notas como a 1.8.4 (segurar, barra de ações, Favoritos e Recentes)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#534": {
+   "titulo": "feat(urbe): selecionar e excluir pastas na tela Notas como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#535": {
+   "titulo": "feat(urbe): tela Notas igual à 1.8.4, Localizar e substituir no editor e tempo do CI do cliente nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#536": {
+   "titulo": "feat(urbe): cabeçalho e rodapé do editor como a 1.8.4; testes de interface 2x mais rápidos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#537": {
+   "titulo": "feat(urbe): barra de formatação também no Visual, títulos com o peso da 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#538": {
+   "titulo": "feat(urbe): botão ∑ e painel de fórmula do editor como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#539": {
+   "titulo": "feat(urbe): tocar numa fórmula a edita ou remove; Fórmula no menu \"/\"",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#540": {
+   "titulo": "feat(urbe): barra de fórmula do Fonte (#mathDock) como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-120"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-120"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#541": {
+   "titulo": "feat(urbe): topo da cidade e menu Configurações como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#542": {
+   "titulo": "feat(urbe): exportar .zip, ruas que acompanham as edições e Tutorial, como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#543": {
+   "titulo": "feat(urbe): Estrutura e backlinks e Mostrar nas notas no editor, como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-032",
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-032",
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#544": {
+   "titulo": "feat(urbe): Versões anteriores como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-012"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-012"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#545": {
+   "titulo": "feat(urbe): construções de arquivo desenhadas e com nome, como a 1.8.4",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-010",
+    "CAP-011"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-011"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#546": {
+   "titulo": "fix(urbe): rolagem do editor por toque não emperra mais",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#547": {
+   "titulo": "Urbe C# — UC-36: vida do mundo calma e contínua (eventos, arco-íris, moradores que somem)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#548": {
+   "titulo": "feat(urbe): DEC-0045 — 1.8.4 como essência; vida do mundo, editor, Explorer, Fixar em painel e Tutorial (UC-36 a UC-40)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#549": {
+   "titulo": "Urbe C# — UC-37: editor e navegação sem os defeitos da 1.8.4",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#550": {
+   "titulo": "Urbe C# — UC-38: Explorer (todos os arquivos, opções de pasta, arrastar)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-060"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#551": {
+   "titulo": "Urbe C# — UC-39: Fixar em painel",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-036"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-036"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#552": {
+   "titulo": "Urbe C# — UC-40: Tutorial em painel dedicado",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-180"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-180"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#553": {
+   "titulo": "Urbe C# — UC-43: comentários e tags estilizadas",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-035"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-035"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#558": {
+   "titulo": "feat(urbe): muralha no bairro raiz, contornos suaves e nome do bairro no zoom (UC-41 fatia 1)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#560": {
+   "titulo": "Urbe: menu +, decorações, visual e mover construções, moradores com ofícios e prévia de arquivo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#561": {
+   "titulo": "UC-41 — Construir o mundo (Urbe nativo)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#562": {
+   "titulo": "UC-42 — Moradores com ofícios (Urbe nativo)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#563": {
+   "titulo": "ADD-0023 e Urbe nativo: conteúdo dentro do Urbe, editar e redimensionar bairro, abas do editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#564": {
+   "titulo": "UC-46 — Relógio/cronômetro/timer como plugin nativo (Urbe)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-080"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-080"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#569": {
+   "titulo": "Urbe nativo: editor não fecha ao apagar; relatório de erros; aparência pelo Assistente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#571": {
+   "titulo": "Urbe nativo: plugins do vault e o Assistente cria qualquer plugin",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#573": {
+   "titulo": "feat(ecosystem-ai): provedores e modelos salvos em área dedicada",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#574": {
+   "titulo": "UC-48 — Desempenho, tempo de resposta, toque e acessibilidade no celular (Urbe nativo, antes do beta)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-003"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#575": {
+   "titulo": "Urbe nativo (UC-48): resposta no celular — editor, salvar rápido, WebView sem crash",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-003"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#577": {
+   "titulo": "Urbe Beta 2.0: release do cliente nativo no canal C# Android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#578": {
+   "titulo": "Urbe nativo: comentários {\"…\"}, editar proposta da IA e marca {ia:…}; cidade pausa atrás de telas; app acima do teclado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#583": {
+   "titulo": "chore(deps): bump gradle-wrapper from 8.14.3 to 9.8.1 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#585": {
+   "titulo": "chore(deps-dev): bump electron from 44.6.0 to 44.7.0 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#586": {
+   "titulo": "chore(deps-dev): bump @capacitor/android from 8.5.2 to 8.5.3 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#588": {
+   "titulo": "chore(deps-dev): bump playwright from 1.56.1 to 1.64.0 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#589": {
+   "titulo": "chore(deps-dev): bump @capacitor/cli from 8.5.2 to 8.5.3 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#590": {
+   "titulo": "chore(deps-dev): bump @capacitor/core from 8.5.2 to 8.5.3 in /apps/urbe",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#591": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.11 (desempenho, AOT e Windows)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-020",
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-020",
+    "ACE-003"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#592": {
+   "titulo": "Urbe: autosave na pausa, mover pastas, comentários nas páginas e pendências do editor (UC-48/49/54/55)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-003"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#594": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.12",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#595": {
+   "titulo": "Validação UC-33: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#596": {
+   "titulo": "Validação UC-33: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#597": {
+   "titulo": "Validação UC-33: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#598": {
+   "titulo": "Urbe: um relógio só para a vida da cidade (UC-48)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-003"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-003"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#599": {
+   "titulo": "Urbe: modelos de nota, nota rápida por voz e variações de decorações (UC-44/53/56)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-070"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-070"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#600": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.13",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#601": {
+   "titulo": "Urbe: caixas pelo editor, campos de modelo, caixas nas páginas e Comentar na prévia (UC-44/49)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-070"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-070"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#602": {
+   "titulo": "Urbe: experiência de usuário como critério central (ADD-0026); teclado (UC-57); tutorial só leitura (UC-64)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#603": {
+   "titulo": "AI-603 — Unificar IA: auditoria atual, diretriz permanente e proteção contra falhas repetidas",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-148"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#604": {
+   "titulo": "feat(ecosystem-ai): impedir repetição de ferramentas que falharam (AI-603)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#605": {
+   "titulo": "docs: diretriz permanente e auditoria atual da IA unificada (AI-603)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#606": {
+   "titulo": "Urbe: abrir na hora — última nota primeiro, cidade por trás e 4–10× mais rápida (UC-59)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-023"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-023"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#607": {
+   "titulo": "Urbe: fundação de experiência — tokens, componentes, hápticos e transições (UC-69, fase 1)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-181"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-181"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#610": {
+   "titulo": "Ecosystem 1.0 — marco verificável de conclusão da plataforma",
+   "tipo": "fora-do-escopo",
+   "estado_github": "open",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#617": {
+   "titulo": "Validação UC-57: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#618": {
+   "titulo": "Validação UC-59: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#619": {
+   "titulo": "Validação UC-48: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#620": {
+   "titulo": "Validação UC-33: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#633": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.14; observações de 21/10 no roadmap (UC-66, UC-70)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-082"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-082"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#634": {
+   "titulo": "CI do Urbe: e2e em ubuntu-24.04 (Playwright 1.56 não instala Chromium no Ubuntu 26.04)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-004"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-004"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#635": {
+   "titulo": "Validação UC-69: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#636": {
+   "titulo": "Validação UC-48: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#637": {
+   "titulo": "Validação UC-44: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#640": {
+   "titulo": "CI do Urbe: deixar de compilar a casca Blazor/MAUI congelada (ADD-0028, UC-34)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#641": {
+   "titulo": "Urbe nativo sem a simulação visual: Explorer como base e registro das notas (ADD-0028, DEC-0051)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#642": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.15 (sem a simulação visual)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-192"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#643": {
+   "titulo": "Urbe: Conexões da nota aberta no lugar da simulação (UC-71, ADD-0029, DEC-0052)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-067"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-067"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#644": {
+   "titulo": "Urbe: rolar não seleciona nem abre o teclado; teclado sem faixa preta; alças de seleção (UC-73, UC-74, UC-75)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#645": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.16 (Conexões; toque e teclado)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-110",
+    "CAP-067"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-110",
+    "ACE-067"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#646": {
+   "titulo": "Urbe: rolagem, Assistente leve, abertura, notas rápidas por mês (UC-76 a UC-79) e a Área de trabalho como base (DEC-0053)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#647": {
+   "titulo": "Validação UC-73: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#648": {
+   "titulo": "Validação UC-34: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#649": {
+   "titulo": "Validação UC-71: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#650": {
+   "titulo": "Validação UC-69: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#651": {
+   "titulo": "Urbe — reconciliar roadmap C# com a direção vigente e preservar histórico",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#652": {
+   "titulo": "Urbe Beta 2.0: versão 2.0.0-beta.17 (Área de trabalho, rolagem, Assistente leve, abertura, notas rápidas por mês)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#653": {
+   "titulo": "Urbe: Área de trabalho — segurar um cartão, filtros, ordem e lista (UC-84 fatias 2 e 3)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-065"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-065"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#654": {
+   "titulo": "Urbe: Área de trabalho completa, barra lateral, abertura instantânea, agentes com nome e na nota, Constelação",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#656": {
+   "titulo": "build(deps): bump gradle-wrapper from 8.14.3 to 9.8.2 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#657": {
+   "titulo": "AF-001 — Atlas Forge: corte vertical executável e proposta de incorporação",
+   "tipo": "fora-do-escopo",
+   "estado_github": "open",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#658": {
+   "titulo": "Atlas Forge: incorporar editor planetário offline ao Ecosystem (AF-001/002)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#662": {
+   "titulo": "Urbe: barra do editor, comentar a palavra, saída animada, seções arrastáveis, pasta em lote (UC-61/49/69/72/57/35/65)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-040"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-040"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#664": {
+   "titulo": "AF-016/017: terreno contínuo até tiles de chão e mandato científico",
+   "tipo": "fora-do-escopo",
+   "estado_github": "open",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#665": {
+   "titulo": "Urbe: imagens do Assistente, anexos, lixeira em lote, gravação mais leve e resposta na nota (UC-63/65/60/80) — adaptadores de vault",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#666": {
+   "titulo": "Validação UC-49: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#667": {
+   "titulo": "Validação UC-65: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#668": {
+   "titulo": "Validação UC-58: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#669": {
+   "titulo": "Validação UC-82: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#670": {
+   "titulo": "Validação UC-72: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#672": {
+   "titulo": "Validação UC-85: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#673": {
+   "titulo": "Validação UC-83: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#674": {
+   "titulo": "Validação UC-61: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#675": {
+   "titulo": "Validação UC-84: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#676": {
+   "titulo": "Validação UC-77: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#677": {
+   "titulo": "Validação UC-81: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#678": {
+   "titulo": "Validação UC-80: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#679": {
+   "titulo": "Validação UC-78: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#684": {
+   "titulo": "Validação UC-69: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#685": {
+   "titulo": "Validação UC-57: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#686": {
+   "titulo": "Validação UC-35: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#691": {
+   "titulo": "Urbe: validações aprovadas aplicadas, Constelação com milhares de notas e saída animada mais segura",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-110",
+    "CAP-067"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-110",
+    "ACE-067"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#692": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#693": {
+   "titulo": "Validação UC-60: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#694": {
+   "titulo": "Validação UC-65: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#696": {
+   "titulo": "Validação UC-80: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#697": {
+   "titulo": "Urbe Beta 2.0: 2.0.0-beta.18",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#700": {
+   "titulo": "Urbe Beta 2.0: 2.0.0-beta.19 — páginas completas, nota rápida no Windows, Verificar atualização",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-082"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-082"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#701": {
+   "titulo": "fix(urbe/UC-63): gerar imagem no chat sem trocar o modelo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#702": {
+   "titulo": "feat(urbe/UC-63): modelo de imagem selecionável e perfis completos por agente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#703": {
+   "titulo": "feat(urbe/UC-63): completar IA da beta final e publicar beta.20",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#704": {
+   "titulo": "feat(urbe): prévias de imagens no chat, preços e compositor profissional — beta.21",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#705": {
+   "titulo": "Urbe C#: ![[destino]] mostrado no editor Visual e comentários sem cortar o texto",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-035",
+    "CAP-062"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-035",
+    "ACE-062"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#706": {
+   "titulo": "Urbe Beta 2.0: 2.0.0-beta.22",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#707": {
+   "titulo": "Urbe Beta 2.0: 2.0.0-beta.23 — propriedades em formulário, aliases nos links e modo leitura",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-071",
+    "CAP-070"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-071",
+    "ACE-070"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#708": {
+   "titulo": "Validação UC-24: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#709": {
+   "titulo": "Validação UC-62: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#710": {
+   "titulo": "Validação UC-66: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#712": {
+   "titulo": "Validação UC-71: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#713": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#714": {
+   "titulo": "Validação UC-77: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#715": {
+   "titulo": "Validação UC-27: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#716": {
+   "titulo": "Validação UC-18: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#718": {
+   "titulo": "Urbe 2.0.0-beta.24: IA no aparelho (texto offline)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#721": {
+   "titulo": "Urbe 2.0.0-beta.25 — corrigir foco/teclado nativo Android e diagnosticar rolagem",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#724": {
+   "titulo": "Validação UC-86: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#725": {
+   "titulo": "fix(urbe): HTML incorporado não deve cobrir aba Fonte no Android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#726": {
+   "titulo": "feat(urbe): agente com execução Android em segundo plano, planejamento adaptativo e revisão de artefatos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#730": {
+   "titulo": "Validação UC-48: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#731": {
+   "titulo": "Validação UC-18: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#732": {
+   "titulo": "feat(urbe): chat de IA com atividade expansível e configurações modernas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#733": {
+   "titulo": "feat(urbe): web_search e web_fetch com Brave, fontes verificáveis e acesso de rede controlado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-137"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-137"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#734": {
+   "titulo": "feat(urbe): UC-87 memória contextual tipada, agentes, episódios e gerenciamento nativo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#735": {
+   "titulo": "release(urbe): publicar beta.25 nativa com IA, UX e pesquisa web",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-137"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-137"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#736": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#737": {
+   "titulo": "feat(urbe): UC-87.1 memória adaptativa sem cotas artificiais e recuperação paginada",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#738": {
+   "titulo": "fix(urbe): restaurar atividades do Assistente e publicar beta.26",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#739": {
+   "titulo": "fix(distribution): executar release oficial do Urbe beta.26 após integração autorizada",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#740": {
+   "titulo": "Validação UC-87: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#741": {
+   "titulo": "release(urbe): publicar beta.26 após controlador corrigido (#739)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#742": {
+   "titulo": "Validação UC-87.1: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#743": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#744": {
+   "titulo": "Validação UC-27: reprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#745": {
+   "titulo": "UC-88 — Assistente limpo, acesso flutuante e interação contextual &Agent&",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-135",
+    "CAP-141"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-135",
+    "ACE-141"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#746": {
+   "titulo": "Urbe C# — Assistente contextual, launcher flutuante e redução da densidade visual",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-135"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-135"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#747": {
+   "titulo": "feat(urbe): assistente contextual com FAB e redesign visual minimalista (UC-63)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#748": {
+   "titulo": "feat(urbe): editor nativo de grafos livres e transclusão no Markdown (UC-88.1)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-110"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-110"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#749": {
+   "titulo": "Urbe UC-63 — Pesquisa na internet sem configuração, disponível para qualquer agente",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#750": {
+   "titulo": "[UC-63] Urbe — pesquisa web automática sem chave nem permissões por agente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#751": {
+   "titulo": "Validação UC-27: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#752": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#753": {
+   "titulo": "release(urbe): Urbe nativo 2.0.0-beta.27 — Grafos, miniassistente e pesquisa web",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-137"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-137"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#754": {
+   "titulo": "UC-63/UC-81: experiência integrada do assistente, seleção, fontes e custos",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#755": {
+   "titulo": "feat(urbe): Assistente com atividade plana, seleção, custos e resultados — beta.28",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#756": {
+   "titulo": "UC-81: espaços de conversa e configurações individuais por agente",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#757": {
+   "titulo": "feat(urbe): UC-81 chat, histórico e configuração por agente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#758": {
+   "titulo": "chore(urbe): UC-27 publicar beta.29 com a main atual",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#759": {
+   "titulo": "UC-81: permissões coerentes, configurações simplificadas e conversas novas por agente",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#760": {
+   "titulo": "UC-89 — Urbe: multichat, consultas entre agentes e correção de permissões/UX",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-131"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-131"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#761": {
+   "titulo": "feat(urbe): UC-89 permissões corretas, multichat e consultas isoladas entre agentes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-131"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-131"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#762": {
+   "titulo": "UC-90: crash nos passos, segundo envio e formulários nativos",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-020",
+    "CAP-132",
+    "CAP-071"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-020",
+    "ACE-132",
+    "ACE-071"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#763": {
+   "titulo": "fix(urbe): estabilidade, formulários nativos e eficiência dos agentes — beta.31",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#767": {
+   "titulo": "Validação UC-27: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#768": {
+   "titulo": "Validação UC-88.1: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#769": {
+   "titulo": "Validação UC-89: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#770": {
+   "titulo": "Validação UC-90: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#771": {
+   "titulo": "Validação UC-81: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#772": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#793": {
+   "titulo": "UC-91 — Patchnotes, versões seguras, Voltar Android e export dos agentes",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-005",
+    "CAP-021",
+    "CAP-132"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005",
+    "ACE-021",
+    "ACE-132"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#794": {
+   "titulo": "feat(urbe): UC-91 patchnotes, Back Android e exportação de agentes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#798": {
+   "titulo": "fix(urbe): UC-87 memória relevante, orçamento único e contabilidade de cache",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#805": {
+   "titulo": "UC-57 / Urbe — estabilidade de rolagem, latência do editor, seleção da nota e edição de mensagens",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-031"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#807": {
+   "titulo": "Validação UC-87.2: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#808": {
+   "titulo": "fix(urbe): UC-57 editor fluido, viewport estável e mensagens copiáveis/editáveis",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#809": {
+   "titulo": "fix(urbe): UC-51/UC-87 proteger selo de autoria e recuperar loops sem progresso",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-050"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-050"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#810": {
+   "titulo": "fix(urbe): autoria protegida, recuperação de agente e corte beta.33 (#809)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#811": {
+   "titulo": "Validação UC-51: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#813": {
+   "titulo": "Validação UC-57: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#815": {
+   "titulo": "Urbe UC-51 / UC-37: remover selo órfão ao limpar linha e expor Desfazer/Refazer",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-050"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-050"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#816": {
+   "titulo": "fix(urbe): limpar selo de IA órfão e incluir desfazer/refazer",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#818": {
+   "titulo": "Urbe UC-63: anexos de texto (HTML e código) no chat IA falham ou são limitados",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#819": {
+   "titulo": "fix(urbe): anexar HTML e outros arquivos de texto ao chat da IA",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#820": {
+   "titulo": "Validação UC-51: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#821": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#822": {
+   "titulo": "Urbe UC-27: publicar beta.34 nativa com anexos textuais e correções do editor",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#823": {
+   "titulo": "release(urbe): publicar beta.34 com anexos HTML e correções do editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#825": {
+   "titulo": "feat(urbe): extrair anexos reais de conversas ao vault com bytes verificados",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#826": {
+   "titulo": "UC-63 — Extrair arquivos recebidos no chat do Urbe para o vault real (testes primeiro)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#827": {
+   "titulo": "UC-63: extrair anexos recebidos no chat para o vault real (testes antes do código)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#828": {
+   "titulo": "Validação UC-27: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#829": {
+   "titulo": "fix(urbe): UC-87.3 aprender preferências duráveis e recuperar memória no modelo local",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-140"
+   ],
+   "destino": "rejeitado",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#830": {
+   "titulo": "fix(urbe): UC-63 anexos textuais byte-exatos sobre extrator canônico #827",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-134"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-134"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#836": {
+   "titulo": "Validação UC-87.3: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#837": {
+   "titulo": "Validação UC-63: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#838": {
+   "titulo": "Urbe: integração segura Atlas Map V1 no visualizador HTML nativo",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#839": {
+   "titulo": "feat(urbe): Atlas Map V1 bridge segura com navegação e save condicional",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#841": {
+   "titulo": "feat(urbe): integrar Atlas Map V1 com guarda de edições e save verificado",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#844": {
+   "titulo": "docs(urbe): oficializar conceito de documentos computacionais, código e ferramentas interativas (UC-92)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#845": {
+   "titulo": "Urbe UC-51: selos de autoria da IA administrados pelo Urbe (um por bloco, correção mantém autor, sem loop)",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-050"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-050"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#846": {
+   "titulo": "feat(urbe): selos de autoria da IA administrados pelo Urbe, um por bloco (UC-51, #845)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-050"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-050"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#847": {
+   "titulo": "feat(urbe): consolidação levas 1–5 — notas rápidas, links, agentes, edições longas, guia, incorporações, imagens em páginas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#848": {
+   "titulo": "Validação GH-845: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#850": {
+   "titulo": "Validação GH-838: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#851": {
+   "titulo": "Validação GH-838: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#852": {
+   "titulo": "Urbe: consolidação Numa — itens CST do FeaturesCheck e das notas do proprietário",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-001"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-001"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#853": {
+   "titulo": "feat(urbe): consolidação leva 6 — menu radial, conflitos externos, consulta entre agentes, grafos, gráficos, transcrição de áudio",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#854": {
+   "titulo": "Validação GH-845: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#855": {
+   "titulo": "feat(urbe): consolidação leva 7 — sem paridade com a 1.8.4 e sem limitadores, código com prévia HTML ao vivo, saída do editor rápida",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-033",
+    "CAP-150"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-033",
+    "ACE-150"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#857": {
+   "titulo": "feat(urbe): consolidação leva 8 — falhas do armazenamento sem falso sucesso, gravação cortada recuperada, links que acompanham renomear e mover",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-060"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#858": {
+   "titulo": "Validação GH-852: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#860": {
+   "titulo": "AI-LUNET — IA em camadas no Lunet; coordenação com agente Urbe (código Urbe intocável)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#861": {
+   "titulo": "feat(urbe): consolidação leva 9 e beta.37 — tags herdadas, sem limitadores, permissões, memória, compartilhar",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#868": {
+   "titulo": "Validação GH-852: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#869": {
+   "titulo": "Validação GH-852: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#870": {
+   "titulo": "Validação GH-852: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#871": {
+   "titulo": "fix(urbe): reparar exportação PDF das páginas na beta.38",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#872": {
+   "titulo": "Urbe CST-142–144 / 149–163: confiabilidade do editor e início de Publicações com fontes vivas",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-039"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-039"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#873": {
+   "titulo": "fix(urbe): preservar rascunhos no editor e iniciar fontes vivas de Publicações",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-137"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-137"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#874": {
+   "titulo": "docs(governance): incorporar método obrigatório de seis etapas em todos os agentes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#875": {
+   "titulo": "Validação GH-871: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#876": {
+   "titulo": "feat(urbe): Publicações nativas e correções de confiabilidade do editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#877": {
+   "titulo": "perf(urbe): índice de tokens linear no número de ocorrências, sem busca quadrática",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#878": {
+   "titulo": "URBE CST-142/144/152 — continuidade do editor e Publicações, regressões e persistência",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-039"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-039"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#879": {
+   "titulo": "URBE — abas explícitas, continuidade de Publicações e release beta.39",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#880": {
+   "titulo": "feat(lunet): IA nativa com Agent Runtime compartilhado e ferramentas de projeto",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#881": {
+   "titulo": "feat(urbe): abas explícitas, Publicações e release beta.39",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#882": {
+   "titulo": "feat(urbe): planejamento adaptativo em camadas com grafo e testes TDD",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-110",
+    "CAP-067"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-110",
+    "ACE-067"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#883": {
+   "titulo": "feat(lunet): redesign mobile-first workbench with code focus and command palette",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#884": {
+   "titulo": "fix(urbe beta.41): continuidade do planejamento e abas compactas; auditoria Consolidação 2.5",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#885": {
+   "titulo": "feat(urbe): editor IME, progresso nativo e Publicações — beta.42 candidata",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-090",
+    "CAP-094"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-090",
+    "ACE-094"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#886": {
+   "titulo": "feat(urbe): leitura de livros PDF, imagens e fórmulas com evidências (CST-212)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#887": {
+   "titulo": "Validação CST-227: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#888": {
+   "titulo": "Validação URBE-878: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#889": {
+   "titulo": "Validação CST-078: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#890": {
+   "titulo": "Validação URBE-879: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#893": {
+   "titulo": "release(urbe): preparar beta.43 com leitura PDF do PR #886",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-161",
+    "CAP-160"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-161",
+    "ACE-160"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#894": {
+   "titulo": "feat(urbe): leitura imersiva, navegação PDF e fallback de EPUB/slides (CST-231/233/238)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-161"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-161"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#895": {
+   "titulo": "docs(urbe): consolidar plano 2.6 com leitores e estudo nativos (CST-229–246)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-160"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-160"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#896": {
+   "titulo": "release(urbe): preparar beta.44 com leitura imersiva (aguarda #894/#895)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#897": {
+   "titulo": "Validação CST-212: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#898": {
+   "titulo": "Validação CST-212: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#899": {
+   "titulo": "fix(urbe): crash ao enviar mensagem/anexo — AssistantRunService foreground timeout",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#900": {
+   "titulo": "fix(urbe): impedir foreground-service timeout ao enviar mensagens e anexos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#901": {
+   "titulo": "release(urbe): beta.45 com correção do crash ao enviar mensagens e anexos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#902": {
+   "titulo": "Urbe: painel vazio com fixação universal e conclusão de Leitura/Estudo (CST-023, 229–246)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-160",
+    "CAP-036"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-160",
+    "ACE-036"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#903": {
+   "titulo": "feat(urbe): painel universal e leitores de estudo recuperados — beta.46",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-161",
+    "CAP-160"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-161",
+    "ACE-160"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#904": {
+   "titulo": "release(urbe): beta.47 — abertura mais leve, leitores limpos, abas e menu radial corrigidos",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-161",
+    "CAP-160"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-161",
+    "ACE-160"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#905": {
+   "titulo": "release(urbe): beta.48 — aba Estudo (web, vídeo e livro ao lado da nota) e livros PDF grandes no Assistente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#906": {
+   "titulo": "release(urbe): beta.49 — digitação em notas longas sem o custo das alças de seleção escondidas",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#907": {
+   "titulo": "release(urbe): beta.50 — Publicações em todos os formatos e vídeo, novos leitores, Assistente que retoma e delega",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-143"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-143"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#908": {
+   "titulo": "Validação CST-232: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#909": {
+   "titulo": "Validação CST-232: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#910": {
+   "titulo": "Validação CST-114: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#911": {
+   "titulo": "Validação CST-023: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#912": {
+   "titulo": "Validação CST-013: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#913": {
+   "titulo": "Validação CST-229: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#914": {
+   "titulo": "Validação CST-231: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#915": {
+   "titulo": "Urbe beta.51: IA persistente, histórico rápido, esforço e popup no editor",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-135"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-135"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#916": {
+   "titulo": "Urbe beta.52: ler resposta inteira com rolagem no popup da IA",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-135"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-135"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#917": {
+   "titulo": "chore(deps): bump gradle-wrapper from 8.14.3 to 9.9.0 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#919": {
+   "titulo": "Lunet: IA especialista, imagens e anexos, coerência artística e chat no nível do mercado (LUNET-488..490)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "issue#921": {
+   "titulo": "Validação UC-89: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#922": {
+   "titulo": "Validação CST-166: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#945": {
+   "titulo": "Urbe — revisão completa do editor (teclado, toque, cursor, formatação, fórmulas) e beta.53",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031",
+    "CAP-032"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031",
+    "ACE-032"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#946": {
+   "titulo": "Urbe 2.0.0-beta.53 — revisão completa do editor (teclado, toque, cursor, formatação, fórmulas)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031",
+    "CAP-032"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031",
+    "ACE-032"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#947": {
+   "titulo": "Urbe 2.0.0-beta.54 — selecionar, copiar, recortar, colar e selecionar tudo no celular, em todo o app",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#948": {
+   "titulo": "Urbe — app 1:1 com a pasta, gravações rápidas, multi-seleção, botões lentos e beta.55",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-010",
+    "CAP-060"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-010",
+    "ACE-060"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#949": {
+   "titulo": "Urbe beta.55 — o app é a pasta 1:1, gravações rápidas, multi-seleção e botões que respondem",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-030",
+    "CAP-031"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-030",
+    "ACE-031"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#950": {
+   "titulo": "Automatizar integração sem label e releases por Product, com autonomia por escopo",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#952": {
+   "titulo": "feat(urbe): beta.56 — progresso, estudo (leitura, páginas, rodapés, YouTube), adaptações, conversão de páginas, comentários, formulários, memória",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#954": {
+   "titulo": "[P0][Urbe Android] Crash ao anexar livro PDF grande à IA — eliminar alocação de 512 MiB e validar em aparelho",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-136"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-136"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#955": {
+   "titulo": "feat(urbe): excelência do chat nativo — estudo comparativo ChatGPT/Claude/comunidade, atividade auditável e artefatos",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#956": {
+   "titulo": "Urbe × NotebookLM: compatibilidade arquitetural, estudo completo e geração multimídia preservando motion graphics",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-164",
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-164",
+    "ACE-100"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#963": {
+   "titulo": "[P0/P1][Urbe beta.56] 8 exports reais — resolver PDF/SAF, memória contraditória, ferramenta em loop e buscas irrelevantes; apagar branch diagnóstica após correção",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-142"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-142"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#965": {
+   "titulo": "Urbe: ações fora do vault cortadas pelo processo nunca se repetem sozinhas (CST-216)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-144"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-144"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#967": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#968": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#969": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#980": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#981": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#982": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#983": {
+   "titulo": "Validação CST-228: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#984": {
+   "titulo": "Validação UC-57: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#985": {
+   "titulo": "Validação UC-38: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#986": {
+   "titulo": "[P0][Urbe beta.56] IA falha em loop ao criar motion graphics (write_publication/documentId)",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-100",
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100",
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#988": {
+   "titulo": "Urbe: IA dirige o próprio vídeo (#956/#986), edição por toque e linha do tempo, travamentos (CST-011), recibo de formatos (CST-213), resposta a plugins (CST-146), ordem e revisão de consultas (CST-160)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-020"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-020"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#989": {
+   "titulo": "Corrige bloqueio da fila de merge automático do Ecosystem",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#990": {
+   "titulo": "Urbe: verificação da publicação pega citação de trecho inexistente (CST-213)",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-096"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-096"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#991": {
+   "titulo": "Validação CST-209: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#992": {
+   "titulo": "Validação CST-209: aprovada",
+   "tipo": "feedback",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-006"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-006"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#994": {
+   "titulo": "Urbe: o Assistente entrega o vídeo pronto (correções de uma execução real da beta.57) — beta.58",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#996": {
+   "titulo": "Urbe: integrais corretas, sem limite de passos, resposta cortada continua — beta.59",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#997": {
+   "titulo": "Bump gradle-wrapper from 8.14.3 to 9.9.1 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#998": {
+   "titulo": "Bump com.google.gms:google-services from 4.4.4 to 4.6.0 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#999": {
+   "titulo": "Urbe: painel de etapas com X fixo e páginas; reabrir só na mesma sessão — beta.60",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-092"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#1000": {
+   "titulo": "[P0][Urbe Android] Painel de etapas da IA degrada renderização e trava o app — correção urgente",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-020",
+    "CAP-144"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-020",
+    "ACE-144"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#1001": {
+   "titulo": "Urbe: temas de vídeo e cenas compostas prontas — beta.61",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1002": {
+   "titulo": "O app passa a se chamar Numa (DEC-0060) — beta.62",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1003": {
+   "titulo": "Numa: painel de etapas sem travar (#1000) e create_video numa chamada — beta.63",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "issue#1004": {
+   "titulo": "[URGENTE][Urbe] Motion graphics de nível ChatGPT/Claude — motor programável nativo e excelência audiovisual",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "issue#1005": {
+   "titulo": "[Urbe/Numa] Ordem do proprietário: consolidação transversal da UX, dados e IA nativa após a tarefa atual",
+   "tipo": "feedback",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-181",
+    "CAP-041",
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-181",
+    "ACE-041",
+    "ACE-130"
+   ],
+   "interpretacao": "Relato/pedido: vira critério do teste de aceite da capacidade."
+  },
+  "pr#1006": {
+   "titulo": "Urbe: motor de motion graphics (#1004) e Flashcards nativos (#1005) — beta.64",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1009": {
+   "titulo": "Urbe: código livre nos vídeos (#1004) — beta.65",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-100"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-100"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1010": {
+   "titulo": "fix(urbe): desbloquear releases beta.62–64 após renomeação para Numa",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-182"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-182"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1011": {
+   "titulo": "docs(numa): estudo de Publicações, agentes e criação com fontes",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-137"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-137"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1012": {
+   "titulo": "Numa: Publicações editáveis, prévia audível e criação por agente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1013": {
+   "titulo": "Numa: voz por provedor e configuração na ficha do agente",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1014": {
+   "titulo": "Numa: preços de modelos e prévia de voz",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-139"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-139"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1015": {
+   "titulo": "fix(numa): unificar podcasts com o Estúdio de Publicações",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-101"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-101"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1016": {
+   "titulo": "fix(numa): eliminar crashes do Assistente/WebView e reduzir travamentos de renderização",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1019": {
+   "titulo": "release(numa): publicar beta 69 Android/Windows com correções dos crashes de IA",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-130"
+   ],
+   "destino": "incorporar",
+   "aceite": [
+    "ACE-130"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1027": {
+   "titulo": "feat(lunet): F3 — chat global, Estudo/Fazer e co-work com streaming",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1039": {
+   "titulo": "feat(lunet): casca única em Avalonia — fatia 1 (LUNET-530)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1040": {
+   "titulo": "feat(lunet): Lunet Nova no Android — casca Avalonia mobile first (LUNET-531)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1044": {
+   "titulo": "feat(lunet): Inspector e Desempenho ao lado do jogo + Seus jogos com lixeira (LUNET-536)",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1051": {
+   "titulo": "Lunet: editor e teclado — Enter, cursor, teclado que abre e não fecha sozinho + estudo do editor Avalonia",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1052": {
+   "titulo": "Lunet: IA sem jogo, Configurar IA, Pasta de projetos e Conexões na casca",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1055": {
+   "titulo": "build(deps): bump gradle-wrapper from 8.14.3 to 9.9.2 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "closed",
+   "capacidades": [
+    "CAP-005"
+   ],
+   "destino": "processo",
+   "aceite": [
+    "ACE-005"
+   ],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  },
+  "pr#1058": {
+   "titulo": "Lunet 1000613: IDE sem navbar — Explorador, abas reais, jogo embaixo do código",
+   "tipo": "fora-do-escopo",
+   "estado_github": "closed",
+   "capacidades": [],
+   "destino": "fora-do-escopo",
+   "aceite": [],
+   "interpretacao": "Pertence a outro Product; entrou no instantâneo por citar o protótipo no corpo. Sem efeito no Numa."
+  },
+  "pr#1079": {
+   "titulo": "build(deps): bump gradle-wrapper from 8.14.3 to 9.9.3 in /apps/urbe/native/android",
+   "tipo": "entrega",
+   "estado_github": "open",
+   "capacidades": [
+    "CAP-190"
+   ],
+   "destino": "historico",
+   "aceite": [],
+   "interpretacao": "Implementação no protótipo: evidência de comportamento esperado; reconstruir sobre a nova arquitetura."
+  }
+ }
+}
