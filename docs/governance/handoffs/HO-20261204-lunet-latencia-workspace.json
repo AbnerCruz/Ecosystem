@@ -11,7 +11,7 @@
   "branch": "claude/lunet-latencia",
   "base_commit": "6ac6bb5afe416f6d62046a168d8d39d8ede587a1",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1087",
   "files_changed": [
     "apps/lunet2d/ROADMAP.md",
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
