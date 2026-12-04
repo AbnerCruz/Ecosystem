@@ -1,0 +1,73 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-institution-portao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T05:30:00.000Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-2",
+  "component": "integrator",
+  "state": "review",
+  "branch": "ccr-c61b92c8-sl3ghr-portao",
+  "base_commit": "6ac6bb5afe416f6d62046a168d8d39d8ede587a1",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/workflows/institution-ci.yml",
+    ".github/workflows/integrate.yml",
+    "docs/governance/handoffs/HO-20261204-institution-portao.json"
+  ],
+  "work_completed": [
+    "O portão de integração passa a rodar institution-ci no estado combinado e a reconhecer o Product institution (antes: institution(missing) no PR #1084)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 local"
+    },
+    {
+      "check": "institution-ci no PR #1084",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "testes, pacotes Linux e APK verdes no head b4bea4b"
+    }
+  ],
+  "known_issues": [
+    "Sem apps/institution na main, o job institution fica skipped até o PR #1084 integrar."
+  ],
+  "blockers": [
+    "Classe extreme: exige review do proprietário no head (autorizado em conversa em 03 e 04/12/2026)."
+  ],
+  "next_actions": [
+    "Após integrar, o integrador reavalia o PR #1084."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/multi-agent.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Mudança do portão registrada neste handoff e no PR."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mudança do portão com autorização do proprietário; integração só com review dele."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-gate",
+      "status": "product-specific",
+      "rationale": "Só inclui o CI de um Product no portão."
+    }
+  ]
+}
