@@ -1,0 +1,66 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-lunet-studios-redesign",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T14:57:39Z",
+  "agent": {
+    "id": "claude-lunet-geometria-jornada",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
+  "task_id": "LUNET-550",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-studios-redesign",
+  "base_commit": "545e34c1207ad98516899d4c67a35142eebf0508",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
+    "apps/lunet2d/ROADMAP.md"
+  ],
+  "work_completed": [
+    "Geometria: painel aberto em tela curta é uma espiada de 30% da altura; o modelo mantém >=50% da vista com Faces aberto.",
+    "StudioSheet reaplica OpenHeight ao vivo quando a janela muda de tamanho.",
+    "Jornada headless de Geometria parametrizada em 320x640 e 412x915: face selecionada por toque, extrusão, 8 faces no .geo e GLB gravado."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1555/1555; teste vermelho antes (modelo visível 276 de 588 em 320x640)",
+      "tested_commit": "working-tree on 545e34c"
+    }
+  ],
+  "known_issues": [
+    "Não testado em aparelho físico: toque, layout e percepção da espiada no telefone real.",
+    "Demais Studios ainda não reestruturados; prints antes/depois e pesquisa de referências pendentes neste item."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Jornada no emulador API 33 em CI",
+    "Estender canvas-first/inspetor recolhível aos Studios 2D"
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Emulador não é apresentado como aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "geometry-face-point",
+      "status": "product-specific",
+      "rationale": "Jornada de teste do Studio de Geometria."
+    }
+  ]
+}

@@ -180,8 +180,10 @@ public sealed class StudioJourneyTests
     /// The Geometry Studio as a tool (03/12): the tool sheet opens with the actions, the Faces mode puts Extrudir first,
     /// the model's centre stays above the sheet that floats over the view, and a tap there picks the face to extrude.
     /// </summary>
-    [Fact]
-    public void Geometry_PlaneFaceTapExtrude_SavesEightFaces()
+    [Theory]
+    [InlineData(320, 640)]
+    [InlineData(412, 915)]
+    public void Geometry_PlaneFaceTapExtrude_SavesEightFaces(int width, int height)
     {
         string root = Path.Combine(Path.GetTempPath(), "lunet-geo-" + Guid.NewGuid().ToString("N"));
         try
@@ -191,7 +193,7 @@ public sealed class StudioJourneyTests
                 var storage = new StudioAssetWorkspace(root);
                 var path = GeometryStudioView.NewPath(storage);
                 var view = new GeometryStudioView(storage, path, () => { });
-                var window = new Window { Width = 412, Height = 915, Content = view };
+                var window = new Window { Width = width, Height = height, Content = view };
                 window.Show();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
@@ -213,6 +215,11 @@ public sealed class StudioJourneyTests
                 var tap = viewport.TranslatePoint(view.FacePoint(), window)!.Value;
                 var sheetTop = sheet.TranslatePoint(new Point(0, 0), window)!.Value.Y;
                 Assert.True(tap.Y < sheetTop - 48, $"o toque em {tap.Y:0} cai sob o painel (topo em {sheetTop:0})");
+                // With Faces open the model keeps most of a narrow phone: the tools never take over the view.
+                var viewTop = viewport.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                double strip = view.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "GeometryTabFace").TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                Assert.True(Math.Min(strip, sheetTop) - viewTop >= viewport.Bounds.Height * 0.5,
+                    $"modelo visível {Math.Min(strip, sheetTop) - viewTop:0} de {viewport.Bounds.Height:0}");
                 window.MouseDown(tap, MouseButton.Left);
                 window.MouseUp(tap, MouseButton.Left);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();

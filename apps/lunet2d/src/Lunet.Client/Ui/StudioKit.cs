@@ -155,7 +155,12 @@ public sealed class StudioSheet : UserControl
     }
 
     /// <summary>Height of the open sheet (a share of the window is set by the Studio).</summary>
-    public double OpenHeight { get; set; } = 280;
+    public double OpenHeight
+    {
+        get => _openHeight;
+        set { _openHeight = value; if (_expanded) Height = value; }
+    }
+    private double _openHeight = 280;
 
     public bool Expanded
     {
