@@ -14,7 +14,7 @@
   "branch": "ccr-c61b92c8-sl3ghr-equipe",
   "base_commit": "ac4357c627b8e070f539d6de7d082d043174e471",
   "commit": "40478dd",
-  "pr": 1091,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1091",
   "files_changed": [
     "apps/institution/deploy/equipe-de-teste/equipe.json",
     "apps/institution/deploy/equipe-de-teste/aplicar-equipe.sh",
