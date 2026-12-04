@@ -1,0 +1,108 @@
+name: institution-release
+run-name: institution-release ${{ inputs.source_sha || github.sha }}
+
+# Publica a Instituição direto no Ecosystem (ADD-0015/ADD-0023): servidor Linux x64/arm64 e APK.
+# APK assinado com a chave beta PÚBLICA do canal (DEC-0071): atualiza por cima, não prova autoria.
+# Tag imutável institution-v<VERSION>; versão já publicada não é sobrescrita. Estágio é do proprietário.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/institution/**'
+      - '.github/workflows/institution-release.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Commit já integrado na main a publicar
+        type: string
+        required: false
+
+concurrency:
+  group: institution-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  KEYSTORE_SHA256: 9b302e28ef00e783811b7fc5d1bcb2ddf1e140e811f611aff4a5636ce4c1b5ea
+  CERT_SHA256: 4389541e782fabc4839b175fc215fdae8621606d21d05f3478c6c441dcf41d74
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+      - name: Exigir commit já integrado na main
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Conferir chave do canal
+        run: echo "$KEYSTORE_SHA256  apps/institution/tools/institution-dev.keystore" | sha256sum -c -
+      - name: Testes
+        working-directory: apps/institution
+        run: |
+          sudo apt-get install -y bubblewrap && (sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true)
+          dotnet build tests/Institution.Tests && dotnet run --no-build --project tests/Institution.Tests
+      - name: Servidor Linux
+        working-directory: apps/institution
+        run: |
+          mkdir -p release
+          for rid in linux-x64 linux-arm64; do
+            dotnet publish src/Institution.Server -c Release -r $rid --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/$rid
+            tar -czf release/institution-$rid.tar.gz -C out/$rid institution
+          done
+          ./out/linux-x64/institution version
+          cp deploy/linux/install.sh deploy/linux/rollback.sh release/
+      - name: APK
+        working-directory: apps/institution
+        run: |
+          dotnet workload install android
+          dotnet build src/Institution.Android -c Release -p:AndroidBuildNumber=${{ github.run_number }}
+          v=$(tr -d '[:space:]' < VERSION)
+          apk=src/Institution.Android/bin/Release/net10.0-android/io.ecosystem.institution-Signed.apk
+          cert=$("$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          [ "$cert" = "$CERT_SHA256" ] || { echo "certificado inesperado: $cert"; exit 1; }
+          cp "$apk" release/instituicao-$v-beta.apk
+          (cd release && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: institution-release
+          path: apps/institution/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: institution-release
+          path: release
+      - name: Pré-release imutável
+        run: |
+          v=$(tr -d '[:space:]' < apps/institution/VERSION); tag="institution-v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag já publicada; nada é substituído."; exit 0; fi
+          gh release create "$tag" release/* --prerelease --target "${{ inputs.source_sha || github.sha }}" \
+            --title "Instituição $v (beta)" \
+            --notes "Servidor Linux (x64/arm64) e APK Android beta. APK assinado com a chave PÚBLICA do canal beta (DEC-0071): atualiza por cima, não prova autoria. Guia: apps/institution/docs/GUIA-DO-PROPRIETARIO.md. Não testado em aparelho real."

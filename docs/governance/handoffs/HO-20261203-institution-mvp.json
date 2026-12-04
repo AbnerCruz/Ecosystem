@@ -1,0 +1,186 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261203-institution-mvp",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-03T19:10:00.000Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-1",
+  "component": "institution",
+  "state": "review",
+  "branch": "ccr-c61b92c8-sl3ghr",
+  "base_commit": "e187d0eb3cffa6b1071482f92ef26d1eae2ef277",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/workflows/institution-ci.yml",
+    ".github/workflows/institution-release.yml",
+    ".github/workflows/integrate.yml",
+    "apps/institution/.gitignore",
+    "apps/institution/AGENTS.md",
+    "apps/institution/Directory.Build.props",
+    "apps/institution/README.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/VERSION",
+    "apps/institution/deploy/linux/install.sh",
+    "apps/institution/deploy/linux/rollback.sh",
+    "apps/institution/docs/DEPENDENCIAS.md",
+    "apps/institution/docs/FONTES.md",
+    "apps/institution/docs/GUIA-DO-PROPRIETARIO.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md",
+    "apps/institution/docs/OPERACAO.md",
+    "apps/institution/docs/RELATORIO-DE-TESTES.md",
+    "apps/institution/docs/bench-2026-12-03.json",
+    "apps/institution/docs/capturas-emulador/1-conectar.png",
+    "apps/institution/docs/capturas-emulador/2-sede-vazia-ANTES-das-correcoes.png",
+    "apps/institution/docs/capturas-emulador/3-sede-organizacao.png",
+    "apps/institution/docs/capturas-emulador/4-trabalho.png",
+    "apps/institution/docs/capturas-emulador/5-recursos.png",
+    "apps/institution/docs/capturas-emulador/6-gestao.png",
+    "apps/institution/global.json",
+    "apps/institution/src/Institution.Android/AndroidManifest.xml",
+    "apps/institution/src/Institution.Android/Client.cs",
+    "apps/institution/src/Institution.Android/Institution.Android.csproj",
+    "apps/institution/src/Institution.Android/MainActivity.cs",
+    "apps/institution/src/Institution.Android/Resources/drawable/ic_fg.xml",
+    "apps/institution/src/Institution.Android/Resources/mipmap-anydpi-v26/ic_launcher.xml",
+    "apps/institution/src/Institution.Android/Resources/values/styles.xml",
+    "apps/institution/src/Institution.Android/Resources/xml/network_security_config.xml",
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/src/Institution.Android/Screens2.cs",
+    "apps/institution/src/Institution.Android/Ui.cs",
+    "apps/institution/src/Institution.Core/Application/Authz.cs",
+    "apps/institution/src/Institution.Core/Application/Bootstrap.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Operations.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Tools.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Execution/Sandbox.cs",
+    "apps/institution/src/Institution.Core/Execution/Support.cs",
+    "apps/institution/src/Institution.Core/Execution/Web.cs",
+    "apps/institution/src/Institution.Core/Institution.Core.csproj",
+    "apps/institution/src/Institution.Core/Kernel.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/src/Institution.Core/Storage/Db.cs",
+    "apps/institution/src/Institution.Core/packages.lock.json",
+    "apps/institution/src/Institution.Server/Bench.cs",
+    "apps/institution/src/Institution.Server/Institution.Server.csproj",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/src/Institution.Server/packages.lock.json",
+    "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
+    "apps/institution/tests/Institution.Tests/Harness.cs",
+    "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
+    "apps/institution/tests/Institution.Tests/InstitutionTests.cs",
+    "apps/institution/tests/Institution.Tests/packages.lock.json",
+    "apps/institution/tools/institution-dev.keystore",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/adr/README.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/decisions.json",
+    "ecosystem.json"
+  ],
+  "work_completed": [
+    "Servidor C# (SQLite WAL, registro único de comandos com autoridade por concessão, aprovações por hash de parâmetros, idempotência, auditoria append-only).",
+    "Fila durável com lease/fencing, gatilhos por agenda e evento, loop de agentes com checkpoint e orçamento reserva/liquidação.",
+    "Sandbox bwrap, egress com proteção SSRF, ferramentas criadas por agentes (registrar/testar/ativar), conhecimento FTS5, artefatos sha256, backup cifrado, handoff com agentes externos.",
+    "Cliente Android nativo (5 abas, sem WebView, token no Keystore, cache de leitura, long-poll).",
+    "Deploy Linux (install.sh idempotente com backup e rollback), pacotes self-contained x64/arm64, guia do proprietário via celular+SSH+Tailscale.",
+    "Emulador: 10 defeitos achados e corrigidos (ver apps/institution/docs/RELATORIO-DE-TESTES.md)."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "46/46 local; IA roteirizada marcada como simulada"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22"
+    },
+    {
+      "check": "web.fetch real + bloqueio SSRF",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "example.com 200; 169.254.169.254 egress_denied"
+    },
+    {
+      "check": "APK no emulador Android 14 x86_64 (TCG)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/docs/capturas-emulador/ — instalação, organização, abas. Emulador não é aparelho."
+    },
+    {
+      "check": "Benchmark sintético",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/docs/bench-2026-12-03.json"
+    }
+  ],
+  "known_issues": [
+    "Não testado em aparelho real (G32 ou outro).",
+    "A07/A12 com IA real não testados: sem credencial de provedor nesta sessão.",
+    "install.sh não executado sob systemd real; linux-arm64 compilado mas não executado.",
+    "Telas de Mensagens, Missão, Agente, Permissões e Backup não percorridas no emulador (TCG lento).",
+    "Integração depende de mudança no integrate.yml/integrate.sh (classe extreme): espera review do proprietário.",
+    "APK assinado com chave beta PÚBLICA (DEC-0071): atualiza por cima, não prova autoria."
+  ],
+  "blockers": [
+    "Mudança no portão de integração (integrate.yml/integrate.sh, classe extreme) autorizada pelo proprietário nesta conversa; integração exige PR com review do proprietário no head."
+  ],
+  "next_actions": [
+    "Proprietário: smoke A07/A12 com sua chave (OPERACAO.md §Smoke).",
+    "Após integração na main, institution-release.yml publica a pré-release institution-v0.1.0.",
+    "Percorrer as telas restantes em emulador acelerado ou aparelho."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/adr/0033-unificacao-incremental-da-ia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/multi-agent.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-002",
+      "evidence": "apps/institution não referencia outro Product; CHK-ARCH-REFS passa."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sem dependência do Hub; servidor e app funcionam sozinhos."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Deny-by-default por concessão; sandbox sem rede; egress só público."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Emulador e headless declarados como tais; aparelho listado em known_issues."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Nenhuma extração; loop próprio levado a decisão (ADR-0052/DEC-0070)."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-agent-loop",
+      "status": "possible-candidate",
+      "rationale": "Loop durável com fencing e orçamento; convergência com AgentRuntime só via Extraction Review (DEC-0070)."
+    }
+  ]
+}

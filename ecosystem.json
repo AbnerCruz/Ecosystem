@@ -317,6 +317,31 @@
         "test": "cd apps/atlas-forge && npm ci && npx playwright install --with-deps chromium && npm run check"
       },
       "dependencies": []
+    },
+    "institution": {
+      "name": "Plataforma Institucional",
+      "type": "product",
+      "language": "csharp",
+      "path": "apps/institution",
+      "status": "active",
+      "description": "Product independente: servidor C# (SQLite, fila durável, sandbox bwrap, agentes com autoridade por concessão e orçamento) e cliente Android nativo para compor organizações, agentes e missões livremente (ADR-0052).",
+      "owners": [
+        "AbnerCruz"
+      ],
+      "version": {
+        "authority": "version-file",
+        "file": "apps/institution/VERSION"
+      },
+      "docs": {
+        "readme": "apps/institution/README.md",
+        "spec": "apps/institution/SPEC.md",
+        "roadmap": "apps/institution/ROADMAP.md",
+        "agents": "apps/institution/AGENTS.md"
+      },
+      "commands": {
+        "test": "cd apps/institution && dotnet build tests/Institution.Tests && dotnet run --no-build --project tests/Institution.Tests"
+      },
+      "dependencies": []
     }
   }
 }
