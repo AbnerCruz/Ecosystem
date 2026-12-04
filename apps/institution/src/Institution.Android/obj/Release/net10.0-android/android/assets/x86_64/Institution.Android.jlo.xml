@@ -1,0 +1,19 @@
+<api>
+  <jcw-types>
+    <type name="MainActivity" package="crc642d2ac4691563d2e2" application_java_class="android.app.Application" mono_runtime_initialization="mono.MonoPackageManager.LoadApplication (context);" extends_type="android.app.Activity" partial_assembly_qualified_name="Institution.Android.MainActivity, Institution.Android">
+      <constructors>
+        <constructor name="MainActivity" method="n_.ctor:()V:" jni_signature="()V" managed_parameters="" retval="void" is_dynamically_registered="True" />
+      </constructors>
+      <methods>
+        <method name="onCreate" method="n_onCreate:(Landroid/os/Bundle;)V:GetOnCreate_Landroid_os_Bundle_Handler" jni_signature="(Landroid/os/Bundle;)V" params="android.os.Bundle p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
+        <method name="onBackPressed" method="n_onBackPressed:()V:GetOnBackPressedHandler" jni_signature="()V" retval="void" is_dynamically_registered="True" />
+        <method name="onResume" method="n_onResume:()V:GetOnResumeHandler" jni_signature="()V" retval="void" is_dynamically_registered="True" />
+        <method name="onPause" method="n_onPause:()V:GetOnPauseHandler" jni_signature="()V" retval="void" is_dynamically_registered="True" />
+        <method name="onActivityResult" method="n_onActivityResult:(IILandroid/content/Intent;)V:GetOnActivityResult_IILandroid_content_Intent_Handler" jni_signature="(IILandroid/content/Intent;)V" params="int p0, int p1, android.content.Intent p2" retval="void" is_dynamically_registered="True" super_call="p0, p1, p2" activate_call="p0, p1, p2" />
+      </methods>
+    </type>
+  </jcw-types>
+  <acw-types partial-assembly-name="Institution.Android" module-name="Institution.Android.dll">
+    <type assembly-qualified-name="Institution.Android.MainActivity, Institution.Android, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null" compat-jni-name="institution.android.MainActivity" java-key="crc642d2ac4691563d2e2.MainActivity" managed-key="Institution.Android.MainActivity" partial-assembly-qualified-name="Institution.Android.MainActivity, Institution.Android" />
+  </acw-types>
+</api>

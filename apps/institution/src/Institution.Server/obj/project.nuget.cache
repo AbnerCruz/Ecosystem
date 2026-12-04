@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "dgSpecHash": "Ci0oQu8m/XU=",
+  "success": true,
+  "projectFilePath": "/home/user/Ecosystem/apps/institution/src/Institution.Server/Institution.Server.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/microsoft.data.sqlite/10.0.0/microsoft.data.sqlite.10.0.0.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.data.sqlite.core/10.0.0/microsoft.data.sqlite.core.10.0.0.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.net.illink.tasks/10.0.15/microsoft.net.illink.tasks.10.0.15.nupkg.sha512",
+    "/root/.nuget/packages/sqlitepclraw.bundle_e_sqlite3/2.1.14/sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg.sha512",
+    "/root/.nuget/packages/sqlitepclraw.core/2.1.14/sqlitepclraw.core.2.1.14.nupkg.sha512",
+    "/root/.nuget/packages/sqlitepclraw.lib.e_sqlite3/2.1.14/sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg.sha512",
+    "/root/.nuget/packages/sqlitepclraw.provider.e_sqlite3/2.1.14/sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netcore.app.runtime.linux-arm64/10.0.15/microsoft.netcore.app.runtime.linux-arm64.10.0.15.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/microsoft.aspnetcore.app.runtime.linux-arm64.10.0.15.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netcore.app.host.linux-arm64/10.0.15/microsoft.netcore.app.host.linux-arm64.10.0.15.nupkg.sha512"
+  ],
+  "logs": []
+}

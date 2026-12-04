@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "fWHlc/uMhGk=",
+  "success": true,
+  "projectFilePath": "/home/user/Ecosystem/apps/institution/src/Institution.Android/Institution.Android.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/microsoft.net.illink.tasks/10.0.15/microsoft.net.illink.tasks.10.0.15.nupkg.sha512"
+  ],
+  "logs": []
+}
