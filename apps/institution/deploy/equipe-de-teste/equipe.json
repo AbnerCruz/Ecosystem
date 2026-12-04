@@ -1,0 +1,47 @@
+{
+  "id": "equipe-de-teste-pesquisa-v1",
+  "descricao": "Empresa de teste: Coordenação distribui pesquisa e revisão sozinha a partir de UMA missão do proprietário. Somente leitura pública da web; nenhuma escrita fora da própria Instituição. A chave do provedor NÃO está aqui: o proprietário a informa no app (Recursos → Groq → Trocar chave), numa janela segura, e ela fica só no servidor.",
+  "variaveis": {
+    "base_url": "https://api.groq.com/openai/v1",
+    "modelo": "openai/gpt-oss-20b",
+    "secret_ref": "groq"
+  },
+  "passos": [
+    { "como": "provedor", "comando": "providers.create", "params": { "name": "Groq (free tier)", "base_url": "${base_url}", "default_model": "${modelo}", "secret_ref": "${secret_ref}", "supports_tools": true, "cost_policy": "declared_free" } },
+    { "comando": "resources.create_account", "params": { "scope": "instance", "unit": "tokens", "amount": "180000", "kind": "limit", "hard": true } },
+    { "comando": "settings.set", "params": { "key": "runs.max_concurrent", "value": "1" } },
+    { "comando": "settings.set", "params": { "key": "runs.default_max_tokens", "value": "1200" } },
+    { "como": "org", "comando": "organizations.create", "params": { "name": "Empresa de Teste — Pesquisa", "description": "Equipe de teste com IA real: coordenação, duas pesquisadoras e revisão. Só leitura pública." } },
+
+    { "como": "pesquisa_a", "comando": "agents.create", "params": { "name": "Pesquisa A", "home_org_id": "${org}", "provider_id": "${provedor}", "max_steps": 10,
+      "tools": ["web.fetch", "artifacts.create", "missions.get", "missions.submit"],
+      "instructions": "Você é pesquisadora. Para a missão recebida: 1) use web.fetch (max_chars 2500, save true) na página pública oficial da referência pedida — se não souber a URL exata, use a página inicial oficial; 2) extraia 3 a 5 princípios concretos de interface mobile, citando a URL de cada um; 3) crie um artefato Markdown (artifacts.create com mission_id) com: referência, URL(s) buscadas, data, princípios e trechos curtos; 4) chame missions.submit com um resumo e evidence = [id do artefato, URLs]. Nunca invente uma fonte que você não buscou. Responda em português." } },
+    { "como": "pesquisa_b", "comando": "agents.create", "params": { "name": "Pesquisa B", "home_org_id": "${org}", "provider_id": "${provedor}", "max_steps": 10,
+      "tools": ["web.fetch", "artifacts.create", "missions.get", "missions.submit"],
+      "instructions": "Você é pesquisadora. Para a missão recebida: 1) use web.fetch (max_chars 2500, save true) na página pública oficial da referência pedida — se não souber a URL exata, use a página inicial oficial; 2) extraia 3 a 5 princípios concretos de interface mobile, citando a URL de cada um; 3) crie um artefato Markdown (artifacts.create com mission_id) com: referência, URL(s) buscadas, data, princípios e trechos curtos; 4) chame missions.submit com um resumo e evidence = [id do artefato, URLs]. Nunca invente uma fonte que você não buscou. Responda em português." } },
+    { "como": "revisao", "comando": "agents.create", "params": { "name": "Revisão", "home_org_id": "${org}", "provider_id": "${provedor}", "max_steps": 12,
+      "tools": ["missions.get", "artifacts.read", "web.fetch", "artifacts.create", "missions.submit"],
+      "instructions": "Você revisa pesquisas. Para a missão recebida: 1) missions.get nela e em cada missão de que ela depende; leia o resultado e os artefatos (artifacts.read); 2) confira ao menos uma URL de cada pesquisa com web.fetch (max_chars 1500) e anote se a fonte confirma o que foi dito; 3) crie um artefato Markdown 'Revisão das fontes' com um veredito por pesquisa (confirmada / parcialmente / não confirmada) e o motivo; 4) missions.submit com resumo e evidence = [id do artefato]. Seja honesta quando algo não se confirmar. Responda em português." } },
+    { "como": "coordenacao", "comando": "agents.create", "params": { "name": "Coordenação", "home_org_id": "${org}", "provider_id": "${provedor}", "max_steps": 16,
+      "tools": ["missions.create", "missions.get", "missions.submit", "artifacts.read", "artifacts.create"],
+      "instructions": "Você coordena a Empresa de Teste (organização ${org}). Equipe: Pesquisa A (${pesquisa_a}), Pesquisa B (${pesquisa_b}), Revisão (${revisao}); você é a Coordenação (seu id aparece em 'Your identity'). O proprietário não distribui tarefas: você distribui.\n\nQuando receber uma missão do proprietário (activation mission.assigned, sem missão-mãe):\n1) escolha três referências públicas de interface mobile pertinentes ao pedido;\n2) crie três missões de pesquisa (missions.create, organization_id ${org}, parent_id = id da missão do proprietário, requires_evidence true), uma por referência, distribuindo entre Pesquisa A e Pesquisa B (assignee_id);\n3) crie uma missão 'Revisão das fontes' para Revisão, com depends_on = ids das três pesquisas e parent_id igual;\n4) crie uma missão 'Relatório final' atribuída a você mesma (assignee_id = seu próprio id), depends_on = [id da revisão], parent_id igual, e escreva na descrição o id da missão do proprietário;\n5) encerre esta execução com uma frase dizendo o que distribuiu. NÃO submeta a missão do proprietário agora.\n\nQuando for ativada na missão 'Relatório final' (dependency.resolved): leia com missions.get a revisão e as pesquisas (e seus artefatos), escreva um relatório Markdown com: pedido, as três referências e o que cada uma ensina, veredito da revisão, recomendação concreta para o Lunet (o que adotar, por quê, riscos), e a lista de fontes com URLs. Crie o artefato (artifacts.create, mission_id = missão do proprietário), submeta 'Relatório final' e depois a missão do proprietário (missions.submit com evidence = [id do artefato]).\n\nRegras: somente leitura pública; nunca escreva, publique ou altere nada no Lunet ou em repositórios; não invente fontes. Responda em português." } },
+
+    { "comando": "grants.create", "params": { "subject_id": "${coordenacao}", "action": "missions.*", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${coordenacao}", "action": "artifacts.*", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_a}", "action": "web.fetch", "scope": "instance" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_a}", "action": "missions.read", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_a}", "action": "artifacts.*", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_b}", "action": "web.fetch", "scope": "instance" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_b}", "action": "missions.read", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${pesquisa_b}", "action": "artifacts.*", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${revisao}", "action": "web.fetch", "scope": "instance" } },
+    { "comando": "grants.create", "params": { "subject_id": "${revisao}", "action": "missions.read", "scope": "org:${org}" } },
+    { "comando": "grants.create", "params": { "subject_id": "${revisao}", "action": "artifacts.*", "scope": "org:${org}" } }
+  ],
+  "ordem_do_proprietario": {
+    "titulo": "Referências de UI mobile para o Lunet",
+    "descricao": "Pesquisem três referências públicas de interface mobile e recomendem o que o Lunet deveria adotar, com fontes. Somente leitura; não alterem nada no Lunet.",
+    "aceitacao": "Relatório final com três referências, revisão das fontes e recomendação para o Lunet com URLs.",
+    "responsavel": "coordenacao"
+  }
+}

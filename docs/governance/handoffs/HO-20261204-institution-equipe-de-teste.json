@@ -1,0 +1,119 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-institution-equipe-de-teste",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T22:12:09.000Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-3",
+  "component": "institution",
+  "state": "review",
+  "branch": "ccr-c61b92c8-sl3ghr-equipe",
+  "base_commit": "ac4357c627b8e070f539d6de7d082d043174e471",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/equipe-de-teste/equipe.json",
+    "apps/institution/deploy/equipe-de-teste/aplicar-equipe.sh",
+    "apps/institution/deploy/oracle/preparar-vm.sh",
+    "apps/institution/deploy/linux/install.sh",
+    "apps/institution/docs/DEPLOY-ORACLE.md",
+    "apps/institution/docs/RELATORIO-DE-TESTES.md",
+    "apps/institution/docs/capturas-emulador/prova-simulada-*.png",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/src/Institution.Android/MainActivity.cs",
+    "apps/institution/src/Institution.Android/Screens2.cs",
+    "apps/institution/src/Institution.Android/Ui.cs",
+    "apps/institution/tests/Institution.Tests/TeamProofTests.cs",
+    "apps/institution/README.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/VERSION",
+    "apps/institution/src/**/bin, obj (removidos do versionamento; já estavam no .gitignore)"
+  ],
+  "work_completed": [
+    "Equipe de teste reproduzível (Coordenação, Pesquisa A/B, Revisão) como dados de deploy aplicados pelos comandos normais, com menor privilégio e só leitura pública; não é receita embutida no produto.",
+    "Script idempotente aplicar-equipe.sh, validado contra servidor real local (x64).",
+    "Deploy Oracle Always Free + Tailscale: preparar-vm.sh (swap, Tailscale oficial, checksum da release, bind só no IP 100.x, falha se a porta ficar pública); install.sh espera o tailscaled.",
+    "Adaptador OpenAI-compatível: 400 tool_use_failed do Groq vira tentativa limitada; 413 é definitivo.",
+    "App: missão mostra Submissões da equipe, Fontes (URLs de evidência) e nome do agente em cada execução; diálogo de chave é janela segura (FLAG_SECURE, sem sugestões, fora do autofill).",
+    "VERSION 0.1.1."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run --project tests/Institution.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "49/49 local, incluindo TeamProofTests (modelo SIMULADO, web falsa)"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 local"
+    },
+    {
+      "check": "aplicar-equipe.sh contra servidor local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "20 passos ok; segunda execução sem efeito"
+    },
+    {
+      "check": "Jornada no emulador Android 14 (sem KVM)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "capturas-emulador/prova-simulada-1..6: reabrir após force-stop, submissões, fontes, execução por agente, relatório; dados de modelo roteirizado"
+    },
+    {
+      "check": "linux-arm64 sob qemu-user",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "parcial: binário iniciou, criou banco e escutou sob qemu-user e abortou depois (limitação do .NET em qemu-user); falta ARM real"
+    }
+  ],
+  "known_issues": [
+    "Prova com IA real não executada: falta conta Groq/Oracle/Tailscale do proprietário. Nada aqui é evidência de IA.",
+    "Não testado no aparelho (Moto G32). Emulador não é aparelho.",
+    "preparar-vm.sh não executado numa VM real; install.sh nunca rodou sob systemd real.",
+    "ARM64 não validado em hardware ARM.",
+    "Release institution-v0.1.0/0.1.1 depende do PR #1090 (correção do apksigner); a checagem de assinatura do release foi preservada sem mudança."
+  ],
+  "blockers": [
+    "Proprietário: criar conta Oracle Free Tier e VM E2.1.Micro, conta Tailscale e conta Groq free (sem billing), e informar a chave no app.",
+    "PR #1090 aguarda review do proprietário (workflow)."
+  ],
+  "next_actions": [
+    "Após o proprietário criar a VM: rodar preparar-vm.sh, aplicar-equipe.sh e a prova (docs/DEPLOY-ORACLE.md); registrar resultado real por agente."
+  ],
+  "decisions_required": [],
+  "reuse_assessment": [
+    {
+      "subject": "institution-equipe-de-teste",
+      "status": "product-specific",
+      "rationale": "Configuração de deploy e prova da Instituição; sem segundo consumidor."
+    }
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "Agentes de teste sem files.write/exec/grants/secrets/providers; teste fiscaliza."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues separa emulador/simulação de aparelho e IA real."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este handoff e o PR."
+    }
+  ]
+}

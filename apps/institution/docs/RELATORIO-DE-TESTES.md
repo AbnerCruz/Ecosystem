@@ -30,7 +30,35 @@
 9. **Bootstrap com JSON inválido dava 500.** Agora dá 400.
 10. **Pasta de dados criada com 755.** Agora é 0700, com teste.
 
+## Prova da equipe de teste (04/12/2026)
+
+- **Teste ponta a ponta** `TeamProofTests.One_owner_order_...`. Ele aplica `deploy/equipe-de-teste/equipe.json` exatamente como o script de deploy e cria **uma** missão do proprietário. Com isso a Coordenação:
+  - cria 3 pesquisas (divididas entre Pesquisa A e B), a revisão e o relatório final;
+  - o servidor é **reiniciado no meio**;
+  - tudo termina em `done`, com evidência (artefato + URL) em cada pesquisa e o relatório na missão do proprietário;
+  - o único item criado por humano é a ordem inicial.
+
+  O modelo desse teste é **simulado** (roteiro por papel) e a web é falsa (endereços 203.0.113.x). O teste prova orquestração, permissões, persistência e trilha de evidência, **não** IA.
+- **Menor privilégio:** um teste garante que a definição da equipe não dá `*`, `files.write`, `exec.*`, `grants.*`, `secrets.*` nem `providers.*`, e que nenhuma chave está no arquivo.
+- **Groq:** 400 `tool_use_failed` passa a ser tentado de novo (até 5 vezes); 413 é definitivo; 429 respeita `retry-after`. Tudo isso tem teste.
+- **`aplicar-equipe.sh`:** rodou contra um servidor real local. Criou os 20 itens e, na segunda execução, não fez nada (idempotente).
+- **Emulador (Android 14, 320×640, sem KVM):**
+  - conectar com token;
+  - fechar o app à força e reabrir;
+  - Trabalho → Concluídas → missão do proprietário → **Submissões da equipe** → pesquisa com **Fontes** → execução da pesquisadora (chamadas `web.fetch`, tokens) → relatório final com hash verificado.
+
+  As capturas estão em `capturas-emulador/prova-simulada-*.png`. Os dados vêm do teste simulado acima: o nome do modelo que aparece nelas é o configurado, mas **nenhuma IA rodou**.
+- **Defeitos encontrados nessa jornada e corrigidos:**
+  - a missão do proprietário não mostrava as submissões criadas pela equipe nem as URLs de evidência (agora há "Submissões da equipe" e "Fontes");
+  - as execuções da missão não diziam qual agente as fez;
+  - o diálogo da chave de API não era janela segura (agora bloqueia captura, sugestões e preenchimento automático).
+- **ARM64:** o binário `linux-arm64` sob qemu-user iniciou, criou o banco e abriu a porta, depois abortou (limitação conhecida do .NET em qemu-user). Isso **não** valida ARM real.
+
 ## O que NÃO foi testado (sem maquiagem)
+
+- **A prova com IA real (Groq):** não executada, porque não há chave nesta sessão. Ela depende dos 4 passos do proprietário em `DEPLOY-ORACLE.md`.
+- **`preparar-vm.sh` numa VM Oracle real com Tailscale:** não executado (não há conta nem VM). Apenas a sintaxe foi verificada.
+- **Criação da missão pela tela "+ Missão" nesta rodada:** não refeita no emulador; a ordem foi criada pelo teste.
 
 - **Aparelho real (moto g32 ou outro):** não testado. Emulador não é aparelho (NN-017/ADD-0035). Ficaram sem validação o toque real, o desempenho percebido, a rede móvel e o Keystore de hardware.
 - **IA real (A07/A12):** não testado, porque não há credencial de provedor nesta sessão. O roteiro está em `OPERACAO.md` §Smoke.
