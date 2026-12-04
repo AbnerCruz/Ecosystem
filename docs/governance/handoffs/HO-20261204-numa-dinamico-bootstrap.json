@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-numa-dinamico-bootstrap",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T00:04:13Z",
+  "agent": {"id": "claude-code-numa-dinamico", "kind": "ai-agent"},
+  "task_id": "NUMA-2",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "ccr-ab77c439-cmrsp0-bootstrap",
+  "base_commit": "c934da7",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/integrate.yml",
+    ".github/integrator/integrate.sh",
+    ".github/workflows/numa-dinamico-ci.yml",
+    "apps/numa-dinamico/tools/numa-dinamico-dev.keystore",
+    "apps/numa-dinamico/tools/numa-dinamico-dev.keystore.sha256",
+    "docs/governance/handoffs/HO-20261204-numa-dinamico-bootstrap.json"
+  ],
+  "work_completed": [
+    "Integrador passa a conhecer o Product numa-dinamico: job que chama numa-dinamico-ci.yml no estado combinado, resultado R_NUMA_DINAMICO no veredito e no resumo, e os workflows numa-dinamico-ci/numa-dinamico-plataformas na reavaliação por workflow_run.",
+    "numa-dinamico-ci.yml: CI rápido; confere o certificado e roda apps/numa-dinamico/tools/ci.sh quando existir (Product ainda sem código).",
+    "Certificado de assinatura: cópia byte a byte do certificado público já usado no repositório, com novo nome e sha256, por escolha do proprietário nesta conversa (risco: qualquer pessoa com o repositório pode assinar uma atualização)."
+  ],
+  "verification": [
+    {"check": "dotnet run tests/consistency/Check.cs", "kind": "automated", "result": "passed", "evidence": "Local, no branch do bootstrap."},
+    {"check": "dotnet run tests/consistency/Check.cs -- --self-test", "kind": "automated", "result": "passed", "evidence": "Local."},
+    {"check": "bash .github/integrator/simulate.sh", "kind": "automated", "result": "passed", "evidence": "Local."}
+  ],
+  "known_issues": [
+    "O componente numa-dinamico só é registrado em ecosystem.json no PR seguinte (automático), porque o integrador julga cada PR com o integrate.sh da main.",
+    "Assinatura com certificado público: decisão do proprietário, registrada no ADD do PR seguinte."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Registrar o Product numa-dinamico (ecosystem.json, ADR, ADD, DEC, AGENTS §1.5).",
+    "Estudo integral E0–E9."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {"id": "NN-002", "evidence": "Product novo sem dependência de outro Product."},
+    {"id": "NN-014", "evidence": "Versão e release próprias; nenhuma release criada por este PR."},
+    {"id": "NN-016", "evidence": "Workflow com contents: read."}
+  ],
+  "criticality": {"declared": "critical", "classes": ["extreme", "control-plane", "security"], "reason": "Altera o integrador e adiciona chave de assinatura; exige review APPROVED do proprietário no head (ADD-0035)."}
+}
