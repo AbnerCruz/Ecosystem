@@ -32,20 +32,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - name: Product presente?
+        id: present
+        working-directory: ${{ github.workspace }}
+        run: if [ -f apps/institution/VERSION ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "apps/institution ausente neste estado; nada a testar."; fi
       - uses: actions/setup-dotnet@v4
+        if: steps.present.outputs.yes == 'true'
         with:
           dotnet-version: '10.0.x'
       - name: Sandbox (bubblewrap)
+        if: steps.present.outputs.yes == 'true'
         run: sudo apt-get install -y bubblewrap && (sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true)
       - name: Testes de aceitação
+        if: steps.present.outputs.yes == 'true'
         run: dotnet build tests/Institution.Tests && dotnet run --no-build --project tests/Institution.Tests
       - name: Pacotes self-contained
+        if: steps.present.outputs.yes == 'true'
         run: |
           for rid in linux-x64 linux-arm64; do
             dotnet publish src/Institution.Server -c Release -r $rid --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/$rid
             tar -czf institution-$rid.tar.gz -C out/$rid institution
           done
       - uses: actions/upload-artifact@v4
+        if: steps.present.outputs.yes == 'true'
         with:
           name: institution-linux
           path: apps/institution/institution-linux-*.tar.gz
@@ -57,18 +66,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - name: Product presente?
+        id: present
+        working-directory: ${{ github.workspace }}
+        run: if [ -f apps/institution/VERSION ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "apps/institution ausente neste estado; nada a testar."; fi
       - uses: actions/setup-dotnet@v4
+        if: steps.present.outputs.yes == 'true'
         with:
           dotnet-version: '10.0.x'
       - uses: actions/setup-java@v4
+        if: steps.present.outputs.yes == 'true'
         with:
           distribution: temurin
           java-version: '21'
-      - run: dotnet workload install android
+      - name: Workload Android
+        if: steps.present.outputs.yes == 'true'
+        run: dotnet workload install android
       - name: Compilar APK
+        if: steps.present.outputs.yes == 'true'
         working-directory: apps/institution/src/Institution.Android
         run: dotnet build -c Release
       - uses: actions/upload-artifact@v4
+        if: steps.present.outputs.yes == 'true'
         with:
           name: institution-apk-beta
           path: apps/institution/src/Institution.Android/bin/Release/net10.0-android/*-Signed.apk
