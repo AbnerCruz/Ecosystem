@@ -43,6 +43,6 @@ public sealed class ProblemDocsTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

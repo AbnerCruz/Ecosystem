@@ -91,7 +91,7 @@ public sealed class ProjectImportsTests
             project.Delete(ProjectImports.Path);
             Assert.DoesNotContain(ProjectImports.Path, store.Open(project.Name).ListFiles());
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -124,6 +124,6 @@ public sealed class ProjectImportsTests
                 }
             }
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

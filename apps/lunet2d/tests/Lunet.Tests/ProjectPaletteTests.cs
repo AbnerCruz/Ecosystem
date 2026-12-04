@@ -163,6 +163,6 @@ public sealed class ProjectPaletteTests
             Assert.Contains("Ceu=#4F62A8", text);
             Assert.Contains("GamePalette.<Nome>", text);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

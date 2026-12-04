@@ -146,7 +146,7 @@ public sealed class ManualF5Tests
             Assert.Equal(TextureFilter.Point, backend.Pixels[sprite.Texture].Filter);
             Assert.Equal(new Vector2(96, 112), backend.LastQuadCenter());
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class ManualF5Tests
             Assert.Equal("Original", projects.Open(name!).Manifest.Name);
             Assert.True(progress.Completed("LRN-001-P1-S1"));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -198,6 +198,6 @@ public sealed class ManualF5Tests
             Assert.Equal("game-a", new LearningProgressStore(path).ProjectGameId);
             Assert.Equal("{danificado", File.ReadAllText(Assert.Single(Directory.GetFiles(root, "*.preserved-*"))));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

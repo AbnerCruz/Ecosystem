@@ -22,7 +22,7 @@ public sealed class LunetAiProjectFilesTests
             Assert.Equal(changed.Sha256, files.Read(project.Manifest.EntryPoint).Sha256);
             Assert.Contains("// ai", project.ReadText(project.Manifest.EntryPoint));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class LunetAiProjectFilesTests
             Assert.ThrowsAny<Exception>(() => files.Read("Content/Textures/hero.png"));
             Assert.DoesNotContain("../escape.cs", files.List());
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -56,6 +56,6 @@ public sealed class LunetAiProjectFilesTests
             Assert.Equal(change.Sha256, files.Read("Content/Data/dialog.json").Sha256);
             Assert.ThrowsAny<Exception>(() => files.Write("/tmp/leak.cs", "", ""));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

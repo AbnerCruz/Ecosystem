@@ -80,7 +80,7 @@ public sealed class LunetAiChatTests
             Assert.All(steps, s => Assert.False(string.IsNullOrWhiteSpace(s.Label)));
             Assert.Equal("Lendo Game.cs", reads.First().Label);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class LunetAiChatTests
             Assert.Equal("Faça um teste", restored.History[0].Text);
             Assert.Equal("Concluído", restored.History[1].Text);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class LunetAiChatTests
             reopened.ClearHistory();
             Assert.Empty(new LunetAiSession(project, historyPath).History);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class WaitingProvider : IModelProvider

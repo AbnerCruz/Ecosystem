@@ -95,7 +95,7 @@ public sealed class LunetClientSpriteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -148,7 +148,7 @@ public sealed class SpriteStudioKitTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -197,7 +197,7 @@ public sealed class LunetClientTileTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -237,7 +237,7 @@ public sealed class LunetClientSoundTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -277,7 +277,7 @@ public sealed class LunetClientMindMapTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -307,7 +307,7 @@ public sealed class LunetClientMusicTests
                 Assert.Equal(broken, studios.Storage.ReadText(path));
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public sealed class LunetClientMusicTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -434,7 +434,7 @@ public sealed class LunetClientGitTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -491,7 +491,7 @@ public sealed class LunetClientGitTests
             if (Directory.Exists(root))
             {
                 foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
-                Directory.Delete(root, true);
+                TempDirectory.Delete(root);
             }
         }
     }
@@ -530,7 +530,7 @@ public sealed class LunetClientGitTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -562,7 +562,7 @@ public sealed class LunetClientParticleTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -604,7 +604,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -633,7 +633,7 @@ public sealed class LunetClientPaletteTests
                 finally { window.Close(); }
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -673,7 +673,7 @@ public sealed class LunetClientPaletteTests
                 finally { window.Close(); }
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -722,7 +722,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -789,7 +789,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -843,7 +843,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -901,7 +901,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -974,7 +974,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1025,7 +1025,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1086,7 +1086,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1119,7 +1119,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1176,7 +1176,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1209,7 +1209,7 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1265,6 +1265,6 @@ public sealed class LunetClientPaletteTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

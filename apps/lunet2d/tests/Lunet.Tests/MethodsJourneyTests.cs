@@ -80,6 +80,6 @@ public sealed class MethodsJourneyTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

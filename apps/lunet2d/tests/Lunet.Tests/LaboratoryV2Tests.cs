@@ -107,6 +107,6 @@ public sealed class LaboratoryV2Tests
             Assert.Equal(source, File.ReadAllText(Path.Combine(project.Directory, project.Manifest.EntryPoint)));
             Assert.Equal(oldSource, File.ReadAllText(Path.Combine(old.Directory, old.Manifest.EntryPoint)));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

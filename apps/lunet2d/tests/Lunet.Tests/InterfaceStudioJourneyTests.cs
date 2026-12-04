@@ -92,7 +92,7 @@ public sealed class InterfaceStudioJourneyTests
                 Assert.Equal(["hud", "botao", "title", "play", "volume"], reopened.Ids);
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -158,6 +158,6 @@ public sealed class ParticleStudioJourneyTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

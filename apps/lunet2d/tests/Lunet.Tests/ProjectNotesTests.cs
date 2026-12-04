@@ -24,7 +24,7 @@ public sealed class ProjectNotesTests
             Assert.All(listed, n => Assert.Equal(NoteKind.Text, n.Kind));
             Assert.Equal("Ideias do chefe: fase 2!", listed[0].Title);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class ProjectNotesTests
             Assert.DoesNotContain(project.LoadSources(), s => s.Path.StartsWith("Notes/", StringComparison.Ordinal));
             Assert.Equal("Notes/mapa-da-fase-2.png", ProjectNotes.NewSketchPath(project, "Mapa da fase"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -75,6 +75,6 @@ public sealed class ProjectNotesTests
             Assert.True(ProjectNotes.IsImage(photo));
             Assert.False(ProjectNotes.IsImage("Notes/roteiro.pdf"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

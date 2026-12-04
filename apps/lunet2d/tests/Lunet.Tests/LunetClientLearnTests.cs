@@ -61,7 +61,7 @@ public sealed class LunetClientLearnTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private static T? Find<T>(Control root, string name) where T : Control =>

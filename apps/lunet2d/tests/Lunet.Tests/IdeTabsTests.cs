@@ -80,6 +80,6 @@ public sealed class IdeTabsTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

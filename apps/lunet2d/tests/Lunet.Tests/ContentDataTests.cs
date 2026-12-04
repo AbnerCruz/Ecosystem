@@ -15,7 +15,7 @@ public class ContentDataTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "Textures"));
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TempDirectory.Delete(_root);
 
     private (ContentManager Content, RecordingBackend Backend) New()
     {

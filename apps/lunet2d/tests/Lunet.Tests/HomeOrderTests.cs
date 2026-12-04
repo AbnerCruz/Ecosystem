@@ -70,7 +70,7 @@ public sealed class HomeOrderTests
                 window.Close();
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }
 
@@ -109,7 +109,7 @@ public sealed class GlobalNavigationTests
                     window.Close();
                 });
             }
-            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+            finally { TempDirectory.Delete(root); }
         }
     }
 }

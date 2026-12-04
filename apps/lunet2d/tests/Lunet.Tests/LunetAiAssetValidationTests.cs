@@ -28,7 +28,7 @@ public sealed class LunetAiAssetValidationTests
                 new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
             Assert.Empty(LunetAiAssetValidation.Validate(project));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -43,6 +43,6 @@ public sealed class LunetAiAssetValidationTests
             File.WriteAllText(Path.Combine(project.Directory, "Assets", "hero.png"), "not a png");
             Assert.Contains("assinatura PNG", Assert.Single(LunetAiAssetValidation.Validate(project)));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

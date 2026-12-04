@@ -39,7 +39,7 @@ public sealed class DesktopHostTests
             Assert.Equal(new Color(0, 255, 0), game.Screen.ScreenPixel(160, 90));
             Assert.True(game.AverageFrameMilliseconds >= 0);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -55,6 +55,6 @@ public sealed class DesktopHostTests
             Assert.False(workspace.LastCompile!.Success);
             Assert.Throws<InvalidOperationException>(() => new WorkspaceSession(root).Files());
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

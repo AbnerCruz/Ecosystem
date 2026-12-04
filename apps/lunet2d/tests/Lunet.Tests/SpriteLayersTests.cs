@@ -65,6 +65,6 @@ public sealed class SpriteLayersTests
             Assert.Equal(new Vector2(0.5f, 1.5f), frame.Pivot);
             Assert.Equal(new Vector2(1, 2), frame.Anchors["left"]);
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally { TempDirectory.Delete(folder); }
     }
 }

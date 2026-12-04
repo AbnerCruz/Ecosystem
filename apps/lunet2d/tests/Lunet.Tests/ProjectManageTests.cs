@@ -35,7 +35,7 @@ public sealed class ProjectManageTests
             Assert.Equal(["Foguete", "Outro"], store.List());
             Assert.Equal("foguete", store.Rename("Foguete", "foguete").Name); // case only
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ProjectManageTests
             Assert.Equal("Nave-copia-2", store.Duplicate("Nave").Name);
             Assert.False(Directory.Exists(Path.Combine(root, ".lunet-imports")) && Directory.EnumerateFileSystemEntries(Path.Combine(root, ".lunet-imports")).Any());
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class ProjectManageTests
             Assert.Throws<ProjectException>(() => store.Restore(again.Id));
             Assert.Throws<ProjectException>(() => store.Purge("../Nave~1"));
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class ProjectManageTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class ProjectManageTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private static T Find<T>(Control root, string name) where T : Control =>

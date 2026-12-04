@@ -12,7 +12,7 @@ public sealed class ReusableAssetLibraryTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     private LunetProject CreateSpriteProject(string name, string json = "{\"frames\":[1]}")

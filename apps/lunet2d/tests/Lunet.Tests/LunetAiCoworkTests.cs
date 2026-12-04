@@ -60,7 +60,7 @@ public sealed class LunetAiCoworkTests
             Assert.Equal("chave-de-teste-anthropic-123456", reopened.ApiKey);
             Assert.DoesNotContain("chave-de-teste", File.ReadAllText(Path.Combine(root, "ai-settings.json")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class LunetAiCoworkTests
             Assert.False(loaded.IsConfigured);
             Assert.Equal("openrouter", loaded.Settings.ProviderId);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class LunetAiCoworkTests
             reply.Checkpoint.Revert();
             Assert.Equal(original, project.ReadText(entry));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class LunetAiCoworkTests
             reply.Checkpoint.Revert();
             Assert.False(File.Exists(Path.Combine(project.Directory, "Enemy.cs")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class LunetAiCoworkTests
             Assert.Equal(original, project.ReadText(entry));
             Assert.False(File.Exists(Path.Combine(project.Directory, "Enemy.cs")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class LunetAiCoworkTests
             checkpoint.Revert();
             Assert.False(File.Exists(Path.Combine(project.Directory, "Enemy.cs")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed class LunetAiCoworkTests
             Assert.Empty(reply.Changes);
             Assert.Equal(2, session.History.Count);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     // ---------- helpers ----------

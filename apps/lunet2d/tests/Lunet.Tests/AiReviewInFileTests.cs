@@ -91,7 +91,7 @@ public sealed class AiReviewInFileTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]

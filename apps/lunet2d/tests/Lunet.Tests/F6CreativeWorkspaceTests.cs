@@ -178,5 +178,5 @@ public sealed class F6CreativeWorkspaceTests : IDisposable
         Assert.Single(library.List());
     }
 
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+    public void Dispose() { TempDirectory.Delete(_root); }
 }

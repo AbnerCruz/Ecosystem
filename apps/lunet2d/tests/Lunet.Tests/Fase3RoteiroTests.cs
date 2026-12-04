@@ -28,7 +28,7 @@ public sealed class Fase3RoteiroTests : IDisposable
     public void Dispose()
     {
         foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     private static readonly LoadedAssembliesReferenceProvider References = new(typeof(Game).Assembly);

@@ -76,7 +76,7 @@ public sealed class ModelCatalogViewTests
             Assert.Equal("id-digitado-a-mao", Named<TextBox>(w, "AiModel").Text);
             w.Close();
         });
-        Directory.Delete(root, true);
+        TempDirectory.Delete(root);
     }
 
     [Fact]
@@ -99,6 +99,6 @@ public sealed class ModelCatalogViewTests
             Assert.Equal(0, none.Calls);                                          // no request without a key
             w2.Close();
         });
-        Directory.Delete(root, true);
+        TempDirectory.Delete(root);
     }
 }

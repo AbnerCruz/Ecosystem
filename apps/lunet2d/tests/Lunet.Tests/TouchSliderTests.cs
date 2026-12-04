@@ -197,6 +197,6 @@ public class TouchSliderTests
             Assert.False(host.IsFaulted, host.Fault?.ToString()); host.Stop(); Assert.Empty(backend.LiveTargets); Assert.Empty(backend.LiveShaders);
             Assert.Equal(oldCode, File.ReadAllBytes(Path.Combine(old.Directory, "Game.cs"))); Assert.Equal(oldManifest, File.ReadAllBytes(Path.Combine(old.Directory, "lunet.json")));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

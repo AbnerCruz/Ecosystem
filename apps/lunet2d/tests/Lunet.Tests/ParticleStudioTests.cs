@@ -117,7 +117,7 @@ public sealed class ParticleStudioTests
             Assert.True(emitter.Count > 5);
             Assert.Equal(preset.Settings.Shape, content.LoadParticles("Effects/neve.particles.json").Shape);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]

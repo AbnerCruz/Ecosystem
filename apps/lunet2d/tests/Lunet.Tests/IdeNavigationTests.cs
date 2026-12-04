@@ -43,6 +43,6 @@ public sealed class IdeNavigationTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

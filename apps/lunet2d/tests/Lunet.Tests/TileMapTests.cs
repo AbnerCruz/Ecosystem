@@ -208,7 +208,7 @@ public class TileMapTests
             Assert.Equal("Textures/tiles.png", map.TexturePath);
             Assert.Throws<FileNotFoundException>(() => content.LoadTileMap("Data/missing.json"));
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public sealed class IdeExplorerTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class IdeExplorerTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private static async Task WaitFor(Func<bool> complete)
@@ -148,6 +148,6 @@ public sealed class IdeExplorerTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

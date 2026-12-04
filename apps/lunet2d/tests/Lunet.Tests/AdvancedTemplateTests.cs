@@ -43,6 +43,6 @@ public class AdvancedTemplateTests
             var compiled = compiler.Compile(name, project.LoadSources().Select(s => new Lunet.Compiler.SourceFile(s.Path, s.Text)).ToList());
             Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally { TempDirectory.Delete(directory); }
     }
 }

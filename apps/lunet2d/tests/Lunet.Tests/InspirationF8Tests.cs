@@ -78,6 +78,6 @@ public sealed class InspirationF8Tests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        TempDirectory.Delete(_root);
     }
 }

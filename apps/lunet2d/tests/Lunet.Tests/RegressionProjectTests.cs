@@ -111,7 +111,7 @@ public sealed class RegressionProjectTests
         }
         finally
         {
-            if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
+            TempDirectory.Delete(temp);
         }
     }
 

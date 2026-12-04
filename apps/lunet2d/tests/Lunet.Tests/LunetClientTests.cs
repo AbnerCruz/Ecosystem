@@ -1056,7 +1056,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -1098,7 +1098,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private sealed class PausedBuildModel : AgentRuntime.IModelProvider
@@ -1166,7 +1166,7 @@ public sealed class LunetClientTests
                 window.Close();
             });
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]

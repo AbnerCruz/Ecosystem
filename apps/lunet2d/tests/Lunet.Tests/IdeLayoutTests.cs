@@ -70,7 +70,7 @@ public sealed class IdeLayoutTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class IdeLayoutTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class IdeLayoutTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -166,6 +166,6 @@ public sealed class IdeLayoutTests
                 w.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

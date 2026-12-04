@@ -49,6 +49,6 @@ public sealed class ShaderStudioTests
                 finally { window.Close(); }
             });
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

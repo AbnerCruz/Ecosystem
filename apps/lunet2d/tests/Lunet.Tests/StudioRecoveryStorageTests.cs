@@ -45,6 +45,6 @@ public sealed class StudioRecoveryStorageTests
             Assert.Equal(newPng, files.Read("Assets/heroi.png"));
             Assert.Empty(files.List(StudioAssetWorkspace.RecoveryFolder));
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

@@ -68,7 +68,7 @@ public sealed class HeadlessServerTests
             Assert.False(runner.Host.IsFaulted);
             Assert.True(runner.Graphics.DrawCalls >= 0);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class HeadlessServerTests
             Assert.Equal(seen.Ticks.Value, (int)seen.Posicao.Value.X);
             Assert.False(runner.Host.IsFaulted, runner.Host.Fault?.ToString());
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -120,6 +120,6 @@ public sealed class HeadlessServerTests
             Assert.Equal(1, await Program.Main([project.Directory, "--check"]));
             Assert.Equal(2, await Program.Main([]));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 }

@@ -16,7 +16,7 @@ public class DemoTemplateTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     private sealed class CountingAudio : Lunet.Audio.IAudioBackend
@@ -119,7 +119,7 @@ public class LabTemplateTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        TempDirectory.Delete(_root);
     }
 
     private sealed class Audio : Lunet.Audio.IAudioBackend

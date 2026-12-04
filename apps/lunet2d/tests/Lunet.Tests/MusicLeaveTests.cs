@@ -55,7 +55,7 @@ public sealed class MusicLeaveTests
                 host.Close(); window.Close();
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class MusicLeaveTests
                 finally { window.Close(); }
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class MusicLeaveTests
                 finally { window.Close(); }
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally { TempDirectory.Delete(root); }
     }
 
     private static void Wait(Task task)
