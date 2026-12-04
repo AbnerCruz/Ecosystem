@@ -39,7 +39,8 @@
     "Sessão do editor: sair de um jogo sem mudanças não regrava .lunet/editor-session.json (compara com o texto do disco). Teste EditorSessionWriteTests falha sem a correção e passa com ela.",
     "Home: o horário \"editado há…\" de cada jogo fica guardado e só o jogo aberto é relido. Antes, cada volta à Home percorria todos os arquivos de todos os jogos. A varredura pula .lunet em vez de filtrar depois.",
     "Aprender: a primeira tela de linhas entra já e o restante do catálogo logo após o primeiro quadro, na mesma ordem. Primeiro layout de 41 para 26 ms (headless). O teste confere que todos os cursos disponíveis aparecem em ordem.",
-    "Medição das telas da Home sem desenho (headless): Jogar 28 ms, Studios 32 ms, Biblioteca 22 ms, Documentação e Ajustes cerca de 43 ms. Com o desenho por software somam cerca de 130 ms a mais, custo do renderizador headless e não do Lunet."
+    "Medição das telas da Home sem desenho (headless): Jogar 28 ms, Studios 32 ms, Biblioteca 22 ms, Documentação e Ajustes cerca de 43 ms. Com o desenho por software somam cerca de 130 ms a mais, custo do renderizador headless e não do Lunet.",
+    "Home: trocar de destino substitui só as duas abas da barra que mudam de estado, em vez de reconstruir as cinco."
   ],
   "verification": [
     {
