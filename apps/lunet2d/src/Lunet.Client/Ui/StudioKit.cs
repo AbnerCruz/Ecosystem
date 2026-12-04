@@ -137,9 +137,31 @@ public sealed class StudioSheet : UserControl
     {
         _toggle = LunetUi.IconButton(LunetIcons.ChevronDown, "Recolher painel", () => Expanded = !Expanded, LunetTokens.Color.TextSecondary);
         _toggle.Name = "SheetToggle";
-        var header = new DockPanel { Height = LunetTokens.MinTouch };
+        _large = LunetUi.IconButton(LunetIcons.ChevronDown, "Expandir painel", () => Detent = Detent == SheetDetent.Large ? SheetDetent.Medium : SheetDetent.Large, LunetTokens.Color.TextSecondary);
+        _large.Name = "SheetLarge";
+        var header = new DockPanel { Height = LunetTokens.MinTouch, Background = LunetTokens.Brush("#00000000") };
         DockPanel.SetDock(_toggle, Dock.Right);
         header.Children.Add(_toggle);
+        DockPanel.SetDock(_large, Dock.Right);
+        header.Children.Add(_large);
+        // The header is the grabber (Apple HIG sheets, Material bottom sheet): a vertical drag settles on the nearest height.
+        header.AddHandler(PointerPressedEvent, (_, e) => { _drag = e.GetPosition(this).Y; _dragFrom = Height; _dragged = false; }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        header.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_drag is not { } start) return;
+            double dy = e.GetPosition(this).Y - start;
+            if (!_dragged && Math.Abs(dy) < 12) return;
+            _dragged = true;
+            Height = Math.Clamp(_dragFrom - dy, LunetTokens.MinTouch, LargeHeight);
+            _body.IsVisible = Height > LunetTokens.MinTouch + 8;
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        header.AddHandler(PointerReleasedEvent, (_, _) =>
+        {
+            if (_drag is null) return;
+            _drag = null;
+            if (!_dragged) return;
+            Detent = Nearest(Height);
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         header.Children.Add(new ScrollViewer
         {
             Content = _tabs, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
@@ -158,9 +180,48 @@ public sealed class StudioSheet : UserControl
     public double OpenHeight
     {
         get => _openHeight;
-        set { _openHeight = value; if (_expanded) Height = value; }
+        set { _openHeight = value; if (_expanded && _detent == SheetDetent.Medium) Height = value; }
     }
     private double _openHeight = 280;
+
+    /// <summary>Sizes the sheet for the Studio's height: the medium share it chose, and a large one that leaves a strip of content.</summary>
+    public void Fit(double studioHeight, double open)
+    {
+        OpenHeight = open;
+        LargeHeight = Math.Max(open, studioHeight * 0.78);
+    }
+
+    /// <summary>Height of the large detent (most of the Studio, leaving a strip of content above).</summary>
+    public double LargeHeight
+    {
+        get => Math.Max(_largeHeight, OpenHeight);
+        set { _largeHeight = value; if (_detent == SheetDetent.Large) Height = LargeHeight; }
+    }
+    private double _largeHeight = 520;
+    private readonly Button _large;
+    private double? _drag;
+    private double _dragFrom;
+    private bool _dragged; // a drag on a tab resizes; it does not also switch or close the page
+
+    /// <summary>The sheet's resting height: a peek line, the medium share or the large one.</summary>
+    public SheetDetent Detent
+    {
+        get => _expanded ? _detent : SheetDetent.Peek;
+        set
+        {
+            if (value == SheetDetent.Peek) { Expanded = false; return; }
+            _detent = value;
+            Expanded = true;
+        }
+    }
+    private SheetDetent _detent = SheetDetent.Medium;
+
+    public SheetDetent Nearest(double height)
+    {
+        double peek = LunetTokens.MinTouch, mid = OpenHeight, large = LargeHeight;
+        double dp = Math.Abs(height - peek), dm = Math.Abs(height - mid), dl = Math.Abs(height - large);
+        return dp <= dm && dp <= dl ? SheetDetent.Peek : dm <= dl ? SheetDetent.Medium : SheetDetent.Large;
+    }
 
     public bool Expanded
     {
@@ -168,8 +229,12 @@ public sealed class StudioSheet : UserControl
         set
         {
             _expanded = value;
+            if (!value) _detent = SheetDetent.Medium;
             _body.IsVisible = value;
-            Height = value ? OpenHeight : LunetTokens.MinTouch;
+            _large.IsVisible = value;
+            AutomationProperties.SetName(_large, _detent == SheetDetent.Large ? "Reduzir painel" : "Expandir painel");
+            if (_large.Content is Control up) up.RenderTransform = _detent == SheetDetent.Large ? null : new RotateTransform(180);
+            Height = !value ? LunetTokens.MinTouch : _detent == SheetDetent.Large ? LargeHeight : OpenHeight;
             AutomationProperties.SetName(_toggle, value ? "Recolher painel" : "Abrir painel");
             if (_toggle.Content is Control icon) icon.RenderTransform = value ? null : new RotateTransform(180);
             if (value) Show(_page);
@@ -187,7 +252,7 @@ public sealed class StudioSheet : UserControl
             BorderBrush = LunetTokens.Brush("#00000000"), Name = "SheetTab-" + title,
         };
         AutomationProperties.SetName(tab, title);
-        tab.Click += (_, _) => { if (_expanded && _page == index) Expanded = false; else { _page = index; Expanded = true; } };
+        tab.Click += (_, _) => { if (_dragged) return; if (_expanded && _page == index) Expanded = false; else { _page = index; Expanded = true; } };
         _pages.Add((title, build, tab));
         _tabs.Children.Add(tab);
         Mark();
@@ -229,3 +294,6 @@ public sealed class StudioSheet : UserControl
         }
     }
 }
+
+/// <summary>Resting heights of a <see cref="StudioSheet"/>: one line, a share of the Studio, or most of it.</summary>
+public enum SheetDetent { Peek, Medium, Large }

@@ -171,8 +171,8 @@ public sealed class GeometryStudioView : UserControl
         // The model view keeps its size: the sheet floats over the bottom, the camera's aspect never changes under the finger.
         root.Children.Add(new Panel { Children = { _viewport, floating, _notice, bottom } });
         // On a short phone the open sheet is a peek (actions in reach, scrolling for the rest), so the model keeps at least half the view.
-        root.SizeChanged += (_, change) => _sheet.OpenHeight = change.NewSize.Height < 760
-            ? Math.Clamp(change.NewSize.Height * 0.3, 150, 380) : Math.Clamp(change.NewSize.Height * 0.4, 200, 380);
+        root.SizeChanged += (_, change) => _sheet.Fit(change.NewSize.Height, change.NewSize.Height < 760
+            ? Math.Clamp(change.NewSize.Height * 0.3, 150, 380) : Math.Clamp(change.NewSize.Height * 0.4, 200, 380));
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         _sheet.Expanded = true;

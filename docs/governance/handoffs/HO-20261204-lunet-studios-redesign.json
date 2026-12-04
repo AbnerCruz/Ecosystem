@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261204-lunet-studios-redesign",
   "category": "HANDOFF",
-  "timestamp": "2026-12-04T14:57:39Z",
+  "timestamp": "2026-12-04T15:05:56Z",
   "agent": {
     "id": "claude-lunet-geometria-jornada",
     "kind": "ai-agent",
@@ -15,17 +15,29 @@
   "branch": "claude/lunet-studios-redesign",
   "base_commit": "545e34c1207ad98516899d4c67a35142eebf0508",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1089",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
     "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
-    "apps/lunet2d/ROADMAP.md"
+    "apps/lunet2d/ROADMAP.md",
+    "apps/lunet2d/tests/Lunet.Tests/StudioSheetDetentTests.cs",
+    "apps/lunet2d/src/Lunet.Desktop/ShellScreens.cs",
+    "apps/lunet2d/docs/research/studios-autoria-mobile-2026-12-04.md",
+    "apps/lunet2d/docs/audits/studios-redesign-2026-12-04/README.md",
+    "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs"
   ],
   "work_completed": [
     "Geometria: painel aberto em tela curta é uma espiada de 30% da altura; o modelo mantém >=50% da vista com Faces aberto.",
     "StudioSheet reaplica OpenHeight ao vivo quando a janela muda de tamanho.",
-    "Jornada headless de Geometria parametrizada em 320x640 e 412x915: face selecionada por toque, extrusão, 8 faces no .geo e GLB gravado."
+    "Jornada headless de Geometria parametrizada em 320x640 e 412x915: face selecionada por toque, extrusão, 8 faces no .geo e GLB gravado.",
+    "StudioSheet com três alturas (espiada/média/grande): botão Expandir e arrasto do cabeçalho até a altura mais próxima; arrastar sobre uma aba não troca a página.",
+    "Captura headless 8f-geometria-faces e imagens antes/depois em 320x640 e 412x915.",
+    "Pesquisa de autoria mobile (Procreate, Nomad, Pixelorama, Krita, Godot Android, Material 3, Apple HIG) com fontes marcadas."
   ],
   "verification": [
     {
@@ -37,8 +49,9 @@
     }
   ],
   "known_issues": [
-    "Não testado em aparelho físico: toque, layout e percepção da espiada no telefone real.",
-    "Demais Studios ainda não reestruturados; prints antes/depois e pesquisa de referências pendentes neste item."
+    "Não testado em aparelho físico: toque, arrasto do painel, layout e percepção da espiada no telefone real.",
+    "Studios Sprite/Mapa/Som/Vetor/Atlas/Shader/Módulo/Música não usam StudioSheet.Fit; ainda sem a altura grande dimensionada pela tela.",
+    "Valores de peek do Material 3 não confirmados no spec (página não lida)."
   ],
   "blockers": [],
   "next_actions": [

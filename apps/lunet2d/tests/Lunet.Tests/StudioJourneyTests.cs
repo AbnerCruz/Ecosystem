@@ -207,7 +207,7 @@ public sealed class StudioJourneyTests
                 Assert.Equal("Ferramentas", sheet.Page);
                 var actions = sheet.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)
                     .Select(b => AutomationProperties.GetName(b)).Where(n => !string.IsNullOrEmpty(n)).ToList();
-                Assert.Equal("Extrudir", actions.First(n => n is not ("Ferramentas" or "Recolher painel" or "Abrir painel")));
+                Assert.Equal("Extrudir", actions.First(n => n is not ("Ferramentas" or "Recolher painel" or "Abrir painel" or "Expandir painel")));
 
                 // The point the Android journey taps after Faces opened: a face's centroid, above the sheet.
                 Assert.True(view.FaceMode);
