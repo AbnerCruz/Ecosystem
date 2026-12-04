@@ -1,0 +1,1618 @@
+{
+ "gerado_por": "docs/product-plans/numa-dinamico/tools/gerar_capacidades.py",
+ "fontes_em_mais_de_uma_capacidade": [
+  "CST-051",
+  "CST-182",
+  "UC-37",
+  "UC-78"
+ ],
+ "capacidades": [
+  {
+   "id": "CAP-001",
+   "nome": "Requisitos consolidados numa referência única e verificável",
+   "estado": "existente",
+   "destino": "processo",
+   "marco": "G1",
+   "fontes": [
+    "CST-001",
+    "CST-002",
+    "CST-131",
+    "CST-003",
+    "CST-109",
+    "UC-1",
+    "UC-2",
+    "UC-28"
+   ],
+   "aceite": "ACE-001",
+   "observacao": "Vira o próprio inventário E1 e a matriz requisito→teste do Numa."
+  },
+  {
+   "id": "CAP-002",
+   "nome": "Diagnóstico sem conteúdo privado; retenção e controle do usuário",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-097"
+   ],
+   "aceite": "ACE-002",
+   "observacao": "Registro de erros local, sem texto de notas/prompts por padrão."
+  },
+  {
+   "id": "CAP-003",
+   "nome": "Orçamentos de desempenho medidos (abertura, edição, busca, import, vaults grandes)",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-114",
+    "CST-137",
+    "CST-099",
+    "CST-181",
+    "UC-48",
+    "UC-60",
+    "UC-65",
+    "UC-78"
+   ],
+   "aceite": "ACE-003",
+   "observacao": "Harness de desempenho com números do emulador declarados como estimativa."
+  },
+  {
+   "id": "CAP-004",
+   "nome": "Testes de regressão e combinação de recursos (bugs cruzados)",
+   "estado": "incompleta",
+   "destino": "processo",
+   "marco": "M13",
+   "fontes": [
+    "CST-101",
+    "CST-102",
+    "CST-195",
+    "CST-192"
+   ],
+   "aceite": "ACE-004",
+   "observacao": "Cenários combinados no executor de cenários."
+  },
+  {
+   "id": "CAP-005",
+   "nome": "Release por entregas verificadas, com lista do que entrou e do que ficou",
+   "estado": "existente",
+   "destino": "processo",
+   "marco": "M15",
+   "fontes": [
+    "CST-110",
+    "CST-139",
+    "CST-125",
+    "UC-24",
+    "UC-25",
+    "UC-27",
+    "UC-91"
+   ],
+   "aceite": "ACE-005",
+   "observacao": "Numa: só a release 1.0 (decisão do proprietário); artefatos de CI por PR."
+  },
+  {
+   "id": "CAP-006",
+   "nome": "Validação humana por superfície e no aparelho",
+   "estado": "incompleta",
+   "destino": "processo",
+   "marco": "M15",
+   "fontes": [
+    "CST-100",
+    "CST-222",
+    "CST-246",
+    "UC-29"
+   ],
+   "aceite": "ACE-006",
+   "observacao": "ADD-0035: sem etapa de validação no aparelho; emulador/simulador declarados como tais; sem moto g32 disponível."
+  },
+  {
+   "id": "CAP-010",
+   "nome": "Ciclo de vida de arquivos seguro: criar, salvar, renomear, mover, excluir, restaurar, reabrir",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "CST-004",
+    "CST-007",
+    "UC-3",
+    "UC-9",
+    "UC-10"
+   ],
+   "aceite": "ACE-010",
+   "observacao": "Gravação atômica verificada; nunca anunciar sucesso antes de confirmar."
+  },
+  {
+   "id": "CAP-011",
+   "nome": "Conflito com alteração externa sem sobrescrever em silêncio",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-005"
+   ],
+   "aceite": "ACE-011",
+   "observacao": "Revisão esperada no pipeline de operações."
+  },
+  {
+   "id": "CAP-012",
+   "nome": "Lixeira, histórico e backup com recuperação após fechamento inesperado",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-006",
+    "CST-144"
+   ],
+   "aceite": "ACE-012",
+   "observacao": "Journal + histórico por operação; rascunhos recuperáveis."
+  },
+  {
+   "id": "CAP-013",
+   "nome": "Exportar/importar vault (ZIP + manifesto)",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "UC-11"
+   ],
+   "aceite": "ACE-013",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-014",
+   "nome": "Transição sem migração de metadados do protótipo; leitura das notas comuns",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "UC-26",
+    "UC-30",
+    "UC-31",
+    "UC-32",
+    "UC-6",
+    "CST-157"
+   ],
+   "aceite": "ACE-014",
+   "observacao": "Decisão 7 do proprietário: o Numa abre a mesma pasta, ignora pastas ocultas e não migra metadados."
+  },
+  {
+   "id": "CAP-020",
+   "nome": "Sem travamentos (ANR) ao abrir, alternar superfícies, editar e acompanhar conversas longas",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-011",
+    "CST-148",
+    "CST-112",
+    "CST-111",
+    "CST-244",
+    "UC-77"
+   ],
+   "aceite": "ACE-020",
+   "observacao": "UI nunca bloqueada; trabalho pesado fora da thread de UI; watchdog de travamento."
+  },
+  {
+   "id": "CAP-021",
+   "nome": "Voltar do Android percorre a navegação e fecha a interação atual primeiro",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-010",
+    "UC-37"
+   ],
+   "aceite": "ACE-021",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-022",
+   "nome": "Continuidade ao minimizar/voltar e recuperação após morte do processo",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-013"
+   ],
+   "aceite": "ACE-022",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-023",
+   "nome": "Abertura instantânea na última nota; configuração inicial guiada",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-104",
+    "UC-58",
+    "UC-59",
+    "UC-78",
+    "UC-22"
+   ],
+   "aceite": "ACE-023",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-030",
+   "nome": "Cursor, toque duplo, seleção e alças; rolar não seleciona nem abre teclado",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "CST-015",
+    "UC-73",
+    "UC-75",
+    "UC-76"
+   ],
+   "aceite": "ACE-030",
+   "observacao": "Regras R1–R8 do editor Avalonia."
+  },
+  {
+   "id": "CAP-031",
+   "nome": "Teclado abre de forma confiável e preserva o ponto de edição; sem pulos de rolagem",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "CST-016",
+    "CST-017",
+    "UC-57",
+    "UC-74"
+   ],
+   "aceite": "ACE-031",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-032",
+   "nome": "Barra de formatação junto ao teclado, estado correto, Visual e Fonte",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-018",
+    "CST-019"
+   ],
+   "aceite": "ACE-032",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-033",
+   "nome": "Código inline e blocos de código; realce; prévia HTML ao vivo",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-020",
+    "CST-141"
+   ],
+   "aceite": "ACE-033",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-034",
+   "nome": "Criar nota pelo editor e por link inexistente",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-021"
+   ],
+   "aceite": "ACE-034",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-035",
+   "nome": "Comentários em trechos e tags estilizadas (sintaxe .md)",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-022",
+    "CST-024",
+    "UC-43",
+    "UC-49"
+   ],
+   "aceite": "ACE-035",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-036",
+   "nome": "Painel fixado (pin) com rolagem independente",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-023",
+    "UC-39"
+   ],
+   "aceite": "ACE-036",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-037",
+   "nome": "Horário da última edição por bloco",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-025"
+   ],
+   "aceite": "ACE-037",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-038",
+   "nome": "Contêineres aninháveis preservados nas saídas",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-026"
+   ],
+   "aceite": "ACE-038",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-039",
+   "nome": "Legibilidade, salvar/sair rápido, fórmulas sem corte, numeração de linhas",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M7",
+   "fontes": [
+    "CST-128",
+    "CST-129",
+    "CST-142",
+    "CST-147"
+   ],
+   "aceite": "ACE-039",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-040",
+   "nome": "Fluxo de escrita protegido: nada interrompe quem escreve; sem perda de texto",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "UC-61",
+    "UC-55",
+    "UC-37",
+    "UC-18",
+    "CST-143"
+   ],
+   "aceite": "ACE-040",
+   "observacao": "Rascunho persistido continuamente; nenhum modal durante a escrita."
+  },
+  {
+   "id": "CAP-041",
+   "nome": "Operações semânticas de edição compartilhadas por usuário, agentes e plugins",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "CST-224",
+    "CST-154",
+    "CST-205"
+   ],
+   "aceite": "ACE-041",
+   "observacao": "Núcleo do Numa: um único pipeline de operações (dossiê 09)."
+  },
+  {
+   "id": "CAP-050",
+   "nome": "Selos de autoria IA × humano por bloco, protegidos e discretos",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-027",
+    "CST-028",
+    "CST-029",
+    "CST-030",
+    "CST-031",
+    "CST-032",
+    "CST-033",
+    "CST-035",
+    "UC-51",
+    "UC-82"
+   ],
+   "aceite": "ACE-050",
+   "observacao": "Proveniência no modelo de documento, não marca textual frágil."
+  },
+  {
+   "id": "CAP-051",
+   "nome": "Edição humana da proposta antes de aprovar; recusa e conflito",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-034"
+   ],
+   "aceite": "ACE-051",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-060",
+   "nome": "Explorer com todos os tipos de arquivo, multisseleção, arrastar, mover com referências",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-036",
+    "CST-037",
+    "CST-038",
+    "CST-039",
+    "UC-38",
+    "UC-54",
+    "UC-83"
+   ],
+   "aceite": "ACE-060",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-061",
+   "nome": "Seletores [[ ]] e ![[ ]] por tipo; distinguir link de incorporação",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-040",
+    "CST-041"
+   ],
+   "aceite": "ACE-061",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-062",
+   "nome": "Tags e propriedades herdadas por projeto; propriedades das notas",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-042",
+    "CST-119"
+   ],
+   "aceite": "ACE-062",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-063",
+   "nome": "Menu radial inferior direito e launcher da IA",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-043"
+   ],
+   "aceite": "ACE-063",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-064",
+   "nome": "Aliases, links, backlinks; links Markdown preservados ao mover",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-120",
+    "CST-196"
+   ],
+   "aceite": "ACE-064",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-065",
+   "nome": "Área de trabalho com projetos em caixas personalizáveis",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "UC-84",
+    "UC-85"
+   ],
+   "aceite": "ACE-065",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-066",
+   "nome": "Filtros de tags e abertura lateral contextual sem limitar resultados",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-197"
+   ],
+   "aceite": "ACE-066",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-067",
+   "nome": "Conexões da nota aberta e constelação do vault (céu calmo)",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "UC-71",
+    "UC-72"
+   ],
+   "aceite": "ACE-067",
+   "observacao": "Substituto da simulação (DEC-0052); nunca a base do app."
+  },
+  {
+   "id": "CAP-070",
+   "nome": "Modelos (templates) explícitos unificados com formulários",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "CST-044",
+    "CST-045",
+    "CST-046",
+    "UC-44"
+   ],
+   "aceite": "ACE-070",
+   "observacao": "No Numa: modelo = tipo + formulário sobre o mesmo mecanismo."
+  },
+  {
+   "id": "CAP-071",
+   "nome": "Formulários: tipos de campo, validação, condicionais, cálculos, grupos repetíveis, rascunho",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "CST-047",
+    "CST-048",
+    "CST-049",
+    "CST-050",
+    "CST-051"
+   ],
+   "aceite": "ACE-071",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-080",
+   "nome": "Relógio, cronômetro e timer como extensão",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M12",
+   "fontes": [
+    "CST-052",
+    "UC-46"
+   ],
+   "aceite": "ACE-080",
+   "observacao": "Feito com o mesmo mecanismo de extensões do usuário."
+  },
+  {
+   "id": "CAP-081",
+   "nome": "Notas rápidas com checkbox obrigatório, organização mensal",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-053",
+    "CST-054",
+    "UC-79"
+   ],
+   "aceite": "ACE-081",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-082",
+   "nome": "Captura de voz rápida, consecutiva, recuperável; widget; tela de bloqueio; Windows",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-055",
+    "CST-056",
+    "CST-057",
+    "CST-126",
+    "CST-127",
+    "UC-56",
+    "UC-66"
+   ],
+   "aceite": "ACE-082",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-083",
+   "nome": "Áudio longo: importar/gravar, transcrever, organizar, revisar",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M9",
+   "fontes": [
+    "CST-058",
+    "CST-210"
+   ],
+   "aceite": "ACE-083",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-090",
+   "nome": "Publicações por referência viva às notas, com ativos portáveis",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-059",
+    "CST-064",
+    "CST-150",
+    "CST-151",
+    "CST-153",
+    "CST-155",
+    "CST-156",
+    "CST-160",
+    "UC-35",
+    "UC-62"
+   ],
+   "aceite": "ACE-090",
+   "observacao": "Composição por referência ao kernel semântico."
+  },
+  {
+   "id": "CAP-091",
+   "nome": "Estúdio de Publicações contextual, edição direta bidirecional e revisão",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-060",
+    "CST-063",
+    "CST-135",
+    "CST-152",
+    "CST-158",
+    "CST-187"
+   ],
+   "aceite": "ACE-091",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-092",
+   "nome": "Editor de Páginas legado aposentado; qualidades úteis viram recursos",
+   "estado": "existente",
+   "destino": "historico",
+   "marco": "-",
+   "fontes": [
+    "CST-061",
+    "CST-062",
+    "CST-149",
+    "CST-159",
+    "UC-15",
+    "UC-45"
+   ],
+   "aceite": null,
+   "observacao": "Já resolvido no protótipo; o Numa não tem Editor de Páginas."
+  },
+  {
+   "id": "CAP-093",
+   "nome": "Composição visual livre, componentes e identidade",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-161"
+   ],
+   "aceite": "ACE-093",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-094",
+   "nome": "Saídas: HTML/CSS/SVG, PDF paginado, EPUB, DOCX/ODT, slides HTML/PDF, PPTX, imagens/diagramas",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-162",
+    "CST-163",
+    "CST-164",
+    "CST-165",
+    "CST-166",
+    "CST-167",
+    "CST-168",
+    "CST-169",
+    "CST-185",
+    "CST-191"
+   ],
+   "aceite": "ACE-094",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-095",
+   "nome": "Cursos e produtos educacionais; distribuição de pacotes",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-174",
+    "CST-175"
+   ],
+   "aceite": "ACE-095",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-096",
+   "nome": "Qualidade, inspeção visual, relatórios, acessibilidade, proveniência e direitos por formato",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-179",
+    "CST-180",
+    "CST-182",
+    "CST-183",
+    "CST-184",
+    "CST-189",
+    "CST-190",
+    "CST-213"
+   ],
+   "aceite": "ACE-096",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-097",
+   "nome": "Experiência móvel/offline e cache incremental das publicações",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "CST-186"
+   ],
+   "aceite": "ACE-097",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-100",
+   "nome": "Documento audiovisual: cenas, timeline, trilhas, keyframes; motion graphics por código; MP4",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M9",
+   "fontes": [
+    "CST-170",
+    "CST-171",
+    "CST-209",
+    "UC-90"
+   ],
+   "aceite": "ACE-100",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-101",
+   "nome": "Áudio, locução TTS, sincronização e legendas",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M9",
+   "fontes": [
+    "CST-172"
+   ],
+   "aceite": "ACE-101",
+   "observacao": "Voz por provedor configurado; o motor local de síntese foi retirado na beta.67 (ROADMAP C#)."
+  },
+  {
+   "id": "CAP-102",
+   "nome": "Provedores de imagem/vídeo generativo como ferramentas opcionais",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-173",
+    "CST-082",
+    "CST-138"
+   ],
+   "aceite": "ACE-102",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-110",
+   "nome": "Grafos livres: criar, salvar, editar, agrupar, desenhar, desfazer; incorporação navegável",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M4",
+   "fontes": [
+    "CST-065",
+    "CST-066",
+    "CST-067",
+    "UC-88",
+    "UC-88.1",
+    "UC-88.2",
+    "UC-88.3"
+   ],
+   "aceite": "ACE-110",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-111",
+   "nome": "Grafos operados por agentes com prévia e aprovação",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-068",
+    "UC-88.4"
+   ],
+   "aceite": "ACE-111",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-120",
+   "nome": "Matemática: inserir, configurar, visualizar equações; motor simbólico/numérico/científico; unidades",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M3",
+   "fontes": [
+    "CST-069",
+    "CST-206",
+    "UC-16"
+   ],
+   "aceite": "ACE-120",
+   "observacao": "Cálculo vira parte da linguagem do Numa (expressões tipadas com unidades)."
+  },
+  {
+   "id": "CAP-121",
+   "nome": "Pipeline programável de dados, arquivos e planilhas",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M5",
+   "fontes": [
+    "CST-207"
+   ],
+   "aceite": "ACE-121",
+   "observacao": "Banco do usuário + consultas."
+  },
+  {
+   "id": "CAP-122",
+   "nome": "Produção visual programática (SVG, Canvas, gráficos)",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "CST-208"
+   ],
+   "aceite": "ACE-122",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-123",
+   "nome": "Barras de progresso nativas ligadas a checklists",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "CST-227",
+    "CST-228"
+   ],
+   "aceite": "ACE-123",
+   "observacao": "No Numa: controle vinculado a uma expressão sobre a checklist."
+  },
+  {
+   "id": "CAP-130",
+   "nome": "Agentes configuráveis: criação, nomes, presets, modelos, blocos de instrução, AGENTS.md",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-070",
+    "CST-071",
+    "CST-076",
+    "CST-077",
+    "UC-50",
+    "UC-81"
+   ],
+   "aceite": "ACE-130",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-131",
+   "nome": "Permissões e aprovações dos agentes aplicadas de ponta a ponta, com cancelamento",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-072",
+    "CST-073",
+    "CST-051",
+    "CST-219",
+    "CST-012",
+    "UC-89"
+   ],
+   "aceite": "ACE-131",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-132",
+   "nome": "Conversas: nova, retomar, excluir, isolamento, rascunhos, fila e anexos",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-074",
+    "CST-145",
+    "CST-008",
+    "CST-009",
+    "CST-014",
+    "CST-122"
+   ],
+   "aceite": "ACE-132",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-133",
+   "nome": "Plugins usados por agentes; referência das ferramentas do app para agentes",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M12",
+   "fontes": [
+    "CST-146",
+    "CST-075"
+   ],
+   "aceite": "ACE-133",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-134",
+   "nome": "Planejamento proporcional, perguntas úteis, revisão interna, entrega explicada",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-078",
+    "CST-079",
+    "CST-115",
+    "UC-63"
+   ],
+   "aceite": "ACE-134",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-135",
+   "nome": "Miniassistente e agente dentro da nota (&Nome&:) sem sequestrar o editor",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-080",
+    "UC-80"
+   ],
+   "aceite": "ACE-135",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-136",
+   "nome": "Anexos multimodais e análise de imagem com compatibilidade do modelo; extração confiável",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-081",
+    "CST-194",
+    "CST-212"
+   ],
+   "aceite": "ACE-136",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-137",
+   "nome": "Pesquisa web com citações verificáveis; painel de fontes",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-083",
+    "CST-124",
+    "CST-223",
+    "CST-243"
+   ],
+   "aceite": "ACE-137",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-138",
+   "nome": "Segurança: conteúdo externo não altera instruções nem exfiltra dados",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-084",
+    "CST-182",
+    "CST-245"
+   ],
+   "aceite": "ACE-138",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-139",
+   "nome": "Seleção de ferramentas e de modelos por modalidade; provedores cadastrados; custos e tokens",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-113",
+    "CST-132",
+    "CST-123",
+    "CST-220"
+   ],
+   "aceite": "ACE-139",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-140",
+   "nome": "IA local offline (modelo no aparelho)",
+   "estado": "rejeitada",
+   "destino": "rejeitado",
+   "marco": "-",
+   "fontes": [
+    "CST-116",
+    "CST-117",
+    "CST-118",
+    "UC-86"
+   ],
+   "aceite": null,
+   "observacao": "Retirada por ordem do proprietário em 16/11/2026 (CONSOLIDATION.md, CST-117/118: \"não deu certo\"). O Numa não promete IA offline; reintroduzir exige nova ordem."
+  },
+  {
+   "id": "CAP-141",
+   "nome": "Chat: selecionar/copiar texto e código; transcript legível",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-121",
+    "CST-136"
+   ],
+   "aceite": "ACE-141",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-142",
+   "nome": "Memória dos agentes: privada/compartilhada, inspecionar, corrigir, proveniência, relações",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-085",
+    "CST-086",
+    "CST-087",
+    "CST-088",
+    "CST-089",
+    "CST-133",
+    "CST-134",
+    "UC-87",
+    "UC-87.1",
+    "UC-87.2"
+   ],
+   "aceite": "ACE-142",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-143",
+   "nome": "Delegação entre agentes com permissões próprias, encaminhamento e sem recursão descontrolada",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-090",
+    "CST-091",
+    "CST-092",
+    "CST-093",
+    "CST-217",
+    "CST-178"
+   ],
+   "aceite": "ACE-143",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-144",
+   "nome": "Observabilidade de execução: tempos, chamadas, falhas, sem inventar raciocínio; eficiência",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-094",
+    "CST-095",
+    "CST-096",
+    "CST-098",
+    "CST-216",
+    "CST-193",
+    "UC-90.1"
+   ],
+   "aceite": "ACE-144",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-145",
+   "nome": "Skills de produção compatíveis com Agent Skills; Code Mode; cliente MCP",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-177",
+    "CST-214",
+    "CST-202",
+    "CST-215"
+   ],
+   "aceite": "ACE-145",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-146",
+   "nome": "Experiência contextual única das tarefas de IA; impacto rastreado sem cópias canônicas",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "CST-225",
+    "CST-226",
+    "CST-176"
+   ],
+   "aceite": "ACE-146",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-147",
+   "nome": "Avaliação competitiva contínua da IA; paridade com o mercado",
+   "estado": "desejada",
+   "destino": "processo",
+   "marco": "M11",
+   "fontes": [
+    "CST-198",
+    "CST-218",
+    "CST-188"
+   ],
+   "aceite": "ACE-147",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-148",
+   "nome": "Convergência com o runtime de agentes do Ecosystem e registry de capacidades",
+   "estado": "desejada",
+   "destino": "historico",
+   "marco": "-",
+   "fontes": [
+    "CST-199",
+    "CST-200"
+   ],
+   "aceite": null,
+   "observacao": "Proibido acoplar Products (NN-002, decisão 7): o Numa tem runtime próprio; registry tipado interno."
+  },
+  {
+   "id": "CAP-149",
+   "nome": "IA no aparelho e conversas simultâneas",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M11",
+   "fontes": [
+    "UC-21"
+   ],
+   "aceite": "ACE-149",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-150",
+   "nome": "Execução de código isolada por plataforma; projetos reais; build, testes e depuração",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M12",
+   "fontes": [
+    "CST-201",
+    "CST-203",
+    "CST-204",
+    "CST-211",
+    "CST-221"
+   ],
+   "aceite": "ACE-150",
+   "observacao": "Sandbox por plataforma (X7)."
+  },
+  {
+   "id": "CAP-160",
+   "nome": "Contratos de fonte, leitor, localização e sessão; área de estudo integrada",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M10",
+   "fontes": [
+    "CST-229",
+    "CST-230",
+    "CST-232",
+    "CST-240"
+   ],
+   "aceite": "ACE-160",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-161",
+   "nome": "Leitores: PDF virtualizado, EPUB 2/3, PPTX/slides, documentos, imagens, quadrinhos, áudio, texto",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M10",
+   "fontes": [
+    "CST-231",
+    "CST-233",
+    "CST-234",
+    "CST-237",
+    "CST-238"
+   ],
+   "aceite": "ACE-161",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-162",
+   "nome": "Navegador de estudo isolado e YouTube com timestamp",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M10",
+   "fontes": [
+    "CST-235",
+    "CST-236"
+   ],
+   "aceite": "ACE-162",
+   "observacao": "Limite de plataforma possível na web (iframes/CORS); declarar."
+  },
+  {
+   "id": "CAP-163",
+   "nome": "Destaques, marcadores, comentários e referências estáveis; progresso de leitura",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M10",
+   "fontes": [
+    "CST-239",
+    "CST-241",
+    "CST-242"
+   ],
+   "aceite": "ACE-163",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-164",
+   "nome": "Flashcards, quizzes, sessões, mapas, infográficos, podcasts de estudo",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M10",
+   "fontes": [],
+   "aceite": "ACE-164",
+   "observacao": "Fontes no código (src/Urbe.Core/Study) e nos FeaturesCheck; ver E2/S09."
+  },
+  {
+   "id": "CAP-170",
+   "nome": "Personalização, temas e plugins com modelo de confiança",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M12",
+   "fontes": [
+    "UC-20"
+   ],
+   "aceite": "ACE-170",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-180",
+   "nome": "Tutorial como documentação; descoberta sem depender do tutorial",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M14",
+   "fontes": [
+    "CST-103",
+    "UC-40",
+    "UC-64"
+   ],
+   "aceite": "ACE-180",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-181",
+   "nome": "Acessibilidade, contraste, foco, alvos de toque; organização visual sem caixas redundantes",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-105",
+    "CST-106",
+    "UC-69"
+   ],
+   "aceite": "ACE-181",
+   "observacao": "Linguagem visual v1.0 do Ecosystem + UX P1–P13."
+  },
+  {
+   "id": "CAP-182",
+   "nome": "Identidade Numa (nome, marca)",
+   "estado": "existente",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-107",
+    "CST-108",
+    "CST-130"
+   ],
+   "aceite": "ACE-182",
+   "observacao": "App \"Numa\", id app.numa (decisão 2)."
+  },
+  {
+   "id": "CAP-183",
+   "nome": "Atalhos e fluxo de trabalho validados",
+   "estado": "incompleta",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "CST-140"
+   ],
+   "aceite": "ACE-183",
+   "observacao": ""
+  },
+  {
+   "id": "CAP-190",
+   "nome": "Pilha e transição do protótipo (Blazor/MAUI, esqueleto, casca, gate nativo)",
+   "estado": "legada",
+   "destino": "historico",
+   "marco": "-",
+   "fontes": [
+    "UC-4",
+    "UC-5",
+    "UC-7",
+    "UC-8",
+    "UC-12",
+    "UC-14",
+    "UC-17",
+    "UC-33",
+    "UC-34"
+   ],
+   "aceite": null,
+   "observacao": "Decisões do protótipo superadas; o Numa decide sua pilha em X1."
+  },
+  {
+   "id": "CAP-191",
+   "nome": "Web/PWA",
+   "estado": "rejeitada",
+   "destino": "incorporar",
+   "marco": "M13",
+   "fontes": [
+    "UC-23"
+   ],
+   "aceite": "ACE-191",
+   "observacao": "No protótipo era \"não aplicável\"; no Numa a web é alvo (pedido do proprietário nesta missão: Pages)."
+  },
+  {
+   "id": "CAP-192",
+   "nome": "Simulação visual: mundo, cidade, moradores, decorações, bairros",
+   "estado": "congelada",
+   "destino": "rejeitado",
+   "marco": "-",
+   "fontes": [
+    "UC-13",
+    "UC-19",
+    "UC-36",
+    "UC-41",
+    "UC-42",
+    "UC-47",
+    "UC-52",
+    "UC-53",
+    "UC-67",
+    "UC-68",
+    "UC-70"
+   ],
+   "aceite": null,
+   "observacao": "ADD-0028/DEC-0051: fora do produto; nada volta."
+  },
+  {
+   "id": "CAP-193",
+   "nome": "Importação/exportação do formato 1.8.4",
+   "estado": "legada",
+   "destino": "historico",
+   "marco": "-",
+   "fontes": [],
+   "aceite": null,
+   "observacao": "Decisão 7: sem migração de metadados; ver S15."
+  },
+  {
+   "id": "CAP-200",
+   "nome": "Identidade estável de entidades e símbolos (IDs + nomes legíveis)",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-200",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-201",
+   "nome": "Declaração e referência @Nome no texto, com escape de @ e e-mails intactos",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-201",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-202",
+   "nome": "Valores tipados, objetos e tipos definidos pelo usuário",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M3",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-202",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-203",
+   "nome": "Funções, escopos e campos derivados",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M3",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-203",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-204",
+   "nome": "Referências viva, contextual, fixada e snapshot",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M3",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-204",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-205",
+   "nome": "Grafo reativo com invalidação seletiva, ciclos diagnosticados, orçamento e cancelamento",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M3",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-205",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-206",
+   "nome": "Inspector universal (ver e editar qualquer entidade pelo mesmo pipeline)",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-206",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-207",
+   "nome": "Banco do usuário: esquemas, relações, restrições, transações, consultas, visões",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M5",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-207",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-208",
+   "nome": "Controles vinculados, ações autorizadas e automações (evento e agenda)",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-208",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-209",
+   "nome": "Documento sem perdas: Markdown comum preservado byte a byte",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-209",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-210",
+   "nome": "Diagnósticos de referência ausente, tipo e ciclo, com posição",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-210",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-211",
+   "nome": "Renomear símbolo atualiza consumidores de forma transacional",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-211",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-212",
+   "nome": "Exportação com snapshot das dependências transitivas",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M8",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-212",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-213",
+   "nome": "IA opera por IDs e operações com diff e aprovação",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M2",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-213",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-214",
+   "nome": "Multiplataforma no armazenamento do dispositivo: Android, iOS, Web, Desktop",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M1",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-214",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-215",
+   "nome": "Recursos embutidos feitos com os mesmos mecanismos do usuário (\"cozinha, não receitas\")",
+   "estado": "desejada",
+   "destino": "processo",
+   "marco": "M3",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-215",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-216",
+   "nome": "Uso empresarial: modelos de dados, papéis, auditoria, relatórios",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M6",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-216",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  },
+  {
+   "id": "CAP-217",
+   "nome": "IDE e execução: projetos de código no vault, terminal de saída, depuração",
+   "estado": "desejada",
+   "destino": "incorporar",
+   "marco": "M12",
+   "fontes": [
+    "dossie"
+   ],
+   "aceite": "ACE-217",
+   "observacao": "Origem: dossiê 01–10 (ver rastreio-dossie.json)."
+  }
+ ]
+}
