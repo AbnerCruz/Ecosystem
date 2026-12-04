@@ -37,7 +37,7 @@ Ordem do proprietário: "assume o desenvolvimento em avalonia". Plano e ondas: [
 
 - [ ] Confirmar mapas, Studios globais, pacotes versionados e APK oficial. [Manual e operações](docs/manual/mapas-e-studios.md).
 - [ ] **LUNET-548 — Autoria integrada mobile-first (feito, sem validação em aparelho):** transações de gesto, persistência e fluxos completos de edição, reuso, preview e exportação em Android e desktop. A integração espacial acompanha LUNET-547. Os Studios estão integrados ao PR #1074 com as jornadas no emulador; o teste no aparelho continua pendente (NN-017).
-- [x] **LUNET-549 — Latência do Workspace:** trocar aba ou painel não desanexa mais o editor; raiz e hosts persistem e só o que muda de lugar se move (≈85% do custo medido por perfil). Sonda headless: painéis de 40–51 ms para 27–42 ms. Recursos não se reconstrói ao abrir um painel nem ao voltar sem arquivos novos (abas Arte/Mapa/Som 65–78 → 48–54 ms). O Workspace é construído no primeiro uso: construtor da casca a frio 261 → 98 ms (headless). Não medido no aparelho. Handoff `HO-20261204-lunet-latencia-workspace`.
+- [x] **LUNET-549 — Latência do Workspace:** trocar aba ou painel não desanexa mais o editor; raiz e hosts persistem e só o que muda de lugar se move (≈85% do custo medido por perfil). Sonda headless: painéis de 40–51 ms para 27–42 ms. Recursos não se reconstrói ao abrir um painel nem ao voltar sem arquivos novos (abas Arte/Mapa/Som 65–78 → 48–54 ms). Sair de um jogo sem mudanças não regrava a sessão do editor. O Workspace é construído no primeiro uso: construtor da casca a frio 261 → 98 ms (headless). Não medido no aparelho. Handoff `HO-20261204-lunet-latencia-workspace`.
 
 ## LUNET-523 · F5 — Aprender e manual offline
 
