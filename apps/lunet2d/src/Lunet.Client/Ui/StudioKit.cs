@@ -26,6 +26,10 @@ public static class StudioKit
         DockPanel.SetDock(right, Dock.Right);
         bar.Children.Add(right);
         var name = LunetUi.Text(title, LunetTokens.Type.Label, LunetTokens.Color.TextPrimary, FontWeight.SemiBold);
+        // A crowded bar on a 320 px phone trims the name; it never breaks a word over two lines ("Sprit / e").
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.Name = "StudioTitle";
         var sub = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xs };
         var fileName = LunetUi.Text(System.IO.Path.GetFileName(file), LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
         fileName.TextTrimming = TextTrimming.CharacterEllipsis;

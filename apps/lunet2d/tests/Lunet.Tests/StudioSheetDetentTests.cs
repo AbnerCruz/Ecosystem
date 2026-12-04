@@ -62,4 +62,26 @@ public sealed class StudioSheetDetentTests
             window.Close();
         });
     }
+
+    [Fact]
+    public void StudioTitle_StaysOnOneLine_OnA320Phone()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-title-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new Lunet.Client.LunetShell(root);
+                var window = new Window { Width = 320, Height = 640, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var studio = shell.WorkspaceView.NewSprite();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var title = studio.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Name == "StudioTitle");
+                Assert.True(title.Bounds.Height < title.FontSize * 2, $"título com {title.Bounds.Height:0} px de altura");
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
 }
