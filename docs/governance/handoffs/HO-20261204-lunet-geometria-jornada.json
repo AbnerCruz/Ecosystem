@@ -15,7 +15,7 @@
   "branch": "claude/lunet-geometria-jornada",
   "base_commit": "da89ffe0fdc1ee9fc2ed95834535f394307b27e2",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1088",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
     "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
