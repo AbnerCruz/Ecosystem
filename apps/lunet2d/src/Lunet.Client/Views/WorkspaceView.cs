@@ -924,7 +924,9 @@ public sealed class WorkspaceView : UserControl
 
     private Control AssetsView(WorkspaceTab tab)
     {
-        // Rebuilt from disk each time the tab is shown (a Studio may have added files).
+        // Rebuilt from disk each time the tab is entered (a Studio may have added files). While it stays on screen
+        // (a panel opened or closed over it) the same page is kept: rebuilding it was most of that switch (LUNET-549).
+        if (_resources?.Parent is not null) return _resources;
         _resources = new ResourcesPage(_shell, this);
         return _resources;
     }
