@@ -1,0 +1,68 @@
+name: numa-dinamico-ci
+
+# CI rápido do Numa Dinâmico (chamado pelo integrador no estado combinado; alvo ≤ 12 min).
+# Os testes de plataforma pesados (emulador Android, simulador iOS, navegador, Windows/macOS) ficam em
+# numa-dinamico-plataformas.yml, só em pull_request, para não prender a fila única do integrador.
+# Enquanto o Product só tem documentos, o job valida a estrutura; quando houver solução, compila e testa.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/numa-dinamico/**'
+      - '.github/workflows/numa-dinamico-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/numa-dinamico/**'
+      - 'docs/product-plans/numa-dinamico/**'
+      - '.github/workflows/numa-dinamico-ci.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit a testar no estado combinado do integrador'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Numa Dinâmico — build, testes e cenários headless
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Certificado de assinatura íntegro
+        run: |
+          if [ -f apps/numa-dinamico/tools/numa-dinamico-dev.keystore.sha256 ]; then
+            (cd apps/numa-dinamico/tools && sha256sum -c numa-dinamico-dev.keystore.sha256)
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Script de CI do Product
+        # O próprio Product define o que testar (build, testes, cenários headless, prints).
+        # Sem o script, o Product ainda não tem código e não há o que compilar.
+        run: |
+          if [ -x apps/numa-dinamico/tools/ci.sh ]; then
+            bash apps/numa-dinamico/tools/ci.sh
+          else
+            echo "apps/numa-dinamico/tools/ci.sh ainda não existe: Product sem código, nada a compilar."
+          fi
+
+      - name: Evidências (prints e relatórios)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-dinamico-ci-evidencias
+          path: apps/numa-dinamico/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -18,7 +18,7 @@ on:
   pull_request_review:
     types: [submitted, dismissed]
   workflow_run:
-    workflows: [consistency, urbe-checks, lunet2d-ci, hub-ci, ecosystem-ai-ci, tabletop-rpg-ci, math-authoring-ci, atlas-forge-ci, institution-ci, lunet2d-release, ecosystem-ai-release]
+    workflows: [consistency, urbe-checks, lunet2d-ci, hub-ci, ecosystem-ai-ci, tabletop-rpg-ci, math-authoring-ci, atlas-forge-ci, numa-dinamico-ci, numa-dinamico-plataformas, institution-ci, lunet2d-release, ecosystem-ai-release]
     types: [completed]
   schedule:
     - cron: '41 * * * *'
@@ -171,6 +171,16 @@ jobs:
     with:
       ref: ${{ needs.plan.outputs.combined }}
 
+  numa-dinamico:
+    name: CI do Numa Dinâmico no estado combinado
+    needs: plan
+    if: needs.plan.outputs.action == 'evaluate' && contains(fromJSON(needs.plan.outputs.products), 'numa-dinamico')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/numa-dinamico-ci.yml
+    with:
+      ref: ${{ needs.plan.outputs.combined }}
+
   institution:
     name: CI da Instituição no estado combinado
     needs: plan
@@ -183,7 +193,7 @@ jobs:
 
   finish:
     name: Integrar, marcar pronto ou devolver ao autor
-    needs: [plan, consistency, urbe, lunet2d, hub, ecosystem-ai, tabletop-rpg, math-authoring, atlas-forge, institution]
+    needs: [plan, consistency, urbe, lunet2d, hub, ecosystem-ai, tabletop-rpg, math-authoring, atlas-forge, numa-dinamico, institution]
     if: always() && needs.plan.result == 'success' && contains(fromJSON('["evaluate","land","blocked"]'), needs.plan.outputs.action)
     runs-on: ubuntu-latest
     permissions:
@@ -223,6 +233,7 @@ jobs:
       R_TABLETOP_RPG: ${{ needs.tabletop-rpg.result }}
       R_MATH_AUTHORING: ${{ needs.math-authoring.result }}
       R_ATLAS_FORGE: ${{ needs.atlas-forge.result }}
+      R_NUMA_DINAMICO: ${{ needs.numa-dinamico.result }}
       R_INSTITUTION: ${{ needs.institution.result }}
     steps:
       - uses: actions/checkout@v7
