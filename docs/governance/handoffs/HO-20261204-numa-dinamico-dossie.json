@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-numa-dinamico-dossie",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T00:02:50Z",
+  "agent": {"id": "claude-code-numa-dinamico", "kind": "ai-agent"},
+  "task_id": "NUMA-1",
+  "component": "urbe",
+  "state": "review",
+  "branch": "ccr-ab77c439-cmrsp0",
+  "base_commit": "c934da7",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/product-plans/numa-dinamico/README.md",
+    "docs/product-plans/numa-dinamico/dossie/00-Indice.md",
+    "docs/product-plans/numa-dinamico/dossie/01-Numa-versus-Excel.md",
+    "docs/product-plans/numa-dinamico/dossie/02-Numa-empresarial.md",
+    "docs/product-plans/numa-dinamico/dossie/03-Banco-de-dados-e-Inspector.md",
+    "docs/product-plans/numa-dinamico/dossie/04-IDE-e-execucao.md",
+    "docs/product-plans/numa-dinamico/dossie/05-Autoria-semantica-e-linguagem.md",
+    "docs/product-plans/numa-dinamico/dossie/06-Numa-dinamico-e-interativo.md",
+    "docs/product-plans/numa-dinamico/dossie/07-Estudo-de-referencias-e-alternativas.md",
+    "docs/product-plans/numa-dinamico/dossie/08-Auditoria-interna-integral-por-subsistemas.md",
+    "docs/product-plans/numa-dinamico/dossie/09-Confronto-e-reconsolidacao-arquitetural.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/governance/handoffs/HO-20261204-numa-dinamico-dossie.json"
+  ],
+  "work_completed": [
+    "Dossiê e mandato do Numa 1.0 (00–10) persistidos no repositório sem alteração (NN-009), para não depender do anexo efêmero da conversa.",
+    "Protótipo fixado para o estudo: main e187d0e / release urbe-csharp-v2.0.0-beta.70 (sem tag nova: agentes não enviam tags)."
+  ],
+  "verification": [
+    {"check": "dotnet run tests/consistency/Check.cs", "kind": "automated", "result": "passed", "evidence": "Todos os 22 checks passaram localmente."}
+  ],
+  "known_issues": [
+    "Só documentação; nenhum código de produto (mandato §4: sem implementação antes do Gate G1)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Bootstrap do Product numa-dinamico (PR extreme com review do proprietário).",
+    "Entregáveis E0–E9 do estudo integral."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+  ],
+  "invariants": [
+    {"id": "NN-009", "evidence": "Mandato do proprietário persistido em fonte canônica antes de sustentar implementação."},
+    {"id": "NN-018", "evidence": "Nada declarado concluído além da cópia do dossiê e do check local."}
+  ],
+  "criticality": {"declared": "routine", "classes": [], "reason": "Somente documentos de estudo."}
+}
