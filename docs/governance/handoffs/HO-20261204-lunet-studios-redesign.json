@@ -14,7 +14,7 @@
   "state": "review",
   "branch": "claude/lunet-studios-redesign",
   "base_commit": "545e34c1207ad98516899d4c67a35142eebf0508",
-  "commit": null,
+  "commit": "67fb10c",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1089",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
@@ -44,8 +44,8 @@
       "check": "dotnet test --project tests/Lunet.Tests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1555/1555; teste vermelho antes (modelo visível 276 de 588 em 320x640)",
-      "tested_commit": "196e45e"
+      "evidence": "1557/1557 (inclui StudioSheetDetentTests e jornada Geometria 320x640/412x915)",
+      "tested_commit": "67fb10c"
     }
   ],
   "known_issues": [
