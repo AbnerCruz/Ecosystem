@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "message_id": "HO-20261205-eco-fundacao",
-  "category": "HANDOFF",
-  "timestamp": "2026-12-05T18:36:35Z",
+  "category": "RESULT",
+  "timestamp": "2026-12-05T18:42:00Z",
   "agent": {
     "id": "chatgpt",
     "kind": "ai-agent"
   },
   "task_id": "ECO-1",
-  "component": "hub",
-  "state": "working",
+  "component": "ecosystem",
+  "state": "review",
   "branch": "docs/eco-fundacao-20261205",
   "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
   "commit": null,
@@ -29,19 +29,34 @@
     "docs/proposals/eco-foundation/11-Mandato.md",
     "docs/governance/handoffs/HO-20261205-eco-fundacao.json",
     "docs/governance/protocolo-estudo-desenvolvimento.md",
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "MANIFEST.md",
+    "README.md",
+    "ARCHITECTURE.md",
+    "ROADMAP.md",
+    "docs/governance/manifest-changelog.md",
+    "docs/governance/decisions.json",
+    "docs/eco/README.md",
+    "docs/eco/12-Hub.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/14-Lunet.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/16-Fantasy.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md"
   ],
   "work_completed": [
-    "Direção do proprietário registrada, método universal proposto, auditoria estática inicial, pesquisa externa inicial, contratos conceituais, matriz de testes e mandato de continuação.",
-    "Candidato de consolidação do método no próprio protocolo canônico (seção 10), com referência em AGENTS; dossiê metodológico é rationale, não segunda autoridade."
+    "Direção aprovada registrada por ADD-0038/DEC-0072; estudos 00–11 e especificações de Hub, Numa integração, Lunet, Mai, Fantasy, contratos e transição em docs/eco.",
+    "Método unificado no protocolo canônico §10, AGENTS e derivados reconciliados; nenhum código ou infraestrutura alterado.",
+    "Pesquisa documental inicial complementada por fontes primárias e relatos, jornadas, estados, requisitos e provas futuras."
   ],
   "verification": [
     {
-      "check": "Referências locais simples e arquivos publicados",
+      "check": "Verificação documental estática parcial",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Checagem JS de links relativos entre os 12 documentos sem alvos ausentes; API confirmou os 12 arquivos e o handoff no commit 92dc9f2. Não equivale a validação de todos os links ou CI.",
-      "tested_commit": "92dc9f2af864384de02a10214134df58eda547ae"
+      "evidence": "Parse do registro de decisões, ID novo único, links simples do dossiê inicial conferidos. Não equivale à validação completa de links, CI ou revisão independente."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -50,14 +65,12 @@
     }
   ],
   "known_issues": [
-    "Sem auditoria integral, acesso SSH, execução de testes, validação física ou revisão independente. Nenhuma alteração de runtime."
+    "Auditoria integral de código, avaliação independente, acesso Qnax e provas técnicas G1/G2 não concluídos; condições da futura produção. Nenhum código alterado."
   ],
-  "blockers": [
-    "G1/G2 não encerrados; falta investigação aprofundada e configuração real da Qnax."
-  ],
+  "blockers": [],
   "next_actions": [
-    "Completar F1–F6, validar revisão candidata do protocolo e reconciliar as demais normas; não integrar antes da conclusão e revisão pertinente.",
-    "Validar documentos e CI antes de promover PR; não implementar produto antes de G2."
+    "Integrar somente documentação pelo integrador oficial após checks.",
+    "Antes de produção futura autorizada executar T1–T3 e G2 da fatia."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -67,7 +80,8 @@
     "docs/governance/protocolo-estudo-desenvolvimento.md",
     "docs/governance/integration-policy.json",
     "docs/governance/definition-of-done.md",
-    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md"
   ],
   "invariants": [
     {
@@ -76,11 +90,11 @@
     },
     {
       "id": "NN-011",
-      "evidence": "Mudança normativa candidata apenas na branch/PR draft; main e política vigentes não alteradas."
+      "evidence": "Direção aprovada persistida em ADD-0038/DEC-0072, derivados atualizados; política e código intactos."
     },
     {
       "id": "NN-018",
-      "evidence": "Estado working, gates e testes não declarados concluídos."
+      "evidence": "Entrega documental em review, sem alegar CI verde, auditoria integral, prova física ou produção."
     }
   ],
   "criticality": {

@@ -1,8 +1,6 @@
-# Ecosystem
+# Eco
 
-Plataforma modular para desenvolver, executar, observar, combinar e evoluir aplicativos, ferramentas, workspaces, agentes e serviços sob uma arquitetura comum — preservando a independência de cada produto.
-
-Produtos principais: **Lunet2D** (Product Lunet, desenvolvimento 2D code-first em C#: Lunet Framework, Lunet IDE e Lunet Studio opcional, sobre o mesmo projeto), **Urbe** (workspace de conhecimento, documentos e organização) e o **Ecosystem Hub** (Control Plane, Host geral, Registry e Launcher). Cada um mantém lifecycle e versão próprios.
+Eco é um ecossistema de produtos independentes, com identidade, dados, colaboração e composição de capacidades compartilhadas como direção aprovada. **Hub** é a porta de entrada; **Numa**, **Lunet** (Lunet Hub, IDE code-first, lojas e launcher), **Mai** e **Fantasy** são os produtos selecionados. Urbe e Instituição são nomes históricos. A visão e especificação estão na [fundação do Eco](docs/eco/README.md); código existente e identificadores históricos permanecem preservados. Não confundir direção com estado implementado.
 
 > **Estado vivo não mora aqui.** Este README é navegação e explicação estável: ele **não** declara fase, status de componente nem andamento. Fontes (uma por pergunta):
 >

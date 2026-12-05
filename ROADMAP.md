@@ -1,5 +1,7 @@
 # ROADMAP.md — Ecosystem
 
+> **Nova direção (DEC-0072):** [Fundação do Eco](docs/eco/README.md) e [transição](docs/eco/18-Transicao.md). O roadmap abaixo é a autoridade de estado histórico/operacional existente; não iniciar implementação estrutural do novo Eco sem autorização posterior e gates do protocolo §10. Marcos da transição são planejamento candidato, não tarefas concluídas nem segundo roadmap de estado.
+
 > **Autoridade:** abaixo de `MANIFEST.md`, ADRs, `ARCHITECTURE.md` e SPECs (MANIFEST §24). Fases e gates derivam de MANIFEST §46.
 > Este roadmap cobre o **Ecosystem** (fundação, plataforma, Hub). Os roadmaps próprios de Lunet2D e Urbe continuam válidos e não são substituídos (MANIFEST §47).
 

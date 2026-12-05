@@ -25,3 +25,13 @@ O texto do manifesto incluído no primeiro commit (`912366d`) é o documento ori
 | 3. Análise de impacto | Tarefas concluem com evidência automática; o portal deixa de ter fila de validações; integração automática para tudo exceto a classe `extreme`. Mantido: nunca apresentar CI/emulador como teste no aparelho (honestidade), NN-018 (evidência), o portão protegido. |
 | 4. Decisão registrada do proprietário | [ADD-0035](addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md), **DEC-0065** em [`decisions.json`](decisions.json). |
 | 5. Atualização de manifesto e documentos derivados | `MANIFEST.md` (nota em NN-017, nenhuma invariante removida ou renumerada), `AGENTS.md`, `definition-of-done.md`, `communication.md` §9, `integration-policy.json` (classe `extreme`), `tests/consistency/Check.cs`, `site/generator/GenerateStatus.cs`. |
+
+## Fundação do Eco (ADD-0038 / DEC-0072)
+
+| Exigência de MANIFEST §0 | Registro |
+|---|---|
+| Contradição | §5 nomes e Hub voltado ao control plane; §47 adiava contas, marketplace e backend. |
+| Justificativa | Proprietário aprovou Eco integrado, conta e sync, catálogos, composição aberta e Hub do usuário; padrão integral do Numa. |
+| Impacto | Nova direção documental; preservados dados, boundaries, história, IDs, política de integração e autonomia. Nenhum código/deploy. |
+| Decisão | [ADD-0038](addenda/ADD-0038-fundacao-eco.md), DEC-0072. |
+| Derivados | MANIFEST (nota de precedência), AGENTS, ARCHITECTURE, ROADMAP, README, protocolo canônico e [fundação](../eco/README.md). Registro técnico permanece factual. |

@@ -1,5 +1,7 @@
 # ARCHITECTURE.md — Arquitetura inicial
 
+> **Direção futura aprovada (DEC-0072):** [Fundação do Eco](docs/eco/README.md), especialmente [plataforma](docs/proposals/eco-foundation/06-Plataforma-dados-sync.md) e [contratos](docs/eco/17-Contratos.md). A arquitetura abaixo documenta a fundação existente; não afirma backend/SSO/sync novos implementados. NN-003/023 preservadas, serviços remotos apenas para operações online; decisões técnicas exigem G2 e ADR.
+
 > **Autoridade:** abaixo de `MANIFEST.md` e dos ADRs aprovados (MANIFEST §24).
 > Este documento registra apenas o que o manifesto já estabelece e o que foi decidido em ADR. Tudo o que ainda não foi decidido está listado explicitamente em §8 — **não** deve ser inferido.
 
