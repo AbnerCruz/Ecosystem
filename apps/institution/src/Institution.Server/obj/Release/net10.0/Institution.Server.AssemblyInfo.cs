@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("institution")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("0.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+7e4146c974dd30c3eec9dc1ed55233656dac9500")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+f1ca76642d5579aa6a45ea10d3319b9e0e487915")]
 [assembly: System.Reflection.AssemblyProductAttribute("institution")]
 [assembly: System.Reflection.AssemblyTitleAttribute("institution")]
 [assembly: System.Reflection.AssemblyVersionAttribute("0.1.0.0")]

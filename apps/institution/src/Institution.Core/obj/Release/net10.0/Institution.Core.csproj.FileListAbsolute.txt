@@ -11,11 +11,3 @@
 /home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/ref/Institution.Core.dll
 /home/user/Ecosystem/apps/institution/src/Institution.Core/bin/Release/net10.0/Institution.Core.deps.json
 /home/user/Ecosystem/apps/institution/src/Institution.Core/bin/Release/net10.0/Institution.Core.dll
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/Institution.Core.deps.json
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/Institution.Core.dll
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/Institution.Core.pdb
-/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.sourcelink.json
-/home/user/Ecosystem/apps/institution/src/Institution.Core/obj/Release/net10.0/Institution.Core.pdb
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.deps.json
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.dll
-/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.pdb
