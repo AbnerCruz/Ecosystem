@@ -1,0 +1,59 @@
+[
+  {
+    "gatilho": "message:msg_f7d49452db75a5c1dc1d",
+    "estado": "completed",
+    "erro": null,
+    "passos": 3,
+    "uso": {
+      "input_tokens": 21849,
+      "output_tokens": 1296,
+      "model_calls": 3,
+      "reported_cost": "0",
+      "reported_cost_calls": 3,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    }
+  },
+  {
+    "gatilho": "trigger:interval:trg_c409743376beb663ef5e",
+    "estado": "failed",
+    "erro": "stuck_repeating: 'files.write' failed 4 times with the same arguments",
+    "passos": 8,
+    "uso": {
+      "input_tokens": 67636,
+      "output_tokens": 12457,
+      "model_calls": 8,
+      "reported_cost": "0",
+      "reported_cost_calls": 8,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    }
+  },
+  {
+    "gatilho": "trigger:interval:trg_c409743376beb663ef5e",
+    "estado": "running",
+    "erro": null,
+    "passos": 5,
+    "uso": {
+      "input_tokens": 42396,
+      "output_tokens": 565,
+      "model_calls": 5,
+      "reported_cost": "0",
+      "reported_cost_calls": 5,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    }
+  }
+]

@@ -8,6 +8,9 @@ Usage: ordem_inedita.py --bin <institution> --data <empty dir> --out <dir> [--mo
 import argparse, json, os, signal, subprocess, time, urllib.request, zipfile, io
 ap = argparse.ArgumentParser(); ap.add_argument("--bin"); ap.add_argument("--data"); ap.add_argument("--out")
 ap.add_argument("--model", default="nvidia/nemotron-3-ultra-550b-a55b:free"); ap.add_argument("--minutes", type=int, default=40)
+ap.add_argument("--allow-paid", action="store_true", help="rodada paga pontual autorizada pelo dono; exige --budget-usd")
+ap.add_argument("--budget-usd", default=None, help="teto rígido de gasto da instância, imposto pelo servidor")
+ap.add_argument("--max-tokens", default=None, help="limite de saída por resposta (configuração do dono)")
 ap.add_argument("--order", default="Quero uma ferramenta de linha de comando em Python que leia um extrato bancário em CSV "
     "(colunas data;descricao;valor, separador ponto e vírgula, valores com vírgula decimal e negativos para saídas) e gere um resumo "
     "em Markdown com total de entradas, total de saídas, saldo e os 3 maiores gastos. Precisa de testes automatizados que passem. "
@@ -47,8 +50,14 @@ try:
     test = cmd("providers.test", {"id": prov}); price = next((m.get("price") for m in test.get("models", []) if m["id"] == a.model), None)
     log("provedor testado; modelo", a.model, "preço do catálogo:", json.dumps(price))
     # Owner's standing rule (05/12): only a route the catalog reports as free; declared free so any reported charge pauses the provider.
-    if not (price and price.get("status") == "reported" and price.get("free")): raise SystemExit(f"recusado: {a.model} não é gratuito no catálogo ({price})")
-    cmd("providers.update", {"id": prov, "default_model": a.model, "cost_policy": "declared_free"})
+    free = bool(price and price.get("status") == "reported" and price.get("free"))
+    if free: cmd("providers.update", {"id": prov, "default_model": a.model, "cost_policy": "declared_free"})
+    else:
+        if not (a.allow_paid and a.budget_usd and price and price.get("status") == "reported"): raise SystemExit(f"recusado: {a.model} não é gratuito ({price}); rodada paga exige --allow-paid e --budget-usd")
+        cmd("providers.update", {"id": prov, "default_model": a.model, "cost_policy": "priced", "currency": "USD", "price_in_per_mtok": str(price["in_per_mtok"]), "price_out_per_mtok": str(price["out_per_mtok"])})
+        cmd("resources.create_account", {"scope": "instance", "unit": "USD", "amount": a.budget_usd, "kind": "limit", "hard": True})
+        log("RODADA PAGA pontual: teto rígido da instância US$", a.budget_usd)
+    if a.max_tokens: cmd("settings.set", {"key": "runs.default_max_tokens", "value": a.max_tokens}); log("limite de saída por resposta:", a.max_tokens)
     # Assistant exactly as AssistantSetup.NameAssistant creates it, all switches on.
     mai = cmd("agents.create", {"name": "Mai", "description": "Assistente pessoal", "provider_id": prov, "model": a.model,
         "instructions": "Você é o assistente pessoal do dono desta instituição. Receba ordens, organize o trabalho em missões quando fizer sentido, peça aprovação quando necessário e responda com clareza em português.",
