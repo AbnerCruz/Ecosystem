@@ -52,7 +52,7 @@ Alternativas: **A)** o `hub` passa a ser só o Hub do Eco; capacidades de Contro
 | Chave de assinatura privada guardada pelo agente | MANIFEST §30.2; classe `extreme` |
 | Hub único e universal que roda os produtos dentro (monólito) | NN-002 |
 | Atualização forçada/silenciosa | HUB-03/12-Hub: consentimento e canal reais |
-| Pagar com "estado simulado" quando o catálogo cai | HUB-02: nenhum estado simulado |
+| Mostrar "estado simulado" quando o catálogo cai | HUB-02: nenhum estado simulado |
 
 ## 4. Hipóteses a testar (cada uma com contraprova)
 - **H1** O catálogo não mostra releases `urbe-csharp-v…`. Teste: injetar lista de releases com essa tag em `GitHubReader.ForChannel` com prefixo `urbe-v` (nível A). Contraprova: aparecerem normalmente (então o achado é falso). **[não testado]**.
