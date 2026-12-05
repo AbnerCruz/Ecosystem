@@ -1,7 +1,7 @@
-<api type="release" assembly-name="Institution.Android" mvid="72602c2844a0462fbe8f0d0f0b4fc97d">
-  <module assembly-name="Institution.Android" mvid="72602c2844a0462fbe8f0d0f0b4fc97d" mvid-bytes="KCxgcqBEL0a+jw0PC0/JfQ==">
+<api type="release" assembly-name="Institution.Android" mvid="3a0535111dd04e49a67a8dde51f7e346">
+  <module assembly-name="Institution.Android" mvid="3a0535111dd04e49a67a8dde51f7e346" mvid-bytes="ETUFOtAdSU6meo3eUffjRg==">
     <types-scratch>
-      <entry key="crc642d2ac4691563d2e2/MainActivity" java-name="crc642d2ac4691563d2e2/MainActivity" managed-type-name="Institution.Android.MainActivity" token="33554451" />
+      <entry key="crc642d2ac4691563d2e2/MainActivity" java-name="crc642d2ac4691563d2e2/MainActivity" managed-type-name="Institution.Android.MainActivity" token="33554439" />
     </types-scratch>
   </module>
 </api>
