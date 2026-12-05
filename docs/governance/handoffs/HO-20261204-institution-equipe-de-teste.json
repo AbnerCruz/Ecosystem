@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261204-institution-equipe-de-teste",
   "category": "HANDOFF",
-  "timestamp": "2026-12-04T22:12:09.000Z",
+  "timestamp": "2026-12-05T09:01:31.000Z",
   "agent": {
     "id": "claude-code-institution",
     "kind": "ai-agent"
@@ -32,7 +32,11 @@
     "apps/institution/README.md",
     "apps/institution/ROADMAP.md",
     "apps/institution/VERSION",
-    "apps/institution/src/**/bin, obj (removidos do versionamento; já estavam no .gitignore)"
+    "apps/institution/src/**/bin, obj (removidos do versionamento; já estavam no .gitignore)",
+    "apps/institution/deploy/vps/bootstrap.sh",
+    "apps/institution/deploy/vps/criar-equipe-quando-pronto.sh",
+    "apps/institution/deploy/vps/instituicao-status.sh",
+    "apps/institution/docs/DEPLOY-VPS.md"
   ],
   "work_completed": [
     "Equipe de teste reproduzível (Coordenação, Pesquisa A/B, Revisão) como dados de deploy aplicados pelos comandos normais, com menor privilégio e só leitura pública; não é receita embutida no produto.",
@@ -40,7 +44,8 @@
     "Deploy Oracle Always Free + Tailscale: preparar-vm.sh (swap, Tailscale oficial, checksum da release, bind só no IP 100.x, falha se a porta ficar pública); install.sh espera o tailscaled.",
     "Adaptador OpenAI-compatível: 400 tool_use_failed do Groq vira tentativa limitada; 413 é definitivo.",
     "App: missão mostra Submissões da equipe, Fontes (URLs de evidência) e nome do agente em cada execução; diálogo de chave é janela segura (FLAG_SECURE, sem sugestões, fora do autofill).",
-    "VERSION 0.1.1."
+    "VERSION 0.1.1.",
+    "VPS QNAX (substitui Oracle): bootstrap único para a Console Web, fixado em commit (5369532) e com checksum (sha256 5c871fc9…63dd), SDK .NET 10.0.404 conferido por SHA-512; selfcheck a cada boot; equipe criada quando o app conecta, com token temporário revogado."
   ],
   "verification": [
     {
@@ -72,6 +77,18 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "parcial: binário iniciou, criou banco e escutou sob qemu-user e abortou depois (limitação do .NET em qemu-user); falta ARM real"
+    },
+    {
+      "check": "Etapas SDK/commit/publish do bootstrap neste ambiente",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-512 do SDK conferido, git fetch do commit 5369532 conferido, publish linux-x64 → institution 0.1.1; URL raw confere sha256 5c871fc9"
+    },
+    {
+      "check": "criar-equipe-quando-pronto.sh contra servidor local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "espera o proprietário, cria 4 agentes, revoga todos os tokens equipe-setup"
     }
   ],
   "known_issues": [
@@ -79,10 +96,12 @@
     "Não testado no aparelho (Moto G32). Emulador não é aparelho.",
     "preparar-vm.sh não executado numa VM real; install.sh nunca rodou sob systemd real.",
     "ARM64 não validado em hardware ARM.",
-    "Release institution-v0.1.0/0.1.1 depende do PR #1090 (correção do apksigner); a checagem de assinatura do release foi preservada sem mudança."
+    "Release institution-v0.1.0/0.1.1 depende do PR #1090 (correção do apksigner); a checagem de assinatura do release foi preservada sem mudança.",
+    "Este ambiente não tem saída SSH (proxy aceita CONNECT mas não entrega banner); deploy só pela Console Web. Agente não alcança a VPS nem o Tailscale: verificação pós-reinício depende de o proprietário rodar instituicao-status ou abrir o app.",
+    "Bootstrap não executado numa VPS real (sem systemd/Tailscale aqui); instalador do Tailscale vem do script oficial tailscale.com (pacotes apt assinados), sem checksum próprio."
   ],
   "blockers": [
-    "Proprietário: criar conta Oracle Free Tier e VM E2.1.Micro, conta Tailscale e conta Groq free (sem billing), e informar a chave no app.",
+    "Proprietário: colar o bootstrap na Console Web da VPS QNAX e autorizar a VPS no Tailscale; depois, chave Groq no app.",
     "PR #1090 aguarda review do proprietário (workflow)."
   ],
   "next_actions": [
