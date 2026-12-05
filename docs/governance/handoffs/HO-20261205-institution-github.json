@@ -1,0 +1,76 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-institution-github",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T16:06:00Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "working",
+  "branch": "ccr-c61b92c8-sl3ghr-github",
+  "base_commit": "f8695b963ccbadf9a88494f96c5edd7cfd0d2944",
+  "files_changed": [
+    "apps/institution/docs/conectores/GITHUB.md",
+    "apps/institution/docs/conectores/GITHUB-TESTE-REAL.md",
+    "apps/institution/src/Institution.Core/Application/Commands.GitHub.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Execution/GitHub.cs",
+    "apps/institution/tests/Institution.Tests/GitHubTests.cs",
+    "docs/governance/handoffs/HO-20261205-institution-github.json"
+  ],
+  "work_completed": [
+    "Pesquisa GitHub App x OAuth x PAT, tokens de instalação, agentes de referência (docs/conectores/GITHUB.md)",
+    "Conector GitHub: ações separadas github.repos.*, clone, push, pr.create, checks.read, repo.create; servidor faz o git; token de 1 repositório por operação",
+    "Testes contra API GitHub falsa local e repositório git bare (GitHubConnectorTests, 8 testes)",
+    "Roteiro de teste real para o dono, não executado"
+  ],
+  "verification": [
+    {
+      "check": "GitHubConnectorTests 8/8 (API falsa local)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/tests/Institution.Tests/GitHubTests.cs"
+    }
+  ],
+  "known_issues": [
+    "Nenhuma chamada ao GitHub real; comportamento real não verificado",
+    "repo.create com token de instalação em conta pessoal não verificado",
+    "Nada testado no aparelho",
+    "Testes escritos junto com a implementação, não vistos falhar antes sem ela (só falharam por registro ausente)",
+    "Suíte completa às vezes trava na saída; rodada por classe"
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Teste real em repositório descartável com autorização do dono (GITHUB-TESTE-REAL.md)",
+    "Aprovação nas ações perigosas (hoje recusadas com grant de aprovação)"
+  ],
+  "decisions_required": [],
+  "reuse_assessment": [
+    {
+      "subject": "github-connector",
+      "status": "product-specific",
+      "rationale": "Conector do Product Institution; sem segundo consumidor."
+    }
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "MANIFEST.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "Cada ação tem grant próprio; push.protected e repo.create exigem grant de nome exato; negado por padrão (GitHubTests)."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Ações com esquema de entrada validado e contrato descrito em GITHUB.md."
+    }
+  ],
+  "commit": null,
+  "pr": null
+}
