@@ -1,0 +1,34 @@
+# Mai (Instituição) — dossiê de fundação
+
+> **Estado deste dossiê: rascunho em construção, não normativo e não integrado.** Branch `claude/compassionate-lamport-911dhq`, a partir do checkpoint `2009f58`. Frente #1099 da missão #1095. Base auditada: `main` `69838fca778c9f46d09de7b7577e37d4a96384b8`. Nenhum gate (G1–G4) está declarado completo.
+
+Mai é o nome público do Product de ID técnico `institution` (DEC-0072 / [ADD-0038](../../governance/addenda/ADD-0038-fundacao-eco.md)). Paths, pacotes, tags e IDs históricos permanecem (`apps/institution`, `io.ecosystem.institution`, `institution-v*`). O padrão de cobertura é o [dossiê Numa 00–10](../numa-dinamico/dossie/00-Indice.md).
+
+## Precedência
+
+Decisão registrada do proprietário > MANIFEST > ADRs aceitos (ADR-0052 / DEC-0070: loop próprio) > [docs/eco/15-Mai.md](../../eco/15-Mai.md) e [17-Contratos](../../eco/17-Contratos.md) > `apps/institution/SPEC.md` (M01–M18, evidência e base de estudo) > este dossiê > relatórios de investigação. Este dossiê **não decide** nada reservado ao proprietário e não substitui as fontes acima. Onde há contradição, ele a registra e aponta a autoridade.
+
+## Legenda obrigatória de estado (vale para todos os documentos)
+
+| Marca | Significado |
+|---|---|
+| **[main]** | Existe no código ou documento da `main` 69838fc. Foi lido, mas não necessariamente executado. |
+| **[teste-declarado]** | Há teste automatizado no repositório. O resultado vem de handoff, PR ou relatório de terceiros e **não foi reproduzido** nesta missão (sem .NET SDK no ambiente). |
+| **[candidata]** | Proposta deste dossiê ou de PR não integrado (#1092, #1093). Não existe na `main`. |
+| **[não testado]** | Nenhuma prova automatizada, em aparelho, com IA real ou em servidor real. |
+| **[lacuna]** | Nem mecanismo nem especificação suficiente. |
+
+Todas as provas automatizadas existentes usam `ScriptedModel`, um modelo roteirizado (`apps/institution/tests/Institution.Tests/Harness.cs:12-48`, marcado "SIMULATED… never evidence of real AI"). Elas provam a plataforma, **não a capacidade da Mai de realizar uma missão**. Uma prova de capacidade só vale se a própria Mai, com IA real, executar a missão. Falha observada é dado, e roteiro externo (inclusive de agente de desenvolvimento) nunca substitui essa prova.
+
+## Índice
+
+| Doc | Conteúdo | Estado |
+|---|---|---|
+| [01-Auditoria-interna.md](01-Auditoria-interna.md) | Auditoria por subsistema (S1–S14), confronto com doc 15 e MAI-E01..E08, PRs relacionados | rascunho |
+| 02-Perguntas-lacunas-e-requisitos | Cobertura das perguntas do proprietário (#1099), lacunas e requisitos candidatos MAI-R com aceite | **pendente** |
+| 03-Referencias-e-comunidades | Estudo crítico de referências e comunidades (insumo: [relatório de pesquisa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md)) | **pendente** |
+| 04–n | Identidade e produto acabado, jornadas/UX, domínio e estados, arquitetura, dados e migração, offline/online, segurança e grants, extensibilidade, distribuição, matriz de capacidades, validação, roadmap e mandato | **pendente** |
+
+## Retomada
+
+Para retomar, leia este README, depois 01 e 02, e por último os relatórios em `docs/eco/investigacao-claude-1095/`. O próximo passo está registrado na Issue #1099. Os PRs #1092 e #1093 pertencem a outra sessão. Eles são só lidos e precisam ser reconciliados quando forem integrados, porque números de linha de `apps/institution` podem mudar.

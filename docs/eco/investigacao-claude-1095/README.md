@@ -8,7 +8,7 @@ Relatórios de investigação **somente leitura** produzidos em 05/12/2026 sobre
 
 | Frente | Arquivo |
 |---|---|
-| #1099 Mai — auditoria interna | mai-auditoria-interna.md |
+| #1099 Mai — auditoria interna | movida para `docs/product-plans/institution/01-Auditoria-interna.md` |
 | #1099 Mai — pesquisa externa | mai-pesquisa-externa.md |
 | #1096 Hub | hub-investigacao.md |
 | #1097 Numa | numa-investigacao.md |

@@ -1,6 +1,12 @@
-Modelo: claude-sonnet-5-5 ("Sonnet 5.5", declarado no prompt de sistema desta sessão). Nível de esforço: não verificável pelo agente (o contexto mostra um parâmetro reasoning_effort=5 sem escala definida; não o trato como nível documentado).
+# 01 — Auditoria interna por subsistema (Mai / `apps/institution`)
 
-# Mai (apps/institution) — auditoria interna integral por subsistema (Issue #1099, missão #1095)
+> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Origem: investigação read-only feita por um subagente `claude-sonnet-5-5` com esforço `medium` (commit `2009f58`, antes em `docs/eco/investigacao-claude-1095/`), movida para cá como fonte única da auditoria.
+>
+> **Correspondência com a legenda do dossiê:** FATO = **[main]**; TESTADO = **[teste-declarado]** (existe teste, mas nenhum foi executado nesta missão); PR aberto = **[candidata]**; NÃO IDENTIFICADO / ausência = **[lacuna]**; tudo que não está em "TESTADO" = **[não testado]**. INFERÊNCIA e HIPÓTESE exigem prova antes de virar defeito ou requisito fechado.
+>
+> **Revisão pendente:** a verificação independente desta auditoria (#1101) ainda não foi feita. O coordenador conferiu por amostragem três fatos: os 2.526 arquivos `bin/obj` rastreados, `cleartextTrafficPermitted="true"` no `base-config` e `limits` gravado sem leitura de autorização em `Commands.Institution.cs:260,290,310`.
+
+
 
 Base auditada: main `69838fca778c9f46d09de7b7577e37d4a96384b8` (PR #1094 integrado). Verificado: `git diff --stat a677deb 69838fc -- apps/institution` é vazio; o código de `apps/institution` é idêntico ao da release `institution-v0.1.0`/base dos PRs #1092 e #1093 (a677deb). Modo: somente leitura. Nada foi editado no repositório, nada foi comentado no GitHub, nenhum teste foi executado (ver §0.2).
 
