@@ -13,7 +13,13 @@
   </ItemGroup>
   <PropertyGroup>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../../../lunet2d/src/Lunet.Server/Lunet.Server.csproj" />
+  <!-- Ferramenta externa: o Lunet é publicado fora deste repositório (tag lunet2d-v<versão>) e apontado por LUNET_DIR.
+       Não há referência de projeto para o Lunet. Exemplo: LUNET_DIR=/caminho/publicado dotnet run jogo.zip saida.json -->
+  <PropertyGroup>
+    <LunetDir Condition="'$(LUNET_DIR)' != ''">$(LUNET_DIR)</LunetDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LunetDir)' != ''">
+    <LunetAssemblies Include="$(LunetDir)/*.dll" />
+    <Reference Include="@(LunetAssemblies)" Private="true" />
   </ItemGroup>
 </Project>
