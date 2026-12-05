@@ -30,6 +30,12 @@
 9. **Bootstrap com JSON inválido dava 500.** Agora dá 400.
 10. **Pasta de dados criada com 755.** Agora é 0700, com teste.
 
+## Instalação limpa e melhorias de tela (05/12/2026)
+
+- `CleanInstallAndViewTests`: depois do primeiro login, organizações, agentes, missões, provedores, gatilhos, conversas, metas e contas estão vazios, e o único participante é o dono.
+- A release `institution-v0.1.0` (binário x64) foi executada de verdade num diretório novo. O primeiro login viu tudo vazio, e as configurações gravadas foram só `instance.id` e `triggers.event_cursor`.
+- `deploy/vps/bootstrap.sh`: o download e a conferência de SHA-256 do pacote e do `install.sh` da release foram executados. O script inteiro não rodou, porque não há systemd nem Tailscale neste ambiente.
+
 ## O que NÃO foi testado (sem maquiagem)
 
 - **Aparelho real (moto g32 ou outro):** não testado. Emulador não é aparelho (NN-017/ADD-0035). Ficaram sem validação o toque real, o desempenho percebido, a rede móvel e o Keystore de hardware.
