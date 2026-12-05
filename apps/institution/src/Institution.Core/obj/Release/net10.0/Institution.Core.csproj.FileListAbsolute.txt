@@ -19,3 +19,6 @@
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.deps.json
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.dll
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/Institution.Core.pdb
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv4/Institution.Core.deps.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv4/Institution.Core.dll
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv4/Institution.Core.pdb

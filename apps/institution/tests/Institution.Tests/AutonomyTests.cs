@@ -142,4 +142,22 @@ public class AutonomyTests
         }
         finally { Environment.SetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB", old); }
     }
+
+    [Fact] // Balance protection: a model declared free that reports a charge stops the run and pauses the provider (no further calls)
+    public async Task Charge_on_declared_free_provider_pauses_it()
+    {
+        using var t = new Inst();
+        t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "declared_free" });
+        var ag = t.Agent("A", null, "missions.*");
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(new ModelReply(Calls_(("missions.list", new JsonObject())).Message, 100, 20, 0.0005m, "tool_calls", "scripted", 1));
+        t.Model.Then(Text("nunca chamado"));
+        await t.Drain();
+        var x = t.Exec(e);
+        Assert.Equal("waiting", x["state"]!.ToString());
+        Assert.StartsWith("provider_charged_while_free", x["wait_reason"]!.ToString());
+        var prov = ((JsonArray)t.Do("providers.list", new())!).First(p => p!["id"]!.ToString() == t.ProviderId)!;
+        Assert.Equal("disabled", prov["state"]!.ToString());
+        Assert.Single(t.Model.Calls);
+    }
 }

@@ -101,8 +101,16 @@ public sealed class AgentRunner(Platform p)
 
         var msg = reply.Message;
         var calls = msg["tool_calls"] as JsonArray;
+        // Balance protection: a provider the owner declared free that reports a charge is stopped at once (no further calls on any agent)
+        // until the owner reviews it. Never a paid fallback.
+        var freeCharged = provider["cost_policy"] as string == "declared_free" && reply.ReportedCost is > 0m;
         Fenced(lease, (c, tx) =>
         {
+            if (freeCharged)
+            {
+                Db.Exec(c, tx, "UPDATE providers SET state='disabled', updated_at=$n WHERE id=$i", ("$n", now()), ("$i", (string)provider["id"]!));
+                Journal.Event(c, tx, p.Clock, "provider.charged_while_free", null, (string)provider["id"]!, null, new JsonObject { ["reported_cost"] = Platform.DecS(reply.ReportedCost!.Value), ["execution_id"] = lease.ExecutionId });
+            }
             p.Settle(c, tx, lease.ExecutionId, holds, provider, reply.InputTokens, reply.OutputTokens, reply.ReportedCost);
             var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", lease.ExecutionId)) as string);
             usage["input_tokens"] = (usage["input_tokens"]?.GetValue<long>() ?? 0) + (reply.InputTokens ?? 0);
@@ -129,6 +137,7 @@ public sealed class AgentRunner(Platform p)
                 ["input_tokens"] = reply.InputTokens, ["output_tokens"] = reply.OutputTokens, ["cost"] = reply.ReportedCost?.ToString(), ["finish_reason"] = reply.FinishReason, ["served_model"] = reply.ServedModel, ["latency_ms"] = reply.LatencyMs,
             }, now());
         });
+        if (freeCharged) { Wait(lease, "provider_charged_while_free: the provider reported a charge on a model declared free; provider paused until the owner reviews it"); return; }
         p.NotifyEvents();
 
         if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, stop); return; }
