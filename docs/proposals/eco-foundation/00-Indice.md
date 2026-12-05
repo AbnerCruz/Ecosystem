@@ -1,8 +1,8 @@
-# Eco — Fundação integral (candidato em revisão)
+# Eco — Dossiê de estudos da fundação
 
 Base observada: `a677deb6dfa9eb675dca185b6bc51e1bdc69be46` (main, 05/12/2026). Mandato do proprietário: instituir a qualidade de fundação demonstrada pelo Numa em todo Eco; estudar, pesquisar, buscar, entender, analisar, testar e consolidar antes de produzir. Autorização de fundação, não de deploy ou migração destrutiva.
 
-**Estado:** primeira consolidação documental de direção, não especificação técnica fechada nem autorização de implementação. Este dossiê não substitui MANIFEST, ADRs ou protocolo vigente até reconciliação governada. Nenhum código, banco, servidor, assinatura ou produto foi alterado. Não há CI local, prova de segurança, teste de aparelho ou acesso SSH nesta etapa.
+**Estado:** estudos de fundação; a entrada consolidada é [docs/eco](../../eco/README.md), com especificações de produto, contratos e transição. Não é especificação técnica fechada nem autorização de implementação. Este dossiê não substitui MANIFEST, ADRs ou protocolo vigente até reconciliação governada. Nenhum código, banco, servidor, assinatura ou produto foi alterado. Não há CI local, prova de segurança, teste de aparelho ou acesso SSH nesta etapa.
 
 | Arquivo | Autoridade pretendida após revisão |
 |---|---|

@@ -1,6 +1,6 @@
 # 11 — Mandato de fundação e transição
 
-Direção autorizada em 05/12/2026: Eco, Hub, Numa, Lunet, Mai, Fantasy; Lunet Hub especializado, IDE code-first sem Engine separado; Hub sem foco em logs de desenvolvimento; identidade e sync multiplataforma; composição aberta de capacidades e recursos; Fantasy prova de integração de produto futuro; padrão Numa de entendimento integral. O proprietário autorizou a missão de fundação; nesta entrega não se declara G1/G2 fechado.
+Direção autorizada em 05/12/2026: Eco, Hub, Numa, Lunet, Mai, Fantasy; Lunet Hub especializado, IDE code-first sem Engine separado; Hub sem foco em logs de desenvolvimento; identidade e sync multiplataforma; composição aberta de capacidades e recursos; Fantasy prova de integração de produto futuro; padrão Numa de entendimento integral. O proprietário autorizou a missão de fundação; nesta entrega não se declara G1/G2 técnico fechado. A ordem atual é documentação na main, código depois. A [consolidação](../../eco/README.md) amplia os estudos e explicita as condições de execução futura.
 
 ### Sequência de trabalho e entregáveis
 F0 — Persistir direção, base e escopo. Esta branch realiza o primeiro registro.
@@ -19,4 +19,4 @@ Não alterar nome do repo, paths, IDs de componentes, pacotes, tags, dados, chav
 ### Instrução para agente executor de fundação
 Leia MANIFEST, AGENTS, adendos vigentes e dossiê Numa 00–10. Estude todo código relevante e fluxos existentes antes de decidir. Use os documentos 00–11 como hipóteses e direção, não como substituto das provas. Produza dossiê reconstruível com requisitos, jornadas, dados, contratos, falhas, operação, referências e matriz de aceite. Registre resultados negativos e bloqueios. Não pule pesquisa, comunidades, confronto, provas e revisão independente. Não escrever produto sem G2; não congelar tecnologia por conveniência; não mudar governança fora da autoridade concedida. Continuidade com handoffs e PRs, não execução fictícia.
 
-**Bloqueios desta etapa:** inspeção integral ainda não executada; acesso à Qnax não verificado; pesquisa de comunidade e código externo parcial; dossiês de produto ainda preliminares; testes, avaliação independente e CI pendentes. A branch é um ponto de partida rastreável, não fundação concluída.
+**Bloqueios desta etapa:** inspeção integral ainda não executada; acesso à Qnax não verificado; pesquisa de comunidade e código externo parcial; dossiês de produto ainda preliminares; testes, avaliação independente e CI pendentes. A documentação é referência de direção; investigação técnica e provas são condições para a produção futura.

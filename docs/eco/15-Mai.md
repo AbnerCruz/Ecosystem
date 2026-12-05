@@ -1,0 +1,15 @@
+# 15 — Mai: organizações, pessoas e agentes
+
+Mai (antes Instituição) é produto independente de organização do trabalho, não o backend central. Permite compor organizações, relações, autoridade, missões, recursos, agentes e humanos. Não criar receita automática. O [SPEC anterior](../../apps/institution/SPEC.md) M01–M18 é evidência e base de estudo, não prova de maturidade integral.
+
+## Experiência
+Primeiro uso autentica conta/conecta instância autorizada e apresenta estado vazio real. Usuário cria organização e relações, convida humanos, cria/configura agentes, define instruções, modelos, ferramentas, grants e orçamento. Missão recebe objetivo, restrições, recursos e aceites; equipe decide estratégia e dependências. Proprietário acompanha mensagens, execuções, artefatos, custo, bloqueios e revisão, pode pausar/cancelar. Trabalho remoto persiste se worker e provider realmente disponíveis, mesmo com cliente fechado.
+
+## Domínio
+Organization(id, owner, memberships, relations, policies); Participant(human account ou agent id); Agent(instruction revisions, provider/model, tools, budget, status); Grant(subject, resource, actions, limits, expiry, parent); Mission(objective, dependencies, assignee, status, evidence, acceptance); Execution(lease, fencing, checkpoint, attempt, result, cost); Tool(descriptor, provider/version, effects, permissions, health); Approval(action hash, authorized actor, expiry, use); Artifact(hash, media, revision, origin, rights); Message(conversation, author, visibility); Trigger(event/schedule, policy). Papel organizacional não implica acesso a credenciais ou outros apps.
+
+Missão: criada, atribuída, executando, aguardando dependência, bloqueada, submetida, concluída/falha/cancelada. Execução: fila, lease, running, checkpoint, retry, terminal. Dependência cíclica diagnosticada; fencing impede dois workers confirmarem mesma operação; revogação revalidada, orçamento respeitado. Modelos adequados ao trabalho, especialmente engenharia; avaliar qualidade/custo, não fixar nome para sempre. Não confundir assinatura de chat com API.
+
+MAI-E01 composição livre e convites/revogação via Eco. MAI-E02 missão real com dependências, reinício e cliente desligado. MAI-E03 consumir projeto Numa e operar Lunet por capabilities autorizadas, artefato e testes reais; ausência de ferramenta vira dado, não gambiarra. MAI-E04 falha de ferramenta/provider/orçamento preserva progresso e expõe bloqueio. MAI-E05 comunicação bidirecional com agentes externos por contratos/adaptadores estudados. MAI-E06 grants, aprovação por hash, revogação, isolamento e auditoria. MAI-E07 backup/restauração e migração de identidade. MAI-E08 composição não predefinida sem root ou autoelevação.
+
+Preservar decisão ADR-0052 sobre runtime próprio e estudar convergência apenas mediante NN-022. [MCP autorização](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/index.mdx) e segurança são referências, não solução de domínio. A Qnax atual e seus dados não serão modificados nesta fase.
