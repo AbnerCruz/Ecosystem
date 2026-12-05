@@ -1,6 +1,6 @@
 # 02 — Método universal de fundação, investigação e produção
 
-Proposta de evolução do [protocolo vigente](../../governance/protocolo-estudo-desenvolvimento.md), não um protocolo concorrente. Quando reconciliado, haverá uma única autoridade operacional e referências a ela nos AGENTS. O Numa 00–10 é exemplo de profundidade; o formato abaixo é cobertura, não número obrigatório de páginas.
+Registro de rationale e proposta que originou a revisão da §10 do [protocolo canônico](../../governance/protocolo-estudo-desenvolvimento.md) nesta branch. Não constitui autoridade operacional concorrente; após integração governada, a regra será exclusivamente a do protocolo e as referências em AGENTS. Até então, a main permanece vigente. O Numa 00–10 é exemplo de profundidade; o formato abaixo é cobertura, não número obrigatório de páginas.
 
 | Etapa | Ação | Saída e prova |
 |---|---|---|

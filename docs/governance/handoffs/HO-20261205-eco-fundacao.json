@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261205-eco-fundacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-05T17:37:00Z",
+  "timestamp": "2026-12-05T18:36:35Z",
   "agent": {
     "id": "chatgpt",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "docs/eco-fundacao-20261205",
   "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1094",
   "files_changed": [
     "docs/proposals/eco-foundation/00-Indice.md",
     "docs/proposals/eco-foundation/01-Identidade.md",
@@ -27,16 +27,21 @@
     "docs/proposals/eco-foundation/09-Seguranca-operacao.md",
     "docs/proposals/eco-foundation/10-Validacao.md",
     "docs/proposals/eco-foundation/11-Mandato.md",
-    "docs/governance/handoffs/HO-20261205-eco-fundacao.json"
+    "docs/governance/handoffs/HO-20261205-eco-fundacao.json",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "AGENTS.md"
   ],
   "work_completed": [
-    "Direção do proprietário registrada, método universal proposto, auditoria estática inicial, pesquisa externa inicial, contratos conceituais, matriz de testes e mandato de continuação."
+    "Direção do proprietário registrada, método universal proposto, auditoria estática inicial, pesquisa externa inicial, contratos conceituais, matriz de testes e mandato de continuação.",
+    "Candidato de consolidação do método no próprio protocolo canônico (seção 10), com referência em AGENTS; dossiê metodológico é rationale, não segunda autoridade."
   ],
   "verification": [
     {
-      "check": "Referências e estrutura documental",
+      "check": "Referências locais simples e arquivos publicados",
       "kind": "automated",
-      "result": "pending"
+      "result": "passed",
+      "evidence": "Checagem JS de links relativos entre os 12 documentos sem alvos ausentes; API confirmou os 12 arquivos e o handoff no commit 92dc9f2. Não equivale a validação de todos os links ou CI.",
+      "tested_commit": "92dc9f2af864384de02a10214134df58eda547ae"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -51,7 +56,7 @@
     "G1/G2 não encerrados; falta investigação aprofundada e configuração real da Qnax."
   ],
   "next_actions": [
-    "Completar F1–F6 do mandato e reconciliar protocolo normativo em revisão governada.",
+    "Completar F1–F6, validar revisão candidata do protocolo e reconciliar as demais normas; não integrar antes da conclusão e revisão pertinente.",
     "Validar documentos e CI antes de promover PR; não implementar produto antes de G2."
   ],
   "decisions_required": [],
@@ -71,7 +76,7 @@
     },
     {
       "id": "NN-011",
-      "evidence": "Nenhuma norma vigente, arquitetura efetiva ou política alterada sem revisão."
+      "evidence": "Mudança normativa candidata apenas na branch/PR draft; main e política vigentes não alteradas."
     },
     {
       "id": "NN-018",
