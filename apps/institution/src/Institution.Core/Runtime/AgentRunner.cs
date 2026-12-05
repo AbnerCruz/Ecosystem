@@ -238,8 +238,9 @@ public sealed class AgentRunner(Platform p)
             var key = call["key"]!.ToString();
             JsonNode? output; string status;
             string command; JsonObject args;
+            string? badArgs = null;
             try { args = JsonNode.Parse(string.IsNullOrWhiteSpace(call["args"]?.ToString()) ? "{}" : call["args"]!.ToString()) as JsonObject ?? new JsonObject(); }
-            catch { args = new JsonObject(); }
+            catch (Exception ex) { args = new JsonObject(); badArgs = ex.Message; }
             if (fn.StartsWith("custom__"))
             {
                 var tname = p.Db.Read(c => Db.Rows(c, null, "SELECT name FROM tools")).Select(r => (string)r["name"]!).FirstOrDefault(n => "custom__" + n.Replace(".", "_") == fn);
@@ -256,6 +257,8 @@ public sealed class AgentRunner(Platform p)
                 if (st == "rejected") { output = new JsonObject { ["error"] = "approval_rejected", ["approval_id"] = apr }; status = "rejected"; goto record; }
                 if (st == "approved") args["approval_id"] = apr;
             }
+            if (badArgs != null)
+            { output = new JsonObject { ["error"] = "invalid_arguments", ["message"] = "The tool arguments are not valid JSON (often a reply cut off by the output limit). Nothing was executed. Retry with smaller content, e.g. write the file in parts." }; status = "denied"; goto record; }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))
             { output = new JsonObject { ["error"] = "tool_not_enabled", ["message"] = $"'{command}' is not in this agent's tool list" }; status = "denied"; goto record; }
             if (resumed && command == "exec.run" && p.Db.Read(c => Db.Scalar(c, null, "SELECT 1 FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", key), ("$p", actor.PrincipalId))) == null)

@@ -185,4 +185,23 @@ public class AutonomyTests
         // Plain prose that mentions a tool name is not a call.
         Assert.False(AgentRunner.WritesToolCallAsText("Vou usar files.write para salvar.", new JsonArray(new JsonObject { ["function"] = new JsonObject { ["name"] = "files__write" } })));
     }
+
+    [Fact] // Real-AI finding: any files.write over ~4 KB crashed the run ("internal"), because the audit copy was cut mid-JSON
+    public async Task Large_file_write_and_invalid_arguments_do_not_crash_the_run()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "files.*");
+        var big = new string('a', 9000);
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "grande.py", ["content"] = big })));
+        // A reply cut by the output limit: arguments are not valid JSON. The model is told; nothing runs.
+        t.Model.Then(new ModelReply(new JsonObject { ["role"] = "assistant", ["content"] = null, ["tool_calls"] = new JsonArray(new JsonObject { ["id"] = "c1", ["type"] = "function", ["function"] = new JsonObject { ["name"] = "files__write", ["arguments"] = "{\"path\": \"b.py\", \"content\": \"abc" } }) }, 10, 10, null, "length", "s", 1));
+        JsonArray? seen = null;
+        t.Model.Then(m => { seen = (JsonArray)m.DeepClone(); return Text("ok"); });
+        await t.Drain();
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+        Assert.Equal(9000, t.Do("files.read", new() { ["path"] = "grande.py" }, t.As(ag))!["content"]!.ToString().Length);
+        Assert.Contains("invalid_arguments", seen!.Last(m => m?["role"]?.ToString() == "tool")!["content"]!.ToString());
+        Ex.Throws(() => t.Do("files.read", new() { ["path"] = "b.py" }, t.As(ag)), "not_found");
+    }
 }

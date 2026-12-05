@@ -95,7 +95,10 @@ public static class Journal
         if (args is not JsonObject o) return J.S(args);
         var copy = (JsonObject)o.DeepClone();
         foreach (var k in SecretKeys) if (copy.ContainsKey(k)) copy[k] = "[redacted]";
-        var s = J.S(copy);
-        return s.Length > 4000 ? s[..4000] + "…" : s;
+        // Shorten long values, never the serialized text: callers parse the result back (a cut JSON broke every large files.write).
+        foreach (var k in copy.Select(kv => kv.Key).ToList())
+            if (copy[k] is JsonValue v && v.TryGetValue<string>(out var str) && str.Length > 1000) copy[k] = str[..1000] + $"… [{str.Length} chars]";
+            else if (copy[k] is JsonObject or JsonArray && copy[k]!.ToJsonString().Length > 2000) copy[k] = $"[{copy[k]!.ToJsonString().Length} chars omitted]";
+        return J.S(copy);
     }
 }
