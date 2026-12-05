@@ -103,3 +103,66 @@ public class UxSliceTests
         Assert.Contains("Concluída", md);
     }
 }
+
+/// <summary>QA (static review, 05/12): subtask visibility and partial reported cost.</summary>
+public class UxSliceQaTests
+{
+    [Fact]
+    public void Reported_cost_from_some_calls_only_is_partial_not_a_confirmed_total()
+    {
+        var c = CostView.Resolve("priced", "USD", "1", "1", 1000, 1000, 0.5m, reportedCalls: 1, totalCalls: 2);
+        Assert.True(c["partial"]!.GetValue<bool>());
+        Assert.Null(c["divergence"]); // no comparison of a partial value with a full estimate
+        var s = CostView.Summarize([new JsonObject { ["model_calls"] = 2L, ["input_tokens"] = 1000L, ["output_tokens"] = 1000L, ["cost"] = c }]);
+        Assert.True(s["partial"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Run_where_only_one_call_reports_cost_is_partial_in_the_mission()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Mai", null, "missions.*", "knowledge.*");
+        var mid = t.Id("missions.create", new() { ["title"] = "x", ["assignee_id"] = ag });
+        var withCost = ScriptedModel.Calls_(("knowledge.search", new JsonObject { ["query"] = "a" }));
+        t.Model.Then(withCost with { ReportedCost = 0.001m });
+        t.Model.Then(ScriptedModel.Text("fim")); // no reported cost
+        t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "faça", ["mission_id"] = mid });
+        await t.Drain();
+        var cost = (JsonObject)((JsonObject)t.Do("missions.get", new() { ["id"] = mid })!)["cost"]!;
+        Assert.True(cost["partial"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Subtask_link_is_not_authorization_for_rows_results_counts_or_export()
+    {
+        using var t = new Inst();
+        var lead = t.Agent("Líder", null, "missions.*");
+        var other = t.Agent("Outro", null, "missions.*");
+        var orgSecret = t.Org("Restrita");
+        t.Grant(lead, "missions.create", "instance");
+        var parent = t.Id("missions.create", new() { ["title"] = "Mãe", ["assignee_id"] = lead });
+        // A subtask in an org the lead cannot read, created by the owner and assigned to someone else.
+        var hidden = t.Id("missions.create", new() { ["title"] = "Segredo", ["parent_id"] = parent, ["organization_id"] = orgSecret, ["assignee_id"] = other });
+        t.Do("missions.submit", new() { ["id"] = hidden, ["result"] = "conteúdo sigiloso" }, t.As(other));
+        var visible = t.Id("missions.create", new() { ["title"] = "Aberta", ["parent_id"] = parent, ["assignee_id"] = lead });
+
+        var m = (JsonObject)t.Do("missions.get", new() { ["id"] = parent }, t.As(lead))!;
+        var subs = (JsonArray)m["subtasks"]!;
+        Assert.Single(subs);
+        Assert.Equal(visible, subs[0]!["id"]!.ToString());
+        Assert.Equal(1, m["progress"]!["total"]!.GetValue<int>());
+        Assert.DoesNotContain("sigiloso", m.ToJsonString());
+
+        var zip = t.P.ExportHandoff(parent, null, t.As(lead));
+        using var z = ZipFile.OpenRead(zip);
+        foreach (var e in z.Entries.Where(e => e.Name.EndsWith(".md") || e.Name.EndsWith(".json")))
+        {
+            using var r = new StreamReader(e.Open());
+            var text = r.ReadToEnd();
+            Assert.DoesNotContain("sigiloso", text);
+            Assert.DoesNotContain("Segredo", text);
+        }
+        // The owner still sees both.
+        Assert.Equal(2, ((JsonArray)((JsonObject)t.Do("missions.get", new() { ["id"] = parent })!)["subtasks"]!).Count);
+    }
+}

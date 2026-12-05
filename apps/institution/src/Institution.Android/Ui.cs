@@ -68,7 +68,7 @@ public static class Ui
         "open" => "aberta", "ready" => "pronta", "in_progress" => "em execução", "waiting_dependency" => "aguardando dependência", "waiting_approval" => "aguardando aprovação",
         "blocked" => "bloqueada", "review" => "em revisão", "done" => "concluída", "failed" => "falhou", "cancelled" => "cancelada", "queued" => "na fila", "acquired" => "adquirida",
         "running" => "trabalhando", "waiting" => "aguardando", "completed" => "concluída", "interrupted" => "interrompida", "active" => "ativo", "suspended" => "suspenso",
-        "archived" => "arquivada", "disabled" => "desativado", "pending" => "pendente", "approved" => "aprovada", "rejected" => "rejeitada", "used" => "usada", "draft" => "rascunho", "tested" => "testada",
+        "archived" => "arquivada", "disabled" => "desativado", "ok" => "ok", "error" => "com problemas", "healthy" => "ok", "degraded" => "com problemas", "pending" => "pendente", "approved" => "aprovada", "rejected" => "rejeitada", "used" => "usada", "draft" => "rascunho", "tested" => "testada",
         _ => s,
     };
 

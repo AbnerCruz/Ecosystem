@@ -174,7 +174,7 @@ public sealed partial class Platform
         var (mission, arts, packageId) = Db.Write((c, tx) =>
         {
             var m = GetMission(c, tx, missionId);
-            AddOutcomeData(c, tx, m, missionId);
+            AddOutcomeData(c, tx, actor, m, missionId);
             var a = Db.Rows(c, tx, "SELECT id, name, version, sha256, blob FROM artifacts WHERE mission_id=$m", ("$m", missionId));
             var pid = Ids.New("hof");
             Journal.Event(c, tx, Clock, "handoff.exported", actor, missionId, m["organization_id"]?.ToString(), new JsonObject { ["package_id"] = pid });

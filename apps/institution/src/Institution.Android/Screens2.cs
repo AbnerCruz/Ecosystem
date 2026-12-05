@@ -88,6 +88,17 @@ public sealed class MissionScreen(MainActivity a, string id) : ListScreen(a)
         if (state == "review") { actions.Insert(0, ("Aceitar", () => Review("accept"))); actions.Insert(1, ("Rejeitar", () => Review("reject"))); }
         if (state is not ("done" or "cancelled" or "failed")) actions.Add(("Cancelar", () => A.Confirm("Cancelar missão", "As execuções em andamento serão interrompidas.", async () => { await A.Do("missions.cancel", new() { ["id"] = id }, "Cancelada"); _ = Refresh(); })));
         Add(Buttons(actions.ToArray()));
+        var subs = (JsonArray?)m["subtasks"] ?? [];
+        if (subs.Count > 0)
+        {
+            var pr = m["progress"];
+            Add(Section(A, $"Subtarefas · {pr?["done"]} de {pr?["total"]} concluídas"));
+            foreach (var sm in subs)
+                Add(ListRow(A, S(sm, "title"), (S(sm, "assignee_name") is { Length: > 0 } who ? "por " + who : "sem responsável") + (S(sm, "result") is { Length: > 0 } res ? " · " + (res.Length > 80 ? res[..80] + "…" : res) : ""), S(sm, "state"), () => A.Push(new MissionScreen(A, S(sm, "id")))));
+            if (state is not ("done" or "cancelled" or "failed") && subs.Count > 0 && pr?["open"]?.GetValue<int>() == 0 && pr?["in_review"]?.GetValue<int>() == 0)
+                Add(Empty("Todas as subtarefas terminaram. Esta missão não fecha sozinha: revise o conjunto e registre o resultado."));
+        }
+        AddCost(m["cost"] as JsonObject);
         var deps = (JsonArray?)m["depends_on"] ?? [];
         if (deps.Count > 0) { Add(Section(A, "Depende de")); foreach (var d in deps) Add(ListRow(A, S(d, "title"), null, S(d, "state"), () => A.Push(new MissionScreen(A, S(d, "id"))))); }
         Add(Section(A, "Evidências e artefatos"));
@@ -95,8 +106,12 @@ public sealed class MissionScreen(MainActivity a, string id) : ListScreen(a)
         if (arts.Count == 0) Add(Empty("Nenhum artefato."));
         foreach (var x in arts) Add(ListRow(A, S(x, "name") + " v" + S(x, "version"), $"{S(x, "size")} bytes · sha256 {S(x, "sha256")[..12]}… · {S(x, "source")}", null, () => A.Push(new ArtifactScreen(A, S(x, "id")))));
         Add(Section(A, "Execuções"));
-        foreach (var r in (JsonArray?)m["executions"] ?? []) Add(ListRow(A, Label(S(r, "state")), $"{S(r, "trigger")} · {When(S(r, "updated_at"))}{(S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "")}", S(r, "state"), () => A.Push(new RunLogScreen(A, S(r, "id")))));
+        foreach (var r in (JsonArray?)m["executions"] ?? []) Add(ListRow(A, Label(S(r, "state")), $"{TriggerLabel(S(r, "trigger"))} · {When(S(r, "updated_at"))}{(S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "")}", S(r, "state"), () => A.Push(new RunLogScreen(A, S(r, "id")))));
     }
+    private void AddCost(JsonObject? c) { foreach (var v in CostLines.Build(A, c)) Add(v); }
+
+    public static string TriggerLabel(string t) => t switch { "manual" => "iniciada por você", "mission.assigned" => "missão atribuída", "mission.rejected" => "entrega devolvida", "message" => "mensagem", _ => t.StartsWith("trigger:") ? "agendamento" : t };
+
     private async void Assign()
     {
         var agents = (await A.Load("agents.list") as JsonArray) ?? new();
@@ -214,10 +229,10 @@ public sealed class ResourcesScreen(MainActivity a) : ListScreen(a)
             Add(ListRow(A, S(p, "name"), $"{S(p, "base_url")} · {S(p, "default_model")} · custo: {S(p, "cost_policy")}{(p?["secret_configured"]?.GetValue<bool>() == true ? " · chave ok" : " · sem chave")}{(S(p, "last_error").Length > 0 ? " · último erro: " + S(p, "last_error") : "")}",
                 S(p, "state"), () => EditProvider(p!)));
         if (A.IsOwner) Add(Buttons(("Adicionar provedor", AddProvider)));
-        Add(Section(A, "Orçamentos e cotas"));
-        if (acc == null || acc.Count == 0) Add(Empty("Sem contas de recurso: o uso é registrado, mas sem teto. Crie um teto antes de usar provedores pagos."));
+        Add(Section(A, "Orçamentos"));
+        if (acc == null || acc.Count == 0) Add(Empty("Sem orçamento: o uso é registrado, mas não há teto. Crie um antes de usar um provedor pago."));
         foreach (var x in acc ?? []) Add(ListRow(A, $"{S(x, "scope")} · {S(x, "unit")}", $"saldo {S(x, "balance")} · reservado {S(x, "reserved")} · disponível {S(x, "available")} · {S(x, "kind")}{(S(x, "hard") == "1" ? " · rígido" : "")}", S(x, "state"), () => Adjust(x!)));
-        if (A.IsOwner) Add(Buttons(("Nova conta de recurso", NewAccount), ("Histórico de uso", () => A.Push(new UsageScreen(A)))));
+        if (A.IsOwner) Add(Buttons(("Novo orçamento", NewAccount), ("Histórico de uso", () => A.Push(new UsageScreen(A)))));
         Add(Section(A, "Ferramentas personalizadas"));
         var custom = (JsonArray?)tools?["custom"] ?? [];
         if (custom.Count == 0) Add(Empty("Nenhuma. Agentes autorizados podem criar, testar e pedir ativação de ferramentas."));
@@ -225,32 +240,18 @@ public sealed class ResourcesScreen(MainActivity a) : ListScreen(a)
         Add(Section(A, $"Ferramentas nativas ({((JsonArray?)tools?["builtin"])?.Count ?? 0})"));
         Add(ListRow(A, "Ver catálogo", "comandos disponíveis para humanos e agentes", null, () => A.Push(new CatalogScreen(A, (JsonArray?)tools?["builtin"] ?? []))));
         Add(Section(A, "Nós de execução"));
-        foreach (var n in nodes ?? []) Add(ListRow(A, S(n, "name"), $"{n?["capabilities"]?["arch"]} · executor: {n?["capabilities"]?["executor"]?["mode"]} · {S(n, "health")}", S(n, "health").StartsWith("healthy") ? "healthy" : "degraded"));
+        foreach (var n in nodes ?? []) Add(ListRow(A, S(n, "name") == "local" ? "Este servidor" : S(n, "name"),
+            (n?["capabilities"]?["executor"]?["mode"]?.ToString() == "bwrap" ? "Executa programas em área isolada" : "Sem área isolada: agentes não executam programas") + (S(n, "health").StartsWith("healthy") ? "" : " · com problemas"),
+            S(n, "health").StartsWith("healthy") ? "ok" : "error"));
     }
-    private void AddProvider() => A.Form("Novo provedor (OpenAI-compatível)", [("name", "Nome", "OpenRouter", false), ("base_url", "URL base", "https://openrouter.ai/api/v1", false), ("model", "Modelo padrão", null, false),
-        ("secret", "Chave da API (fica só no servidor)", null, false), ("policy", "Custo: priced | declared_free | unknown", "unknown", false), ("currency", "Moeda dos preços (se priced)", "USD", false),
-        ("pin", "Preço por 1M tokens de entrada", null, false), ("pout", "Preço por 1M tokens de saída", null, false)], async v =>
-    {
-        var secretName = "provider-" + Guid.NewGuid().ToString("N")[..6];
-        if (v["secret"].Length > 0 && await A.Do("secrets.set", new() { ["name"] = secretName, ["value"] = v["secret"] }) == null) return;
-        var r = await A.Do("providers.create", new()
-        {
-            ["name"] = v["name"], ["base_url"] = v["base_url"], ["default_model"] = v["model"], ["secret_ref"] = v["secret"].Length > 0 ? secretName : null, ["cost_policy"] = v["policy"],
-            ["currency"] = v["policy"] == "priced" ? v["currency"] : null, ["price_in_per_mtok"] = v["policy"] == "priced" ? v["pin"] : null, ["price_out_per_mtok"] = v["policy"] == "priced" ? v["pout"] : null,
-        }, "Provedor criado");
-        if (r != null) _ = Refresh();
-    });
+    private void AddProvider() => AssistantSetup.NewProvider(A, id => AssistantSetup.ChooseModel(A, id, () => { A.Toast("Provedor pronto."); _ = Refresh(); }));
     private void EditProvider(JsonNode p)
     {
         if (!A.IsOwner) return;
         A.Menu(S(p, "name"),
             ("Testar conexão (lista modelos, sem custo)", async () => { var r = await A.Do("providers.test", new() { ["id"] = S(p, "id") }); if (r != null) A.Toast($"OK: {S(r, "count")} modelos visíveis"); }),
-            ("Trocar modelo/endpoint", () => A.Form("Editar provedor", [("base_url", "URL base", S(p, "base_url"), false), ("model", "Modelo padrão", S(p, "default_model"), false), ("policy", "Custo: priced | declared_free | unknown", S(p, "cost_policy"), false),
-                ("currency", "Moeda", S(p, "currency"), false), ("pin", "Preço entrada/1M", S(p, "price_in_per_mtok"), false), ("pout", "Preço saída/1M", S(p, "price_out_per_mtok"), false)], async v =>
-            {
-                await A.Do("providers.update", new() { ["id"] = S(p, "id"), ["base_url"] = v["base_url"], ["default_model"] = v["model"], ["cost_policy"] = v["policy"], ["currency"] = v["currency"].Length > 0 ? v["currency"] : null,
-                    ["price_in_per_mtok"] = v["pin"].Length > 0 ? v["pin"] : null, ["price_out_per_mtok"] = v["pout"].Length > 0 ? v["pout"] : null }, "Salvo"); _ = Refresh();
-            })),
+            ("Trocar modelo e preço", () => AssistantSetup.ChooseModel(A, S(p, "id"), () => { A.Toast("Salvo"); _ = Refresh(); })),
+            ("Trocar endereço", () => Forms.Ask(A, "Endereço da API", [new QText("base_url", "Endereço", S(p, "base_url"))], async v => await A.Do("providers.update", new() { ["id"] = S(p, "id"), ["base_url"] = v["base_url"] }, "Salvo") is { } && Ok())),
             ("Trocar chave", () => A.Form("Nova chave", [("secret", "Chave da API", null, false)], async v =>
             {
                 var name = S(p, "secret_ref") is { Length: > 0 } sr ? sr : "provider-" + Guid.NewGuid().ToString("N")[..6];
@@ -258,10 +259,18 @@ public sealed class ResourcesScreen(MainActivity a) : ListScreen(a)
             })),
             (S(p, "state") == "active" ? "Desativar" : "Ativar", async () => { await A.Do("providers.update", new() { ["id"] = S(p, "id"), ["state"] = S(p, "state") == "active" ? "disabled" : "active" }); _ = Refresh(); }));
     }
-    private void NewAccount() => A.Form("Nova conta de recurso", [("scope", "Escopo: instance | org:<id> | agent:<id>", "instance", false), ("unit", "Unidade (USD, BRL, tokens…)", "tokens", false), ("amount", "Quantidade (decimal exato)", "200000", false), ("kind", "Tipo: limit | credit | quota | subscription_quota", "limit", false)], async v =>
+    private async void NewAccount()
     {
-        if (await A.Do("resources.create_account", new() { ["scope"] = v["scope"], ["unit"] = v["unit"], ["amount"] = v["amount"], ["kind"] = v["kind"] }, "Conta criada") != null) _ = Refresh();
-    });
+        var scopes = await Choices.Scopes(A, agents: true);
+        Forms.Ask(A, "Novo orçamento",
+        [
+            new QOne("scope", "Vale para", scopes, "instance"),
+            new QOne("unit", "Em quê", [.. Choices.Currencies, new Choice("tokens", "Tokens", "Quantidade de texto processada pelo modelo.")], "USD", Help: "Dinheiro é o recomendado: é o que você paga."),
+            new QText("amount", "Valor", Example: "20", Help: "Número exato. Use vírgula ou ponto."),
+            new QOne("kind", "Tipo", [new Choice("limit", "Teto", "Bloqueia quando acaba."), new Choice("credit", "Crédito", "Saldo pré-pago."), new Choice("quota", "Cota", "Limite do período."), new Choice("subscription_quota", "Cota da assinatura", "Incluído no plano do provedor.")], "limit", Advanced: true),
+        ], async v => await A.Do("resources.create_account", new() { ["scope"] = v["scope"], ["unit"] = v["unit"], ["amount"] = v["amount"].Replace(',', '.'), ["kind"] = v["kind"] }, "Orçamento criado") is { } && Ok(), "Criar");
+    }
+    private bool Ok() { _ = Refresh(); return true; }
     private void Adjust(JsonNode x)
     {
         if (!A.IsOwner) return;
@@ -350,27 +359,30 @@ public sealed class GrantsScreen(MainActivity a, string? subject) : ListScreen(a
     {
         var list = await A.Load("grants.list", subject == null ? new() : new() { ["subject_id"] = subject }) as JsonArray;
         Body.RemoveAllViews();
-        Add(Empty("Autoridade vem só de concessões: ação (ex.: missions.*) sobre um escopo (instance ou org:<id>, inclui subunidades). Papéis e textos não concedem nada."));
+        Add(Empty("Um agente só faz o que alguém concedeu aqui. Cargos e descrições não dão permissão. Toque numa permissão para revogar."));
         foreach (var g in list ?? [])
-            Add(ListRow(A, $"{S(g, "subject_name")}: {S(g, "action")}", $"{S(g, "scope")}{(S(g, "delegable") == "1" ? " · delegável" : "")}{(S(g, "requires_approval") == "1" ? " · exige aprovação" : "")}{(S(g, "revoked_at").Length > 0 ? " · revogada" : "")}",
+            Add(ListRow(A, $"{S(g, "subject_name")}: {ActionName(S(g, "action"))}", $"{(S(g, "scope") == "instance" ? "toda a instituição" : "uma organização")}{(S(g, "delegable") == "1" ? " · pode repassar" : "")}{(S(g, "requires_approval") == "1" ? " · exige aprovação" : "")}{(S(g, "revoked_at").Length > 0 ? " · revogada" : "")}",
                 g?["valid"]?.GetValue<bool>() == true ? "active" : "disabled", null, () => A.Confirm("Revogar", "Revogar esta concessão (e as delegadas a partir dela)? Vale também para trabalho já enfileirado.", async () => { await A.Do("grants.revoke", new() { ["id"] = S(g, "id") }, "Revogada"); _ = Refresh(); })));
     }
+    public static string ActionName(string act) { var parts = act.Split('.'); var (f, _) = Choices.Family(parts[0]); return act == "*" ? "tudo" : parts.Length > 1 && parts[1] != "*" ? f + ": " + parts[1].Replace('_', ' ') : f; }
     private async void Grant()
     {
-        string? who = subject;
-        async Task Go()
+        var who = await Choices.Agents(A);
+        var actions = await Choices.Actions(A);
+        var scopes = await Choices.Scopes(A, agents: false);
+        Forms.Ask(A, "Conceder permissão",
+        [
+            new QOne("who", "Para quem", who, subject, EmptyHelp: "Ainda não há agentes. Crie um em Sede → Criar → Agente, ou configure seu assistente."),
+            new QMany("actions", "O que pode fazer", actions, Help: "Escolha famílias inteiras (por exemplo “Missões: tudo”) ou ações específicas."),
+            new QOne("scope", "Onde", scopes, "instance", Help: "Numa organização, vale também para as unidades dentro dela."),
+            new QToggle("approval", "Cada uso exige aprovação", false, Help: "Você aprova em Gestão antes de a ação acontecer."),
+            new QToggle("delegable", "Pode repassar a outros agentes", false, Advanced: true, Help: "Nunca além do que ele mesmo recebeu."),
+        ], async v =>
         {
-            var orgs = (await A.Load("organizations.list") as JsonArray) ?? new();
-            var scopes = new List<(string, string)> { ("instance", "Toda a instância") }; scopes.AddRange(orgs.Select(o => ("org:" + S(o, "id"), S(o, "name") + " (e subunidades)")));
-            A.PickOne("Escopo", scopes.ToArray(), scope => A.Form("Conceder autoridade", [("action", "Ação (ex.: *, organizations.*, missions.create, exec.run, web.*)", "missions.*", false), ("delegable", "Delegável? (s/n)", "n", false), ("approval", "Exige aprovação? (s/n)", "n", false)], async v =>
-            {
-                await A.Do("grants.create", new() { ["subject_id"] = who, ["action"] = v["action"], ["scope"] = scope, ["delegable"] = v["delegable"].StartsWith("s"), ["requires_approval"] = v["approval"].StartsWith("s") }, "Concedida");
-                _ = Refresh();
-            }, "Conceder"));
-        }
-        if (who != null) { await Go(); return; }
-        var agents = (await A.Load("agents.list") as JsonArray) ?? new();
-        A.PickOne("Para quem", agents.Select(x => (S(x, "id"), S(x, "name"))).ToArray(), async id => { who = id; await Go(); });
+            foreach (var act in v["actions"].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                if (await A.Do("grants.create", new() { ["subject_id"] = v["who"], ["action"] = act, ["scope"] = v["scope"], ["delegable"] = v["delegable"] == "true", ["requires_approval"] = v["approval"] == "true" }) == null) return false;
+            A.Toast("Permissão concedida"); _ = Refresh(); return true;
+        }, "Conceder");
     }
 }
 
