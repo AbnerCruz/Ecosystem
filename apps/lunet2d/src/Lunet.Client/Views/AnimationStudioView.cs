@@ -115,7 +115,7 @@ public sealed class AnimationStudioView : UserControl
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
         root.Children.Add(work);
-        root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.36, 180, 340);
+        root.SizeChanged += (_, e) => _sheet.Fit(e.NewSize.Height, Math.Clamp(e.NewSize.Height * 0.36, 180, 340));
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
 
