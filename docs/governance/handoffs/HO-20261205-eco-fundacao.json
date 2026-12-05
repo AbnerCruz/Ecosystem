@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-eco-fundacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T17:37:00Z",
+  "agent": {
+    "id": "chatgpt",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1",
+  "component": "hub",
+  "state": "working",
+  "branch": "docs/eco-fundacao-20261205",
+  "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/eco-foundation/00-Indice.md",
+    "docs/proposals/eco-foundation/01-Identidade.md",
+    "docs/proposals/eco-foundation/02-Metodo-universal.md",
+    "docs/proposals/eco-foundation/03-Auditoria.md",
+    "docs/proposals/eco-foundation/04-Pesquisa-e-confronto.md",
+    "docs/proposals/eco-foundation/05-Hub.md",
+    "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
+    "docs/proposals/eco-foundation/07-Composicao.md",
+    "docs/proposals/eco-foundation/08-Produtos.md",
+    "docs/proposals/eco-foundation/09-Seguranca-operacao.md",
+    "docs/proposals/eco-foundation/10-Validacao.md",
+    "docs/proposals/eco-foundation/11-Mandato.md",
+    "docs/governance/handoffs/HO-20261205-eco-fundacao.json"
+  ],
+  "work_completed": [
+    "Direção do proprietário registrada, método universal proposto, auditoria estática inicial, pesquisa externa inicial, contratos conceituais, matriz de testes e mandato de continuação."
+  ],
+  "verification": [
+    {
+      "check": "Referências e estrutura documental",
+      "kind": "automated",
+      "result": "pending"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "pending"
+    }
+  ],
+  "known_issues": [
+    "Sem auditoria integral, acesso SSH, execução de testes, validação física ou revisão independente. Nenhuma alteração de runtime."
+  ],
+  "blockers": [
+    "G1/G2 não encerrados; falta investigação aprofundada e configuração real da Qnax."
+  ],
+  "next_actions": [
+    "Completar F1–F6 do mandato e reconciliar protocolo normativo em revisão governada.",
+    "Validar documentos e CI antes de promover PR; não implementar produto antes de G2."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/definition-of-done.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-009",
+      "evidence": "Direção registrada em proposta versionada."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma norma vigente, arquitetura efetiva ou política alterada sem revisão."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado working, gates e testes não declarados concluídos."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "constitution",
+      "architecture"
+    ],
+    "reason": "Proposta de nova direção e governança, sem mudança normativa efetiva."
+  }
+}
