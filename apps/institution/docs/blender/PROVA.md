@@ -31,4 +31,4 @@ O executor limitava todo programa a 512 MB de espaço de endereçamento; o Blend
 
 - Blender instalado no contêiner pelo pacote do Ubuntu (4.0.2); a release atual da Instituição não instala Blender nem liga a uma estação remota.
 - Na máquina da Mai, o bwrap não inicia: isso não foi reproduzido aqui; lá a prova precisa de bwrap funcional (pacote `bubblewrap` e user namespaces sem privilégio habilitados).
-- Nada no aparelho; captura do app, se houver, é do emulador.
+- Nada no aparelho. As capturas `app-*.png` são do **emulador** Android: missão concluída, artefatos com autoria e o PNG anexado aberto no app. Antes desta branch o app mostrava o PNG como texto quebrado; agora mostra imagens e avisa sobre arquivos binários.

@@ -170,9 +170,29 @@ public sealed class ArtifactScreen(MainActivity a, string id) : ListScreen(a)
         A.SetTitle(S(x, "name"));
         Line("Versão", S(x, "version")); Line("SHA-256", S(x, "sha256") + (x["hash_verified"]?.GetValue<bool>() == true ? "  ✓ verificado" : "  ✗ divergente"));
         Line("Origem (proveniência)", S(x, "source")); Line("Criado", When(S(x, "created_at")));
+        var mt = S(x, "media_type");
+        if (mt.StartsWith("image/"))
+        {
+            // Images are shown as images, from the verified bytes (never decoded as text).
+            try
+            {
+                var bytes = await A.Api.Download("/api/v1/artifacts/" + id + "/content");
+                var bmp = global::Android.Graphics.BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length);
+                if (bmp != null)
+                {
+                    var img = new global::Android.Widget.ImageView(A) { ContentDescription = S(x, "name") };
+                    img.SetAdjustViewBounds(true); img.SetImageBitmap(bmp); img.SetPadding(Dp(A, 16), Dp(A, 8), Dp(A, 16), Dp(A, 8));
+                    Add(img); return;
+                }
+            }
+            catch (ApiException) { }
+            Add(Empty("Não foi possível mostrar a imagem."));
+            return;
+        }
+        if (!mt.StartsWith("text/") && mt.Length > 0 && mt != "application/json") { Add(Empty($"Arquivo binário ({mt}). Use Exportar na missão para baixá-lo.")); return; }
         var content = Text(A, "", 13); content.SetTextIsSelectable(true); content.Typeface = global::Android.Graphics.Typeface.Monospace;
         content.SetPadding(Dp(A, 16), Dp(A, 8), Dp(A, 16), Dp(A, 8));
-        if (S(x, "media_type") == "text/markdown") SetMarkdown(content, S(x, "content")); else content.Text = S(x, "content");
+        if (mt == "text/markdown") SetMarkdown(content, S(x, "content")); else content.Text = S(x, "content");
         Add(content);
     }
 }

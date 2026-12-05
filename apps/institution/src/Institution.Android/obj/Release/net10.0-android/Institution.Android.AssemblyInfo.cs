@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Institution.Android")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("0.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+7e4146c974dd30c3eec9dc1ed55233656dac9500")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+371308716d230b47464db14c8d66e43716f729df")]
 [assembly: System.Reflection.AssemblyProductAttribute("Institution.Android")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Institution.Android")]
 [assembly: System.Reflection.AssemblyVersionAttribute("0.1.0.0")]

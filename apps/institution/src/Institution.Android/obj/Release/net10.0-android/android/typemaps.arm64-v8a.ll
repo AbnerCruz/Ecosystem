@@ -33,7 +33,7 @@ target triple = "aarch64-unknown-linux-android21"
 ; Managed modules map
 @map_modules = dso_local local_unnamed_addr global [3 x %struct.TypeMapModule] [
 	%struct.TypeMapModule {
-		[16 x i8] [ i8 u0xaf, i8 u0x87, i8 u0x52, i8 u0xf8, i8 u0x0a, i8 u0xf0, i8 u0x06, i8 u0x47, i8 u0x9d, i8 u0xcc, i8 u0x69, i8 u0xd4, i8 u0xc6, i8 u0xa9, i8 u0xcc, i8 u0x39 ], ; module_uuid: f85287af-f00a-4706-9dcc-69d4c6a9cc39
+		[16 x i8] [ i8 u0x28, i8 u0x2c, i8 u0x60, i8 u0x72, i8 u0xa0, i8 u0x44, i8 u0x2f, i8 u0x46, i8 u0xbe, i8 u0x8f, i8 u0x0d, i8 u0x0f, i8 u0x0b, i8 u0x4f, i8 u0xc9, i8 u0x7d ], ; module_uuid: 72602c28-44a0-462f-be8f-0d0f0b4fc97d
 		i32 1, ; uint32_t entry_count
 		i32 0, ; uint32_t duplicate_count
 		ptr @module0_managed_to_java, ; TypeMapModuleEntry* map
