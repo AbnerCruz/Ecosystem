@@ -26,9 +26,18 @@ Todas as provas automatizadas existentes usam `ScriptedModel`, um modelo roteiri
 |---|---|---|
 | [01-Auditoria-interna.md](01-Auditoria-interna.md) | Auditoria por subsistema (S1–S14), confronto com doc 15 e MAI-E01..E08, PRs relacionados | rascunho |
 | [02-Perguntas-lacunas-e-requisitos.md](02-Perguntas-lacunas-e-requisitos.md) | Cobertura das perguntas do proprietário (#1099), princípio de prova, requisitos candidatos MAI-R01..R15, referência Temporal, pendências de G1 | rascunho |
-| 03-Referencias-e-comunidades | Estudo crítico de referências e comunidades (insumo: [relatório de pesquisa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md)) | **pendente** |
-| 04–n | Identidade e produto acabado, jornadas/UX, domínio e estados, arquitetura, dados e migração, offline/online, segurança e grants, extensibilidade, distribuição, matriz de capacidades, validação, roadmap e mandato | **pendente** |
+| [03-Referencias-e-comunidades.md](03-Referencias-e-comunidades.md) | Referências (Temporal, LangGraph, MCP, A2A, AutoGen/MAF, CrewAI, n8n, Odoo/ERPNext, GitHub/Linear, Claude Code/Codex, Devin, Dots/Grok Bot) com licença, adotar/rejeitar e confiança; escuta de comunidades | rascunho |
+| [04-Identidade-produto-e-jornadas.md](04-Identidade-produto-e-jornadas.md) | Identidade, público, produto acabado, jornadas J1–J9, UX, acessibilidade e estados visíveis | rascunho |
+| [05-Dominio-estados-e-falhas.md](05-Dominio-estados-e-falhas.md) | Entidades, máquinas de estado, invariantes I1–I17, modos de falha F1–F29, MAI-R16..R24 | rascunho |
+| [06-Arquitetura-dados-e-operacao.md](06-Arquitetura-dados-e-operacao.md) | Subsistemas e ownership, ADR-0052, dados, migração, backup, offline/online, operação e limites, MAI-R40..R47 | rascunho |
+| [07-Seguranca-permissoes-e-integracoes.md](07-Seguranca-permissoes-e-integracoes.md) | Autoridade, permissões delegáveis, segurança, privacidade, direitos/proveniência, integrações por contrato Eco, agentes externos, MAI-R48..R56 | rascunho |
+| [08-Matriz-de-capacidades-e-validacao.md](08-Matriz-de-capacidades-e-validacao.md) | Matriz MAI-E × MAI-R × estado × prova; missões de prova PV-01..13 pela própria Mai; falha como dado | rascunho |
+| [09-Confronto-roadmap-e-mandato.md](09-Confronto-roadmap-e-mandato.md) | Contradições C1–C14, decisões pendentes propostas, roadmap proposto F0–F6 (autoridade: `apps/institution/ROADMAP.md`), mandato e gates | rascunho |
+
+### Mapa de IDs de requisito
+
+MAI-R01..R15 em 02 §3 · MAI-R16..R24 em 05 §8 · MAI-R40..R47 em 06 · MAI-R48..R56 em 07. A faixa R25..R39 não é usada. Matriz única em 08 §3. Decisões pendentes propostas aparecem em 04, 05 e 09, mas **nenhuma está registrada em `decisions.json`**: cabe ao proprietário decidir.
 
 ## Retomada
 
-Para retomar, leia este README, depois 01 e 02, e por último os relatórios em `docs/eco/investigacao-claude-1095/`. O próximo passo está registrado na Issue #1099. Os PRs #1092 e #1093 pertencem a outra sessão. Eles são só lidos e precisam ser reconciliados quando forem integrados, porque números de linha de `apps/institution` podem mudar.
+Para retomar, leia este README, depois 02 (princípio de prova), 08 (matriz) e 09 (mandato e gates); 01 e 03–07 são a base de evidência. O próximo passo está registrado na Issue #1099. Os PRs #1092 e #1093 pertencem a outra sessão. Eles são só lidos e precisam ser reconciliados quando forem integrados, porque números de linha de `apps/institution` podem mudar.

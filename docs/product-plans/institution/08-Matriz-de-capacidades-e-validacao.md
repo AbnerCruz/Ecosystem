@@ -1,6 +1,6 @@
 # 08 — Matriz de capacidades e plano de validação
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md). Requisitos MAI-R16..R39, se criados nos documentos 03–05, **não foram lidos aqui** e devem ser incorporados à matriz na reconciliação **[lacuna]**.
+> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md). MAI-R16..R24 em [05 §8](05-Dominio-estados-e-falhas.md), incorporados à matriz §3 na reconciliação do coordenador (faixa R25..R39 não usada).
 > Nenhum teste foi executado nesta missão. "Evidência existente" significa que o artefato existe no repositório ou em handoff, não que foi reproduzido.
 
 ## 1. Níveis de prova (P3)
@@ -50,6 +50,15 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | R13 | Conclusão verificada por independente | **[lacuna]** | A, C | revisão humana opcional | `InstitutionTests.cs:192` |
 | R14 | Recursos de outros Products por capability e grant por recurso | **[lacuna]** | C | nenhuma | doc 17 |
 | R15 | Grant por recurso e `limits` aplicado | **[main]** campo morto | A | nenhuma | `Commands.Institution.cs:260,290,310` |
+| R16 | Revogação impede o próximo efeito | por comando/passo **[teste-declarado]**; por efeito **[lacuna]** | A, B | A parcial | `InstitutionTests.cs:116` |
+| R17 | Falha de escrita/disco nunca declarada como salva | **[não testado]** | A, B | nenhuma | — |
+| R18 | Rede/provedor indisponível como espera visível, sem fallback silencioso | classificação **[teste-declarado]**; custo e `blocked` **[lacuna]** | A, B | A parcial | `InstitutionTests.cs:253` |
+| R19 | Esperas por decisão com prazo e `blocked` visível | **[lacuna]** | A | nenhuma | `Platform.cs:197` |
+| R20 | Uso atômico de aprovação | hipótese **[não testado]** | A | nenhuma | `Platform.cs:135` |
+| R21 | Estado e causa legíveis; acessibilidade mínima | texto de vazio **[main]**; acessibilidade **[lacuna]** | A, D | parcial | 04 §5–6 |
+| R22 | Backup, restauração e migração completos | backup/restore **[teste-declarado]**; resto **[lacuna]** | B, D | A | `ExecutionTests.cs:334` |
+| R23 | Primeiro uso vazio, limites explicados | vazio **[teste-declarado]**; guiado **[candidata]** (#1093) | A, D | A | `InstitutionTests.cs:42` |
+| R24 | Declaração das três condições de risco | injeção sem autoridade **[teste-declarado]**; combinação **[lacuna]** | A, C | A parcial | `InstitutionTests.cs:132` |
 | R40 | Migração de esquema versionada | **[lacuna]** | A, B | nenhuma | `Db.cs:99,105` |
 | R41 | Retenção explícita | **[lacuna]** | A, B | nenhuma | 01 §S5 |
 | R42 | Backup operável e restore em máquina limpa | A **[teste-declarado]**; B **[não testado]** | A, B | A | `ExecutionTests.cs:334` |
