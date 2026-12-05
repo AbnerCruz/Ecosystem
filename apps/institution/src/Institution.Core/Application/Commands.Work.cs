@@ -29,7 +29,7 @@ public sealed partial class Platform
 
         Add(new("missions.create", "Create a mission (unit of work) with acceptance criteria, optional assignee and dependencies.",
             Sch.Obj(["title"], ("title", Sch.Str(max: 300)), ("description", Sch.Str(max: 50000)), ("organization_id", Sch.Str()), ("goal_id", Sch.Str()), ("parent_id", Sch.Str()),
-                ("acceptance", Sch.Str(max: 10000)), ("requires_evidence", Sch.Bool()), ("requires_human_acceptance", Sch.Bool()), ("assignee_id", Sch.Str()), ("priority", Sch.Int()),
+                ("acceptance", Sch.Str(max: 10000)), ("reviewer_id", Sch.Str("Who reviews the delivery (agent or person). Routing only: deciding still needs a missions.review grant.")), ("requires_evidence", Sch.Bool()), ("requires_human_acceptance", Sch.Bool()), ("assignee_id", Sch.Str()), ("priority", Sch.Int()),
                 ("due_at", Sch.Str()), ("depends_on", Sch.Arr(Sch.Str()))),
             Mode.Mutate, Auth.Grant, (x, a) =>
             {
@@ -43,6 +43,7 @@ public sealed partial class Platform
                     ("$du", J.Opt(a, "due_at")), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
                 foreach (var d in (a["depends_on"] as JsonArray) ?? []) AddDependency(x, id, d!.ToString());
                 x.Event("mission.created", id, org, new JsonObject { ["title"] = J.Req(a, "title") });
+                if (J.Opt(a, "reviewer_id") is string rv) SetReviewer(x, id, rv);
                 if (J.Opt(a, "assignee_id") is string who) Assign(x, id, who);
                 else Refresh(x, id);
                 return GetMission(x.C, x.Tx, id);
@@ -88,7 +89,12 @@ public sealed partial class Platform
                 foreach (var e in ev) if (e!.ToString().StartsWith("art_") && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM artifacts WHERE id=$i", ("$i", e.ToString())) == null)
                         throw new DomainException("invalid_evidence", $"Artifact {e} does not exist", 422);
                 Db.Exec(x.C, x.Tx, "UPDATE missions SET result=$r, evidence=$e, updated_at=$n, version=version+1 WHERE id=$i", ("$r", J.Req(a, "result")), ("$e", J.S(ev)), ("$n", x.Now), ("$i", row["id"]));
-                SetMissionState(x, (string)row["id"]!, (long)row["requires_human_acceptance"]! == 1 ? "review" : "done", null);
+                var reviewer = ReviewerOf(x.C, x.Tx, (string)row["id"]!);
+                if (reviewer != null && reviewer == row["assignee_id"] as string) throw new DomainException("invalid_reviewer", "The assignee cannot review its own delivery; name another reviewer", 422);
+                SetMissionState(x, (string)row["id"]!, (long)row["requires_human_acceptance"]! == 1 || reviewer != null ? "review" : "done", null);
+                // Wake an agent reviewer; it still needs a missions.review grant to decide (designation is routing, not authority).
+                if (reviewer != null && reviewer.StartsWith("agt_"))
+                    EnqueueRun(x, reviewer, (string)row["id"]!, "mission.review_requested", new JsonObject { ["prompt"] = $"Revise a entrega da missão {row["id"]} usando as evidências anexadas e decida com missions.review." }, $"review:{row["id"]}:{row["version"]}");
                 return GetMission(x.C, x.Tx, (string)row["id"]!);
             }));
         Add(new("missions.review", "Accept or reject a submitted mission. Rejection returns it to the assignee with feedback.",
@@ -123,7 +129,9 @@ public sealed partial class Platform
         Add(new("missions.get", "Mission details with dependencies, executions and artifacts.", Sch.Obj(["id"], ("id", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
         {
             var m = GetMission(x.C, null, J.Req(a, "id"));
-            if (m["assignee_id"]?.ToString() != x.Actor.PrincipalId && m["created_by"]?.ToString() != x.Actor.PrincipalId) x.Require("missions.read", m["organization_id"]?.ToString());
+            if (m["assignee_id"]?.ToString() != x.Actor.PrincipalId && m["created_by"]?.ToString() != x.Actor.PrincipalId
+                && !(m["reviewer_id"]?.ToString() == x.Actor.PrincipalId && x.Allowed("missions.review", m["organization_id"]?.ToString())))
+                x.Require("missions.read", m["organization_id"]?.ToString());
             m["executions"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, agent_id, state, wait_reason, step, trigger, created_at, updated_at, usage FROM executions WHERE mission_id=$i ORDER BY created_at DESC LIMIT 50", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray());
             m["artifacts"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, name, version, sha256, size, media_type, source FROM artifacts WHERE mission_id=$i ORDER BY created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
             AddProgressAndCost(x.C, x.Actor, m, J.Req(a, "id"));
@@ -259,11 +267,23 @@ public sealed partial class Platform
             foreach (var r in Db.Rows(x.C, x.Tx, "SELECT mission_id FROM mission_deps WHERE depends_on=$i", ("$i", id))) Refresh(x, (string)r["mission_id"]!);
     }
 
+    /// <summary>Designated reviewer, stored as a relation (reviewer → mission) so older builds keep reading the same schema.</summary>
+    internal static string? ReviewerOf(SqliteConnection c, SqliteTransaction? tx, string missionId)
+        => Db.Scalar(c, tx, "SELECT from_id FROM relations WHERE to_id=$m AND type='mission_reviewer' ORDER BY created_at DESC LIMIT 1", ("$m", missionId)) as string;
+
+    private void SetReviewer(Ctx x, string missionId, string reviewer)
+    {
+        if (Db.Scalar(x.C, x.Tx, "SELECT 1 FROM principals WHERE id=$i AND state='active'", ("$i", reviewer)) == null) throw new DomainException("not_found", "Reviewer not found", 404);
+        Db.Exec(x.C, x.Tx, "INSERT INTO relations(id,from_id,to_id,type,created_by,created_at) VALUES($i,$f,$t,'mission_reviewer',$c,$n)", ("$i", Ids.New("rel")), ("$f", reviewer), ("$t", missionId), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
+        x.Event("mission.reviewer_set", missionId, OrgOf(x.C, x.Tx, "missions", missionId), new JsonObject { ["reviewer_id"] = reviewer });
+    }
+
     internal static JsonObject GetMission(SqliteConnection c, SqliteTransaction? tx, string id)
     {
         var m = J.RowToJson(Must(c, tx, "missions", id), "evidence");
         m["depends_on"] = new JsonArray(Db.Rows(c, tx, "SELECT d.depends_on AS id, o.title, o.state FROM mission_deps d JOIN missions o ON o.id=d.depends_on WHERE d.mission_id=$i", ("$i", id)).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
         m["assignee_name"] = Db.Scalar(c, tx, "SELECT name FROM principals WHERE id=$i", ("$i", m["assignee_id"]?.ToString())) as string;
+        if (ReviewerOf(c, tx, id) is string rv) { m["reviewer_id"] = rv; m["reviewer_name"] = Db.Scalar(c, tx, "SELECT name FROM principals WHERE id=$i", ("$i", rv)) as string; }
         return m;
     }
 

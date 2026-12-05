@@ -233,6 +233,15 @@ public sealed class AgentRunner(Platform p)
             }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))
             { output = new JsonObject { ["error"] = "tool_not_enabled", ["message"] = $"'{command}' is not in this agent's tool list" }; status = "denied"; goto record; }
+            if (resumed && command == "exec.run" && p.Db.Read(c => Db.Scalar(c, null, "SELECT 1 FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", key), ("$p", actor.PrincipalId))) == null)
+            {
+                // A program was running when the service stopped (OpenHands does the same: tool calls are not idempotent). Never re-run it blindly:
+                // tell the agent, which inspects the workspace and decides.
+                output = new JsonObject { ["error"] = "interrupted", ["message"] = "The program was running when the service restarted and its result was lost. The workspace may be partially changed. Inspect it before running anything again." };
+                status = "interrupted";
+                Fenced(lease, (c, tx) => Journal.Event(c, tx, p.Clock, "execution.tool_interrupted", actor, lease.ExecutionId, null, new JsonObject { ["tool"] = command, ["key"] = key }));
+                goto record;
+            }
             if (resumed && p.Commands.TryGetValue(command, out var dd) && dd.Mode == Mode.External && IsExternalEffect(command, args))
             {
                 // The process died while an external effect was in flight: never repeat it blindly.

@@ -281,6 +281,8 @@ public sealed partial class Platform
             var mr = Db.Row(x.C, null, "SELECT assignee_id, created_by, organization_id FROM missions WHERE id=$i", ("$i", m));
             if (mr != null && (mr["assignee_id"] as string == x.Actor.PrincipalId || mr["created_by"] as string == x.Actor.PrincipalId)) return true;
             if (mr != null && x.Allowed("missions.read", mr["organization_id"] as string)) return true;
+            // The designated reviewer reads the evidence only with review authority over that scope (designation alone is not authority).
+            if (mr != null && ReviewerOf(x.C, null, m) == x.Actor.PrincipalId && x.Allowed("missions.review", mr["organization_id"] as string)) return true;
         }
         if (r["organization_id"] is string o) return x.Allowed("artifacts.read", o) || Db.Scalar(x.C, null, "SELECT 1 FROM memberships WHERE principal_id=$p AND organization_id=$o", ("$p", x.Actor.PrincipalId), ("$o", o)) != null;
         return false;

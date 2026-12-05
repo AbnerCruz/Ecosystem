@@ -33,7 +33,7 @@ target triple = "x86_64-unknown-linux-android21"
 ; Managed modules map
 @map_modules = dso_local local_unnamed_addr global [3 x %struct.TypeMapModule] [
 	%struct.TypeMapModule {
-		[16 x i8] [ i8 u0x11, i8 u0x35, i8 u0x05, i8 u0x3a, i8 u0xd0, i8 u0x1d, i8 u0x49, i8 u0x4e, i8 u0xa6, i8 u0x7a, i8 u0x8d, i8 u0xde, i8 u0x51, i8 u0xf7, i8 u0xe3, i8 u0x46 ], ; module_uuid: 3a053511-1dd0-4e49-a67a-8dde51f7e346
+		[16 x i8] [ i8 u0x70, i8 u0x70, i8 u0x02, i8 u0xdb, i8 u0x11, i8 u0xd4, i8 u0x85, i8 u0x47, i8 u0x97, i8 u0xa6, i8 u0xa4, i8 u0xcb, i8 u0x03, i8 u0xbd, i8 u0x3e, i8 u0x7b ], ; module_uuid: db027070-d411-4785-97a6-a4cb03bd3e7b
 		i32 1, ; uint32_t entry_count
 		i32 0, ; uint32_t duplicate_count
 		ptr @module0_managed_to_java, ; TypeMapModuleEntry* map
@@ -7126,7 +7126,7 @@ target triple = "x86_64-unknown-linux-android21"
 
 @module0_managed_to_java = internal dso_local constant [1 x %struct.TypeMapModuleEntry] [
 	%struct.TypeMapModuleEntry {
-		i32 u0x02000007, ; uint32_t type_token_id
+		i32 u0x02000013, ; uint32_t type_token_id
 		i32 1711; uint32_t java_map_index
 	} ; 0
 ], align 4
@@ -51030,7 +51030,7 @@ target triple = "x86_64-unknown-linux-android21"
 	}, ; 1710
 	%struct.TypeMapJava {
 		i32 0, ; uint32_t module_index
-		i32 u0x02000007, ; uint32_t type_token_id
+		i32 u0x02000013, ; uint32_t type_token_id
 		i32 7040; uint32_t java_name_index
 	}, ; 1711
 	%struct.TypeMapJava {

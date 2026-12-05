@@ -118,11 +118,26 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         var now = p.Clock.Now;
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))
+        {
+            // Overlap policy "skip" (as Temporal schedules): while a run started by this trigger is unfinished, a due firing is skipped, never stacked.
+            var busy = p.Db.Read(c => Db.Scalar(c, null, "SELECT id FROM executions WHERE trigger=$t AND state NOT IN ('completed','failed','cancelled') LIMIT 1", ("$t", $"trigger:{t["kind"]}:{t["id"]}")) as string);
+            if (busy != null)
+            {
+                var nx = Scheduling.Next((string)t["kind"]!, (string)t["spec"]!, now);
+                p.Db.Write((c, tx) =>
+                {
+                    Db.Exec(c, tx, "UPDATE triggers SET next_at=$nx WHERE id=$i", ("$nx", Ids.Ts(nx!.Value)), ("$i", t["id"]));
+                    Journal.Audit(c, tx, p.Clock, null, "triggers.fire", null, new JsonObject { ["trigger"] = (string)t["id"]!, ["skipped_because_running"] = busy }, "skipped:overlap");
+                    return 0;
+                });
+                continue;
+            }
             Fire(t, $"trigger:{t["id"]}:{t["next_at"]}", new JsonObject { ["prompt"] = (string)t["prompt"]!, ["scheduled_for"] = (string)t["next_at"]! }, () =>
             {
                 var next = Scheduling.Next((string)t["kind"]!, (string)t["spec"]!, now);
                 p.Db.Write((c, tx) => Db.Exec(c, tx, "UPDATE triggers SET next_at=$nx, last_fired_at=$n WHERE id=$i", ("$nx", Ids.Ts(next!.Value)), ("$n", Ids.Ts(now)), ("$i", t["id"])));
             });
+        }
 
         var cursor = long.TryParse(p.Setting("triggers.event_cursor"), out var cur) ? cur : p.LastEventSeq();
         var evTriggers = p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind='event'"));

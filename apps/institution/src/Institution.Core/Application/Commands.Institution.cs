@@ -203,10 +203,15 @@ public sealed partial class Platform
             {
                 var home = J.Opt(a, "home_org_id"); if (home != null) Must(x.C, x.Tx, "organizations", home);
                 var provider = J.Opt(a, "provider_id"); if (provider != null) Must(x.C, x.Tx, "providers", provider);
+                // An agent creating a helper without naming a provider shares its own provider/model (same budgets and quotas apply);
+                // otherwise the helper would wait forever for a model it cannot configure.
+                var model = J.Opt(a, "model");
+                if (provider == null && x.Actor.Kind == "agent" && Db.Row(x.C, x.Tx, "SELECT provider_id, model FROM agents WHERE id=$i", ("$i", x.Actor.PrincipalId)) is { } creator)
+                { provider = creator["provider_id"] as string; model ??= creator["model"] as string; }
                 var id = Ids.New("agt");
                 Db.Exec(x.C, x.Tx, "INSERT INTO principals(id,kind,name,created_at,updated_at) VALUES($i,'agent',$n,$t,$t)", ("$i", id), ("$n", J.Req(a, "name")), ("$t", x.Now));
                 Db.Exec(x.C, x.Tx, "INSERT INTO agents(id,home_org_id,description,instructions,provider_id,model,tools,max_steps,activation,created_by,created_at,updated_at) VALUES($i,$h,$d,$in,$p,$m,$tl,$ms,$ac,$c,$t,$t)",
-                    ("$i", id), ("$h", home), ("$d", J.Opt(a, "description") ?? ""), ("$in", J.Opt(a, "instructions") ?? ""), ("$p", provider), ("$m", J.Opt(a, "model")),
+                    ("$i", id), ("$h", home), ("$d", J.Opt(a, "description") ?? ""), ("$in", J.Opt(a, "instructions") ?? ""), ("$p", provider), ("$m", model),
                     ("$tl", J.S(a["tools"] ?? new JsonArray())), ("$ms", Math.Clamp(J.Int(a, "max_steps", 12), 1, 100)),
                     ("$ac", J.S(a["activation"] ?? new JsonObject { ["on_message"] = true, ["on_mission"] = true })), ("$c", x.Actor.PrincipalId), ("$t", x.Now));
                 if (home != null) Db.Exec(x.C, x.Tx, "INSERT INTO memberships(id,principal_id,organization_id,role,created_by,created_at) VALUES($i,$p,$o,'member',$c,$t)",

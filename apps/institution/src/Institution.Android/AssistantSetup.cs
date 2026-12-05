@@ -111,17 +111,31 @@ public static class AssistantSetup
         [
             new QText("name", "Nome", Example: "Mai"),
             new QToggle("organize", "Pode criar e organizar missões na instituição", true, Help: "Sem isso, ele só conversa. Você muda depois em Gestão → Permissões."),
+            new QToggle("schedule", "Pode agendar o próprio trabalho", false, Help: "Ele trabalha num horário ou quando algo acontece, mesmo com o app fechado."),
+            new QToggle("exec", "Pode executar programas no servidor", false, Help: "Sempre na área isolada: sem internet, sem seus arquivos e sem segredos."),
+            new QToggle("helpers", "Pode criar agentes auxiliares", false, Help: "Por exemplo, um revisor. Eles nunca recebem mais permissão do que o assistente tem."),
         ], async v =>
         {
             var ag = await a.Do("agents.create", new()
             {
                 ["name"] = v["name"], ["description"] = "Assistente pessoal", ["provider_id"] = providerId, ["model"] = model.Id,
                 ["instructions"] = "Você é o assistente pessoal do dono desta instituição. Receba ordens, organize o trabalho em missões quando fizer sentido, peça aprovação quando necessário e responda com clareza em português.",
-                ["tools"] = new JsonArray("messages.*", "missions.*", "knowledge.*", "files.*", "artifacts.*"),
+                ["tools"] = new JsonArray(new[] { "messages.*", "missions.*", "knowledge.*", "files.*", "artifacts.*" }
+                    .Concat(v["schedule"] == "true" ? ["triggers.*"] : []).Concat(v["exec"] == "true" ? ["exec.run"] : []).Concat(v["helpers"] == "true" ? ["agents.create", "grants.create"] : [])
+                    .Select(x => (JsonNode)x).ToArray()),
             });
             if (ag == null) return false;
             var id = S(ag, "id");
-            if (v["organize"] == "true") await a.Do("grants.create", new() { ["subject_id"] = id, ["action"] = "missions.*", ["scope"] = "instance", ["delegable"] = false, ["requires_approval"] = false });
+            var helpers = v["helpers"] == "true";
+            // Each switch becomes explicit grants, visible and revocable in Gestão → Permissões. Delegable only what helpers may receive.
+            var grants = new List<(string act, bool deleg)>();
+            if (v["organize"] == "true") grants.Add(("missions.*", helpers));
+            if (helpers) grants.Add(("artifacts.*", true));
+            if (v["schedule"] == "true") { grants.Add(("triggers.create", false)); grants.Add(("triggers.fire", false)); }
+            if (v["exec"] == "true") grants.Add(("exec.run", false));
+            if (helpers) { grants.Add(("agents.create", false)); grants.Add(("grants.create", false)); }
+            foreach (var (act, deleg) in grants)
+                if (await a.Do("grants.create", new() { ["subject_id"] = id, ["action"] = act, ["scope"] = "instance", ["delegable"] = deleg, ["requires_approval"] = false }) == null) return false;
             var conv = await a.Do("conversations.create", new() { ["title"] = v["name"], ["participants"] = new JsonArray(id), ["kind"] = "direct" });
             a.Toast($"{v["name"]} está pronto. Modelo: {model.Name}.");
             if (conv != null) { a.SwitchTab(1); a.Push(new ChatScreen(a, S(conv, "id"), v["name"])); }

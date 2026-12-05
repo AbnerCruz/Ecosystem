@@ -27,3 +27,9 @@
 /home/user/Ecosystem/apps/institution/src/Institution.Server/obj/Release/net10.0/institution.pdb
 /home/user/Ecosystem/apps/institution/src/Institution.Server/obj/Release/net10.0/Institution.Server.genruntimeconfig.cache
 /home/user/Ecosystem/apps/institution/src/Institution.Server/obj/Release/net10.0/ref/institution.dll
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.staticwebassets.endpoints.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.deps.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.runtimeconfig.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.dll
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.pdb

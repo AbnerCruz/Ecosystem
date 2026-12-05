@@ -47,7 +47,8 @@ public sealed partial class Platform
 
     /// <summary>Same rule as missions.list/missions.get: assignee, creator, or a missions.read grant on its organization.</summary>
     internal bool CanSeeMission(SqliteConnection c, SqliteTransaction? tx, Actor actor, Dictionary<string, object?> r)
-        => r["assignee_id"] as string == actor.PrincipalId || r["created_by"] as string == actor.PrincipalId || Authz.Allowed(c, tx, Clock, actor, "missions.read", r["organization_id"] as string);
+        => r["assignee_id"] as string == actor.PrincipalId || r["created_by"] as string == actor.PrincipalId || Authz.Allowed(c, tx, Clock, actor, "missions.read", r["organization_id"] as string)
+           || (ReviewerOf(c, tx, (string)r["id"]!) == actor.PrincipalId && Authz.Allowed(c, tx, Clock, actor, "missions.review", r["organization_id"] as string));
 
     /// <summary>Readable outcome section of MISSION.md: result, subtasks (who did what) and review, matching mission.json.</summary>
     internal static void AppendOutcome(System.Text.StringBuilder md, JsonObject m)
