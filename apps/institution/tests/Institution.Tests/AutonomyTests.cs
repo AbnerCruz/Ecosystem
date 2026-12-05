@@ -215,4 +215,30 @@ public class AutonomyTests
         t.Clock.Advance(TimeSpan.FromSeconds(61)); t.W.Tick();
         Assert.Single((JsonArray)t.Do("executions.list", new() { ["agent_id"] = ag })!);
     }
+
+    [Fact] // Real-AI run 4: the model repeated files.write without content for minutes. Guidance after 2, failure with reason at 5.
+    public async Task Repeated_identical_failing_call_gets_guidance_then_stops()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "files.*");
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        JsonArray? third = null;
+        for (var i = 0; i < 6; i++)
+        {
+            var n = i;
+            t.Model.Then(m => { if (n == 3) third = (JsonArray)m.DeepClone(); return Calls_(("files.write", new JsonObject { ["path"] = "t.py" })); });
+        }
+        await t.Drain();
+        Assert.Contains("append=true", third!.Last(m => m?["role"]?.ToString() == "tool")!["content"]!.ToString());
+        var x = t.Exec(e);
+        Assert.Equal("failed", x["state"]!.ToString());
+        Assert.StartsWith("stuck_repeating", x["error"]!.ToString());
+        // Writing in parts works.
+        var e2 = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "y" })!["execution_id"]!.ToString();
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "p.py", ["content"] = "a\n" })));
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "p.py", ["content"] = "b\n", ["append"] = true })));
+        t.Model.Then(Text("ok"));
+        await t.Drain();
+        Assert.Equal("a\nb\n", t.Do("files.read", new() { ["path"] = "p.py" }, t.As(ag))!["content"]!.ToString());
+    }
 }

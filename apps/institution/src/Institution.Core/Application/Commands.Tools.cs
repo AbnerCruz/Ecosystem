@@ -43,13 +43,13 @@ public sealed partial class Platform
     private void RegisterTools()
     {
         var ws = Sch.Str("Workspace: 'agent:<id>' or 'mission:<id>'. Default: current mission, else your own.", 200);
-        Add(new("files.write", "Create or overwrite a text file in a workspace.", Sch.Obj(["path", "content"], ("path", Sch.Str(max: 500)), ("content", Sch.Str(max: 2_000_000)), ("workspace", ws)), Mode.External, Auth.Self, (x, a) =>
+        Add(new("files.write", "Create or overwrite a text file in a workspace. For long files, write in parts: first call without append, then append=true for each next part.", Sch.Obj(["path", "content"], ("path", Sch.Str(max: 500)), ("content", Sch.Str(max: 2_000_000)), ("append", Sch.Bool()), ("workspace", ws)), Mode.External, Auth.Self, (x, a) =>
         {
             var (id, dir) = Workspace(x.C, x.Actor, J.Opt(a, "workspace"));
             var full = PathGuard.Resolve(dir, J.Req(a, "path"));
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             if (Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Take(5001).Count() > 5000) throw new DomainException("quota", "Workspace file limit reached", 507);
-            File.WriteAllText(full, J.Req(a, "content"));
+            if (J.Bool(a, "append")) File.AppendAllText(full, J.Req(a, "content")); else File.WriteAllText(full, J.Req(a, "content"));
             return new JsonObject { ["workspace"] = id, ["path"] = PathGuard.Relative(J.Req(a, "path")), ["bytes"] = new FileInfo(full).Length };
         }));
         Add(new("files.read", "Read a text file from a workspace (up to 200 KB).", Sch.Obj(["path"], ("path", Sch.Str(max: 500)), ("workspace", ws)), Mode.Query, Auth.Self, (x, a) =>

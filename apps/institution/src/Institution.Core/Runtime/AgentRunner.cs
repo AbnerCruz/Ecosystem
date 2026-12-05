@@ -251,7 +251,7 @@ public sealed class AgentRunner(Platform p)
             var fn = call["fn"]?.ToString() ?? "";
             var key = call["key"]!.ToString();
             JsonNode? output; string status;
-            string command; JsonObject args;
+            string command; JsonObject args; var priorFails = 0;
             string? badArgs = null;
             try { args = JsonNode.Parse(string.IsNullOrWhiteSpace(call["args"]?.ToString()) ? "{}" : call["args"]!.ToString()) as JsonObject ?? new JsonObject(); }
             catch (Exception ex) { args = new JsonObject(); badArgs = ex.Message; }
@@ -271,6 +271,10 @@ public sealed class AgentRunner(Platform p)
                 if (st == "rejected") { output = new JsonObject { ["error"] = "approval_rejected", ["approval_id"] = apr }; status = "rejected"; goto record; }
                 if (st == "approved") args["approval_id"] = apr;
             }
+            // Stuck guard (real-AI run 4: the same invalid call repeated for minutes). Identical earlier calls that failed are counted;
+            // after 2 the model gets guidance, at 5 the run fails with the reason instead of looping.
+            priorFails = RepeatedFailures((JsonArray)cp["messages"]!, fn, call["args"]?.ToString() ?? "");
+            if (priorFails >= 4) { Complete(lease, "failed", null, $"stuck_repeating: '{fn.Replace("__", ".")}' failed {priorFails} times with the same arguments"); return; }
             if (badArgs != null)
             { output = new JsonObject { ["error"] = "invalid_arguments", ["message"] = "The tool arguments are not valid JSON (often a reply cut off by the output limit). Nothing was executed. Retry with smaller content, e.g. write the file in parts." }; status = "denied"; goto record; }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))
@@ -325,6 +329,8 @@ public sealed class AgentRunner(Platform p)
             }
             if (p.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM executions WHERE id=$i", ("$i", lease.ExecutionId)) as string) == "cancelled") { Finish(lease, "cancelled"); return; }
         record:
+            if (priorFails >= 2 && output is JsonObject eo && eo["error"] != null)
+                eo["hint"] = $"You already made this exact call {priorFails} times and it failed. Change the approach: fix the arguments; for long content write the file in parts (files.write, then append=true); or report the blocker.";
             var text = p.Secrets.Scrub(J.S(output));
             if (text.Length > 24000) text = text[..24000] + "…(truncated)";
             call["state"] = "done";
@@ -402,6 +408,21 @@ public sealed class AgentRunner(Platform p)
             Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
         });
         p.NotifyEvents();
+    }
+
+    internal static int RepeatedFailures(JsonArray messages, string fn, string args)
+    {
+        var n = 0;
+        for (var i = 0; i < messages.Count; i++)
+            if (messages[i]?["tool_calls"] is JsonArray tcs)
+                foreach (var tc in tcs)
+                    if (tc?["function"]?["name"]?.ToString() == fn && (tc["function"]?["arguments"]?.ToString() ?? "") == args)
+                    {
+                        var id = tc["id"]?.ToString();
+                        var res = messages.Skip(i + 1).FirstOrDefault(m => m?["role"]?.ToString() == "tool" && m["tool_call_id"]?.ToString() == id);
+                        if (res?["content"]?.ToString() is string c && c.Contains("\"error\"")) n++;
+                    }
+        return n;
     }
 
     /// <summary>True when the reply text contains a call to one of the agent's own tools written as text.</summary>
