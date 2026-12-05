@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SPIKE: prova que a lógica de jornada (ClientCore) roda fora do Android e contra o mesmo servidor.
+       Não é um cliente de produto, não tem acessibilidade nem edição. Ver docs/clientes/ARQUITETURA.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Institution.ClientCore/Institution.ClientCore.csproj" /></ItemGroup>
+</Project>

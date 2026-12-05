@@ -7,16 +7,6 @@ using static Institution.Android.Ui;
 
 namespace Institution.Android;
 
-/// <summary>An option the app knows: shown by name and description, never typed as an id (docs/ux/CRITERIOS-E-ALTERNATIVAS.md C1).</summary>
-public sealed record Choice(string Id, string Name, string? Description = null, string? Badge = null);
-
-/// <summary>Field of a question form. Text only for intent/names; known options are Choice lists; advanced fields hide behind "Mais opções".</summary>
-public abstract record Q(string Key, string Label, string? Help = null, bool Optional = false, bool Advanced = false);
-public sealed record QText(string Key, string Label, string? Value = null, bool Multi = false, bool Secret = false, string? Help = null, bool Optional = false, bool Advanced = false, string? Example = null) : Q(Key, Label, Help, Optional, Advanced);
-public sealed record QOne(string Key, string Label, IReadOnlyList<Choice> Choices, string? Value = null, string? Help = null, bool Optional = false, bool Advanced = false, string? EmptyHelp = null) : Q(Key, Label, Help, Optional, Advanced);
-public sealed record QMany(string Key, string Label, IReadOnlyList<Choice> Choices, IReadOnlyList<string>? Value = null, string? Help = null, bool Optional = false, bool Advanced = false) : Q(Key, Label, Help, Optional, Advanced);
-public sealed record QToggle(string Key, string Label, bool Value = false, string? Help = null, bool Advanced = false) : Q(Key, Label, Help, true, Advanced);
-
 public static class Forms
 {
     /// <summary>
@@ -34,7 +24,7 @@ public static class Forms
         foreach (var q in qs)
         {
             var host = q.Advanced ? adv : col;
-            var lbl = Text(a, q.Label + (q.Optional && q is not QToggle ? " (opcional)" : ""), 15, bold: true); lbl.SetPadding(0, Dp(a, 12), 0, Dp(a, 2));
+            var lbl = Text(a, FormRules.LabelOf(q), 15, bold: true); lbl.SetPadding(0, Dp(a, 12), 0, Dp(a, 2));
             if (q is not QToggle) host.AddView(lbl);
             if (q.Help != null) host.AddView(Text(a, q.Help, 13, muted: true));
             var err = Text(a, "", 13, bold: true); err.SetTextColor(P.Bad); err.Visibility = ViewStates.Gone; errs[q.Key] = err; host.AddView(err);
@@ -78,13 +68,13 @@ public static class Forms
         okBtn.Click += async (_, _) =>
         {
             var values = get.ToDictionary(k => k.Key, v => v.Value());
-            var missing = qs.Where(q => !q.Optional && string.IsNullOrEmpty(values[q.Key])).ToList();
             foreach (var kv in errs) kv.Value.Visibility = ViewStates.Gone;
-            if (missing.Count > 0)
+            var v = FormRules.Validate(qs, values);
+            if (!v.Ok)
             {
-                foreach (var q in missing) { errs[q.Key].Text = q is QText ? $"Preencha “{q.Label}”." : $"Escolha “{q.Label}”."; errs[q.Key].Visibility = ViewStates.Visible; }
-                if (missing.Any(q => q.Advanced)) adv.Visibility = ViewStates.Visible;
-                summary.Text = "Há um problema: " + string.Join("; ", missing.Select(q => q.Label)) + ".";
+                foreach (var (key, msg) in v.Errors) { errs[key].Text = msg; errs[key].Visibility = ViewStates.Visible; }
+                if (v.OpenAdvanced) adv.Visibility = ViewStates.Visible;
+                summary.Text = v.Summary;
                 summary.Visibility = ViewStates.Visible; scroll.SmoothScrollTo(0, 0); summary.AnnounceForAccessibility(summary.Text);
                 return;
             }
@@ -103,9 +93,8 @@ public static class Forms
         t.Clickable = true; Refresh(t, current());
         return t;
     }
-    static void Refresh(TextView t, Choice? c) => t.Text = c == null ? "Escolher ›" : c.Name + (c.Badge != null ? $" · {c.Badge}" : "") + "  ›";
-    static void RefreshMany(TextView t, IReadOnlyList<Choice> all, List<string> set)
-        => t.Text = set.Count == 0 ? "Nenhuma escolhida ›" : string.Join(", ", all.Where(c => set.Contains(c.Id)).Select(c => c.Name).Take(4)) + (set.Count > 4 ? $" e mais {set.Count - 4}" : "") + "  ›";
+    static void Refresh(TextView t, Choice? c) => t.Text = ChoiceSearch.Summary(c);
+    static void RefreshMany(TextView t, IReadOnlyList<Choice> all, List<string> set) => t.Text = ChoiceSearch.SummaryMany(all, set);
 
     /// <summary>Searchable list with names and descriptions; an empty list explains how to create the first option instead of opening blank.</summary>
     public static void Pick(Activity a, string title, IReadOnlyList<Choice> choices, IReadOnlyList<string> selected, bool many, Action<List<string>> done, string? emptyHelp = null)
@@ -126,7 +115,7 @@ public static class Forms
         {
             list.RemoveAllViews();
             var q = search.Text?.Trim() ?? "";
-            var shown = choices.Where(c => q.Length == 0 || Has(c.Name, q) || Has(c.Description, q) || Has(c.Badge, q)).ToList();
+            var shown = ChoiceSearch.Filter(choices, q);
             if (shown.Count == 0) list.AddView(Text(a, "Nada encontrado para “" + q + "”.", 14, muted: true));
             foreach (var c in shown)
             {
@@ -151,6 +140,4 @@ public static class Forms
         if (many) b.SetPositiveButton("Pronto", (_, _) => done(choices.Where(c => sel.Contains(c.Id)).Select(c => c.Id).ToList()));
         d = b.Show();
     }
-
-    static bool Has(string? s, string q) => s != null && s.Contains(q, StringComparison.OrdinalIgnoreCase);
 }

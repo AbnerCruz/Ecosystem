@@ -2554,6 +2554,42 @@
         ".github/workflows/institution-release.yml"
       ],
       "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0072",
+      "status": "pending",
+      "component": "institution",
+      "blocking": false,
+      "title": "Instituição: arquitetura de clientes para iOS, desktop e web",
+      "context": "O escopo inclui Android, iOS, desktop e web com a mesma jornada e permissões, sem duplicar o servidor. Só existe o cliente Android nativo. O estudo (apps/institution/docs/clientes/ARQUITETURA.md) compara MAUI, Avalonia, Uno e cliente web servido pelo servidor, sem medição no Moto G32 nem teste de leitor de tela em iOS.",
+      "question": "Qual caminho seguir para os clientes além do Android nativo?",
+      "alternatives": [
+        {
+          "option": "A — Manter o Android nativo; Avalonia para desktop e iOS após spike medido; web como cliente separado depois",
+          "consequences": "Um código para desktop e iOS, licença MIT; acessibilidade em iOS e WASM precisa de teste real; Android segue como está."
+        },
+        {
+          "option": "B — .NET MAUI (Android, iOS, Mac Catalyst, Windows)",
+          "consequences": "Controles nativos e acessibilidade da plataforma; Linux e web fora do suporte oficial; reescrever as telas do Android."
+        },
+        {
+          "option": "C — Uno Platform",
+          "consequences": "Um código para todos os alvos; leitor de tela em Android e iOS ainda em andamento segundo o fornecedor."
+        },
+        {
+          "option": "D — Só um cliente web servido pelo servidor, sem iOS/desktop nativos",
+          "consequences": "Sem instalação e com atualização imediata; exige revisar o modelo de ameaças; desempenho e acessibilidade dependem do código web."
+        }
+      ],
+      "consequences": "Pendente. Nada implementado depende desta decisão; o ClientCore serve a qualquer opção.",
+      "manifestCompatibility": "NN-002, NN-003, NN-011, NN-017, NN-022, NN-023: nenhuma dependência entre Products, Hub não é requisito, nenhuma abstração compartilhada fora do Product.",
+      "recommendation": "A, condicionada a medir no G32 e testar VoiceOver em aparelho iOS real.",
+      "raisedBy": "claude-code-institution",
+      "raisedAt": "2026-12-05",
+      "related": [
+        "docs/adr/0053-instituicao-arquitetura-de-clientes.md",
+        "apps/institution/docs/clientes/ARQUITETURA.md"
+      ]
     }
   ]
 }

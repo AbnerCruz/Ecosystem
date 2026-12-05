@@ -21,6 +21,10 @@
     <!-- Incremental builds left stale marshal-method stubs (UnsatisfiedLinkError on n_onCreate); dynamic registration is robust. -->
     <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Institution.ClientCore/Institution.ClientCore.csproj" />
+    <Using Include="Institution.ClientCore" />
+  </ItemGroup>
   <!-- Canal beta: chave PÚBLICA e estável (DEC-0071). Garante atualização por cima entre builds; não prova autoria. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <AndroidKeyStore>true</AndroidKeyStore>

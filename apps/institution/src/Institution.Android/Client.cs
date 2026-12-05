@@ -15,15 +15,7 @@ public sealed class ApiException(string code, string message, int status, JsonOb
     public int Status { get; } = status;
     public JsonObject? Extra { get; } = extra;
     public bool Offline => Status == 0;
-    public string Human => Code switch
-    {
-        "offline" => "Sem conexão com o servidor. Mostrando dados salvos.",
-        "unauthenticated" => "Sessão expirada ou revogada. Entre novamente.",
-        "forbidden" => "Sem permissão: " + Message,
-        "approval_required" => "Esta ação requer aprovação.",
-        "version_conflict" => "Alguém alterou este item antes. Recarregue e tente de novo.",
-        _ => string.IsNullOrWhiteSpace(Message) ? $"Falha no servidor ({(Status > 0 ? Status.ToString() : Code)})." : Message,
-    };
+    public string Human => ErrorText.Human(Code, Message, Status);
 }
 
 /// <summary>Authenticated client for /api/v1. Mutations carry an idempotency key, so a retry never duplicates.</summary>

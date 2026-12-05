@@ -1,0 +1,128 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-institution-clientes",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T16:03:34Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "working",
+  "branch": "ccr-c61b92c8-sl3ghr-clientes",
+  "base_commit": "f8695b963ccbadf9a88494f96c5edd7cfd0d2944",
+  "files_changed": [
+    "apps/institution/docs/clientes/ARQUITETURA.md",
+    "apps/institution/src/Institution.ClientCore/Institution.ClientCore.csproj",
+    "apps/institution/src/Institution.ClientCore/Labels.cs",
+    "apps/institution/src/Institution.ClientCore/ToolFamilies.cs",
+    "apps/institution/src/Institution.ClientCore/CostText.cs",
+    "apps/institution/src/Institution.ClientCore/ErrorText.cs",
+    "apps/institution/src/Institution.ClientCore/TimeText.cs",
+    "apps/institution/src/Institution.ClientCore/Forms.cs",
+    "apps/institution/src/Institution.ClientCore/Options.cs",
+    "apps/institution/src/Institution.ClientCore/Rows.cs",
+    "apps/institution/src/Institution.Spike.Desktop/Institution.Spike.Desktop.csproj",
+    "apps/institution/src/Institution.Spike.Desktop/Program.cs",
+    "apps/institution/src/Institution.Android/Institution.Android.csproj",
+    "apps/institution/src/Institution.Android/Choices.cs",
+    "apps/institution/src/Institution.Android/Client.cs",
+    "apps/institution/src/Institution.Android/CostLines.cs",
+    "apps/institution/src/Institution.Android/Forms.cs",
+    "apps/institution/src/Institution.Android/Screens2.cs",
+    "apps/institution/src/Institution.Android/Ui.cs",
+    "apps/institution/tests/Institution.Tests/ClientCoreTests.cs",
+    "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
+    "docs/adr/0053-instituicao-arquitetura-de-clientes.md",
+    "docs/adr/README.md",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261205-institution-clientes.json"
+  ],
+  "work_completed": [
+    "Estudo comparativo MAUI, Avalonia, Uno e cliente web servido pelo servidor, com fontes (apps/institution/docs/clientes/ARQUITETURA.md)",
+    "ADR-0053 (Proposto) e DEC-0072 (pending): decisão de arquitetura de clientes fica com o proprietário",
+    "Lógica de jornada extraída das views Android para src/Institution.ClientCore (rótulos, custo, erros, formulários, opções, linhas de missão), referenciada pelo Android; comportamento igual por construção",
+    "Spike de console (src/Institution.Spike.Desktop) lista missões contra servidor local usando o ClientCore; rotulado como spike",
+    "Matriz de plataformas honesta em ARQUITETURA.md §8"
+  ],
+  "verification": [
+    {
+      "check": "ClientCoreTests 33/33",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/tests/Institution.Tests/ClientCoreTests.cs"
+    },
+    {
+      "check": "UxSliceTests 7/7 e UxSliceQaTests 3/3 (regressão do custo no servidor)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/tests/Institution.Tests/UxSliceTests.cs"
+    },
+    {
+      "check": "dotnet build src/Institution.Android -c Release: 0 erros",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "build local em Linux; APK não instalado nem executado"
+    },
+    {
+      "check": "Spike de console contra servidor local (lista missão; token inválido mostra texto humano)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "execução manual em Linux, dados descartáveis"
+    }
+  ],
+  "known_issues": [
+    "Nada testado em aparelho nem em emulador nesta frente: o app Android refatorado não foi executado; telas, toque, TalkBack e fonte grande não verificados (DEVICE não realizado)",
+    "Nenhum cliente iOS, desktop gráfico ou web existe; protótipo HTML não é cliente web",
+    "Desempenho no Moto G32 de qualquer framework não foi medido; números citados são de fornecedores",
+    "Pesquisa limitada a documentação oficial e imprensa; issues públicas não foram lidas",
+    "Os testes foram escritos antes da implementação do ClientCore (primeira compilação falhou), mas a suíte completa não foi rodada, só as classes ClientCoreTests, UxSliceTests e UxSliceQaTests",
+    "IDs ADR-0053 e DEC-0072 podem colidir com outra branch; renumerar na integração se necessário"
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Proprietário decidir DEC-0072",
+    "Spike Avalonia medido no G32 e VoiceOver real antes de prometer iOS",
+    "Revisar modelo de ameaças antes de cliente web",
+    "Extrair cliente HTTP comum só com segundo consumidor (NN-022)"
+  ],
+  "decisions_required": [
+    "DEC-0072"
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-clientcore",
+      "status": "product-specific",
+      "rationale": "Lógica de jornada da Instituição; só consumidores dentro do Product. Nenhum outro Product depende."
+    }
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/design/linguagem-visual.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Mudança de arquitetura de clientes só como ADR Proposto e DEC pendente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Build e testes headless declarados como não-aparelho; matriz separa compila/roda/testado."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "ClientCore e spike só referenciam o próprio Product."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Extração limitada ao Product; sem abstração em platform/."
+    }
+  ],
+  "commit": null,
+  "pr": null
+}

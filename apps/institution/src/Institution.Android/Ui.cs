@@ -49,13 +49,7 @@ public static class Ui
     /// <summary>Small state label with color by meaning (never only color: the word is always shown).</summary>
     public static TextView Badge(Context c, string state)
     {
-        var col = state switch
-        {
-            "done" or "completed" or "active" or "approved" or "healthy" or "ok" or "tested" => P.Good,
-            "failed" or "cancelled" or "rejected" or "suspended" or "disabled" or "error" or "archived" => P.Bad,
-            "waiting" or "waiting_dependency" or "waiting_approval" or "review" or "pending" or "blocked" or "queued" or "draft" => P.Warn,
-            _ => P.Accent,
-        };
+        var col = Labels.StateTone(state) switch { Tone.Good => P.Good, Tone.Bad => P.Bad, Tone.Warn => P.Warn, _ => P.Accent };
         var t = Text(c, Label(state), 12, bold: true);
         t.SetTextColor(col);
         var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(c, 10)); bg.SetStroke(Dp(c, 1), col);
@@ -63,30 +57,9 @@ public static class Ui
         return t;
     }
 
-    public static string Label(string s) => s switch
-    {
-        "open" => "aberta", "ready" => "pronta", "in_progress" => "em execução", "waiting_dependency" => "aguardando dependência", "waiting_approval" => "aguardando aprovação",
-        "blocked" => "bloqueada", "review" => "em revisão", "done" => "concluída", "failed" => "falhou", "cancelled" => "cancelada", "queued" => "na fila", "acquired" => "adquirida",
-        "running" => "trabalhando", "waiting" => "aguardando", "completed" => "concluída", "interrupted" => "interrompida", "active" => "ativo", "suspended" => "suspenso",
-        "archived" => "arquivada", "disabled" => "desativado", "ok" => "ok", "error" => "com problemas", "healthy" => "ok", "degraded" => "com problemas", "pending" => "pendente", "approved" => "aprovada", "rejected" => "rejeitada", "used" => "usada", "draft" => "rascunho", "tested" => "testada",
-        _ => s,
-    };
+    public static string Label(string s) => Labels.State(s);
 
-    public static string WaitLabel(string? reason)
-    {
-        if (string.IsNullOrEmpty(reason)) return "";
-        var k = reason.Split(':')[0];
-        var human = k switch
-        {
-            "no_provider" => "sem provedor de modelo", "provider_auth" => "credencial do provedor recusada", "provider_no_credits" => "provedor sem créditos",
-            "rate_limited" or "rate_limited (429)" => "limite do provedor (429), nova tentativa agendada", "credentials_missing" => "segredo do provedor não configurado",
-            "budget_insufficient" => "orçamento insuficiente", "budget_suspended" => "orçamento suspenso", "cost_unknown" => "custo do provedor não declarado",
-            "approval" => "aguardando aprovação", "agent_suspended" => "agente suspenso", "org_suspended" => "organização suspensa", "suspended" => "instância suspensa",
-            "provider_transient" => "falha temporária do provedor", "unknown_outcome" => "resultado incerto do provedor; reconciliando", "no_model" => "modelo não selecionado",
-            _ => k,
-        };
-        return human;
-    }
+    public static string WaitLabel(string? reason) => Labels.Wait(reason);
 
     public static View Divider(Context c) { var v = new View(c); v.SetBackgroundColor(P.Line); v.LayoutParameters = Wide(Math.Max(1, Dp(c, 0.7f))); return v; }
 
@@ -152,12 +125,7 @@ public static class Ui
         t.SetLinkTextColor(P.Accent);
     }
 
-    public static string When(string? iso)
-    {
-        if (iso == null || !DateTimeOffset.TryParse(iso, out var d)) return "";
-        var local = d.ToLocalTime();
-        return local.Date == DateTimeOffset.Now.Date ? local.ToString("HH:mm") : local.ToString("dd/MM HH:mm");
-    }
+    public static string When(string? iso) => TimeText.When(iso, DateTimeOffset.Now);
 
     public static string S(JsonNode? n, string k) => n?[k]?.ToString() ?? "";
 }

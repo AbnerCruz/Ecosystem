@@ -5,7 +5,6 @@
         <constructor name="MainActivity" method="n_.ctor:()V:" jni_signature="()V" managed_parameters="" retval="void" is_dynamically_registered="True" />
       </constructors>
       <methods>
-        <method name="onConfigurationChanged" method="n_onConfigurationChanged:(Landroid/content/res/Configuration;)V:GetOnConfigurationChanged_Landroid_content_res_Configuration_Handler" jni_signature="(Landroid/content/res/Configuration;)V" params="android.content.res.Configuration p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
         <method name="onCreate" method="n_onCreate:(Landroid/os/Bundle;)V:GetOnCreate_Landroid_os_Bundle_Handler" jni_signature="(Landroid/os/Bundle;)V" params="android.os.Bundle p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
         <method name="onBackPressed" method="n_onBackPressed:()V:GetOnBackPressedHandler" jni_signature="()V" retval="void" is_dynamically_registered="True" />
         <method name="onResume" method="n_onResume:()V:GetOnResumeHandler" jni_signature="()V" retval="void" is_dynamically_registered="True" />

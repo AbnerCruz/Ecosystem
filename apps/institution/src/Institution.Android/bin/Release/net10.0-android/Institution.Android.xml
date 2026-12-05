@@ -4,39 +4,6 @@
         <name>Institution.Android</name>
     </assembly>
     <members>
-        <member name="T:Institution.Android.AssistantSetup">
-            <summary>
-            First useful step (docs/ux/PROTOTIPO-E-TESTE.md): who processes the AI → which model (price labelled) → the personal assistant,
-            created only by the person's explicit action. Nothing else is created: no organization, team, mission or extra agent.
-            </summary>
-        </member>
-        <member name="M:Institution.Android.AssistantSetup.NewProvider(Institution.Android.MainActivity,System.Action{System.String})">
-            <summary>Creates a provider from a known kind. The key goes only to the server (write-only secret); the price comes from the catalog when it is reported, otherwise the person chooses.</summary>
-        </member>
-        <member name="M:Institution.Android.AssistantSetup.SetPriceThenName(Institution.Android.MainActivity,System.String,Institution.Android.Choice,System.Action)">
-            <summary>Uses the price the catalog reported; when it did not report one, the person declares it — never guessed as free.</summary>
-        </member>
-        <member name="T:Institution.Android.Choices">
-            <summary>Loads the options the server already knows (tools, people/agents, organizations, models) as named choices.</summary>
-        </member>
-        <member name="F:Institution.Android.Choices.Families">
-            <summary>Plain-language names for tool families. Unknown families still appear, by their own name.</summary>
-        </member>
-        <member name="M:Institution.Android.Choices.Tools(Institution.Android.MainActivity)">
-            <summary>Tool families an agent can be given (agent_tool commands only), as wildcard choices.</summary>
-        </member>
-        <member name="M:Institution.Android.Choices.Actions(Institution.Android.MainActivity)">
-            <summary>Individual actions (for permissions): name is the family, the action is shown as description.</summary>
-        </member>
-        <member name="M:Institution.Android.Choices.AgentsAndOrgs(Institution.Android.MainActivity)">
-            <summary>Who can receive permissions or be linked: agents and organizations. People join through access tokens (Gestão → Acessos).</summary>
-        </member>
-        <member name="M:Institution.Android.Choices.Scopes(Institution.Android.MainActivity,System.Boolean)">
-            <summary>Where a budget or permission applies: the whole instance, an organization or an agent, by name.</summary>
-        </member>
-        <member name="M:Institution.Android.Choices.Models(Institution.Android.MainActivity,System.String)">
-            <summary>Models listed by the provider itself, with the price the catalog reports (or "preço desconhecido", never "grátis" by guess).</summary>
-        </member>
         <member name="T:Institution.Android.Api">
             <summary>Authenticated client for /api/v1. Mutations carry an idempotency key, so a retry never duplicates.</summary>
         </member>
@@ -54,30 +21,6 @@
         </member>
         <member name="M:Institution.Android.ReadCache.#ctor(Android.Content.Context)">
             <summary>Read cache: last successful answer per query, with its time. Never used for mutations.</summary>
-        </member>
-        <member name="M:Institution.Android.CostLines.Build(Institution.Android.MainActivity,System.Text.Json.Nodes.JsonObject)">
-            <summary>Cost of the whole mission tree with its source; unknown parts make it "parcial", never a fake zero.</summary>
-        </member>
-        <member name="T:Institution.Android.Choice">
-            <summary>An option the app knows: shown by name and description, never typed as an id (docs/ux/CRITERIOS-E-ALTERNATIVAS.md C1).</summary>
-        </member>
-        <member name="M:Institution.Android.Choice.#ctor(System.String,System.String,System.String,System.String)">
-            <summary>An option the app knows: shown by name and description, never typed as an id (docs/ux/CRITERIOS-E-ALTERNATIVAS.md C1).</summary>
-        </member>
-        <member name="T:Institution.Android.Q">
-            <summary>Field of a question form. Text only for intent/names; known options are Choice lists; advanced fields hide behind "Mais opções".</summary>
-        </member>
-        <member name="M:Institution.Android.Q.#ctor(System.String,System.String,System.String,System.Boolean,System.Boolean)">
-            <summary>Field of a question form. Text only for intent/names; known options are Choice lists; advanced fields hide behind "Mais opções".</summary>
-        </member>
-        <member name="M:Institution.Android.Forms.Ask(Institution.Android.MainActivity,System.String,System.Collections.Generic.IReadOnlyList{Institution.Android.Q},System.Func{System.Collections.Generic.Dictionary{System.String,System.String},System.Threading.Tasks.Task{System.Boolean}},System.String,System.String)">
-            <summary>
-            Shows a question form. Values: text → string; one → id; many → comma-joined ids (internal only, never shown); toggle → "true"/"false".
-            Required fields are validated before submit; errors appear in a summary at the top and next to the field (GOV.UK error summary pattern).
-            </summary>
-        </member>
-        <member name="M:Institution.Android.Forms.Pick(Android.App.Activity,System.String,System.Collections.Generic.IReadOnlyList{Institution.Android.Choice},System.Collections.Generic.IReadOnlyList{System.String},System.Boolean,System.Action{System.Collections.Generic.List{System.String}},System.String)">
-            <summary>Searchable list with names and descriptions; an empty list explains how to create the first option instead of opening blank.</summary>
         </member>
         <member name="M:Institution.Android.Screen.OnEvent(System.Text.Json.Nodes.JsonObject)">
             <summary>Re-renders from the server (event-driven); default rebuilds the view.</summary>

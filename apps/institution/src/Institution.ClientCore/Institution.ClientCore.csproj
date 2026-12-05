@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lógica de jornada sem UI: rótulos, texto de custo, regras de formulário, descrição de opções.
+       Sem referência a Android/Avalonia/MAUI nem ao Core do servidor: só o contrato HTTP (JSON). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Institution.ClientCore</RootNamespace>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="Institution.Tests" /></ItemGroup>
+</Project>

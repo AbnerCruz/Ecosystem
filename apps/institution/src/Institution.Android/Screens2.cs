@@ -24,7 +24,10 @@ public sealed class WorkScreen(MainActivity a) : ListScreen(a)
         Add(Section(A, "Missões · " + _filter switch { "open" => "abertas", "all" => "todas", _ => Label(_filter) }));
         if (list == null || list.Count == 0) Add(Empty("Nenhuma missão neste filtro."));
         foreach (var m in list ?? [])
-            Add(ListRow(A, S(m, "title"), $"{(S(m, "assignee_name") is { Length: > 0 } n ? n : "sem responsável")}{(S(m, "organization_name") is { Length: > 0 } o ? " · " + o : "")}", S(m, "state"), () => A.Push(new MissionScreen(A, S(m, "id")))));
+        {
+            var row = Rows.Mission(m!);
+            Add(ListRow(A, row.Title, row.Subtitle, row.State, () => A.Push(new MissionScreen(A, S(m, "id")))));
+        }
         Add(Section(A, "Execuções recentes"));
         if (runs == null || runs.Count == 0) Add(Empty("Nenhuma execução ainda."));
         foreach (var r in runs ?? []) Add(AgentScreen.RunRow(A, r!));
@@ -110,7 +113,7 @@ public sealed class MissionScreen(MainActivity a, string id) : ListScreen(a)
     }
     private void AddCost(JsonObject? c) { foreach (var v in CostLines.Build(A, c)) Add(v); }
 
-    public static string TriggerLabel(string t) => t switch { "manual" => "iniciada por você", "mission.assigned" => "missão atribuída", "mission.rejected" => "entrega devolvida", "message" => "mensagem", _ => t.StartsWith("trigger:") ? "agendamento" : t };
+    public static string TriggerLabel(string t) => Labels.Trigger(t);
 
     private async void Assign()
     {
@@ -384,7 +387,7 @@ public sealed class GrantsScreen(MainActivity a, string? subject) : ListScreen(a
             Add(ListRow(A, $"{S(g, "subject_name")}: {ActionName(S(g, "action"))}", $"{(S(g, "scope") == "instance" ? "toda a instituição" : "uma organização")}{(S(g, "delegable") == "1" ? " · pode repassar" : "")}{(S(g, "requires_approval") == "1" ? " · exige aprovação" : "")}{(S(g, "revoked_at").Length > 0 ? " · revogada" : "")}",
                 g?["valid"]?.GetValue<bool>() == true ? "active" : "disabled", null, () => A.Confirm("Revogar", "Revogar esta concessão (e as delegadas a partir dela)? Vale também para trabalho já enfileirado.", async () => { await A.Do("grants.revoke", new() { ["id"] = S(g, "id") }, "Revogada"); _ = Refresh(); })));
     }
-    public static string ActionName(string act) { var parts = act.Split('.'); var (f, _) = Choices.Family(parts[0]); return act == "*" ? "tudo" : parts.Length > 1 && parts[1] != "*" ? f + ": " + parts[1].Replace('_', ' ') : f; }
+    public static string ActionName(string act) => ToolFamilies.ActionName(act);
     private async void Grant()
     {
         var who = await Choices.Agents(A);
