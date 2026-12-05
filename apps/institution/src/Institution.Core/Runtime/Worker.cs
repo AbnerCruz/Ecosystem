@@ -119,8 +119,9 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))
         {
-            // Overlap policy "skip" (as Temporal schedules): while a run started by this trigger is unfinished, a due firing is skipped, never stacked.
-            var busy = p.Db.Read(c => Db.Scalar(c, null, "SELECT id FROM executions WHERE trigger=$t AND state NOT IN ('completed','failed','cancelled') LIMIT 1", ("$t", $"trigger:{t["kind"]}:{t["id"]}")) as string);
+            // Overlap policy "skip" (as Temporal schedules): while a run started by this trigger, or any run of the same agent, is unfinished,
+            // a due timed firing is skipped, never stacked (real-AI run 4: a wake started a 2nd run on the mission the agent was already doing).
+            var busy = p.Db.Read(c => Db.Scalar(c, null, "SELECT id FROM executions WHERE (trigger=$t OR agent_id=$a) AND state NOT IN ('completed','failed','cancelled') LIMIT 1", ("$t", $"trigger:{t["kind"]}:{t["id"]}"), ("$a", (string)t["agent_id"]!)) as string);
             if (busy != null)
             {
                 var nx = Scheduling.Next((string)t["kind"]!, (string)t["spec"]!, now);

@@ -204,4 +204,15 @@ public class AutonomyTests
         Assert.Contains("invalid_arguments", seen!.Last(m => m?["role"]?.ToString() == "tool")!["content"]!.ToString());
         Ex.Throws(() => t.Do("files.read", new() { ["path"] = "b.py" }, t.As(ag)), "not_found");
     }
+
+    [Fact] // Real-AI run 4: a timed wake must not start a second run while the same agent is still working (e.g. on its assigned mission)
+    public void Timed_trigger_skips_while_the_agent_is_busy_with_another_activation()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "missions.*");
+        t.Do("triggers.create", new() { ["agent_id"] = ag, ["kind"] = "interval", ["spec"] = "60", ["prompt"] = "trabalhe" });
+        t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "missão em andamento" });
+        t.Clock.Advance(TimeSpan.FromSeconds(61)); t.W.Tick();
+        Assert.Single((JsonArray)t.Do("executions.list", new() { ["agent_id"] = ag })!);
+    }
 }
