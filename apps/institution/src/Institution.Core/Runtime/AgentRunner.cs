@@ -144,6 +144,22 @@ public sealed class AgentRunner(Platform p)
 
         // No tool calls: the run ends. A message-triggered run answers in its conversation, authored by the agent itself.
         var text = msg["content"]?.ToString() ?? "";
+        // Some models write the tool call as text (JSON-RPC, "name"/"arguments" JSON, <tool_call> tags) instead of calling it: nothing ran.
+        // Never accept that as a finished job: ask for a real call (twice), then fail with the reason visible to the owner.
+        if (WritesToolCallAsText(text, tools))
+        {
+            var nudges = cp["text_call_nudges"]?.GetValue<int>() ?? 0;
+            if (nudges >= 2) { Complete(lease, "failed", text, "tool_call_as_text: the model wrote tool calls as text instead of calling them; nothing was executed. Choose a model with native tool calling."); return; }
+            cp["text_call_nudges"] = nudges + 1;
+            ((JsonArray)cp["messages"]!).Add(new JsonObject { ["role"] = "user", ["content"] = "Your last reply WROTE a tool call as text; nothing was executed. Use the native tool-calling interface to call the tool. Do not write JSON in the message." });
+            Fenced(lease, (c, tx) =>
+            {
+                Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$n", now()), ("$i", lease.ExecutionId));
+                Platform.LogExec(c, tx, lease.ExecutionId, "tool_call_as_text", new JsonObject { ["nudge"] = nudges + 1 }, now());
+            });
+            Requeue(lease, p.Clock.Now, "tool_call_as_text: asked the model to call the tool natively");
+            return;
+        }
         var input = cp["input"] as JsonObject ?? new();
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
@@ -369,6 +385,21 @@ public sealed class AgentRunner(Platform p)
             Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
         });
         p.NotifyEvents();
+    }
+
+    /// <summary>True when the reply text contains a call to one of the agent's own tools written as text.</summary>
+    internal static bool WritesToolCallAsText(string text, JsonArray tools)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (text.Contains("<tool_call>") || text.Contains("<function=")) return true;
+        foreach (var t in tools)
+        {
+            var fn = t?["function"]?["name"]?.ToString(); if (fn == null) continue;
+            var dotted = fn.Replace("__", ".");
+            foreach (var n in new[] { fn, dotted })
+                if (System.Text.RegularExpressions.Regex.IsMatch(text, "\"(method|name|tool|function)\"\\s*:\\s*\"" + System.Text.RegularExpressions.Regex.Escape(n) + "\"")) return true;
+        }
+        return false;
     }
 
     private void Requeue(Lease lease, DateTimeOffset at, string reason)

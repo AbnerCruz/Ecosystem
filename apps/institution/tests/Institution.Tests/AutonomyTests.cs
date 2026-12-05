@@ -160,4 +160,29 @@ public class AutonomyTests
         Assert.Equal("disabled", prov["state"]!.ToString());
         Assert.Single(t.Model.Calls);
     }
+
+    [Fact] // Real-AI finding (Nemotron free): tool calls written as JSON text must not end the run as "completed" with nothing done
+    public async Task Tool_call_written_as_text_is_not_accepted_as_done()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "files.*");
+        var fake = "{\"jsonrpc\": \"2.0\", \"method\": \"files.write\", \"params\": {\"path\": \"a.py\", \"content\": \"x\"}}";
+        // Nudged, then the model calls natively and finishes.
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(Text(fake));
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "a.py", ["content"] = "x" })));
+        t.Model.Then(Text("pronto"));
+        await t.Drain();
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+        Assert.Equal("x", t.Do("files.read", new() { ["path"] = "a.py" }, t.As(ag))!["content"]!.ToString());
+        // Keeps writing text: fails with the reason, never "completed".
+        var e2 = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "y" })!["execution_id"]!.ToString();
+        t.Model.Then(Text(fake)); t.Model.Then(Text(fake)); t.Model.Then(Text("<tool_call>files.write</tool_call>"));
+        await t.Drain();
+        var x = t.Exec(e2);
+        Assert.Equal("failed", x["state"]!.ToString());
+        Assert.StartsWith("tool_call_as_text", x["error"]!.ToString());
+        // Plain prose that mentions a tool name is not a call.
+        Assert.False(AgentRunner.WritesToolCallAsText("Vou usar files.write para salvar.", new JsonArray(new JsonObject { ["function"] = new JsonObject { ["name"] = "files__write" } })));
+    }
 }
