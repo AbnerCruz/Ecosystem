@@ -61,6 +61,7 @@ public sealed partial class Platform
         // The data directory holds the database, workspaces and artifacts: owner-only on Unix.
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(options.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Db = new Db(Path.Combine(options.DataDir, "institution.db"));
+        Db.Read(c => { CashStore.Ensure(c); return 0; });
         Secrets = new SecretStore(Path.Combine(options.DataDir, "secrets.json"));
         ArtifactDir = Path.Combine(options.DataDir, "artifacts");
         WorkspaceRoot = Path.Combine(options.DataDir, "workspaces");

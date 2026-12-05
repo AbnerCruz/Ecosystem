@@ -1,0 +1,91 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-institution-caixa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T16:07:16Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "working",
+  "branch": "ccr-c61b92c8-sl3ghr-caixa",
+  "base_commit": "f8695b963ccbadf9a88494f96c5edd7cfd0d2944",
+  "files_changed": [
+    "apps/institution/docs/caixa/PLANO.md",
+    "apps/institution/src/Institution.Core/Application/Money.cs",
+    "apps/institution/src/Institution.Core/Application/Cash.Schema.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Cash.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Payroll.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/tests/Institution.Tests/CashTests.cs",
+    "docs/governance/handoffs/HO-20261205-institution-caixa.json"
+  ],
+  "work_completed": [
+    "Pesquisa com links e jornadas em apps/institution/docs/caixa/PLANO.md",
+    "Testes de aceitação escritos antes (13/13 falhando) e depois verdes (CashTests 13/13)",
+    "Caixa SIMULADO: dinheiro em inteiros por moeda, ledger de partidas dobradas imutável com idempotência, políticas do dono (sem padrão), escalonamento ao dono, folha fictícia reservar/aprovar/enviar/confirmar/estornar com retomada sem pagar duas vezes, reconciliação, trilha, tudo rotulado SIMULADO"
+  ],
+  "verification": [
+    {
+      "check": "CashTests 13/13",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/tests/Institution.Tests/CashTests.cs"
+    },
+    {
+      "check": "CompositionTests, AuthorityTests, MessagingTests, MissionTests, AgentLoopTests, UxSliceTests sem regressão",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "execução por classe"
+    }
+  ],
+  "known_issues": [
+    "Tudo SIMULADO: nenhum dinheiro, provedor, OAuth, eSocial ou cobrança reais",
+    "Nada testado no aparelho; sem cliente Android para o caixa",
+    "Tabelas cx_* criadas com IF NOT EXISTS sem subir schema_version (compatível com build antigo; reversão = apagar cx_*)",
+    "Limites por valor em concessão não são aplicados pelo kernel; o limite é por política de escalonamento",
+    "Classes SandboxTests/EgressTests/ExtensionTests/KnowledgeTests não foram concluídas nesta sessão (execução pendurou); sem relação com a mudança",
+    "Issue #7780 do LangGraph não localizada; suporte do PayPal Payouts no Brasil e limites de recarga do OpenRouter não confirmados"
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Rodar a suíte completa no CI",
+    "Cliente Android do caixa, se o proprietário quiser",
+    "Aplicar limites de valor por concessão no kernel (proposta)"
+  ],
+  "decisions_required": [],
+  "reuse_assessment": [
+    {
+      "subject": "cash-ledger",
+      "status": "product-specific",
+      "rationale": "Ledger e folha simulada vivem só na Instituição; sem segundo consumidor."
+    }
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "Todos os comandos exigem concessão por ação e organização; agente sem concessão recebe forbidden (CashTests)."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Nada declarado como validado no aparelho; tudo rotulado SIMULADO."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Ledger é a única autoridade dos saldos; reconciliação confere derivados."
+    }
+  ],
+  "commit": null,
+  "pr": null
+}

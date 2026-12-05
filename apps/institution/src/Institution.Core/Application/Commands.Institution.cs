@@ -50,6 +50,7 @@ public sealed partial class Platform
         RegisterResources();
         RegisterTools();
         RegisterOperations();
+        RegisterCash();
     }
 
     private void RegisterInstitution()
