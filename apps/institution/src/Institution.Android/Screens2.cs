@@ -90,12 +90,24 @@ public sealed class MissionScreen(MainActivity a, string id) : ListScreen(a)
         Add(Buttons(actions.ToArray()));
         var deps = (JsonArray?)m["depends_on"] ?? [];
         if (deps.Count > 0) { Add(Section(A, "Depende de")); foreach (var d in deps) Add(ListRow(A, S(d, "title"), null, S(d, "state"), () => A.Push(new MissionScreen(A, S(d, "id"))))); }
+        var kids = (JsonArray?)m["children"] ?? [];
+        if (kids.Count > 0)
+        {
+            Add(Section(A, $"Submissões da equipe ({kids.Count(k => S(k, "state") == "done")}/{kids.Count} concluídas)"));
+            foreach (var k in kids) Add(ListRow(A, S(k, "title"), S(k, "assignee_name") is { Length: > 0 } who ? who : "sem responsável", S(k, "state"), () => A.Push(new MissionScreen(A, S(k, "id")))));
+        }
+        var links = ((JsonArray?)m["evidence"] ?? []).Select(e => e?.ToString() ?? "").Where(e => e.StartsWith("https://") || e.StartsWith("http://")).ToList();
+        if (links.Count > 0)
+        {
+            Add(Section(A, "Fontes"));
+            foreach (var u in links) Add(ListRow(A, u, "abrir no navegador", null, () => A.StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(u)))));
+        }
         Add(Section(A, "Evidências e artefatos"));
         var arts = (JsonArray?)m["artifacts"] ?? [];
         if (arts.Count == 0) Add(Empty("Nenhum artefato."));
         foreach (var x in arts) Add(ListRow(A, S(x, "name") + " v" + S(x, "version"), $"{S(x, "size")} bytes · sha256 {S(x, "sha256")[..12]}… · {S(x, "source")}", null, () => A.Push(new ArtifactScreen(A, S(x, "id")))));
         Add(Section(A, "Execuções"));
-        foreach (var r in (JsonArray?)m["executions"] ?? []) Add(ListRow(A, Label(S(r, "state")), $"{S(r, "trigger")} · {When(S(r, "updated_at"))}{(S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "")}", S(r, "state"), () => A.Push(new RunLogScreen(A, S(r, "id")))));
+        foreach (var r in (JsonArray?)m["executions"] ?? []) Add(ListRow(A, S(r, "agent_name") is { Length: > 0 } an ? an + " · " + Label(S(r, "state")) : Label(S(r, "state")), $"{S(r, "trigger")} · {When(S(r, "updated_at"))}{(S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "")}", S(r, "state"), () => A.Push(new RunLogScreen(A, S(r, "id")))));
     }
     private async void Assign()
     {

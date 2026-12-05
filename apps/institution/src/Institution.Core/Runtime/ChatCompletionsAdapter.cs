@@ -118,7 +118,11 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ProviderFailure.Auth,
             HttpStatusCode.PaymentRequired => ProviderFailure.NoCredits,
             HttpStatusCode.TooManyRequests => ProviderFailure.RateLimited,
-            HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity => ProviderFailure.BadRequest,
+            // Some providers (e.g. Groq) answer 400 "tool_use_failed" when the model emitted a malformed tool call:
+            // sampling again usually succeeds, so it is retried with bounded backoff instead of failing the run.
+            HttpStatusCode.BadRequest when body.Contains("tool_use_failed") => ProviderFailure.Transient,
+            // 413: the request exceeds what the provider accepts (e.g. a per-minute token limit); retrying cannot help.
+            HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity or HttpStatusCode.RequestEntityTooLarge => ProviderFailure.BadRequest,
             _ => ProviderFailure.Transient,
         };
         resp.Dispose();

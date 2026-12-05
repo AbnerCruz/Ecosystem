@@ -124,7 +124,9 @@ public sealed partial class Platform
         {
             var m = GetMission(x.C, null, J.Req(a, "id"));
             if (m["assignee_id"]?.ToString() != x.Actor.PrincipalId && m["created_by"]?.ToString() != x.Actor.PrincipalId) x.Require("missions.read", m["organization_id"]?.ToString());
-            m["executions"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, agent_id, state, wait_reason, step, trigger, created_at, updated_at, usage FROM executions WHERE mission_id=$i ORDER BY created_at DESC LIMIT 50", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray());
+            m["executions"] = new JsonArray(Db.Rows(x.C, null, "SELECT e.id, e.agent_id, p.name AS agent_name, e.state, e.wait_reason, e.step, e.trigger, e.created_at, e.updated_at, e.usage FROM executions e JOIN principals p ON p.id=e.agent_id WHERE e.mission_id=$i ORDER BY e.created_at DESC LIMIT 50", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray());
+            // Sub-missions the team created under this one (status of delegated work at a glance).
+            m["children"] = new JsonArray(Db.Rows(x.C, null, "SELECT m.id, m.title, m.state, m.assignee_id, p.name AS assignee_name, m.updated_at FROM missions m LEFT JOIN principals p ON p.id=m.assignee_id WHERE m.parent_id=$i ORDER BY m.created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
             m["artifacts"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, name, version, sha256, size, media_type, source FROM artifacts WHERE mission_id=$i ORDER BY created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
             return m;
         }));

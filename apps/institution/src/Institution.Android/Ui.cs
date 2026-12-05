@@ -131,7 +131,8 @@ public static class Ui
     {
         var e = new EditText(c) { Hint = hint, Text = value ?? "" };
         e.SetTextColor(P.Fg); e.SetHintTextColor(P.Muted);
-        e.InputType = type ?? (secret ? InputTypes.ClassText | InputTypes.TextVariationPassword : multi ? InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagCapSentences : InputTypes.ClassText | InputTypes.TextFlagCapSentences);
+        e.InputType = type ?? (secret ? InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions : multi ? InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagCapSentences : InputTypes.ClassText | InputTypes.TextFlagCapSentences);
+        if (secret) e.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;
         if (multi) { e.SetMinLines(2); e.SetMaxLines(8); e.Gravity = GravityFlags.Top | GravityFlags.Start; }
         return e;
     }

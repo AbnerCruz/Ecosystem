@@ -19,11 +19,13 @@ if [ -x "$PREFIX/current/institution" ]; then
   rm -rf "$PREFIX/previous"; mv "$PREFIX/current" "$PREFIX/previous"
 fi
 install -d "$PREFIX/current"; tar -xzf "$PKG" -C "$PREFIX/current"; chmod 0755 "$PREFIX/current/institution"
-EXTRA=""; [ "$BIND" != "127.0.0.1" ] && EXTRA="--allow-remote"
+EXTRA=""; AFTER_TS=""; [ "$BIND" != "127.0.0.1" ] && EXTRA="--allow-remote"
+# Endereço do Tailscale (100.x): o serviço espera o tailscaled subir antes de abrir a porta.
+case "$BIND" in 100.*) AFTER_TS="tailscaled.service";; esac
 cat > /etc/systemd/system/institution.service <<UNIT
 [Unit]
 Description=Instituição (servidor)
-After=network-online.target
+After=network-online.target $AFTER_TS
 Wants=network-online.target
 [Service]
 User=$USER_
