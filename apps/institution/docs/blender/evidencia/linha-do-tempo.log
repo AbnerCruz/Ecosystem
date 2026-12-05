@@ -1,0 +1,9 @@
+15:00:57 instância nova e privada; agentes: 0 sandbox: {"mode": "bwrap", "reason": null, "network": "denied", "isolation": "namespaces+rlimits"}
+15:00:57 UMA ordem enviada pelo dono; nenhuma outra ação dele daqui em diante
+15:01:33 missão mis_60eee06d2ab95dee72fd estado: done responsável: Modeladora revisora: Revisora
+15:01:33 artefato janela.sh 706 bytes sha256 2adf180ec500f67b por principal:agt_3cc2bfad18d17bc13cd6/exec:exe_4357b8e2817c08b1c800
+15:01:33 artefato farol.py 1897 bytes sha256 9302116e935961e2 por principal:agt_3cc2bfad18d17bc13cd6/exec:exe_4357b8e2817c08b1c800
+15:01:33 artefato inspecao.txt 223 bytes sha256 11467f21d8ed9c17 por principal:agt_3cc2bfad18d17bc13cd6/exec:exe_4357b8e2817c08b1c800
+15:01:33 artefato janela-blender.png 301396 bytes sha256 f5b31e1508fbf765 por principal:agt_3cc2bfad18d17bc13cd6/exec:exe_4357b8e2817c08b1c800
+15:01:33 artefato farol.blend 550712 bytes sha256 d1d7532086e3bddc por principal:agt_3cc2bfad18d17bc13cd6/exec:exe_4357b8e2817c08b1c800
+15:01:33 RESULTADO: PASSOU

@@ -33,3 +33,9 @@
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.runtimeconfig.json
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.dll
 /tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv2/institution.pdb
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution.staticwebassets.endpoints.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution.deps.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution.runtimeconfig.json
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution.dll
+/tmp/claude-0/-home-user-Ecosystem/c9a81c6f-f1c7-5304-b9e1-c44f4d0bc3d2/scratchpad/srv3/institution.pdb

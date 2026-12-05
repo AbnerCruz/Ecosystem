@@ -1,0 +1,250 @@
+{
+  "inferencia": "SIMULADA (equipe_stub.py, [stub]); nenhuma credencial",
+  "execucao": "REAL (servidor, fila, bwrap, Blender 4.0.2, Xvfb, captura da janela)",
+  "missao": {
+    "id": "mis_60eee06d2ab95dee72fd",
+    "title": "Farol low poly no Blender",
+    "state": "done",
+    "result": "[stub] Farol low poly criado no Blender pelo executor isolado; janela real capturada (Xvfb) e arquivo reaberto para inspecao.",
+    "assignee_name": "Modeladora",
+    "reviewer_name": "Revisora"
+  },
+  "agentes_criados_pela_coordenacao": [
+    "Modeladora",
+    "Revisora"
+  ],
+  "artefatos": [
+    {
+      "name": "janela.sh",
+      "version": 1,
+      "size": 706,
+      "sha256": "2adf180ec500f67bb7eb85c679c1273099db9e4c47a34b23125ba48413fcce59",
+      "media_type": "text/plain"
+    },
+    {
+      "name": "farol.py",
+      "version": 1,
+      "size": 1897,
+      "sha256": "9302116e935961e21cb28e860f6ffe0e938655fbdf9a78bf612119170b221bd2",
+      "media_type": "text/plain"
+    },
+    {
+      "name": "inspecao.txt",
+      "version": 1,
+      "size": 223,
+      "sha256": "11467f21d8ed9c17a15ec1485303c3f944d349ead5437033c2305d49e0831b65",
+      "media_type": "text/plain"
+    },
+    {
+      "name": "janela-blender.png",
+      "version": 1,
+      "size": 301396,
+      "sha256": "f5b31e1508fbf765a494850316e3d47a50c2d9c6e7d0f828fdefa55cfa9680b2",
+      "media_type": "image/png"
+    },
+    {
+      "name": "farol.blend",
+      "version": 1,
+      "size": 550712,
+      "sha256": "d1d7532086e3bddcaa05f1495a1fecf5440dd4a94fcec257ef3aaa3835ee641e",
+      "media_type": "application/x-blender"
+    }
+  ],
+  "execucoes": [
+    {
+      "agente": "Mai",
+      "execucao": "exe_ed8a7affe7078b81c53e",
+      "gatilho": "message:msg_94183654acfb4480bbf3",
+      "estado": "completed",
+      "ferramentas": [
+        "agents.create",
+        "agents.create",
+        "grants.create",
+        "grants.create",
+        "grants.create",
+        "grants.create",
+        "grants.create",
+        "missions.create"
+      ]
+    },
+    {
+      "agente": "Modeladora",
+      "execucao": "exe_4357b8e2817c08b1c800",
+      "gatilho": "mission.assigned",
+      "estado": "completed",
+      "ferramentas": [
+        "files.write",
+        "files.write",
+        "files.write",
+        "files.write",
+        "exec.run",
+        "artifacts.create",
+        "artifacts.create",
+        "artifacts.create",
+        "artifacts.create",
+        "artifacts.create",
+        "missions.submit"
+      ]
+    },
+    {
+      "agente": "Revisora",
+      "execucao": "exe_1db73b3b1a6f9fb028b0",
+      "gatilho": "mission.review_requested",
+      "estado": "completed",
+      "ferramentas": [
+        "artifacts.list",
+        "artifacts.read",
+        "missions.review"
+      ]
+    }
+  ],
+  "eventos": [
+    {
+      "type": "agent.created",
+      "subject_id": "agt_1f72665c344f95b6a5cc",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.150Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_6e0eb2343203310edf19",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.153Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_4d86b8fc0b729b6380d4",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.160Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_716bdb43a0becb2faf2b",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.161Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_deacbff854da5e32c79f",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.163Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_302f4ed2519e8c323ef4",
+      "actor_id": "own_624cebd953931a6629bc",
+      "at": "2026-12-05T15:00:57.164Z",
+      "created_at": null
+    },
+    {
+      "type": "agent.created",
+      "subject_id": "agt_3cc2bfad18d17bc13cd6",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.215Z",
+      "created_at": null
+    },
+    {
+      "type": "agent.created",
+      "subject_id": "agt_5b6d31f955f87bd08e79",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.223Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_07b30d3cec067d21ab52",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.228Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_dfcfd25e735713211c36",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.237Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_47e2342c1f4d3fb1e4f3",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.242Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_b286ab1d93db5efc398e",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.246Z",
+      "created_at": null
+    },
+    {
+      "type": "grant.created",
+      "subject_id": "grt_bd1d9be7f54f6c1496cf",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.251Z",
+      "created_at": null
+    },
+    {
+      "type": "mission.created",
+      "subject_id": "mis_60eee06d2ab95dee72fd",
+      "actor_id": "agt_1f72665c344f95b6a5cc",
+      "at": "2026-12-05T15:00:57.258Z",
+      "created_at": null
+    },
+    {
+      "type": "artifact.created",
+      "subject_id": "art_83f267ebdd432be32f5d",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.203Z",
+      "created_at": null
+    },
+    {
+      "type": "artifact.created",
+      "subject_id": "art_c76215921c02c491db42",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.207Z",
+      "created_at": null
+    },
+    {
+      "type": "artifact.created",
+      "subject_id": "art_8c545bc56a78426414aa",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.216Z",
+      "created_at": null
+    },
+    {
+      "type": "artifact.created",
+      "subject_id": "art_899d9ed48ebf55503f57",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.220Z",
+      "created_at": null
+    },
+    {
+      "type": "artifact.created",
+      "subject_id": "art_25eb705bcad979c0af01",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.224Z",
+      "created_at": null
+    },
+    {
+      "type": "mission.review",
+      "subject_id": "mis_60eee06d2ab95dee72fd",
+      "actor_id": "agt_3cc2bfad18d17bc13cd6",
+      "at": "2026-12-05T15:01:32.230Z",
+      "created_at": null
+    },
+    {
+      "type": "mission.done",
+      "subject_id": "mis_60eee06d2ab95dee72fd",
+      "actor_id": "agt_5b6d31f955f87bd08e79",
+      "at": "2026-12-05T15:01:32.242Z",
+      "created_at": null
+    }
+  ]
+}

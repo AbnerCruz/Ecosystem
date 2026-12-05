@@ -72,12 +72,16 @@ public sealed partial class Platform
             return new JsonObject { ["workspace"] = id, ["entries"] = new JsonArray(entries) };
         }));
         Add(new("exec.run", "Run a program (argv, no shell unless you call one) inside the isolated Linux executor, in a workspace directory. No network.",
-            Sch.Obj(["argv"], ("argv", Sch.Arr(Sch.Str(max: 10000))), ("cwd", Sch.Str(max: 500)), ("timeout_seconds", Sch.Int()), ("stdin", Sch.Str(max: 1_000_000)), ("workspace", ws)),
+            Sch.Obj(["argv"], ("argv", Sch.Arr(Sch.Str(max: 10000))), ("cwd", Sch.Str(max: 500)), ("timeout_seconds", Sch.Int()), ("memory_mb", Sch.Int()), ("stdin", Sch.Str(max: 1_000_000)), ("workspace", ws)),
             Mode.External, Auth.Grant, (x, a) =>
             {
                 var (id, dir) = Workspace(x.C, x.Actor, J.Opt(a, "workspace"));
                 var argv = ((JsonArray)a["argv"]!).Select(n => n!.ToString()).ToList();
-                var limits = new SandboxLimits(TimeoutSeconds: Math.Clamp(J.Int(a, "timeout_seconds", 60), 1, 900));
+                // Memory: 512 MB by default; a program may ask for more only up to the ceiling the server owner set (INSTITUTION_EXEC_MAX_MEMORY_MB).
+                // Isolation is unchanged: still no network, no capabilities, no secrets, rlimits applied.
+                var timeoutS = Math.Clamp(J.Int(a, "timeout_seconds", 60), 1, 900);
+                var memMb = Math.Clamp(J.Int(a, "memory_mb", 512), 64, int.TryParse(Environment.GetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB"), out var ceil) ? Math.Clamp(ceil, 512, 16384) : 512);
+                var limits = new SandboxLimits(TimeoutSeconds: timeoutS, MemoryBytes: (long)memMb << 20, CpuSeconds: Math.Max(120, timeoutS * 2));
                 var ct = x.Actor.ExecutionId != null && Running.TryGetValue(x.Actor.ExecutionId, out var cts) ? cts.Token : CancellationToken.None;
                 var r = Sandbox.RunAsync(dir, argv, J.Opt(a, "cwd") ?? ".", limits, J.Opt(a, "stdin"), ct).GetAwaiter().GetResult();
                 var o = r.ToJson(); o["workspace"] = id; o["stdout"] = Secrets.Scrub(r.Stdout); o["stderr"] = Secrets.Scrub(r.Stderr);

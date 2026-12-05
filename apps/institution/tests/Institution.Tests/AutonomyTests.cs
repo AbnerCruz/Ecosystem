@@ -121,4 +121,25 @@ public class AutonomyTests
         Assert.Equal(t.ProviderId, g["provider_id"]!.ToString());
         Assert.Empty((JsonArray)g["grants"]!); // shares the model, not authority
     }
+
+    [Fact] // Blender proof: memory above 512 MB only up to the ceiling the server owner set; default unchanged
+    public void Exec_memory_is_capped_by_owner_ceiling()
+    {
+        Assert.SkipUnless(Bwrap, "bubblewrap not available on this host");
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "exec.run"); t.Grant(ag, "exec.run", "instance");
+        string Limit(int? mb) { var a = new JsonObject { ["argv"] = new JsonArray("sh", "-c", "ulimit -v") }; if (mb != null) a["memory_mb"] = mb; return t.Do("exec.run", a, t.As(ag))!["stdout"]!.ToString().Trim(); }
+        var old = Environment.GetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB");
+        try
+        {
+            Environment.SetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB", null);
+            Assert.Equal("524288", Limit(null));
+            Assert.Equal("524288", Limit(4096)); // no ceiling set: request ignored
+            Environment.SetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB", "4096");
+            Assert.Equal("524288", Limit(null));
+            Assert.Equal("4194304", Limit(4096));
+            Assert.Equal("4194304", Limit(99999));
+        }
+        finally { Environment.SetEnvironmentVariable("INSTITUTION_EXEC_MAX_MEMORY_MB", old); }
+    }
 }

@@ -132,7 +132,7 @@ public static class AssistantSetup
             if (v["organize"] == "true") grants.Add(("missions.*", helpers));
             if (helpers) grants.Add(("artifacts.*", true));
             if (v["schedule"] == "true") { grants.Add(("triggers.create", false)); grants.Add(("triggers.fire", false)); }
-            if (v["exec"] == "true") grants.Add(("exec.run", false));
+            if (v["exec"] == "true") grants.Add(("exec.run", helpers)); // a helper (e.g. a modeler) may receive it, never more than the assistant has
             if (helpers) { grants.Add(("agents.create", false)); grants.Add(("grants.create", false)); }
             foreach (var (act, deleg) in grants)
                 if (await a.Do("grants.create", new() { ["subject_id"] = id, ["action"] = act, ["scope"] = "instance", ["delegable"] = deleg, ["requires_approval"] = false }) == null) return false;

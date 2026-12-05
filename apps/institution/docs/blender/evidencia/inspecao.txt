@@ -1,0 +1,11 @@
+arquivo=/work/farol.blend
+blender=4.0.2
+objetos=8 faces=78 vertices=119
+Cupula ['Vermelho']
+Lanterna ['Luz']
+Rocha ['Rocha']
+Torre_1 ['Branco']
+Torre_2 ['Vermelho']
+Torre_3 ['Branco']
+Torre_4 ['Vermelho']
+Varanda ['Grade']
