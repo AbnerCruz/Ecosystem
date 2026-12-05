@@ -110,6 +110,9 @@ public sealed class AgentRunner(Platform p)
             usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
             if (reply.ReportedCost != null) usage["reported_cost"] = Platform.DecS(Platform.Dec(usage["reported_cost"]?.ToString() ?? "0") + reply.ReportedCost.Value);
             if (reply.InputTokens == null) usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+            usage["cost"] = CostView.Resolve(provider["cost_policy"] as string, provider["currency"] as string, provider["price_in_per_mtok"] as string, provider["price_out_per_mtok"] as string,
+                (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) > 0 ? null : usage["input_tokens"]!.GetValue<long>(), usage["output_tokens"]!.GetValue<long>(),
+                usage["reported_cost"] is JsonNode rc ? Platform.Dec(rc.ToString()) : null);
             messages.Add(msg.DeepClone());
             cp["messages"] = messages;
             if (calls is { Count: > 0 })

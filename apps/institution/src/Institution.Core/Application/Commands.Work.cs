@@ -126,6 +126,7 @@ public sealed partial class Platform
             if (m["assignee_id"]?.ToString() != x.Actor.PrincipalId && m["created_by"]?.ToString() != x.Actor.PrincipalId) x.Require("missions.read", m["organization_id"]?.ToString());
             m["executions"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, agent_id, state, wait_reason, step, trigger, created_at, updated_at, usage FROM executions WHERE mission_id=$i ORDER BY created_at DESC LIMIT 50", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r, "usage")).ToArray());
             m["artifacts"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, name, version, sha256, size, media_type, source FROM artifacts WHERE mission_id=$i ORDER BY created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
+            AddProgressAndCost(x.C, m, J.Req(a, "id"));
             return m;
         }));
 
