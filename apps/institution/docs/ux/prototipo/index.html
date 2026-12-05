@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instituição: protótipo do primeiro fluxo</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#15181d;--mut:#5b6370;--pri:#2563eb;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--card:#fff;--line:#e3e6ea}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+.app{display:flex;min-height:100vh}.rail{display:none}.main{flex:1;max-width:100%}
+.step{display:none;padding:20px 16px 96px}.step.on{display:block}
+h1{font-size:22px;margin:4px 0 6px}p.lead{color:var(--mut);margin:0 0 18px}
+.btn{display:block;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--pri);color:#fff;font-size:16px;margin:10px 0;cursor:pointer}
+.btn.sec{background:#e8edf6;color:var(--fg)}.btn[disabled]{opacity:.45}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;cursor:pointer;display:flex;gap:12px;align-items:flex-start}
+.card.sel{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri) inset}.card small{color:var(--mut);display:block}.card{flex-wrap:wrap}.card>div{min-width:60%}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+.t-rep{color:var(--ok)}.t-est{color:var(--warn)}.t-unk{color:var(--mut)}.t-bad{color:var(--bad)}
+label{display:block;font-weight:600;margin:14px 0 4px}input,textarea{width:100%;min-height:48px;border:1px solid #c7ccd4;border-radius:10px;padding:10px;font:inherit}
+.search{margin:8px 0}.back{color:var(--pri);background:none;border:0;font:inherit;padding:8px 0;cursor:pointer}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line)}.nav span{flex:1;text-align:center;padding:12px 0;font-size:13px;color:var(--mut)}.nav .a{color:var(--pri);font-weight:600}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;max-width:85%}.me{margin-left:auto;background:#e8efff}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mut{color:var(--mut)}
+.note{background:#fff7e6;border:1px solid #f3d9a4;border-radius:10px;padding:10px;font-size:14px}
+.detail{display:none}body.pre .nav,body.pre .rail{display:none!important}
+@media (min-width:840px){
+ .rail{display:flex;flex-direction:column;width:220px;background:#fff;border-right:1px solid var(--line);padding:16px 8px}
+ .rail span{padding:12px;border-radius:10px;color:var(--mut)}.rail .a{background:#e8efff;color:var(--pri);font-weight:600}
+ .nav{display:none}.step{padding:28px 32px;max-width:none}
+ .split{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:28px}.detail{display:block}
+ .narrow-only{display:none}
+}
+</style></head><body>
+<div class="app">
+<nav class="rail" aria-label="Navegação"><b style="padding:8px 12px">Instituição</b><span class="a">Assistente</span><span>Trabalho</span><span>Pessoas e agentes</span><span>Uso e custo</span><span>Ajustes</span></nav>
+<main class="main">
+
+<section class="step on" id="s1"><div class="split"><div>
+<h1>Entrar na Instituição</h1><p class="lead">Seus dados e seu trabalho ficam num servidor. Escolha como entrar.</p>
+<div class="card" aria-disabled="true" style="opacity:.6"><div><b>Conta da Instituição</b><small>Servidor hospedado pela Instituição. <b>Ainda não disponível no beta.</b></small></div></div>
+<button class="btn" onclick="go('s2')">Usar meu próprio servidor</button>
+<p class="mut" style="font-size:14px">Conecta direto ao seu servidor, sem conta central.</p>
+<button class="btn sec" onclick="go('s2')">Tenho um convite</button>
+</div><div class="detail"><div class="note"><b>Três coisas separadas</b><br>1. <b>Quem você é</b>: sua conta.<br>2. <b>Onde ficam os dados</b>: o servidor.<br>3. <b>Quem processa a IA</b>: o provedor ou o modelo escolhido depois.</div></div></div></section>
+
+<section class="step" id="s2"><button class="back" onclick="go('s1')">‹ Voltar</button><h1>Qual é o endereço do seu servidor?</h1>
+<p class="lead">Aparece ao instalar o servidor, por exemplo <i>https://meu-pc.tail1234.ts.net</i>.</p>
+<label for="addr">Endereço</label><input id="addr" value="https://casa.tail1234.ts.net">
+<label for="code">Código de primeiro acesso <span class="mut">(só na primeira vez)</span></label><input id="code" placeholder="xxxx-xxxx-xxxx">
+<p class="mut" style="font-size:14px">Já entrou antes neste servidor? Deixe em branco e use "Entrar com acesso existente".</p>
+<button class="btn" onclick="go('s3')">Continuar</button></section>
+
+<section class="step" id="s3"><button class="back" onclick="go('s2')">‹ Voltar</button><div class="split"><div>
+<h1>Quem vai processar a IA?</h1><p class="lead">Você escolhe. Dá para trocar depois.</p>
+<div class="card sel" onclick="sel(this)"><div><b>Provedor na internet</b><small>OpenRouter, Groq ou outro compatível com OpenAI. Precisa de uma chave da API, que fica só no servidor.</small></div></div>
+<div class="card" onclick="sel(this)"><div><b>Modelo na minha máquina</b><small>Ollama ou LM Studio num computador seu. Requisitos aparecem por modelo (RAM, disco).</small></div></div>
+<input class="search" placeholder="Buscar modelo: nome ou recurso" aria-label="Buscar modelo">
+<div class="card sel" onclick="sel(this)"><div style="flex:1"><b>Llama 3.3 70B</b><small>Groq · ferramentas ✓ · contexto 128k</small></div><span class="tag t-rep">Grátis, informado pelo provedor</span></div>
+<div class="card" onclick="sel(this)"><div style="flex:1"><b>GPT-4o mini</b><small>OpenRouter · ferramentas ✓</small></div><span class="tag t-rep">US$ 0,15 / 0,60 por 1M, informado</span></div>
+<div class="card" onclick="sel(this)"><div style="flex:1"><b>modelo-sem-preco</b><small>Provedor não informa preço</small></div><span class="tag t-unk">Preço desconhecido: informe ou escolha outro</span></div>
+<button class="btn" onclick="go('s4')">Usar Llama 3.3 70B</button></div>
+<div class="detail"><h3>Sobre o preço</h3><p><span class="tag t-rep">Informado</span>: veio do catálogo do provedor.<br><span class="tag t-est">Estimado</span>: calculado pelo uso × preço que você declarou.<br><span class="tag t-unk">Desconhecido</span>: nunca é mostrado como zero.<br><span class="tag t-bad">Divergente</span>: o provedor cobrou algo diferente do declarado; o app avisa e mantém seu teto.</p></div></div></section>
+
+<section class="step" id="s4"><div class="split"><div>
+<h1>Seu assistente</h1><p class="lead">Ele recebe suas ordens e organiza o trabalho. Só ele é criado agora; nenhuma empresa ou equipe.</p>
+<label for="nm">Nome</label><input id="nm" value="Mai">
+<p class="mut" style="font-size:14px">Modelo: Llama 3.3 70B (Groq) · <a href="#">Mais opções</a></p>
+<button class="btn" onclick="go('s5')">Criar assistente</button></div><div class="detail"><div class="note">O assistente só faz o que você permitir. As permissões aparecem em "Mais opções", com nome e descrição. Nada de comandos digitados.</div></div></div></section>
+
+<section class="step" id="s5"><div class="split"><div>
+<h1>Mai</h1><div class="bubble">Oi! O que você quer que eu faça?</div>
+<div class="bubble me">Pesquise 3 referências públicas de interface mobile e recomende uma para o Lunet, com fontes.</div>
+<div class="bubble">Combinado. Criei a missão <b>Recomendação para o Lunet</b> com 3 pesquisas. Acompanhe ao lado.</div>
+<input placeholder="Escreva uma ordem…" aria-label="Mensagem"><button class="btn narrow-only" onclick="go('s6')">Ver trabalho e custo</button></div>
+<div class="detail" id="d6"></div></div></section>
+
+<section class="step" id="s6"><button class="back narrow-only" onclick="go('s5')">‹ Conversa</button><div id="work">
+<h1>Recomendação para o Lunet</h1><p class="lead">Em andamento · 2 de 3 pesquisas entregues</p>
+<div class="row"><span>Pesquisa A, por Mai</span><span class="tag t-rep">Entregue</span></div>
+<div class="row"><span>Pesquisa B, por Mai</span><span class="tag t-rep">Entregue</span></div>
+<div class="row"><span>Pesquisa C, por Mai</span><span class="mut">Trabalhando…</span></div>
+<div class="row"><span>Revisão</span><span class="mut">Aguardando as pesquisas</span></div>
+<h3>Custo desta missão</h3>
+<div class="row"><span>4 chamadas · 18.240 tokens</span><span class="tag t-rep">R$ 0,00 informado pelo Groq</span></div>
+<div class="row"><span>Teto do mês</span><span>R$ 20,00 · usado R$ 0,00</span></div>
+<p class="mut" style="font-size:14px">Detalhes técnicos ›</p></div></section>
+
+</main></div>
+<div class="nav"><span class="a">Assistente</span><span>Trabalho</span><span>Uso</span><span>Ajustes</span></div>
+<script>
+function go(id){document.body.classList.toggle('pre',['s1','s2','s3','s4'].includes(id));document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',s.id==id));
+ if(id=='s5'){document.getElementById('d6').innerHTML=document.getElementById('work').innerHTML}scrollTo(0,0)}
+function sel(c){[...c.parentNode.children].filter(x=>x.classList.contains('card')&&(x.querySelector('.tag')?1:0)==(c.querySelector('.tag')?1:0)).forEach(x=>x.classList.remove('sel'));c.classList.add('sel')}
+if(location.hash)go(location.hash.slice(1));
+</script></body></html>

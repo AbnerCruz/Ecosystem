@@ -1,0 +1,70 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-institution-ux-marco1",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T11:40:00.000Z",
+  "agent": {
+    "id": "claude-code-institution",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "in_progress",
+  "branch": "ccr-c61b92c8-sl3ghr-ux",
+  "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
+  "files_changed": [
+    "apps/institution/docs/ux/"
+  ],
+  "work_completed": [
+    "Pesquisa com código e issues de Element X, Open WebUI e Langfuse; GOV.UK e classes de janela Android (PESQUISA.md).",
+    "Auditoria da jornada 0.1.0 real no emulador, com 14 capturas (AUDITORIA-0.1.0.md).",
+    "Critérios, alternativas de stack e proposta de ADR, sem decisão (CRITERIOS-E-ALTERNATIVAS.md).",
+    "Protótipo clicável estreito e largo, percurso cognitivo por agente e protocolo para a QA (PROTOTIPO-E-TESTE.md).",
+    "Proposta separada de diretriz de seletores, não aprovada."
+  ],
+  "verification": [
+    {
+      "check": "Jornada 0.1.0 percorrida no emulador AVD 320x640 e em 1280x800 simulado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "apps/institution/docs/ux/auditoria-0.1.0/*.png"
+    }
+  ],
+  "known_issues": [
+    "Emulador, não aparelho; tela larga simulada.",
+    "Material 3 e Apple HIG não foram obtidos pela ferramenta; não usados como fonte.",
+    "Fluxo ainda não implementado no app; marco 1 parcial.",
+    "Teste de compreensão com pessoas não feito; protocolo para a QA em PROTOTIPO-E-TESTE.md."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Implementar a fatia 1 (PLANO.md) na base Android e no servidor, com testes de falha e capturas antes e depois."
+  ],
+  "decisions_required": [],
+  "reuse_assessment": [
+    {
+      "subject": "selector-guideline",
+      "status": "possible-candidate",
+      "rationale": "A regra de seletores pode valer para todos os Products; vai como proposta documental separada."
+    }
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/design/linguagem-visual.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Troca de stack só como proposta de ADR, não decidida."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Emulador e percurso por agente declarados como não-humano e não-aparelho."
+    }
+  ],
+  "commit": "pending",
+  "pr": "pending"
+}
