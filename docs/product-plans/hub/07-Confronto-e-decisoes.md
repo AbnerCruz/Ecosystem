@@ -1,0 +1,63 @@
+# 07 — Confronto crítico, decisões pendentes propostas e alternativas rejeitadas
+
+Regra: contradições com documentos normativos são **apontadas, não resolvidas**; o que exige o proprietário vira "decisão pendente proposta" (DP). Nenhuma DP foi registrada em `decisions.json` por esta redação (arquivos fora da pasta são proibidos); a integração deve registrá-las pelo processo existente (AGENTS.md §3; DEC-0007). **Um agente nunca responde decisão por ele.**
+
+## 1. Contradições observadas
+
+| ID | Contradição | Lado A | Lado B | Tratamento |
+|---|---|---|---|---|
+| C1 | UX do Hub | `HubScreen.cs:24-33` (Passado/Agora/Próximo) e gate P3-8 (`ROADMAP.md:183`) | 12-Hub, proposals/05, ADD-0038: sem CI/PR/decisões | DP-01/DP-02 |
+| C2 | Papel do Hub | `ecosystem.json:79`, MANIFEST §5.3: "Control Plane e Host geral… visualizar CI, agentes, tarefas, decisões, timeline" | 12-Hub: "aplicativo de acesso… não o backend" | **DP-01** |
+| C3 | Conta | inexistente; Hub "não guarda dados do usuário" | 12-Hub exige conta Eco, SSO, dispositivos | DP-04 (arquitetura) |
+| C4 | Plataforma | só Android (DEC-0022-A, ADR-0013) | 12-Hub: Android + desktop | DP-07 |
+| C5 | Catálogo | derivado do GitHub, sem assinatura, todo `product` do registro | 17-Contratos: catálogo assinado; seleção Eco = 4 produtos | DP-04, DP-05 |
+| C6 | Instalação | só Lunet, chave pública de dev, sem retomada, 128 MiB | HUB-03 / 12-Hub | DP-06; requisitos HUB-R12..R15 |
+| C7 | Contratos | só Capability+Grant Android | 17-Contratos: 10 responsabilidades | requisitos de Fase T |
+| C8 | Autoridade de decisão de confiança | confiança de instalação lida de `decisions.json` (DEC-0032) | segurança de usuário final precisa de catálogo assinado | DP-04 |
+| C9 | Estado próprio | Hub "consome fontes, não inventa estado" (NN-001/NN-021) | Eco introduz conta/sync/entitlements | declarar autoridades ([01](01-Identidade-fronteiras-e-visao.md) §6) |
+| C10 | Tags | `urbe-v` (`DistributionReader.cs:44`) vs `urbe-csharp-v` (workflow, `automatic-releases.json`) | 18: não renomear tags | **H1**, DP-05 |
+| C11 | ADR-0013 | Aceito: "Hub read-only (Fase 3)", leitura do GitHub, Past/Now/Next | ADD-0038: Hub de acesso com conta | **DP-02** |
+| C12 | HUB-11..15 | citados num único parágrafo de 12-Hub (6 aceites para 5 IDs) | protocolo §10.4 exige requisito individual | [08](08-Requisitos-testes-e-evidencias.md) individualiza (candidata) |
+| C13 | Doc desatualizada | `apps/hub/docs/instalar-e-abrir.md` diz "DEC-0032 está pendente" | `decisions.json`: DEC-0032 `decided` | corrigir documento de produto na fatia de código; **[lacuna]** |
+
+## 2. Decisões pendentes propostas (para o portal; sem resposta presumida)
+
+**DP-01 — Conflito `ecosystem.json`/MANIFEST §5.3 × 12-Hub.** Objeto: a descrição e o papel do componente `hub` (Control Plane, Host geral, Registry, Launcher, visualização de CI/timeline) frente ao Hub do Eco de usuário (ADD-0038 prevalece "quanto a nomes, finalidade futura" sobre MANIFEST §5/§47, mas o texto do manifesto e do registro não foi reconciliado).
+Alternativas: **A)** o `hub` passa a ser só o Hub do Eco; capacidades de Control Plane (timeline, CI) permanecem no portal (`site/`, projeção, ADD-0001) e no GitHub; descrição de `ecosystem.json` e MANIFEST §5.3 revisados por processo de governança (review do proprietário no head, ADD-0034). **B)** dividir em dois componentes: `hub` (usuário) e uma superfície administrativa/Control Plane separada ("superfície separada" 12-Hub) que herda o código do painel. **C)** manter o Hub como está e criar outro app de acesso — **desaconselhada** (duplica identidade; NN-001). Recomendação deste dossiê (PROPOSTA, não decisão): **B**, reaproveitando o painel como ferramenta do proprietário e removendo-o da UX do Hub do Eco; **A** como fallback barato. Efeitos: ecosystem.json/MANIFEST (alteração de governança, não integrada por agente), enforcement-matrix, README do Hub, current.profile.json.
+
+**DP-02 — Destino do ADR-0013 e do código Timeline/RoadmapReader/HubScreen.** Objeto: ADR-0013 (Aceito, DEC-0022-A) e Fase 3 do ROADMAP. Alternativas: **A)** novo ADR que *supersede* o escopo de ADR-0013 (Hub de acesso do Eco; leitura GitHub vira fallback) e marca Fase 3 como histórica; **B)** ADR-0013 permanece válido só para a superfície administrativa (liga a DP-01-B); **C)** manter inalterado, o que deixa duas decisões ativas com escopo conflitante — desaconselhada (NN-001, NN-011). Recomendação: B se DP-01=B; A se DP-01=A. Também exige ADR novo para conta/identidade, catálogo assinado e sync (ver [09](09-Roadmap-mandato-e-gates.md)).
+
+**DP-03 — Fronteira Hub do Eco × Lunet Hub.** Objeto: quem possui conta, entitlements, instalação de jogos/assets e pagamento; se o Lunet Hub é binário separado. Proposta: [01](01-Identidade-fronteiras-e-visao.md) §4 (Hub do Eco só abre o Lunet; conta é Eco; entitlements/loja/launcher de jogos são do Lunet). Alternativa B: o Hub do Eco também lista jogos instalados do Lunet (atalho) — rejeitada por ora (duplica biblioteca). Depende do dossiê do Lunet (outra frente).
+
+**DP-04 — Autoridade do catálogo.** Objeto: catálogo assinado do Serviço Eco (primário) com GitHub Releases como fallback independente (H4), ou GitHub como única fonte até haver Serviço Eco. Quem assina e onde fica a chave: classe `extreme`.
+
+**DP-05 — Seleção e identidade de produtos no catálogo.** Objeto: tabela pública→técnico (Numa=`urbe`+`numa-dinamico`, tag `urbe-csharp-v`, pacote `app.urbe.csharp` — **[lacuna]** pacote lido só da citação em AGENTS.md; Lunet=`lunet2d`, Mai=`institution`, Fantasy=`tabletop-rpg`) e se `ecosystem-ai`, `math-authoring`, `atlas-forge` aparecem. Sem renomear tags (18).
+
+**DP-06 — Assinatura de produção, rotação e canal estável.** Objeto: chaves privadas e política de pin; decisão do proprietário (classe `extreme`, ADD-0035); estágio é dele (ADD-0034).
+
+**DP-07 — Desktop e transporte; fiscalização de autonomia.** Objeto: tecnologia/plataforma desktop do Hub e transporte equivalente ao Binder (ADR-0027 não se estende); novo check de dependência de runtime (NN-003/NN-023) — altera gate de governança.
+
+**DP-08 — Identidade técnica do Hub.** Objeto: manter `hub`/`applicationId`/assinante atuais (continuidade de atualização) versus novo pacote; nome público "Hub" do Eco. ADD-0038: não renomear IDs por marca.
+
+## 3. Alternativas rejeitadas (com razões)
+| Alternativa | Razão da rejeição (PROPOSTA) |
+|---|---|
+| Hub com backend embutido ("Hub é o servidor") | 12-Hub/06: Hub não é backend; NN-003/023; ponto único de falha (MANIFEST §5.3) |
+| Produtos dependerem do Hub para login/sync | NN-003; produtos falam com Serviço Eco por contrato |
+| Reaproveitar Past/Now/Next como "atividade" do usuário | contradiz 12-Hub/ADD-0038 (CI/PR/decisões fora da UX) |
+| Hub lista e instala jogos/assets do Lunet | duplica Lunet Hub; mistura entitlements (DP-03) |
+| Criar SDK/runtime compartilhado agora para o núcleo do Hub | NN-020/022: sem segundo consumidor real |
+| Estender IPC Binder a desktop por analogia | ADR-0027 expressamente não se estende |
+| Instalar via root/Device Owner/QUERY_ALL_PACKAGES | NN-016; docs do Hub vedam |
+| Chave de assinatura privada guardada pelo agente | MANIFEST §30.2; classe `extreme` |
+| Hub único e universal que roda os produtos dentro (monólito) | NN-002 |
+| Atualização forçada/silenciosa | HUB-03/12-Hub: consentimento e canal reais |
+| Pagar com "estado simulado" quando o catálogo cai | HUB-02: nenhum estado simulado |
+
+## 4. Hipóteses a testar (cada uma com contraprova)
+- **H1** O catálogo não mostra releases `urbe-csharp-v…`. Teste: injetar lista de releases com essa tag em `GitHubReader.ForChannel` com prefixo `urbe-v` (nível A). Contraprova: aparecerem normalmente (então o achado é falso). **[não testado]**.
+- **H2** Um canal GitHub sem token é gargalo (60 req/h). Teste: contar chamadas por atualização e simular 403 (nível A/B).
+- **H3** `Hub.Core` (downloader/política/verificação) é reaproveitável em desktop se desacoplado de GitHub e de Android. Teste: grep de dependências + protótipo isolado (G1).
+- **H4** Catálogo assinado do Serviço Eco + fallback GitHub independente atende NN-023 e HUB-03. Teste: matriz de falhas (E-09, E-10 de proposals/10).
+- **H5** "Serviço Eco ≠ app Hub": produtos usam o Serviço Eco sem o Hub (E-01, E-09).
+- **H6** (INFERÊNCIA) A lista de produtos do Hub atual vaza componentes fora da seleção Eco. Teste: `ReadProducts` sobre o `ecosystem.json` real (EcosystemReaderTests já carrega o arquivo real, inv.).
