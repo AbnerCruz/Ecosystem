@@ -1,0 +1,109 @@
+[
+  {
+    "agente": "agt_12cf0ab9a145c2345dd5",
+    "gatilho": "message:msg_a38561e982b6f741c4af",
+    "estado": "completed",
+    "passos": 7,
+    "uso": {
+      "input_tokens": 56635,
+      "output_tokens": 2215,
+      "model_calls": 7,
+      "reported_cost": "0",
+      "reported_cost_calls": 7,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    },
+    "ultimas_chamadas": [
+      [
+        "agents__create",
+        "{\"name\": \"Dev Python - Extrato Bancário\", \"description\": \"Agente especializado em criar ferramentas CLI Python para processamento de dados bancários\", \"instructions\": \"Você é um desenvolvedor Python e"
+      ],
+      [
+        "missions__assign",
+        "{\"id\": \"mis_eb556e64505db43d3658\", \"assignee_id\": \"agt_24144981aae6b18f6643\"}"
+      ],
+      [
+        "triggers__create",
+        "{\"agent_id\": \"agt_24144981aae6b18f6643\", \"kind\": \"interval\", \"spec\": \"60\", \"prompt\": \"Inicie o trabalho na missão mis_eb556e64505db43d3658. Crie a ferramenta CLI Python para processar extrato bancário"
+      ]
+    ]
+  },
+  {
+    "agente": "agt_24144981aae6b18f6643",
+    "gatilho": "mission.assigned",
+    "estado": "running",
+    "passos": 21,
+    "uso": {
+      "input_tokens": 100418,
+      "output_tokens": 42718,
+      "model_calls": 21,
+      "reported_cost": "0",
+      "reported_cost_calls": 21,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    },
+    "ultimas_chamadas": [
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ],
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ],
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ],
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ]
+    ]
+  },
+  {
+    "agente": "agt_24144981aae6b18f6643",
+    "gatilho": "trigger:interval:trg_ccbf799506881367a9d1",
+    "estado": "running",
+    "passos": 23,
+    "uso": {
+      "input_tokens": 126082,
+      "output_tokens": 39189,
+      "model_calls": 23,
+      "reported_cost": "0",
+      "reported_cost_calls": 23,
+      "cost": {
+        "status": "reported",
+        "amount": "0",
+        "currency": "USD",
+        "source": "provider"
+      }
+    },
+    "ultimas_chamadas": [
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ],
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ],
+      [
+        "files__list",
+        "{\"path\": \".\"}"
+      ],
+      [
+        "files__write",
+        "{\"path\": \"test_main.py\"}"
+      ]
+    ]
+  }
+]
