@@ -1,0 +1,1 @@
+{ "formatVersion": 1, "name": "controle_mentiroso", "gameId": "00000000-0000-4000-8000-000000000003", "packageId": "test.verificador.mentiroso", "version": "0.1.0", "entryPoint": "Game.cs", "orientation": "landscape", "virtualWidth": 640, "virtualHeight": 360, "sdkImportsVersion": 1 }

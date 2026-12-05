@@ -1,0 +1,27 @@
+{
+  "zip": "negativo.zip",
+  "sha256": "601421026491ddc597307db3f40972c8cedb69b79569253c152a662017f0c460",
+  "lunet_version": "0.0.1-dev.1000628",
+  "backend": "HeadlessGraphicsBackend (sem GPU; n\u00E3o prova Vulkan nem aparelho)",
+  "observacao": "log do jogo \u002B ordem causal \u002B rodada-base sem toque",
+  "zip_entries": [
+    "lunet.json",
+    "Game.cs"
+  ],
+  "imported_as": "controle_negativo",
+  "entry_point": "Game.cs",
+  "compiled": true,
+  "diagnostics": [],
+  "virtual_size": "640x360",
+  "log": [
+    "[Info] cristal 1/3",
+    "[Info] cristal 2/3",
+    "[Info] vit\u00F3ria"
+  ],
+  "log_sem_toque": [],
+  "exit_blocked_with_two": false,
+  "victory_after_third_crystal": false,
+  "victory_before_three": true,
+  "baseline_without_touch_clean": true,
+  "passed": false
+}
