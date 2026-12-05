@@ -121,15 +121,20 @@ public class UxSliceQaTests
     public async Task Run_where_only_one_call_reports_cost_is_partial_in_the_mission()
     {
         using var t = new Inst();
+        // A priced provider: on a provider declared free, a reported charge pauses it before the 2nd call (balance protection).
+        t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "priced", ["currency"] = "USD", ["price_in_per_mtok"] = "0.4", ["price_out_per_mtok"] = "1.6" });
         var ag = t.Agent("Mai", null, "missions.*", "knowledge.*");
-        var mid = t.Id("missions.create", new() { ["title"] = "x", ["assignee_id"] = ag });
+        var mid = t.Id("missions.create", new() { ["title"] = "x" }); // no assignee: no automatic run competes for the scripted replies
         var withCost = ScriptedModel.Calls_(("knowledge.search", new JsonObject { ["query"] = "a" }));
         t.Model.Then(withCost with { ReportedCost = 0.001m });
         t.Model.Then(ScriptedModel.Text("fim")); // no reported cost
-        t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "faça", ["mission_id"] = mid });
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "faça", ["mission_id"] = mid })!["execution_id"]!.ToString();
         await t.Drain();
+        var usage = t.Exec(e)["usage"]!;
+        Assert.Equal(2, usage["model_calls"]!.GetValue<long>()); // both calls of this run happened; the provider was not paused
+        Assert.Equal(1, usage["reported_cost_calls"]!.GetValue<long>());
         var cost = (JsonObject)((JsonObject)t.Do("missions.get", new() { ["id"] = mid })!)["cost"]!;
-        Assert.True(cost["partial"]!.GetValue<bool>());
+        Assert.True(cost["partial"]!.GetValue<bool>(), cost.ToJsonString());
     }
 
     [Fact]
