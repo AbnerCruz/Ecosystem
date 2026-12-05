@@ -186,6 +186,27 @@ public class AutonomyTests
         Assert.False(AgentRunner.WritesToolCallAsText("Vou usar files.write para salvar.", new JsonArray(new JsonObject { ["function"] = new JsonObject { ["name"] = "files__write" } })));
     }
 
+    [Fact] // Real-AI finding (round 6): the model replied "Missions created ... mis_80bb..." with zero tool calls; nothing existed
+    public async Task Reply_claiming_ids_that_no_tool_returned_is_not_accepted_as_done()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("Dev", null, "files.*");
+        var fake = "Missões criadas: mis_80bb2c380a900781251c, revisão mis_643f4893116c724199dd.";
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(Text(fake)); t.Model.Then(Text(fake)); t.Model.Then(Text(fake));
+        await t.Drain();
+        var x = t.Exec(e);
+        Assert.Equal("failed", x["state"]!.ToString());
+        Assert.StartsWith("unverified_claim", x["error"]!.ToString());
+        // An id the owner gave, or that a tool returned, may be cited.
+        var e2 = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "revise mis_643f4893116c724199dd" })!["execution_id"]!.ToString();
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "a.py", ["content"] = "x" })));
+        t.Model.Then(Text("feito para mis_643f4893116c724199dd"));
+        await t.Drain();
+        Assert.Equal("completed", t.Exec(e2)["state"]!.ToString());
+        Assert.Empty(AgentRunner.UnseenIds("ok mis_80bb2c380a900781251c", new JsonArray(new JsonObject { ["role"] = "tool", ["content"] = "{\"id\":\"mis_80bb2c380a900781251c\"}" })));
+    }
+
     [Fact] // Real-AI finding: any files.write over ~4 KB crashed the run ("internal"), because the audit copy was cut mid-JSON
     public async Task Large_file_write_and_invalid_arguments_do_not_crash_the_run()
     {

@@ -160,6 +160,21 @@ public sealed class AgentRunner(Platform p)
             Requeue(lease, p.Clock.Now, "tool_call_as_text: asked the model to call the tool natively");
             return;
         }
+        // A reply that cites record ids (mis_..., agt_...) that neither the owner nor any tool produced claims work that never happened.
+        if (UnseenIds(text, (JsonArray)cp["messages"]!) is { Count: > 0 } unseen)
+        {
+            var nudges = cp["claim_nudges"]?.GetValue<int>() ?? 0;
+            if (nudges >= 2) { Complete(lease, "failed", text, "unverified_claim: the reply cites ids no tool returned (" + string.Join(", ", unseen) + "); nothing was done. Choose a model with reliable tool calling."); return; }
+            cp["claim_nudges"] = nudges + 1;
+            ((JsonArray)cp["messages"]!).Add(new JsonObject { ["role"] = "user", ["content"] = ClaimNudge + " (" + string.Join(", ", unseen) + "): those records do not exist and nothing was done. Call the tools to actually do the work; report only ids that tools returned." });
+            Fenced(lease, (c, tx) =>
+            {
+                Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$n", now()), ("$i", lease.ExecutionId));
+                Platform.LogExec(c, tx, lease.ExecutionId, "unverified_claim", new JsonObject { ["nudge"] = nudges + 1, ["ids"] = string.Join(",", unseen) }, now());
+            });
+            Requeue(lease, p.Clock.Now, "unverified_claim: asked the model to really do the work");
+            return;
+        }
         var input = cp["input"] as JsonObject ?? new();
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
@@ -423,6 +438,15 @@ public sealed class AgentRunner(Platform p)
                         if (res?["content"]?.ToString() is string c && c.Contains("\"error\"")) n++;
                     }
         return n;
+    }
+
+    /// <summary>Record ids cited in the reply that appear in no earlier message (owner prompt, context or tool output).</summary>
+    private const string ClaimNudge = "Your last reply cites ids that no tool returned";
+    internal static List<string> UnseenIds(string text, JsonArray messages)
+    {
+        // The model's own replies and our nudges do not count as evidence that a record exists.
+        var seen = string.Concat(messages.Where(m => m?["role"]?.ToString() != "assistant" && !(m?["content"]?.ToString() ?? "").StartsWith(ClaimNudge)).Select(m => m?.ToJsonString() ?? ""));
+        return System.Text.RegularExpressions.Regex.Matches(text ?? "", @"\b[a-z]{3}_[0-9a-f]{20}\b").Select(m => m.Value).Distinct().Where(id => !seen.Contains(id)).ToList();
     }
 
     /// <summary>True when the reply text contains a call to one of the agent's own tools written as text.</summary>
