@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Box2D.NET": {
+        "type": "Transitive",
+        "resolved": "3.1.654",
+        "contentHash": "Sh43ZKml3BPnhGD9FzvHfBLcLR1LDUN1iMJnnX2dJJam15+DG2nLRezPlxjdXWfrskg0wEJpgdNVEkNnHx9wwA=="
+      },
+      "LiteNetLib": {
+        "type": "Transitive",
+        "resolved": "2.1.5",
+        "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
+      },
+      "Microsoft.CodeAnalysis.Analyzers": {
+        "type": "Transitive",
+        "resolved": "5.9.0-1.26328.17",
+        "contentHash": "HP9NNk8ZjOSI2hgOyXnQg+kv7/X837Vr2nAlXiGAtqtYnYKjRRa1UmQFr8KFs5ynGYKqfbb8zB9APoWjiAGdMg=="
+      },
+      "Microsoft.CodeAnalysis.Common": {
+        "type": "Transitive",
+        "resolved": "5.9.0",
+        "contentHash": "IYaIaUWdIx539AReKZOBEqTskFusZfCh/wFSPilDvCn5Say8MegLw2LONcSIcVy+v3Gzv53qYBspgvBGSErfbQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17"
+        }
+      },
+      "Microsoft.CodeAnalysis.CSharp": {
+        "type": "Transitive",
+        "resolved": "5.9.0",
+        "contentHash": "7JGDA0UT1+h7k9ZcA3rF4eFC8+QPq1xyYaXxag4p8r/zzPurEJxvdi7aM+MRL/SfP7XADXpWF/pl/eUYXOq/ww==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17",
+          "Microsoft.CodeAnalysis.Common": "[5.9.0]"
+        }
+      },
+      "SharpGLTF.Core": {
+        "type": "Transitive",
+        "resolved": "1.0.7",
+        "contentHash": "dZHCUl2jH1ViiLbAwyYbVfZnFqsF1e/9OhZAfLBoggOpqnsbgKQghldK3LnobmtNRp6GNZMyaNkPceqERkqmsQ=="
+      },
+      "lunet-server": {
+        "type": "Project",
+        "dependencies": {
+          "Lunet.Compiler": "[0.0.1-dev.1000628, )",
+          "Lunet.Core": "[0.0.1-dev.1000628, )",
+          "Lunet.Networking": "[0.0.1-dev.1000628, )",
+          "Lunet.Runtime": "[0.0.1-dev.1000628, )"
+        }
+      },
+      "lunet.compiler": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.CSharp": "[5.9.0, )"
+        }
+      },
+      "lunet.core": {
+        "type": "Project"
+      },
+      "lunet.framework": {
+        "type": "Project",
+        "dependencies": {
+          "Box2D.NET": "[3.1.654, )"
+        }
+      },
+      "lunet.networking": {
+        "type": "Project",
+        "dependencies": {
+          "LiteNetLib": "[2.1.5, )"
+        }
+      },
+      "lunet.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "Lunet.Framework": "[0.0.1-dev.1000628, )",
+          "SharpGLTF.Core": "[1.0.7, )"
+        }
+      }
+    }
+  }
+}
