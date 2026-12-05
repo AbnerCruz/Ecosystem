@@ -1,5 +1,8 @@
 # AGENTS.md — Instruções operacionais para agentes
 
+> **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. Nenhuma produção do novo Eco nesta missão documental; aplique protocolo canônico §10 antes de iniciar código autorizado.
+
+
 ## Diretriz vigente: automação plena (DEC-0065 / ADD-0035)
 
 [ADD-0035](docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md) prevalece sobre o que divergir abaixo: **sem etapa de validação no aparelho e sem aprovações.** Tudo integra quando o estado combinado com a `main` está verde, inclusive governança, workflows, segurança, dados e distribuição; só a classe `extreme` (o próprio portão de integração, chaves de assinatura) e o estágio da versão esperam o proprietário. Não crie validação humana pendente: diga em `known_issues` o que não foi testado no aparelho, e nunca apresente CI, headless ou emulador como teste no aparelho. A cada integração, informe ao proprietário em linguagem simples o que de fato foi implementado.
@@ -16,7 +19,7 @@
 
 ## 1. Protocolo obrigatório de trabalho
 
-**Diretriz geral do proprietário (01/11/2026):** todo trabalho de agentes, em todos os Products, segue o [Protocolo de Estudo, Consolidação e Desenvolvimento](docs/governance/protocolo-estudo-desenvolvimento.md). Antes de implementar, realizar auditoria interna → pesquisa externa com código e documentação → escuta crítica das comunidades (aprovam/rejeitam/desejam) → confronto com o código e a identidade do produto → consolidação em tarefas verificáveis → implementação com TDD, integração e evidência, quando autorizada. Missão somente de estudo não permite modificação do produto. Não pular etapas por urgência; reaproveitar investigações válidas, sem presumir que ainda correspondem à main. **Enquanto algo aguarda CI, revisão ou dispositivo, avançar trabalho independente**, respeitando demais agentes, limites reais de execução e gates da governança. Este protocolo complementa — e não substitui — MANIFEST, NN e decisões vigentes.
+**Diretriz geral do proprietário (01/11/2026):** todo trabalho de agentes, em todos os Products, segue o [Protocolo de Estudo, Consolidação e Desenvolvimento](docs/governance/protocolo-estudo-desenvolvimento.md). Antes de implementar, realizar auditoria interna → pesquisa externa com código e documentação → escuta crítica das comunidades (aprovam/rejeitam/desejam) → confronto com o código e a identidade do produto → consolidação em tarefas verificáveis → implementação com TDD, integração e evidência, quando autorizada. Missão somente de estudo não permite modificação do produto. Não pular etapas por urgência; reaproveitar investigações válidas, sem presumir que ainda correspondem à main. **Enquanto algo aguarda CI, revisão ou dispositivo, avançar trabalho independente**, respeitando demais agentes, limites reais de execução e gates da governança. Este protocolo complementa — e não substitui — MANIFEST, NN e decisões vigentes. Para fundação, reescrita, produto novo ou mudança transversal, aplicar também a §10 do mesmo protocolo: dossiê reconstruível, gates G0–G4 e produção somente com G2 da fatia autorizada. O dossiê do Numa é referência de cobertura, não de arquitetura obrigatória. Em correções locais, aplicar proporcionalmente.
 
 Todo agente que trabalhe neste repositório deve, nesta ordem:
 

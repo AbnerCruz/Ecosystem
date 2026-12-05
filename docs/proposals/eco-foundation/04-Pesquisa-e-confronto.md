@@ -1,0 +1,25 @@
+# 04 — Pesquisa externa inicial e confronto
+
+Consultas realizadas em 05/12/2026; fontes abaixo acessadas por busca e leitura de trechos, não auditoria integral nem benchmark. Fixar versões/commits nas investigações posteriores. Não tomar a versão mais recente como automaticamente adequada.
+
+| Referência | Mecanismo aprendido | Aplicação/contraponto |
+|---|---|---|
+| [Ink & Switch — Local-first](https://www.inkandswitch.com/essay/local-first/) | réplicas locais, colaboração e propriedade | preservar autoria local; CRDT não resolve invariantes de negócio |
+| [Nextcloud conflitos](https://docs.nextcloud.com/server/stable/user_manual/en/desktop/conflicts.html), [syncengine.cpp](https://github.com/nextcloud/desktop/blob/master/src/libsync/syncengine.cpp) | alterações divergentes preservadas, estados de conflito explícitos | estudar sincronização de arquivos e UX de reconciliação; evitar sobrescrita |
+| [Syncthing syncing](https://github.com/syncthing/docs/blob/main/users/syncing.rst), [folder_sendrecv.go](https://github.com/syncthing/syncthing/blob/main/lib/model/folder_sendrecv.go) | diferenças por blocos, renomeação, cópias de conflito, espaço livre | candidato para grandes arquivos; não replicar banco vivo |
+| [Automerge](https://github.com/automerge/automerge) | CRDT para dados concorrentes | testar edição rica, histórico, CPU e memória no Android; não usar para dinheiro/autoridade |
+| [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html), [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) | cliente nativo público, navegador externo, PKCE, redirect e segurança OAuth | SSO sem distribuir segredo ou token universal |
+| [MCP autorização 2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/index.mdx), [segurança](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/security-considerations.mdx) | autorização por recurso, confused deputy, token audience | candidato de adaptação de capabilities; não resolve domínio, sync e consentimento sozinho |
+| [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [roles](https://www.postgresql.org/docs/current/predefined-roles.html) | políticas de linha e privilégios | defesa adicional, role do serviço separada; RLS não substitui autorização do domínio |
+| [Android PackageInstaller](https://developer.android.com/reference/android/content/pm/PackageInstaller), [SessionParams](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams) | instalação, assinatura compatível e ação do usuário | Hub respeita consentimento e plataforma |
+| [Windows App Installer](https://learn.microsoft.com/en-us/windows/msix/app-installer/app-installer-file-overview) | atualização e pacote com metadados | comparar MSIX e alternativas desktop |
+| [JetBrains Toolbox](https://www.jetbrains.com/toolbox-app/) | gestão de versões e instalação | biblioteca de apps e canal, não replicar interface |
+| [Steam Community](https://partner.steamgames.com/doc/features/community?l=english) | comunidade e conteúdo de usuários por jogo | separar catálogo, publicação, licença, moderação e instalação |
+
+### Comunidades: sinais, não prevalência
+[Syncthing #10590](https://github.com/syncthing/syncthing/issues/10590) relata ressurreição de arquivos e conflitos após mudança de dispositivos; [#10414](https://github.com/syncthing/syncthing/issues/10414) relata problemas de versionamento e exclusão; [Automerge issues](https://github.com/automerge/automerge/issues) mostra casos de histórico e conflito em patches. Não se confirmou causa nem frequência. Derivar testes de tombstones, exclusão/edição concorrente, normalização Unicode, troca de dispositivo e histórico. O feedback de não uso do Panel é fonte direta de produto; observar usuários comuns e acessibilidade antes de redesenhar.
+
+### Alternativas em aberto
+Identidade: IdP maduro (ex. Keycloak) versus serviço próprio limitado — testar nativo, recuperação, manutenção e migração, não reinventar criptografia. Backend: monólito modular versus serviços separados — começar simples se medição confirmar, preservar boundaries. Banco: PostgreSQL separado por domínio versus SQLite por instância onde apropriado — testar transações, backup, escala, migração. Arquivos: filesystem isolado versus object storage — medir transferência retomável, custos e recuperação. Sync: log/versionamento, merge específico, CRDT, autoridade serial — escolher por tipo de dado. Comunicação: contratos existentes + HTTP/eventos + adaptador MCP versus runtime próprio — medir interoperabilidade, segurança e compatibilidade.
+
+Pesquisa ainda necessária: código/commits e issues representativos de IdPs, engines de sync, storage, sandbox, Foundry VTT, jogos/lojas, Microsoft/Google/Apple/Adobe e UX; comparação por critérios e experimentos, não catálogo. Evidências atuais sustentam direção, não seleção final de tecnologia.

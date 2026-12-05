@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-eco-fundacao",
+  "category": "RESULT",
+  "timestamp": "2026-12-05T18:42:00Z",
+  "agent": {
+    "id": "chatgpt",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "docs/eco-fundacao-20261205",
+  "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1094",
+  "files_changed": [
+    "docs/proposals/eco-foundation/00-Indice.md",
+    "docs/proposals/eco-foundation/01-Identidade.md",
+    "docs/proposals/eco-foundation/02-Metodo-universal.md",
+    "docs/proposals/eco-foundation/03-Auditoria.md",
+    "docs/proposals/eco-foundation/04-Pesquisa-e-confronto.md",
+    "docs/proposals/eco-foundation/05-Hub.md",
+    "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
+    "docs/proposals/eco-foundation/07-Composicao.md",
+    "docs/proposals/eco-foundation/08-Produtos.md",
+    "docs/proposals/eco-foundation/09-Seguranca-operacao.md",
+    "docs/proposals/eco-foundation/10-Validacao.md",
+    "docs/proposals/eco-foundation/11-Mandato.md",
+    "docs/governance/handoffs/HO-20261205-eco-fundacao.json",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "AGENTS.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "MANIFEST.md",
+    "README.md",
+    "ARCHITECTURE.md",
+    "ROADMAP.md",
+    "docs/governance/manifest-changelog.md",
+    "docs/governance/decisions.json",
+    "docs/eco/README.md",
+    "docs/eco/12-Hub.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/14-Lunet.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/16-Fantasy.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md"
+  ],
+  "work_completed": [
+    "Direção aprovada registrada por ADD-0038/DEC-0072; estudos 00–11 e especificações de Hub, Numa integração, Lunet, Mai, Fantasy, contratos e transição em docs/eco.",
+    "Método unificado no protocolo canônico §10, AGENTS e derivados reconciliados; nenhum código ou infraestrutura alterado.",
+    "Pesquisa documental inicial complementada por fontes primárias e relatos, jornadas, estados, requisitos e provas futuras."
+  ],
+  "verification": [
+    {
+      "check": "Verificação documental estática parcial",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Parse do registro de decisões, ID novo único, links simples do dossiê inicial conferidos. Não equivale à validação completa de links, CI ou revisão independente."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "pending"
+    }
+  ],
+  "known_issues": [
+    "Auditoria integral de código, avaliação independente, acesso Qnax e provas técnicas G1/G2 não concluídos; condições da futura produção. Nenhum código alterado."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar somente documentação pelo integrador oficial após checks.",
+    "Antes de produção futura autorizada executar T1–T3 e G2 da fatia."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/definition-of-done.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-009",
+      "evidence": "Direção registrada em proposta versionada."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Direção aprovada persistida em ADD-0038/DEC-0072, derivados atualizados; política e código intactos."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Entrega documental em review, sem alegar CI verde, auditoria integral, prova física ou produção."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "constitution",
+      "architecture"
+    ],
+    "reason": "Proposta de nova direção e governança, sem mudança normativa efetiva."
+  }
+}

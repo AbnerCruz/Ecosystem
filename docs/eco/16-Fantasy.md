@@ -1,0 +1,17 @@
+# 16 — Fantasy: RPG de mesa e prova de extensibilidade
+
+Fantasy é produto legítimo para RPG de mesa, solo e compartilhado, humanos e agentes, com autoria de campanhas e regras extensíveis. Não é demo de SDK. O [SPEC anterior](../../apps/tabletop-rpg/SPEC.md) fornece precedentes, não prova de multiplayer nem especificação definitiva.
+
+## Experiência
+Mestre cria campanha, escolhe ou constrói sistema, mundo e personagens, convida participantes Eco, atribui papéis e visibilidade, prepara cenas/mapas/handouts, inicia sessão, narra, rola dados, resolve ações e salva. Jogador aceita convite, cria/assume ficha, vê somente conteúdo autorizado, participa e acompanha progresso. Sessão pode pausar e retomar; campanha sobrevive a sessões. Solo funciona local onde permitido; compartilhado depende de autoridade remota. IA pode ocupar papel de mestre/jogador quando configurada, não é autoridade de regras.
+
+## Domínio
+Campaign(id, owner, members, ruleset revision, world revision, visibility); Ruleset(id, schema/version, attributes, dice rules, actions, effects, constraints); Actor(id, controller, typed attributes, inventory, conditions, knowledge, memory); Item(template/instance, ruleset version, provenance); Scene(map, grid, tokens, visibility, fog, audio); Session(campaign, participants, status, sequence); ActionIntent(actor, command, targets, params, expected revision); Resolution(event sequence, actual rolls, effects, next state, origin); Handout(ref, grant, revision); WorldFact(canonical, secret scope); Knowledge(character, fact/belief, source, confidence); Memory(subject, subjective content, provenance). Verdade do mundo, conhecimento e memória separados. Motor valida intenção e produz eventos; modelo não inventa rolagem.
+
+Ferramentas: fichas, atributos, regras e homebrew, dados, inventário, diário, iniciativa e combate configurável, mapas/grid/tokens, fog, handouts, conversa/áudio conforme pertinência, biblioteca/import/export. Não fixar D&D nem outro sistema comercial. Regras programáveis, se adotadas, têm isolamento, validação, versionamento e limites. Segredo do mestre não chega ao cliente jogador, nem API, cache, busca, IA ou export.
+
+Sessão remota: servidor valida identidade/controlador, comando, versão e regra; resolução persistida antes de ACK, retransmissão idempotente, projeção autorizada por participante. Reconexão por snapshot + delta, versão incompatível recusada. Offline solo pode divergir; não mesclar combate concorrente via CRDT arbitrário.
+
+FAN-E01 criar regras próprias sem programar obrigatoriamente. FAN-E02 mestre e dois jogadores usando conta Eco, convite e sessão Android/desktop, reconexão sem duplicar ação. FAN-E03 solo persistente com agentes/humanos, regras reais. FAN-E04 segredo não vaza em nenhuma superfície. FAN-E05 derivar regras a partir de projeto Lunet autorizado, adaptar tempo real a mesa por autoria, validar e preservar origem/direitos. FAN-E06 export/import/restore versionados. FAN-E07 registro e distribuição Eco sem mudança interna nos outros produtos, capabilities descobríveis. FAN-E08 UX mobile/desktop acessível e performática.
+
+Referências: [Foundry system development](https://foundryvtt.com/article/system-development/), [data models](https://foundryvtt.com/article/system-data-models/), [users and permissions](https://foundryvtt.com/article/users/). Investigar também VTTs, jogos sem tela, comunidades e licenças. Não copiar conteúdo comercial. Detalhes de UX, networking, formato, regras extensíveis e comercialização ainda precisam de estudo antes do código.

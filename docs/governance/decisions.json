@@ -2554,6 +2554,37 @@
         ".github/workflows/institution-release.yml"
       ],
       "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0072",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Eco: identidade, Hub de usuário, composição aberta e fundação integral de produto",
+      "context": "Proprietário aprovou nova direção em 05/12/2026, corrigiu Mai, Lunet Hub e descartou Engine separado e logs de desenvolvimento no Hub. Autorizou fundação e depois delimitou documentação na main, código depois.",
+      "question": "Qual direção de produto e método universal adotar para o Eco?",
+      "alternatives": [
+        {
+          "option": "A — Eco integrado, Hub de usuário, quatro produtos selecionados e dossiê de fundação integral",
+          "consequences": "Conta, sync e colaboração como direção; composição por contratos; autonomia e histórico preservados; produção só após especificação/provas."
+        },
+        {
+          "option": "B — Manter finalidade inicial de control plane e launcher de desenvolvimento",
+          "consequences": "Não atende visão de experiência integrada, colaboração e composição aberta."
+        }
+      ],
+      "consequences": "Registrar ADD-0038, documentação e protocolo §10; nenhuma implementação, migração ou alteração de assinatura nesta missão. G2 técnico depende de estudo/provas e autorização futura.",
+      "manifestCompatibility": "Preserva NN-001/002/003/016/020/022/023 e integração. Atualiza escopo histórico §5/47 por decisão expressa, sem obrigatoriedade do Hub.",
+      "raisedBy": "chatgpt",
+      "raisedAt": "2026-12-05",
+      "decision": "A — direção aprovada expressamente pelo proprietário; entrega documental na main, código depois.",
+      "decidedAt": "2026-12-05",
+      "record": "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+      "related": [
+        "docs/eco/README.md",
+        "docs/governance/protocolo-estudo-desenvolvimento.md"
+      ],
+      "consequencesApplied": true
     }
   ]
 }

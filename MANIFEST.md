@@ -1,5 +1,9 @@
 # MANIFEST.md — Ecosystem
 
+## Nova direção: Eco (DEC-0072 / ADD-0038)
+
+[ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) registra a identidade Eco, Hub e produtos Numa, Lunet, Mai e Fantasy, e fundação integral obrigatória. Consulte [docs/eco](docs/eco/README.md) para a especificação de destino. Prevalece sobre a seleção/nomes e finalidade inicial em §5 e sobre o adiamento de contas, catálogos e backend opcional em §47; NN-001/002/003/016/020/022/023 e política de integração permanecem. Código e migração ficam para missão posterior autorizada; os capítulos históricos não demonstram implementação do novo Eco.
+
 ## Diretriz vigente de autonomia e entrega (DEC-0063 / ADD-0034)
 
 [ADD-0034](docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md) prevalece sobre a exigência anterior de label: PR pronto, escopo autorizado e todos os checks verdes integram automaticamente. Cada app cujo código mudou recebe release própria; estágio alfa/beta/dev/estável pertence exclusivamente ao usuário, agente apenas incrementa número. Claude tem máxima no Urbe, sem autoridade sobre governança do Ecosystem, própria concessão ou estágio. Pendência bloqueia só a ação dependente; registrar proposta de mudança da regra e avançar trabalho independente autorizado. Governança não é contornada; review do proprietário vinculada ao head substitui label quando necessária. CI não significa DEVICE.
