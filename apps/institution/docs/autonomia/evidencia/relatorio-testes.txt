@@ -1,0 +1,8 @@
+test_divide (test_calc.CalcTest.test_divide) ... ok
+test_divide_por_zero (test_calc.CalcTest.test_divide_por_zero) ... ok
+test_soma (test_calc.CalcTest.test_soma) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 20.001s
+
+OK

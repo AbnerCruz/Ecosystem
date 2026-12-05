@@ -1,0 +1,9 @@
+13:04:22 servidor pronto, pid 7481
+13:04:22 instalação limpa; dono entrou
+13:04:22 estado inicial: {"instance_id": "ins_f3dc104a8f1a2b822814", "dispatch_paused": false, "suspended": false, "you": "own_c3b0677b771230e0f982", "is_owner": true, "organizations": 0, "agents": 0, "missions": 0, "messages": 0, "executions": 0, "sandbox": {"mode": "bwrap", "reason": null, "network": "denied", "isolation"
+13:04:22 assistente configurado pelo dono: agt_413ccd5eb0e00f700cc5
+13:04:22 UMA ordem enviada; o app é fechado a partir daqui (nenhuma outra ação do dono)
+13:05:25 exec.run em andamento na execução exe_1420032301a541a34468 -> matando o serviço (SIGKILL)
+13:05:31 servidor pronto, pid 7765
+13:05:31 serviço reiniciado; aguardando a missão terminar
+13:07:53 RESULTADO: PASSOU {"artefatos_duplicados": false, "submissoes": 1, "aceites": 1, "ferramenta_interrompida": 1, "relatorio_ok": true}

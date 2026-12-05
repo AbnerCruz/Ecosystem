@@ -1,0 +1,186 @@
+{
+  "inferencia": "SIMULADA (planner_stub.py, rotulada [stub]); nenhuma credencial de provedor usada",
+  "execucao": "REAL (servidor, gatilho, fila, SIGKILL e reinício, bwrap + python3 unittest)",
+  "missao": {
+    "id": "mis_e51da2f6b6ff5dfc9a2a",
+    "title": "Calculadora com testes",
+    "state": "done",
+    "result": "[stub] calc.py com testes; execucao no executor isolado: todos passaram",
+    "assignee_name": "Mai",
+    "reviewer_name": "Revisora"
+  },
+  "artefatos": [
+    {
+      "name": "relatorio-testes.txt",
+      "version": 1,
+      "sha256": "a610e976685577fa59ae6be754de43d91c361ab48616126d89d32bd14987ab65",
+      "size": 269,
+      "source": "principal:agt_413ccd5eb0e00f700cc5/exec:exe_1420032301a541a34468"
+    },
+    {
+      "name": "test_calc.py",
+      "version": 1,
+      "sha256": "187ff1462473a11ceec02f9e7662d813240b7240d4c28030e9b7690356e9db77",
+      "size": 448,
+      "source": "principal:agt_413ccd5eb0e00f700cc5/exec:exe_1420032301a541a34468"
+    },
+    {
+      "name": "calc.py",
+      "version": 1,
+      "sha256": "eeff171510f2daa5f97b3de1de246684991d8530869f5db8deb74d822199fe9f",
+      "size": 130,
+      "source": "principal:agt_413ccd5eb0e00f700cc5/exec:exe_1420032301a541a34468"
+    }
+  ],
+  "artefatos_duplicados": false,
+  "submissoes": 1,
+  "aceites": 1,
+  "ferramenta_interrompida": 1,
+  "execucao_interrompida": "exe_1420032301a541a34468",
+  "retomada": [
+    {
+      "kind": "tool_result",
+      "tool": "missions.get",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "missions.assign",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "files.write",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "files.write",
+      "status": "ok"
+    },
+    {
+      "kind": "recovered",
+      "tool": null,
+      "status": null
+    },
+    {
+      "kind": "tool_result",
+      "tool": "exec.run",
+      "status": "interrupted"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "exec.run",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "artifacts.create",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "artifacts.create",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "artifacts.create",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "missions.submit",
+      "status": "ok"
+    },
+    {
+      "kind": "tool_result",
+      "tool": "triggers.set_enabled",
+      "status": "error"
+    }
+  ],
+  "relatorio_ok": true,
+  "md_tem_resultado_e_revisao": true,
+  "execucoes": [
+    {
+      "id": "exe_f94317954f376c77b386",
+      "agent_name": "Mai",
+      "trigger": "trigger:interval:trg_890e199f50746a4e3682",
+      "state": "completed",
+      "usage": {
+        "input_tokens": 1800,
+        "output_tokens": 160,
+        "model_calls": 2,
+        "cost": {
+          "status": "declared_free",
+          "amount": "0",
+          "source": "owner_declaration"
+        }
+      }
+    },
+    {
+      "id": "exe_334aabdfadfadfde7dee",
+      "agent_name": "Mai",
+      "trigger": "mission.assigned",
+      "state": "completed",
+      "usage": {
+        "input_tokens": 900,
+        "output_tokens": 80,
+        "model_calls": 1,
+        "cost": {
+          "status": "declared_free",
+          "amount": "0",
+          "source": "owner_declaration"
+        }
+      }
+    },
+    {
+      "id": "exe_1420032301a541a34468",
+      "agent_name": "Mai",
+      "trigger": "trigger:interval:trg_890e199f50746a4e3682",
+      "state": "completed",
+      "usage": {
+        "input_tokens": 10800,
+        "output_tokens": 960,
+        "model_calls": 12,
+        "cost": {
+          "status": "declared_free",
+          "amount": "0",
+          "source": "owner_declaration"
+        }
+      }
+    },
+    {
+      "id": "exe_cc81ce1125024bd35dc6",
+      "agent_name": "Mai",
+      "trigger": "message:msg_a34de7c5c051447a2aae",
+      "state": "completed",
+      "usage": {
+        "input_tokens": 4500,
+        "output_tokens": 400,
+        "model_calls": 5,
+        "cost": {
+          "status": "declared_free",
+          "amount": "0",
+          "source": "owner_declaration"
+        }
+      }
+    },
+    {
+      "id": "exe_479aa7980adb4ba08128",
+      "agent_name": "Revisora",
+      "trigger": "mission.review_requested",
+      "state": "completed",
+      "usage": {
+        "input_tokens": 3600,
+        "output_tokens": 320,
+        "model_calls": 4,
+        "cost": {
+          "status": "declared_free",
+          "amount": "0",
+          "source": "owner_declaration"
+        }
+      }
+    }
+  ]
+}
