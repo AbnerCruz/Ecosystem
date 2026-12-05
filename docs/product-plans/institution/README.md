@@ -25,7 +25,7 @@ Todas as provas automatizadas existentes usam `ScriptedModel`, um modelo roteiri
 | Doc | Conteúdo | Estado |
 |---|---|---|
 | [01-Auditoria-interna.md](01-Auditoria-interna.md) | Auditoria por subsistema (S1–S14), confronto com doc 15 e MAI-E01..E08, PRs relacionados | rascunho |
-| 02-Perguntas-lacunas-e-requisitos | Cobertura das perguntas do proprietário (#1099), lacunas e requisitos candidatos MAI-R com aceite | **pendente** |
+| [02-Perguntas-lacunas-e-requisitos.md](02-Perguntas-lacunas-e-requisitos.md) | Cobertura das perguntas do proprietário (#1099), princípio de prova, requisitos candidatos MAI-R01..R15, referência Temporal, pendências de G1 | rascunho |
 | 03-Referencias-e-comunidades | Estudo crítico de referências e comunidades (insumo: [relatório de pesquisa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md)) | **pendente** |
 | 04–n | Identidade e produto acabado, jornadas/UX, domínio e estados, arquitetura, dados e migração, offline/online, segurança e grants, extensibilidade, distribuição, matriz de capacidades, validação, roadmap e mandato | **pendente** |
 
