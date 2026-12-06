@@ -36,18 +36,18 @@ Tudo aqui é **PROPOSTA [candidata]** sobre o que está na main ([02](02-Auditor
 **Problema (FATO):** hoje regras = código C# (`Rules.cs`); `"hp"/"strength"/"defense"` são convenções fixas ([02] 3.6). FAN-E01 exige criar regras próprias **sem programar obrigatoriamente**.
 
 **Proposta H1 (hipótese, a provar):** núcleo **declarativo** + extensão **programável isolada e opcional**:
-- **Manifesto** (por analogia ao `system.json` do Foundry dnd5e, [03](03-Pesquisa-externa-e-comunidades.md) §1): `id`, `title`, `version`, `schemaVersion`, `compatibility` (versão mínima do motor), `license`, `provenance`, lista de pacotes.
+- **Manifesto** (por analogia ao `system.json` do Foundry dnd5e, [03](03-Pesquisa-externa-e-comunidades.md) §1): `id`, `title`, `version`, `schemaVersion`, `compatibility` (versão mínima do motor), referências aos recursos e direitos no contrato comum 17, lista de pacotes.
 - **Tipos:** atributos (nome, tipo, limites, rótulo), recursos (current/max), condições (duração, efeitos), dados (fórmulas `NdM±k`, vantagem/desvantagem conforme o ruleset), **ações** (comando, alvos, custo, teste, efeitos), **efeitos** (alterar recurso/condição/inventário/tempo), **restrições** (pré-condições). Derivados declarados separados do dado base (lição Foundry).
 - **Avaliação por interpretador do motor**, determinístico, sem E/S, limites de passos/profundidade/tempo; erros viram diagnóstico no editor, nunca exceção silenciosa.
 - **Regras programáveis (extensão):** só se decididas (DP-FAN-05); isolamento, validação, versionamento e limites exigidos por 16; não podem ler segredos fora da visão que o motor passa.
 - **Compatibilidade com o código atual:** `BasicD20` vira ruleset de referência *declarativo* (o código segue como oráculo de teste de equivalência). As chaves `hp/strength/defense` passam a ser parâmetros do ruleset (FAN-R12).
 - **Editor visual** (ROADMAP RPG-035) é projeção do documento; fonte é o documento.
 
-**Direitos/proveniência (por registro do pacote):** campos mínimos `source` (origem: autoria própria, SRD 5.2, ORC, derivado de projeto Lunet, outro), `license` (SPDX ou identificador próprio), `attribution` (texto obrigatório ao exibir/exportar), `rightsHolder`, `grantRef` (para derivados de Lunet/Mai), `hash`, `revision`. Regras:
+**Direitos/proveniência (REV-012):** identidade, concessão e metadados comuns de origem/direitos seguem o contrato Resource/Grant em `docs/eco/17-Contratos.md`, cuja consolidação está em andamento. Fantasy não congela uma lista de campos, vocabulário de licença ou formato `grantRef` próprio; a extensão de domínio mantém somente semântica específica de ruleset que não pertença ao contrato comum. Até o contrato identificar campos sem perda, preservar os metadados de origem tal como declarados e não reduzir sua classificação/restrição. Regras de produto:
 - SRD/CC-BY: atribuição obrigatória e preservada em export; **não** assume share-alike.
 - ORC/CC-BY/outros: guardar identificador e texto; **validar manualmente** na primeira inclusão (revisão humana ou parecer, DP-FAN-06); o app não "certifica" licença.
 - Conteúdo comercial fora do SRD: **não distribuir**; o usuário pode importar o seu (local) com marca de origem "importado pelo usuário", nunca redistribuído por Fantasy.
-- Derivado de Lunet (FAN-E05): só via grant do projeto autorizado; preservar origem (`projectId`, `revision`) e direitos; derivação sem conversor fixo (LUN-E07); resultado é **adaptação por autoria**, validada pelo motor antes de uso.
+- Derivado de Lunet (FAN-E05): só via grant do projeto autorizado; manter a referência ao `ResourceRef` e à revisão de origem e preservar os direitos/restrições declarados pelo contrato comum; derivação sem conversor fixo (LUN-E07); resultado é **adaptação por autoria**, validada pelo motor antes de uso.
 - Item/ruleset sem licença conhecida: marcado "desconhecida", bloqueado de export público/compartilhamento (falha segura).
 
 ## 4. Segredo e audiência de eventos (FAN-E04, o ponto crítico)
@@ -59,6 +59,7 @@ Tudo aqui é **PROPOSTA [candidata]** sobre o que está na main ([02](02-Auditor
 - `WorldFact.audience` default `GmOnly`; só `RevealFactTo`/revelação cria `KnowledgeClaim` (audiência da personagem). Fato público é explícito.
 - `GameEvent` ganha `audience` e `kind` tipado (enumeração) + `payload` estruturado; `Text` livre apenas como rótulo da própria audiência. Eventos de sistema (combate, inventário, recurso) têm audiência derivada da entidade (ex.: HP de aliado visível ao grupo conforme regra do ruleset).
 - **Projeção única** `Project(campaign, viewer) → View` é o *único* caminho para qualquer saída por participante: UI do jogador, API remota, snapshot/delta, cache, busca, export de jogador e **contexto de agente de jogador**. O GM/Mestre tem a projeção `GmOnly ∪ ...`. O tipo `Campaign` completo deixa de ser exposto a camadas de apresentação (limite arquitetural testável por teste de arquitetura, NN-002/ARCH).
+- Essa projeção também limita destinos fora de Fantasy: um grant à campanha ou ao agente não equivale a consentimento para enviar o conteúdo a outro produto, provedor de modelo, export, trace, log, busca ou notificação. Cada consumidor preserva a classificação/audiência e restrições até o destino; classe/destino/uso desconhecidos falham de modo fechado. Campos e vocabulário comuns são responsabilidade de 17-Contratos (em revisão), sem esquema alternativo Fantasy.
 - **Matriz de superfícies** (cada linha exige teste de vazamento negativo, nível A, e prova B para as remotas):
 
 | Superfície | Barreira proposta | Hoje |

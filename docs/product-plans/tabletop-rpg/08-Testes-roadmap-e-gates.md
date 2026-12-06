@@ -17,7 +17,7 @@
 8. *Composição de Mensagens Eco* (FAN-R84): uma conversa/histórico, autorização por audiência e capability, mensagem nunca equivale a resolução, preservação de continuidade sem grant implícito e fallback solo offline.
 9. *Mutação/regressão* nos pontos de segredo e rolagem.
 10. *Prova C:* sessão solo longa com provedor real para memória/consistência (R31/R32), custo registrado.
-11. *Nível D (sem alegar):* jornadas J1..J8 em aparelho e leitor de tela; só o proprietário marca.
+11. *Nível D:* jornadas J1..J8 em aparelho e leitor de tela ainda não foram observadas; registrar a lacuna em `known_issues`. [ADD-0035 automação plena sem validação no aparelho](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md) não exige etapa nem marca/validação do proprietário.
 
 **Provas isoladas propostas (T2 do 18-Transicao; exigem autorização):** (a) interpretador de ruleset (R10..R13); (b) projeção por audiência com sentinel (R21..R23); (c) servidor de sessão mínimo com idempotência (R50..R52); (d) armazenamento seguro de credencial em Android (R73). Experimento novo deve ser separado e não disfarçar produção (protocolo §10.3).
 
@@ -49,7 +49,7 @@ Mandato (PROPOSTA ao coordenador/proprietário): **Fantasy, produto legítimo de
 | **G0 mandato** | direção registrada em 16/ADD-0038; mandato de produto de Fantasy não está fechado | proprietário/coordenador confirmar mandato e DP-FAN-01/04/06/08 |
 | **G1 entendimento** | parcial: auditoria interna rastreável; fontes primárias de Foundry e CC-BY consultadas; amostra pública de comunidade lida e suas limitações explícitas | leitura do ORC/SRD aplicáveis, demais VTTs/comunidades, estudo de UX e revisão do fluxo de rights-in-transit ainda faltam; **não alego G1 completo** |
 | **G2 produção** | não atingido | especificação testável da fatia (S1 é a mais próxima), arquitetura e contratos justificados, riscos tratados, provas isoladas T2 pertinentes, revisão de reconstruibilidade (§10.5) |
-| **G3 integração** | n/a | DoD, CI e evidências; PR no integrador (ADD-0034/0035) |
+| **G3 integração** | Não realizado para o lote documental local | Revisão de conteúdo/document links, PR apenas documental, CI oficial aplicável e integração pelo processo oficial. G3 técnico de app pertence a uma futura fatia de código; esta documentação não exige validação humana pendente (ADD-0034; [ADD-0035 automação plena sem validação no aparelho](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)). |
 | **G4 lançamento** | n/a | critérios do produto, estágio do proprietário, artefato e provas de distribuição/migração/recuperação; DEVICE nunca simulado |
 
 **Teste de reconstruibilidade (§10.5):** **não executado**; nenhum revisor independente disponível. Registrar como bloqueio para G2 de fundação. Perguntas-guia para o revisor: o que é Fantasy e quem joga; como o segredo é impedido em cada superfície; como um ruleset é criado, versionado e licenciado; como duas pessoas jogam remotamente sem duplicar ação; como um agente joga e o que ele vê; como o custo é registrado; que dados saem num export e para quem; quais decisões ainda pendem.

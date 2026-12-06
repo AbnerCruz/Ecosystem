@@ -1,19 +1,19 @@
 # 06 — Confronto crítico e decisões
 
-## 1. Decisões deste dossiê (PROPOSTA; nenhuma altera norma)
+## 1. Posições de design propostas neste dossiê (não são decisões nem IDs de decisão)
 
-| ID | Decisão proposta | Razão | Alternativas rejeitadas (e por quê) |
+| ID local de proposta | Posição proposta | Razão | Alternativa rejeitada (e por quê) |
 |---|---|---|---|
-| D1 | Motor determinístico é autoridade; modelo só propõe intents tipadas | RPG-I01; comunidade critica IA que inventa estado ([03] §3) | IA narra e muta estado por texto livre: inconsistência, rolagem inventada |
-| D2 | Audiência explícita em fato/evento, **projeção única** por participante | única forma testável de FAN-E04 em todas as superfícies | filtros ad hoc em cada UI (esquecimento); criptografar tudo e confiar no cliente (cliente jogador não deve conter segredo) |
-| D3 | Ruleset declarativo versionado + extensão programável opcional e isolada | FAN-E01 exige "sem programar obrigatoriamente"; 16 admite programável com isolamento | só código C# (exige compilar; rejeita FAN-E01); só script livre (superfície de ataque e segredo) |
-| D4 | Licença e proveniência por registro de conteúdo | SRD/CC-BY exige atribuição; PF2e mostra regimes distintos por acordo | "licença do pacote" única (esconde mistura); ignorar licença (risco jurídico) |
-| D5 | Solo local sem conta; compartilhado exige conta Eco e autoridade remota | RPG-I10/I07 mantidos para solo; FAN-E02 para remoto | exigir conta sempre (viola RPG-I10, NN-003); sync P2P sem autoridade (não garante FAN-E04/idempotência) |
-| D6 | Resolução persistida antes do ACK; sem CRDT para combate | 16/17 | CRDT arbitrário em combate (16 rejeita) |
-| D7 | Integração com Numa/Lunet/Mai só por capability/grant/referência | NN-002/006/015/007; 13/14/15 | import direto de código; GitHub como IPC |
-| D8 | Custo de IA pay-as-you-go sem teto financeiro obrigatório; sem presumir grátis | AGENTS §1.3; #523 [candidata] | quota fixa imposta (contraria diretriz); ignorar custo (opaco) |
-| D9 | Mestre IA recebe `GmOnly` só com consentimento e política de provedor | segredo é pré-requisito do papel; privacidade é expectativa forte ([03] §3) | esconder segredos do Mestre IA (inutiliza); enviar sempre sem aviso |
-| D10 | Não adotar #521/#523/#526/#528 por decisão deste dossiê | escopo: [candidata], decisão do coordenador | absorver código desses PRs aqui (proibido) |
+| PFAN-01 | Motor determinístico é autoridade; modelo só propõe intents tipadas | RPG-I01; feedback público critica IA que inventa estado ([03] §3) | IA narra e muta estado por texto livre: inconsistência, rolagem inventada |
+| PFAN-02 | Audiência explícita em fato/evento, **projeção única** por participante | única forma testável de FAN-E04 em todas as superfícies | filtros ad hoc em cada UI; confiar segredos a todo cliente |
+| PFAN-03 | Ruleset declarativo versionado; extensão programável é hipótese opcional isolada | FAN-E01 pede autoria sem programar; 16 condiciona regras programáveis a isolamento | somente código compilável ou script irrestrito |
+| PFAN-04 | Direitos e proveniência se alinham ao Resource comum de 17; sem esquema local concorrente | CC-BY exige atribuição; conteúdo tem regimes distintos | licença única de pacote sem metadados por origem; ignorar restrições |
+| PFAN-05 | Solo local sem conta; compartilhado exige identidade e autoridade remota conforme DP-FAN-01 | RPG-I10/I07 e FAN-E02 | conta obrigatória para solo; sync P2P sem autoridade |
+| PFAN-06 | Resolução persistida antes do ACK; sem CRDT para combate | 16/17 | CRDT arbitrário em combate (16 rejeita) |
+| PFAN-07 | Integração com Numa/Lunet/agentes externos só por capability/grant/referência | NN-002/006/015/007; 13/14/15/17 | import direto de código; GitHub como IPC; Mai como dependência de domínio |
+| PFAN-08 | Uso de inteligência é pay-as-you-go, custo transparente, sem teto obrigatório presumido | AGENTS §1.3 e política #523 [candidata] | quota fixa implícita; tratar desconhecido como grátis |
+| PFAN-09 | Agentes só recebem audiência/classificação e restrições que podem honrar até o destino autorizado | FAN-E04; NN-016; requisito transversal REV-011 | grant de campanha implica envio a provedor/export/trace; rebaixar restrição na derivação |
+| PFAN-10 | PRs #521/#523/#526/#528 permanecem não adotados por este dossiê | escopo da missão | absorver código desses PRs aqui |
 
 ## 2. Contradições e deriva (decisões pendentes propostas; não resolvidas)
 
@@ -38,7 +38,7 @@
 - **FAN-E04 × `RPG-REQ-047` ("Export e import usam o mesmo formato da persistência local e preservam… conhecimento e memória"):** a preservação integral conflita com "export não vaza segredo" **se** o export for de jogador. Resolução proposta: dois exports (mestre/jogador), sem alterar RPG-REQ-047 para o caso mestre. Pede atualização do SPEC (decisão local, NN-011 pois muda contrato de formato).
 - **RPG-I02/RPG-I04 × estado atual do Player Agent:** invariantes valem, mas a implementação é mais pobre que o necessário ([02] §3.11), o que é lacuna, não contradição.
 - **ADD-0034 × #528:** workflows são zona reservada; só registro.
-- **NN-017/ADD-0035:** nenhum requisito aqui declara teste no aparelho; nível D é "sem alegar".
+- **NN-017/[ADD-0035 automação plena sem validação no aparelho](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md):** nenhum requisito aqui alega teste no aparelho; lacunas do nível D são registradas em `known_issues`, sem marca ou validação pendente do proprietário.
 - **Hipóteses não confirmadas por fonte primária:** papéis do Foundry; licenças ORC/OGL; concorrência (Tabletop Simulator, Fantasy Grounds…).
 
 ## 4. Riscos principais (INFERÊNCIA; reproduzir antes de tratar como falha)

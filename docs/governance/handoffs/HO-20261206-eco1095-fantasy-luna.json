@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "message_id": "HO-20261206-eco1095-fantasy-luna",
   "category": "HANDOFF",
-  "timestamp": "2026-12-06T02:03:05Z",
+  "timestamp": "2026-12-06T02:13:45Z",
   "agent": {
-    "id": "gpt-6.2-luna-high-fantasy",
+    "id": "gpt-6-luna-high-fantasy",
     "kind": "ai-agent"
   },
   "task_id": "ECO-7",
@@ -18,6 +18,8 @@
   "files_changed": [
     "docs/eco/16-Fantasy.md",
     "docs/product-plans/tabletop-rpg/00-Indice.md",
+    "docs/product-plans/tabletop-rpg/01-Identidade-visao-e-jornadas.md",
+    "docs/product-plans/tabletop-rpg/06-Confronto-e-decisoes.md",
     "docs/product-plans/tabletop-rpg/03-Pesquisa-externa-e-comunidades.md",
     "docs/product-plans/tabletop-rpg/04-Dominio-regras-e-segredo.md",
     "docs/product-plans/tabletop-rpg/05-Arquitetura-dados-integracoes-e-seguranca.md",
@@ -28,6 +30,11 @@
     "docs/governance/handoffs/HO-20261206-eco1095-fantasy-luna.json"
   ],
   "work_completed": [
+    "Revisão documental dos critérios independentes #1101 para REV-010, REV-011, REV-012, REV-022, REV-027 e REV-030; resultado atualizado abaixo, sem alegar validação técnica.",
+    "REV-010: a relação com agente Fantasy virou composição futura genérica por capability em 17, sem citar MAI-E03/E06 como mandate ou requisito Mai↔Fantasy.",
+    "REV-011/012: exige preservar audiência/classificação, restrições e proveniência até cada destino; grant de campanha não autoriza provedor, export, trace, log, notificação ou terceiro. Campos e vocabulário de Resource/Grant ficam sob 17 em revisão, sem esquema local Fantasy.",
+    "REV-027: nível D é observação ausente em known_issues, sem marca nem validação pendente do proprietário.",
+    "REV-022/030: posições de design ganharam namespace PFAN-* e ADD-0035 cita o arquivo de automação pleno sem validação no aparelho.",
     "Incorporada a direção aprovada de Mensagens Eco no resumo canônico Fantasy e no dossiê: conversa com autoridade transversal única, enquanto regras, intents, revelações e Resolution continuam sob autoridade Fantasy.",
     "Removido somente o espaço final herdado na linha 49 de docs/eco/investigacao-claude-1095/fantasy-investigacao.md, conforme exceção explícita do coordenador; conteúdo mantido.",
     "Documentadas diferenças entre agentes de domínio/NPC/Mestre IA e agentes Eco/Mai; identidade Eco/SSO não concede membership, audiência, capabilities ou orçamento.",
@@ -38,22 +45,10 @@
   ],
   "verification": [
     {
-      "check": "Leitura de MANIFEST §0.1, protocolo §10.3–10.5, contratos Eco e documentação de produto",
+      "check": "git diff --check, schema do handoff e destinos Markdown do recorte Fantasy",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Fontes normativas e locais consultadas diretamente durante a tarefa."
-    },
-    {
-      "check": "git diff --check desde o checkpoint e parse JSON do handoff",
-      "kind": "automated",
-      "result": "passed",
-      "evidence": "Passou contra 16d813446520aa4ea0548de1af293a0c45ff95e5; JSON parseado. Comparação até main ainda aponta espaço final herdado no arquivo Numa docs/eco/investigacao-claude-1095/numa-investigacao.md:31, fora do ownership Fantasy."
-    },
-    {
-      "check": "Revalidação independente das correções e critérios documentais",
-      "kind": "human",
-      "result": "pending",
-      "object": "https://github.com/AbnerCruz/Ecosystem/issues/1101"
+      "evidence": "Passou contra 16d813446520aa4ea0548de1af293a0c45ff95e5; jsonschema validou o handoff; destinos locais no git tree presentes em 11 Markdown (0 ausentes)."
     },
     {
       "check": "CI oficial e integração do PR documental pelo integrador",
@@ -65,24 +60,25 @@
   "known_issues": [
     "G1 segue parcial: amostra de comunidade é pequena e auto-selecionada; faltam leitura de ORC/SRD aplicáveis, entrevistas/UX e referências adicionais.",
     "G2, prova técnica de segurança, multiplayer, testes de app, DEVICE, CI e integração não foram concluídos nem alegados.",
-    "Revisão #1101 precisa revalidar a nova versão e as composições documentais.",
+    "Revisão documental independente #1101 ainda não revalidou este novo SHA e as composições documentais.",
+    "Contratos canônicos de classificação e direitos/proveniência em Resource/Grant estão sendo revistos pela coordenação em 17; este produto não assume campos antes da publicação dessa revisão.",
     "Contrato canônico de Mensagens, agente e continuidade permanece em consolidação central; este handoff define somente requisitos Fantasy."
   ],
   "blockers": [
-    "Revisão independente #1101 e consolidação dos contratos transversais são pré-requisitos para fechar coerência da fundação; aguardar o processo oficial de PR/CI/integrador para declarar integrada."
+    "A consolidação dos contratos transversais está em andamento e a revisão #1101 ainda não registrou resultado para o novo SHA; são pendências de trabalho documental, sem validação humana pendente para integração."
   ],
   "next_actions": [
-    "Confirmar SHA remoto após push deste lote e registrar no comentário de #1100 e na coordenação #1095.",
-    "Solicitar à revisão #1101 revalidação de FAN-R84, autoridade das conversas, pay-as-you-go, standalone e proveniência/direitos em trânsito.",
+    "Coordenador confirma o SHA remoto deste handoff e registra o lote em #1100 e #1095.",
+    "Ler documentalmente a nova rodada #1101 e incorporar correções Fantasy aplicáveis.",
     "Ajustar inconsistências remanescentes após feedback da revisão sem alterar código, governança ou escolhas reservadas ao proprietário.",
     "Coordenador abre PR documental consolidado; verificar CI e integração exclusivamente pelo integrador oficial."
   ],
   "decisions_required": [],
   "normative_sources": [
-    "MANIFEST.md §0.1 NON-NEGOTIABLES",
+    "MANIFEST.md",
     "AGENTS.md",
     "ecosystem.json",
-    "docs/governance/protocolo-estudo-desenvolvimento.md §10",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
     "docs/eco/README.md",
     "docs/eco/16-Fantasy.md",
     "docs/eco/17-Contratos.md",
