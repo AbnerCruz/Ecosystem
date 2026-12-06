@@ -13,7 +13,7 @@
 | [05](05-Dominio-arquitetura-dados-e-integracoes.md) | Entidades, regras, máquinas de estado, arquitetura, ownership, convites, sync, continuidade, dados e contratos | domínio; arquitetura; dados; integrações |
 | [06](06-Seguranca-privacidade-desempenho-e-operacao.md) | Ameaças, permissões delegáveis, assinatura, privacidade, direitos, desempenho, operação, limites | segurança; desempenho |
 | [07](07-Confronto-e-decisoes.md) | Contradições, **decisões pendentes propostas** inclusive autoridade única de Mensagens, alternativas rejeitadas, hipóteses | confronto |
-| [08](08-Requisitos-testes-e-evidencias.md) | **HUB-R01…R36** com fonte, normal/falha, dependência, aceite, método A–D, estado; evidências | especificação; testes |
+| [08](08-Requisitos-testes-e-evidencias.md) | **HUB-R01…R37** com fonte, normal/falha, dependência, aceite, método A–D, estado; evidências | especificação; testes |
 | [09](09-Roadmap-mandato-e-gates.md) | Mandato, fatias propostas, gates G0–G4 e o que falta, reconstruibilidade | roadmap; gates |
 
 ## Precedência (do mais forte ao mais fraco)
@@ -27,7 +27,7 @@ Normativas: MANIFEST.md §0.1/§5.3; AGENTS.md; ADD-0034, [ADD-0035 — automaç
 
 ## Histórico
 - 05/12/2026 — dossiê 00–09 publicado no SHA `9415feb6` como rascunho, sujeito a revisão independente #1101.
-- 06/12/2026 — revalidação documental pela frente #1096 a partir de `16d81344`; incorporados limites de autoridade para entitlements, sessão/grants, convites e sync, standalone com Mensagens Eco e continuidade autorizada conforme #1095 comentário 7445443416. A revisão independente de `16d81344` continua como base anterior; não se declara aprovação da versão corrigida até nova leitura em SHA candidato.
+- 06/12/2026 — revalidação documental pela frente #1096 a partir de `16d81344`; incorporados limites de autoridade para entitlements, sessão/grants, convites e sync, standalone com Mensagens Eco, continuidade autorizada e separação cliente Mai/instância, produto Numa/pacote e IDs de distribuição conforme #1095 comentário 7445443416 e observações da #1101. A revisão independente de `16d81344` continua como base anterior; não se declara aprovação da versão corrigida até nova leitura em SHA candidato.
 
 ## Retomada (para quem continuar)
 1. Leia [07](07-Confronto-e-decisoes.md) e veja quais decisões pendentes já foram respondidas no portal. 2. Rode a baseline (`dotnet test apps/hub/tests/Hub.Tests`) e o Check de consistência; compare com as contagens de [02](02-Auditoria-interna-por-subsistema.md). 3. Confirme H1 (tags `urbe-csharp-v`) por teste antes de qualquer correção. 4. Só então trate [08](08-Requisitos-testes-e-evidencias.md) como base de G2 da primeira fatia.
