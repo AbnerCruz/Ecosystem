@@ -50,7 +50,7 @@ Esta jornada é um teste de composição geral para #1101, não rota hardcoded o
 
 ## 5. Segurança e continuidade
 
-Princípios: token com audience de cliente; não passar segredo entre apps; contexto mínimo; grants emitidos pela autoridade do recurso, ações explícitas, scope/revisão/expiração e revogação verificável; anexos/outputs são dados não confiáveis; prompts e artefatos não elevam privilégios; executor recebe payload mínimo e sandbox; proibição de segredos em logs; custo/limite transparente quando fornecido pela autoridade Mai. O Hub Eco não é necessário ao loop local e não lê conteúdo privado por padrão.
+Princípios: token com audience de cliente; não passar segredo entre apps; contexto mínimo; grants emitidos pela autoridade do recurso, ações explícitas, scope/revisão/expiração e revogação verificável; anexos/outputs são dados não confiáveis; prompts e artefatos não elevam privilégios; executor recebe payload mínimo e sandbox; proibição de segredos em logs; custo/limite apresentado conforme a autoridade de orçamento do grant/job/contexto (que pode ser Mai numa missão organizada nela, ou autoridade de Produto/Eco aplicável noutro fluxo); não presumir Mai obrigatória. O Hub Eco não é necessário ao loop local e não lê conteúdo privado por padrão.
 
 Entrega de mensagem (`queued/sent/accepted/delivered/failed` conforme contrato comum) não é conclusão de missão. Estado do Job, ACK e artefato têm significado separado. Retentar só operações idempotentes; nonce/correlation ID ligam output a pedido e revisão sem duplicar conversa. Quando transporte remoto, provider e dono de executor não estão resolvidos, documentar como dependência/DP, não escolher servidor ou runtime aqui.
 
