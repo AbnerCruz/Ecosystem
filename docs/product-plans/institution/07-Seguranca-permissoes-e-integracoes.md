@@ -95,7 +95,7 @@ Escolher o desenho (papéis, tetos, comitês) é decisão de produto/arquitetura
 
 - **Sem dependência direta entre Products** (NN-002) e **sem exigir o Hub** (NN-003, NN-023). A Mai funciona sozinha; ausência de outro Product é um estado, não um erro de produto.
 - **Sem contrato paralelo.** A fonte é [17-Contratos](../../eco/17-Contratos.md): `Identity`, `Resource` (resolve/list/export/ref), `Capability` (discover/describe/invoke/cancel/status), `Grant` (request/issue/inspect/revoke), `Blob`, `Event`, `Job`, `Invitation`, e conceitos candidatos `Message`/`Conversation`. Recurso identifica provider/tipo/ID/revisão/seletor, nunca caminho ou e-mail. Mutação com idempotency key e revisão. Retry só quando seguro. Este dossiê não define wire format (o próprio 17 manda reconciliar antes de congelar).
-- **Regras de acesso do 17 que a Mai deve respeitar:** agente não lê credenciais, root nem outro tenant; serviço não lê SQL de outro produto; worker recebe payload mínimo; leitura não implica escrita; "revalidar em cada operação".
+- **Regras de acesso do 17 que a Mai deve respeitar:** agente não lê credenciais, root nem outro tenant; serviço não lê SQL de outro produto; worker recebe payload mínimo; leitura não implica escrita; "revalidar em cada operação". Para cada invocação, conferir separadamente (1) grant da conversa/histórico para ler e enviar como participante, (2) grant do domínio Numa/Lunet sobre a referência/ação, e (3) autorização para enviar cada conteúdo ao provedor/modelo externo, incluindo classe/audience, consentimento e recibo sem conteúdo. SSO não satisfaz nenhum desses grants; sem aviso/recibo exigido ou para `GmOnly` sem autorização, nenhum dispatch/fallback.
 - **Ausência vira dado** (MAI-E03): capability inexistente, grant negado ou referência revogada geram estado explícito na missão (como o padrão já usado em `executor_unavailable`/`search_unavailable`), nunca gambiarra.
 
 ### 4.2 Estado de cada integração
@@ -103,7 +103,7 @@ Escolher o desenho (papéis, tetos, comitês) é decisão de produto/arquitetura
 | Par | Hoje | O que o contrato precisa dar |
 |---|---|---|
 | Mai ← Numa (projeto como referência) | **[lacuna]**: sem `ResourceRef`, sem capability, grant só por organização; entrega manual por zip | Referência viva ou snapshot, preview, destinatário (pessoa/agente/organização), direitos, revogação durante a execução |
-| Mai → Lunet (operar build, teste, publicar) | **[lacuna]**: capabilities do Lunet não enumeradas (revisão transversal §3.1); executor e toolchain remotos em aberto | Descoberta de capability, direito do agente, onde roda o build, devolução de artefato e owner |
+| Mai → Lunet (operar build, teste, publicar) | **[lacuna]**: superfície lógica de capabilities é enumerada em [14-Lunet](../../eco/14-Lunet.md) e [Lunet 07/R45–R49](../lunet2d/07-Integracoes-seguranca-e-direitos.md); runtime/publicação/disponibilidade para Mai, executor e toolchain ainda não comprovados | Conceder capability/recurso e audience por Lunet; definir onde executa o build, devolução de artefato e owner; não presumir ausência de uma capability só por falta de runtime publicado |
 | Mai ↔ Fantasy | **[lacuna]**; só indireta (Fantasy deriva regras de Lunet) | Nenhuma integração própria: se existir, é por capability genérica, não por código especial |
 | Mai ↔ Hub | **[lacuna]**; nenhum requisito essencial (NN-003) | Identidade Eco e catálogo opcionais; a Mai nunca pede token ao Hub |
 | Mai ↔ identidade Eco | **[lacuna]**: humanos são principais locais com token | `Identity` e `Invitation` do 17 |
