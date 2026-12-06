@@ -1,0 +1,87 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261204-lunet-studios-redesign",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-04T15:46:08Z",
+  "agent": {
+    "id": "claude-lunet-geometria-jornada",
+    "kind": "ai-agent",
+    "session": "session_01Pdp78DvUWTWLrLtg2VgCnX"
+  },
+  "task_id": "LUNET-550",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "claude/lunet-studios-redesign",
+  "base_commit": "545e34c1207ad98516899d4c67a35142eebf0508",
+  "commit": "67fb10c",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1089",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
+    "apps/lunet2d/ROADMAP.md",
+    "apps/lunet2d/tests/Lunet.Tests/StudioSheetDetentTests.cs",
+    "apps/lunet2d/src/Lunet.Desktop/ShellScreens.cs",
+    "apps/lunet2d/docs/research/studios-autoria-mobile-2026-12-04.md",
+    "apps/lunet2d/docs/audits/studios-redesign-2026-12-04/README.md",
+    "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs"
+  ],
+  "work_completed": [
+    "Geometria: painel aberto em tela curta é uma espiada de 30% da altura; o modelo mantém >=50% da vista com Faces aberto.",
+    "StudioSheet reaplica OpenHeight ao vivo quando a janela muda de tamanho.",
+    "Jornada headless de Geometria parametrizada em 320x640 e 412x915: face selecionada por toque, extrusão, 8 faces no .geo e GLB gravado.",
+    "StudioSheet com três alturas (espiada/média/grande): botão Expandir e arrasto do cabeçalho até a altura mais próxima; arrastar sobre uma aba não troca a página.",
+    "Captura headless 8f-geometria-faces e imagens antes/depois em 320x640 e 412x915.",
+    "Pesquisa de autoria mobile (Procreate, Nomad, Pixelorama, Krita, Godot Android, Material 3, Apple HIG) com fontes marcadas."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1557/1557 (inclui StudioSheetDetentTests e jornada Geometria 320x640/412x915)",
+      "tested_commit": "67fb10c"
+    },
+    {
+      "check": "Jornada Geometria no emulador Android 13 (API 33), lunet2d-release run 47361511373",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "logcat: geometria=face selecionadas=1; geometria=exportada faces=8 (docs/audits/studios-redesign-2026-12-04/README.md)",
+      "tested_commit": "c9a31f7"
+    }
+  ],
+  "known_issues": [
+    "Não testado em aparelho físico: toque, arrasto do painel, layout e percepção da espiada no telefone real.",
+    "Studios Sprite/Mapa/Som/Vetor/Atlas/Shader/Módulo/Música não usam StudioSheet.Fit; ainda sem a altura grande dimensionada pela tela.",
+    "Valores de peek do Material 3 não confirmados no spec (página não lida).",
+    "No Android a barra de navegação do app fica visível sobre o Studio e ocupa ~64 dp do modelo (captura do emulador)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Jornada no emulador API 33 em CI",
+    "Estender canvas-first/inspetor recolhível aos Studios 2D"
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Emulador não é apresentado como aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "geometry-face-point",
+      "status": "product-specific",
+      "rationale": "Jornada de teste do Studio de Geometria."
+    }
+  ]
+}
