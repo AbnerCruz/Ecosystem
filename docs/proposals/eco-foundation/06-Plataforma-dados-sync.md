@@ -11,8 +11,8 @@ Conta possui ID estável não baseado em email, perfil, dispositivos e sessões.
 | Conta, dispositivo, sessão | identidade Eco | cache local mínimo |
 | Vault, documentos e esquema | Numa | arquivo local, réplicas/snapshots |
 | Projeto e código | Lunet | pasta, commits/revisões |
-| Catálogo e licença de asset/jogo | Lunet | índice de busca, bytes em storage |
-| Organização, missão, grant, execução | Mai | eventos, relatórios |
+| Catálogo e licença de asset/jogo | Lunet publica/possui listing e metadados de criação; titularidade comercial e emissor de entitlement permanecem [ECO-DP-07 em 17](../../eco/17-Contratos.md#pendências-técnicas-sem-duplicar-decisões) | índice de busca, bytes em storage; licença de asset não equivale a entitlement |
+| Organização, missão, grants Mai e execução Mai | Mai concede apenas grants dentro da própria autoridade; grant externo sobre recurso de outro Product é emitido pelo domínio dono conforme [17 §Grant](../../eco/17-Contratos.md#resourceref-direitos-e-grants) | eventos, relatórios; Mai pode solicitar/orquestrar grants externos, não concedê-los em nome do outro domínio |
 | Campanha, regras, personagem, sessão | Fantasy | projeções de jogador/mestre |
 | Bytes e metadados de transferência | storage/serviço autorizado | cache local |
 | Capabilities e releases | provider/registro assinado | catálogo derivado |
