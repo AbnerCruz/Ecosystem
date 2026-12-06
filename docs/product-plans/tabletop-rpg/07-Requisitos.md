@@ -77,6 +77,7 @@ Todos **[candidata]** (proposta deste dossiê). **Estado** descreve a main: *ate
 | FAN-R82 | E08, NN-017 | N: orçamento de desempenho medido. F: regressão visível | R80 | medidas registradas | D | ausente |
 | FAN-R83 | NN-008/021 | N: agentes e uso observáveis sem conteúdo. F: falha de agente aparece | R35 | painel/log de uso | A | parcial |
 | FAN-R90 | ADR-0010 | N: ROADMAP/Issues/handoffs coerentes com a main. F: deriva detectada pelo check | DP-FAN-03 | CHK-STATE-CONSISTENCY | A | ausente (deriva RPG-010..013) |
+| FAN-R84 | Direção aprovada em #1095; 17-Contratos | N: usa Mensagens Eco como conversa única, mantém Fantasy como autoridade de regras/segredo/resolução, distingue agente de domínio de agente Eco, preserva offline/standalone e pay-as-you-go. F: aceites de composição em [09](09-Mensagens-Eco-e-composicao.md) sem cópia divergente de conversa, grant implícito ou mutação de jogo por texto | R20–R26, R35, R60–R64 | teste documental de cenários; depois, contract tests e jornadas reais | A (documental), B/C futuro | proposta; contrato transversal ainda em consolidação |
 
 ## Mapeamento FAN-E → FAN-R
 
@@ -84,9 +85,9 @@ Todos **[candidata]** (proposta deste dossiê). **Estado** descreve a main: *ate
 |---|---|
 | E01 | R10–R13, R18 |
 | E02 | R02–R06, R50–R53 |
-| E03 | R01, R04, R30–R37 |
+| E03 | R01, R04, R30–R37, R84 |
 | E04 | R20–R26, R33, R40 |
 | E05 | R14–R16 |
 | E06 | R13, R22, R70–R72 |
-| E07 | R60–R64 |
+| E07 | R60–R64, R84 |
 | E08 | R41, R80–R82 |

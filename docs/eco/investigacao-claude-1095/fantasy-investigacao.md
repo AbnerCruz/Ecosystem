@@ -46,7 +46,7 @@ Também: narração do GM é gravada como evento global "gm-narration" (GameMast
 
 ### 3.5 Motor de ação — Core/Intents.cs, SessionEngine.cs
 OBSERVADO: GameIntent{Speak, SkillCheck, Attack, EndCombatTurn}; Execute valida participante, personagem, controle (SessionEngine.cs:~25-40) e despacha. SkillCheck: dado via IRuleSystem+IDiceRoller, evento com texto fixo "d20 …" (SessionEngine.cs:~66-72) — acoplamento de texto ao d20 apesar de RPG-I06; DifficultY é fornecida pelo chamador do intent (humano/host; o Player Agent não pode emitir skill check).
-Testes: Skill_check_is_resolved_by_rules_and_dice_not_by_the_caller, Human_and_agent_… . 
+Testes: Skill_check_is_resolved_by_rules_and_dice_not_by_the_caller, Human_and_agent_… .
 Lacunas: sem idempotency key / ACK / revisão esperada nos intents (exigidos por 16 e 17 para sessão remota); sem rolagem auditável como entidade (semente, fórmula, resultado) — IDiceRoller devolve só int; sem reprodutibilidade/semente; sem testes de dado viciado/estatística (RNG = Random.Shared em SystemRandomSource, Rules.cs:11-13, não criptográfico — aceitável solo, a avaliar em multiplayer).
 
 ### 3.6 Regras — Core/Rules.cs, CombatEncounter.cs:176-202

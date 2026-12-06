@@ -1,0 +1,146 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261206-eco1095-fantasy-luna",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-06T02:03:05Z",
+  "agent": {
+    "id": "gpt-6.2-luna-high-fantasy",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-7",
+  "component": "tabletop-rpg",
+  "state": "review",
+  "branch": "docs/eco-1100-fantasy-luna",
+  "base_commit": "16d813446520aa4ea0548de1af293a0c45ff95e5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/eco/16-Fantasy.md",
+    "docs/product-plans/tabletop-rpg/00-Indice.md",
+    "docs/product-plans/tabletop-rpg/03-Pesquisa-externa-e-comunidades.md",
+    "docs/product-plans/tabletop-rpg/04-Dominio-regras-e-segredo.md",
+    "docs/product-plans/tabletop-rpg/05-Arquitetura-dados-integracoes-e-seguranca.md",
+    "docs/product-plans/tabletop-rpg/07-Requisitos.md",
+    "docs/product-plans/tabletop-rpg/08-Testes-roadmap-e-gates.md",
+    "docs/product-plans/tabletop-rpg/09-Mensagens-Eco-e-composicao.md",
+    "docs/eco/investigacao-claude-1095/fantasy-investigacao.md",
+    "docs/governance/handoffs/HO-20261206-eco1095-fantasy-luna.json"
+  ],
+  "work_completed": [
+    "Incorporada a direção aprovada de Mensagens Eco no resumo canônico Fantasy e no dossiê: conversa com autoridade transversal única, enquanto regras, intents, revelações e Resolution continuam sob autoridade Fantasy.",
+    "Removido somente o espaço final herdado na linha 49 de docs/eco/investigacao-claude-1095/fantasy-investigacao.md, conforme exceção explícita do coordenador; conteúdo mantido.",
+    "Documentadas diferenças entre agentes de domínio/NPC/Mestre IA e agentes Eco/Mai; identidade Eco/SSO não concede membership, audiência, capabilities ou orçamento.",
+    "Registrados requisitos para conversa sem histórico duplicado, continuidade por referência/grant, estados independentes de Mensagem e jogada, fallback solo offline/standalone e política própria pay-as-you-go sem teto obrigatório presumido.",
+    "Unificada a descrição de recurso/grant com os contratos compartilhados; proveniência de conteúdo e restrições acompanha derivação, import/export e publicação, sem alegar direito legal.",
+    "Ampliada pesquisa com documentação oficial Foundry, texto legal CC-BY 4.0 e pequena amostra pública de feedback; limitações e lacunas permanecem explícitas.",
+    "Adicionado FAN-R84 e critérios documentais de composição; nenhum código, workflow, teste de app ou PR foi alterado/executado."
+  ],
+  "verification": [
+    {
+      "check": "Leitura de MANIFEST §0.1, protocolo §10.3–10.5, contratos Eco e documentação de produto",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Fontes normativas e locais consultadas diretamente durante a tarefa."
+    },
+    {
+      "check": "git diff --check desde o checkpoint e parse JSON do handoff",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Passou contra 16d813446520aa4ea0548de1af293a0c45ff95e5; JSON parseado. Comparação até main ainda aponta espaço final herdado no arquivo Numa docs/eco/investigacao-claude-1095/numa-investigacao.md:31, fora do ownership Fantasy."
+    },
+    {
+      "check": "Revalidação independente das correções e critérios documentais",
+      "kind": "human",
+      "result": "pending",
+      "object": "https://github.com/AbnerCruz/Ecosystem/issues/1101"
+    },
+    {
+      "check": "CI oficial e integração do PR documental pelo integrador",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não existe PR nem execução oficial desta branch."
+    }
+  ],
+  "known_issues": [
+    "G1 segue parcial: amostra de comunidade é pequena e auto-selecionada; faltam leitura de ORC/SRD aplicáveis, entrevistas/UX e referências adicionais.",
+    "G2, prova técnica de segurança, multiplayer, testes de app, DEVICE, CI e integração não foram concluídos nem alegados.",
+    "Revisão #1101 precisa revalidar a nova versão e as composições documentais.",
+    "Contrato canônico de Mensagens, agente e continuidade permanece em consolidação central; este handoff define somente requisitos Fantasy."
+  ],
+  "blockers": [
+    "Revisão independente #1101 e consolidação dos contratos transversais são pré-requisitos para fechar coerência da fundação; aguardar o processo oficial de PR/CI/integrador para declarar integrada."
+  ],
+  "next_actions": [
+    "Confirmar SHA remoto após push deste lote e registrar no comentário de #1100 e na coordenação #1095.",
+    "Solicitar à revisão #1101 revalidação de FAN-R84, autoridade das conversas, pay-as-you-go, standalone e proveniência/direitos em trânsito.",
+    "Ajustar inconsistências remanescentes após feedback da revisão sem alterar código, governança ou escolhas reservadas ao proprietário.",
+    "Coordenador abre PR documental consolidado; verificar CI e integração exclusivamente pelo integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md §0.1 NON-NEGOTIABLES",
+    "AGENTS.md",
+    "ecosystem.json",
+    "docs/governance/protocolo-estudo-desenvolvimento.md §10",
+    "docs/eco/README.md",
+    "docs/eco/16-Fantasy.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "apps/tabletop-rpg/AGENTS.md",
+    "apps/tabletop-rpg/SPEC.md",
+    "apps/tabletop-rpg/ROADMAP.md",
+    "docs/eco/revisao-1095/02-Coerencia-transversal.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mensagens, identidade/agente, campanha, ruleset, resolução e proveniência têm ownership explícito; referência do produto não cria autoridade transversal concorrente."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Integrações entre Fantasy, Mai, Numa e Lunet são capability/grant/resource por contrato; nenhuma dependência direta foi adicionada."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Fantasy segue standalone; jogo solo, regras e saves locais não dependem de Hub ou Mai."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Capacidades compartilhadas devem seguir contrato explícito; ausências e consolidações pendentes são visíveis."
+    },
+    {
+      "id": "NN-007",
+      "evidence": "Agentes consomem capacidades descobríveis e autorizadas, não caminhos especiais por produto."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Escolhas de runtime, transporte, servidor, direitos comerciais e orçamento permanecem abertas quando exigem autoridade superior; não foram registradas como decisões."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "SSO não equivale a autorização; grants são mínimos, revogáveis e revalidados, e escopo de segredos segue audiência."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Nenhuma prova em aparelho, CI ou teste de app é alegada."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Nenhum shared/runtime/serviço foi criado; extração não é proposta sem análise de complexidade."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Nenhuma abstração compartilhada foi extraída nesta documentação."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Standalone do Product é requisito de composição preservado."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "Documentação de product-plan e resumo de identidade/experiência; sem alteração de autoridade ou governança."
+  }
+}

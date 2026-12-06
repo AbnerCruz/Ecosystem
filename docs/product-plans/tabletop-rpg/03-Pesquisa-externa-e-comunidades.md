@@ -11,10 +11,12 @@
 | `.../foundryvtt/pf2e/master/README.md` (lida) | PF2e: marcas/direitos de Paizo "usados com permissão" por acordo com a Foundry Gaming LLC; mecânicas sob **OGL 1.0a**; HTML/CSS/JS sob Apache-2.0; ativos de arte com licença em `./packs/`; distribuição sob "Limited License Agreement for module development" da plataforma | **conteúdo com licença por parceria** não é transferível a outro produto; mecânicas em OGL são um regime distinto (e legado) do ORC/CC-BY; a plataforma tem sua própria licença de módulos |
 | `.../foundryvtt/dnd5e/master/LICENSE.txt` (lida) | MIT para o software | confirma separação código × conteúdo |
 
-## 2. VTTs e sistemas (por busca/resumo; confiança média/baixa)
+Consulta documental adicional desta retomada: documentação oficial Foundry [System Development](https://foundryvtt.com/article/system-development/), [System Data Models](https://foundryvtt.com/article/system-data-models/), [Users and Permissions](https://foundryvtt.com/article/users/) e [Actors](https://foundryvtt.com/article/actors/) foi aberta. Descreve API de sistema independente do ruleset, tipos de dados com schema e migração, permissões por papel e por documento/Actor. Isso reforça comparar schema tipado e controle por recurso; não prova adequação de seu runtime/arquitetura a Fantasy. O texto de [CC BY 4.0 Legal Code](https://creativecommons.org/licenses/by/4.0/legalcode) foi lido para requisitos de atribuição e alterações. A [página ORC de Paizo](https://paizo.com/orclicense) foi localizada, mas não abriu no leitor; a licença não foi analisada. Nenhum conteúdo é tratado como liberado por referência de busca.
 
-- **Foundry VTT** (`https://foundryvtt.com/article/system-data-models/`, `.../system-development/`, `.../users/`): resultados de busca indicam `system.json`, `TypeDataModel` com `defineSchema` (campos tipados), `prepareBaseData/prepareDerivedData` (derivados separados do dado base) e papéis Player/Trusted Player/Assistant GM/Gamemaster com níveis de propriedade de documento. **Os artigos oficiais não foram lidos**; papéis e níveis de propriedade são de memória/busca. Lição provisória: schema declarativo versionado por tipo, derivação separada, permissão por documento.
-- **Owlbear Rodeo, Roll20, Foundry** (comunidade; `enworld.org` threads, `czepeku.com` blog, `alternativeto.net`): aprovam Owlbear pela facilidade de iniciar e suporte mobile, Roll20 pela estabilidade/padrão para novatos, Foundry pela profundidade; rejeitam curva de aprendizado do Foundry, expectativas frustradas de edição de mapa em tempo real, perda de dados anedótica, desenho fraco no Roll20; desejam **revelação seletiva de mapas** (fog) como necessidade central. Confiança baixa (fóruns, anedótico).
+## 2. VTTs e sistemas (fontes oficiais e feedback público; evidência exploratória)
+
+- **Foundry VTT**: as páginas oficiais listadas no §1 foram abertas. System Development recomenda começar pequeno pelo modelo de dados e define `system.json`/document types; System Data Models descreve schema específico e migração; Users and Permissions descreve papéis e ownership granular por documento. Lição provisória: definir tipos validados, migração e controles por documento, sem assumir que o desenho técnico Foundry serve ao Fantasy.
+- **Amostra pública consultada:** conversas em Reddit [r/VTT sobre fog of war simples em mesa/TV](https://www.reddit.com/r/VTT/comments/1p1zqo8/easiest_way_to_run_a_fog_of_war_tv_battlemap/), [r/DMAcademy sobre uso presencial e map reveal](https://www.reddit.com/r/DMAcademy/comments/1rxbtza/which-vtt-to-use-in-person-foundry-or-abovevtt/) e [r/FoundryVTT sobre fog e conveniência](https://www.reddit.com/r/FoundryVTT/comments/urqucz). Nesses relatos individuais, há preferência por setup rápido e fog simples para mesa presencial; outras pessoas valorizam automação/profundidade do Foundry e descrevem configuração adicional. Um relato menciona confiança quebrada após falha de fog que revelou o mapa. Isso é feedback auto-selecionado, de baixa confiança e não representativo; não estimar prevalência nem tratar como requisito aprovado. Hipóteses a validar com usuários: entrada com pouca preparação, fog seletivo, diferença segura entre projeção do mestre/jogador e escolha entre fluxo simples e automação.
 - **Não pesquisados [lacuna]:** Tabletop Simulator, Fantasy Grounds, Let's Role, Talespire, Astral, Demiplane, Discord bots, Reddit (r/rpg, r/DMAcademy, r/FoundryVTT, r/SillyTavernAI), Roll20 ToS/API, extensões Owlbear.
 
 ## 3. IA como mestre e solo (busca; primários não lidos; confiança baixa/média)
@@ -35,10 +37,15 @@
 
 `docs/eco/18-Transicao.md`: Ink & Switch local-first, Automerge, RFC 8252/9700, PostgreSQL RLS, MCP segurança, Syncthing/Nextcloud conflitos (não reanalisados aqui; aplicam-se à sincronização, [05](05-Arquitetura-dados-integracoes-e-seguranca.md) §4).
 
-## 6. Conclusões que alimentam requisitos (PROPOSTA, hipótese até leitura primária)
+## 6. Conclusões que alimentam requisitos (PROPOSTA, hipótese a validar com usuários)
 
 1. Manifesto de sistema versionado + tipos de documento + compêndios com licença por item (FAN-R10..R14).
 2. Campos com par privado/público e visibilidade por documento (FAN-R20..R24).
 3. Fog/informação por participante é necessidade central de comunidade (FAN-R40).
 4. Consistência de estado e memória longa são a dor principal da IA como mestre (FAN-R31, R32).
 5. Transparência do que vai ao provedor e privacidade de campanha são requisitos de confiança (FAN-R25, R33).
+6. Feedback público exploratório recomenda oferecer um caminho de uso rápido e controles de fog simples, sem impor o peso de configuração avançada a toda mesa (FAN-R40/R80); validar antes de priorizar arquitetura ou aceitar.
+
+## 7. Limites da pesquisa
+
+Amostra curta de comunidades não equivale a entrevistas, observação de sessão ou consenso. Documentação de Foundry é referência para alternativas de dados, permissões e configuração; nenhum produto foi copiado nem adotado. SRD/ORC e políticas de compatibilidade exigem leitura do material aplicável ao conteúdo específico e revisão especializada antes de distribuição. A derivação de Lunet demanda autorização e proveniência por item, conforme [04 §3](04-Dominio-regras-e-segredo.md#3-ruleset-como-dado-com-licen%C3%A7a-e-proveni%C3%AAncia-fan-e01-fan-e05), não uma suposição de licença do projeto inteiro.

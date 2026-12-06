@@ -14,9 +14,10 @@
 5. *Persistência de combate e estado de IA* (R17/R37), ida e volta v2→v3 (R71).
 6. *Simulação de rede* com perda de ACK, duplicata, reordenação (R50..R52).
 7. *Contract tests* de capabilities (R60) e consumidor real antes de qualquer extração (NN-022).
-8. *Mutação/regressão* nos pontos de segredo e rolagem.
-9. *Prova C:* sessão solo longa com provedor real para memória/consistência (R31/R32), custo registrado.
-10. *Nível D (sem alegar):* jornadas J1..J8 em aparelho e leitor de tela; só o proprietário marca.
+8. *Composição de Mensagens Eco* (FAN-R84): uma conversa/histórico, autorização por audiência e capability, mensagem nunca equivale a resolução, preservação de continuidade sem grant implícito e fallback solo offline.
+9. *Mutação/regressão* nos pontos de segredo e rolagem.
+10. *Prova C:* sessão solo longa com provedor real para memória/consistência (R31/R32), custo registrado.
+11. *Nível D (sem alegar):* jornadas J1..J8 em aparelho e leitor de tela; só o proprietário marca.
 
 **Provas isoladas propostas (T2 do 18-Transicao; exigem autorização):** (a) interpretador de ruleset (R10..R13); (b) projeção por audiência com sentinel (R21..R23); (c) servidor de sessão mínimo com idempotência (R50..R52); (d) armazenamento seguro de credencial em Android (R73). Experimento novo deve ser separado e não disfarçar produção (protocolo §10.3).
 
@@ -46,7 +47,7 @@ Mandato (PROPOSTA ao coordenador/proprietário): **Fantasy, produto legítimo de
 | Gate | Situação em 05/12/2026 | O que falta |
 |---|---|---|
 | **G0 mandato** | direção registrada em 16/ADD-0038; mandato de produto de Fantasy não está fechado | proprietário/coordenador confirmar mandato e DP-FAN-01/04/06/08 |
-| **G1 entendimento** | parcial: auditoria interna rastreável, lacunas e hipóteses explícitas; pesquisa externa **insuficiente** (poucas fontes primárias; comunidades por busca) | ler primárias bloqueadas (Foundry users/data-models, Paizo/ORC, SRD 5.2, CC-BY), estudar concorrentes, comunidades Reddit/Discord; revisar fluxos e alternativas; **não alego G1 completo** |
+| **G1 entendimento** | parcial: auditoria interna rastreável; fontes primárias de Foundry e CC-BY consultadas; amostra pública de comunidade lida e suas limitações explícitas | leitura do ORC/SRD aplicáveis, demais VTTs/comunidades, estudo de UX e revisão do fluxo de rights-in-transit ainda faltam; **não alego G1 completo** |
 | **G2 produção** | não atingido | especificação testável da fatia (S1 é a mais próxima), arquitetura e contratos justificados, riscos tratados, provas isoladas T2 pertinentes, revisão de reconstruibilidade (§10.5) |
 | **G3 integração** | n/a | DoD, CI e evidências; PR no integrador (ADD-0034/0035) |
 | **G4 lançamento** | n/a | critérios do produto, estágio do proprietário, artefato e provas de distribuição/migração/recuperação; DEVICE nunca simulado |
@@ -55,7 +56,7 @@ Mandato (PROPOSTA ao coordenador/proprietário): **Fantasy, produto legítimo de
 
 ## 5. Lacunas (rastro para retomada)
 
-1. **[lacuna]** Fontes primárias: Foundry (users, data-models, system-development), Paizo/ORC, SRD 5.2/CC-BY-4.0, OGL; Tabletop Simulator, Fantasy Grounds, Let's Role, Talespire, Demiplane; Roll20 ToS; Reddit/Discord. (Proxy bloqueia; precisa liberar hosts.)
+1. **[lacuna]** Fontes primárias: Paizo/ORC e SRD 5.2 ainda não lidos; OGL; demais VTTs (Tabletop Simulator, Fantasy Grounds, Let's Role, Talespire, Demiplane) e Roll20 ToS; feedback de mais comunidades Reddit/Discord e UX com jogadores/mestres. Foundry e CC-BY foram consultados nesta retomada. ORC host não abriu no leitor; não assumir proxy como bloqueio permanente.
 2. **[lacuna]** Parecer jurídico sobre SRD/ORC/CC-BY e conteúdo comercial.
 3. **[lacuna]** Leitura integral de `MainActivity` (#528), `NpcRuntime` (#521), `QuickStartFactory` (#526), workflow `tabletop-rpg-android-preview.yml`; e verificação de checks de CI dos PRs.
 4. **[lacuna]** Nenhum teste executado; CI não consultado.
@@ -68,6 +69,7 @@ Mandato (PROPOSTA ao coordenador/proprietário): **Fantasy, produto legítimo de
 11. **[lacuna]** Reconciliação de AGENTS local RPG-I07/SPEC/ROADMAP e deriva de estado (DP-FAN-01..03).
 12. **[lacuna]** Destino dos PRs draft #521/#523/#526/#528 (DP-FAN-12) e risco de #528 (DP-FAN-11).
 13. **[lacuna]** Integração com a IA unificada do Ecosystem (ledger/registro) só por contrato.
+14. **[lacuna]** Contrato transversal de Mensagens/identidade de agente/continuidade está em consolidação na autoridade canônica; dossiê registra requisitos Fantasy sem escolher transporte, runtime ou serviço.
 
 ## 6. Consulta normativa registrada (NN-010)
 
