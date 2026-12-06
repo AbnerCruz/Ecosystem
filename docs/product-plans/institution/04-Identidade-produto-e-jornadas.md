@@ -175,7 +175,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   3. A execução em curso **revalida antes do próximo efeito** e para; efeito já em voo é sinalizado e, se possível, interrompido; o estado fica registrado.
   4. O dono vê o que foi interrompido e o que o revogado ainda tinha em andamento.
 - **Hoje.** **[main]** cascata e revalidação a cada `Execute` e a cada passo (`Platform.cs:113-125`, `AgentRunner.cs:41`) **[teste-declarado]** (`InstitutionTests.cs:75,116`). `tokens.revoke` **[main]**. Revogar só pelo concedente ou dono (`Commands.Institution.cs:296-304`). **[lacuna]** efeito de longa duração já iniciado (ex.: `exec.run` em curso) não é interrompido pela revogação (hipótese: só a revalidação do próximo passo; MAI-R16); revogação **entre humanos** depende de J3.
-- **Aceite.** **A:** revogar durante um passo longo impede o passo seguinte e registra. **B:** com processo real. **[parcial]**.
+- **Aceite.** **A:** revogar durante um passo verifica que nenhuma nova ação externa sem autorização ocorre após a revogação; ação já em voo é cancelada quando possível ou marcada como `indeterminate`, com efeito e estado registrados. **B:** reproduzir em processo real. **[parcial]**.
 
 ### 4.9 J9 — Backup, restauração e migração de identidade
 
