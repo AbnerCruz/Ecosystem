@@ -14,6 +14,7 @@ Cada requisito tem ID, fonte, comportamento normal e de falha, dependências, ac
 | LUN-E07 Fantasy consulta regras/fontes/assets autorizados | R32 |
 | LUN-E08 catálogo draft/submitted/rejected/published/withdrawn, moderação e direitos | R33, R34, R14, R15 |
 | Transversais (NN-003/023, segurança, identidade, desempenho, migração) | R35–R42 |
+| Mensagens Eco e resultado interoperável (ECO-2, #1101 REV-007; [13](13-Mensagens-Eco-e-capabilities.md)) | R43–R48 |
 
 ## 2. IDE e projetos (LUN-E01, LUN-E02)
 | ID | Requisito (normal / falha) | Fonte | Dependências | Aceite | Prova | Estado |
@@ -84,6 +85,19 @@ Cada requisito tem ID, fonte, comportamento normal e de falha, dependências, ac
 | LUN-R40 | Migração e compatibilidade: projetos e bibliotecas existentes abrem sem reescrita; migração com backup/dry-run/rollback | NN-005/013; 18 | versões antigas do manifesto/biblioteca carregam; migração reversível | A | parcial |
 | LUN-R41 | Identidade pública × técnica: renomear exibição para Lunet Hub **sem** alterar `io.lunet.studio`, `lunet2d`, tags, assinatura | ADD-0038; 18; DP-LUN-01 | atualizar de versão anterior mantém instalação e dados | A, B | novo |
 | LUN-R42 | Desempenho e orçamentos: partida a frio, digitação, frame time e tamanho com limites explícitos; limites inevitáveis explicados e no máximo possível | ADD-0033; SPEC §23 | medições registradas em CI com limites | A, B | parcial (LUNET-535 aberto) |
+
+## 9. Mensagens, criação por capability e artefatos (direção aprovada; contrato comum em 17)
+| ID | Requisito | Fonte | Aceite | Prova | Estado |
+|---|---|---|---|---|---|
+| LUN-R43 | Mensagens nativa para humanos/agentes/grupos dentro do Lunet Hub; conta Eco/sessão autorizada não exige abrir Mai, instalar Mai nem criar organização | #1095 comentário 7445443416; [13](13-Mensagens-Eco-e-capabilities.md) | pessoa inicia conversa contextual no Lunet; sem sessão mostra entrada/estado; sem Mai permanece funcional | A/B | lacuna (IA atual fica na IDE) |
+| LUN-R44 | Separar envio de mensagem, estado de execução/Job e entrega/ACK; progresso, erro, custo/modelo quando fornecidos e cancelamento refletem fonte real | 17-Contratos; [13](13-Mensagens-Eco-e-capabilities.md) | teste de reconexão/retry não duplica conversa nem declara missão concluída antes do resultado | A/B | lacuna |
+| LUN-R45 | Capability `lunet.project.create` cria estrutura autorizada em destino selecionável sem path arbitrário, com identidade do solicitante e autoria rastreável; ownership de organização não inferido | #1101 REV-007; NN-001/006/016; 17 | recusa sem grant/destino permitido; falha atômica sem pasta parcial; autor/dono visíveis | A/B | lacuna; superfície lógica candidata |
+| LUN-R46 | Capability de projeto/build/teste declara versões, audience/contexto, revisão base, entradas, erros, cancelamento e permissões; `lunet.project.read` expõe BuildRecord e proveniência quando concedido | #1101 REV-007; 17 | discovery descreve capacidade; read do registro respeita grant e contexto | A/B | lacuna; contrato ainda não publicado |
+| LUN-R47 | Saída de build retorna Blob/ResourceRef com hash/tipo/tamanho, revisão de fonte, toolchain, target, status de assinatura/verificação e provenance/direitos; completa/recuperável após processo encerrar | 14 LUN-E04/E06; #1101 REV-007; 17 | build produz APK e registro referenciados que outro cliente autorizado baixa/verifica; incompleto não é sucesso | A/B/C | lacuna; não foi executado nesta missão |
+| LUN-R48 | Revisão visual de execução mostra diff, teste/diagnóstico, capturas reais e artefatos persistidos; autoria/direitos são atribuídos e ações irreversíveis exigem autorização própria | ADD-0038; #1095; [13](13-Mensagens-Eco-e-capabilities.md) | revisão do projeto diferencia captura real de preview estático; publicação não é herdada do grant de build | B/C | lacuna |
+
+## 10. Critérios de plataforma para R43–R48
+Executar cada aceitação em Android, desktop suportado e standalone/local-first separadamente. Na matriz, registrar host real, provider de storage, capabilities disponíveis, diferenças de toolchain/target e estado visual. A ausência de Mensagens ou executor remoto não bloqueia criação/edição/build local suportados. Não extrapolar uma prova Android para desktop; não alegar screenshots, APK, teste, IA real, paridade, DEVICE ou CI sem identificador de run/artefato e revisão SHA correspondente. Referências de UX e estados estão em [04 §7](04-UX-acessibilidade-e-jornadas.md#7-mensagens-como-superfície-nativa) e a sequência em [13](13-Mensagens-Eco-e-capabilities.md).
 
 ## 9. Riscos de especificação (consolidados)
 Estado dos requisitos acima é **[candidata]**; R11–R15 e R20–R27 dependem de Identity/Catalog/Blob/Sync (17), ainda sem implementação (T2). R17 e R19 envolvem chave de assinatura (classe `extreme`, só o proprietário decide). R25 depende de DP-LUN-07/10. Nada disto autoriza código (G2 por fatia, [12](12-Roadmap-mandato-e-gates.md)).

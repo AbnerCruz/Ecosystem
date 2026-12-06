@@ -1,6 +1,6 @@
 # 07 — Integrações, contratos, segurança, direitos, entitlements e build offline
 
-Normas: [17-Contratos](../../eco/17-Contratos.md) (contratos lógicos, **não** API publicada), [Host API v1](../../contracts/host-api.v1.json), [catálogo de permissões](../../contracts/permissions.json), [`capabilities/text.inspect.json`](../../contracts/capabilities/text.inspect.json) (forma de um contrato real), NN-006/007/016. **Este documento não inventa contrato paralelo**: o que segue é a *superfície lógica proposta* que, em G2, vira contrato conforme `capability-contract.schema.json`.
+Normas: [17-Contratos](../../eco/17-Contratos.md) (fonte única candidata para mensagens, identidade/principal de agente, grants, rights/provenance, ResourceRef, Capability, Job e transporte; contratos lógicos, **não** API publicada), [Host API v1](../../contracts/host-api.v1.json), [catálogo de permissões](../../contracts/permissions.json), [`capabilities/text.inspect.json`](../../contracts/capabilities/text.inspect.json) (forma de um contrato real), NN-006/007/016. **Este documento não inventa contrato paralelo**: o que segue é a *superfície lógica proposta* que, em G2, vira contrato conforme `capability-contract.schema.json`; Mensagens Eco, autoria `lunet.project.create` e formato de artefato estão detalhados em [13](13-Mensagens-Eco-e-capabilities.md).
 
 ## 1. Mapa das responsabilidades de 17 para o Lunet
 | Responsabilidade (17) | Uso no Lunet | Autoridade | Estado |
@@ -29,15 +29,19 @@ Mecanismo: Mai **não** referencia código Lunet (NN-002/NN-007); descobre capab
 | Capability (provisória) | Efeito | Permissões do catálogo | Lifecycle | Erros-chave |
 |---|---|---|---|---|
 | `lunet.project.open@1` | resolve projeto por GameId/revisão no Context | `fs.read` | session | NOT_FOUND, NO_GRANT |
+| `lunet.project.create@1` | cria novo projeto/template em destino autorizado; ownership inicial e solicitante são explícitos | `fs.write` + grant para destino/ação | stateless | NO_GRANT, INVALID_INPUT, CONFLICT |
 | `lunet.project.read@1` / `lunet.project.edit@1` | ler/propor edições com hash base (diff com desfazer, reuso de `LunetAiEditSafety`) | `fs.read` / `fs.write` + `agent.act` | stateless | CONFLICT (hash), INVALID_INPUT |
+| `lunet.build.record.read@1` | lê BuildRecord/ledger autorizados por recurso e revisão | `fs.read` | stateless | NOT_FOUND, NO_GRANT, REVISION_EXPIRED |
 | `lunet.project.search@1` | busca textual/símbolos (reuso de `LunetAiProjectFiles.Search`) | `fs.read` | stateless | — |
 | `lunet.build.compile@1` | compila e devolve diagnósticos (Roslyn) | `execute.code` | long-running | EXECUTION_FAILED, CANCELLED |
 | `lunet.test.run@1` | roda testes do projeto (**[lacuna]**: runner de usuário não existe) | `execute.code` | long-running | UNSUPPORTED |
-| `lunet.build.package@1` | gera APK offline e BuildRecord (hash, toolchain, revisão) | `execute.code` + `fs.write` | long-running | SIGNER_LOST, INCOMPATIBLE_RUNTIME |
+| `lunet.build.package@1` | gera APK offline e BuildRecord; entrega somente após commit verificado como Blob/ResourceRef com hash, target, toolchain, revisão, direitos/proveniência e ownership explícitos | `execute.code` + `fs.write` | long-running | SIGNER_LOST, INCOMPATIBLE_RUNTIME, ARTIFACT_INCOMPLETE, HASH_MISMATCH, UNAVAILABLE |
 | `lunet.assets.search@1` / `lunet.assets.import@1` | descobre e instala assets **autorizados** (entitlement + licença), atômico | `network.access`(busca remota) + `fs.write` | session | LICENSE_*, HASH_MISMATCH, CONFLICT_PATHS |
 | `lunet.run.headless@1` | executa o jogo em `HeadlessGameRunner`/servidor e devolve resultados | `execute.code` | long-running | UNAVAILABLE |
 Pontos de design: (i) **uma permissão `publish`** (publicar release na loja) não existe no catálogo; criar exige decisão (NN-011) — DP-LUN-10 inclui. (ii) Concessão por projeto, não por conta (17). (iii) Orçamento e proveniência de cada chamada por `Grant`/`Job`. (iv) Ações irreversíveis (publicar, assinar release) **nunca** herdadas por agente (`agent.act` "nunca herdado por padrão", `package.install` "não herdada por agentes/plugins" [main]). (v) Executor remoto: só se provado; senão, "aguardar disponibilidade sem fingir execução" (07-Composicao, candidata).
 **Prova (níveis):** A com agente simulado e Host em processo; B com dois processos (Mai de teste ↔ Lunet Host) e teste de consumidor real; C com agente de IA real sobre um projeto Lunet pequeno gerando artefato; D (aparelho) **não alegado**.
+
+**REV-007 (revisão #1101, snapshot anterior):** esta superfície lógica proposta agora nomeia criação, leitura do BuildRecord e saída recuperável para cobrir os elos anteriormente não especificados. A correção documental não cria capability executável, não decide o dono de executor/serviço, transporte ou quem detém um projeto solicitado por organização, e não prova a entrega de APK. O revisor independente precisa validar se as ligações com 17-Contratos e o conjunto completo satisfazem a composição, sem autorrelatar o achado como encerrado.
 
 ### 3.1 Fantasy e Numa
 - **Fantasy** (FAN-E05, 16): consulta regras/fontes/assets **autorizados** de um projeto Lunet e deriva ruleset sem conversor fixo; usa `lunet.project.read@1` e `lunet.assets.search@1`; segredos do mestre nunca entram no Lunet; derivação é autoria própria da Fantasy. Sem dependência direta.

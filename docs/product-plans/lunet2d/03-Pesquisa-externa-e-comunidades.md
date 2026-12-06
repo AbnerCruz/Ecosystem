@@ -3,7 +3,7 @@
 ## 1. Método e limites
 - Rede: `raw.githubusercontent.com`, `assetstore.unity.com`, `developer.android.com`, `source.android.com` e `jetbrains.com` responderam 200; `docs.godotengine.org` e a maioria dos sites de documentação foram bloqueados pelo proxy na investigação anterior e **não** foram contornados. `GDevelopApp/GDevelop` (README no ramo `master`) devolveu 404 (provável outro nome de ramo); lido o repositório de extensões.
 - Confiança: **alta** = arquivo-fonte oficial lido integralmente na parte citada; **média** = página lida parcialmente ou HTML de SPA extraído; **baixa** = resumo de busca sem abrir a fonte (insumo da investigação anterior, marcado).
-- **Comunidades (E3):** não houve acesso a Reddit/Discord/fóruns. O que se registra como "o que a comunidade aprova/rejeita/deseja" vem de **documentação oficial que lista limitações conhecidas** e de repositórios de propostas; **[lacuna]** de comunidade primária (§5).
+- **Comunidades (E3):** pesquisa pública complementar consultou threads públicas do Reddit, sem entrar em conta, participar ou contatar autor. São amostras auto-selecionadas, não pesquisa representativa; inferências de produto são candidatas e nunca prevalecem sobre código ou decisão do proprietário.
 
 ## 2. Editores e motores (referências de produto)
 ### 2.1 Godot, editor Android — confiança alta
@@ -64,7 +64,10 @@ Citado em 14; **não aberto**. [lacuna]. Esperado: modelo de lançador/bibliotec
 | **Rejeitam** DRM dentro de asset e dados de usuário em treino sem consentimento | Unity 1.4.a, 1.1.l | média-alta |
 
 ## 5. Lacunas de pesquisa (registradas, não preenchidas)
-1. Comunidades primárias (r/gamedev, r/godot, Discords, fóruns Unity/GDevelop, issues do Godot Android): sem acesso. Antes do G2: levantar queixas de editores mobile, de lojas de assets (moderação, golpes, licenças) e de launchers (atualização, saves).
+1. Amostra pública de feedback (baixa confiança/representatividade):
+   - [r/gamedev: “just port it to mobile” discussion](https://www.reddit.com/r/gamedev/comments/1qi3buy/just_port_it_to_mobile_yeah_and_just_add/), publicação e respostas sobre bordas seguras/recortes de tela, travamentos e divergências entre dispositivos Android. Isso apoia manter risco de fragmentação, ciclos de vida e safe area explícitos, mas não mede frequência nem comprova defeito no Lunet.
+   - [r/gamedev: asset bundle e distribuição de fontes](https://www.reddit.com/r/gamedev/comments/1167n2e/i_bought_asset_bundles_from_humble_bundle_is_it/), usuários distinguem licença para uso no projeto de redistribuição das folhas-fontes/código e ressaltam conferir os termos originais. É feedback consistente com a regra de 14 “direito de uso ≠ redistribuição”; o conselho do fórum não substitui licença ou orientação jurídica.
+   - Uma thread isolada não representa toda a comunidade; continuam faltando fóruns/Discords específicos Godot, Unity, GDevelop e experiência direta de criadores/jogadores Lunet. Não contatei terceiros.
 2. Steamworks, Itch.io, Google Play (políticas para jogos instalados por launcher alternativo), F-Droid: não lidos.
 3. Texto integral de app-ownership e PackageInstaller (SPA).
 4. Prazos/estados de revisão de Unity Asset Store (§2.4).

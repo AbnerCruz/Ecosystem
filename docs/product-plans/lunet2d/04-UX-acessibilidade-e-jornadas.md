@@ -23,6 +23,8 @@ Fontes: [14](../../eco/14-Lunet.md), [12 Hub](../../eco/12-Hub.md), SPEC §11 (I
 | UJ-C9 | Publicar jogo (rascunho → submissão → rejeição/publicação/retirada) | **[lacuna]** | pendência de moderação com mensagem acionável; repetir envio sem alteração é recusado (referência Unity 2.1.h) |
 | UJ-C10 | Pedir a um agente (IA local ou Mai) para criar/alterar algo | **[main]** IA no editor; Mai **[lacuna]** | grants, orçamento, falha de provider, diff com desfazer |
 | UJ-C11 | Colaborar/sincronizar projeto entre aparelhos e pessoas | **[lacuna]** | conflito preserva versões (17-Contratos) |
+| UJ-C12 | Abrir **Mensagens** dentro do Lunet Hub, falar com pessoa/agente sem abrir Mai, conceder contexto de projeto, pedir criação/alteração, acompanhar execução e revisar diff, testes, capturas e artefatos | **[lacuna]**: IA atual fica na IDE/editor; não prova Mensagens Eco, execução compartilhada ou entrega persistente | offline mantém IDE/projeto; indisponibilidade do agente não bloqueia autoria local; sem contexto/grant a conversa não lê projeto; cancelamento/revogação preserva estado e evidência parcial |
+| UJ-C13 | Continuar conversa autorizada iniciada noutro Product ou retomá-la noutro cliente Lunet (Android/desktop) | **[lacuna]**; identidade/histórico/transporte pertencem a contratos Eco ainda a definir | conta Eco autentica, mas não autoriza sozinha; diferença de capabilities/plataforma aparece antes de executar; falha de sync não cria histórico divergente silencioso |
 
 ## 3. Jornadas do jogador (UJ-P)
 | ID | Jornada | Estado |
@@ -46,3 +48,15 @@ carregando · vazio · offline/indisponível · sem permissão (grant-required) 
 
 ## 6. Fronteira de UX com o Hub do Eco
 O Hub (12) é o **acesso do usuário final ao Eco**: biblioteca de Products, instalação/atualização, conta, convites, downloads, sync. O **Lunet Hub** é o ambiente *dentro* do Lunet: biblioteca de **projetos e jogos**, IDE, lojas de assets e jogos, launcher. Regras (**PROPOSTA**, DP-LUN-04): (a) o Hub do Eco abre o Lunet Hub; (b) conta e sessões vêm do Eco, **sem** repassar token de app para app (17); (c) o Lunet Hub não reimplementa instalação/atualização do próprio Lunet; (d) sem o Hub do Eco, o Lunet Hub continua funcional no domínio essencial. A divisão em binários continua **decisão técnica futura** (14).
+
+## 7. Mensagens como superfície nativa
+Mensagens é uma área de produto do Lunet Hub, acessível ao criador sem abrir Mai e sem configurar uma organização. A origem da conversa pode ser exibida como contexto, mas domínio do projeto, ferramentas, permissões e resultado continuam sob autoridade Lunet. A conversa não converte o Lunet em mensageiro genérico nem substitui ferramentas locais da IDE. O contrato comum de identidade, conversas/mensagens, participantes, estados, grants, recursos e execução está centralizado em [17-Contratos](../../eco/17-Contratos.md); esta tabela de UX não define wire protocol nem schema paralelo.
+
+| Estado visível | Comportamento requerido |
+|---|---|
+| sem sessão / offline | IDE, projeto e execução local continuam utilizáveis; Mensagens remota mostra indisponibilidade verdadeira e mantém rascunho local sem alegar envio |
+| sessão válida | mostrar participante humano/agente e audience; não inferir permissão do SSO; ações/contexto só aparecem após política/grant autorizado |
+| execução ativa | estado, etapa, ferramenta, custo/modelo quando disponíveis, cancelamento; sem inventar progresso; evitar bloquear editor |
+| alteração proposta | diff/preview, autoria, revisão-base e desfazer; aplicar só na árvore de projeto autorizada; conflito mantém versões |
+| resultado | links de recursos/artefatos, BuildRecord, hash, testes/capturas realmente produzidos e proveniência; erro e resultado parcial distinguíveis |
+| outro Product/dispositivo | continuar quando conta, política, recurso e capability autorizarem; histórico e ACK têm uma única autoridade, com sync/falha explícitos |
