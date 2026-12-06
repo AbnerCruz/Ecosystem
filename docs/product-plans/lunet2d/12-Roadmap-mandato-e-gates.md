@@ -5,7 +5,7 @@
 ## 1. Mandato (PROPOSTA para G0)
 **Objetivo:** Lunet Hub como ambiente especializado de criação, descoberta, distribuição e consumo de jogos (14, ADD-0038), preservando a IDE code-first existente, o Framework independente e a identidade técnica (`lunet2d`, `io.lunet.studio`).
 **Autoridade:** [ADD-0038](../../governance/addenda/ADD-0038-fundacao-eco.md) > MANIFEST/NN > ADR 0007/0014 > SPEC/ROADMAP locais (subordinados).
-**Não objetivos desta missão:** código, renomeação física, migração de dados, execução em servidor, deploy, alteração de PRs de terceiros, escolha de modelo comercial, plugins, Engine separado.
+**Não objetivos desta missão:** código, renomeação física, migração de dados, execução em servidor, deploy, alteração de PRs de terceiros, escolha de modelo comercial, implementação de plugins (DP-LUN-08 é adiamento proposto, não capacidade herdada), Engine separado.
 **Definição de sucesso 1.0 (alto nível):** aceites LUN-E01..E08 com prova até o nível exigido e `known_issues` explícitos; standalone preservado (NN-003/023); estágio de lançamento é do proprietário (ADD-0034), o agente só incrementa número.
 **Concorrência:** PRs #1089 (Studios mobile, aberto/limpo), #1075, #1073, #1072 (rascunhos, bases empilhadas) e #1038 (conflito/obsoleto provável) são de outros agentes: **não interromper**, não depender; se integrados, rebasear este dossiê no commit novo; cada um é **[candidata]** até a main conter. A fatia L0 abaixo deve coordenar com #1089 antes de mexer em ROADMAP/AGENTS local.
 

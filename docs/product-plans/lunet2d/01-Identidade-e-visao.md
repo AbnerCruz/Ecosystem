@@ -30,7 +30,7 @@ Superfícies (14):
 - Lunet Engine como app/artefato (ADR 0014; 14).
 - Reintroduzir `Mode2D/Mode3D`, ECS ou árvore de cenas obrigatória (ADR 0014 §3): a especialização é de experiência, não de capacidade.
 - Decidir **modelo comercial, pagamento, assinatura, execução de jogos de terceiros ou toolchain remota sem provas** (14 proíbe); este dossiê só **registra alternativas e provas necessárias**.
-- Plugins imediatos (SPEC §14 exige; zero código, ver [02](02-Auditoria-interna.md) §2.9; adiamento proposto em [09](09-Confronto-e-decisoes.md)).
+- Plugins não integram o escopo herdado desta fundação: SPEC §14 é requisito local existente, mas a decisão proposta DP-LUN-08 em [09](09-Confronto-e-decisoes.md) recomenda adiá-los até segundo consumidor real e modelo de permissões aprovado. Nenhuma capacidade de plugin é presumida nesta versão do produto.
 - Subordinar Framework ao Hub, ou criar dependência Lunet↔Numa/Mai/Fantasy/Urbe (NN-002).
 - Renomear pacote, caminhos, tags ou assinatura por efeito de marca (ADD-0038, 18).
 

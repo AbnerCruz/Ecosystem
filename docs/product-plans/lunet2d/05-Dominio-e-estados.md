@@ -9,7 +9,7 @@ Parte de [14](../../eco/14-Lunet.md) (entidades Project, Asset, Entitlement, Bui
 | **Game** (produto publicável) | GameId, PackageId, DeveloperId, título, descrição, ícone, capturas, tags, AgeMetadata, ReleaseChannel (SPEC §21), licença do jogo | Lunet (criador) | parcial: GameId/PackageId/Version; **[lacuna]** resto |
 | **Asset / AssetVersion** | id, publisher, versão imutável, hash por arquivo, tipo, dependências, licença, visibilidade, atribuição | Lunet (loja) para o catálogo; criador para a fonte | **[main]** local: `LibraryAssetVersion` (id, versão, autor, licença livre, atribuição, tags, SHA-256); sem dependências, visibilidade, publisher |
 | **RightsLedger / AssetUse** | para cada Game/Release: lista (asset, versão, hash, licença, base legal, direito de redistribuição, aviso exigido) | Lunet | **[lacuna]** |
-| **Entitlement** | account, asset/game, rights, status, origem, validade | autoridade comercial futura (Eco/loja); **não** em cada app (NN-001) | **[lacuna]**; SPEC §20 pede `Lunet.Entitlements`/`IEntitlementProvider` (não existe) |
+| **Entitlement** | account, asset/game, rights, status, origem, validade | autoridade comercial Eco (NN-001); adaptador local não vira autoridade | **[lacuna]**; SPEC §20 pede `Lunet.Entitlements`/`IEntitlementProvider` (não existe) |
 | **Build** | project revision, toolchain id, target, diagnostics, artifact hash, provenance, signer | Lunet | parcial: `PlayableRevision` (snapshot e chave de revisão, toolchain identity), `OfflineGameApkBuilder`; **sem registro persistente** de hash/proveniência |
 | **Release** | game, versão, build, canal, notas, requisitos (min SDK, ABI, framework), assinatura, estado | Lunet (loja) | **[lacuna]** |
 | **Listing** | game, publisher, releases, requisitos, estado de moderação, visibilidade | Lunet (loja) | **[lacuna]** |
@@ -23,6 +23,7 @@ Parte de [14](../../eco/14-Lunet.md) (entidades Project, Asset, Entitlement, Bui
 1. **Projeto = pasta comum;** nenhum estado do projeto só existe em banco oculto (SPEC §5; NN-001). A pasta é exportável e portável (ZIP/Git).
 2. **GameId é identidade;** nome de pasta, PackageId e título podem mudar (`LauncherProjectCatalog`: ID ambíguo ou ausente nunca resolve outro projeto) **[main]**. PackageId Android é imutável depois de publicado (compatibilidade de atualização).
 3. **Direito de uso ≠ redistribuição.** Adquirir um asset concede *uso em projeto autorizado*; incluí-lo num jogo publicado só se a licença permitir *redistribuição embutida*; o ledger registra e **bloqueia** a publicação quando o direito falta (LUN-E03/E08, 14).
+3a. **Entitlement comercial ≠ grant ≠ licença/direito de derivação.** Entitlement Eco autoriza o acesso comercial ao produto conforme seus termos; grants são emitidos pela autoridade do recurso e limitam ações/escopo. Fantasy pode criar derivado privado/custom quando há grant de leitura e os direitos/finalidade permitem, sem inferir compra de loja. Nenhum derivado herda autorização de redistribuição ou publicação.
 4. **Publicação não concede código nem assets.** A listagem de um jogo não torna a fonte acessível; fonte privada por padrão (14).
 5. **Versões e hashes imutáveis:** uma versão publicada (asset ou jogo) não é editada; correção gera nova versão; retirada é estado (`withdrawn`), não apagamento do histórico (histórico/proveniência preservados) **[main parcial]** (`ReusableAssetLibrary` versiona imutável).
 6. **Artefato de build não é automaticamente confiável** (14): confiança vem de hash + assinatura + proveniência verificados no cliente e no servidor; o cliente **verifica** antes de instalar.
@@ -30,7 +31,7 @@ Parte de [14](../../eco/14-Lunet.md) (entidades Project, Asset, Entitlement, Bui
 8. **Assinatura expirada ou conta ausente nunca impede acesso, edição ou exportação dos próprios projetos** (SPEC §20 regra absoluta; NN-003).
 9. **Saves pertencem ao jogador e ao jogo;** atualização compatível preserva; incompatível pede migração do jogo ou preserva cópia (**PROPOSTA**).
 10. **Chave de assinatura do jogo é do criador;** Lunet nunca assina jogos de terceiros com chave própria (SPEC §19, ADR 0004).
-11. **Entitlement tem uma autoridade** (NN-001). O Lunet não decide comercialização; consulta provider central; em desenvolvimento, provider que habilita tudo (SPEC §20) **só** em build de desenvolvimento.
+11. **Entitlement tem uma autoridade** (NN-001). O Eco detém a autoridade comercial; Lunet consulta o provider central/adaptador e mantém autoridade sobre catálogo/listings e estado do domínio dos jogos. Em desenvolvimento, provider que habilita tudo (SPEC §20) **só** em build de desenvolvimento.
 
 ## 3. Ciclos de vida
 ### 3.1 Asset/Jogo no catálogo (LUN-E08, 14)
