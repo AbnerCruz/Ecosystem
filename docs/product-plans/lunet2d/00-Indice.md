@@ -30,6 +30,7 @@
 | [10-Especificacao-de-requisitos](10-Especificacao-de-requisitos.md) | LUN-R01+ mapeando LUN-E01..E08 |
 | [11-Testes-e-evidencias](11-Testes-e-evidencias.md) | Testes declarados, provas faltantes, baseline impedido |
 | [12-Roadmap-mandato-e-gates](12-Roadmap-mandato-e-gates.md) | Fatias propostas, G1–G4, concorrência, reconstruibilidade |
+| [13-Mensagens-Eco-e-capabilities](13-Mensagens-Eco-e-capabilities.md) | Jornada de Mensagens nativa, criação de projeto, resultado verificável, fronteiras e paridade |
 
 ## Fontes e insumos
 - Insumo reaproveitado e verificado por amostragem: [`investigacao-claude-1095/lunet-investigacao.md`](../../eco/investigacao-claude-1095/lunet-investigacao.md). Pontos críticos reconferidos no código nesta redação (ver [02](02-Auditoria-interna.md) §0).
@@ -46,4 +47,5 @@
 2. Fixar novo commit-base e refazer a conferência de [02](02-Auditoria-interna.md) §0 (a main muda; PRs #1089, #1075, #1073, #1072, #1038 são de outros agentes e aparecem aqui apenas como **[candidata]**; não interferir).
 3. Rodar o baseline que esta missão não pôde rodar ([11](11-Testes-e-evidencias.md) §3) antes de qualquer G2.
 4. Só então escolher a primeira fatia de [12](12-Roadmap-mandato-e-gates.md); sem G2 da fatia não há scaffolding produtivo.
-5. Preencher a [lacuna] de comunidades (03 §5) quando a rede permitir.
+5. Revalidar as jornadas Eco de [13](13-Mensagens-Eco-e-capabilities.md) contra a versão vigente de [17-Contratos](../../eco/17-Contratos.md); não copiar esquemas ou dar por decididas as DP.
+6. Atualizar a pesquisa de comunidades (03 §5) antes do G2; referências públicas desta retomada estão em [03](03-Pesquisa-externa-e-comunidades.md).
