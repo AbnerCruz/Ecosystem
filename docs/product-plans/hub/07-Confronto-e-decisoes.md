@@ -15,7 +15,7 @@ Regra: contradições com documentos normativos são **apontadas, não resolvida
 | C7 | Contratos | só Capability+Grant Android | 17-Contratos: 10 responsabilidades | requisitos de Fase T |
 | C8 | Autoridade de decisão de confiança | confiança de instalação lida de `decisions.json` (DEC-0032) | segurança de usuário final precisa de catálogo assinado | DP-04 |
 | C9 | Estado próprio | Hub "consome fontes, não inventa estado" (NN-001/NN-021) | Eco introduz conta/sync/entitlements | declarar autoridades ([01](01-Identidade-fronteiras-e-visao.md) §6) |
-| C10 | Tags | `urbe-v` (`DistributionReader.cs:44`) vs `urbe-csharp-v` (workflow, `automatic-releases.json`) | 18: não renomear tags | **H1**, DP-05 |
+| C10 | Tags | `DistributionReader.cs:42` deriva `product.Id + "-v"` (para `urbe`, `urbe-v`) | workflow Urbe C# declara `urbe-csharp-v` (`.github/workflows/urbe-csharp-mobile-release.yml:84,90`, distribuição automática); 18 proíbe renomear tags | H1, REV-024, DP-05; FATO estático, não teste do leitor |
 | C11 | ADR-0013 | Aceito: "Hub read-only (Fase 3)", leitura do GitHub, Past/Now/Next | ADD-0038: Hub de acesso com conta | **DP-02** |
 | C12 | HUB-11..15 | citados num único parágrafo de 12-Hub (6 aceites para 5 IDs) | protocolo §10.4 exige requisito individual | [08](08-Requisitos-testes-e-evidencias.md) individualiza (candidata) |
 | C13 | Doc desatualizada | `apps/hub/docs/instalar-e-abrir.md` diz "DEC-0032 está pendente" | `decisions.json`: DEC-0032 `decided` | corrigir documento de produto na fatia de código; **[lacuna]** |
@@ -31,7 +31,7 @@ Alternativas: **A)** o `hub` passa a ser só o Hub do Eco; capacidades de Contro
 
 **DP-04 — Autoridade do catálogo.** Objeto: catálogo assinado do Serviço Eco (primário) com GitHub Releases como fallback independente (H4), ou GitHub como única fonte até haver Serviço Eco. Quem assina e onde fica a chave: classe `extreme`.
 
-**DP-05 — Seleção e identidade de produtos no catálogo.** Objeto: tabela pública→técnico (Numa=`urbe`+`numa-dinamico`, tag `urbe-csharp-v`, pacote `app.urbe.csharp` — **[lacuna]** pacote lido só da citação em AGENTS.md; Lunet=`lunet2d`, Mai=`institution`, Fantasy=`tabletop-rpg`) e se `ecosystem-ai`, `math-authoring`, `atlas-forge` aparecem. Sem renomear tags (18).
+**DP-05 — Seleção e identidade de produtos no catálogo.** Distinguir identidade pública e ID distribuído (Numa→`urbe`) de caminhos históricos/de estudo (incluindo `numa-dinamico`); o segundo não implica um produto instalável separado. Lunet=`lunet2d`, cliente Mai=`institution`, Fantasy=`tabletop-rpg`; pacote Android observado do cliente Urbe C# = `app.urbe.csharp` (`apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj:55`). O reader deriva prefixo `urbe-v` mas workflow emite `urbe-csharp-v` (H1/REV-024; não executado); definir mapeamento de catálogo sem renomear tags, pacote, path ou assinatura (18). Confirmar se `ecosystem-ai`, `math-authoring`, `atlas-forge` aparecem; ficam fora até seleção explícita.
 
 **DP-06 — Assinatura de produção, rotação e canal estável.** Objeto: chaves privadas e política de pin; decisão do proprietário (classe `extreme`, ADD-0035); estágio é dele (ADD-0034).
 
@@ -57,7 +57,7 @@ Alternativas: **A)** o `hub` passa a ser só o Hub do Eco; capacidades de Contro
 | Mostrar "estado simulado" quando o catálogo cai | HUB-02: nenhum estado simulado |
 
 ## 4. Hipóteses a testar (cada uma com contraprova)
-- **H1** O catálogo não mostra releases `urbe-csharp-v…`. Teste: injetar lista de releases com essa tag em `GitHubReader.ForChannel` com prefixo `urbe-v` (nível A). Contraprova: aparecerem normalmente (então o achado é falso). **[não testado]**.
+- **H1** O código deriva prefixo `urbe-v` enquanto o workflow declara `urbe-csharp-v`; por código, essas strings não coincidem. Teste A: fixture do release `urbe-csharp-v…` no reader/profile real; confirmar qual pipeline é instalado/listado antes de decidir correção. Contraprova: mostrar release corretamente apesar da diferença de prefixo. **[não executado]**.
 - **H2** Um canal GitHub sem token é gargalo (60 req/h). Teste: contar chamadas por atualização e simular 403 (nível A/B).
 - **H3** `Hub.Core` (downloader/política/verificação) é reaproveitável em desktop se desacoplado de GitHub e de Android. Teste: grep de dependências + protótipo isolado (G1).
 - **H4** Catálogo assinado do Serviço Eco + fallback GitHub independente atende NN-023 e HUB-03. Teste: matriz de falhas (E-09, E-10 de proposals/10).
