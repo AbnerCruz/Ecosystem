@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261206-eco1095-coordenacao",
   "category": "RESULT",
-  "timestamp": "2026-12-06T08:36:07Z",
+  "timestamp": "2026-12-06T08:41:30Z",
   "agent": {
     "id": "codex-sol-coordenacao",
     "kind": "ai-agent"
@@ -37,6 +37,7 @@
     "docs/eco/revisao-1095/04-Revalidacao-dos-bloqueios.md",
     "docs/eco/revisao-1095/05-Reconstrucao-e-achados.md",
     "docs/eco/revisao-1095/06-Revalidacao-integrada.md",
+    "docs/eco/revisao-1095/07-Parecer-de-reconstrucao.md",
     "docs/eco/revisao-1095/README.md",
     "docs/governance/handoffs/HO-20261206-eco1095-coordenacao.json",
     "docs/governance/handoffs/HO-20261206-eco1095-fantasy-luna.json",
@@ -86,20 +87,22 @@
     "docs/product-plans/tabletop-rpg/06-Confronto-e-decisoes.md",
     "docs/product-plans/tabletop-rpg/07-Requisitos.md",
     "docs/product-plans/tabletop-rpg/08-Testes-roadmap-e-gates.md",
-    "docs/product-plans/tabletop-rpg/09-Mensagens-Eco-e-composicao.md"
+    "docs/product-plans/tabletop-rpg/09-Mensagens-Eco-e-composicao.md",
+    "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md"
   ],
   "work_completed": [
     "Checkpoint autorizado 16d813446520aa4ea0548de1af293a0c45ff95e5 preservado no histórico. Cinco dossiês, contrato comum, Mensagens Eco e revisão documental em #1096–#1101.",
     "Produção documental com GPT-6-Luna high na primeira autorização e medium na retomada. Coordenação e revisão independente Sol no perfil médio solicitado. Autores, candidatos e evidências em cada Issue.",
     "REV-001 e REV-002 confirmados na revisão independente do candidato a383c16f78aecc37da3ec2ace13d3c1f5e083797. Rodadas posteriores em docs/eco/revisao-1095/05-Reconstrucao-e-achados.md e 06-Revalidacao-integrada.md.",
-    "Contratos lógicos candidatos para recursos, grants, Mensagens, descoberta, execução, convites, sync, entitlement e proveniência. O dossiê original Numa 00–10 foi preservado."
+    "Contratos lógicos candidatos para recursos, grants, Mensagens, descoberta, execução, convites, sync, entitlement e proveniência. O dossiê original Numa 00–10 foi preservado.",
+    "Parecer independente em docs/eco/revisao-1095/07-Parecer-de-reconstrucao.md: candidato documental ddf6bbb6bc641e3c78374fedca69ed718055e7e1 apto ao rito de integração. Revalidados 32 achados, cinco reconstruções, jornadas E-13/E-14 e Mensagens Eco, 602 destinos relativos em 85 arquivos. Escolhas técnicas futuras registradas no parecer."
   ],
   "verification": [
     {
       "check": "Checker de consistência local",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "155198357bcd0d72c3847adfa9c0750fb4678993",
+      "tested_commit": "ddf6bbb6bc641e3c78374fedca69ed718055e7e1",
       "evidence": "dotnet run tests/consistency/Check.cs: 22 checks passaram; snapshot de Issues ausente localmente."
     },
     {
@@ -108,6 +111,13 @@
       "result": "passed",
       "tested_commit": "a029f66e838bb1e7171000780fb714e9de856b8e",
       "evidence": "dotnet run tests/consistency/Check.cs -- --self-test confirmou a detecção das violações testadas."
+    },
+    {
+      "check": "Classificação local com política e checker da main",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ddf6bbb6bc641e3c78374fedca69ed718055e7e1",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false. O integrador oficial ainda deve avaliar o estado combinado."
     },
     {
       "check": "Checagens do estado combinado pelo integrador oficial",
@@ -123,8 +133,8 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Encerrar a revalidação independente do candidato consolidado e conferir CI oficial no mesmo head.",
-    "Após satisfazer os critérios, iniciar avaliação do estado combinado pelo integrador oficial e confirmar se o commit efetivamente entrou em main."
+    "Confirmar os checks oficiais do head com parecer e handoff.",
+    "Submeter o PR ao integrador oficial e confirmar o commit efetivamente integrado em main e os checks do estado combinado."
   ],
   "decisions_required": [],
   "normative_sources": [
