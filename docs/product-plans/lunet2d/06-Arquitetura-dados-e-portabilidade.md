@@ -18,7 +18,9 @@ Decisões vigentes: ADR 0007 (Framework · IDE · Studio, código é autoridade)
 ## 2. Fronteiras propostas para o destino (PROPOSTA [candidata])
 | Capacidade | Dono | Observação |
 |---|---|---|
-| Instalação/atualização do **Lunet** como Product, conta Eco, sessões, biblioteca de Products, convites | **Hub do Eco** (12) | O Lunet Hub **não** duplica; recebe contexto de conta quando presente |
+| Conta/autenticação Eco e sessões | **Identidade Eco** (17) | Hub do Eco e Lunet são clientes/audiences; login não cria autoridade local nem grant de conteúdo |
+| Catálogo e atualização do Product Lunet | **Catálogo Eco + Hub como cliente de acesso** (12/17) | download/instalação é coordenado pela superfície Hub, estado efetivo é confirmado pelo SO; o Lunet Hub não duplica |
+| Biblioteca, projetos, recursos e convites de domínio Lunet | **Lunet Hub / autoridade do domínio** (14/17) | convite é emitido/aceito pelo domínio que concede; Hub só apresenta estado quando o contrato permite |
 | Biblioteca de **projetos/jogos/assets**, IDE, Studios, build, publicação, Asset Store, Game Store, Launcher | **Lunet Hub** (este Product) | domínio próprio; catálogos expostos por contrato de Catalog (17) |
 | Identidade/audience, registry derivado, transporte e envelope de Sync/Blob/Job | **Plataforma Eco** (17) | contratos comuns; não ganha autoridade de domínio por transportar a chamada |
 | Grant para projeto, asset, BuildRecord ou destino de criação | **Lunet / autoridade do recurso** (17) | request/inspect/revoke seguem contrato comum; organização Mai pode solicitar/delegar, mas não emite acesso sobre recurso Lunet por si; criação é autorizada no destino antes de existir projeto |
