@@ -1,6 +1,6 @@
 # 08 — Matriz de capacidades e plano de validação
 
-> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md). MAI-R16..R24 em [05 §8](05-Dominio-estados-e-falhas.md), incorporados à matriz §3 na reconciliação do coordenador (faixa R25..R39 não usada).
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md); MAI-R16..R24/R57/R58 em [05](05-Dominio-estados-e-falhas.md). R58/MAI-E03 é coberto pela missão futura PV-14; a faixa R25..R39 não é usada.
 > Nenhum teste foi executado nesta missão. "Evidência existente" significa que o artefato existe no repositório ou em handoff, não que foi reproduzido.
 
 ## 1. Níveis de prova (P3)
@@ -22,7 +22,7 @@ Colunas: **Estado** pela legenda; **Prova atingida** = maior nível com evidênc
 |---|---|---|---|---|
 | **MAI-E01** composição livre; convites/revogação via Eco | R01, R11, R48 | Composição **[main]** **[teste-declarado]**; convite e identidade Eco **[lacuna]**; revogação de token/grant **[teste-declarado]** | A (composição). C, D: nenhuma | `InstitutionTests.cs:11,42,61,75,227`; sem teste de convite |
 | **MAI-E02** missão real com dependências, reinício e cliente desligado | R02, R03, R05, R10, R40, R42, R45 | Fila, lease, fencing, checkpoint **[main]**; reinício só simulado | A (simulado no mesmo processo). B, C: **[não testado]** | `ExecutionTests.cs:258,278,307`; benchmark só de leituras (`docs/bench-2026-12-03.json`) |
-| **MAI-E03** consumir Numa e operar Lunet por capability, com artefato e testes reais | R14, R15, R54, R55 | **[lacuna]**; egress nega rede privada | nenhuma | nenhuma; só doc 15/17 e revisão transversal §3.1 |
+| **MAI-E03** consumir Numa e operar Lunet por capability, com artefato e testes reais | R14, R15, R54, R55, R58 | **[lacuna]**; dossiês enumeram capabilities candidatas, runtime integrado não comprovado | nenhuma | nenhuma; docs 15/17 e revisão transversal §3.1 |
 | **MAI-E04** falha de ferramenta/provedor/orçamento preserva progresso e expõe bloqueio | R03, R10, R12, R46, R49 | Provedor e orçamento **[teste-declarado]**; ferramenta e missão `blocked/failed` **[lacuna]** | A (parcial). B, C: nenhuma | `InstitutionTests.cs:253,284`; `ExecutionTests.cs:217` |
 | **MAI-E05** comunicação bidirecional com agentes externos | R56 | Pacote zip **[main]**; MCP/A2A **[lacuna]** | A (handoff ida e volta) | `ExecutionTests.cs:365`; SPEC M18 |
 | **MAI-E06** grants, aprovação por hash, revogação, isolamento, auditoria | R15, R48, R49, R50, R51, R52, R53 | Majoritariamente **[teste-declarado]**; `limits` morto; aprovador único; corrida de aprovação sem teste | A. B (sandbox em host real), C: nenhuma | `InstitutionTests.cs:61,75,98,116,132`; `ExecutionTests.cs:17,38,52,87-101` |
@@ -111,8 +111,9 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | PV-11 | Consumir um projeto Numa e operar um build Lunet por capability | R14, R15, R54, R55 | C | Só quando os contratos e os dois Products existirem; ausência vira dado |
 | PV-12 | Restaurar um backup em host limpo e retomar missão | R42, R43 | B + C | Instância volta pausada; segredos recadastrados; missão continua |
 | PV-13 | Se houver observação de uso do cliente Android em aparelho real, registrar acompanhamento, aprovação e cancelamento | UX | D complementar | Registro de uso; opcional e não bloqueante; emulador não substitui evidência física |
+| PV-14 | Construir ou corrigir jogo real no Lunet usando capabilities estruturadas e, quando necessário, IDE gráfica autorizada; inspecionar screenshots reais por checkpoints | R58, E03 | C (B para host/sessão) | Projeto/build verificáveis, screenshots associados à revisão/execução/horário/hash, resultado visual analisado, sem ajuda de agente desenvolvedor |
 
-PV-11 depende de contratos e consumidores reais. PV-13 é observação complementar opcional; a ausência de teste em aparelho vai para `known_issues` e não bloqueia aceite.
+PV-11 e PV-14 dependem de contratos e consumidores reais. PV-13 é observação complementar opcional; a ausência de teste em aparelho vai para `known_issues` e não bloqueia aceite.
 
 ### 5.2 Registro de prova e falha real como dado
 
@@ -149,7 +150,7 @@ PV-11 depende de contratos e consumidores reais. PV-13 é observação complemen
 3. PV-01, PV-05, PV-06, PV-07, PV-10 em host único (menor dependência).
 4. Provas B (PV-03/04, instalação, restore PV-12).
 5. PV-08, PV-09 após R05/R13.
-6. PV-11 só com contratos Eco e consumidores reais. PV-13 pode registrar observação física se disponível; não é gate.
+6. PV-11 e PV-14 só com contratos Eco e consumidores reais. PV-13 pode registrar observação física se disponível; não é gate.
 
 ## 6. Gates
 

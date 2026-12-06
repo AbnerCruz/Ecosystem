@@ -290,6 +290,7 @@ Mesmo formato de [02 §3](02-Perguntas-lacunas-e-requisitos.md): ID, requisito, 
 | R23 | R01, R12 | primeiro uso e orçamento |
 | R24 | R06, R14 | ferramentas e recursos externos |
 | R57 | R14, R56 | mensagens, identidade, execução e autoridade Eco sem Mai obrigatório |
+| R58 | R14, R54, R55 | capacidade Lunet mais sessão gráfica como composição autorizada verificável (PV-14) |
 
 ## 9. Cobertura de provas e pendências desta frente
 
