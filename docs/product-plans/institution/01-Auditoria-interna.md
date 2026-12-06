@@ -183,7 +183,7 @@ Convenção de citação: `arquivo:linha` relativo a `apps/institution/` na main
 
 - `deploy/linux/install.sh`: cria usuário `institution`, instala `bubblewrap`, backup pré-atualização, unidade systemd com `ProtectSystem=strict`, `UMask=0077`, `NoNewPrivileges=false` (necessário ao bwrap), `ReadWritePaths`, rollback por `previous/` (`rollback.sh`). **Nunca executado em systemd real** (RELATORIO). `install.sh` baixa/instala o `.tar.gz` fornecido; não verifica assinatura (o hash é manual: GUIA §2).
 - CI (`institution-ci.yml`): testes com bwrap instalado (e `kernel.apparmor_restrict_unprivileged_userns=0`), pacotes self-contained x64/arm64, APK assinado; release (`institution-release.yml`) confere o hash do keystore e o certificado do APK e publica pré-release imutável `institution-v<VERSION>` (DEC-0071; correção do `apksigner` em #1090, integrado). O portão `integrate.yml` passou a incluir `institution-ci` (#1086).
-- CI não prova DEVICE (NN-017/ADD-0035); `institution-ci` não corre o check de consistência do Ecosystem por si só (esse é outro workflow).
+- CI não prova DEVICE (NN-017/[ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)); `institution-ci` não corre o check de consistência do Ecosystem por si só (esse é outro workflow).
 - **Binários/obj versionados** (2.526 arquivos, ~97 MB) na main apesar do `.gitignore` — dívida de repositório (FATO).
 
 ### S14. Testes (resumo de cobertura real)

@@ -2,7 +2,7 @@
 
 > **Estado:** especificação candidata, não normativa. Este dossiê descreve direção e requisitos propostos; não demonstra implementação, teste ou gate concluído. O estado de branches, commits, revisão e integração pertence às Issues e aos handoffs, não a este documento.
 
-Mai é o nome público do Product de ID técnico `institution` (DEC-0072 / [ADD-0038](../../governance/addenda/ADD-0038-fundacao-eco.md)). Paths, pacotes, tags e IDs históricos permanecem (`apps/institution`, `io.ecosystem.institution`, `institution-v*`). O padrão de cobertura é o [dossiê Numa 00–10](../numa-dinamico/dossie/00-Indice.md).
+Mai é o nome público do Product de ID técnico `institution` (DEC-0072 / [ADD-0038](../../governance/addenda/ADD-0038-fundacao-eco.md)). Paths, pacotes, tags e IDs históricos permanecem (`apps/institution`, `io.ecosystem.institution`, `institution-v*`). O padrão de cobertura é o [pacote original do dossiê Numa 00–10](../numa-dinamico/dossie/00-Indice.md).
 
 ## Precedência
 
@@ -31,7 +31,7 @@ Todas as provas automatizadas existentes usam `ScriptedModel`, um modelo roteiri
 | [05-Dominio-estados-e-falhas.md](05-Dominio-estados-e-falhas.md) | Entidades, máquinas de estado, invariantes I1–I17, modos de falha F1–F29, MAI-R16..R24 e R57–R58 | candidata |
 | [06-Arquitetura-dados-e-operacao.md](06-Arquitetura-dados-e-operacao.md) | Subsistemas e ownership, ADR-0052, dados, migração, backup, offline/online, operação e limites, MAI-R40..R47 | candidata |
 | [07-Seguranca-permissoes-e-integracoes.md](07-Seguranca-permissoes-e-integracoes.md) | Autoridade, permissões delegáveis, segurança, privacidade, direitos/proveniência, integrações por contrato Eco, agentes externos, MAI-R48..R56 | candidata |
-| [08-Matriz-de-capacidades-e-validacao.md](08-Matriz-de-capacidades-e-validacao.md) | Matriz MAI-E × MAI-R × estado × prova; missões de prova PV-01..13 pela própria Mai; falha como dado | candidata |
+| [08-Matriz-de-capacidades-e-validacao.md](08-Matriz-de-capacidades-e-validacao.md) | Matriz MAI-E × MAI-R × estado × prova; missões de prova PV-01..14 pela própria Mai; falha como dado | candidata |
 | [09-Confronto-roadmap-e-mandato.md](09-Confronto-roadmap-e-mandato.md) | Contradições C1–C14, decisões pendentes propostas, roadmap proposto F0–F6 (autoridade: `apps/institution/ROADMAP.md`), mandato e gates | candidata |
 
 ### Mapa de IDs de requisito

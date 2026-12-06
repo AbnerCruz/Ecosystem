@@ -13,7 +13,7 @@
   - **C** — missão real com IA real.
   - **D** — observação de uso humano ou aparelho, quando houver evidência disponível. É complementar e **nunca um gate de aceite ou etapa de validação humana pendente**.
 
-  CI, emulador ou headless nunca contam como D (NN-017, ADD-0035). Ausência de evidência física vai para `known_issues`, sem suspender integração ou criar aceite manual.
+  CI, emulador ou headless nunca contam como D (NN-017, [ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)). Ausência de evidência física vai para `known_issues`, sem suspender integração ou criar aceite manual.
 - **P4 — Limites reais.** Nenhum requisito promete execução ilimitada. Os limites (orçamento, passos, profundidade, nó único) são explícitos, configuráveis e explicados, sem limitador arbitrário.
 
 ## 2. Cobertura das perguntas do proprietário (comentário de #1099)
