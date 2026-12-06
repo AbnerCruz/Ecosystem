@@ -67,7 +67,7 @@ Estado dessa descrição hoje: **[main]** a base (composição, fila durável, g
 | J8 | Revogação de autoridade | MAI-R11, R16 | grant e token **[teste-declarado]**; durante execução, ver §4.8 |
 | J9 | Backup, restauração e migração | MAI-R22 | backup/restore **[teste-declarado]**; migração de identidade **[lacuna]** |
 
-Os níveis de evidência A/B/C/D seguem 02 §1. D é observação complementar de pessoa/aparelho, não aceite obrigatório; lacunas físicas ficam em `known_issues` conforme ADD-0035/NN-017.
+Os níveis de evidência A/B/C/D seguem 02 §1. D é observação complementar de pessoa/aparelho, não aceite obrigatório; lacunas físicas ficam em `known_issues` conforme [ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)/NN-017.
 
 ## 4. Jornadas ponta a ponta
 
@@ -89,7 +89,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   - Assistente pessoal guiado, seletores no lugar de IDs digitados, escolha de modelo com preço informado/estimado/desconhecido: **[candidata]** (PR #1093 rascunho, não integrado). Instalação limpa em VPS (PR #1092): **[candidata]**.
   - Nunca testado com uma pessoa real (01 §5.16). Aparelho (moto g32): **[não testado]**.
 - **Falhas e o que o usuário vê.** Código de instalação errado ou reaproveitado: erro normalizado `{error:{code,message}}` e mensagem humana no app (`ApiException.Human`, `Screens.cs:39`) **[main]**; servidor inalcançável: ver §6; provedor sem credencial: a execução fica `waiting` com `credentials_missing: secret 'X' is not set` (`AgentRunner.cs:50`) **[main]**.
-- **Aceite.** **A:** concluir o fluxo e exibir primeiro resultado ou erro explicado em prova automatizada. **B:** instalação limpa em VPS com systemd real (hoje **[não testado]**). Uso físico não é gate nem validação humana pendente; limitações de aparelho que não tenham evidência são registradas em `known_issues` conforme ADD-0035/NN-017.
+- **Aceite.** **A:** concluir o fluxo e exibir primeiro resultado ou erro explicado em prova automatizada. **B:** instalação limpa em VPS com systemd real (hoje **[não testado]**). Uso físico não é gate nem validação humana pendente; limitações de aparelho que não tenham evidência são registradas em `known_issues` conforme [ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)/NN-017.
 
 ### 4.2 J2 — Compor uma organização (inclusive holding) por composição
 
@@ -256,7 +256,7 @@ Definidos em [05 §8](05-Dominio-estados-e-falhas.md): **MAI-R21** (estado e cau
 | J8 Revogação | cascata (**[teste-declarado]**) e durante passo | processo real | n/a | n/a |
 | J9 Backup | restore (**[teste-declarado]**) | máquina nova | n/a | observação opcional; se ausente, `known_issues` |
 
-Nenhum nível D será declarado por CI, emulador ou headless (NN-017, ADD-0035). O que não for testado no aparelho vai a `known_issues`, sem pendência humana criada.
+Nenhum nível D será declarado por CI, emulador ou headless (NN-017, [ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)). O que não for testado no aparelho vai a `known_issues`, sem pendência humana criada.
 
 ## 8. Contradições, tensões e decisões pendentes propostas
 

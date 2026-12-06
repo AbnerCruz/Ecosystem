@@ -12,11 +12,11 @@
 | **C** | A própria Mai executa uma missão com IA real, dentro das permissões, sem intervenção externa no meio | A **capacidade** existe, naquele cenário, naquele modelo, com aquele custo |
 | **D** | Evidência observacional de uso humano ou aparelho, quando disponível | Registro complementar; nunca gate de aceite ou validação humana pendente |
 
-**Nunca contam como prova de capacidade (qualquer nível acima de A):** fixture, `ScriptedModel`, CI verde, emulador, execução headless, roteiro ou intervenção de agente de desenvolvimento (Claude, Codex etc.) no meio da missão, correção manual do resultado, repetição até passar. CI e emulador não são D (NN-017, ADD-0035: o que faltar vai para `known_issues`, sem validação humana pendente inventada).
+**Nunca contam como prova de capacidade (qualquer nível acima de A):** fixture, `ScriptedModel`, CI verde, emulador, execução headless, roteiro ou intervenção de agente de desenvolvimento (Claude, Codex etc.) no meio da missão, correção manual do resultado, repetição até passar. CI e emulador não são D (NN-017, [ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md): o que faltar vai para `known_issues`, sem validação humana pendente inventada).
 
 ## 2. Matriz MAI-E01..E08 × requisitos × estado × prova × evidência
 
-Colunas: **Estado** pela legenda; **Prova atingida** = maior nível com evidência *declarada* (nenhum foi reproduzido). Onde aparece D, é observação complementar opcional, nunca requisito de aceite nem validação humana pendente; ausências físicas ficam em `known_issues` (ADD-0035/NN-017).
+Colunas: **Estado** pela legenda; **Prova atingida** = maior nível com evidência *declarada* (nenhum foi reproduzido). Onde aparece D, é observação complementar opcional, nunca requisito de aceite nem validação humana pendente; ausências físicas ficam em `known_issues` ([ADD-0035 — automação plena](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)/NN-017).
 
 | Exigência | Requisitos | Estado | Prova atingida | Evidência existente |
 |---|---|---|---|---|
@@ -111,7 +111,7 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | PV-11 | Consumir um projeto Numa e operar um build Lunet por capability | R14, R15, R54, R55 | C | Só quando os contratos e os dois Products existirem; ausência vira dado |
 | PV-12 | Restaurar um backup em host limpo e retomar missão | R42, R43 | B + C | Instância volta pausada; segredos recadastrados; missão continua |
 | PV-13 | Se houver observação de uso do cliente Android em aparelho real, registrar acompanhamento, aprovação e cancelamento | UX | D complementar | Registro de uso; opcional e não bloqueante; emulador não substitui evidência física |
-| PV-14 | Construir ou corrigir jogo real no Lunet usando capabilities estruturadas e, quando necessário, IDE gráfica autorizada; inspecionar screenshots reais por checkpoints | R58, E03 | C (B para host/sessão) | Projeto/build verificáveis, screenshots associados à revisão/execução/horário/hash, resultado visual analisado, sem ajuda de agente desenvolvedor |
+| PV-14 | Prova futura: Mai/inteligência autorizada cria ou corrige jogo no Lunet por capability e, quando necessário, IDE gráfica autorizada; produz e inspeciona screenshots reais por checkpoints | R58, E03 | C (B para host/sessão) | Capability e sessão executáveis no host declarado; grant do titular humano/organização ao agente sem transferir titularidade; origem/direitos dos insumos distintos dos direitos do resultado; projeto/build e imagens vinculados à revisão/execução/horário/hash; análise visual por modelo adequado; sem intervenção de agente desenvolvedor. Hoje é superfície especificada, não execução comprovada. |
 
 PV-11 e PV-14 dependem de contratos e consumidores reais. PV-13 é observação complementar opcional; a ausência de teste em aparelho vai para `known_issues` e não bloqueia aceite.
 

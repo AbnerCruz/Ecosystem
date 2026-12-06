@@ -3,7 +3,7 @@
 A direção aprovada pelo proprietário é Eco (ecossistema), Hub (acesso), Numa, Lunet, Mai e Fantasy. Entrega exclusivamente documental; código depois. O registro de componentes e os caminhos históricos representam a implementação efetiva, não uma segunda identidade pública. A Qnax é o primeiro ambiente pretendido, não dependência conceitual.
 
 ## Sequência de leitura
-- [Dossiê de estudos 00–11](../proposals/eco-foundation/00-Indice.md): identidade, método, auditoria, pesquisa, Hub, plataforma, composição, produtos, operação, validação e mandato. Mantido no caminho original para preservar referências; sua arquitetura técnica é candidata.
+- [Fundação Eco — estudos 00–11](../proposals/eco-foundation/00-Indice.md): identidade, método, auditoria, pesquisa, Hub, plataforma, composição, produtos, operação, validação e mandato. Mantido no caminho original para preservar referências; sua arquitetura técnica é candidata.
 - [Hub: experiência completa](12-Hub.md)
 - [Numa: integração](13-Numa.md), preservando [dossiê original](../product-plans/numa-dinamico/dossie/00-Indice.md)
 - [Lunet: ecossistema de jogos](14-Lunet.md)
