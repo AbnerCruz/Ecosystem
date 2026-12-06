@@ -36,11 +36,11 @@ Decidir: chave de release do jogo exportável com backup guiado (recomendada) ou
 ### DP-LUN-07 — Modelo comercial, pagamento, retirada e política de IA (14 proíbe decidir sem provas)
 Registrar apenas que **não foi decidido**: preço/assinatura/comissão/gratuito, reembolso, o que acontece com cópias já adquiridas ao retirar, conteúdo gerado por IA. O dossiê só exige que a arquitetura permita Entitlement com provider único.
 ### DP-LUN-08 — Plugins (C8)
-Recomendação: **adiar** o Plugin SDK até haver segundo consumidor real e modelo de permissões aprovado (NN-016/NN-020); remover "plugins" do critério de 1.0 do Lunet Hub ou mantê-lo como Fase posterior. Alternativa rejeitada: plugins imediatos (superfície de ataque sem proveito imediato e dependente de DP-LUN-05).
+SPEC §14 permanece requisito local vigente. Recomendação de produto ainda **proposta, não decidida**: considerar adiar o Plugin SDK até haver segundo consumidor real e modelo de permissões aprovado (NN-016/NN-020), removendo-o do critério de 1.0 ou mantendo-o como fase posterior. A implementação de plugins está fora da missão documental atual; ela não revoga nem marca como atendido o requisito vigente. A opção imediata mantém a superfície de ataque antes de haver modelo de permissões e consumidor validados.
 ### DP-LUN-09 — Toolchain remota/executor para Mai (14, H2)
 Não decidir. Hipótese **H2:** o Lunet local continua standalone e a execução por agentes só ocorre quando houver executor autorizado (aparelho/desktop do usuário, ou worker remoto provado); sem executor, a capability devolve `UNAVAILABLE`. Exige prova T2 (Job/lease, isolamento, custo).
 ### DP-LUN-10 — Autoridade de Entitlement e permissões novas (C5)
-Decidir que **o provider de entitlement é do Eco**, e que o `IEntitlementProvider` do SPEC §20 é só adaptador; criar, se necessário, permissões no catálogo (ex.: publicar release, adquirir asset), o que é mudança de contrato (NN-011).
+Remete à pergunta transversal **ECO-DP-07** de [17](../../eco/17-Contratos.md); não escolhe autoridade, operador, provider técnico ou armazenamento. `IEntitlementProvider` do SPEC §20 é uma interface local existente no documento, sem decisão de backend. Permissões novas (ex.: publicar release, adquirir asset) exigem decisão/contrato (NN-011).
 ### DP-LUN-11 — ADR 0010 (C9)
 Registrar superação/atualização: packager offline existe; cloud APK permanece fallback opcional para AAB/dependências nativas; retirar "decisão provisória" ou mantê-la com data de revisão.
 ### DP-LUN-12 — Termos de publicador e licença do Lunet (C12)

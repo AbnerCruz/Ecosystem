@@ -55,11 +55,12 @@ Cada um só nasce com NN-022 respondido (complexidade removida, consumidores rea
 | Notas/sessão do editor, rascunhos | `EditorSession` + `AutosaveJournal` (privado) | diário | recuperação **[main]** |
 | Build | `.lunet/builds` + (proposto) `BuildRecord` | arquivo + registro | **[lacuna]** registro |
 | Chave de assinatura por jogo | Android Keystore (alias `lunet-game-<GameId>`) | não exportável | **[lacuna]** backup |
-| Conta, entitlement comercial, catálogo de Products | **Plataforma Eco** | contratos 17 | `Identity`, `Catalog`, `Sync` e `Blob` (17) |
+| Conta e autenticação; catálogo de Products | **Identidade Eco; Catálogo Eco** | contratos 17 | `Identity`, `Catalog`, `Sync` e `Blob` (17) |
+| Operador/autoridade técnica do catálogo comercial e entitlement de jogos/assets; armazenamento do entitlement | **A definir em ECO-DP-07** | 17 §ECO-DP-07; Hub DP-03 e Lunet DP-LUN-10 remetem à mesma pergunta | nenhuma escolha de provider, backend ou persistência neste dossiê |
 | Biblioteca de jogos/listings e autoridade do domínio Lunet | **Lunet Hub** | contratos 14/17; catálogo de jogos é domínio Lunet, distinto do catálogo Eco de Products | catálogo/Resource/Sync/Blob conforme 17; instalação confirmada pelo SO |
 | Instalados no aparelho | Launcher (estado local) | local | reinstalação a partir do catálogo |
 | Saves | dados do jogo (`ISaveStore`) | texto K/V | export/import por jogo; sync só se contrato permitir |
-Cache/índices declaram a fonte (NN-001): busca de assets e catálogo derivam do manifesto/servidor.
+Cache/índices declaram a fonte (NN-001): busca de assets e catálogo derivam do manifesto/servidor. A identidade Eco resolve a conta; não se deve inferir dela o emissor de entitlement. A fonte autoritativa, operador e persistência de entitlement comercial continuam pendentes de ECO-DP-07.
 
 ### 4.2 Gravação e consistência [main]
 Escrita atômica (`AtomicFile`), **gravação verificada** (releitura), migração de pasta com verificação de árvore e bytes antes de trocar e preservação da origem (`ProjectFolderMigration`), diário privado de autosave com recuperação, proteção contra edição externa. Importações de ZIP com limites (256 MiB, 10.000 entradas, `ProjectZipImporter.cs:8-10`) e recusa de links/caminhos ambíguos. Dado perdido silenciosamente é defeito (auditoria 26/11).
