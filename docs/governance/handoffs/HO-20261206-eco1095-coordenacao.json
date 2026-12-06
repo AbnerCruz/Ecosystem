@@ -1,0 +1,173 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261206-eco1095-coordenacao",
+  "category": "RESULT",
+  "timestamp": "2026-12-06T08:36:07Z",
+  "agent": {
+    "id": "codex-sol-coordenacao",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-2",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "docs/eco-1095-retomada",
+  "base_commit": "69838fca778c9f46d09de7b7577e37d4a96384b8",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1102",
+  "files_changed": [
+    "docs/eco/12-Hub.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/14-Lunet.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/16-Fantasy.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md",
+    "docs/eco/README.md",
+    "docs/eco/investigacao-claude-1095/README.md",
+    "docs/eco/investigacao-claude-1095/fantasy-investigacao.md",
+    "docs/eco/investigacao-claude-1095/hub-investigacao.md",
+    "docs/eco/investigacao-claude-1095/lunet-investigacao.md",
+    "docs/eco/investigacao-claude-1095/mai-pesquisa-externa.md",
+    "docs/eco/investigacao-claude-1095/numa-investigacao.md",
+    "docs/eco/investigacao-claude-1095/revisao-transversal.md",
+    "docs/eco/revisao-1095/01-Reconstrucao-por-produto.md",
+    "docs/eco/revisao-1095/02-Coerencia-transversal.md",
+    "docs/eco/revisao-1095/03-Jornadas-e-composicao.md",
+    "docs/eco/revisao-1095/04-Revalidacao-dos-bloqueios.md",
+    "docs/eco/revisao-1095/05-Reconstrucao-e-achados.md",
+    "docs/eco/revisao-1095/06-Revalidacao-integrada.md",
+    "docs/eco/revisao-1095/README.md",
+    "docs/governance/handoffs/HO-20261206-eco1095-coordenacao.json",
+    "docs/governance/handoffs/HO-20261206-eco1095-fantasy-luna.json",
+    "docs/product-plans/hub/00-Indice.md",
+    "docs/product-plans/hub/01-Identidade-fronteiras-e-visao.md",
+    "docs/product-plans/hub/02-Auditoria-interna-por-subsistema.md",
+    "docs/product-plans/hub/03-Pesquisa-externa-e-comunidades.md",
+    "docs/product-plans/hub/04-UX-jornadas-e-acessibilidade.md",
+    "docs/product-plans/hub/05-Dominio-arquitetura-dados-e-integracoes.md",
+    "docs/product-plans/hub/06-Seguranca-privacidade-desempenho-e-operacao.md",
+    "docs/product-plans/hub/07-Confronto-e-decisoes.md",
+    "docs/product-plans/hub/08-Requisitos-testes-e-evidencias.md",
+    "docs/product-plans/hub/09-Roadmap-mandato-e-gates.md",
+    "docs/product-plans/institution/01-Auditoria-interna.md",
+    "docs/product-plans/institution/02-Perguntas-lacunas-e-requisitos.md",
+    "docs/product-plans/institution/03-Referencias-e-comunidades.md",
+    "docs/product-plans/institution/04-Identidade-produto-e-jornadas.md",
+    "docs/product-plans/institution/05-Dominio-estados-e-falhas.md",
+    "docs/product-plans/institution/06-Arquitetura-dados-e-operacao.md",
+    "docs/product-plans/institution/07-Seguranca-permissoes-e-integracoes.md",
+    "docs/product-plans/institution/08-Matriz-de-capacidades-e-validacao.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/product-plans/institution/README.md",
+    "docs/product-plans/lunet2d/00-Indice.md",
+    "docs/product-plans/lunet2d/01-Identidade-e-visao.md",
+    "docs/product-plans/lunet2d/02-Auditoria-interna.md",
+    "docs/product-plans/lunet2d/03-Pesquisa-externa-e-comunidades.md",
+    "docs/product-plans/lunet2d/04-UX-acessibilidade-e-jornadas.md",
+    "docs/product-plans/lunet2d/05-Dominio-e-estados.md",
+    "docs/product-plans/lunet2d/06-Arquitetura-dados-e-portabilidade.md",
+    "docs/product-plans/lunet2d/07-Integracoes-seguranca-e-direitos.md",
+    "docs/product-plans/lunet2d/08-Desempenho-plataforma-e-operacao.md",
+    "docs/product-plans/lunet2d/09-Confronto-e-decisoes.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/11-Testes-e-evidencias.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/product-plans/lunet2d/13-Mensagens-Eco-e-capabilities.md",
+    "docs/product-plans/numa-dinamico/README.md",
+    "docs/product-plans/numa-dinamico/dossie/11-Reconciliacao-Eco.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "docs/product-plans/tabletop-rpg/00-Indice.md",
+    "docs/product-plans/tabletop-rpg/01-Identidade-visao-e-jornadas.md",
+    "docs/product-plans/tabletop-rpg/02-Auditoria-interna.md",
+    "docs/product-plans/tabletop-rpg/03-Pesquisa-externa-e-comunidades.md",
+    "docs/product-plans/tabletop-rpg/04-Dominio-regras-e-segredo.md",
+    "docs/product-plans/tabletop-rpg/05-Arquitetura-dados-integracoes-e-seguranca.md",
+    "docs/product-plans/tabletop-rpg/06-Confronto-e-decisoes.md",
+    "docs/product-plans/tabletop-rpg/07-Requisitos.md",
+    "docs/product-plans/tabletop-rpg/08-Testes-roadmap-e-gates.md",
+    "docs/product-plans/tabletop-rpg/09-Mensagens-Eco-e-composicao.md"
+  ],
+  "work_completed": [
+    "Checkpoint autorizado 16d813446520aa4ea0548de1af293a0c45ff95e5 preservado no histórico. Cinco dossiês, contrato comum, Mensagens Eco e revisão documental em #1096–#1101.",
+    "Produção documental com GPT-6-Luna high na primeira autorização e medium na retomada. Coordenação e revisão independente Sol no perfil médio solicitado. Autores, candidatos e evidências em cada Issue.",
+    "REV-001 e REV-002 confirmados na revisão independente do candidato a383c16f78aecc37da3ec2ace13d3c1f5e083797. Rodadas posteriores em docs/eco/revisao-1095/05-Reconstrucao-e-achados.md e 06-Revalidacao-integrada.md.",
+    "Contratos lógicos candidatos para recursos, grants, Mensagens, descoberta, execução, convites, sync, entitlement e proveniência. O dossiê original Numa 00–10 foi preservado."
+  ],
+  "verification": [
+    {
+      "check": "Checker de consistência local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "155198357bcd0d72c3847adfa9c0750fb4678993",
+      "evidence": "dotnet run tests/consistency/Check.cs: 22 checks passaram; snapshot de Issues ausente localmente."
+    },
+    {
+      "check": "Self-test do checker local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a029f66e838bb1e7171000780fb714e9de856b8e",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --self-test confirmou a detecção das violações testadas."
+    },
+    {
+      "check": "Checagens do estado combinado pelo integrador oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "PR #1102. Logs do integrador e SHA integrado serão conferidos na fonte oficial."
+    }
+  ],
+  "known_issues": [
+    "O dossiê registra escolhas de implementação e operação para estudos ou decisões futuros: emissor interoperável de agentes, autoridade técnica de conversas/entitlement, transporte, retenção, convergência de runtimes e operação do executor.",
+    "G2 técnico, paridade de execução, acesso a infraestrutura e provas em aparelho não foram atestados pela avaliação documental.",
+    "Execuções pull_request_target do integrador já falharam antes de criar jobs. O progresso da integração é conferido no workflow oficial."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Encerrar a revalidação independente do candidato consolidado e conferir CI oficial no mesmo head.",
+    "Após satisfazer os critérios, iniciar avaliação do estado combinado pelo integrador oficial e confirmar se o commit efetivamente entrou em main."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/addenda/ADD-0027-unificacao-da-ia-do-ecosystem.md",
+    "docs/adr/0033-unificacao-incremental-da-ia.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Eco/17 concentra semântica transversal e identifica autoridades e escolhas candidatas."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Composições usam contratos e grants, preservando domínios e independência."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Os dossiês preservam jornadas essenciais standalone e offline."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Lotes, autores, evidências, revisão independente e SHA são rastreáveis nas Issues."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Decisões reservadas continuam candidatas, e código, política e workflows ficam fora do diff."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Resultados documentais, checks de consistência e execução em aparelho têm evidências distintas."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O estado review e a referência ao PR preservam a evidência de entrega pendente."
+    }
+  ]
+}
