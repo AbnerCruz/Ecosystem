@@ -250,6 +250,8 @@ public class MainActivity : Activity
         }
         var scroll = new ScrollView(this); scroll.AddView(col);
         var d = new AlertDialog.Builder(this).SetTitle(title)!.SetView(scroll)!.SetPositiveButton(ok, (EventHandler<DialogClickEventArgs>?)null)!.SetNegativeButton("Cancelar", (_, _) => { })!.Create()!;
+        // A dialog that takes a secret is a secure window: no screenshots, screen recording or recents thumbnail.
+        if (fields.Any(f => f.key.StartsWith("secret"))) d.Window?.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
         d.Show();
         d.GetButton((int)DialogButtonType.Positive)!.Click += async (_, _) =>
         {
