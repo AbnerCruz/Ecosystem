@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261206-eco1095-fantasy-luna",
   "category": "HANDOFF",
-  "timestamp": "2026-12-06T02:15:44Z",
+  "timestamp": "2026-12-06T02:24:00Z",
   "agent": {
     "id": "gpt-6-luna-high-fantasy",
     "kind": "ai-agent"
@@ -33,6 +33,7 @@
     "Revisão documental dos critérios independentes #1101 para REV-010, REV-011, REV-012, REV-022, REV-027 e REV-030; resultado atualizado abaixo, sem alegar validação técnica.",
     "REV-010: a relação com agente Fantasy virou composição futura genérica por capability em 17, sem citar MAI-E03/E06 como mandate ou requisito Mai↔Fantasy.",
     "REV-011/012: exige preservar audiência/classificação, restrições e proveniência até cada destino; grant de campanha não autoriza provedor, export, trace, log, notificação ou terceiro. Campos e vocabulário de Resource/Grant ficam sob 17 em revisão, sem esquema local Fantasy.",
+    "Alinhamento conceitual ao candidato de 17 d4f37c9a5d5c01554e1a66a8866ae13876dd5807: autorização de conversa, grant de domínio e consentimento de divulgação ao provedor são verificações distintas; GmOnly sem divulgação autorizada e recibo não é despachado. Fantasy referencia 17 e não duplica seu schema; DP-FAN-08 segue aberta.",
     "REV-027: nível D é observação opcional; FAN-R80–R82 pedem checklist/verificação documental ou automatizada quando aplicável e, se observação em aparelho faltar, a lacuna vai a known_issues sem marca ou validação pendente do proprietário.",
     "REV-022/030: posições de design ganharam namespace PFAN-* e ADD-0035 cita o arquivo de automação plena sem validação no aparelho. Após rechecagem Sol em 0f0527a, refinei R80–R82 para explicitar observação D opcional e G3 como rito estável.",
     "Incorporada a direção aprovada de Mensagens Eco no resumo canônico Fantasy e no dossiê: conversa com autoridade transversal única, enquanto regras, intents, revelações e Resolution continuam sob autoridade Fantasy.",
