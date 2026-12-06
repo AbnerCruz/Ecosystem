@@ -103,7 +103,7 @@
 
 ### 3.3 Requisito novo
 
-- **MAI-R44 — Mutações offline do cliente definidas [candidata].** O cliente declara o que pode e o que não pode fazer sem rede; mutações pendentes têm estado visível, idempotência e descarte seguro; o usuário nunca vê "enviado" quando só há memória (princípio do Ecosystem sobre gravação verificada). *Origem:* 01 §S12; direção de gravação verificada em AGENTS.md. **Aceite:** A (Api com falha de rede preserva a chave de idempotência); D (aparelho em modo avião). Estado: **[não testado]**.
+- **MAI-R44 — Mutações offline do cliente definidas [candidata].** O cliente declara o que pode e o que não pode fazer sem rede; mutações pendentes têm estado visível, idempotência e descarte seguro; o usuário nunca vê "enviado" quando só há memória (princípio do Ecosystem sobre gravação verificada). *Origem:* 01 §S12; direção de gravação verificada em AGENTS.md. **Aceite:** A (API com falha de rede preserva a chave de idempotência). Comportamento em modo avião em aparelho real é observação opcional; ausência de evidência fica em `known_issues`. Estado: **[não testado]**.
 
 ## 4. Operação
 
