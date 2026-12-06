@@ -76,6 +76,9 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
             ["tools"] = m?["supported_parameters"] is JsonArray sp ? sp.Any(x => x?.ToString() == "tools") : null,
             ["prompt_price"] = m?["pricing"]?["prompt"]?.ToString(), ["completion_price"] = m?["pricing"]?["completion"]?.ToString(),
             ["context"] = m?["context_length"]?.DeepClone(),
+            ["name"] = m?["name"]?.ToString() ?? m?["id"]?.ToString(),
+            ["description"] = m?["description"]?.ToString() is { Length: > 0 } d ? (d.Length > 240 ? d[..240] + "…" : d) : null,
+            ["price"] = Application.CostView.CatalogPrice(m?["pricing"]?["prompt"]?.ToString(), m?["pricing"]?["completion"]?.ToString()),
         }).ToArray());
         return new JsonObject { ["ok"] = true, ["count"] = data.Count, ["models"] = models, ["key_configured"] = _key != null };
     }

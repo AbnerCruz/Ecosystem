@@ -258,6 +258,7 @@ public sealed partial class Platform
             if (id != x.Actor.PrincipalId) x.Require("agents.read", g["home_org_id"]?.ToString());
             g["memberships"] = new JsonArray(Db.Rows(x.C, null, "SELECT m.id, m.organization_id, o.name, m.role FROM memberships m JOIN organizations o ON o.id=m.organization_id WHERE m.principal_id=$i", ("$i", id)).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
             g["grants"] = new JsonArray(Db.Rows(x.C, null, "SELECT * FROM grants WHERE subject_id=$i AND revoked_at IS NULL", ("$i", id)).Select(r => (JsonNode)J.RowToJson(r, "limits")).ToArray());
+            g["cost"] = CostView.Summarize(Db.Rows(x.C, null, "SELECT usage FROM executions WHERE agent_id=$i", ("$i", id)).Select(r => J.O(r["usage"] as string)));
             return g;
         }));
 

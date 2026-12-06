@@ -65,57 +65,88 @@ public abstract class ListScreen(MainActivity a) : Screen(a)
 // ================= Entrada =================
 public sealed class SetupScreen(MainActivity a, string? server) : Screen(a)
 {
-    public override string Title => "Conectar instância";
+    // One question per step (GOV.UK question pages); the server decides which step follows (installed or not).
+    private string _step = server == null ? "start" : "server";
+    private string _url = server ?? "";
+    private string? _version;
+    public override string Title => "Entrar na Instituição";
     public override View Build()
     {
         var c = Col(A, 20);
-        c.AddView(Text(A, "Conecte este aplicativo ao seu servidor. O servidor guarda a instituição; o aplicativo é só o cliente.", 14, muted: true));
-        var url = Field(A, "Endereço do servidor (ex.: https://meu-servidor.tail1234.ts.net)", server ?? "", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationUri | global::Android.Text.InputTypes.TextFlagNoSuggestions);
-        url.ImeOptions = global::Android.Views.InputMethods.ImeAction.Done;
-        c.AddView(url, Wide());
-        var status = Text(A, "", 13, muted: true); c.AddView(status);
-        c.AddView(Action(A, "Testar conexão", async () =>
+        var err = Text(A, "", 14, bold: true); err.SetTextColor(P.Bad); err.Visibility = ViewStates.Gone;
+        void Fail(string m) { err.Text = m; err.Visibility = ViewStates.Visible; err.AnnounceForAccessibility(m); }
+        void Go(string step) { _step = step; A.ShowSetupStep(this); }
+        TextView Q(string t) { var q = Text(A, t, 20, bold: true); q.SetPadding(0, Dp(A, 4), 0, Dp(A, 8)); return q; }
+        void Back(string to) { var b = Text(A, "‹ Voltar", 15, bold: true); b.SetTextColor(P.Accent); b.SetMinHeight(Dp(A, 44)); b.Clickable = true; b.Click += (_, _) => Go(to); c.AddView(b); }
+        switch (_step)
         {
-            status.Text = "Testando…";
-            try
-            {
-                var r = await new Api(Norm(url.Text), null).Ready();
-                status.SetTextColor(P.Good);
-                status.Text = r["installed"]?.GetValue<bool>() == true ? $"Servidor {r["version"]} pronto. Instância já instalada: entre com um token." : $"Servidor {r["version"]} pronto e ainda não instalado: use o código de instalação.";
-            }
-            catch (ApiException ex) { status.SetTextColor(P.Bad); status.Text = "Não foi possível conectar: " + ex.Message + ". Verifique o endereço, a VPN (Tailscale) e se o serviço está ativo."; }
-            catch (UriFormatException) { status.SetTextColor(P.Bad); status.Text = "Endereço inválido."; }
-        }));
-        c.AddView(Section(A, "Primeira instalação"));
-        c.AddView(Text(A, "O código de uso único está no servidor, em install-code.txt dentro da pasta de dados (veja o guia).", 13, muted: true));
-        var code = Field(A, "Código de instalação", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagNoSuggestions | global::Android.Text.InputTypes.TextVariationVisiblePassword);
-        var name = Field(A, "Seu nome (proprietário)", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationPersonName | global::Android.Text.InputTypes.TextFlagCapWords);
-        code.ImeOptions = global::Android.Views.InputMethods.ImeAction.Next; name.ImeOptions = global::Android.Views.InputMethods.ImeAction.Done;
-        c.AddView(code, Wide()); c.AddView(name, Wide());
-        c.AddView(Action(A, "Instalar e entrar", async () =>
-        {
-            try
-            {
-                var r = await new Api(Norm(url.Text), null).Bootstrap(code.Text ?? "", string.IsNullOrWhiteSpace(name.Text) ? "Proprietário" : name.Text!);
-                A.SignedIn(Norm(url.Text), r!["token"]!.ToString());
-            }
-            catch (ApiException ex) { status.SetTextColor(P.Bad); status.Text = ex.Human; }
-        }, primary: true));
-        c.AddView(Section(A, "Já instalada"));
-        c.AddView(Text(A, "Use um token emitido pelo proprietário (Gestão → Acessos) ou gerado no servidor com `institution owner-token`.", 13, muted: true));
-        var tok = Field(A, "Token de acesso", secret: true); c.AddView(tok, Wide());
-        c.AddView(Action(A, "Entrar", async () =>
-        {
-            var api = new Api(Norm(url.Text), tok.Text?.Trim());
-            try { await api.Cmd("instance.status"); A.SignedIn(api.BaseUrl, api.Token!); }
-            catch (ApiException ex) { status.SetTextColor(P.Bad); status.Text = ex.Human; }
-        }));
+            case "start":
+                c.AddView(Q("Como você quer entrar?"));
+                c.AddView(Text(A, "Seus dados e seu trabalho ficam num servidor. A IA é escolhida depois, por você.", 14, muted: true));
+                var acct = Col(A, 14); acct.Alpha = 0.6f; acct.AddView(Text(A, "Conta da Instituição", 16, bold: true));
+                acct.AddView(Text(A, "Servidor hospedado pela Instituição. Ainda não disponível no beta.", 13, muted: true));
+                acct.ContentDescription = "Conta da Instituição: ainda não disponível no beta"; c.AddView(acct, Wide());
+                c.AddView(Action(A, "Usar meu próprio servidor", () => Go("server"), primary: true), Wide());
+                c.AddView(Text(A, "Conecta direto ao seu servidor, sem conta central.", 13, muted: true));
+                break;
+            case "server":
+                if (server == null) Back("start");
+                c.AddView(Q("Qual é o endereço do seu servidor?"));
+                c.AddView(Text(A, "Aparece ao instalar o servidor. Por exemplo: https://meu-pc.tail1234.ts.net", 14, muted: true));
+                c.AddView(err);
+                var url = Field(A, "https://…", _url, type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationUri | global::Android.Text.InputTypes.TextFlagNoSuggestions);
+                url.ContentDescription = "Endereço do servidor"; url.ImeOptions = global::Android.Views.InputMethods.ImeAction.Done; c.AddView(url, Wide());
+                c.AddView(Action(A, "Continuar", async () =>
+                {
+                    if (string.IsNullOrWhiteSpace(url.Text)) { Fail("Informe o endereço do servidor."); return; }
+                    string u; try { u = Norm(url.Text); } catch (UriFormatException) { Fail("Esse endereço não é válido. Confira e tente de novo."); return; }
+                    try
+                    {
+                        var r = await new Api(u, null).Ready();
+                        _url = u; _version = r["version"]?.ToString();
+                        Go(r["installed"]?.GetValue<bool>() == true ? "token" : "install");
+                    }
+                    catch (ApiException) { Fail("Não consegui falar com esse servidor. Confira o endereço, se a VPN (Tailscale) está ligada e se o serviço está ativo."); }
+                }, primary: true), Wide());
+                break;
+            case "install":
+                Back("server");
+                c.AddView(Q("Primeiro acesso a este servidor"));
+                c.AddView(Text(A, $"O servidor {_version} ainda não tem dono. Use o código de uso único que ele mostrou ao ser instalado (também fica em install-code.txt, na pasta de dados).", 14, muted: true));
+                c.AddView(err);
+                c.AddView(Text(A, "Código de primeiro acesso", 15, bold: true));
+                var code = Field(A, "xxxx-xxxx-…", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagNoSuggestions | global::Android.Text.InputTypes.TextVariationVisiblePassword);
+                code.ContentDescription = "Código de primeiro acesso"; c.AddView(code, Wide());
+                c.AddView(Text(A, "Seu nome", 15, bold: true));
+                var name = Field(A, "", type: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextVariationPersonName | global::Android.Text.InputTypes.TextFlagCapWords);
+                name.ContentDescription = "Seu nome"; c.AddView(name, Wide());
+                c.AddView(Action(A, "Entrar como dono", async () =>
+                {
+                    if (string.IsNullOrWhiteSpace(code.Text)) { Fail("Informe o código de primeiro acesso."); return; }
+                    try { var r = await new Api(_url, null).Bootstrap(code.Text!.Trim(), string.IsNullOrWhiteSpace(name.Text) ? "Proprietário" : name.Text!.Trim()); A.SignedIn(_url, r!["token"]!.ToString()); }
+                    catch (ApiException ex) { Fail(ex.Code == "invalid_install_code" ? "Esse código não confere. Ele é de uso único: confira no servidor." : ex.Human); }
+                }, primary: true), Wide());
+                break;
+            case "token":
+                Back("server");
+                c.AddView(Q("Entrar com um acesso"));
+                c.AddView(Text(A, "Este servidor já tem dono. Peça a ele um acesso (Gestão → Acessos) ou, se você é o dono e trocou de aparelho, gere um no servidor com “institution owner-token”.", 14, muted: true));
+                c.AddView(err);
+                c.AddView(Text(A, "Código de acesso", 15, bold: true));
+                var tok = Field(A, "", secret: true); tok.ContentDescription = "Código de acesso"; c.AddView(tok, Wide());
+                c.AddView(Action(A, "Entrar", async () =>
+                {
+                    var api = new Api(_url, tok.Text?.Trim());
+                    try { await api.Cmd("instance.status"); A.SignedIn(api.BaseUrl, api.Token!); }
+                    catch (ApiException ex) { Fail(ex.Code == "unauthenticated" ? "Esse acesso não vale mais ou foi digitado errado." : ex.Human); }
+                }, primary: true), Wide());
+                break;
+        }
         var s = new ScrollView(A); s.AddView(c); return s;
     }
     private static string Norm(string? u) { u = (u ?? "").Trim().TrimEnd('/'); if (!u.StartsWith("http")) u = "https://" + u; _ = new Uri(u); return u; }
 }
 
-// ================= Sede =================
 public sealed class SedeScreen(MainActivity a, string? orgId) : ListScreen(a)
 {
     private string _title = "Sede";
@@ -153,7 +184,8 @@ public sealed class SedeScreen(MainActivity a, string? orgId) : ListScreen(a)
         }
         else if (children.Count == 0 && agents.Count == 0)
         {
-            Add(Empty("A instância está vazia. Crie uma organização ou um agente com o botão “Criar”. Nada é predefinido: você decide a estrutura."));
+            Add(Empty("Nada foi criado ainda: você decide a estrutura. Comece pelo seu assistente pessoal; ele recebe suas ordens e organiza o trabalho."));
+            Add(Buttons(("Configurar meu assistente", () => AssistantSetup.Start(A))));
         }
         if (children.Count > 0) Add(Section(A, orgId == null ? "Organizações" : "Unidades"));
         foreach (var o in children)
@@ -191,24 +223,52 @@ public sealed class SedeScreen(MainActivity a, string? orgId) : ListScreen(a)
     private async void NewAgent()
     {
         var providers = (await A.Load("providers.list") as JsonArray) ?? new();
-        A.Form("Novo agente", [("name", "Nome", null, false), ("description", "Descrição", null, false), ("instructions", "Instruções (identidade, competências, forma de trabalhar)", null, true),
-            ("model", "Modelo (ex.: openai/gpt-4o-mini) — vazio usa o padrão do provedor", null, false), ("tools", "Ferramentas permitidas, separadas por vírgula (ex.: organizations.*, missions.*, messages.*)", "messages.*, missions.*, knowledge.*, files.*", false)], async v =>
+        if (providers.Count == 0) { A.Confirm("Primeiro, a IA", "Para criar um agente, configure quem processa a IA (um provedor ou um modelo na sua máquina).", () => AssistantSetup.Start(A), "Configurar"); return; }
+        var provs = providers.Select(p => new Choice(S(p, "id"), S(p, "name"), S(p, "base_url"))).ToList();
+        if (provs.Count == 1) Continue(provs[0].Id);
+        else Forms.Pick(A, "Qual provedor este agente usa?", provs, [], false, sel => Continue(sel[0]));
+
+        async void Continue(string providerId)
         {
-            var args = new JsonObject
+            var (models, err) = await Choices.Models(A, providerId);
+            var tools = await Choices.Tools(A);
+            var def = providers.First(p => S(p, "id") == providerId);
+            Forms.Ask(A, "Novo agente",
+            [
+                new QText("name", "Nome"),
+                new QText("description", "O que ele faz", Help: "Uma frase. Aparece para quem trabalha com ele.", Optional: true),
+                new QText("instructions", "Instruções", Multi: true, Help: "Identidade, competências e forma de trabalhar.", Optional: true),
+                new QMany("tools", "O que ele pode usar", tools, ["messages.*", "missions.*", "knowledge.*", "files.*"], Help: "Ferramentas são o que o agente sabe fazer. Autoridade para agir vem das permissões (Gestão → Permissões)."),
+                new QOne("model", "Modelo", models, S(def, "default_model") is { Length: > 0 } dm ? dm : null, Optional: true, Advanced: true,
+                    Help: err != null ? "Não foi possível listar os modelos: " + err : "Vazio usa o modelo padrão do provedor.", EmptyHelp: "O provedor não listou modelos. O padrão do provedor será usado."),
+            ], async v =>
             {
-                ["name"] = v["name"], ["description"] = v["description"], ["instructions"] = v["instructions"], ["home_org_id"] = orgId,
-                ["provider_id"] = providers.Count > 0 ? S(providers[0], "id") : null, ["model"] = v["model"].Length > 0 ? v["model"] : null,
-                ["tools"] = new JsonArray(v["tools"].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => (JsonNode)x).ToArray()),
-            };
-            var r = await A.Do("agents.create", args, "Agente criado. Conceda autoridade em Gestão → Permissões.");
-            if (r != null) { _ = Refresh(); A.Push(new AgentScreen(A, S(r, "id"))); }
-        }, "Criar");
+                var args = new JsonObject
+                {
+                    ["name"] = v["name"], ["description"] = v["description"], ["instructions"] = v["instructions"], ["home_org_id"] = orgId,
+                    ["provider_id"] = providerId, ["model"] = v["model"].Length > 0 ? v["model"] : null,
+                    ["tools"] = new JsonArray(v["tools"].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => (JsonNode)x).ToArray()),
+                };
+                var r = await A.Do("agents.create", args, "Agente criado.");
+                if (r == null) return false;
+                _ = Refresh(); A.Push(new AgentScreen(A, S(r, "id"))); return true;
+            }, "Criar");
+        }
     }
 
-    private void NewRelation() => A.Form("Nova relação", [("from", "De (id de organização/agente)", orgId, false), ("to", "Para (id)", null, false), ("type", "Tipo (ex.: coopera_com, financia, revisa)", null, false)], async v =>
+    private async void NewRelation()
     {
-        if (await A.Do("relations.create", new() { ["from_id"] = v["from"], ["to_id"] = v["to"], ["type"] = v["type"] }, "Relação criada") != null) _ = Refresh();
-    });
+        var who = await Choices.AgentsAndOrgs(A);
+        const string empty = "Ainda não há organizações nem agentes para ligar. Crie-os primeiro com o botão “Criar”.";
+        Forms.Ask(A, "Nova relação",
+        [
+            new QOne("from", "De", who, orgId, EmptyHelp: empty),
+            new QOne("to", "Para", who, EmptyHelp: empty),
+            new QText("type", "Que relação é", Help: "Em palavras suas, por exemplo: coopera com, financia, revisa. Não dá permissão por si só.", Example: "revisa"),
+        ], async v => await A.Do("relations.create", new() { ["from_id"] = v["from"], ["to_id"] = v["to"], ["type"] = v["type"] }, "Relação criada") is { } && Ok());
+    }
+
+    private bool Ok() { _ = Refresh(); return true; }
 
     private void EditOrg(JsonObject o) => A.Form("Editar organização", [("name", "Nome", S(o, "name"), false), ("description", "Descrição", S(o, "description"), true)], async v =>
     {
@@ -246,25 +306,24 @@ public sealed class AgentScreen(MainActivity a, string id) : ListScreen(a)
         var st = Row(A); st.SetPadding(Dp(A, 16), 0, 0, 0); st.AddView(Badge(A, S(g, "state"))); Add(st);
         Line("Descrição", S(g, "description"));
         Line("Modelo", S(g, "model") is { Length: > 0 } mdl ? mdl : "padrão do provedor");
-        Line("Ferramentas", string.Join(", ", ((JsonArray?)g["tools"] ?? []).Select(x => x!.ToString())));
-        Line("Ativação", g["activation"]?.ToJsonString());
+        Line("Pode usar", string.Join(", ", ((JsonArray?)g["tools"] ?? []).Select(x => Choices.Family(x!.ToString().Split('.')[0]).name)));
         Line("Instruções (versão " + S(g, "instructions_version") + ")", S(g, "instructions"));
-        Line("Identificador", id);
+        foreach (var v in CostLines.Build(A, g["cost"] as JsonObject)) Add(v);
         Add(Buttons(("Conversar", Chat), ("Executar agora", Run), ("Editar", () => Edit(g)), ("Permissões", () => A.Push(new GrantsScreen(A, id))), ("Associar", Associate),
             (S(g, "state") == "active" ? "Suspender" : "Reativar", async () => { await A.Do("agents.set_state", new() { ["id"] = id, ["state"] = S(g, "state") == "active" ? "suspended" : "active" }); _ = Refresh(); })));
         Add(Section(A, "Associações"));
         foreach (var m in (JsonArray?)g["memberships"] ?? []) Add(ListRow(A, S(m, "name"), "papel: " + S(m, "role"), null));
         Add(Section(A, "Autoridade concedida"));
         var grants = (JsonArray?)g["grants"] ?? [];
-        if (grants.Count == 0) Add(Empty("Nenhuma. O agente só usa ferramentas próprias (mensagens, arquivos, memória)."));
-        foreach (var gr in grants) Add(ListRow(A, S(gr, "action"), S(gr, "scope") + (S(gr, "requires_approval") == "1" ? " · exige aprovação" : "") + (S(gr, "delegable") == "1" ? " · delegável" : ""), null));
+        if (grants.Count == 0) Add(Empty("Nenhuma. Ele conversa e usa o próprio espaço de trabalho, mas não age na instituição."));
+        foreach (var gr in grants) Add(ListRow(A, GrantsScreen.ActionName(S(gr, "action")), (S(gr, "scope") == "instance" ? "toda a instituição" : "uma organização") + (S(gr, "requires_approval") == "1" ? " · exige aprovação" : "") + (S(gr, "delegable") == "1" ? " · pode repassar" : ""), null));
         Add(Section(A, "Execuções recentes"));
         foreach (var r in runs ?? []) Add(RunRow(A, r!));
     }
 
     public static View RunRow(MainActivity a, JsonNode r)
     {
-        var sub = $"{S(r, "trigger")} · {When(S(r, "updated_at"))}" + (S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "") + (S(r, "error").Length > 0 ? " · " + S(r, "error") : "");
+        var sub = $"{MissionScreen.TriggerLabel(S(r, "trigger"))} · {When(S(r, "updated_at"))}" + (S(r, "wait_reason").Length > 0 ? " · " + WaitLabel(S(r, "wait_reason")) : "") + (S(r, "error").Length > 0 ? " · " + S(r, "error") : "");
         return ListRow(a, S(r, "agent_name") is { Length: > 0 } n ? n : "Execução", sub, S(r, "state"), () => a.Push(new RunLogScreen(a, S(r, "id"))));
     }
 
@@ -339,9 +398,13 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     public override string Title => title;
     private LinearLayout _list = null!; private ScrollView _scroll = null!; private TextView _working = null!;
     private long _first = long.MaxValue, _last;
+    private TextView _agentLink = null!; private string? _agent;
     public override View Build()
     {
         var root = Col(A);
+        _agentLink = Text(A, "", 14, bold: true); _agentLink.SetTextColor(P.Accent); _agentLink.SetPadding(Dp(A, 16), Dp(A, 8), Dp(A, 16), Dp(A, 8)); _agentLink.SetMinHeight(Dp(A, 44));
+        _agentLink.Visibility = ViewStates.Gone; _agentLink.Click += (_, _) => { if (_agent != null) A.Push(new AgentScreen(A, _agent)); };
+        root.AddView(_agentLink, Wide());
         _scroll = new ScrollView(A); _list = Col(A); _list.SetPadding(Dp(A, 10), Dp(A, 6), Dp(A, 10), Dp(A, 6)); _scroll.AddView(_list);
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _working = Text(A, "", 12, muted: true); _working.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2)); root.AddView(_working);
@@ -391,6 +454,7 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     {
         var seq = m["seq"]!.GetValue<long>(); if (seq <= _last) return;
         _first = Math.Min(_first, seq); _last = seq;
+        if (_agent == null && S(m, "sender_kind") == "agent") { _agent = S(m, "sender_id"); _agentLink.Text = $"Trabalho e consumo de {S(m, "sender_name")} ›"; _agentLink.Visibility = ViewStates.Visible; }
         _list.AddView(Bubble(m));
     }
     private View Bubble(JsonNode m)

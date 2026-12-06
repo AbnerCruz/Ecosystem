@@ -174,6 +174,7 @@ public sealed partial class Platform
         var (mission, arts, packageId) = Db.Write((c, tx) =>
         {
             var m = GetMission(c, tx, missionId);
+            AddOutcomeData(c, tx, actor, m, missionId);
             var a = Db.Rows(c, tx, "SELECT id, name, version, sha256, blob FROM artifacts WHERE mission_id=$m", ("$m", missionId));
             var pid = Ids.New("hof");
             Journal.Event(c, tx, Clock, "handoff.exported", actor, missionId, m["organization_id"]?.ToString(), new JsonObject { ["package_id"] = pid });
@@ -189,6 +190,7 @@ public sealed partial class Platform
             md.AppendLine("## Descrição").AppendLine().AppendLine(mission["description"]?.ToString()).AppendLine();
             md.AppendLine("## Critérios de aceitação").AppendLine().AppendLine(mission["acceptance"]?.ToString() is { Length: > 0 } acc ? acc : "(não especificados)").AppendLine();
             if (!string.IsNullOrWhiteSpace(notes)) md.AppendLine("## Notas do proprietário").AppendLine().AppendLine(notes).AppendLine();
+            AppendOutcome(md, mission);
             md.AppendLine("## Arquivos de contexto autorizados").AppendLine();
             foreach (var a in arts) md.AppendLine($"- `context/{a["name"]}` (v{a["version"]}, sha256 {a["sha256"]})");
             md.AppendLine().AppendLine("## Como devolver o resultado").AppendLine();

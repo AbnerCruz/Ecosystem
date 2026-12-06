@@ -30,6 +30,13 @@ public class MainActivity : Activity
     public string Me { get; private set; } = "";
     private readonly Dictionary<int, Stack<Screen>> _stacks = new();
     private int _tab;
+    private bool _wide;
+
+    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        if ((newConfig.ScreenWidthDp >= 840) != _wide) Recreate(); // switch between rail and bottom bar
+    }
     private FrameLayout _content = null!;
     private TextView _title = null!, _status = null!;
     private LinearLayout _nav = null!, _root = null!;
@@ -55,10 +62,14 @@ public class MainActivity : Activity
         _title = Text(this, "", 20, bold: true, maxLines: 1); _status = Text(this, "", 12, muted: true, maxLines: 1);
         titles.AddView(_title); titles.AddView(_status);
         bar.AddView(titles, Weight());
-        _root.AddView(bar, Wide());
+        // Wide windows (>= 840 dp, Android "expanded" class) get a side rail; narrow ones keep the bottom bar.
+        _wide = Resources!.Configuration!.ScreenWidthDp >= 840;
+        var main = _wide ? Col(this) : _root;
+        main.AddView(bar, Wide());
         _content = new FrameLayout(this);
-        _root.AddView(_content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
-        _nav = Row(this); _nav.SetBackgroundColor(P.Surface);
+        main.AddView(_content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
+        _nav = _wide ? Col(this) : Row(this); _nav.SetBackgroundColor(P.Surface);
+        if (_wide) _nav.SetPadding(Dp(this, 8), Dp(this, 16), Dp(this, 8), Dp(this, 8));
         for (var i = 0; i < _tabs.Length; i++)
         {
             var idx = i;
@@ -66,10 +77,17 @@ public class MainActivity : Activity
             // One line always: on narrow screens the label shrinks instead of wrapping ("Mensagen/s").
             b.SetMaxLines(1); b.SetAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, (int)global::Android.Util.ComplexUnitType.Sp);
             b.Clickable = true; b.Click += (_, _) => SwitchTab(idx); Ripple(this, b);
-            _nav.AddView(b, Weight());
+            if (_wide) { b.Gravity = GravityFlags.CenterVertical | GravityFlags.Start; b.SetPadding(Dp(this, 16), Dp(this, 14), Dp(this, 16), Dp(this, 14)); b.TextSize = 15; b.SetAutoSizeTextTypeWithDefaults(global::Android.Widget.AutoSizeTextType.None); _nav.AddView(b, Wide()); }
+            else _nav.AddView(b, Weight());
         }
-        _root.AddView(Divider(this));
-        _root.AddView(_nav, Wide());
+        if (_wide)
+        {
+            _root.Orientation = global::Android.Widget.Orientation.Horizontal;
+            _root.AddView(_nav, new LinearLayout.LayoutParams(Dp(this, 220), ViewGroup.LayoutParams.MatchParent));
+            var sep = new View(this); sep.SetBackgroundColor(P.Line); _root.AddView(sep, new LinearLayout.LayoutParams(Math.Max(1, Dp(this, 0.7f)), ViewGroup.LayoutParams.MatchParent));
+            _root.AddView(main, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
+        }
+        else { _root.AddView(Divider(this)); _root.AddView(_nav, Wide()); }
         SetContentView(_root);
         // Dark icons on the light palette, light icons on the dark one: status bar always readable.
         var night = (Resources!.Configuration!.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
@@ -87,6 +105,8 @@ public class MainActivity : Activity
         _stacks.Clear();
         Show(new SetupScreen(this, server));
     }
+
+    public void ShowSetupStep(Screen s) => Show(s);
 
     public void SignedIn(string server, string token)
     {
