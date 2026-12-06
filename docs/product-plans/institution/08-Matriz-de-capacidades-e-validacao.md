@@ -45,7 +45,7 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | R08 | Delegação sem contornar grant por mensagem | Por missão **[teste-declarado]**; por mensagem **[lacuna]** | A | A parcial | `InstitutionTests.cs:192,227` |
 | R09 | Memória: proposta, revisão, autorização, uso, esquecimento | **[lacuna]** (persistência existe) | A, C | A (persistência) | `ExecutionTests.cs:186` |
 | R10 | Falha leva missão a estado explícito, progresso preservado | **[lacuna]** | A, B | nenhuma | `Commands.Work.cs:13` |
-| R11 | Humanos por convite, papéis, revogação entre humanos | **[lacuna]** | A, D | token/grant | 01 §S7 |
+| R11 | Humanos por convite, papéis, revogação entre humanos | **[lacuna]** | A; D complementar | token/grant | 01 §S7 |
 | R12 | Orçamento cobre todo recurso; reservas órfãs recuperadas | Inferência **[teste-declarado]**; resto **[lacuna]** | A | A (inferência) | `ExecutionTests.cs:217` |
 | R13 | Conclusão verificada por independente | **[lacuna]** | A, C | revisão humana opcional | `InstitutionTests.cs:192` |
 | R14 | Recursos de outros Products por capability e grant por recurso | **[lacuna]** | C | nenhuma | doc 17 |
@@ -55,21 +55,21 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | R18 | Rede/provedor indisponível como espera visível, sem fallback silencioso | classificação **[teste-declarado]**; custo e `blocked` **[lacuna]** | A, B | A parcial | `InstitutionTests.cs:253` |
 | R19 | Esperas por decisão com prazo e `blocked` visível | **[lacuna]** | A | nenhuma | `Platform.cs:197` |
 | R20 | Uso atômico de aprovação | hipótese **[não testado]** | A | nenhuma | `Platform.cs:135` |
-| R21 | Estado e causa legíveis; acessibilidade mínima | texto de vazio **[main]**; acessibilidade **[lacuna]** | A, D | parcial | 04 §5–6 |
-| R22 | Backup, restauração e migração completos | backup/restore **[teste-declarado]**; resto **[lacuna]** | B, D | A | `ExecutionTests.cs:334` |
-| R23 | Primeiro uso vazio, limites explicados | vazio **[teste-declarado]**; guiado **[candidata]** (#1093) | A, D | A | `InstitutionTests.cs:42` |
+| R21 | Estado e causa legíveis; acessibilidade mínima | texto de vazio **[main]**; acessibilidade **[lacuna]** | A; D complementar | parcial | 04 §5–6 |
+| R22 | Backup, restauração e migração completos | backup/restore **[teste-declarado]**; resto **[lacuna]** | B; D complementar | A | `ExecutionTests.cs:334` |
+| R23 | Primeiro uso vazio, limites explicados | vazio **[teste-declarado]**; guiado **[candidata]** (#1093) | A; D complementar | A | `InstitutionTests.cs:42` |
 | R24 | Declaração das três condições de risco | injeção sem autoridade **[teste-declarado]**; combinação **[lacuna]** | A, C | A parcial | `InstitutionTests.cs:132` |
 | R40 | Migração de esquema versionada | **[lacuna]** | A, B | nenhuma | `Db.cs:99,105` |
 | R41 | Retenção explícita | **[lacuna]** | A, B | nenhuma | 01 §S5 |
 | R42 | Backup operável e restore em máquina limpa | A **[teste-declarado]**; B **[não testado]** | A, B | A | `ExecutionTests.cs:334` |
 | R43 | Migração de instância e identidade | **[lacuna]** | B, C | nenhuma | 01 §S11 |
-| R44 | Mutações offline do cliente definidas | **[não testado]** | A, D | nenhuma | `Client.cs` |
+| R44 | Mutações offline do cliente definidas | **[não testado]** | A; D complementar | nenhuma | `Client.cs` |
 | R45 | Instalação verificável em host limpo | **[não testado]** | B | nenhuma | `install.sh` |
 | R46 | Observabilidade de execução e custo total | **[lacuna]** | A, B | leitura sintética | `docs/bench-2026-12-03.json` |
 | R47 | Repositório limpo, build reprodutível | **[main]** com dívida | A | nenhuma | 2.526 arquivos `bin/obj` |
 | R48 | Autoridade sem ponto único | **[lacuna]** | A, C | nenhuma | `Authz.cs:82-83` |
 | R49 | Aprovação atômica, espera com prazo, instrução revisada | **[lacuna]** | A | nenhuma | `Platform.cs:135` |
-| R50 | Transporte e dados no cliente | **[lacuna]** | A, D | nenhuma | `network_security_config.xml:6` |
+| R50 | Transporte e dados no cliente | **[lacuna]** | A; D complementar | nenhuma | `network_security_config.xml:6` |
 | R51 | Segredos por construção | **[lacuna]** | A | exclusão do backup | `Kernel.cs:92-100` |
 | R52 | Sandbox endurecido e provado | A parcial | A, B | A | `ExecutionTests.cs:52` |
 | R53 | Integridade referencial e escopo de leitura | **[lacuna]** | A | nenhuma | `Commands.Institution.cs:165-175` |
