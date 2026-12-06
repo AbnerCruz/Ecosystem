@@ -52,7 +52,7 @@ Cada requisito tem ID, fonte, comportamento normal e de falha, dependências, ac
 ## 5. Jogador, launcher, saves e entitlements (LUN-E05)
 | ID | Requisito | Fonte | Dep. | Aceite | Prova | Estado |
 |---|---|---|---|---|---|---|
-| LUN-R22 | **Biblioteca do jogador** (comprados/gratuitos/instalados/atualizáveis) sem exigir IDE; estado real (sem rede = indicado) | E05; 12-Hub | R35 | Hub de teste lista jogos; offline mostra instalados | A | novo |
+| LUN-R22 | **Biblioteca do jogador** (comprados/gratuitos/instalados/atualizáveis) sem exigir IDE; estado real (sem rede = indicado) | E05; domínio Lunet; catálogo/listing e entitlement conforme 17 | R35 | Lunet Hub lista jogos e estado de acesso/instalação; offline mostra instalados e indica frescor/indisponibilidade | A | novo |
 | LUN-R23 | **Download verificado, retomável e instalação** (APK por `PackageInstaller`, consentimento do sistema); **falha:** hash/assinatura divergentes, espaço, cancelamento → nada instalado, estado preservado | E05; DP-LUN-05 | R19, R22 | falhas injetadas deixam estado anterior | A (fake installer), B (emulador) | novo |
 | LUN-R24 | **Atualização** preservando saves compatíveis; mostra o que mudou; **falha:** update incompatível mantém versão atual | E05 | R23, R27 | update compatível mantém saves; incompatível não apaga | A | novo |
 | LUN-R25 | **Entitlements:** autoridade única (Eco), consulta online com cache offline conforme política; sem DRM no asset; assinatura expirada nunca bloqueia projetos | E05; SPEC §20; DP-LUN-10 | Identity (17) | jogo pago só instala com direito válido; projetos próprios abrem sempre | A, B | novo |
@@ -64,7 +64,7 @@ Cada requisito tem ID, fonte, comportamento normal e de falha, dependências, ac
 |---|---|---|---|---|---|---|
 | LUN-R28 | Capabilities de projeto/código (`lunet.project.*`) com contrato NN-006, versão, erros, permissões e Context por projeto | E06; 17; NN-006 | Host API v1 | Mai de teste descobre, é recusada sem grant, e executa com grant | A, B | Host existe; capabilities novas |
 | LUN-R29 | Capabilities de build/teste/execução (`lunet.build.*`, `lunet.test.run`, `lunet.run.headless`) com cancelamento e diagnósticos | E06 | R04, R06, R16 | agente compila e recebe diagnósticos; cancelar interrompe | A, B | novo |
-| LUN-R30 | Capabilities de assets (`lunet.assets.*`) com entitlement/licença e grants por projeto | E06; E03 | R11, R14 | agente importa asset autorizado; não autorizado recusado | A | novo |
+| LUN-R30 | Capabilities de assets (`lunet.assets.*`) verificam separadamente entitlement comercial quando exigido, licença/direitos, grant por projeto e finalidade/escopo | E06; E03; 17 | R11, R14 | agente importa asset autorizado; derivação privada/custom não implica compra ou publicação; não autorizado recusado | A | novo |
 | LUN-R31 | **Executor indisponível = dado, não gambiarra:** devolve `UNAVAILABLE`, sem biblioteca alternativa que maquie resultado; proveniência por chamada | E06; DP-LUN-09 | R28 | desligar executor produz erro claro e progresso preservado | A, B | novo |
 | LUN-R32 | **Fantasy** consulta código, regras, dados e assets **autorizados**; segredos do mestre não entram; derivação sem conversor fixo | E07; FAN-E05 | R28, R30 | Fantasy de teste lê projeto concedido e propõe ruleset | A, B, C | novo |
 

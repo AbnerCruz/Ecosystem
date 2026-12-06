@@ -55,7 +55,8 @@ Cada um só nasce com NN-022 respondido (complexidade removida, consumidores rea
 | Notas/sessão do editor, rascunhos | `EditorSession` + `AutosaveJournal` (privado) | diário | recuperação **[main]** |
 | Build | `.lunet/builds` + (proposto) `BuildRecord` | arquivo + registro | **[lacuna]** registro |
 | Chave de assinatura por jogo | Android Keystore (alias `lunet-game-<GameId>`) | não exportável | **[lacuna]** backup |
-| Conta, entitlements, biblioteca online, catálogos | **Plataforma Eco** | contratos 17 | `Sync` e `Blob` (17) |
+| Conta, entitlement comercial, catálogo de Products | **Plataforma Eco** | contratos 17 | `Identity`, `Catalog`, `Sync` e `Blob` (17) |
+| Biblioteca de jogos/listings e autoridade do domínio Lunet | **Lunet Hub** | contratos 14/17; catálogo de jogos é domínio Lunet, distinto do catálogo Eco de Products | catálogo/Resource/Sync/Blob conforme 17; instalação confirmada pelo SO |
 | Instalados no aparelho | Launcher (estado local) | local | reinstalação a partir do catálogo |
 | Saves | dados do jogo (`ISaveStore`) | texto K/V | export/import por jogo; sync só se contrato permitir |
 Cache/índices declaram a fonte (NN-001): busca de assets e catálogo derivam do manifesto/servidor.
