@@ -1,6 +1,6 @@
 # 02 — Auditoria interna do Hub atual, por subsistema
 
-Escopo: `apps/hub` (Hub.Core net10.0, Hub.Android net10.0-android) na base 69838fca. **Somente leitura.** Contagens e caminhos conferidos por leitura; testes **[teste-declarado]**. Itens marcados *(inv.)* vêm da [investigação 1095](../../eco/investigacao-claude-1095/hub-investigacao.md) e não foram relidos linha a linha nesta redação.
+Escopo: `apps/hub` (Hub.Core net10.0, Hub.Android net10.0-android) na base 69838fca. **Somente leitura.** Contagens e caminhos conferidos por leitura; testes **[teste-declarado]**. Itens marcados *(inv.)* foram encontrados primeiro na [investigação 1095](../../eco/investigacao-claude-1095/hub-investigacao.md), mas não foram reconfirmados em fonte primária nesta auditoria: são **pistas/hipóteses, não fatos da main**. Veja o índice §Fontes e a legenda.
 
 ## 0. Inventário
 - **FATO [main]:** não há SPEC.md, ROADMAP.md nem AGENTS.md locais em `apps/hub`; autoridade de escopo = `ROADMAP.md` raiz (Fases 3–5, P3-*, P4-*, P5-*, HUB-201..205) + README + `apps/hub/docs/*.md` (8). VERSION `0.0.1-dev.21`.
