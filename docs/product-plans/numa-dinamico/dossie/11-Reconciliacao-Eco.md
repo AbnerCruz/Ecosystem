@@ -2,7 +2,7 @@
 
 **Data:** 05/12/2026. **Natureza:** complemento. Os arquivos [00](00-Indice.md) a [10](10-Mandato-Numa-1.0.md) permanecem **inalterados**, inclusive o `00-Indice.md`, que por isso não aponta para este arquivo (ver §1.4). Este documento só acrescenta: precedência, glossário, delta por documento, e a reconciliação com [ADD-0038](../../../governance/addenda/ADD-0038-fundacao-eco.md), [13-Numa](../../../eco/13-Numa.md) e [17-Contratos](../../../eco/17-Contratos.md). Continua em [12](12-Requisitos-gates-e-estado-Eco.md): requisitos NUM-R, estado do código, cobertura §10.4, gates e lacunas.
 
-**Missão:** #1095, frente Numa (Issue #1097). **Base lida:** `main` 1a72d6606 (nesta árvore de trabalho). **Nenhum teste, build ou CI foi executado; não há SDK .NET.** Nada aqui alega G1, G2, CI ou DEVICE.
+**Missão:** #1095, frente Numa (Issue #1097). **Base desta revisão:** checkpoint remoto `16d813446520aa4ea0548de1af293a0c45ff95e5`, descendente de `main` `69838fca778c9f46d09de7b7577e37d4a96384b8` (#1094 integrado). **Nenhum teste, build ou CI foi executado nesta revisão; nada aqui alega G1, G2, CI ou DEVICE.** Este complemento e [12](12-Requisitos-gates-e-estado-Eco.md) foram estendidos para registrar os aceites propostos de Mensagens e autoria nativa; ver [13-Numa](../../../eco/13-Numa.md).
 
 **Legenda:** **[main]** existe na main e foi lido; **[teste-declarado]** existe teste, não executado; **[candidata]** proposta deste complemento, não normativa; **[não testado]**; **[lacuna]**. Cada afirmação relevante é rotulada FATO / INFERÊNCIA / PROPOSTA. Citações `NN:linha` são do dossiê (`NN` = arquivo 00–10) salvo indicação; `E/13`, `E/17`, `E/18` = `docs/eco/13-Numa.md`, `17-Contratos.md`, `18-Transicao.md`.
 
@@ -37,7 +37,7 @@ INFERÊNCIA: são compatíveis se lidas por escopo (produto / método / arquitet
 
 ### 1.4 Por que este arquivo não está no índice (FATO / PROPOSTA)
 
-FATO: 00-Indice.md lista 01–09 na tabela (:9-17) e cita o 10 só no rodapé (:41); o 00 aponta `apps/urbe` (:3). A instrução da frente é preservar 00–10 byte a byte. PROPOSTA [candidata]: descoberta por [13-Numa](../../../eco/13-Numa.md) e pela pasta; um link em `docs/eco/13-Numa.md` para este arquivo é item da frente de documentação, não feito aqui.
+FATO: 00-Indice.md lista 01–09 na tabela (:9-17) e cita o 10 só no rodapé (:41); o 00 aponta `apps/urbe` (:3). A instrução da frente é preservar 00–10 byte a byte. **Feito neste complemento:** descoberta por [13-Numa](../../../eco/13-Numa.md), que aponta para 11, 12 e para a revisão independente em `docs/eco/revisao-1095/`; a inclusão do próprio 13 na sequência Eco é alteração do índice `docs/eco/README.md` sob ownership da Mai (REV-002), ainda a confirmar após push.
 
 ### 1.5 Ambiguidade de "dossiê" (FATO / PROPOSTA)
 
