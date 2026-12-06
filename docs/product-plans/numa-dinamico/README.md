@@ -6,7 +6,7 @@ Material de estudo para a primeira versão estável do Numa Dinâmico (Numa 1.0)
 
 - O [dossiê histórico 00–10](dossie/00-Indice.md) continua preservado e é a autoridade de produto conforme [10 — Mandato Numa 1.0](dossie/10-Mandato-Numa-1.0.md); não editar seus arquivos como efeito de padronização.
 - Os complementos sobre integração Eco são [11 — Reconciliação](dossie/11-Reconciliacao-Eco.md) e [12 — Requisitos, gates e estado](dossie/12-Requisitos-gates-e-estado-Eco.md). São subordinados ao mandato e não substituem decisões normativas.
-- A entrada da fundação é [Eco/13 — Numa](../../eco/13-Numa.md), com ligações a 11/12 e ao protocolo canônico [§10](../../governance/protocolo-estudo-desenvolvimento.md#10-protocolo-de-estudo-consolidação-e-desenvolvimento). O índice geral vive em [docs/eco](../../eco/README.md); a revisão independente está em [revisao-1095](../../eco/revisao-1095/README.md).
+- A entrada da fundação é [Eco/13 — Numa](../../eco/13-Numa.md), com ligações a 11/12 e ao protocolo canônico (seção 10) em [Protocolo de Estudo, Consolidação e Desenvolvimento](../../governance/protocolo-estudo-desenvolvimento.md). O índice geral vive em [docs/eco](../../eco/README.md); a revisão independente está em [revisao-1095](../../eco/revisao-1095/README.md).
 
 ## Fonte normativa
 
