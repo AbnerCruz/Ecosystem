@@ -20,7 +20,8 @@ Decisões vigentes: ADR 0007 (Framework · IDE · Studio, código é autoridade)
 |---|---|---|
 | Instalação/atualização do **Lunet** como Product, conta Eco, sessões, biblioteca de Products, convites | **Hub do Eco** (12) | O Lunet Hub **não** duplica; recebe contexto de conta quando presente |
 | Biblioteca de **projetos/jogos/assets**, IDE, Studios, build, publicação, Asset Store, Game Store, Launcher | **Lunet Hub** (este Product) | domínio próprio; catálogos expostos por contrato de Catalog (17) |
-| Identidade, grants, sync, blob, job (infra) | **Plataforma Eco** (17) | Lunet consome por contrato; **sem** SQL cruzado |
+| Identidade/audience, registry derivado, transporte e envelope de Sync/Blob/Job | **Plataforma Eco** (17) | contratos comuns; não ganha autoridade de domínio por transportar a chamada |
+| Grant para projeto, asset, BuildRecord ou destino de criação | **Lunet / autoridade do recurso** (17) | request/inspect/revoke seguem contrato comum; organização Mai pode solicitar/delegar, mas não emite acesso sobre recurso Lunet por si; criação é autorizada no destino antes de existir projeto |
 | Framework, Runtime | **Lunet.Framework/Runtime** | independentes; jogo publicado carrega-os, nunca o Hub |
 | Toolchain remota (executor para Mai) | **indefinido** (14 proíbe decidir sem prova) | DP-LUN-09 |
 
