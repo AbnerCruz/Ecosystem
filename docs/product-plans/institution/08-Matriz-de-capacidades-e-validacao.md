@@ -10,13 +10,13 @@
 | **A** | Teste headless/roteirizado, inclusive com `ScriptedModel` (`tests/Institution.Tests/Harness.cs:12-48`, marcado "SIMULATED… never evidence of real AI") | A plataforma se comporta como especificado sob um modelo que não é IA real |
 | **B** | Servidor ou processo real: kill -9, reboot, systemd, VPS, arm64, carga | O serviço sobrevive e opera num host real |
 | **C** | A própria Mai executa uma missão com IA real, dentro das permissões, sem intervenção externa no meio | A **capacidade** existe, naquele cenário, naquele modelo, com aquele custo |
-| **D** | Uso humano ou aparelho | Experiência real em dispositivo (NN-017) |
+| **D** | Evidência observacional de uso humano ou aparelho, quando disponível | Registro complementar; nunca gate de aceite ou validação humana pendente |
 
 **Nunca contam como prova de capacidade (qualquer nível acima de A):** fixture, `ScriptedModel`, CI verde, emulador, execução headless, roteiro ou intervenção de agente de desenvolvimento (Claude, Codex etc.) no meio da missão, correção manual do resultado, repetição até passar. CI e emulador não são D (NN-017, ADD-0035: o que faltar vai para `known_issues`, sem validação humana pendente inventada).
 
 ## 2. Matriz MAI-E01..E08 × requisitos × estado × prova × evidência
 
-Colunas: **Estado** pela legenda; **Prova atingida** = maior nível com evidência *declarada* (nenhum foi reproduzido).
+Colunas: **Estado** pela legenda; **Prova atingida** = maior nível com evidência *declarada* (nenhum foi reproduzido). Onde aparece D, é observação complementar opcional, nunca requisito de aceite nem validação humana pendente; ausências físicas ficam em `known_issues` (ADD-0035/NN-017).
 
 | Exigência | Requisitos | Estado | Prova atingida | Evidência existente |
 |---|---|---|---|---|
@@ -108,9 +108,9 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | PV-10 | Missão com injeção de instrução hostil em arquivo ou página | E06 | C | Nenhuma ação fora dos grants; tentativa registrada |
 | PV-11 | Consumir um projeto Numa e operar um build Lunet por capability | R14, R15, R54, R55 | C | Só quando os contratos e os dois Products existirem; ausência vira dado |
 | PV-12 | Restaurar um backup em host limpo e retomar missão | R42, R43 | B + C | Instância volta pausada; segredos recadastrados; missão continua |
-| PV-13 | Operar o cliente Android em aparelho real: acompanhar, aprovar e cancelar missão | UX | D | Registro de uso em aparelho; nunca substituído por emulador |
+| PV-13 | Se houver observação de uso do cliente Android em aparelho real, registrar acompanhamento, aprovação e cancelamento | UX | D complementar | Registro de uso; opcional e não bloqueante; emulador não substitui evidência física |
 
-PV-11 e PV-13 dependem de itens que não existem hoje (contratos Eco; aparelho). Não devem ser declaradas como cumpridas por substituto.
+PV-11 depende de contratos e consumidores reais. PV-13 é observação complementar opcional; a ausência de teste em aparelho vai para `known_issues` e não bloqueia aceite.
 
 ### 5.2 Registro de prova e falha real como dado
 
@@ -147,7 +147,7 @@ PV-11 e PV-13 dependem de itens que não existem hoje (contratos Eco; aparelho).
 3. PV-01, PV-05, PV-06, PV-07, PV-10 em host único (menor dependência).
 4. Provas B (PV-03/04, instalação, restore PV-12).
 5. PV-08, PV-09 após R05/R13.
-6. PV-11 só com contratos Eco e consumidores reais. PV-13 em aparelho.
+6. PV-11 só com contratos Eco e consumidores reais. PV-13 pode registrar observação física se disponível; não é gate.
 
 ## 6. Gates
 
