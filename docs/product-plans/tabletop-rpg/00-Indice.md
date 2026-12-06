@@ -1,6 +1,6 @@
 # Fantasy (`tabletop-rpg`) — dossiê de fundação
 
-**Missão:** #1095 (frente Issue #1100). **Data:** 05/12/2026. **Estado:** estudo documental; **não é ordem de implementação nem especificação aprovada**. Nenhum código, workflow, teste ou PR foi alterado ou executado. **Base lida:** árvore da `main` em `69838fc` (o checkout da branch de trabalho está em `1a72d66`, que só acrescenta documentação Mai; o código de `apps/tabletop-rpg` é o mesmo). O mapeamento de identidade é: **Fantasy** (nome público, ADD-0038) = `tabletop-rpg` (ID técnico, path `apps/tabletop-rpg`, `ecosystem.json:138`); nada é renomeado.
+**Missão:** #1095 (frente Issue #1100). **Redação:** 05–06/12/2026. **Estado:** estudo documental; **não é ordem de implementação nem especificação aprovada**. Nenhum código de app, workflow ou PR foi alterado. O checkout de trabalho parte do checkpoint remoto `16d813446520aa4ea0548de1af293a0c45ff95e5`, descendente da main `69838fca778c9f46d09de7b7577e37d4a96384b8`; a main local não foi modificada. Testes não foram executados; `git diff --check` será verificado no lote. O mapeamento de identidade é: **Fantasy** (nome público, ADD-0038) = `tabletop-rpg` (ID técnico, path `apps/tabletop-rpg`, `ecosystem.json:138`); nada é renomeado.
 
 ## Precedência
 
@@ -30,13 +30,15 @@ Por afirmação: **[main]** existe na main (lido por mim); **[teste-declarado]**
 | [06](06-Confronto-e-decisoes.md) | Confronto crítico, decisões tomadas/rejeitadas, contradições, decisões pendentes propostas |
 | [07](07-Requisitos.md) | Requisitos FAN-R01+ mapeando FAN-E01..E08 |
 | [08](08-Testes-roadmap-e-gates.md) | Testes e evidências, proposta de roadmap (aponta a autoridade), G1–G4, lacunas, retomada |
+| [09](09-Mensagens-Eco-e-composicao.md) | Mensagens transversais, autoridade Fantasy, agentes, continuidade, direitos em trânsito e aceites documentais |
 
 ## Histórico
 
 | Data | Evento |
 |---|---|
 | 05/12/2026 | Primeira redação: reaproveita a investigação read-only do insumo; reverifica no código o segredo do mestre (arquivo/export/prompt), `PlayerView`, eventos globais, credencial do gateway; leitura de fontes primárias em `raw.githubusercontent.com` (Foundry dnd5e/pf2e). |
+| 06/12/2026 | Retomada Luna high: adiciona alinhamento com direção aprovada de Mensagens Eco, agente de domínio e direitos/proveniência em trânsito; revisa fontes primárias oficiais e pequena amostra pública de feedback comunitário. |
 
 ## Retomada
 
-Quem retomar deve: (1) reconferir a `main` (o código pode ter mudado; o ROADMAP está defasado, ver [02](02-Auditoria-interna.md) §2); (2) reconferir o estado dos PRs draft #521/#523/#526/#528 (em 05/12/2026 todos `open`, `draft`, `mergeable_state: clean` pela API GET); (3) tratar `DP-FAN-*` com o coordenador/proprietário antes de qualquer fatia produtiva; (4) fechar as lacunas listadas em [08](08-Testes-roadmap-e-gates.md) §5. Nenhum PR draft foi tocado; sua adoção é decisão do coordenador.
+Quem retomar deve: (1) conferir main e estado dos PRs; (2) tratar `DP-FAN-*` com autoridade adequada antes da fatia produtiva; (3) completar lacunas de pesquisa/UX e testes em [08](08-Testes-roadmap-e-gates.md) §5; (4) pedir revalidação independente pela #1101. Nenhum PR draft foi tocado; sua adoção é decisão do coordenador. Mensagens Eco é direção aprovada, mas protocolo, transporte e ownership da infraestrutura transversal continuam sujeitos à consolidação canônica de 17-Contratos e decisões/gates aplicáveis.
