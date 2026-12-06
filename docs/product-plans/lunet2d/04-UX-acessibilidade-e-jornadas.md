@@ -60,3 +60,4 @@ Mensagens é uma área de produto do Lunet Hub, acessível ao criador sem abrir 
 | alteração proposta | diff/preview, autoria, revisão-base e desfazer; aplicar só na árvore de projeto autorizada; conflito mantém versões |
 | resultado | links de recursos/artefatos, BuildRecord, hash, testes/capturas realmente produzidos e proveniência; erro e resultado parcial distinguíveis |
 | outro Product/dispositivo | continuar quando conta, política, recurso e capability autorizarem; histórico e ACK têm uma única autoridade, com sync/falha explícitos |
+| tarefa visual assistida | explicar sessão gráfica e ação permitida; registrar checkpoints reais e a interpretação do modelo visual autorizado; sessão/modelo ausente mostra bloqueio, não simula percepção |
