@@ -13,4 +13,14 @@ A direção aprovada pelo proprietário é Eco (ecossistema), Hub (acesso), Numa
 - [Transição, pesquisa complementar e provas](18-Transicao.md)
 - [Protocolo canônico](../governance/protocolo-estudo-desenvolvimento.md), seção 10.
 
+## Dossiês de produto
+
+Os documentos abaixo aprofundam cada produto e complementam, sem substituir, esta especificação transversal:
+
+- [Hub — dossiê de fundação](../product-plans/hub/00-Indice.md)
+- [Numa — dossiê de fundação](../product-plans/numa-dinamico/dossie/00-Indice.md), incluindo [reconciliação Eco](../product-plans/numa-dinamico/dossie/11-Reconciliacao-Eco.md) e [contratos e provas](../product-plans/numa-dinamico/dossie/12-Contratos-e-provas.md)
+- [Lunet — dossiê de fundação](../product-plans/lunet2d/00-Indice.md)
+- [Mai — dossiê de fundação](../product-plans/institution/README.md)
+- [Fantasy — dossiê de fundação](../product-plans/tabletop-rpg/00-Indice.md)
+
 O dossiê define comportamento de destino, não demonstra implementação. Tecnologias definitivas, dimensionamento, schemas públicos, desenho final da UX e provas são condicionados à auditoria/provas anteriores ao código. Não confundir documentação de direção completa para encaminhamento com auditoria integral, CI, DEVICE ou G2 técnico encerrado. A diretriz normativa é ADD-0038/DEC-0072 quando integrada; o protocolo é a única autoridade do método.
