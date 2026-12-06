@@ -1,6 +1,6 @@
 # 01 — Auditoria interna por subsistema (Mai / `apps/institution`)
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Origem: investigação read-only feita por um subagente `claude-sonnet-5-5` com esforço `medium` (commit `2009f58`, antes em `docs/eco/investigacao-claude-1095/`), movida para cá como fonte única da auditoria.
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Origem: investigação read-only feita por um subagente `claude-sonnet-5-5` com esforço `medium` (commit `2009f58`, antes em `docs/eco/investigacao-claude-1095/`), movida para cá como fonte única da auditoria.
 >
 > **Correspondência com a legenda do dossiê:** FATO = **[main]**; TESTADO = **[teste-declarado]** (existe teste, mas nenhum foi executado nesta missão); PR aberto = **[candidata]**; NÃO IDENTIFICADO / ausência = **[lacuna]**; tudo que não está em "TESTADO" = **[não testado]**. INFERÊNCIA e HIPÓTESE exigem prova antes de virar defeito ou requisito fechado.
 >

@@ -1,6 +1,6 @@
 # 04 — Identidade, produto acabado e jornadas
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Legenda: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]** (README). Separação: FATO, INFERÊNCIA, PROPOSTA. Nenhum teste foi executado nesta missão. Nada aqui afirma G1, G2, CI ou DEVICE.
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Legenda: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]** (README). Separação: FATO, INFERÊNCIA, PROPOSTA. Nenhum teste foi executado nesta missão. Nada aqui afirma G1, G2, CI ou DEVICE.
 > Fontes normativas: [docs/eco/15-Mai.md](../../eco/15-Mai.md), [17-Contratos](../../eco/17-Contratos.md), ADD-0038, ADR-0052; comentário 2 do proprietário em #1099. Auditoria: [01](01-Auditoria-interna.md). Requisitos: [02](02-Perguntas-lacunas-e-requisitos.md) (MAI-R01..R15) e [05 §8](05-Dominio-estados-e-falhas.md) (MAI-R16+).
 > **Regra de leitura das jornadas.** Cada jornada descreve o **produto acabado desejado** (PROPOSTA/[candidata]) e, ao lado, o que existe hoje. Uma jornada só conta como atendida quando a **própria Mai, com IA real**, a realiza dentro das permissões (P1 do 02). Fixture, CI ou roteiro de agente de desenvolvimento provam plataforma, nunca capacidade. Falha observada é dado (P2).
 
@@ -18,6 +18,8 @@ Tradução operacional (INFERÊNCIA a partir de doc 15 e do comentário):
 - **Produto independente** (DEC-0072 / ADD-0038): funciona sem o Hub (NN-003) e sem depender de Numa ou Lunet (NN-002). Recursos de outros Products entram só por capability e grant (MAI-R14).
 
 ### 1.2 O que a Mai não é
+
+O acesso a assistente geral por Mensagens Eco em Numa ou Lunet não exige Mai, uma organização ou um agente configurado pelo usuário. A Mai tampouco é provedor central obrigatório dessa conversa ou de tarefas internas aos domínios Numa/Lunet/Fantasy; cada Product mantém capacidades e trabalho essencial standalone. O usuário abre Mai quando quer a composição organizacional, missões, delegação e orçamento definidos por este dossiê. A sessão Eco, contexto conversacional e acesso a recurso são autoridades distintas: veja [17-Contratos](../../eco/17-Contratos.md) ([ECO-X06..08](../../eco/17-Contratos.md#matriz-candidato-de-integração-e-falhas), [ECO-DP-01..08](../../eco/17-Contratos.md#pendências-técnicas-sem-duplicar-decisões)).
 
 | Não é | Por quê | Situação |
 |---|---|---|
@@ -186,6 +188,15 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   3. Migração de identidade: a instância restaurada é reconhecida como a mesma (ou como sucessora declarada), sem duplicar nem perder autoridade.
 - **Hoje.** `backups.export` (VACUUM INTO, manifesto SHA-256, AES-256-GCM opcional, sem segredos) e `restore` (pasta vazia, inicia pausado, marca execuções em andamento `interrupted`, devolve jobs `leased` a `queued`) **[main]** **[teste-declarado]** (`ExecutionTests.cs:334`). Lê o arquivo inteiro em memória (hipótese de escala). **[lacuna]** backup agendado ou fora da máquina; reservas `held` não são liberadas no restore; migração de identidade; segredos precisam ser reinformados.
 - **Aceite.** **B:** restaurar em máquina nova e retomar uma missão. **[parcial]**. Observação de uso humano pode ser registrada como evidência complementar, sem funcionar como gate ou validação humana pendente.
+
+### 4.10 J10 — Trabalho visual autorizado no Lunet
+
+- **Origem.** Complemento do proprietário em [#1099](https://github.com/AbnerCruz/Ecosystem/issues/1099#issuecomment-7445218081) e direção de Mensagens em [#1095](https://github.com/AbnerCruz/Ecosystem/issues/1095#issuecomment-7445443416). A jornada é uma prova futura de composição, não autorização para desenvolver um jogo nem para implementar integrações nesta missão.
+- **Objetivo.** A pessoa pede em contexto Lunet um jogo e checkpoints visuais reais. O pedido não exige abrir ou instalar Mai; a pessoa pode optar por rastrear a missão por organização Mai, mas o domínio/projeto continuam pertencendo ao Lunet.
+- **Fluxo desejado.** (1) Agente usa capabilities estruturadas para criar/editar projeto, código, assets, build e testes; (2) quando inspeção/ação visual for necessária, recebe um grant explícito a uma sessão gráfica real do Lunet/IDE; (3) captura screenshots por evento ou período junto à revisão do projeto, execução e missão; (4) modelo com capacidade visual inspeciona imagem real, relata e pode propor/corrigir; (5) pessoa vê estado, diff, testes, custo, imagens e bloqueios; artefatos e imagens são links versionados com proveniência.
+- **Fronteiras.** Sessão e projeto são autoridade Lunet; capability preferida para operações determinísticas, GUI é complementar para fluxo/UX que exige tela. Acesso à tela, entrada, rede, desktop, Android/emulador, clipboard e captura têm grants/audience específicos, isolamento e revogação; screenshot jamais é mockup apresentado como captura. `Message`, `Capability`, `Job`, `ResourceRef` e `Grant` apontam para [17](../../eco/17-Contratos.md) (`ECO-X04`, `ECO-DP-04/05/06`). Limites de infraestrutura/provider/custo ficam explícitos; não presumir host Qnax, dispositivo ou modelo visual disponível.
+- **Hoje.** **[lacuna]**: o dossiê Lunet precisa registrar a criação/entrega de projeto, capabilities e executor remoto; Mai não declara sessão gráfica nem agente visual operacional. Falta de capability/sessão/modelo vira bloqueio observável, nunca evidência inventada.
+- **Aceite futuro.** **B:** cliente gráfico e worker operam no host declarado, captura vinculada a revisão/horário/hash e sobrevive à perda de cliente conforme contrato. **C:** missão conduzida pela Mai/inteligência autorizada produz e corrige jogo no Lunet, com checkpoints reais, sem intervenção de agente desenvolvedor; verificar arquivos, build/testes e screenshots com modelo visual. Ausência de hardware ou dispositivo físico fica em `known_issues`, sem exigir validação manual.
 
 ## 5. UX e acessibilidade
 

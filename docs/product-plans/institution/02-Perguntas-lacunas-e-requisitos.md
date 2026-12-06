@@ -1,6 +1,6 @@
 # 02 — Perguntas do proprietário, lacunas e requisitos candidatos
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. As marcas seguem a legenda do README: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]** e **[lacuna]**. A evidência de cada linha está em [01-Auditoria-interna.md](01-Auditoria-interna.md) (§S1–S14 e §4).
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. As marcas seguem a legenda do README: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]** e **[lacuna]**. A evidência de cada linha está em [01-Auditoria-interna.md](01-Auditoria-interna.md) (§S1–S14 e §4).
 > **Todos os requisitos MAI-R abaixo são [candidata].** Nenhum foi aceito, implementado ou testado. Eles não pressupõem solução técnica, e a escolha de mecanismo é posterior (E5/E6) e respeita ADR-0052, NN-011 e NN-022.
 
 ## 1. Princípio de prova (vale para todos os requisitos)
@@ -35,7 +35,7 @@
 | Q10 | Resultado comprovado sem intervenção que mascare incapacidade | parcial: evidência = existência de artefato; agente pode se autoconcluir; **[lacuna]** verificador independente | MAI-R13 |
 | Q11 | Recursos Numa/Lunet por composição genérica, com direitos, grants e proveniência | só especificado (doc 15/17); **[lacuna]** no código (sem `ResourceRef`, grant só por organização, egress nega rede privada) | MAI-R14, MAI-R15 |
 | Q12 | Distinguir mecanismos, hipóteses e provas | este dossiê (legenda + P3) | — |
-| Q13 | Referências externas | insumo em [pesquisa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md); documento 03 **pendente** | — |
+| Q13 | Referências externas e experiência pública | documento 03 consolida referências e escuta localizada; comunidades/hosts inacessíveis permanecem lacuna explicitada, não evidência de consenso | — |
 
 ## 3. Requisitos candidatos
 
