@@ -126,7 +126,7 @@ Autoridade do roadmap: o **ROADMAP do produto** (a ser criado no próprio Produc
 | **G0 mandato** | Mandato 10 + ADD-0038 + 13-Numa: **[main]**. Conflitos DP-NUM-01/04 não resolvidos | Decisões pendentes propostas em 11 §9 |
 | **G1 entendimento** | **Não alegado.** Dossiê 00–10 é estudo substancial, mas datado (08:7); há apenas sinal comunitário limitado para conflito/sync (G-03), UX/acessibilidade (G-04) e auditoria atualizada com Eco/CI/concorrência ainda faltam (E/18:48) | Auditoria atualizada (T1); escuta comunitária representativa; UX; decisão DP-NUM-03/04/05; relatório de lacunas G-01..G-09 |
 | **G2 produção** | **Não alegado.** A revisão documental independente existe no checkpoint `16d8134`, mas precede estas mudanças e ainda requer revalidação do SHA candidato; não há provas T2 executadas | Revalidação de reconstruibilidade; NUM-R21..R31; ADR de arquitetura/local do código (NN-011); schemas/contratos (E/17:19) |
-| **G3 integração** | Fora de alcance (não há código) | Definition of Done, CI e evidência quando houver produção autorizada |
+| **G3 integração** | **Integração desta documentação: pendente** no processo oficial da missão #1095; nenhuma integração deste SHA alegada. G3 técnico de código/aplicativo está fora do escopo documental e não tem evidência aqui. | Revisão independente, checks oficiais, DoD e integração pelo integrador; evidência técnica somente em trabalho futuro autorizado |
 | **G4 lançamento** | Fora de alcance | Estágio **do proprietário** (DP-NUM-01); artefato, distribuição, migração e recuperação (NUM-R11, NUM-R18); aparelho tratado como `known_issues` (DP-NUM-02), nunca inventado |
 
 Mapa dos nove itens de 10 §7: 10:114 → G2/G3; 115-116 → G3 (provas A/B); 117 → G3; **118 → G4 + `known_issues` (DP-NUM-02)**; 119 → G3/G4; 120 → G4; **121 → G4 + decisão do proprietário (DP-NUM-01)**; 122 → G4.
@@ -135,7 +135,7 @@ Frentes independentes enquanto decisões aguardam (AGENTS.md §1: avançar o ind
 
 ### 4.1 Mensagens Eco e autoria nativa — requisitos candidatos
 
-Estes requisitos refinam NUM-E03–E05, NUM-R14–R17 e o complemento em [13-Numa](../../../eco/13-Numa.md#mensagens-eco-e-autoria-nativa-complemento-candidato). São candidatos documentais, não contratos implementados nem autorização de produção. Requisitos para identidade comum do agente, transporte e grant composto dependem de decisões/contratos Eco (REV-006/009/010); Numa especifica o comportamento de domínio e consome esses contratos.
+Estes requisitos refinam NUM-E03–E05, NUM-R14–R17 e o complemento em [13-Numa](../../../eco/13-Numa.md#mensagens-eco-e-autoria-nativa-complemento-candidato). São candidatos documentais, não contratos implementados nem autorização de produção. A identidade comum do agente e como um grant nomeia/limita um agente delegado dependem de contrato Eco (REV-006); o transporte remoto/local segue REV-009; direitos/proveniência comuns, REV-012. REV-010 é a discrepância Mai↔Fantasy e não é tratada por estes requisitos. Numa especifica o comportamento de domínio e consome os contratos que forem aprovados.
 
 | ID | Requisito candidato | Aceite documental/técnico futuro | Estado |
 |---|---|---|---|
