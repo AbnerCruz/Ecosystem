@@ -1,6 +1,6 @@
 # 06 — Arquitetura, dados, offline/online e operação
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Marcas da legenda: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. A evidência de cada fato está em [01-Auditoria-interna.md](01-Auditoria-interna.md) (§S1–S14), citada aqui como "01 §Sx". Os requisitos MAI-R01..R15 estão em [02](02-Perguntas-lacunas-e-requisitos.md); os novos, **MAI-R40 em diante**, nascem neste e nos documentos 07–09 e valem como **[candidata]**.
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Marcas da legenda: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. A evidência de cada fato está em [01-Auditoria-interna.md](01-Auditoria-interna.md) (§S1–S14), citada aqui como "01 §Sx". Os requisitos MAI-R01..R15 estão em [02](02-Perguntas-lacunas-e-requisitos.md); os novos, **MAI-R40 em diante**, nascem neste e nos documentos 07–09 e valem como **[candidata]**.
 > Nenhum teste, build ou servidor foi executado nesta missão (sem .NET SDK). Os PRs #1092 e #1093 foram só lidos e **não estão na main**.
 > Separação usada: **FATO** (lido), **INFERÊNCIA** (dedução), **PROPOSTA** (candidata a decisão).
 

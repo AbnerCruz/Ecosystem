@@ -1,6 +1,6 @@
 # 08 — Matriz de capacidades e plano de validação
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md). MAI-R16..R24 em [05 §8](05-Dominio-estados-e-falhas.md), incorporados à matriz §3 na reconciliação do coordenador (faixa R25..R39 não usada).
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos: MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); MAI-R40..R47 em [06](06-Arquitetura-dados-e-operacao.md); MAI-R48..R56 em [07](07-Seguranca-permissoes-e-integracoes.md). MAI-R16..R24 em [05 §8](05-Dominio-estados-e-falhas.md), incorporados à matriz §3 na reconciliação do coordenador (faixa R25..R39 não usada).
 > Nenhum teste foi executado nesta missão. "Evidência existente" significa que o artefato existe no repositório ou em handoff, não que foi reproduzido.
 
 ## 1. Níveis de prova (P3)
@@ -76,6 +76,8 @@ Estado resumido; "A/B/C/D" indica o que o aceite do requisito exige e o que exis
 | R54 | Proveniência e direitos do artefato | **[lacuna]** | A, C | hash e `source` | `Commands.Tools.cs:289-304` |
 | R55 | Ausência e revogação de recurso como dado | **[lacuna]** | A, C | padrão pontual | `search_unavailable` |
 | R56 | Agente externo como principal | **[lacuna]** | A, B, C | zip manual | `ExecutionTests.cs:365` |
+| R57 | Mensagens compartilhadas sem Mai obrigatória; grant/contexto permanecem distintos | **[lacuna]** | A; B/C após contratos | nenhuma | [17 ECO-X06..08](../../eco/17-Contratos.md#matriz-candidato-de-integração-e-falhas) |
+| R58 | Autoria Lunet por capability e sessão gráfica com screenshots reais versionados | **[lacuna]** | B, C (D não obrigatório) | nenhuma | [04 J10](04-Identidade-produto-e-jornadas.md#410-j10--trabalho-visual-autorizado-no-lunet), [17 ECO-X04/07](../../eco/17-Contratos.md#matriz-candidato-de-integração-e-falhas) |
 
 **Leitura honesta da matriz.** Nenhum requisito de capacidade tem prova C. Cinco requisitos de maior valor (R02, R03, R10, R13, R14) combinam lacuna de código com ausência de B ou C.
 

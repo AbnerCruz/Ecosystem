@@ -1,6 +1,6 @@
 # 07 — Segurança, permissões, direitos e integrações
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); os novos, **MAI-R48 em diante**, são **[candidata]** (os MAI-R40..R47 estão em [06](06-Arquitetura-dados-e-operacao.md)).
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Marcas: **[main]**, **[teste-declarado]**, **[candidata]**, **[não testado]**, **[lacuna]**. Evidência em [01-Auditoria-interna.md](01-Auditoria-interna.md) (01 §Sx). Requisitos MAI-R01..R15 em [02](02-Perguntas-lacunas-e-requisitos.md); os novos, **MAI-R48 em diante**, são **[candidata]** (os MAI-R40..R47 estão em [06](06-Arquitetura-dados-e-operacao.md)).
 > Nada foi executado nesta missão. Itens de risco marcados **HIPÓTESE** precisam de prova antes de virarem defeito.
 
 ## 1. Modelo de autoridade hoje
@@ -84,7 +84,7 @@ Escolher o desenho (papéis, tetos, comitês) é decisão de produto/arquitetura
 ## 3. Direitos, licenças e proveniência de artefatos
 
 **FATO.** `Artifact` guarda hash, media, versão e `source`; não há `rights`, licença, autoria ou cadeia de derivação (01 §S5). O doc 15 pede `Artifact(hash, media, revision, origin, rights)`. O contrato de recurso exige "metadados seguros, provenance e direitos" ([07-Composicao](../../proposals/eco-foundation/07-Composicao.md), candidato).
-**Por que importa para a Mai.** Quando agentes consomem projeto Numa, asset Lunet ou fonte web e produzem um artefato, o artefato herda restrições (direitos de uso, licença, segredo) que hoje não são registradas. O resultado pode ser reutilizado ou exportado sem saber o que o originou.
+**Por que importa para a Mai.** Quando agentes consomem projeto Numa, asset Lunet ou fonte web e produzem um artefato, o artefato herda restrições (direitos de uso, licença, segredo) que hoje não são registradas. O resultado pode ser reutilizado ou exportado sem saber o que o originou. Para evitar definições concorrentes, ResourceRef/direitos/proveniência e classificação são conceituados uma vez em [17-Contratos](../../eco/17-Contratos.md), `ECO-X02..05` e `ECO-DP-06..07`; os campos seguem candidatos, pendentes de revisão e decisão.
 **Lacunas já levantadas pela revisão transversal** (`docs/eco/investigacao-claude-1095/revisao-transversal.md` §3.1): quem é owner do resultado devolvido, em nome de qual conta o agente usa um direito de uso (Entitlement é por conta), e o que fazer com resultado parcial calculado com dado depois revogado. A Mai não resolve isso sozinha; precisa do contrato.
 
 - **MAI-R54 — Proveniência e direitos do artefato [candidata].** Todo artefato registra origem (missão, execução, agente, `ResourceRef` e revisão de insumos, URL e data para web), direitos declarados dos insumos e um estado de restrição que impede exportação/uso fora do permitido. Insumo revogado marca o artefato derivado como dependente de dado revogado, sem apagá-lo. *Origem:* doc 15 `Artifact`, 17-Contratos, MAI-E03. **Aceite:** A (artefato de insumo restrito não é exportado) + C (missão com Numa e Lunet registra cadeia). Estado: **[lacuna]**.
@@ -94,7 +94,7 @@ Escolher o desenho (papéis, tetos, comitês) é decisão de produto/arquitetura
 ### 4.1 Regras
 
 - **Sem dependência direta entre Products** (NN-002) e **sem exigir o Hub** (NN-003, NN-023). A Mai funciona sozinha; ausência de outro Product é um estado, não um erro de produto.
-- **Sem contrato paralelo.** A fonte é [17-Contratos](../../eco/17-Contratos.md): `Identity`, `Resource` (resolve/list/export/ref), `Capability` (discover/describe/invoke/cancel/status), `Grant` (request/issue/inspect/revoke), `Blob`, `Event`, `Job`, `Invitation`. Recurso identifica provider/tipo/ID/revisão/seletor, nunca caminho ou e-mail. Mutação com idempotency key e revisão. Retry só quando seguro. Este dossiê não define wire format (o próprio 17 manda reconciliar antes de congelar).
+- **Sem contrato paralelo.** A fonte é [17-Contratos](../../eco/17-Contratos.md): `Identity`, `Resource` (resolve/list/export/ref), `Capability` (discover/describe/invoke/cancel/status), `Grant` (request/issue/inspect/revoke), `Blob`, `Event`, `Job`, `Invitation`, e conceitos candidatos `Message`/`Conversation`. Recurso identifica provider/tipo/ID/revisão/seletor, nunca caminho ou e-mail. Mutação com idempotency key e revisão. Retry só quando seguro. Este dossiê não define wire format (o próprio 17 manda reconciliar antes de congelar).
 - **Regras de acesso do 17 que a Mai deve respeitar:** agente não lê credenciais, root nem outro tenant; serviço não lê SQL de outro produto; worker recebe payload mínimo; leitura não implica escrita; "revalidar em cada operação".
 - **Ausência vira dado** (MAI-E03): capability inexistente, grant negado ou referência revogada geram estado explícito na missão (como o padrão já usado em `executor_unavailable`/`search_unavailable`), nunca gambiarra.
 

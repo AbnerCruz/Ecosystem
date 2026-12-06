@@ -1,6 +1,6 @@
 # 03 — Referências externas e escuta de comunidades
 
-> Parte do [dossiê Mai](README.md), em rascunho e não normativo. Insumo: [pesquisa externa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md) (Sonnet 5.5, 05/12/2026), revisada aqui. As marcas de estado do README valem para afirmações sobre a Mai; as de **confiança** abaixo valem para afirmações sobre fontes externas.
+> Parte do [dossiê Mai](README.md), como especificação candidata, não normativa. Insumo: [pesquisa externa](../../eco/investigacao-claude-1095/mai-pesquisa-externa.md) (Sonnet 5.5, 05/12/2026), revisada aqui. As marcas de estado do README valem para afirmações sobre a Mai; as de **confiança** abaixo valem para afirmações sobre fontes externas.
 > Referência é **mecanismo a estudar**, nunca solução a copiar nem dependência proposta (ADR-0052: loop próprio; NN-020/NN-022: nenhuma extração ou adoção sem saldo positivo demonstrado). Nada aqui é decisão do proprietário.
 
 ## 0. Método, confiança e limites desta passagem
