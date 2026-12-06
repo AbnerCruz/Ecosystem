@@ -32,7 +32,7 @@ Estado atual relativo à visão: ver [02](02-Auditoria-interna.md) (núcleo solo
 | J4 Regras próprias (FAN-E01) | Definir atributos, dados, ações, efeitos e restrições em editor declarativo; validar; usar na sessão; versão do ruleset fixada na campanha | ruleset inválido recusado com diagnóstico; atualização de ruleset em campanha viva exige migração explícita |
 | J5 Derivar regras de projeto Lunet (FAN-E05) | Selecionar projeto Lunet autorizado → adaptar por autoria → validar → preservar origem/direitos | grant revogado; direitos incompatíveis; derivação sem conversor fixo (decisão do 14-Lunet/LUN-E07) |
 | J6 Export/import/restore (FAN-E06) | Exportar campanha completa (mestre) ou visão do jogador; importar em novo dispositivo; restaurar backup | schema futuro recusado; checksum divergente; export de jogador não contém segredos |
-| J7 Missão de Mai (capability) | Mai propõe/consulta regras, gera NPC/encontro por capability autorizada; Fantasy aplica pelo motor | grant sem escopo; ausência de capability vira dado (MAI-E03) |
+| J7 Agente Eco externo (composição opcional) | Um agente elegível pode solicitar operação do domínio Fantasy somente por capability publicada e autorizada, se tal interface existir; Fantasy valida e persiste pelo motor | Não é integração Mai↔Fantasy mandatada nem requisito de Mai; ausência de capability/grant vira indisponibilidade explícita. Ver 17-Contratos; teste após contrato e consumidor reais |
 | J8 Acessibilidade e mobile (FAN-E08) | Jogar com leitor de tela, texto grande, alvo de toque adequado, uso offline | sem evidência de aparelho; **nunca alegar DEVICE** |
 
 ## 4. UX e acessibilidade (PROPOSTA; estado: [lacuna])

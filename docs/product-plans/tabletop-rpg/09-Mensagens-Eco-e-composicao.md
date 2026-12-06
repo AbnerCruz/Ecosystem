@@ -2,38 +2,38 @@
 
 **Natureza:** requisito e teste documental de produto, subordinado a MANIFEST, ADD-0038, `docs/eco/17-Contratos.md` e à direção aprovada pelo proprietário em [#1095, comentário 7445443416](https://github.com/AbnerCruz/Ecosystem/issues/1095#issuecomment-7445443416). Este texto esclarece a fronteira Fantasy; não decide arquitetura transversal, runtime, transporte, serviço ou migração.
 
-## Authority map
+## Mapa de autoridade
 
-| Conceito | Autoridade | Fantasy owns | Fantasy does not own |
+| Conceito | Autoridade | Fantasy é responsável por | Não pertence a Fantasy |
 |---|---|---|---|
-| Identidade da conta / sessão | Identity in 17-Contratos | Campaign membership and role assignment after authentication | Identity provider, global account, universal authorization |
-| Conversa e entrega de mensagem | Common Eco Messages authority (direction approved; canonical consolidation tracked by coordinator) | Domain references from a campaign/session; per-recipient projection constraints | Conversation identity/history, delivery state, cross-product continuity store |
-| Agent identity / mission / work state | Common agent/Mai/Job contract as consolidated in 17 | Domain agent role, allowed context, authorized typed game capabilities | Global agent principal definition, mission state, job execution/runtime |
-| Campaign, rules, turns, dice, effects, resolution | Fantasy domain | Full authority, including revisions, event sequence and secret audience | Any message, model, or external agent becoming game-rule authority |
-| Cost and model use in Fantasy | Fantasy policy, provider/accounting contract | Transparent pay-as-you-go use and user-selected optional limits | Mandatory default financial ceiling, implicit free use, provider credentials |
-| Resource rights/provenance | Shared ResourceRef/Grant semantics in 17; item-level source metadata remains in Fantasy content domain | Preserve provenance, source revision, stated rights and attribution through adaptation/export | Define a second ResourceRef/Grant contract or assert a legal right not granted by source |
+| Identidade da conta / sessão | Identity em 17-Contratos | Membership da campanha e papéis atribuídos após autenticação | Provedor de identidade, conta global, autorização universal |
+| Conversa e entrega de mensagem | Autoridade única de Mensagens Eco (direção aprovada; consolidação canônica pela coordenação) | Referências de domínio de campanha/sessão; restrições de projeção por destinatário | Identidade/histórico da conversa, estado de entrega, armazenamento de continuidade entre Products |
+| Identidade de agente / missão / estado de trabalho | Contrato comum de agente/Mai/Job conforme consolidação em 17 | Papel do agente no domínio, contexto permitido, capabilities tipadas autorizadas | Identidade global de principal agente, estado da missão, execução/runtime de Job |
+| Campanha, regras, turnos, dados, efeitos, resolução | Domínio Fantasy | Autoridade integral, revisões, sequência de eventos e audiência de segredos | Qualquer mensagem, modelo ou agente externo tornar-se autoridade de regras |
+| Custo e uso de modelos em Fantasy | Política Fantasy e contrato de provedor/contabilização | Uso pay-as-you-go transparente e limites opcionais escolhidos pelo usuário | Teto financeiro obrigatório por padrão, uso gratuito implícito, credenciais de provedor |
+| Direitos/proveniência de recurso | Semântica compartilhada de ResourceRef/Grant em 17; metadados de origem do conteúdo do domínio Fantasy | Preservar proveniência, revisão de origem, direitos/atribuição declarados em derivação/export | Definir segundo contrato ResourceRef/Grant ou afirmar direito que a fonte não concedeu |
 
-The shared Messages/agent contract is still being consolidated in the central documents. The product requires a single authority and consumes it through discovered, authorized capabilities. Until a usable capability exists, absence is explicit (`unavailable`); the local solo product continues.
+O contrato comum de Mensagens/agentes está em consolidação nos documentos centrais. O produto exige autoridade única e consome por capability descoberta e autorizada. Até existir capability utilizável, a ausência é explícita (`unavailable`); o produto solo local continua.
 
-## Required behavior
+## Comportamento exigido
 
-1. A person can open Fantasy with an Eco identity and authorized session without installing/opening Mai or creating an organization. Identity is not permission: membership, audience, capability, grant and cost consent remain separate checks.
-2. Conversation context is selected or pre-authorized by policy. The requesting participant, campaign, current ruleset revision and requested operation are explicit. A grant is checked again at execution and revocation takes effect.
-3. The Fantasy engine receives only the domain projection allowed for its authorized role. Player agents see the same audience as their seat; a GM agent can receive `GmOnly` only according to Fantasy's provider disclosure and consent policy. An Eco agent or Mai operator never inherits GM authority merely by participating in a conversation.
-4. Messages are not game events. A dice result, rules decision, HP update, reveal, campaign mutation or saved artifact is reported only after the Fantasy engine validates and persists it. A failed delivery does not roll back or repeat the game action; an accepted message does not prove that an action succeeded.
-5. One cross-product conversation history has one owner and canonical delivery/sync state. Fantasy attaches a stable authorized reference; it does not copy and independently mutate the entire transcript. Conversation handoff between Numa, Lunet and Fantasy retains explicit references and access scope without expanding grants.
-6. Solo creation/play and local saves remain available offline and standalone. Loss of Messages, Hub, Mai, account, provider, or remote session does not remove local rule authority or block manual play. Shared multiplayer may require remote authority under the separate open decision DP-FAN-01.
-7. Model use reports model/provider and cost or `unknown` when available, with pay-as-you-go policy. No mandatory spending cap is inferred. Optional limits are deliberate user settings; authentication never means unlimited spending authority.
-8. Rights metadata accompanies content per item through import, derivation, export and publication. An authorized Lunet project can be used only within the grant and license it declares; adaptation does not transfer ownership or permit public redistribution. Unknown or incompatible rights block public export/publication and produce a useful reason.
+1. Uma pessoa pode abrir Fantasy com identidade Eco e uma sessão autorizada sem instalar/abrir Mai ou criar uma organização. Identidade não é permissão: membership, audiência, capability, grant e consentimento de custo são verificações separadas.
+2. O contexto da conversa é selecionado ou autorizado previamente por política. Participante solicitante, campanha, revisão atual do ruleset e operação pedida são explícitos. O grant é conferido novamente na execução e revogação vale para acesso futuro.
+3. O motor Fantasy recebe somente a projeção de domínio permitida para seu papel autorizado. Agentes jogadores veem a mesma audiência de seu assento; agente de Mestre só recebe `GmOnly` pela política de provedor e consentimento Fantasy. Agente Eco/Mai não herda autoridade de Mestre por participar da conversa, nem grant de campanha autoriza encaminhamento a provedor, export, trace, log, notificação ou outro terceiro.
+4. Mensagens não são eventos do jogo. Resultado de dado, decisão de regra, alteração de HP, revelação, mutação de campanha ou artefato salvo só é informado após validação e persistência pelo motor Fantasy. Falha de entrega não desfaz nem repete ação de jogo; mensagem aceita não prova que a ação ocorreu.
+5. Um histórico entre Products tem um dono e estado canônico de entrega/sync. Fantasy anexa referência estável autorizada, sem copiar e alterar transcrição independente. Continuidade Numa/Lunet/Fantasy preserva referências e escopo concedido sem ampliar grants.
+6. Criação/jogo solo e saves locais seguem disponíveis offline e standalone. Indisponibilidade de Mensagens, Hub, Mai, conta, provedor ou sessão remota não remove autoridade local de regras nem bloqueia jogo manual. Multiplayer compartilhado pode exigir autoridade remota conforme a decisão aberta DP-FAN-01.
+7. Uso de modelo informa modelo/provedor e custo ou `unknown` quando disponível, conforme pay-as-you-go. Nenhum teto de gasto obrigatório é presumido. Limites opcionais são escolhas explícitas do usuário; autenticação não significa autoridade de gasto ilimitada.
+8. Restrições e proveniência acompanham cada conteúdo na importação, derivação, exportação e publicação segundo Resource comum de 17. Projeto Lunet autorizado só pode ser usado no escopo do grant/licença; adaptação não transfere titularidade nem permite redistribuição pública. Direito/classificação desconhecidos bloqueiam export público ou processamento externo até serem esclarecidos.
 
-## Documentary composition checks
+## Verificações documentais de composição
 
-| Scenario | Expected evidence |
+| Cenário | Evidência esperada |
 |---|---|
-| A player asks through Messages for a new encounter in an authorized campaign | Fantasy sees only the granted campaign/rules context; validates its ruleset; persists a real encounter artifact; response links the artifact/revision. No artifact is claimed on failure. |
-| A GM asks a shared Eco agent to audit a Lunet-derived rules package | Explicit project/resource grant and allowed capability; preserve source revision and rights metadata; no campaign secret sent beyond the selected projection; model/cost disclosure follows Fantasy policy. |
-| Continue an authorized thread from Numa or Lunet in Fantasy | The same conversation authority and history reference are used; the user authorizes Fantasy campaign context separately; revocation blocks future access; no copied divergent transcript or silent account-to-campaign grant. |
-| Messages or provider is unavailable during solo session | User continues local rules, dice, campaign and saves manually; explicit availability state; no fabricated agent result or lost local action. |
-| Duplicate, delayed or failed message accompanies a remote game action | Message delivery and game resolution remain separate state machines; one `intentId` resolves once; no duplicate roll/effect from message retry. |
+| Jogador pede por Mensagens um encontro novo em campanha autorizada | Fantasy acessa somente o contexto concedido da campanha/regras; valida ruleset; persiste artefato real de encontro; resposta referencia artefato/revisão. Nenhum artefato é alegado em caso de falha. |
+| Mestre pede a agente Eco compartilhado auditoria de ruleset derivado de Lunet | Grant explícito do projeto/recurso e capability permitida; preserva revisão de origem e restrições comuns de proveniência/classificação; nenhuma informação de campanha é encaminhada a provedor, export, trace ou terceiro só por grant de campanha; divulgação de modelo/custo segue política Fantasy. |
+| Continuação em Fantasy de conversa autorizada no Numa ou Lunet | Mesma autoridade de conversa e referência do histórico; usuário autoriza contexto de campanha Fantasy separadamente; revogação bloqueia acesso futuro; sem transcrição divergente ou grant silencioso de conta à campanha. |
+| Mensagens ou provedor indisponível durante sessão solo | Usuário continua regras, dados, campanha e saves locais manualmente; indisponibilidade explícita; nenhum resultado de agente fabricado ou ação local perdida. |
+| Mensagem duplicada, atrasada ou falha acompanha jogada remota | Entrega e resolução do jogo permanecem máquinas de estado separadas; um `intentId` resolve uma vez; retry da mensagem não duplica rolagem/efeito. |
 
-These are composition scenarios, not hard-coded routes. They are documentary acceptance criteria; app tests, external-service tests, UX sessions and device validation remain future evidence and are not claimed here.
+Estes cenários testam composição genérica, não rotas codificadas. São aceites documentais; testes de app, serviços externos, sessões de UX e validação em aparelho são evidência futura e não são alegados aqui.

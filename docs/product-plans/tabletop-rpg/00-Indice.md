@@ -4,7 +4,7 @@
 
 ## Precedência
 
-1. Decisões do proprietário e adendos (ADD-0038, ADD-0034, ADD-0035); `MANIFEST.md` e NN-001..023; `AGENTS.md`.
+1. Decisões do proprietário e adendos (ADD-0038, ADD-0034, [ADD-0035 automação plena sem validação no aparelho](../../governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md)); `MANIFEST.md` e NN-001..023; `AGENTS.md`.
 2. `docs/eco/README.md`, [`16-Fantasy`](../../eco/16-Fantasy.md), [`17-Contratos`](../../eco/17-Contratos.md), [`18-Transicao`](../../eco/18-Transicao.md), protocolo `docs/governance/protocolo-estudo-desenvolvimento.md` §10.
 3. `apps/tabletop-rpg/{SPEC,ROADMAP,AGENTS}.md` (autoridade local de produto e de fases; este dossiê **não** cria roadmap concorrente).
 4. Este dossiê (estudo, proposta). Insumo prévio: [`fantasy-investigacao.md`](../../eco/investigacao-claude-1095/fantasy-investigacao.md), reutilizado e reverificado onde indicado.
