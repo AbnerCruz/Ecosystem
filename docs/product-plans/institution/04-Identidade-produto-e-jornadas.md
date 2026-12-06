@@ -65,7 +65,7 @@ Estado dessa descrição hoje: **[main]** a base (composição, fila durável, g
 | J8 | Revogação de autoridade | MAI-R11, R16 | grant e token **[teste-declarado]**; durante execução, ver §4.8 |
 | J9 | Backup, restauração e migração | MAI-R22 | backup/restore **[teste-declarado]**; migração de identidade **[lacuna]** |
 
-Os níveis de prova A/B/C/D seguem o 02 §1 (A headless/roteirizado, B servidor ou processo real, C IA real ou uso real, D humano/aparelho).
+Os níveis de evidência A/B/C/D seguem 02 §1. D é observação complementar de pessoa/aparelho, não aceite obrigatório; lacunas físicas ficam em `known_issues` conforme ADD-0035/NN-017.
 
 ## 4. Jornadas ponta a ponta
 
@@ -87,7 +87,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   - Assistente pessoal guiado, seletores no lugar de IDs digitados, escolha de modelo com preço informado/estimado/desconhecido: **[candidata]** (PR #1093 rascunho, não integrado). Instalação limpa em VPS (PR #1092): **[candidata]**.
   - Nunca testado com uma pessoa real (01 §5.16). Aparelho (moto g32): **[não testado]**.
 - **Falhas e o que o usuário vê.** Código de instalação errado ou reaproveitado: erro normalizado `{error:{code,message}}` e mensagem humana no app (`ApiException.Human`, `Screens.cs:39`) **[main]**; servidor inalcançável: ver §6; provedor sem credencial: a execução fica `waiting` com `credentials_missing: secret 'X' is not set` (`AgentRunner.cs:50`) **[main]**.
-- **Aceite.** Uma pessoa que não participou do desenvolvimento chega ao primeiro resultado sem instrução oral, cronometrado. **Nível D** (aparelho e pessoa) para a UX; **nível B** para instalação em VPS limpa (systemd real, hoje **[não testado]**). Sem D, a jornada fica "automated verified" apenas (ADD-0035: registrar em `known_issues`).
+- **Aceite.** **A:** concluir o fluxo e exibir primeiro resultado ou erro explicado em prova automatizada. **B:** instalação limpa em VPS com systemd real (hoje **[não testado]**). Uso físico não é gate nem validação humana pendente; limitações de aparelho que não tenham evidência são registradas em `known_issues` conforme ADD-0035/NN-017.
 
 ### 4.2 J2 — Compor uma organização (inclusive holding) por composição
 
@@ -111,7 +111,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   4. Aprovações e aceites podem ser delegados a mais de um humano (sem ponto único de falha).
 - **Hoje.** **[main]** o dono cria `principals.create_human` e recebe um **token** que entrega por canal externo (`Commands.Institution.cs:80`); revoga token e grant **[teste-declarado]**. **[lacuna]** convite, aceite, identidade Eco, papéis humanos granulares, múltiplos donos, "sair da organização", aprovador delegável (01 §S7). O contrato de Invitation e Identity está em 17-Contratos como direção **sem implementação** na Mai.
 - **Falhas e o que o usuário vê (desejado).** Convite expirado, já usado ou revogado: mensagem que diz qual e o que fazer; identidade Eco indisponível: a Mai continua para quem já está dentro e informa que **novos convites** dependem de identidade (não bloqueia o produto, NN-003).
-- **Aceite.** **A** (convite e aceite com identidade simulada) e **D** (dois humanos reais, em aparelhos). Depende de contrato do Eco (17). **[lacuna]**.
+- **Aceite.** **A** (convite e aceite com identidade simulada); quando implementado, **B** (dois principals reais com concessão e revogação verificadas). Depende do contrato Eco (17). **[lacuna]**. Limitações físicas que não forem testadas ficam em `known_issues`, sem criar etapa de aceite manual.
 
 ### 4.4 J4 — Missão desconhecida, investigada pela própria Mai
 
@@ -152,7 +152,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   - **Lacunas:** a missão não vira `blocked`/`failed` (só `executions.wait_reason`); efeito externo (`exec.run`, `web.fetch`, `files.write`) pode repetir após crash (MAI-R03); sem failover entre máquinas; sem varredor de aprovação expirada; reservas `held` órfãs (01 §S4).
   - Reinício de **processo real**, systemd, ARM e cliente móvel real: **[não testado]**.
 - **O que o usuário vê (desejado).** Em Trabalho, cada missão mostra estado, causa de espera em português, próxima tentativa, quem decide, custo acumulado. Hoje a UI mostra o estado da missão e a execução separados; a causa vem em `wait_reason` textual (**[main]**).
-- **Aceite.** **B:** `kill -9` do processo e reinício da máquina com missão em andamento; verificar retomada, contagem de efeitos e custo. **C:** missão real com IA real nessas condições. **D:** o dono fecha o app no aparelho e confirma o que vê ao voltar. Os modos de falha estão em [05 §6](05-Dominio-estados-e-falhas.md).
+- **Aceite.** **B:** `kill -9` do processo e reinício da máquina com missão em andamento; verificar retomada, contagem de efeitos e custo. **C:** missão real com IA real nessas condições. Observação do cliente em aparelho é complementar e, se não feita, entra em `known_issues`; não cria etapa de aprovação. Os modos de falha estão em [05 §6](05-Dominio-estados-e-falhas.md).
 
 ### 4.7 J7 — Revisão e aceite
 
@@ -185,7 +185,7 @@ Formato de cada jornada: **objetivo**, **passos desejados** (PROPOSTA), **hoje**
   2. Restauração em máquina nova inicia **pausada**; o dono revisa execuções interrompidas, reservas e aprovações antes de liberar.
   3. Migração de identidade: a instância restaurada é reconhecida como a mesma (ou como sucessora declarada), sem duplicar nem perder autoridade.
 - **Hoje.** `backups.export` (VACUUM INTO, manifesto SHA-256, AES-256-GCM opcional, sem segredos) e `restore` (pasta vazia, inicia pausado, marca execuções em andamento `interrupted`, devolve jobs `leased` a `queued`) **[main]** **[teste-declarado]** (`ExecutionTests.cs:334`). Lê o arquivo inteiro em memória (hipótese de escala). **[lacuna]** backup agendado ou fora da máquina; reservas `held` não são liberadas no restore; migração de identidade; segredos precisam ser reinformados.
-- **Aceite.** **B:** restaurar em máquina nova e retomar uma missão. **D:** o dono executa o roteiro sozinho. **[parcial]**.
+- **Aceite.** **B:** restaurar em máquina nova e retomar uma missão. **[parcial]**. Observação de uso humano pode ser registrada como evidência complementar, sem funcionar como gate ou validação humana pendente.
 
 ## 5. UX e acessibilidade
 
@@ -235,15 +235,15 @@ Definidos em [05 §8](05-Dominio-estados-e-falhas.md): **MAI-R21** (estado e cau
 
 | Jornada | A | B | C | D |
 |---|---|---|---|---|
-| J1 Primeiro uso | instância vazia (**[teste-declarado]**) | instalação limpa em VPS com systemd | assistente real guia a configuração | pessoa externa chega ao primeiro resultado |
+| J1 Primeiro uso | instância vazia (**[teste-declarado]**) | instalação limpa em VPS com systemd | assistente real guia a configuração | observação opcional; se ausente, `known_issues` |
 | J2 Compor | primitivos (**[teste-declarado]**) | n/a | duas estruturas distintas montadas pela Mai | n/a |
-| J3 Convidar | convite simulado | n/a | n/a | dois humanos reais |
+| J3 Convidar | convite simulado | dois principals reais | n/a | observação opcional; se ausente, `known_issues` |
 | J4 Desconhecida | n/a | n/a | missão sem método, trilha completa | n/a |
 | J5 Pedir recurso | pedido/bloqueio/decisão | n/a | agente real pede quando falta | n/a |
-| J6 Falha e retomada | simulado (**[teste-declarado]**) | kill -9 e reboot reais | missão real nessas condições | dono fecha o app no aparelho |
+| J6 Falha e retomada | simulado (**[teste-declarado]**) | kill -9 e reboot reais | missão real nessas condições | observação opcional; se ausente, `known_issues` |
 | J7 Aceite | autoconclusão impedida | n/a | caso adversarial | n/a |
 | J8 Revogação | cascata (**[teste-declarado]**) e durante passo | processo real | n/a | n/a |
-| J9 Backup | restore (**[teste-declarado]**) | máquina nova | n/a | dono executa sozinho |
+| J9 Backup | restore (**[teste-declarado]**) | máquina nova | n/a | observação opcional; se ausente, `known_issues` |
 
 Nenhum nível D será declarado por CI, emulador ou headless (NN-017, ADD-0035). O que não for testado no aparelho vai a `known_issues`, sem pendência humana criada.
 

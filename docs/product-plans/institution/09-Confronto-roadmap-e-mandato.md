@@ -31,7 +31,7 @@ Referências externas já estudadas e **não adotadas como dependência**: Tempo
 | C7 | `network_security_config.xml:6` permite texto claro global, enquanto o comentário diz "HTTPS everywhere" | 01 §S12 | Código × intenção | D4 |
 | C8 | `limits` do grant existe no modelo e no doc 15, mas nunca é lido | 01 §S7 | Promessa sem efeito | Decisão de desenho (aplicar ou remover) dentro de R15 |
 | C9 | Doc 15 (`Organization` com `owner` e `policies`) × código (sem owner por organização, sem policies); `Participant` como conta Eco × principal local | 01 §2.1 | Doc de destino × implementação | Normal para destino; entra em G2 da fatia |
-| C10 | Estados de missão `failed`, `blocked`, `waiting_approval` listados em `Commands.Work.cs:13` e nunca atribuídos; doc 15 os exige | 01 §S3 | Código × doc 15 | R10 |
+| C10 | Estados de missão `failed`, `blocked`, `waiting_approval` são descritos na UI, mas nunca atribuídos; `Commands.Work.cs:13` lista `blocked` e `waiting_approval` como estados abertos, enquanto `failed` aparece no front-end | 01 §S3; conferência do código registrada em #1101 REV-028 | Código × doc 15 | R10 |
 | C11 | Nome de produto: `ecosystem.json` ainda registra "Plataforma Institucional"; código/UI/AGENTS dizem "Instituição"; público é Mai | 01 §2.2 | Transição de marca | Permitido por ADD-0038/18-Transicao; reconciliar quando houver fatia de UI |
 | C12 | Comentário em `Db.cs:6` cita "ADR-0001 of this Product" sem documento correspondente | 01 §5.12 | Referência morta | Missão de produção |
 | C13 | Dois arquivos `ADD-0035-…` em `docs/governance/addenda/` (automação plena e lunet sem espelho) | `ls` | Colisão de ID fora do escopo Mai; **FATO** observado de passagem, **INFERÊNCIA** de impacto | Dono da governança; não tratado aqui |
@@ -95,15 +95,15 @@ Definições: [protocolo §10.3](../../governance/protocolo-estudo-desenvolvimen
 | Gate | Situação | O que falta |
 |---|---|---|
 | **G0 mandato** | Issue #1099 e comentários do proprietário definem escopo e perguntas Q0..Q13 | Nada além de registrar o mandato da missão de produção (§5) quando for aberta |
-| **G1 entendimento** | **Incompleto.** Auditoria interna (01) e cobertura de perguntas (02) em rascunho; este bloco (06–09) em rascunho; documentos 03–05 (referências, identidade/jornadas, domínio/estados) escritos por outro redator e **não revisados aqui** | (1) baseline real dos 46 casos (SDK); (2) revisão independente #1101 de 01–02 e dos demais; (3) pesquisa externa baseada em fontes primárias completas (a maior parte dos hosts está bloqueada; resumos de busca têm confiança média/baixa); (4) escuta de comunidades (Q13) com fontes verificadas; (5) reconciliação com #1092/#1093 quando integrarem; (6) teste de reconstruibilidade (§10.5) por revisor independente; (7) handoff da frente validado por `Check.cs` |
+| **G1 entendimento** | **Incompleto.** 03–05 foram escritos em paralelo com 06–09; esta revisão editorial verificou suas referências cruzadas principais e identificou os pontos de integração que dependem do contrato 17. A revisão independente #1101 deve revalidar coerência e reconstruibilidade neste SHA | (1) baseline dos 46 testes e `Check.cs` reproduzidos num ambiente com SDK; não executados nesta missão; (2) resposta independente #1101 ao SHA corrigido; (3) pesquisa externa apoiada por fontes primárias completas (alguns hosts permaneceram inacessíveis e a confiança das fontes secundárias está indicada em 03); (4) escuta de comunidades (Q13) com fontes primárias suficientes; (5) reconciliação com #1092/#1093 após resolução dos PRs; (6) handoff atualizado |
 | **G2 produção (por fatia)** | **Não alcançado** para nenhuma fatia | Por fatia: especificação suficiente (requisitos com aceite e método de prova já esboçados em 02/06/07/08), arquitetura e contratos justificados, riscos tratados, decisões D1–D10 relevantes registradas, ADR para esquema versionado e estados de missão (NN-011); para F6, contratos Eco congelados e consumidores reais |
 | **G3 integração** | Não aplicável a este dossiê | Definition of Done, CI e evidências no código de cada fatia; integração pelo integrador automático (ADD-0034/0035) |
-| **G4 lançamento** | Fora do alcance | Estágio definido pelo proprietário (D10); artefato e provas de distribuição, migração e recuperação (R40, R42, R45); prova C real; D onde exigido, sem alegar validação física que não ocorreu |
+| **G4 lançamento** | Fora do alcance | Estágio definido pelo proprietário (D10); artefato e provas de distribuição, migração e recuperação (R40, R42, R45); prova C real; questões sem validação em aparelho registradas em `known_issues` (ADD-0035), sem etapa de validação humana pendente |
 
 ## 7. O que ficou como lacuna nesta frente
 
 - Resultado de qualquer teste, build ou execução (sem SDK).
-- Leitura integral dos documentos 03–05 (escritos em paralelo) e requisitos MAI-R16..R39, se existirem.
+- Requisitos MAI-R25..R39 não são definidos; a faixa está reservada e sem requisito canônico atual.
 - Contrato original do MVP (ausente do repositório).
 - Verificação independente (#1101) e teste de reconstruibilidade.
 - Escuta de comunidades com evidência primária, e a página indicada da Temporal (proxy 403).

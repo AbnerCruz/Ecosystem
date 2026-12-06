@@ -18,7 +18,7 @@ A direção aprovada pelo proprietário é Eco (ecossistema), Hub (acesso), Numa
 Os documentos abaixo aprofundam cada produto e complementam, sem substituir, esta especificação transversal:
 
 - [Hub — dossiê de fundação](../product-plans/hub/00-Indice.md)
-- [Numa — dossiê de fundação](../product-plans/numa-dinamico/dossie/00-Indice.md), incluindo [reconciliação Eco](../product-plans/numa-dinamico/dossie/11-Reconciliacao-Eco.md) e [contratos e provas](../product-plans/numa-dinamico/dossie/12-Contratos-e-provas.md)
+- [Numa — integração Eco](13-Numa.md) e [dossiê de fundação](../product-plans/numa-dinamico/dossie/00-Indice.md), incluindo [reconciliação Eco](../product-plans/numa-dinamico/dossie/11-Reconciliacao-Eco.md) e [requisitos, gates e estado Eco](../product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md)
 - [Lunet — dossiê de fundação](../product-plans/lunet2d/00-Indice.md)
 - [Mai — dossiê de fundação](../product-plans/institution/README.md)
 - [Fantasy — dossiê de fundação](../product-plans/tabletop-rpg/00-Indice.md)
