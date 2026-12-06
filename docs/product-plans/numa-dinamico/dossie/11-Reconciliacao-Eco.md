@@ -59,26 +59,11 @@ FATO: E/README:6 chama "Dossiê de estudos 00–11" ao pacote [docs/proposals/ec
 
 Regra de leitura: onde 00–10 dizem "Urbe" ou "apps/urbe", ler "o produto Numa em sua implementação histórica" **[candidata]**. O dossiê original mistura os nomes (00-Indice.md:3 "apps/urbe"; 10:5); nenhuma contradição semântica, só de nomenclatura.
 
-### 2.2 Taxonomias de referência (INFERÊNCIA / PROPOSTA [candidata])
+### 2.2 Taxonomias de referência (reconciliação, sem autoridade duplicada)
 
-Quatro vocabulários coexistem:
+As modalidades de `ResourceRef` têm uma única definição canônica em [17 — Contratos e estados de plataforma](../../../eco/17-Contratos.md). O Numa consome esse contrato e não cria uma enumeração paralela. O contrato estabelece seis modalidades: viva, histórica, cópia independente, derivação com proveniência, snapshot de execução e vinculação bidirecional explicitamente autorizada. A referência também pode conter seletor de escopo/instante; seletor é parâmetro de resolução, não uma sétima modalidade. Estados do recurso e da referência continuam sendo os definidos em 17.
 
-| Fonte | Termos |
-|---|---|
-| 06:82-87; 09:95 | viva · contextual (escopo/instante) · fixada em revisão (histórica) · exportação congelada |
-| E/13 (NUM-E03) | viva · histórica · cópia · snapshot |
-| E/17:39 (estado de **recurso**) | live · tombstoned · archived |
-| E/17:39 (estado de **referência**) | resolvível · ausente · sem permissão · incompatível · revisão expirada |
-
-Equivalência proposta (tabela a ser confirmada em G2; **não é decisão**):
-
-| Dossiê (06/09) | Eco (13) | Observação |
-|---|---|---|
-| referência viva | viva | Resolve a revisão atual da fonte, sujeita a grant. |
-| referência contextual | viva com **seletor** de escopo/instante (E/17:34 "seletor") | "Contextual" **some** em E/13; proposta: é viva ou histórica parametrizada, não uma quinta modalidade. [lacuna] confirmar. |
-| fixada em revisão / histórica | histórica | Recurso + revisão (E/17:34). Pode virar "revisão expirada" (E/17:39) se a retenção a descartar: regra de retenção ainda inexistente [lacuna]. |
-| (inexistente em 06) | **cópia** | Nova identidade desvinculada da origem. No dossiê aproxima-se de "copiar projeto" cuja semântica é decisão aberta (05:190; 09:90). |
-| exportação congelada | snapshot | Snapshot Eco = conjunto consistente de revisões com dependências transitivas (09:95); "exportação" é o artefato produzido (PDF etc.), que "não reescreve história" (E/13:13). |
+Reconciliação dos termos históricos de Numa 06:82–87 e 09:95, mantidos aqui apenas como mapeamento informativo, não como decisão: “viva” mapeia para modalidade viva; “contextual” é resolvida por modalidade viva ou histórica parametrizada por seletor, conforme contrato e autoridade do recurso; “fixada em revisão” corresponde a referência histórica; “exportação congelada” pode ser representada por snapshot quando a semântica exigida é conjunto consistente de revisões e dependências. Cópia, derivação e vinculação não têm equivalentes diretos nos textos 06/09 e devem seguir as definições de 17. O Numa não infere equivalência de direitos ou propagação de revogação a partir desse mapeamento. Política de retenção e validade de revisões permanece requisito/prova futura, não decidida por esta reconciliação.
 
 ### 2.3 Termos de dados
 

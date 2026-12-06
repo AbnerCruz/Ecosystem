@@ -16,7 +16,7 @@ Fonte primária: [13-Numa](../../../eco/13-Numa.md) (E/13), [17-Contratos](../..
 | ID | Fonte | Comportamento normal | Falhas / limites | Dependências | Aceite | Prova | Estado |
 |---|---|---|---|---|---|---|---|
 | **NUM-R01** Glossário único Numa/Urbe e dossiês | 11 §2.1, §1.5; E/13:3; E/18:57 | Documentação nova usa "Numa"; "Urbe" só para nome técnico histórico, com mapeamento declarado | Link para "dossiê" ambíguo (§1.5 do 11) | DP-NUM-07 | Revisor reconstrói a distinção sem ajuda; links com caminho completo | A (checagem documental) | proposto |
-| **NUM-R02** Equivalência de modalidades de referência | 06:82-87; 09:95; E/13 (NUM-E03); E/17:39 | Tabela do 11 §2.2 confirmada ou emendada em G2; cada referência declara viva/histórica/cópia/snapshot | "contextual" sem lugar (11 §2.2); revisão expirada | NUM-R04 | Cada modalidade tem estados e comportamento sob revogação, renomeação e retenção especificados | A (testes de contrato) + decisão | proposto |
+| **NUM-R02** Consumo das modalidades de referência | 06:82-87; 09:95; E/13 (NUM-E03); contrato canônico E/17 § ResourceRef | Numa usa as seis modalidades e seletores definidos uma única vez em E/17; não mantém enumeração própria. Mapeamento dos termos históricos em 11 §2.2 é informativo | seletor contextual ausente/incompatível; revisão expirada; direitos ou derivação não propagados | NUM-R04 | Cada modalidade/seletor tem resolução, estado e comportamento sob revogação, renomeação e retenção definidos no contrato, com aceites do Numa | A (testes de contrato) + decisão | proposto |
 | **NUM-R03** Rastreabilidade do delta | 11 §3 | Cada linha do delta vira requisito, decisão ou nota | Delta desatualizado quando 00–10/Eco mudam | NUM-R20 | Matriz delta→requisito sem órfãos | A | proposto |
 | **NUM-R04** ID semântico ↔ recurso Eco | 05:180-201; 09:47; E/17:34; AGENTS §1.2 `.urbe/notas.json`; NN-001 | Todo valor/entidade/campo/nota referenciável tem identidade estável distinta de nome, valor e caminho; mapeável a `provider/tipo/ID/revisão/seletor`; **uma autoridade por conceito** | Colisão de nomes; renomeação externa (08:49 "ambiguidade não deve inventar identidade"); dois registros divergentes | DP-NUM-03 | Renomear/mover/copiar/excluir/restaurar preservam ou diagnosticam referências; nunca caminho/e-mail como identidade | A; B quando houver registro Eco | proposto |
 
@@ -157,7 +157,7 @@ Feedback de sincronização citado em 13-Numa torna detecção visível de confl
 - **G-02** auditoria integral atualizada do código/CI/contratos (08 é seletivo; este complemento não a refaz).
 - **G-03** escuta das comunidades (aprovam/rejeitam/desejam). Há só duas discussões públicas de uma comunidade como sinal de risco para sync/conflitos; faltam feedback sobre autoria agentiva, acessibilidade, direitos e curso, e cobertura comunitária mais ampla.
 - **G-04** mapa de UX e acessibilidade (10:61).
-- **G-05** modelo comum de direitos/licenças de conteúdo e anexos e mapeamento das modalidades de ResourceRef à taxonomia local; proveniência da origem não é licença de redistribuição.
+- **G-05** confirmação e prova de consumo do esquema comum candidato de direitos/licenças e proveniência em E/17 § ResourceRef para conteúdo e anexos; proveniência da origem não é licença de redistribuição.
 - **G-06** medições de desempenho/plataforma.
 - **G-07** IDs para requisitos de produto de 10 §3/§5.
 - **G-08** matriz feedbacks/problemas→requisitos (10:63).
