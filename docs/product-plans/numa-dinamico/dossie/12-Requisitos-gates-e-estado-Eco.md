@@ -124,8 +124,8 @@ Autoridade do roadmap: o **ROADMAP do produto** (a ser criado no próprio Produc
 | Gate (protocolo:107-111) | Estado desta frente | O que falta |
 |---|---|---|
 | **G0 mandato** | Mandato 10 + ADD-0038 + 13-Numa: **[main]**. Conflitos DP-NUM-01/04 não resolvidos | Decisões pendentes propostas em 11 §9 |
-| **G1 entendimento** | **Não alegado.** Dossiê 00–10 é estudo substancial, mas datado (08:7), sem comunidades (G-03), sem UX (G-04), sem auditoria atualizada com Eco/CI/concorrência (E/18:48) | Auditoria atualizada (T1); comunidades; UX; decisão DP-NUM-03/04/05; relatório de lacunas G-01..G-09 |
-| **G2 produção** | **Não alegado.** Sem requisitos com prova executada, sem revisão independente (§10.5), sem provas T2 | NUM-R21..R24; ADR de arquitetura/local do código (NN-011); schemas/contratos (E/17:19); revisão de reconstruibilidade |
+| **G1 entendimento** | **Não alegado.** Dossiê 00–10 é estudo substancial, mas datado (08:7); há apenas sinal comunitário limitado para conflito/sync (G-03), UX/acessibilidade (G-04) e auditoria atualizada com Eco/CI/concorrência ainda faltam (E/18:48) | Auditoria atualizada (T1); escuta comunitária representativa; UX; decisão DP-NUM-03/04/05; relatório de lacunas G-01..G-09 |
+| **G2 produção** | **Não alegado.** A revisão documental independente existe no checkpoint `16d8134`, mas precede estas mudanças e ainda requer revalidação do SHA candidato; não há provas T2 executadas | Revalidação de reconstruibilidade; NUM-R21..R31; ADR de arquitetura/local do código (NN-011); schemas/contratos (E/17:19) |
 | **G3 integração** | Fora de alcance (não há código) | Definition of Done, CI e evidência quando houver produção autorizada |
 | **G4 lançamento** | Fora de alcance | Estágio **do proprietário** (DP-NUM-01); artefato, distribuição, migração e recuperação (NUM-R11, NUM-R18); aparelho tratado como `known_issues` (DP-NUM-02), nunca inventado |
 
@@ -133,18 +133,34 @@ Mapa dos nove itens de 10 §7: 10:114 → G2/G3; 115-116 → G3 (provas A/B); 11
 
 Frentes independentes enquanto decisões aguardam (AGENTS.md §1: avançar o independente): fechar lacunas de documentação (G-03/G-04), preparar desenhos de prova T2 sem executar, e levar DP-NUM-* à governança.
 
+### 4.1 Mensagens Eco e autoria nativa — requisitos candidatos
+
+Estes requisitos refinam NUM-E03–E05, NUM-R14–R17 e o complemento em [13-Numa](../../../eco/13-Numa.md#mensagens-eco-e-autoria-nativa-complemento-candidato). São candidatos documentais, não contratos implementados nem autorização de produção. Requisitos para identidade comum do agente, transporte e grant composto dependem de decisões/contratos Eco (REV-006/009/010); Numa especifica o comportamento de domínio e consome esses contratos.
+
+| ID | Requisito candidato | Aceite documental/técnico futuro | Estado |
+|---|---|---|---|
+| NUM-R25 | Mensagens no Numa expõem conversas de humanos/agentes por identidade Eco autenticada, com autoria verificável separada do texto gerado. | Em conversa, emissor e agente resolvem a um principal; conteúdo sem assinatura/atribuição confiável não aparece como autoria verificada. | Proposto; sem prova |
+| NUM-R26 | Sessão autenticada não concede acesso implícito a vault/projeto; cada ação respeita scope/audience, recurso, grant e capability autorizados, com revogação efetiva. | Leitura e escrita fora do scope são negadas; revogar impede operação posterior, inclusive execução iniciada por delegação expirada. | Proposto; sem prova |
+| NUM-R27 | Agente autorizado pode gerar curso como objetos Numa reais, respeitando invariantes de editor/Inspector e mostrando plano, progresso, fontes, efeitos, diff e falhas parciais. | Após autorização, artefatos existem no vault e podem ser abertos/editados; simular sucesso ou responder só com texto não satisfaz o aceite. | Proposto; sem prova |
+| NUM-R28 | Proveniência acompanha cada artefato e referência até revisão/fontes, agente/ator, capability/grant, aprovação e restrição/direito conhecido. | Auditoria reconstrói origem e permissões; falta de metadado de direito bloqueia distribuição, sem impedir trabalho privado permitido. | Proposto; sem prova |
+| NUM-R29 | Conversa, missão e artefato têm estados explícitos de sync/entrega, autorização, execução e persistência; retries não duplicam mensagens nem operações. | Simular desconexão, conflito, retry e recuperação preserva dados, mostra pendências e nunca declara execução remota sem recibo. | Proposto; sem prova |
+| NUM-R30 | Mensagens e agentes não tornam Numa dependente de Hub/Mai: autoria local, edição, cálculo, revisão e recuperação do vault permanecem utilizáveis sem serviço. | Em modo offline ou indisponibilidade, operações locais continuam e limitações remotas são expostas sem descartar conteúdo pendente. | Proposto; sem prova |
+| NUM-R31 | Continuidade de conversa entre Products transfere referências e estado somente com visibilidade/grants compatíveis, sem criar histórico autoritativo divergente. | Reabrir em outro Product preserva identidade/referências autorizadas; revogação/ausência de permissão é diagnosticada e não expõe o conteúdo. | Proposto; sem prova |
+
+Feedback de sincronização citado em 13-Numa torna detecção visível de conflitos, revisão de mudanças e restauração critérios explícitos; é amostragem comunitária pequena e não substitui G1. Fontes primárias e limites estão no próprio complemento 13.
+
 ---
 
 ## 5. Lacunas e limites desta frente
 
 - **G-01** jornadas do produto concluído por perfil (escritor, estudante, operação, desenvolvedor).
 - **G-02** auditoria integral atualizada do código/CI/contratos (08 é seletivo; este complemento não a refaz).
-- **G-03** escuta das comunidades (aprovam/rejeitam/desejam). Não houve pesquisa externa nova nesta frente.
+- **G-03** escuta das comunidades (aprovam/rejeitam/desejam). Há só duas discussões públicas de uma comunidade como sinal de risco para sync/conflitos; faltam feedback sobre autoria agentiva, acessibilidade, direitos e curso, e cobertura comunitária mais ampla.
 - **G-04** mapa de UX e acessibilidade (10:61).
-- **G-05** direitos e licenças de conteúdo e anexos.
+- **G-05** modelo comum de direitos/licenças de conteúdo e anexos e mapeamento das modalidades de ResourceRef à taxonomia local; proveniência da origem não é licença de redistribuição.
 - **G-06** medições de desempenho/plataforma.
 - **G-07** IDs para requisitos de produto de 10 §3/§5.
 - **G-08** matriz feedbacks/problemas→requisitos (10:63).
-- **G-09** teste de reconstruibilidade independente (protocolo §10.5): não executado; sem revisor independente disponível.
+- **G-09** teste de reconstruibilidade independente (protocolo §10.5): há relatório independente no checkpoint `16d8134` em `docs/eco/revisao-1095/`; revalidação sobre este candidato permanece pendente. Nenhum aceite técnico foi executado.
 - Não foram lidos linha a linha: `docs/eco/12`, `14`, `16` e `docs/proposals/eco-foundation/05–11` (só trechos), nem ADRs além dos citados (0034, 0051, 0052 existem). O dossiê não foi comparado byte a byte com o pacote original (zip indisponível); só se sabe que um commit o introduziu (bb7539a, segundo a investigação) **[não testado]**.
 - Nenhum teste, build, CI ou aparelho. Nada aqui afirma saúde do código.
