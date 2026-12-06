@@ -37,7 +37,7 @@ INFERÊNCIA: são compatíveis se lidas por escopo (produto / método / arquitet
 
 ### 1.4 Por que este arquivo não está no índice (FATO / PROPOSTA)
 
-FATO: 00-Indice.md lista 01–09 na tabela (:9-17) e cita o 10 só no rodapé (:41); o 00 aponta `apps/urbe` (:3). A instrução da frente é preservar 00–10 byte a byte. **Feito neste complemento:** descoberta por [13-Numa](../../../eco/13-Numa.md), que aponta para 11, 12 e para a revisão independente em `docs/eco/revisao-1095/`; a inclusão do próprio 13 na sequência Eco é alteração do índice `docs/eco/README.md` sob ownership da Mai (REV-002), ainda a confirmar após push.
+FATO: 00-Indice.md lista 01–09 na tabela (:9-17) e cita o 10 só no rodapé (:41); o 00 aponta `apps/urbe` (:3). A instrução da frente é preservar 00–10 byte a byte. **Feito neste complemento:** descoberta pela porta atual [`README.md`](../README.md) e por [13-Numa](../../../eco/13-Numa.md), que aponta para 11, 12 e para a revisão independente em `docs/eco/revisao-1095/`. O índice da fundação já lista 13-Numa; esse caminho preserva o índice histórico 00 sem editar 00–10.
 
 ### 1.5 Ambiguidade de "dossiê" (FATO / PROPOSTA)
 
@@ -236,8 +236,8 @@ Falhas: referência quebrada/revogada diagnosticada (E/13:17); dependência não
 
 ### 7.3 Lunet e Fantasy
 
-- **Lunet** (E/14): Numa pode ser fonte de recurso (texto, dados, mídia) para jogos e receber artefatos, sempre por capabilities; **nenhuma dependência direta Numa↔Lunet2D** (NN-002). Ver §8 para a IDE.
-- **Fantasy** (E/16): campanha/mundo/ficha como domínio próprio; Numa pode fornecer notas/mapas/handouts como recursos referenciados com direitos. Não definir integração específica nova (E/17:40 "sem integração específica nova"). Fantasy é prova de extensibilidade: o Numa não ganha caso especial para ele. **[lacuna] L-04:** não foram lidos protocolos de FAN-E01–E08 além do necessário; confirmar com a frente Fantasy.
+- **Lunet** (E/14): Numa pode ser fonte de recurso (texto, dados, mídia) para jogos e receber artefatos, sempre por capabilities; **nenhuma dependência direta Numa↔Lunet2D** (NN-002). Ver §8 para a IDE. Pela direção aprovada de Mensagens Eco (#1095, comentário 7445443416), a mesma identidade/conversa pode continuar entre Numa e Lunet sob visibilidade e grants válidos, sem exigir Mai aberta/instalada nem copiar para dois históricos autoritativos. Isso é composição genérica de comunicação/execução Eco; projeto, ferramentas, jogos e efeitos continuam sob autoridade Lunet. As capabilities de domínio do Numa só são consumidas quando descobertas e autorizadas; mensagens não são atalho para editar projeto Lunet.
+- **Fantasy** (E/16): campanha/mundo/ficha e regras como domínio próprio; Numa pode fornecer notas/mapas/handouts como recursos referenciados com direitos. Pela mesma direção, Fantasy pode ser participante de uma conversa Eco e receber referência/artefato Numa somente se política, grant e direitos permitirem; Fantasy continua dono da autoridade de regras e dos dados privados de campanha/personagem. Não definir integração específica nova (E/17:40 "sem integração específica nova"). Fantasy é prova de extensibilidade: o Numa não ganha caso especial para ele. **[lacuna] L-04:** os complementos relevantes da frente Fantasy e seus protocolos precisam ser cotejados na revisão transversal; esta proposta não inventa capability Fantasy.
 
 ---
 
