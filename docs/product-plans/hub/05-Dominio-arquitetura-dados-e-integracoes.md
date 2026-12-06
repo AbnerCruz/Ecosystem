@@ -7,28 +7,32 @@ Tudo **[candidata]** salvo indicação. Arquitetura técnica final é condiciona
 |---|---|---|---|
 | Conta | ID estável não baseado em e-mail, perfil, método de auth | Identidade Eco | até exclusão solicitada + janela legal (**[lacuna]**) |
 | Dispositivo | ID, nome, plataforma, última atividade, estado de revogação | Identidade Eco | enquanto conta |
-| Sessão | ID, dispositivo, audience, expiração, estado | Identidade Eco | curta; refresh no cofre do SO |
+| Sessão | ID, dispositivo, audience, expiração, estado | Identidade Eco | curta; refresh no cofre do SO; autenticação não autoriza operações de domínio |
 | Produto | ID técnico + nome público, plataformas, requisitos | Catálogo | n/a |
 | Versão/Release | número, canal, notas, data | Catálogo | n/a |
 | Artefato | URL, hash SHA-256, tamanho, plataforma, assinatura/pin | Catálogo (assinado) | n/a |
 | Instalação | produto, versão de pacote, signatário, local | SO (leitura) | local |
-| Convite | emissor, recurso, papel, expiração, estado | domínio dono | até expirar |
-| SyncState (por produto) | pendências, última revisão confirmada, conflitos | domínio e réplicas | local |
-| Entitlement (Lunet) | conta, asset/jogo, direitos | Lunet | **fora do Hub** (DP-03) |
+| Convite | emissor, conta destinatária, recurso, papel solicitado, expiração, estado | domínio dono | até expirar; aceitar/rejeitar é operação no domínio, mesmo quando descoberta/aviso venha do Hub |
+| SyncState (por produto) | pendências, última revisão confirmada, conflitos | domínio e réplicas | cache local do Hub é projeção datada, sem autoridade |
+| Entitlement (Lunet) | conta, asset/jogo, direitos | domínio Lunet; fronteira com eventual catálogo/comércio Eco requer decisão (DP-03/REV-004) | **fora do Hub**; não inferir direito de instalação/uso pela presença do produto na biblioteca |
+| Conversa Eco | ID opaco, participantes tipados, revisão e referência de continuação | **lacuna: autoridade única de Mensagens precisa de contrato transversal** | Hub não retém histórico como autoridade nem cria réplica divergente |
 
 ## 2. Regras de domínio
 1. Estado de instalação vem do SO, não de memória ou notificação; "instalado" só após confirmação de sessão+token+consulta do pacote [main] (`InstallationResultPolicy`, inv.).
 2. Nenhum downgrade nem substituição de pacote com assinante diferente (`InstallationPolicy.cs:57-77`) [main].
 3. Mapeamento nome público→ID técnico é dado do catálogo; nunca derivado do nome (corrige a fragilidade de `product.Id + "-v"`, H1).
-4. Operação sensível revalida identidade e grant na hora; cache não concede.
+4. Operação sensível revalida identidade, audience do cliente e grant emitido pelo domínio dono na hora; SSO autentica, mas cache não concede nem a sessão da conta vira permissão universal.
 5. Contas nunca se mesclam; logout oferece manter/exportar/remover dados locais por consentimento.
 6. Desinstalar ≠ excluir conta; revogar dispositivo ≠ apagar bytes já baixados.
-7. Não anunciar "sincronizado" sem ACK; perda de ACK → retry idempotente ([17](../../eco/17-Contratos.md)).
+7. Não anunciar "sincronizado" sem ACK persistido pelo domínio; perda de ACK → retry idempotente ([17](../../eco/17-Contratos.md)). O Hub só exibe revisão, pendência e idade recebidas; estado visual não confirma sync por si.
+8. Mensagens têm uma autoridade e um histórico canônicos. Uma referência de conversa entre produtos é opaca e autorizada; o destino autentica-se em fluxo nativo e revalida audience, domínio e grants. O Hub não possui transporte ou memória de agente. O contrato e o serviço responsável permanecem em aberto. Indisponibilidade da conversa não bloqueia criação, edição ou jogo locais.
 
 ## 3. Máquinas de estado (de 12-Hub; transições propostas)
 **Aplicação (por produto/dispositivo):** `desconhecido → não instalado | instalado`; `não instalado → instalável` (compatível e artefato resolvido); `instalável → baixando → verificando → aguardando SO → instalado`; qualquer passo → `falha` (com causa e ação); `instalado → atualização disponível → baixando…`; `incompatível` quando requisito/arquitetura não atende. Hoje [main] cobre "versão instalada desconhecida" e as etapas baixar→verificar→SO só para APK do Lunet.
 **Sessão:** `visitante → autenticando → autenticada → expirada | revogada`; `autenticada → offline com dados autorizados` (não concede novas permissões remotas).
 **Sync (por produto):** `não configurado → pendente → transferindo → atualizado (revisão confirmada) | conflito | bloqueado`.
+**Convite (Hub como apresentador, domínio como autoridade):** `recebido → conta destinatária autenticada → aceito pelo domínio | rejeitado | expirado | revogado`; divergência de conta não transfere o convite sem confirmação explícita.
+**Continuidade de conversa (se contrato for aprovado):** `referência recebida → destino autenticado → grant revalidado → histórico acessível na revisão autorizada`; falha de identidade, audience, grant, rede ou domínio bloqueia com estado claro, sem servir cópia local obsoleta.
 **Falhas modeladas:** rede, DNS, certificado, quota/disco, hash divergente, assinatura incompatível, consentimento negado, permissão de instalação revogada, IdP indisponível, token revogado, catálogo expirado/ inválido (assinatura), dado do GitHub limitado por rate limit (60/h sem token, `HubLoader.cs:6-7`).
 
 ## 4. Arquitetura proposta (separação de responsabilidades)

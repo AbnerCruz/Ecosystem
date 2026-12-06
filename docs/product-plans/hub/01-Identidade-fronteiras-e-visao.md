@@ -53,8 +53,18 @@ Efeito prático para o requisito: HUB-02 diz "Lunet (abre Lunet Hub)". Interpret
 | Convite | Domínio que concede acesso | notificação |
 | Estado de sync | Domínio e réplicas | contador/pendência |
 | Registro técnico de desenvolvimento | GitHub, portal, governança | nada na UX de usuário |
+| Mensagens, conversas, participantes e histórico | **[lacuna normativa]** autoridade única a definir no contrato transversal; Hub só cliente/projeção se vier a expor essas mensagens | nenhuma cópia divergente; sem transcrição paralela |
+| Agentes, execução e capacidades | runtimes/capabilities autorizados por domínio; Mai organiza pessoas, equipes, missões, recursos, autoridade e orçamento | Hub não executa, não concede acesso e não é proxy obrigatório |
 
 Cache, notificação e estado de tela **não** são autoridades; revalidar a operação ([12-Hub](../../eco/12-Hub.md)).
 
-## 7. Mandato resumido
+## 7. Mensagens Eco e continuidade — fronteira do Hub
+
+**Direção aprovada pelo proprietário** ([mandato #1095, comentário 7445443416](https://github.com/AbnerCruz/Ecosystem/issues/1095#issuecomment-7445443416)): Numa e Lunet devem oferecer superfícies nativas de Mensagens com pessoas, agentes e grupos. A identidade Eco e uma sessão autorizada bastam para iniciar o uso permitido; não se exige abrir/instalar a Mai nem criar uma organização. Mai especializa-se em organização e controle, mas não é backend obrigatório. A direção exige autoridade e visibilidade únicas para conversas, participantes distinguíveis, contexto com escopo mínimo, grants por domínio, revogação, estados de entrega/sincronização/falha e continuidade autorizada entre produtos. SSO autentica; cada domínio autoriza separadamente. Estar na conta ou numa conversa não dá acesso universal, orçamento ilimitado nem permissão de execução.
+
+**Consequência para o Hub:** não é dono de Mensagens, de histórico de conversa, memória de agente, execução ou decisão de grant; não instala nem abre Mai como condição para Numa/Lunet usarem as capacidades já autorizadas. O Hub pode, depois de pesquisa e contrato aprovados, apresentar descoberta de conversas/convites e estado de continuidade como cliente fino. Até essa definição, não propõe uma nova caixa de entrada nem espelha conteúdo. Se abrir uma conversa em outro produto, o destino recebe apenas uma referência opaca autorizada; a sessão é obtida pelo fluxo nativo e cada produto revalida sua audience, domínio e grants. Sem serviço ou rede, o Hub informa indisponibilidade e não retém mensagens como autoridade.
+
+Jornada mínima: a pessoa recebe ou inicia uma conversa no Numa/Lunet sem conhecer Mai; muda para outro produto que oferece o mesmo contrato de conversa; vê histórico, referências e trabalho somente se sua identidade e permissões ainda autorizarem; pode continuar localmente o trabalho essencial do produto quando Hub, Mai, mensageria ou rede estiver indisponível. O Hub não adiciona etapa obrigatória a essa jornada.
+
+## 8. Mandato resumido
 G0 deste produto: direção clara (DEC-0072, ADD-0038 [main]); escopo e critérios de sucesso em [08](08-Requisitos-testes-e-evidencias.md)/[09](09-Roadmap-mandato-e-gates.md) [candidata]. Faltam decisões do proprietário para fechar G0 integral (DP-01..DP-08).
