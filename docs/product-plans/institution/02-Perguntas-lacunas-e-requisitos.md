@@ -11,9 +11,9 @@
   - **A** — teste headless com modelo roteirizado (plataforma).
   - **B** — execução real em servidor (processo, systemd, VPS).
   - **C** — missão real com IA real.
-  - **D** — uso humano ou aparelho.
+  - **D** — observação de uso humano ou aparelho, quando houver evidência disponível. É complementar e **nunca um gate de aceite ou etapa de validação humana pendente**.
 
-  CI, emulador ou headless nunca contam como D (NN-017, ADD-0035; o que faltar vai para `known_issues`).
+  CI, emulador ou headless nunca contam como D (NN-017, ADD-0035). Ausência de evidência física vai para `known_issues`, sem suspender integração ou criar aceite manual.
 - **P4 — Limites reais.** Nenhum requisito promete execução ilimitada. Os limites (orçamento, passos, profundidade, nó único) são explícitos, configuráveis e explicados, sem limitador arbitrário.
 
 ## 2. Cobertura das perguntas do proprietário (comentário de #1099)
