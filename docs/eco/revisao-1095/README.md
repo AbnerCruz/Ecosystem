@@ -112,3 +112,10 @@ Formato: ID · severidade · local · achado · correção sugerida. Caminhos re
 Não substitui a decisão do proprietário, não registra decisão em `decisions.json`, não altera dossiê, não declara G1/G2 e não prova que os produtos funcionam. Cumpre o §10.5 **para os arquivos que li** e declara abaixo o que ficou sem leitura integral; um segundo revisor deveria cobrir Hub 02–04/06, Numa 01–09, Lunet 03–06/08/11, Mai 01/03/05/06 e Fantasy 02–04.
 
 Arquivos desta revisão: [01-Reconstrucao-por-produto.md](01-Reconstrucao-por-produto.md), [02-Coerencia-transversal.md](02-Coerencia-transversal.md), [03-Jornadas-e-composicao.md](03-Jornadas-e-composicao.md).
+
+## 8. Revalidações do PR #1102
+
+- [Bloqueios de estrutura e precedência](04-Revalidacao-dos-bloqueios.md)
+- [Primeira reconstrução transversal e 32 achados](05-Reconstrucao-e-achados.md)
+- [Revalidação dos candidatos por lote](06-Revalidacao-integrada.md)
+- [Parecer conjunto de reconstrução e composições](07-Parecer-de-reconstrucao.md)
