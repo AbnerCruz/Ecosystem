@@ -1,19 +1,19 @@
 # Hub do Eco — dossiê de fundação (frente #1096, missão #1095)
 
-**Data:** 05/12/2026. **Estado:** estudo documental candidato. Não é ordem de implementação, não autoriza código nem scaffolding (protocolo §10.3, sem G2). **Base:** `main` 69838fca778c9f46d09de7b7577e37d4a96384b8 (a árvore pode ter avançado; fixe o commit antes de qualquer produção). **Produto:** Hub do Eco (ID técnico `hub`, `apps/hub`, `ecosystem.json`). **Redação:** Sonnet 5.5 (claude-sonnet-5-5), esforço de raciocínio não verificável. **Nenhum teste foi executado, nada foi compilado, não há .NET SDK**; todo teste citado é **[teste-declarado]**.
+**Data:** 06/12/2026. **Estado:** estudo documental candidato em revalidação. Não é ordem de implementação e não autoriza código nem scaffolding (protocolo §10.3, sem G2). **Base de auditoria:** `main` 69838fca778c9f46d09de7b7577e37d4a96384b8 (#1094); **base de revisão documental:** 16d813446520aa4ea0548de1af293a0c45ff95e (#1101). **Produto:** Hub do Eco (ID técnico `hub`, `apps/hub`, `ecosystem.json`). Dossiê inicial 00–09 publicado em `9415feb6` por `claude-sonnet-5-5`, esforço medium; correções de revalidação feitas nesta frente com GPT-6-Luna, esforço high (autorização explícita do proprietário). **Nenhum teste foi executado nesta revalidação nem código compilado**; os testes de código citados abaixo são **[teste-declarado]**, não evidência de execução.
 
 ## Sequência de leitura
 
 | Arquivo | Conteúdo | Cobertura §10.4 |
 |---|---|---|
-| [01](01-Identidade-fronteiras-e-visao.md) | Propósito, visão do produto concluído, glossário, **fronteira Hub do Eco × Lunet Hub**, mapa de autoridade | identidade; visão |
+| [01](01-Identidade-fronteiras-e-visao.md) | Propósito, visão do produto concluído, glossário, **fronteira Hub do Eco × Lunet Hub**, mapa de autoridade e Mensagens Eco | identidade; visão |
 | [02](02-Auditoria-interna-por-subsistema.md) | Auditoria de `apps/hub` por subsistema (caminho:linha), testes declarados, achados | auditoria interna |
 | [03](03-Pesquisa-externa-e-comunidades.md) | Referências (Toolbox, Obtainium, itch/butler, Flathub, F-Droid, Steam…), comunidades, limites da pesquisa | pesquisa externa |
-| [04](04-UX-jornadas-e-acessibilidade.md) | Jornadas com falha e aceite, acessibilidade, plataformas, estados de tela, plano de usabilidade | UX |
-| [05](05-Dominio-arquitetura-dados-e-integracoes.md) | Entidades, regras, máquinas de estado, arquitetura, ownership, dados, migração, integrações/contratos | domínio; arquitetura; dados; integrações |
+| [04](04-UX-jornadas-e-acessibilidade.md) | Jornadas com falha e aceite, continuidade autorizada de Mensagens, acessibilidade, estados de tela, plano de usabilidade | UX |
+| [05](05-Dominio-arquitetura-dados-e-integracoes.md) | Entidades, regras, máquinas de estado, arquitetura, ownership, convites, sync, continuidade, dados e contratos | domínio; arquitetura; dados; integrações |
 | [06](06-Seguranca-privacidade-desempenho-e-operacao.md) | Ameaças, permissões delegáveis, assinatura, privacidade, direitos, desempenho, operação, limites | segurança; desempenho |
-| [07](07-Confronto-e-decisoes.md) | Contradições, **decisões pendentes propostas**, alternativas rejeitadas, hipóteses H1–H4 | confronto |
-| [08](08-Requisitos-testes-e-evidencias.md) | **HUB-R01…** com fonte, normal/falha, dependência, aceite, método A–D, estado; evidências | especificação; testes |
+| [07](07-Confronto-e-decisoes.md) | Contradições, **decisões pendentes propostas** inclusive autoridade única de Mensagens, alternativas rejeitadas, hipóteses | confronto |
+| [08](08-Requisitos-testes-e-evidencias.md) | **HUB-R01…R36** com fonte, normal/falha, dependência, aceite, método A–D, estado; evidências | especificação; testes |
 | [09](09-Roadmap-mandato-e-gates.md) | Mandato, fatias propostas, gates G0–G4 e o que falta, reconstruibilidade | roadmap; gates |
 
 ## Precedência (do mais forte ao mais fraco)
@@ -26,7 +26,8 @@ Decisão registrada do proprietário (DEC-0072/[ADD-0038](../../governance/adden
 Normativas: MANIFEST.md §0.1/§5.3; AGENTS.md; ADD-0034/0035/0038; DEC-0072; `docs/eco/README.md`, 12, 14, 17, 18; protocolo §10; `docs/design/linguagem-visual.md` (v2). Internas do Hub: `apps/hub/**` (README, 8 docs em `apps/hub/docs/`, 58 arquivos .cs), `docs/architecture/hub-android-products.json`, `docs/distribution/*.json`, ADR-0013/0018/0019/0023/0024/0027, `docs/validation/hub/`, handoffs `HO-*hub*`. Insumo reaproveitado e **reverificado** nos pontos críticos: [hub-investigacao.md](../../eco/investigacao-claude-1095/hub-investigacao.md) (o achado de tags, o painel de CI, o mapa de produtos Android e a assinatura foram relidos no código nesta redação; o restante foi aceito como FATO de terceira mão, marcado quando relevante).
 
 ## Histórico
-- 05/12/2026 — primeira versão (esta). Sem revisão independente (§10.5): **[lacuna]** bloqueada, ver [09](09-Roadmap-mandato-e-gates.md).
+- 05/12/2026 — dossiê 00–09 publicado no SHA `9415feb6` como rascunho, sujeito a revisão independente #1101.
+- 06/12/2026 — revalidação documental pela frente #1096 a partir de `16d81344`; incorporados limites de autoridade para entitlements, sessão/grants, convites e sync, standalone com Mensagens Eco e continuidade autorizada conforme #1095 comentário 7445443416. A revisão independente de `16d81344` continua como base anterior; não se declara aprovação da versão corrigida até nova leitura em SHA candidato.
 
 ## Retomada (para quem continuar)
 1. Leia [07](07-Confronto-e-decisoes.md) e veja quais decisões pendentes já foram respondidas no portal. 2. Rode a baseline (`dotnet test apps/hub/tests/Hub.Tests`) e o Check de consistência; compare com as contagens de [02](02-Auditoria-interna-por-subsistema.md). 3. Confirme H1 (tags `urbe-csharp-v`) por teste antes de qualquer correção. 4. Só então trate [08](08-Requisitos-testes-e-evidencias.md) como base de G2 da primeira fatia.
