@@ -1,0 +1,13 @@
+# Revisão independente da primeira rodada
+
+Foi feita por agente distinto, sem autoria, leitura da Issue e da candidata local. Reconstruiu separação de identidade, domínios, grants e continuidade; offline não exige Hub/Mai; jobs remotos usam lease/fencing e checkpoint. Reexecutou L01, confirmou replay e recusa de blob corrompido/ausente, validou a sintaxe do roteiro Mai e conferiu 21 referências Markdown locais da rodada. Não afirmou G1 global, T3, G2, produção ou prova vertical.
+
+| Achado | Tratamento e restante |
+|---|---|
+| MOD-01 | Os seis modos ResourceRef, três grants, despacho prévio seguro, tentativa versus ACK e `evidence.attach` por revisão agora são declarados no contrato de ensaio; validar por domínio antes de congelar wire. |
+| REF-01 | Caminho da implementação MCP de Numa corrigido. Rastreio entre E-IDs, produtos e ECO-X foi iniciado; ainda falta detalhar cada requisito da fatia com contraexemplo, precondição, dependência e evidência. |
+| OPS-01 | Candidata separa responsáveis lógicos e explicita limite de roles num processo; falta titular operacional, incidente/restore, limites e comparação do laboratório. |
+| LAB-01 | Harness e manifesto do artefato Hub salvos; oráculo de orçamento diferencia reserva parcial de outros erros. Os resultados antigos com código de saída 1 são históricos da primeira execução; repetir versão 42. |
+| GATE-01 | Oito decisões ainda não são ADRs aceitos. Para G2, faltam provas, contratos versionados/RACI final, revisão reconstruível pós-evidência; não marcar PR pronto só por ter texto e CI. |
+
+Próxima revisão deve receber o SHA remoto e rerodar os oráculos modificados. Não cumprir fiscalização com autor avaliando o próprio trabalho.

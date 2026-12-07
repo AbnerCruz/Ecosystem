@@ -29,3 +29,19 @@ Ordem das contagens: revisão, recibo idempotente, outbox. A perda de ACK é em 
 ### Capacidade de sandbox observada
 
 Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execução falhou com `NETLINK_ROUTE socket: Operation not permitted`. O executor do produto documenta caminho degradado em [Sandbox.cs](https://github.com/AbnerCruz/Ecosystem/blob/6e90b2c7e260f1df00495561da2aa617fcd7a668/apps/institution/src/Institution.Core/Execution/Sandbox.cs#L30-L75). Isto descreve o **laboratório**; não medimos Qnax, nem execução de ferramenta em isolamento. Nenhum fallback para execução sem sandbox.
+
+## Leitura da candidata
+
+- [Auditoria de código](01-Auditoria.md)
+- [Decisões candidatas e arquitetura](02-Arquitetura-candidata.md)
+- [Clientes, distribuição e entitlements](03-Clientes-distribuicao.md)
+- [Rastreabilidade, provas e plano](04-Provas-e-plano.md)
+
+- [Auditoria de execução e memória](05-Execucao-memoria.md)
+- [Laboratórios da Mai](lab/mai/README.md)
+
+- [Contratos de ensaio](06-Contratos-de-ensaio.md)
+
+- [Parecer de revisão independente](07-Revisao-independente.md)
+
+- [Comandos e limites dos laboratórios L01–L06](lab/README.md)

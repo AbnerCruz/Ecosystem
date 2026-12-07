@@ -1,0 +1,134 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261207-eco1103-checkpoint",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-07T00:47:13Z",
+  "agent": {
+    "id": "mai-coordenacao",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1103",
+  "component": "ecosystem",
+  "state": "working",
+  "branch": "docs/eco-1103-fundacao-tecnica",
+  "base_commit": "6e90b2c7e260f1df00495561da2aa617fcd7a668",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1104",
+  "files_changed": [
+    "docs/proposals/eco-technical-foundation/01-Auditoria.md",
+    "docs/proposals/eco-technical-foundation/02-Arquitetura-candidata.md",
+    "docs/proposals/eco-technical-foundation/03-Clientes-distribuicao.md",
+    "docs/proposals/eco-technical-foundation/04-Provas-e-plano.md",
+    "docs/proposals/eco-technical-foundation/05-Execucao-memoria.md",
+    "docs/proposals/eco-technical-foundation/06-Contratos-de-ensaio.md",
+    "docs/proposals/eco-technical-foundation/07-Revisao-independente.md",
+    "docs/proposals/eco-technical-foundation/README.md",
+    "docs/proposals/eco-technical-foundation/lab/README.md",
+    "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/hub/README.md",
+    "docs/proposals/eco-technical-foundation/lab/hub/Verify.csproj",
+    "docs/proposals/eco-technical-foundation/lab/hub/baseline.txt",
+    "docs/proposals/eco-technical-foundation/lab/hub/evidencia.txt",
+    "docs/proposals/eco-technical-foundation/lab/l01_recovery.py",
+    "docs/proposals/eco-technical-foundation/lab/l05-realm.json",
+    "docs/proposals/eco-technical-foundation/lab/l05_oidc.py",
+    "docs/proposals/eco-technical-foundation/lab/l06-postgres.mjs",
+    "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
+    "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
+    "docs/proposals/eco-technical-foundation/lab/mai/README.md",
+    "docs/proposals/eco-technical-foundation/lab/mai/evidencia.txt",
+    "docs/proposals/eco-technical-foundation/lab/mai/reproduzir.sh",
+    "docs/governance/handoffs/HO-20261207-eco1103-checkpoint.json"
+  ],
+  "work_completed": [
+    "E0 registrado na Issue #1103; auditorias de quatro frentes e revisão independente realmente executadas.",
+    "L01–L06 de controle: SQLite, retomada e orçamento da Mai, integridade e política Hub, OIDC/PKCE em IdP real e RLS em PostgreSQL embutido. Candidata, não ADR.",
+    "Prova negativa L03: reserva parcial de 2.389 tokens quando a segunda conta não podia reservar; zero chamadas de modelo. Nenhum saldo real."
+  ],
+  "verification": [
+    {
+      "check": "Checker local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks; histórico raso e sem snapshot de issues não são G3."
+    },
+    {
+      "check": "Baselines dos produtos",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Hub 280; Urbe.Core 1.904; Mai 41 mais 5 skips, todos em laboratório e sem dispositivo. Tentativas Lunet/Fantasy não chegaram às suítes."
+    },
+    {
+      "check": "Oráculos L01–L06",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Provas estreitas registradas em docs/proposals/eco-technical-foundation/lab/README.md; L03 reproduziu defeito real, não passou."
+    }
+  ],
+  "known_issues": [
+    "Impedimentos e limitações da base registrados; E-13/E-14 não comprovados, G1 global/T3/G2 não encerrados.",
+    "Host atual não fornece bwrap isolado; não atribuir a Qnax. TLS, identidade no Android/iOS/desktop/web, concorrência PG/restore, PSP e sandbox real não provados.",
+    "Não declarar release, ARM64 ou aparelho físico a partir de CI ou comandos headless."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Reexecutar oráculo de orçamento com saída 42 específica; confrontar IdP, transporte e sync com alternativas mensuráveis.",
+    "Demonstrar PG por rede/sessões concorrentes, restore íntegro e isolamento de worker em laboratório autorizado; continuar por frentes independentes.",
+    "Revalidar reconstruibilidade e os gates antes de alterar estado do PR. Integrador oficial é único mecanismo de merge."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ecosystem.json",
+    "ROADMAP.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/multi-agent.md",
+    "docs/adr/0033-unificacao-incremental-da-ia.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md",
+    "docs/proposals/eco-foundation/10-Validacao.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A candidata e a trilha de aceitação identificam autoridade por domínio, sessao de identidade, mensagens, catálogo e execução."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Nenhuma dependência direta entre Produtos ou código produtivo introduzido."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Essencial offline continua sem Hub/Mai; jornadas reais ainda pendem."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Issue #1103, PR #1104, autoria, agentes, testes, revisão e limitações rastreáveis."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Oito decisões candidatas, nenhuma decisão normativa forjada."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Autorização separada de identidade, memória, divulgação ao provedor e grants por recurso."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Sem evidência DEVICE; laboratório não é uso real nem passagem G3."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso por adapters e comparação com dois consumidores, sem terceiro runtime."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Distribuição por produto não depende de Hub."
+    }
+  ]
+}
