@@ -94,3 +94,7 @@ Ver [procedimento, oráculos e limitações](../14-Recuperacao-de-identidade.md)
 ### L16 — checagem de grants no Hub, Lunet e Mai
 
 Ver [prova, matriz e próximos oráculos](../15-Autorizacao-e-entrega.md) e [saída L16](l16-observed.txt). São componentes reais em testes isolados; não é revogação cross-product ou uma sessão nativa.
+
+### L17 — Wasmtime/WASI em classe restrita
+
+Ver [reprodução e decisão por perfil](../16-Isolamento-de-workers.md) e [observação L17](l17-observed.txt). Isto não substitui o ensaio de isolamento do worker nativo.

@@ -1,0 +1,6 @@
+PASS fixture read denied without a directory capability
+PASS connected fixture visible; write access denied in read-only preopen and allowed by mutable control
+PASS control: different explicit directory supplies different fixture
+PASS 64 KiB linear-memory limit denies growth; 128 KiB control allows one page
+PASS compute-only guest exhausts instruction fuel; fresh instance still runs
+PASS both fixture manifests have no socket, shell or environment imports

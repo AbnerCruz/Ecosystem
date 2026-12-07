@@ -55,4 +55,6 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 
 - [Autorizar a ferramenta e o retorno do resultado (L16)](15-Autorizacao-e-entrega.md)
 
+- [Isolamento por classe de trabalho (L17)](16-Isolamento-de-workers.md)
+
 - [Comandos e limites dos laboratórios](lab/README.md)

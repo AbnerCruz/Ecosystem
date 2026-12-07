@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T03:36:00Z",
+  "timestamp": "2026-12-07T03:48:00Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -32,6 +32,7 @@
     "docs/proposals/eco-technical-foundation/13-Decisoes-e-dependencias.md",
     "docs/proposals/eco-technical-foundation/14-Recuperacao-de-identidade.md",
     "docs/proposals/eco-technical-foundation/15-Autorizacao-e-entrega.md",
+    "docs/proposals/eco-technical-foundation/16-Isolamento-de-workers.md",
     "docs/proposals/eco-technical-foundation/README.md",
     "docs/proposals/eco-technical-foundation/lab/README.md",
     "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
@@ -54,6 +55,8 @@
     "docs/proposals/eco-technical-foundation/lab/l15-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/l15_recovery.py",
     "docs/proposals/eco-technical-foundation/lab/l16-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l17-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l17_wasi.py",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
@@ -93,7 +96,8 @@
     "L14: Keycloak 26.8.0 cessou refresh e introspecção confirmou inatividade; bearer ainda passou no verificador local antes da expiração. Sem grants reais.",
     "Reconstruídas as oito ECO-DP com alternativas candidatas, evidência, responsabilidade e dependências; nenhuma em G2.",
     "L15: novo login sintético após restauração do Keycloak em outro cluster PostgreSQL, com quarentena de autoridade de grants desatualizada. Revisado por leitura independente; não testou reutilização/revogação de sessão restaurada.",
-    "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados."
+    "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados.",
+    "L17: seis controles WASI em três rodadas; revisão de leitura independente. Worker Linux nativo continua sem executor de laboratório com controles completos."
   ],
   "verification": [
     {
@@ -197,6 +201,18 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Hub 47, Mai 3 e P6-4 local; não autoriza nem prova entrega remota."
+    },
+    {
+      "check": "Consistência oficial 73bd7b5",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47743551821; integrador 47743553944 com startup_failure, não G3."
+    },
+    {
+      "check": "L17 Wasmtime/Python x64 51.0.0",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Diretório explícito, read-only, memória linear e fuel; sem sandbox de processo nativo nem teste em Qnax."
     }
   ],
   "known_issues": [
@@ -206,7 +222,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Isolamento: provar opção adequada aos workloads em ambiente descartável, classificando restrições do host sem fallback ou promessa sobre Qnax.",
+    "Consolidar critérios de aceite do mandato, contratos, caminho crítico por fatia e bloqueios de autoridade/ambiente; revisão independente final §10.5 antes do processo oficial.",
     "Tratar retenção/GC concorrente, isolamento seguro, recorte de recibo da autoridade e lacunas por produto sem produção.",
     "Reconstituir e rever oito decisões candidatas, riscos e gates por fatia antes de entrega pelo integrador oficial."
   ],
