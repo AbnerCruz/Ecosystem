@@ -11,3 +11,7 @@ Foi feita por agente distinto, sem autoria, leitura da Issue e da candidata loca
 | GATE-01 | Oito decisões ainda não são ADRs aceitos. Para G2, faltam provas, contratos versionados/RACI final, revisão reconstruível pós-evidência; não marcar PR pronto só por ter texto e CI. |
 
 Próxima revisão deve receber o SHA remoto e rerodar os oráculos modificados. Não cumprir fiscalização com autor avaliando o próprio trabalho.
+
+## Revalidação remota
+
+O revisor leu o SHA `37ecf4bec62d9bcc16bdd447f58bef58a183ccb6` no PR #1104 e confirmou as correções documentais de MOD-01, REF-01, OPS-01 e LAB-01, incluindo sources versionados e novos exit codes. Pediu trocar “canônicas” por “definidas no contrato lógico” para não promover candidatas a decisões. Revalidação não repetiu o oráculo 42 ou todas as provas sistêmicas; não muda gates. L07 registrado depois desse SHA é evidência adicional ainda sem repetição independente.
