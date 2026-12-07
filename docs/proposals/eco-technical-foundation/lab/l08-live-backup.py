@@ -1,5 +1,6 @@
 """Disposable local PostgreSQL clusters and synthetic files only (Python 3.11+)."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -12,11 +13,13 @@ if not __debug__:
     raise SystemExit("run without Python optimization")
 
 BIN = Path(sys.argv[1]).resolve()
-SOURCE, TARGET = 17623, 17624
-ENV = {**os.environ, "PGHOST": "127.0.0.1", "PGUSER": "lab", "PGDATABASE": "postgres",
-       "PGCONNECT_TIMEOUT": "3", "LC_ALL": "C"}
-for key in ("PGSERVICE", "PGSERVICEFILE", "PGOPTIONS", "PGPASSWORD"):
-    ENV.pop(key, None)
+SEALED = sys.argv[2:] == ["--sealed"]
+if sys.argv[2:] and not SEALED:
+    raise SystemExit("unknown mode")
+SOURCE, TARGET = (17626, 17627) if SEALED else (17623, 17624)
+ENV = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
+ENV.update(PGHOST="127.0.0.1", PGUSER="lab", PGDATABASE="postgres",
+           PGCONNECT_TIMEOUT="3", LC_ALL="C")
 
 
 def run(tool, *args, capture=True):
@@ -51,6 +54,52 @@ def verify(port, blobs):
         p = blobs / key
         if not p.is_file() or digest(p.read_bytes()) != key:
             raise ValueError("missing or corrupt referenced blob")
+
+
+def hash_file(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def sync(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def verify_refs(refs, blobs):
+    for key in refs.values():
+        p = blobs / key
+        if not p.is_file() or hash_file(p) != key:
+            raise ValueError("missing or corrupt referenced blob")
+
+
+def seal(stage, ready, refs):
+    if ready.exists():
+        raise ValueError("backup id already published")
+    verify_refs(refs, stage / "objects")
+    archive = stage / "snapshot.dump"
+    if not archive.is_file():
+        raise ValueError("missing SQL archive")
+    manifest_path = stage / "manifest.json"
+    manifest_path.write_text(json.dumps({"schema": 1, "refs": refs,
+                                         "dumpSha256": hash_file(archive)}, sort_keys=True))
+    for path in [archive, manifest_path, *(stage / "objects").iterdir()]:
+        sync(path)
+    sync(stage / "objects")
+    sync(stage)
+    stage.rename(ready)
+    sync(ready.parent)
+
+
+def read_sealed(ready):
+    envelope = json.loads((ready / "manifest.json").read_bytes())
+    if envelope["schema"] != 1 or hash_file(ready / "snapshot.dump") != envelope["dumpSha256"]:
+        raise ValueError("invalid database archive")
+    verify_refs(envelope["refs"], ready / "objects")
+    return envelope["refs"]
 
 
 with TemporaryDirectory(prefix="eco-l08-") as tmp:
@@ -117,6 +166,70 @@ with TemporaryDirectory(prefix="eco-l08-") as tmp:
                 _, err = dump.communicate(timeout=20)
                 if dump.returncode != 0 or err.strip():
                     raise RuntimeError(f"dump rc={dump.returncode}: {err}")
+
+        if SEALED:
+            store = home / "separate-destination"
+            store.mkdir()
+            stage, ready = store / "staging", store / "sealed"
+            objects = stage / "objects"
+            objects.mkdir(parents=True)
+            shutil.copyfile(db_dump, stage / "snapshot.dump")
+
+            # Simulate one specific schedule: retire two files in the live DB
+            # after the dump, and run GC before the backup has copied bytes.
+            # The snapshot's pin list remains active until after verification.
+            query(SOURCE, "DELETE FROM artifacts WHERE id IN (2,5)")
+            pin_set = set(expected.values())
+            live_set = set(manifest(SOURCE).values())
+            orphan = digest(b"orphan fixture")
+            (live / orphan).write_bytes(b"orphan fixture")
+            retired = pin_set - live_set
+            assert len(retired) == 2
+            for f in live.iterdir():
+                if f.name not in live_set | pin_set:
+                    f.unlink()
+            assert not (live / orphan).exists()
+            assert all((live / key).is_file() for key in retired)
+            print("retention: 2 backup-only blobs retained; unreferenced control collected")
+
+            missing = expected["5"]
+            for key in pin_set - {missing}:
+                shutil.copyfile(live / key, objects / key)
+            try:
+                seal(stage, ready, expected)
+            except ValueError:
+                assert not ready.exists()
+                print("incomplete seal: rejected before publication")
+            else:
+                raise AssertionError("incomplete backup published")
+            shutil.copyfile(live / missing, objects / missing)
+            seal(stage, ready, expected)
+            assert read_sealed(ready) == expected
+
+            # Clean removal of this synthetic origin; no fallback to live.
+            origin = clusters[0]
+            run("pg_ctl", "-D", origin, "-m", "fast", "-w", "stop")
+            shutil.rmtree(origin)
+            shutil.rmtree(live)
+            db_dump.unlink()
+            assert not origin.exists() and not live.exists() and not db_dump.exists()
+
+            expected_from_package = read_sealed(ready)
+            run("pg_restore", "-p", TARGET, "--exit-on-error", "--single-transaction",
+                "--no-owner", "--dbname", "postgres", ready / "snapshot.dump")
+            restored_refs = manifest(TARGET)
+            assert restored_refs == expected_from_package == read_sealed(ready)
+            print(f"cold restore: {len(restored_refs)} DB references match manifest and blobs; origin absent")
+            byte_archive = ready / "snapshot.dump"
+            with byte_archive.open("ab") as corrupt:
+                corrupt.write(b"bad delta")
+            try:
+                read_sealed(ready)
+            except ValueError:
+                print("altered SQL archive: rejected before next restore")
+            else:
+                raise AssertionError("altered SQL archive accepted")
+            raise SystemExit(0)
 
         start = monotonic()
         run("pg_restore", "-p", TARGET, "--exit-on-error", "--single-transaction",

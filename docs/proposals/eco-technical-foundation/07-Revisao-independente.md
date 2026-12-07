@@ -27,3 +27,7 @@ Revisor distinto da autoria reexecutou L11 no PostgreSQL nativo; saída idêntic
 ## Incremento L12 — persistência do Numa
 
 Revisor distinto rodou os três processos compilados em outro vault descartável e comparou saída idêntica, inclusive hashes. As negativas são regravação com hash antigo e criação com nome ocupado, não disputa transacional multicliente, revogação ou resposta idempotente. Autoria e origem são texto sintético. Não foi bloqueado fisicamente o acesso à rede do processo; os passos locais não chamam serviços. Não foi refeito o build pelo revisor.
+
+## Incremento L13 — pacote sem acesso à origem
+
+Revisor distinto repetiu L13 em diretório descartável novo, saída idêntica. Distinguiu a retenção ordenada da fixture de GC concorrente, e exclusão da origem sintética de perda do host. Sugeriu revalidar pacote depois da remoção e imediatamente antes de restaurar, e limitar variáveis PG do cliente ao loopback configurado. A coordenação aplicou os dois ajustes e repetiu L08 e L13; os oráculos não mudaram. Hashes do pacote conferem integridade, não autenticidade do manifesto.

@@ -1,0 +1,5 @@
+postgres 17.12 (Debian 17.12-0+deb13u1)
+retention: 2 backup-only blobs retained; unreferenced control collected
+incomplete seal: rejected before publication
+cold restore: 8 DB references match manifest and blobs; origin absent
+altered SQL archive: rejected before next restore

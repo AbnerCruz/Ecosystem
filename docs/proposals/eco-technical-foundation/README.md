@@ -46,5 +46,6 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 - [Plano da primeira prova vertical](08-Prova-vertical.md)
 - [Rastreabilidade individual E-01–20](09-Rastreabilidade.md)
 - [Auditoria do recibo cruzado Numa–Mai](10-Recibo-cruzado.md)
+- [Confronto de armazenamento e recuperação](11-Armazenamento-e-restore.md)
 
 - [Comandos e limites dos laboratórios](lab/README.md)

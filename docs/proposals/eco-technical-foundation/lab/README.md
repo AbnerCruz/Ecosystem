@@ -72,3 +72,13 @@ Começar a prova de integração com cursor por stream autorizado, não com um �
 ## L12 · Markdown editável no armazenamento real de pasta do Numa
 
 [Ensaio e limites](numa/README.md): três processos reais, arquivo criado, editado, reaberto, verificado por hash. Duplicata e edição com hash velho não sobrescrevem. A atribuição e origem são texto declarado e verificável por comparação de bytes, não prova de autoria autenticada ou de operação da Mai. Para a lacuna entre os apps, ver [recibo cruzado](../10-Recibo-cruzado.md).
+
+## L13 · Backup selado e recuperação depois de perder a origem sintética
+
+Mesma versão de PostgreSQL e preparação do L08. Rodar `python3 -B l08-live-backup.py <destino>/usr/lib/postgresql/17/bin --sealed`, loopback 17626 e 17627, em host de laboratório isolado. [Saída observada](l13-observed.txt).
+
+1. Tirar o dump com a mesma sobreposição controlada do L08. Excluir duas referências **da origem descartável** depois do snapshot. Uma passagem de coleta explicitamente ordenada mantém as duas cópias ainda apontadas pelo snapshot em preparo e coleta um órfão de controle.
+2. A selagem sem um blob necessário é recusada e o diretório final não aparece. Depois da cópia íntegra, o pacote inclui dump, manifesto de referências/hashes e os blobs. Arquivos e diretórios são sincronizados antes da publicação por rename no mesmo volume.
+3. Encerrar e remover o cluster fonte, o dump avulso e os blobs originais criados pela fixture. Restaurar apenas pelo diretório selado; PostgreSQL no segundo cluster devolve as oito referências esperadas e os bytes conferem. Alterar o dump depois de selar é detectado pelo verificador antes de nova restauração.
+
+A lista de proteção é calculada pelo ensaio com limites conhecidos, não um serviço real de pin/GC concorrente. O destino é um diretório separado, **mas está no mesmo host/volume de laboratório**; apagar a origem da fixture não prova sobreviver à perda do host, energia, credenciais, mídia ou site. Sem PITR, RTO/RPO de carga real, autenticação/deploy ou endpoint S3. O ensaio valida integridade contra uma cópia incompleta ou alteração de bytes mantendo o manifesto; não assinatura, confiabilidade do armazenamento ou adulteração de dados e manifesto juntos.
