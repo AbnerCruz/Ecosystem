@@ -32,6 +32,8 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 
 ## Leitura da candidata
 
+Comece pelo [plano por fatia](17-Plano-executavel.md); estados individuais em [E-01–20](09-Rastreabilidade.md).
+
 - [Auditoria de código](01-Auditoria.md)
 - [Decisões candidatas e arquitetura](02-Arquitetura-candidata.md)
 - [Clientes, distribuição e entitlements](03-Clientes-distribuicao.md)
@@ -56,5 +58,7 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 - [Autorizar a ferramenta e o retorno do resultado (L16)](15-Autorizacao-e-entrega.md)
 
 - [Isolamento por classe de trabalho (L17)](16-Isolamento-de-workers.md)
+
+- [Plano de produção e critérios por fatia](17-Plano-executavel.md)
 
 - [Comandos e limites dos laboratórios](lab/README.md)

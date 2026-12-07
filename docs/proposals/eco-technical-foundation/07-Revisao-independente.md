@@ -31,3 +31,22 @@ Revisor distinto rodou os três processos compilados em outro vault descartável
 ## Incremento L13 — pacote sem acesso à origem
 
 Revisor distinto repetiu L13 em diretório descartável novo, saída idêntica. Distinguiu a retenção ordenada da fixture de GC concorrente, e exclusão da origem sintética de perda do host. Sugeriu revalidar pacote depois da remoção e imediatamente antes de restaurar, e limitar variáveis PG do cliente ao loopback configurado. A coordenação aplicou os dois ajustes e repetiu L08 e L13; os oráculos não mudaram. Hashes do pacote conferem integridade, não autenticidade do manifesto.
+
+## Confronto de reconstruibilidade — antes do plano consolidado
+
+Revisor independente da autoria do conjunto (com contato anterior com L11/08, portanto não cego) reconstruiu primeiro a direção a partir de `MANIFEST.md`, `AGENTS.md`, `ecosystem.json`, `ROADMAP.md`, DEC-0072/ADD-0038, ADR-0033/0052, §10, Eco 12–18 e provas canônicas; depois leu a candidata remota `f15ae21`. Conseguiu descrever a separação dos cinco domínios e das três autorizações (conversa, domínio, divulgação ao modelo), a primeira jornada e o que distingue E-13 e E-14. Não aprovou T3/G2: havia escopo circular no plano, estado agregado desatualizado, e faltavam prova causal, responsáveis operacionais e contrato de autorização/recibo em dois domínios.
+
+| Achado | Tratamento |
+|---|---|
+| REC-01: 04 agrupava aceites de apps inexistentes como se fossem pré-G2; 05 misturava modelo pago/worker geral à primeira fatia. | 04 e 05 distinguem preparação de aceite real. A [ordem executável](17-Plano-executavel.md) faz G2 por fatia, preserva autorização de produção e mantém E-13/E-14 após implementação. |
+| REC-02: 04 repetia estado de 09 sem L09-b, L14/L15 e recortes posteriores. | [09](09-Rastreabilidade.md) é referência individual; 04 agora é síntese com escopo abreviado e link. |
+| REC-03: antes do efeito e na entrega não bastam se a autoridade estiver atrasada; falta cruzar recibos. | [L16](15-Autorizacao-e-entrega.md) e [10](10-Recibo-cruzado.md) distinguem contrato e prova atual. Próximo ensaio isolado é ordenar revogação/commit/retorno e perder ACK entre duas autoridades controladas. Uma revisão de grant na mesma fronteira do efeito ou autorização confirmada por política é candidata; não declarar efeito linearizável a partir de duas checagens. |
+| REC-04: confundia readiness de iOS, PSP ou worker com direção documental. | Plano declara a superfície e operação essencial, validação específica por canal e rollback. Inspeção independente da distribuição confirmou lacunas em instalador real, direitos, web storage, provedores e responsáveis. Teste de dispositivo não é bloqueio universal; nunca inferir evidência que não existe. |
+
+Precedência confirmada: Hub como usuário/catálogo na DEC-0072/ADD-0038 prevalece sobre descrições antigas de controle central; PostgreSQL remoto não migra implicitamente SQLite e loop corrente da Mai (ADR-0052). A reconstrução canônica e a fiscalização da versão final são registros diferentes; fazer segunda verificação no SHA final do candidato.
+
+### Reconstrução com fontes canônicas apenas (§10.5)
+
+Um segundo revisor, sem contexto anterior do trabalho e sem ler o #1104, usou somente a Issue #1103 e a base `6e90b2c`: `MANIFEST.md`, `AGENTS.md`, `docs/governance/decisions.json` (DEC-0072), ADD-0038, §10, `docs/eco/README.md` e 12–18, e `docs/proposals/eco-foundation/00-Indice.md` e `10-Validacao.md`. Reconstruiu produtos, autoridade, privacidade, jornada principal, recuperação, falhas e requisitos de operação. **Parecer:** direção principal reconstruível, especificação técnica ainda parcial. Não houve aprovação de gate.
+
+Encontrou uma ambiguidade independente em E-14: a matriz original exige fluxo composto escolhido após congelar os contratos, enquanto o § de evidência em `docs/eco/17-Contratos.md` especifica a operação `evidence.attach`. Uma demonstração roteirizada de anexo não prova composição aberta; uma tarefa surpresa sem anexo também não prova ECO-X09. O [plano da prova](08-Prova-vertical.md) passa a exigir os dois oráculos registrados separadamente sem mudar o contrato canônico. Os oito ECO-DP continuam candidatos ou decisões pendentes conforme prova/autoridade. Revisão do **head consolidado** e passagem pelo integrador continuam pendentes.
