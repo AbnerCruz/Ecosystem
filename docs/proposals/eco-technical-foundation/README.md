@@ -53,4 +53,6 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 
 - [Identidade depois de restaurar backups (L15)](14-Recuperacao-de-identidade.md)
 
+- [Autorizar a ferramenta e o retorno do resultado (L16)](15-Autorizacao-e-entrega.md)
+
 - [Comandos e limites dos laboratórios](lab/README.md)

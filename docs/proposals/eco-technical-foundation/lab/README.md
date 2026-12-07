@@ -90,3 +90,7 @@ Ver [confronto, comandos e limites](../12-Identidade-e-revogacao.md) e [saída L
 ### L15 — restauração Keycloak/PostgreSQL e quarentena do domínio
 
 Ver [procedimento, oráculos e limitações](../14-Recuperacao-de-identidade.md) e [saída observada](l15-observed.txt). Um novo login em IdP real restaurado não torna uma decisão de domínio antiga utilizável. Barreira de domínio de ensaio, não condição de produção comprovada.
+
+### L16 — checagem de grants no Hub, Lunet e Mai
+
+Ver [prova, matriz e próximos oráculos](../15-Autorizacao-e-entrega.md) e [saída L16](l16-observed.txt). São componentes reais em testes isolados; não é revogação cross-product ou uma sessão nativa.

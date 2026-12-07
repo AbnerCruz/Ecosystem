@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T03:21:00Z",
+  "timestamp": "2026-12-07T03:36:00Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -31,6 +31,7 @@
     "docs/proposals/eco-technical-foundation/12-Identidade-e-revogacao.md",
     "docs/proposals/eco-technical-foundation/13-Decisoes-e-dependencias.md",
     "docs/proposals/eco-technical-foundation/14-Recuperacao-de-identidade.md",
+    "docs/proposals/eco-technical-foundation/15-Autorizacao-e-entrega.md",
     "docs/proposals/eco-technical-foundation/README.md",
     "docs/proposals/eco-technical-foundation/lab/README.md",
     "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
@@ -52,6 +53,7 @@
     "docs/proposals/eco-technical-foundation/lab/l14_oidc_revocation.py",
     "docs/proposals/eco-technical-foundation/lab/l15-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/l15_recovery.py",
+    "docs/proposals/eco-technical-foundation/lab/l16-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
@@ -90,7 +92,8 @@
     "Confronto filesystem e serviços S3 por integridade, custo/operabilidade, ciclo de vida e recuperação; critérios para ensaiar recibo da autoridade Numa.",
     "L14: Keycloak 26.8.0 cessou refresh e introspecção confirmou inatividade; bearer ainda passou no verificador local antes da expiração. Sem grants reais.",
     "Reconstruídas as oito ECO-DP com alternativas candidatas, evidência, responsabilidade e dependências; nenhuma em G2.",
-    "L15: novo login sintético após restauração do Keycloak em outro cluster PostgreSQL, com quarentena de autoridade de grants desatualizada. Revisado por leitura independente; não testou reutilização/revogação de sessão restaurada."
+    "L15: novo login sintético após restauração do Keycloak em outro cluster PostgreSQL, com quarentena de autoridade de grants desatualizada. Revisado por leitura independente; não testou reutilização/revogação de sessão restaurada.",
+    "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados."
   ],
   "verification": [
     {
@@ -182,6 +185,18 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Clusters independentes no mesmo host; ID estável, snapshot atrasado negado, revogação preservada na fixture após reinício."
+    },
+    {
+      "check": "Consistência oficial 91e11c1",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47741751798 e 47741744620; integrador 47741746554 com startup_failure, não G3."
+    },
+    {
+      "check": "L16 baseline de grants e retorno em componentes existentes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Hub 47, Mai 3 e P6-4 local; não autoriza nem prova entrega remota."
     }
   ],
   "known_issues": [
@@ -191,7 +206,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Definir e testar recorte de autorização de capability antes do efeito e da entrega com código real já existente onde permitido, distinguindo recibo no próprio domínio de uma simulação entre produtos.",
+    "Isolamento: provar opção adequada aos workloads em ambiente descartável, classificando restrições do host sem fallback ou promessa sobre Qnax.",
     "Tratar retenção/GC concorrente, isolamento seguro, recorte de recibo da autoridade e lacunas por produto sem produção.",
     "Reconstituir e rever oito decisões candidatas, riscos e gates por fatia antes de entrega pelo integrador oficial."
   ],
