@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T04:02:00Z",
+  "timestamp": "2026-12-07T04:17:27Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -58,6 +58,9 @@
     "docs/proposals/eco-technical-foundation/lab/l16-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/l17-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/l17_wasi.py",
+    "docs/proposals/eco-technical-foundation/lab/l18-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l18-run.sh",
+    "docs/proposals/eco-technical-foundation/lab/l18_receipt.py",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
@@ -100,7 +103,8 @@
     "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados.",
     "L17: seis controles WASI em três rodadas; revisão de leitura independente. Worker Linux nativo continua sem executor de laboratório com controles completos.",
     "Plano consolidado F0–F5 em 17, com candidatos, superfícies, custo, rollback e critérios por fatia. Auditoria independente prévia apontou circularidade de G2 e provas agregadas desatualizadas; 04/05 corrigidos.",
-    "A reconstrução independente por agentes está em 07, com uma leitura só das fontes canônicas. Não registrar no handoff como revisão humana: o schema de verificação não tem tipo para revisão manual por IA."
+    "A reconstrução independente por agentes está em 07, com uma leitura só das fontes canônicas. Não registrar no handoff como revisão humana: o schema de verificação não tem tipo para revisão manual por IA.",
+    "L18: três rodadas sintéticas PostgreSQL/SQLite com rollback, queda após commit, recibo no solicitante novo, conflito e revogação antes do efeito ou da primeira devolução; sem construir provider do Numa/Mai."
   ],
   "verification": [
     {
@@ -222,6 +226,18 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Runs 47744810706 e 47744806870; integrate 47744808536 não abriu jobs."
+    },
+    {
+      "check": "L18 recibo e autorização local real",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PostgreSQL 17.12 / SQLite 3.53.1, seis linhas de oráculo em cada uma de três rodadas em bases novas; sem hosts remotos e sem modelo."
+    },
+    {
+      "check": "Consistência oficial 7785f4b",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47746307957 e 47746300280; integrate 47746302809 startup_failure, zero jobs."
     }
   ],
   "known_issues": [

@@ -98,3 +98,15 @@ Ver [prova, matriz e próximos oráculos](../15-Autorizacao-e-entrega.md) e [sa�
 ### L17 — Wasmtime/WASI em classe restrita
 
 Ver [reprodução e decisão por perfil](../16-Isolamento-de-workers.md) e [observação L17](l17-observed.txt). Isto não substitui o ensaio de isolamento do worker nativo.
+
+## L18 — recibo durável entre autoridades sintéticas
+
+Host Linux **descartável**, Python 3 e PostgreSQL nativo 17.12. Usar binários verificados e a porta 17418 livre; o PostgreSQL da fixture inicia e encerra seu próprio cluster em loopback com `trust`, nunca perto de usuários/dados reais. O diretório do cluster é criado por `mktemp` e removido no fim. O laboratório não usa dependências Python externas.
+
+Os pacotes Debian 13 amd64 usados foram `postgresql-17_17.12-0+deb13u1_amd64.deb` (SHA-256 `72443dcedfa0bdfa79dafdf414c18498b89929eeee1555e987c87154f3082fea`) e `postgresql-client-17_17.12-0+deb13u1_amd64.deb` (SHA-256 `53466b127f3f6e95c7a30352db7fcdd7b83d2143a03efbdcd005032b5047aa83`), extraídos com `dpkg-deb -x` para o mesmo diretório temporário, sem instalação. A partir desta pasta:
+
+```bash
+bash l18-run.sh /caminho/da/extracao/usr/lib/postgresql/17/bin
+```
+
+[Oráculos/limites](../10-Recibo-cruzado.md#resultado-l18--edição-e-recibo-em-duas-autoridades-sintéticas) · [Saída das três rodadas](l18-observed.txt). Observado em SQLite 3.53.1; o SQLite representa a intenção local do solicitante, não autorização para escrever no alvo.
