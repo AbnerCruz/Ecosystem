@@ -11,6 +11,7 @@ Cada execução registra revisão, comando, versão, ambiente, dados e saídas; 
 | L03, orçamento Mai | Controle com dados fictícios verificou **FALHA**: execução recusada por falta de orçamento, nenhuma chamada de modelo, mas ficou reserva de 2.389 tokens na primeira conta. | É regressão do mecanismo de reserva no runtime observado, não gasto real. TDD futuro: ou reserva em todos os escopos, ou zero em todos. |
 | L05/L06/L07, protocolos, isolamento e fila | [Execuções e ambientes](lab/README.md). IdP em loopback e motor PostgreSQL em WASM passaram; servidor PostgreSQL 17.12 aceitou duas conexões concorrentes e recusou fencing antigo. | Sem app nativo, API de produto ou carga real. |
 | L08–L10, backup, sync e transporte | [Resultados](lab/README.md): restore lógico com escrita concorrente e verificação de blobs; conflito de revisões offline preservado; reconexão com histórico fora do transporte. | Bancadas sintéticas; sem PITR, produto, clientes nativos ou proxy. |
+| L11, ordem do cursor no PostgreSQL | [Ensaio](lab/README.md#l11--cursor-não-pode-seguir-a-sequência-de-inserção): ID sequencial perdeu commit tardio no delta; contador transacional por stream preservou ordem com teste de rollback. | Sem escala, expiração de cursor ou produtos. |
 | L04, release Hub | APK público dev.21 baixado e SHA-256 comparado com manifesto e API; controle negativo com um byte alterado rejeitado. [Evidência e limites](03-Clientes-distribuicao.md). | Integridade dos bytes, não assinatura de produção, instalação nem distribuição do Eco. |
 | Baseline de sandbox | `bwrap 0.12.0`, unshare do ambiente bloqueado pelo host, cf. índice. | Não rodar ferramenta fora de isolamento para mascarar; estado da Qnax não foi medido. |
 | Baseline de governança | `dotnet run tests/consistency/Check.cs` com SDK 10.0.404, 22 checks passaram. Advertências de histórico raso, snapshot de issues ausente e consequências pendentes DEC-0031/0041/0057/0061/0064. | CI oficial usa histórico completo; não confundir a execução local com portão G3 ou testes funcionais. |
@@ -18,7 +19,7 @@ Cada execução registra revisão, comando, versão, ambiente, dados e saídas; 
 
 ## Matriz de rastreabilidade e provas antes de G2
 
-IDs são os da [matriz T0](../eco-foundation/10-Validacao.md), não uma matriz de autoridade concorrente. Cada cenário precisa de dados sintéticos e controle negativo pré-definido. Evidência de sucesso em laboratório não substitui a jornada real com os clientes quando esta for o requisito.
+A [rastreabilidade individual](09-Rastreabilidade.md) complementa a visão abaixo. IDs são os da [matriz T0](../eco-foundation/10-Validacao.md), não uma matriz de autoridade concorrente. Cada cenário precisa de dados sintéticos e controle negativo pré-definido. Evidência de sucesso em laboratório não substitui a jornada real com os clientes quando esta for o requisito.
 
 | Requisito | Fatia/contrato | Prova e oráculo | Estado |
 |---|---|---|---|

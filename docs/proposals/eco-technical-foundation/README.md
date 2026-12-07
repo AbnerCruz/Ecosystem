@@ -43,5 +43,7 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 - [Contratos de ensaio](06-Contratos-de-ensaio.md)
 
 - [Parecer de revisão independente](07-Revisao-independente.md)
+- [Plano da primeira prova vertical](08-Prova-vertical.md)
+- [Rastreabilidade individual E-01–20](09-Rastreabilidade.md)
 
 - [Comandos e limites dos laboratórios](lab/README.md)

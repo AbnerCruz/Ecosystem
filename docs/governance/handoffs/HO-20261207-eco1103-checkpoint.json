@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T01:09:29Z",
+  "timestamp": "2026-12-07T01:31:42Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -24,6 +24,8 @@
     "docs/proposals/eco-technical-foundation/05-Execucao-memoria.md",
     "docs/proposals/eco-technical-foundation/06-Contratos-de-ensaio.md",
     "docs/proposals/eco-technical-foundation/07-Revisao-independente.md",
+    "docs/proposals/eco-technical-foundation/08-Prova-vertical.md",
+    "docs/proposals/eco-technical-foundation/09-Rastreabilidade.md",
     "docs/proposals/eco-technical-foundation/README.md",
     "docs/proposals/eco-technical-foundation/lab/README.md",
     "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
@@ -37,6 +39,8 @@
     "docs/proposals/eco-technical-foundation/lab/l06-postgres.mjs",
     "docs/proposals/eco-technical-foundation/lab/l07-native-pg.mjs",
     "docs/proposals/eco-technical-foundation/lab/l08-live-backup.py",
+    "docs/proposals/eco-technical-foundation/lab/l11-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l11-pg-cursor.py",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
@@ -62,7 +66,9 @@
     "L01–L06 de controle: SQLite, retomada e orçamento da Mai, integridade e política Hub, OIDC/PKCE em IdP real e RLS em PostgreSQL embutido. Candidata, não ADR.",
     "Prova negativa L03: reserva parcial de 2.389 tokens quando a segunda conta não podia reservar; zero chamadas de modelo. Nenhum saldo real.",
     "L07: PostgreSQL nativo por TCP, dois claims concorrentes e fencing.",
-    "L08–L10: restore lógico sob oito commits concorrentes com blobs; sync offline/conflito e contraprova Automerge; SSE/SignalR em processos Kestrel com reinício."
+    "L08–L10: restore lógico sob oito commits concorrentes com blobs; sync offline/conflito e contraprova Automerge; SSE/SignalR em processos Kestrel com reinício.",
+    "L11: reproduzida omissão no delta com commits fora da ordem de alocação; contador transacional por stream passou, inclusive rollback e stream independente.",
+    "Plano de prova vertical com controles de revogação e matriz de rastreabilidade individual E-01–20. Sem execução do fluxo."
   ],
   "verification": [
     {
@@ -94,6 +100,18 @@
       "kind": "automated",
       "result": "failed",
       "evidence": "42, nenhuma chamada, reserva parcial de 2.389 tokens."
+    },
+    {
+      "check": "L11 em PostgreSQL nativo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Contraprova esperada e candidato verificados em três rodadas idênticas; revisor repetiu e obteve saída idêntica."
+    },
+    {
+      "check": "Consistência oficial c4ac303",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47727168171, inclui o piloto P6-4 test-only como baseline, não E2E Eco."
     }
   ],
   "known_issues": [
@@ -103,9 +121,9 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Provar cursor PostgreSQL diante de commits fora de ordem, continuidade de retenção e proteção de blobs durante backup.",
-    "Conectar contratos de laboratório E-13/E-14 com artefato editável e revogação; distinguir app real e simuladores. Medir isolamento em host autorizado ou registrar bloqueio, sem enfraquecer.",
-    "Revisar matriz requisito por requisito e os gates antes de alterar estado do PR; integrar somente pelo integrador oficial."
+    "Executar recortes com autoridade de produto real (Numa: artefato editável e revisão; Mai: retomada com recibo/revogação) e medir limites de stream/retensão; não fingir execução vertical.",
+    "Ainda tratar revogação nativa, recuperação/GC de blobs, isolamento seguro e confronto por produto. Não iniciar código produtivo.",
+    "Revisar reconstruibilidade e registrar riscos/gates por fatia antes da entrega e integração oficiais."
   ],
   "decisions_required": [],
   "normative_sources": [

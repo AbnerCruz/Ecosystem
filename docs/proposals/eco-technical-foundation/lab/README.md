@@ -53,8 +53,18 @@ O ensaio prova o recorte lógico PostgreSQL + objetos imutáveis em filesystem, 
 
 ## L09 · Conflito explícito entre dois clientes
 
-[Reprodução, resultados e limites](sync/README.md). As réplicas e o servidor de ensaio foram reabertos após perda de ACK; o mesmo comando não criou outra revisão. Mantiveram-se as duas alternativas até a resolução; tombstone recusou ressurreição. Em PostgreSQL, não se pode transportar diretamente a ordem do SQLite para um cursor: [sequências não transacionais](https://www.postgresql.org/docs/17/functions-sequence.html) e [visibilidade em Read Committed](https://www.postgresql.org/docs/17/transaction-iso.html) justificam testar commit fora de ordem. Ainda não reproduzido neste ensaio.
+[Reprodução, resultados e limites](sync/README.md). As réplicas e o servidor de ensaio foram reabertos após perda de ACK; o mesmo comando não criou outra revisão. Mantiveram-se as duas alternativas até a resolução; tombstone recusou ressurreição. Em PostgreSQL, não se pode transportar diretamente a ordem do SQLite para um cursor: [sequências não transacionais](https://www.postgresql.org/docs/17/functions-sequence.html) e [visibilidade em Read Committed](https://www.postgresql.org/docs/17/transaction-iso.html) justificam testar commit fora de ordem. Reproduzido separadamente no L11 abaixo.
 
 ## L10 · SSE, SignalR e recuperação por cursor
 
 [Reprodução, baseline e limites](transport/README.md). Após reinício por SIGKILL, SSE retomou o histórico pelo cursor. A nova conexão SignalR entregou o aviso novo, sem histórico das notificações antigas; delta HTTP recuperou a sequência completa. Mantém SSE/long-poll como candidatos de aviso após validar clientes e rede, com histórico/cursor durável no domínio sempre. Não descarta a opção de SignalR para presença ou comunicação bidirecional.
+
+## L11 · Cursor não pode seguir a sequência de inserção
+
+Em host Linux isolado, usar os binários PostgreSQL 17.12 descritos no L08. Comando: `python3 -B l11-pg-cursor.py <destino>/usr/lib/postgresql/17/bin`. O cluster novo usa só loopback 17625 com dados sintéticos. A fixture não serve de configuração de produção.
+
+**Contraprova:** sessão A reservou ID 1 sem confirmar; sessão B recebeu 2 e confirmou; o cliente leu 2 como cursor. Depois A confirmou, mas a consulta `pos > 2` nunca viu A. O dado não sumiu do banco; sumiu das atualizações do cliente. Observado em PostgreSQL 17.12, não em sync produtivo.
+
+**Candidato:** contador transacional por stream junto à inserção do evento. Com A em aberto, a segunda sessão do mesmo stream ficou bloqueada por A; uma terceira do outro stream confirmou. Ao liberar A, o feed do primeiro stream entregou 1:A e 2:B. Rollback não consumiu posição nem publicou linha. Três reexecuções com resultados idênticos. [Regras de visibilidade](https://www.postgresql.org/docs/17/transaction-iso.html); [sequências](https://www.postgresql.org/docs/17/functions-sequence.html); [decodificação lógica](https://www.postgresql.org/docs/17/logicaldecoding-explanation.html).
+
+Começar a prova de integração com cursor por stream autorizado, não com um único ID global. O mecanismo depende de todas as gravações passarem pela mesma transação e as serializa dentro de um stream; ainda não medimos contenção, muitos streams, assinantes, resync pós-retenção ou revogação, queda no fan-out, nem comportamento de múltiplos DBs. Uma opção futura para streams comprovadamente muito quentes é publicar a partir da ordem de commit da decodificação lógica, com consumidor idempotente e orçamento para retenção e reemissão do WAL. Não assumir que sequência maior, timestamp de cliente ou último cursor recebido garantem ordem de commit.
