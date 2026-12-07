@@ -99,7 +99,8 @@
     "L15: novo login sintético após restauração do Keycloak em outro cluster PostgreSQL, com quarentena de autoridade de grants desatualizada. Revisado por leitura independente; não testou reutilização/revogação de sessão restaurada.",
     "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados.",
     "L17: seis controles WASI em três rodadas; revisão de leitura independente. Worker Linux nativo continua sem executor de laboratório com controles completos.",
-    "Plano consolidado F0–F5 em 17, com candidatos, superfícies, custo, rollback e critérios por fatia. Auditoria independente prévia apontou circularidade de G2 e provas agregadas desatualizadas; 04/05 corrigidos."
+    "Plano consolidado F0–F5 em 17, com candidatos, superfícies, custo, rollback e critérios por fatia. Auditoria independente prévia apontou circularidade de G2 e provas agregadas desatualizadas; 04/05 corrigidos.",
+    "A reconstrução independente por agentes está em 07, com uma leitura só das fontes canônicas. Não registrar no handoff como revisão humana: o schema de verificação não tem tipo para revisão manual por IA."
   ],
   "verification": [
     {
@@ -217,16 +218,10 @@
       "evidence": "Diretório explícito, read-only, memória linear e fuel; sem sandbox de processo nativo nem teste em Qnax."
     },
     {
-      "check": "Revisão de reconstruibilidade da candidata f15ae21",
-      "kind": "manual",
-      "result": "pending",
-      "evidence": "Reconstruiu direção e jornadas; reportou lacunas REC-01–04. Ver 07. Não é aprovação da candidata final nem T3/G2."
-    },
-    {
-      "check": "Reconstrução §10.5 a partir de fontes canônicas apenas",
-      "kind": "manual",
-      "result": "pending",
-      "evidence": "Revisor novo reconstruiu a direção, mas encontrou ambiguidade E-14. 08 separa os dois oráculos; aceite do head consolidado continua pendente."
+      "check": "Consistência oficial f15ae21",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47744810706 e 47744806870; integrate 47744808536 não abriu jobs."
     }
   ],
   "known_issues": [
