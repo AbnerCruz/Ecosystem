@@ -82,3 +82,7 @@ Mesma versão de PostgreSQL e preparação do L08. Rodar `python3 -B l08-live-ba
 3. Encerrar e remover o cluster fonte, o dump avulso e os blobs originais criados pela fixture. Restaurar apenas pelo diretório selado; PostgreSQL no segundo cluster devolve as oito referências esperadas e os bytes conferem. Alterar o dump depois de selar é detectado pelo verificador antes de nova restauração.
 
 A lista de proteção é calculada pelo ensaio com limites conhecidos, não um serviço real de pin/GC concorrente. O destino é um diretório separado, **mas está no mesmo host/volume de laboratório**; apagar a origem da fixture não prova sobreviver à perda do host, energia, credenciais, mídia ou site. Sem PITR, RTO/RPO de carga real, autenticação/deploy ou endpoint S3. O ensaio valida integridade contra uma cópia incompleta ou alteração de bytes mantendo o manifesto; não assinatura, confiabilidade do armazenamento ou adulteração de dados e manifesto juntos.
+
+### L14 — logout e refresh revogado em Keycloak real
+
+Ver [confronto, comandos e limites](../12-Identidade-e-revogacao.md) e [saída L14](l14-observed.txt). Não confundir decisão online do IdP com validação local do token e, principalmente, com autorização do Eco. Não passou uma jornada nativa ou uma capability de produto.

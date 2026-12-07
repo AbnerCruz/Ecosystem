@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T02:27:26Z",
+  "timestamp": "2026-12-07T03:09:00Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -28,6 +28,8 @@
     "docs/proposals/eco-technical-foundation/09-Rastreabilidade.md",
     "docs/proposals/eco-technical-foundation/10-Recibo-cruzado.md",
     "docs/proposals/eco-technical-foundation/11-Armazenamento-e-restore.md",
+    "docs/proposals/eco-technical-foundation/12-Identidade-e-revogacao.md",
+    "docs/proposals/eco-technical-foundation/13-Decisoes-e-dependencias.md",
     "docs/proposals/eco-technical-foundation/README.md",
     "docs/proposals/eco-technical-foundation/lab/README.md",
     "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
@@ -44,6 +46,9 @@
     "docs/proposals/eco-technical-foundation/lab/l11-observed.txt",
     "docs/proposals/eco-technical-foundation/lab/l11-pg-cursor.py",
     "docs/proposals/eco-technical-foundation/lab/l13-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l14-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l14-run.sh",
+    "docs/proposals/eco-technical-foundation/lab/l14_oidc_revocation.py",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
@@ -79,7 +84,9 @@
     "L12: código real do armazenamento de pasta Numa/Urbe gravou, editou e reabriu Markdown com revisão SHA-256; autoria e origem são texto da fixture.",
     "Auditada separação entre journals e efeitos locais; falta caminho autorizado de escrita do domínio Numa e consulta de recibo pelo domínio Mai após queda.",
     "L13: restauração por pacote selado após remover origem sintética; proteção controlada de duas referências aposentadas e recusa de pacote incompleto.",
-    "Confronto filesystem e serviços S3 por integridade, custo/operabilidade, ciclo de vida e recuperação; critérios para ensaiar recibo da autoridade Numa."
+    "Confronto filesystem e serviços S3 por integridade, custo/operabilidade, ciclo de vida e recuperação; critérios para ensaiar recibo da autoridade Numa.",
+    "L14: Keycloak 26.8.0 cessou refresh e introspecção confirmou inatividade; bearer ainda passou no verificador local antes da expiração. Sem grants reais.",
+    "Reconstruídas as oito ECO-DP com alternativas candidatas, evidência, responsabilidade e dependências; nenhuma em G2."
   ],
   "verification": [
     {
@@ -147,6 +154,18 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Run 47732190399; não é G3."
+    },
+    {
+      "check": "Consistência oficial 5b3b511",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47735748791 e 47735744367; integrate 47735746347 startup_failure, sem causa atribuída."
+    },
+    {
+      "check": "L14 sessão e token em processos reais locais",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Três rodadas; nenhuma jornada nativa ou revogação de domínio."
     }
   ],
   "known_issues": [
@@ -156,7 +175,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Provar revogação visível no IdP/gate de domínio com credenciais sintéticas, confrontar opções de identidade e não confundir logout com revogação do token em APIs já emitido.",
+    "Medir falhas de recuperação da identidade em PostgreSQL com dados sintéticos e testar efeito/entrega da capability com revogação de domínio real; não confundir com logout.",
     "Tratar retenção/GC concorrente, isolamento seguro, recorte de recibo da autoridade e lacunas por produto sem produção.",
     "Reconstituir e rever oito decisões candidatas, riscos e gates por fatia antes de entrega pelo integrador oficial."
   ],
