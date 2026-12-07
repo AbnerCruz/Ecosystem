@@ -1,0 +1,5 @@
+# Contraprova complementar L09: CRDT de texto vs autoridade
+
+Execute `npm ci --ignore-scripts --no-audit --no-fund && node compare.mjs`. Observado com Node v24.22.3 e Automerge 3.2.0, pacote público com integridade na lockfile. O laboratório é inteiramente sintético e não usa o Eco ou API paga. Não inclua `node_modules` nem cache no repositório.
+
+Duas réplicas, dois autores, alterações offline e serialização individual antes de merge nos dois sentidos. Inserções concorrentes no mesmo ponto do texto convergiram preservando ambas; conflito escalar exigiu consulta explícita às alternativas; o update concorrente sobreviveu ao delete naquele mapa, em contraste com o tombstone de domínio. Isto dá uma razão concreta para avaliar CRDT seletivo em campos de texto, jamais usar merge genérico como política de exclusão de documento inteiro, permissão ou obrigação financeira. Não prova integração Numa/.NET, benchmark, cursor, manutenção de longo prazo, sincronização de rede ou domínio de produção. [Implementação](https://github.com/automerge/automerge) · [regras de conflito](https://automerge.org/docs/reference/documents/conflicts/).

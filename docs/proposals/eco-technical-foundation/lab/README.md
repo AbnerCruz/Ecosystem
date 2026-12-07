@@ -42,3 +42,19 @@ node <checkout>/docs/proposals/eco-technical-foundation/lab/l07-native-pg.mjs
 ```
 
 Observado: duas sessões com transações sobrepostas receberam jobs distintos via `SKIP LOCKED`; token antigo de lease foi recusado; repetir a finalização não produziu nova transição. 22 ms englobam conexão, DDL e consultas em uma execução diagnóstica, não um SLO. Expiração foi induzida pela fixture, não pelo relógio/worker da Mai. Sem TLS, autenticação real, failover, restore, corrida prolongada, outbox ou efeito externo. Encerrar o servidor e apagar o diretório sintético. **Nunca usar trust de laboratório em serviço real.**
+
+## L08 · Snapshot lógico PostgreSQL durante commits e verificação de blobs
+
+A partir de um host de laboratório isolado e diretório descartável Linux x64 (usuário sem root), extrair os pacotes Debian [postgresql-17 e postgresql-client-17](https://deb.debian.org/debian/pool/main/p/postgresql-17/) versão `17.12-0+deb13u1` com `dpkg-deb -x <pacote> <destino>`. Rodar `python3 -B l08-live-backup.py <destino>/usr/lib/postgresql/17/bin`. O script cria dois clusters novos com portas locais 17623 e 17624; não usar em um banco ou host de produção. Os comandos oficiais são [pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html) e [pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html).
+
+Um lock em outra tabela segura o dump em andamento (observado em `pg_stat_activity`); oito transações de novos arquivos entram no banco enquanto o dump está vivo. Snapshot = 8 linhas; fonte após escritas = 16; restauração em outro cluster = as 8 revisões exatas. Todos os hashes conferiram. Alterar e retirar um blob referenciado foram detectados separadamente. Uma rodada observada: arquivo de 2.920 B, 0,071 s para restore e verificação; não é uma meta de RPO/RTO.
+
+O ensaio prova o recorte lógico PostgreSQL + objetos imutáveis em filesystem, não snapshot de volume, PITR, credenciais/roles, recuperação de host/perda de energia ou S3. Os objetos continuam retidos na fonte e são selecionados usando o índice restaurado; não houve GC concorrente. Em produção, a cópia de objetos precisa ser concluída e validada **antes** de publicar o manifesto como backup pronto; o coletor não pode apagar objetos protegidos por uma cópia em curso. Artefatos e histórico do produto ainda não participaram.
+
+## L09 · Conflito explícito entre dois clientes
+
+[Reprodução, resultados e limites](sync/README.md). As réplicas e o servidor de ensaio foram reabertos após perda de ACK; o mesmo comando não criou outra revisão. Mantiveram-se as duas alternativas até a resolução; tombstone recusou ressurreição. Em PostgreSQL, não se pode transportar diretamente a ordem do SQLite para um cursor: [sequências não transacionais](https://www.postgresql.org/docs/17/functions-sequence.html) e [visibilidade em Read Committed](https://www.postgresql.org/docs/17/transaction-iso.html) justificam testar commit fora de ordem. Ainda não reproduzido neste ensaio.
+
+## L10 · SSE, SignalR e recuperação por cursor
+
+[Reprodução, baseline e limites](transport/README.md). Após reinício por SIGKILL, SSE retomou o histórico pelo cursor. A nova conexão SignalR entregou o aviso novo, sem histórico das notificações antigas; delta HTTP recuperou a sequência completa. Mantém SSE/long-poll como candidatos de aviso após validar clientes e rede, com histórico/cursor durável no domínio sempre. Não descarta a opção de SignalR para presença ou comunicação bidirecional.

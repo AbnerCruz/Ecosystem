@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T00:47:13Z",
+  "timestamp": "2026-12-07T01:09:29Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -16,6 +16,7 @@
   "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1104",
   "files_changed": [
+    "docs/governance/handoffs/HO-20261207-eco1103-checkpoint.json",
     "docs/proposals/eco-technical-foundation/01-Auditoria.md",
     "docs/proposals/eco-technical-foundation/02-Arquitetura-candidata.md",
     "docs/proposals/eco-technical-foundation/03-Clientes-distribuicao.md",
@@ -34,17 +35,34 @@
     "docs/proposals/eco-technical-foundation/lab/l05-realm.json",
     "docs/proposals/eco-technical-foundation/lab/l05_oidc.py",
     "docs/proposals/eco-technical-foundation/lab/l06-postgres.mjs",
+    "docs/proposals/eco-technical-foundation/lab/l07-native-pg.mjs",
+    "docs/proposals/eco-technical-foundation/lab/l08-live-backup.py",
     "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
     "docs/proposals/eco-technical-foundation/lab/mai/evidencia.txt",
     "docs/proposals/eco-technical-foundation/lab/mai/reproduzir.sh",
-    "docs/governance/handoffs/HO-20261207-eco1103-checkpoint.json"
+    "docs/proposals/eco-technical-foundation/lab/sync/README.md",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/README.md",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/compare.mjs",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/comparison.txt",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/package-lock.json",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/package.json",
+    "docs/proposals/eco-technical-foundation/lab/sync/observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/sync/sync_two_clients.py",
+    "docs/proposals/eco-technical-foundation/lab/transport/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/transport/README.md",
+    "docs/proposals/eco-technical-foundation/lab/transport/Transport.csproj",
+    "docs/proposals/eco-technical-foundation/lab/transport/check.mjs",
+    "docs/proposals/eco-technical-foundation/lab/transport/observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/transport/run.sh"
   ],
   "work_completed": [
     "E0 registrado na Issue #1103; auditorias de quatro frentes e revisão independente realmente executadas.",
     "L01–L06 de controle: SQLite, retomada e orçamento da Mai, integridade e política Hub, OIDC/PKCE em IdP real e RLS em PostgreSQL embutido. Candidata, não ADR.",
-    "Prova negativa L03: reserva parcial de 2.389 tokens quando a segunda conta não podia reservar; zero chamadas de modelo. Nenhum saldo real."
+    "Prova negativa L03: reserva parcial de 2.389 tokens quando a segunda conta não podia reservar; zero chamadas de modelo. Nenhum saldo real.",
+    "L07: PostgreSQL nativo por TCP, dois claims concorrentes e fencing.",
+    "L08–L10: restore lógico sob oito commits concorrentes com blobs; sync offline/conflito e contraprova Automerge; SSE/SignalR em processos Kestrel com reinício."
   ],
   "verification": [
     {
@@ -64,18 +82,30 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Provas estreitas registradas em docs/proposals/eco-technical-foundation/lab/README.md; L03 reproduziu defeito real, não passou."
+    },
+    {
+      "check": "L08–L10 em laboratório",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "L08 foi repetido por revisor independente; L09 e L10 mantêm logs e reproduções locais."
+    },
+    {
+      "check": "L03 oráculo revisado",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "42, nenhuma chamada, reserva parcial de 2.389 tokens."
     }
   ],
   "known_issues": [
     "Impedimentos e limitações da base registrados; E-13/E-14 não comprovados, G1 global/T3/G2 não encerrados.",
-    "Host atual não fornece bwrap isolado; não atribuir a Qnax. TLS, identidade no Android/iOS/desktop/web, concorrência PG/restore, PSP e sandbox real não provados.",
+    "Host atual não fornece bwrap isolado; não atribuir a Qnax. TLS, identidade nativa, PITR, GC durante snapshot, PSP e sandbox real não provados.",
     "Não declarar release, ARM64 ou aparelho físico a partir de CI ou comandos headless."
   ],
   "blockers": [],
   "next_actions": [
-    "Reexecutar oráculo de orçamento com saída 42 específica; confrontar IdP, transporte e sync com alternativas mensuráveis.",
-    "Demonstrar PG por rede/sessões concorrentes, restore íntegro e isolamento de worker em laboratório autorizado; continuar por frentes independentes.",
-    "Revalidar reconstruibilidade e os gates antes de alterar estado do PR. Integrador oficial é único mecanismo de merge."
+    "Provar cursor PostgreSQL diante de commits fora de ordem, continuidade de retenção e proteção de blobs durante backup.",
+    "Conectar contratos de laboratório E-13/E-14 com artefato editável e revogação; distinguir app real e simuladores. Medir isolamento em host autorizado ou registrar bloqueio, sem enfraquecer.",
+    "Revisar matriz requisito por requisito e os gates antes de alterar estado do PR; integrar somente pelo integrador oficial."
   ],
   "decisions_required": [],
   "normative_sources": [

@@ -44,4 +44,4 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 
 - [Parecer de revisão independente](07-Revisao-independente.md)
 
-- [Comandos e limites dos laboratórios L01–L06](lab/README.md)
+- [Comandos e limites dos laboratórios](lab/README.md)

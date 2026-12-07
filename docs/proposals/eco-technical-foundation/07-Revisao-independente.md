@@ -15,3 +15,7 @@ Próxima revisão deve receber o SHA remoto e rerodar os oráculos modificados. 
 ## Revalidação remota
 
 O revisor leu o SHA `37ecf4bec62d9bcc16bdd447f58bef58a183ccb6` no PR #1104 e confirmou as correções documentais de MOD-01, REF-01, OPS-01 e LAB-01, incluindo sources versionados e novos exit codes. Pediu trocar “canônicas” por “definidas no contrato lógico” para não promover candidatas a decisões. Revalidação não repetiu o oráculo 42 ou todas as provas sistêmicas; não muda gates. L07 registrado depois desse SHA é evidência adicional ainda sem repetição independente.
+
+## Incremento L08 — restauração lógica
+
+Revisor distinto da autoria executou quatro rodadas independentes do L08 inicial: fonte 16, snapshot e destino 8, com 8 commits novos enquanto `pg_dump` esperava um lock de tabela; blob ausente e blob alterado recusados. Registro local de 0,054–0,061 s, sem pretensão de desempenho. Sugeriu limitar a observação à tabela de bloqueio, rejeitar Python otimizado e exigir isolamento de host pelo `trust` da fixture. Coordenação incorporou os controles e rerodou o script ajustado com o mesmo resultado. A prova não demonstra artefato recuperável após perda do filesystem de origem, retenção/GC concorrente ou PITR; o plano conserva essas exigências.
