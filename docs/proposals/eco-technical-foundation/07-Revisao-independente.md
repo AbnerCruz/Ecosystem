@@ -23,3 +23,7 @@ Revisor distinto da autoria executou quatro rodadas independentes do L08 inicial
 ## Incremento L11 e desenho da prova vertical
 
 Revisor distinto da autoria reexecutou L11 no PostgreSQL nativo; saída idêntica ao registro. Sequência simples perdeu a atualização no *feed*, não no banco. Contador transacional comprovado somente nesta condição, com todas as escritas pelo mesmo caminho. No plano vertical, a revisão encontrou dois recortes que não bastavam: faltar a sessão jogada/sincronizada depois do ruleset de E-13, e não especificar o oráculo de revogar só a conversa. O plano acrescenta ambos e confirma a barreira antes do commit no cenário separado de revogação de domínio. Revisão de plano não é prova funcional, aprovação de G2 ou revisão da implementação.
+
+## Incremento L12 — persistência do Numa
+
+Revisor distinto rodou os três processos compilados em outro vault descartável e comparou saída idêntica, inclusive hashes. As negativas são regravação com hash antigo e criação com nome ocupado, não disputa transacional multicliente, revogação ou resposta idempotente. Autoria e origem são texto sintético. Não foi bloqueado fisicamente o acesso à rede do processo; os passos locais não chamam serviços. Não foi refeito o build pelo revisor.

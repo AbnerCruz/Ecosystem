@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261207-eco1103-checkpoint",
   "category": "HANDOFF",
-  "timestamp": "2026-12-07T01:31:42Z",
+  "timestamp": "2026-12-07T01:55:43Z",
   "agent": {
     "id": "mai-coordenacao",
     "kind": "ai-agent"
@@ -26,6 +26,7 @@
     "docs/proposals/eco-technical-foundation/07-Revisao-independente.md",
     "docs/proposals/eco-technical-foundation/08-Prova-vertical.md",
     "docs/proposals/eco-technical-foundation/09-Rastreabilidade.md",
+    "docs/proposals/eco-technical-foundation/10-Recibo-cruzado.md",
     "docs/proposals/eco-technical-foundation/README.md",
     "docs/proposals/eco-technical-foundation/lab/README.md",
     "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
@@ -46,6 +47,10 @@
     "docs/proposals/eco-technical-foundation/lab/mai/README.md",
     "docs/proposals/eco-technical-foundation/lab/mai/evidencia.txt",
     "docs/proposals/eco-technical-foundation/lab/mai/reproduzir.sh",
+    "docs/proposals/eco-technical-foundation/lab/numa/NumaLab.csproj",
+    "docs/proposals/eco-technical-foundation/lab/numa/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/numa/README.md",
+    "docs/proposals/eco-technical-foundation/lab/numa/observed.txt",
     "docs/proposals/eco-technical-foundation/lab/sync/README.md",
     "docs/proposals/eco-technical-foundation/lab/sync/contrast/README.md",
     "docs/proposals/eco-technical-foundation/lab/sync/contrast/compare.mjs",
@@ -68,7 +73,9 @@
     "L07: PostgreSQL nativo por TCP, dois claims concorrentes e fencing.",
     "L08–L10: restore lógico sob oito commits concorrentes com blobs; sync offline/conflito e contraprova Automerge; SSE/SignalR em processos Kestrel com reinício.",
     "L11: reproduzida omissão no delta com commits fora da ordem de alocação; contador transacional por stream passou, inclusive rollback e stream independente.",
-    "Plano de prova vertical com controles de revogação e matriz de rastreabilidade individual E-01–20. Sem execução do fluxo."
+    "Plano de prova vertical com controles de revogação e matriz de rastreabilidade individual E-01–20. Sem execução do fluxo.",
+    "L12: código real do armazenamento de pasta Numa/Urbe gravou, editou e reabriu Markdown com revisão SHA-256; autoria e origem são texto da fixture.",
+    "Auditada separação entre journals e efeitos locais; falta caminho autorizado de escrita do domínio Numa e consulta de recibo pelo domínio Mai após queda."
   ],
   "verification": [
     {
@@ -112,6 +119,18 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Run 47727168171, inclui o piloto P6-4 test-only como baseline, não E2E Eco."
+    },
+    {
+      "check": "L12 em três processos .NET",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build completo de Urbe.Client e Core no 29098a4; arquivo salvo, editado e reaberto; hash antigo/duplicata recusados. Revisor repetiu o binário em vault distinto com saída idêntica."
+    },
+    {
+      "check": "Consistência oficial 29098a4",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47729642037; não é G3."
     }
   ],
   "known_issues": [
@@ -121,9 +140,9 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Executar recortes com autoridade de produto real (Numa: artefato editável e revisão; Mai: retomada com recibo/revogação) e medir limites de stream/retensão; não fingir execução vertical.",
-    "Ainda tratar revogação nativa, recuperação/GC de blobs, isolamento seguro e confronto por produto. Não iniciar código produtivo.",
-    "Revisar reconstruibilidade e registrar riscos/gates por fatia antes da entrega e integração oficiais."
+    "Confrontar desenhos de recibo do domínio, grant e divulgação com os dois journals existentes; testar pendência/recuperação em recorte isolado autorizado e registrar onde falha.",
+    "Ainda tratar revogação nativa, recuperação/GC de blobs, isolamento seguro e confronto por produto. Sem implementação produtiva antes de gate/autorização.",
+    "Revisar reconstruibilidade e registrar riscos/gates por fatia antes de entrega e integração oficiais."
   ],
   "decisions_required": [],
   "normative_sources": [
