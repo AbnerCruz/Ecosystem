@@ -1,0 +1,5 @@
+PASS fresh OIDC login on restored Keycloak/PostgreSQL preserved fixture subject
+PASS valid older archive quarantined despite fresh identity; current decision remains revoked
+PASS missing checkpoint, untrusted identity and prior epoch all fail closed
+PASS the restored database restart does not clear quarantine or revocation
+PASS explicit authoritative decision in current epoch allows positive control

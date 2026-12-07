@@ -51,4 +51,6 @@ Bubblewrap 0.12.0 está instalado, mas o smoke com `--unshare-all` desta execuç
 - [Identidade e revogação em laboratório (L14)](12-Identidade-e-revogacao.md)
 - [ECO-DP-01–08: opções, provas e dependências](13-Decisoes-e-dependencias.md)
 
+- [Identidade depois de restaurar backups (L15)](14-Recuperacao-de-identidade.md)
+
 - [Comandos e limites dos laboratórios](lab/README.md)

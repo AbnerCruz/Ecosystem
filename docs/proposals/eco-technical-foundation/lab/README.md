@@ -86,3 +86,7 @@ A lista de proteção é calculada pelo ensaio com limites conhecidos, não um s
 ### L14 — logout e refresh revogado em Keycloak real
 
 Ver [confronto, comandos e limites](../12-Identidade-e-revogacao.md) e [saída L14](l14-observed.txt). Não confundir decisão online do IdP com validação local do token e, principalmente, com autorização do Eco. Não passou uma jornada nativa ou uma capability de produto.
+
+### L15 — restauração Keycloak/PostgreSQL e quarentena do domínio
+
+Ver [procedimento, oráculos e limitações](../14-Recuperacao-de-identidade.md) e [saída observada](l15-observed.txt). Um novo login em IdP real restaurado não torna uma decisão de domínio antiga utilizável. Barreira de domínio de ensaio, não condição de produção comprovada.
