@@ -14,7 +14,7 @@
   "branch": "docs/webook-fundacao",
   "base_commit": "6e90b2c7e260f1df00495561da2aa617fcd7a668",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1106",
   "files_changed": [
     "docs/governance/addenda/ADD-0039-webook.md",
     "docs/product-plans/webook/00-Indice.md",
@@ -23,12 +23,20 @@
     "README.md",
     "AGENTS.md",
     "docs/governance/decisions.json",
-    "docs/governance/handoffs/HO-20261208-webook-mandato.json"
+    "docs/governance/handoffs/HO-20261208-webook-mandato.json",
+    "docs/product-plans/webook/01-Auditoria-e-referencias.md",
+    "docs/product-plans/webook/02-Produto-e-UX.md",
+    "docs/product-plans/webook/03-Dominio-e-contratos.md",
+    "docs/product-plans/webook/04-Arquitetura-plataformas-e-offline.md",
+    "docs/product-plans/webook/05-Seguranca-direitos-e-operacao.md",
+    "docs/product-plans/webook/06-Requisitos-testes-e-entrega.md",
+    "docs/product-plans/webook/07-Confronto-e-decisoes.md"
   ],
   "work_completed": [
     "Mandato aprovado de WeBook consolidado em ADD-0039/DEC-0073 e dossiê inicial WB-D01–08, WB-R01–11.",
     "Reconciliada seleção de produtos do Eco no manifesto, AGENTS, README e índice da fundação.",
-    "Issue #1105 registra missão documental; nenhum código, publicação de livro ou alteração de infraestrutura."
+    "Issue #1105 registra missão documental; nenhum código, publicação de livro ou alteração de infraestrutura.",
+    "Dossiê 00–07: árvore e código focal do Eco, referências oficiais e recortes de código externo, comunidades, 12 jornadas, entidades/estados/contratos, alternativas de UI/infra, offline/sync, direitos/segurança/operabilidade, requisitos derivados, provas e fatias. Estudo documental sem execução de testes ou mudança de produção."
   ],
   "verification": [
     {
@@ -45,20 +53,21 @@
     }
   ],
   "known_issues": [
-    "Auditoria interna preliminar, não leitura integral de todo código/contratos nem validação técnica G1/G2.",
-    "Sem prova de plataformas, SSO, offline, segurança, escala ou custo; tecnologia candidata.",
-    "Windows/macOS/Linux interpretados como desktop a validar tecnicamente."
+    "Dossiê abrangente, auditoria focal e fontes mutáveis; falta aprofundamento de código crítico, licenças, comunidades brasileiras e revisão independente de reconstruibilidade.",
+    "Sem provas G1/G2, benchmarks, dispositivos, inventário Qnax, validação jurídica ou comercial; recomendações técnicas não são ADRs aprovados.",
+    "Windows/macOS/Linux interpretados como desktop alvo; não se afirma paridade."
   ],
   "blockers": [
-    "G2 não aprovado: produção de código fora do escopo desta consolidação."
+    "G2 não aprovado; implementação produtiva fora do escopo desta missão.",
+    "Revisão independente e provas críticas P1–P6 ainda não executadas."
   ],
   "next_actions": [
-    "Revisão e integração governadas da direção documental.",
-    "Executar estudo integral de #1105: pesquisa externa, código e comunidades, jornadas, domínio, segurança, direitos, moderação, arquitetura, sync, distribuição e provas."
+    "Integrador/CI no estado combinado; revisar documentação e corrigir lacunas sem merge manual.",
+    "Completar revisão independente e estudos/provas críticas autorizados de #1105 conforme 06/07; não duplicar decisões transversais Eco."
   ],
   "decisions_required": [],
   "normative_sources": [
-    "MANIFEST.md (direção e invariantes consultadas)",
+    "MANIFEST.md",
     "AGENTS.md",
     "ecosystem.json",
     "docs/governance/addenda/ADD-0038-fundacao-eco.md",
@@ -68,7 +77,9 @@
     "docs/contracts/schemas/handoff.schema.json",
     "docs/eco/README.md",
     "docs/eco/17-Contratos.md",
-    "docs/architecture/product-model.md"
+    "docs/architecture/product-model.md",
+    "docs/design/linguagem-visual.md",
+    "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md"
   ],
   "invariants": [
     {
