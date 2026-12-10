@@ -7,7 +7,17 @@ public sealed record IdentityRename(string Id, string From, string To);
 public sealed record IdentityAmbiguity(string Fingerprint, IReadOnlyList<string> From, IReadOnlyList<string> To);
 
 /// <summary>What the reconciliation at the opening found.</summary>
-public sealed record IdentityReconcile(IReadOnlyList<IdentityRename> Renames, IReadOnlyList<IdentityAmbiguity> Ambiguous);
+/// <param name="Renames">Renames recognized by identical content (the 1.8.4 behavior).</param>
+/// <param name="Ambiguous">Identical notes that vanished and appeared together.</param>
+/// <param name="SimilarRenames">Renames plus a small edit outside the app, recognized only when one vanished note and
+/// one new note are clearly the same text and nothing else competes for either (NUM-R21; never inventing identity).</param>
+/// <param name="Unpaired">New notes that entered with a new id while some note vanished without a safe match: the user is told.</param>
+public sealed record IdentityReconcile(IReadOnlyList<IdentityRename> Renames, IReadOnlyList<IdentityAmbiguity> Ambiguous,
+    IReadOnlyList<IdentityRename> SimilarRenames, IReadOnlyList<string> Unpaired)
+{
+    public IdentityReconcile(IReadOnlyList<IdentityRename> renames, IReadOnlyList<IdentityAmbiguity> ambiguous)
+        : this(renames, ambiguous, [], []) { }
+}
 
 /// <summary>
 /// The reconciliation at the opening of the 1.8.4 (src/persistence/identity.js reconcile, pair and moveMeta; REQ-042):
@@ -58,6 +68,45 @@ public static class LegacyIdentity
         return (pairs, ambiguous);
     }
 
+    /// <summary>Minimum shared-line ratio for a rename+edit to be recognized.</summary>
+    public const double MinSimilarity = 0.7;
+
+    /// <summary>Notes with fewer distinct lines are never matched by similarity (too little text to tell notes apart).</summary>
+    public const int MinSimilarLines = 5;
+
+    /// <summary>
+    /// The conservative recovery for a note renamed and edited outside the app: a vanished and a new note pair only when
+    /// they are the same size class and share enough lines, AND the pair is mutual and unique (no other new note is a
+    /// candidate for the vanished one, no other vanished note for the new one). Anything else stays unpaired.
+    /// </summary>
+    private static List<IdentityRename> PairSimilar(
+        IReadOnlyList<(string Id, VaultIdentityEntry Entry)> vanished, IReadOnlyList<Item> appeared)
+    {
+        var sketches = appeared.Select(a => VaultIdentity.LineSketch(a.Content)).ToArray();
+        var lengths = appeared.Select(a => VaultIdentity.Normalize(a.Content).Length).ToArray();
+        var candidates = new List<int>[vanished.Count];
+        var rivals = new int[appeared.Count];
+        for (var v = 0; v < vanished.Count; v++)
+        {
+            candidates[v] = [];
+            var oldLength = VaultIdentity.FingerprintLength(vanished[v].Entry.Fingerprint);
+            if (vanished[v].Entry.Lines.Length == 0 || oldLength <= 0) continue;
+            for (var a = 0; a < appeared.Count; a++)
+            {
+                if (lengths[a] * 2 < oldLength || lengths[a] > oldLength * 2) continue;
+                var (similarity, lines) = VaultIdentity.SketchSimilarity(vanished[v].Entry.Lines, sketches[a]);
+                if (lines < MinSimilarLines || similarity < MinSimilarity) continue;
+                candidates[v].Add(a);
+                rivals[a]++;
+            }
+        }
+        var pairs = new List<IdentityRename>();
+        for (var v = 0; v < vanished.Count; v++)
+            if (candidates[v].Count == 1 && rivals[candidates[v][0]] == 1)
+                pairs.Add(new IdentityRename(vanished[v].Id, vanished[v].Entry.Path, appeared[candidates[v][0]].Path));
+        return pairs;
+    }
+
     /// <summary>
     /// reconcile(items, meta, identity, onDisk) without the map: ids from the sidecar for the same path, then the
     /// renames. <paramref name="items"/> get their ids set.
@@ -79,6 +128,19 @@ public static class LegacyIdentity
         var (pairs, ambiguous) = Pair(vanished, appeared.Select(a => (a.Path, VaultIdentity.Fingerprint(a.Content))));
         var byNew = appeared.ToDictionary(a => a.Path, StringComparer.Ordinal);
         foreach (var p in pairs) { byNew[p.To].Id = p.Id; used.Add(p.Id); }
-        return new IdentityReconcile(pairs, ambiguous);
+        // 3) NUM-R21: rename + small edit. Identical-content groups that were ambiguous stay out (they never get an identity)
+        var paired = new HashSet<string>(pairs.Select(p => p.To), StringComparer.Ordinal);
+        var ambiguousFrom = new HashSet<string>(ambiguous.SelectMany(a => a.From), StringComparer.Ordinal);
+        var ambiguousTo = new HashSet<string>(ambiguous.SelectMany(a => a.To), StringComparer.Ordinal);
+        var left = vanished.Where(v => !used.Contains(v.Key) && !ambiguousFrom.Contains(v.Path)).Select(v => (v.Key, docs[v.Key])).ToList();
+        var fresh = appeared.Where(a => a.Id is null && !paired.Contains(a.Path) && !ambiguousTo.Contains(a.Path)).ToList();
+        var similar = left.Count > 0 && fresh.Count > 0 ? PairSimilar(left, fresh) : [];
+        var similarTo = new Dictionary<string, Item>(StringComparer.Ordinal);
+        foreach (var f in fresh) similarTo[f.Path] = f;
+        foreach (var p in similar) { similarTo[p.To].Id = p.Id; used.Add(p.Id); }
+        // a note vanished with no safe match and new notes entered: they are new, and the user is told
+        var stillVanished = vanished.Count(v => !used.Contains(v.Key) && !ambiguousFrom.Contains(v.Path));
+        var unpaired = stillVanished > 0 ? appeared.Where(a => a.Id is null && !ambiguousTo.Contains(a.Path)).Select(a => a.Path).ToList() : [];
+        return new IdentityReconcile(pairs, ambiguous, similar, unpaired);
     }
 }

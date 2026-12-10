@@ -506,12 +506,19 @@ public sealed partial class MainView : Grid
         if (_identity is not null && !snapshot.RecoveredFromJournal)
         {
             var result = LegacyIdentity.Reconcile(items, _identity);
+            var notices = new List<string>();
             if (result.Ambiguous.Count > 0)
-                _identityNotice = "Notas idênticas apareceram fora do app (" + string.Join("; ", result.Ambiguous.Select(a => string.Join(", ", a.To))) + "): entraram como notas novas.";
+                notices.Add("Notas idênticas apareceram fora do app (" + string.Join("; ", result.Ambiguous.Select(a => string.Join(", ", a.To))) + "): entraram como notas novas.");
             else if (result.Renames.Count == 1)
-                _identityNotice = "Uma nota renomeada fora do app foi reconhecida: " + result.Renames[0].To + ".";
+                notices.Add("Uma nota renomeada fora do app foi reconhecida: " + result.Renames[0].To + ".");
             else if (result.Renames.Count > 1)
-                _identityNotice = result.Renames.Count + " notas renomeadas ou movidas fora do app foram reconhecidas.";
+                notices.Add(result.Renames.Count + " notas renomeadas ou movidas fora do app foram reconhecidas.");
+            // NUM-R21: renamed and edited outside the app: recognized only when unambiguous, otherwise said out loud
+            if (result.SimilarRenames.Count > 0)
+                notices.Add("Renomeada e editada fora do app, reconhecida pelo texto parecido: " + string.Join(", ", result.SimilarRenames.Select(r => r.To)) + ".");
+            if (result.Unpaired.Count > 0)
+                notices.Add("Notas sumiram fora do app sem correspondência segura; estas entraram como notas novas, com outro id: " + string.Join(", ", result.Unpaired) + ".");
+            if (notices.Count > 0) _identityNotice = string.Join(" ", notices);
         }
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         var used = new HashSet<string>(StringComparer.Ordinal);

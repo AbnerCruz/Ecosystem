@@ -3,7 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace Urbe.Core;
 
-public sealed record VaultIdentityEntry(string Path, string Fingerprint, string Seen);
+/// <summary>
+/// One note in .urbe/identity.json. <paramref name="Lines"/> is the optional bottom-k sketch of the note's lines
+/// (<see cref="VaultIdentity.LineSketch"/>, field "lines", added after the 1.8.4 format): it lets a rename plus a small
+/// edit outside the app be recognized (LegacyIdentity.Reconcile). Absent in sidecars written before it: they keep working.
+/// </summary>
+public sealed record VaultIdentityEntry(string Path, string Fingerprint, string Seen, string Lines = "");
 
 public sealed class VaultIdentityState
 {
@@ -55,6 +60,61 @@ public static class VaultIdentity
         }
     }
 
+    /// <summary>How many line hashes the sketch keeps (the smallest ones: stable when a few lines change).</summary>
+    public const int SketchSize = 48;
+
+    /// <summary>
+    /// A bottom-k sketch of the note's distinct non-empty lines (trimmed, case kept): the <see cref="SketchSize"/>
+    /// smallest 24-bit hashes, ascending, as 6 hex digits joined by ",". Exact for notes of up to
+    /// <see cref="SketchSize"/> distinct lines. Used only to compare an old note with a new one; never an identity itself.
+    /// </summary>
+    public static string LineSketch(string? text)
+    {
+        var hashes = new SortedSet<uint>();
+        foreach (var raw in Normalize(text).Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0) continue;
+            uint h = 2166136261u;
+            foreach (var c in line) { h ^= c; h *= 16777619u; }
+            hashes.Add((h ^ (h >> 24)) & 0xFFFFFF);
+        }
+        return string.Join(",", hashes.Take(SketchSize).Select(h => h.ToString("x6", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>
+    /// The similarity of two sketches in 0..1 (Jaccard of the lines, estimated over the k smallest hashes of their union),
+    /// and how many distinct lines the smaller one has. 0 when either is empty.
+    /// </summary>
+    public static (double Similarity, int Lines) SketchSimilarity(string? a, string? b)
+    {
+        var sa = Split(a);
+        var sb = Split(b);
+        if (sa.Count == 0 || sb.Count == 0) return (0, 0);
+        var union = new SortedSet<string>(sa, StringComparer.Ordinal);
+        union.UnionWith(sb);
+        var bottom = union.Take(SketchSize).ToList();
+        var shared = bottom.Count(h => sa.Contains(h) && sb.Contains(h));
+        return ((double)shared / bottom.Count, Math.Min(sa.Count, sb.Count));
+
+        static HashSet<string> Split(string? s) =>
+            string.IsNullOrEmpty(s) ? [] : new HashSet<string>(s.Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+    }
+
+    /// <summary>The length (in characters of the normalized text) a fingerprint ends with, or -1.</summary>
+    public static int FingerprintLength(string? fingerprint)
+    {
+        var i = fingerprint?.LastIndexOf(':') ?? -1;
+        if (i < 0) return -1;
+        long n = 0;
+        foreach (var c in fingerprint![(i + 1)..])
+        {
+            var d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1;
+            if (d < 0 || (n = n * 36 + d) > int.MaxValue) return -1;
+        }
+        return (int)n;
+    }
+
     public static VaultIdentityState? Parse(ReadOnlyMemory<byte> bytes, out bool future)
     {
         future = false;
@@ -96,7 +156,11 @@ public static class VaultIdentity
                     ? seenElement.GetString() ?? string.Empty
                     : string.Empty;
 
-                result[property.Name] = new VaultIdentityEntry(path.GetString() ?? string.Empty, fingerprint, seen);
+                var lines = property.Value.TryGetProperty("lines", out var ls) && ls.ValueKind == JsonValueKind.String
+                    ? ls.GetString() ?? string.Empty
+                    : string.Empty;
+
+                result[property.Name] = new VaultIdentityEntry(path.GetString() ?? string.Empty, fingerprint, seen, lines);
             }
 
             return new VaultIdentityState(result);
@@ -120,6 +184,7 @@ public static class VaultIdentity
         foreach (var document in documents)
         {
             var fingerprint = Fingerprint(document.Content);
+            var lines = LineSketch(document.Content);
             var seen = timestamp;
 
             if (previousDocs is not null &&
@@ -129,7 +194,7 @@ public static class VaultIdentity
                 !string.IsNullOrEmpty(old.Seen))
                 seen = old.Seen;
 
-            result[document.Id] = new VaultIdentityEntry(document.Path, fingerprint, seen);
+            result[document.Id] = new VaultIdentityEntry(document.Path, fingerprint, seen, lines);
         }
 
         return new VaultIdentityState(result);
@@ -154,6 +219,7 @@ public static class VaultIdentity
                 writer.WriteString("path", pair.Value.Path);
                 writer.WriteString("fingerprint", pair.Value.Fingerprint);
                 writer.WriteString("seen", pair.Value.Seen);
+                if (pair.Value.Lines.Length > 0) writer.WriteString("lines", pair.Value.Lines);
                 writer.WriteEndObject();
             }
 
