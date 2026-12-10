@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Urbe.Core;
+using Urbe.Core.Sync;
 using Urbe.Core.Assistant;
 
 namespace Urbe.Client;
@@ -163,6 +164,7 @@ public sealed partial class MainView : Grid
         Editor.ReadOnlyChanged += PreventUnsafeEditorToggle;
 
         Explorer.TitleMark = _vaultDot;
+        Explorer.SyncRequested += () => _ = ShowSyncSettingsAsync();
         Explorer.HeaderActions.Children.Add(SettingsButton());
         _topButtons = Explorer.HeaderActions;   // the plugins' buttons go before Configurações
         PaintDot();
@@ -608,42 +610,6 @@ public sealed partial class MainView : Grid
     // the open graph redraws too: a card may have lost (or found again) its note (CST-066)
     private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); ReconcileNoteSync(); }
 
-    // Opt-in note sync (SYNC.md): null unless this vault's .urbe/sync/settings.json turned it on, so nothing below runs by default.
-    private NoteSyncHost? _noteSync;
-
-    /// <summary>The authority this vault's sync talks to; none is configured yet, so what is recorded stays pending.</summary>
-    public Urbe.Core.Sync.ISyncAuthority? SyncAuthority { get; set; }
-
-    /// <summary>The sync of the open vault, or null when the person did not turn it on.</summary>
-    public NoteSyncHost? NoteSync => _noteSync;
-
-    private void StartNoteSync()
-    {
-        _noteSync = null;
-        if (_vault is null || _library is null || _snapshot is null || _snapshot.IsReadOnly || _snapshot.RecoveredFromJournal || _notesReadOnly) return;
-        try
-        {
-            _noteSync = NoteSyncHost.TryOpen(_vault, _library, () => _trash, SyncAuthority);
-            _noteSync?.Reconcile();
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
-        {
-            _noteSync = null;
-            ShowLifeNotice("A sincronização das notas não pôde ser aberta e ficou desligada: " + ex.Message, Ui.ToastKind.Warning);
-        }
-    }
-
-    /// <summary>The notes changed: with sync on, what changed is recorded in the sync journal (durable, offline). A failure is said, never lost silently.</summary>
-    private void ReconcileNoteSync()
-    {
-        if (_noteSync is not { } sync) return;
-        try { sync.Reconcile(); }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
-        {
-            ShowLifeNotice("Não foi possível registrar a mudança para sincronizar: " + ex.Message, Ui.ToastKind.Warning);
-        }
-    }
-
     /// <summary>The save of the notes' record (null with no folder open and for read-only vaults).</summary>
     public NotesSaveScheduler? NotesSave => _notesSave;
 
@@ -848,6 +814,8 @@ public sealed partial class MainView : Grid
         if (_vault is not null)
             items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança de todas as notas", Run: () => ExportAsync()));
         items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
+        if (_vault is not null)
+            items.Add(new("Sincronização", UrbeTheme.Icons.Connections, _syncStatus.Phase == NoteSyncPhase.Off ? "Desligada. Mantém este vault igual em outros aparelhos" : _syncStatus.Label, Run: ShowSyncSettingsAsync));
         if (_vault is not null)
             items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
         items.Add(new("Assistente", UrbeTheme.Icons.Assistant, "Agentes que pesquisam, escrevem e organizam o vault", Run: () => { ToggleAssistant(); return Task.CompletedTask; }));

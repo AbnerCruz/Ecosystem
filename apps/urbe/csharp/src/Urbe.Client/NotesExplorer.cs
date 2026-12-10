@@ -105,6 +105,7 @@ public sealed class NotesExplorer : Border
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _new, _more, HeaderActions, _close } };
         _status.Foreground = UrbeTheme.Brush(UrbeTheme.Text3);
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _status } };
+        _syncLine.PointerPressed += (_, e) => { if (_syncLine.IsVisible) { e.Handled = true; SyncRequested?.Invoke(); } };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), MinHeight = 60, Margin = new Thickness(20, 0, 8, 0) };
         Grid.SetColumn(_back, 0);
         Grid.SetColumn(_mark, 1);
@@ -159,10 +160,12 @@ public sealed class NotesExplorer : Border
         // a finger that scrolls the list, or only stops it, neither opens nor selects the row under it (22/10/2026)
         TouchIntent.Attach(scroll);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
-        Grid.SetRow(header, 0);
+        // the sync line is a row of its own under the header, the whole width: it never competes with the buttons for room
+        var top = new StackPanel { Children = { header, _syncLine } };
+        Grid.SetRow(top, 0);
         Grid.SetRow(_searchBox, 1);
         Grid.SetRow(scroll, 2);
-        layout.Children.Add(header);
+        layout.Children.Add(top);
         layout.Children.Add(_searchBox);
         layout.Children.Add(scroll);
         var bar = SelectionBar();
@@ -299,6 +302,31 @@ public sealed class NotesExplorer : Border
             _close.IsVisible = value;
         }
     }
+
+    private readonly DockPanel _syncLine = new() { IsVisible = false, Margin = new Thickness(20, -8, 8, 6), MinHeight = 28, Background = Brushes.Transparent, LastChildFill = true };
+    private readonly Border _syncDot = new() { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBlock _syncText = new() { FontSize = UrbeTokens.Type.Caption.Size, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>The sync line was tapped: the host opens Sincronização.</summary>
+    public event Action? SyncRequested;
+
+    /// <summary>
+    /// The state of the vault's sync, under the title (null hides it: sync is off, the default). The words carry the state; the
+    /// dot only repeats it in <paramref name="color"/> (UX.md P12).
+    /// </summary>
+    public void SetSyncLine(string? text, string color = UrbeTheme.Text3)
+    {
+        if (_syncLine.Children.Count == 0) { DockPanel.SetDock(_syncDot, Dock.Left); _syncLine.Children.Add(_syncDot); _syncLine.Children.Add(_syncText); }
+        _syncLine.IsVisible = !string.IsNullOrEmpty(text);
+        _syncText.Text = text ?? "";
+        _syncText.Foreground = UrbeTheme.Brush(color == UrbeTheme.Text3 ? UrbeTheme.Text3 : color);
+        _syncDot.Background = UrbeTheme.Brush(color);
+        Avalonia.Automation.AutomationProperties.SetName(_syncLine, text is null ? "" : "Sincronização: " + text + ". Toque para abrir.");
+        ToolTip.SetTip(_syncLine, text);
+    }
+
+    /// <summary>The sync line as shown (tests); null when hidden.</summary>
+    public string? SyncLine => _syncLine.IsVisible ? _syncText.Text : null;
 
     /// <summary>The host's buttons in the header, after Mais opções (plugins, Configurações).</summary>
     public StackPanel HeaderActions { get; } = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };

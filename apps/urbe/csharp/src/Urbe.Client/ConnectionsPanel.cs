@@ -115,7 +115,7 @@ public sealed class ConnectionsPanel : Border
 
     private static TextBlock Heading(string text, string color) => new()
     {
-        Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = .88,
+        Text = text.ToUpperInvariant(), FontSize = UrbeTokens.Type.Caption.Size, FontWeight = FontWeight.Bold, LetterSpacing = .88,
         Foreground = UrbeTheme.Brush(color), Margin = new Thickness(6, 12, 6, 6)
     };
 
@@ -125,7 +125,7 @@ public sealed class ConnectionsPanel : Border
         var what = link.Reason == BrokenLinkReason.Missing ? "Sem nota" : "Mais de uma nota";
         var written = new TextBlock
         {
-            Text = link.Written, FontSize = 14, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
+            Text = link.Written, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
             TextWrapping = TextWrapping.Wrap
         };
         var why = new TextBlock

@@ -27,26 +27,33 @@ public sealed class NoteSyncHost
     private readonly NoteLibrary _library;
     private readonly Dictionary<string, (long Revision, string Path, string Hash)> _seen = new(StringComparer.Ordinal);
 
-    public NoteSyncHost(IAssistantStorage syncStorage, IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null)
+    /// <param name="engineVault">What the engine sees as the vault, given the folder one; the default is the folder one itself. A host that
+    /// runs the engine off the UI thread passes a wrapper here that does each call on the UI thread (SYNC.md, "Threads").</param>
+    public NoteSyncHost(IAssistantStorage syncStorage, IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null,
+        Func<FolderSyncVault, ISyncVault>? engineVault = null)
     {
         ArgumentNullException.ThrowIfNull(syncStorage);
         _library = library ?? throw new ArgumentNullException(nameof(library));
         Vault = new FolderSyncVault(storage, library, trash);
-        Engine = new SyncEngine(syncStorage, Vault, authority ?? new UnreachableSyncAuthority());
+        Engine = new SyncEngine(syncStorage, engineVault?.Invoke(Vault) ?? Vault, authority ?? new UnreachableSyncAuthority());
     }
 
     public SyncEngine Engine { get; }
     public FolderSyncVault Vault { get; }
 
+    /// <summary>The notes of the library as they are now (immutable documents). Call it on the thread that owns the library.</summary>
+    public IReadOnlyList<UrbeDocument> Documents() => _library.Store.List();
+
     /// <summary>What <see cref="Reconcile"/> could not record, by note (a note deleted by the authority and edited here, an invalid path...).</summary>
     public IReadOnlyList<string> Problems { get; private set; } = [];
 
     /// <summary>The host for this vault, or null when sync is off (the default) or the storage cannot sync notes. Reads one small file at most.</summary>
-    public static NoteSyncHost? TryOpen(IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null)
+    public static NoteSyncHost? TryOpen(IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null,
+        Func<FolderSyncVault, ISyncVault>? engineVault = null)
     {
         ArgumentNullException.ThrowIfNull(storage);
         if (storage.OpenSyncStorage() is not { } syncStorage || !NoteSyncSettings.IsEnabled(syncStorage)) return null;
-        return new NoteSyncHost(syncStorage, storage, library, trash, authority);
+        return new NoteSyncHost(syncStorage, storage, library, trash, authority, engineVault);
     }
 
     public static bool IsSyncable(string path) =>
@@ -54,13 +61,20 @@ public sealed class NoteSyncHost
         path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Records what changed in the library since the engine last knew it; returns how many operations were recorded.</summary>
-    public int Reconcile()
+    public int Reconcile() => Reconcile(_library.Store.List());
+
+    /// <summary>
+    /// The same, from the notes as a caller took them (documents are immutable): a host that runs this off the UI thread takes
+    /// the list on the UI thread and gives it here. Call it on the thread that owns the engine only.
+    /// </summary>
+    public int Reconcile(IReadOnlyList<UrbeDocument> documents)
     {
+        ArgumentNullException.ThrowIfNull(documents);
         var recorded = 0;
         var problems = new List<string>();
         var present = new HashSet<string>(StringComparer.Ordinal);
         List<SyncOperation>? ops = null;
-        foreach (var doc in _library.Store.List())
+        foreach (var doc in documents)
         {
             if (!IsSyncable(doc.Path) || doc.Path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase)) continue;
             present.Add(doc.Id);
