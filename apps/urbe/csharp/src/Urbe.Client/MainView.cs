@@ -48,6 +48,7 @@ public sealed partial class MainView : Grid
         Editor = new EditorOverlay { IsVisible = false, Dialogs = Dialogs, Notes = () => _contents.Select(n => new CityNote(n.Key, n.Value)) };
         Editor.EmbedFor = BuildEmbed;
         Editor.DataReader = ReadDataSourceAsync;
+        WireSemantics();
         Editor.ProgressNoteResolver = id => _store?.Get(id) is { } d && d.Id == id && ArtifactModel.IsNote(d.Path) ? d.Content : null;
         // CST-025: each block's last edit, read from the note's "Versões anteriores" (no file of its own)
         Editor.BlockTimesFor = path => _store?.Get(path) is { } doc ? new BlockTimes.Index(_history.List(doc.Id), CreatedMs(doc), createdDayOnly: true) : null;
@@ -340,7 +341,7 @@ public sealed partial class MainView : Grid
     {
         if (Editor.Current is not { } note || _store is null) return;
         using var index = new KnowledgeIndex(_store);
-        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, index.Unresolved(note.Path));
+        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, index.Unresolved(note.Path), SemanticDiagnosticsOfOpenNote());
     }
 
     public async Task InitializeAsync()

@@ -13,7 +13,13 @@ public static partial class MarkdownSyntax
     [Flags]
     public enum Style
     {
-        None = 0, Mark = 1, Bold = 2, Italic = 4, Strike = 8, Code = 16, Link = 32, Tag = 64, Comment = 128, Math = 256, Highlight = 512, Bullet = 1024
+        None = 0, Mark = 1, Bold = 2, Italic = 4, Strike = 8, Code = 16, Link = 32, Tag = 64, Comment = 128, Math = 256, Highlight = 512, Bullet = 1024,
+        /// <summary>A semantic reference that resolves (ADR-0056).</summary>
+        Reference = 2048,
+        /// <summary>A semantic reference that does not resolve (missing, ambiguous or broken value).</summary>
+        Unresolved = 4096,
+        /// <summary>The name in a declaration, <c>@Nome = valor</c>.</summary>
+        Declaration = 8192
     }
 
     public readonly record struct Span(int Start, int Length, Style Style);
@@ -55,7 +61,7 @@ public static partial class MarkdownSyntax
     private static partial Regex HighlightRx();
 
     /// <summary>The spans of <paramref name="text"/>, in order, without overlaps. A fenced code block is left plain.</summary>
-    public static IReadOnlyList<Span> Spans(string text)
+    public static IReadOnlyList<Span> Spans(string text, Semantics.ISemanticLookup? semantic = null)
     {
         if (string.IsNullOrEmpty(text)) return [];
         var style = new Style[text.Length];
@@ -134,6 +140,17 @@ public static partial class MarkdownSyntax
         }
         foreach (Match m in UrlRx().Matches(text))
             if (Free(m.Index, m.Length)) Set(m.Index, m.Length, Style.Link, true);
+        if (semantic is not null && Semantics.SemanticSyntax.MayContain(text))
+        {
+            var scan = Semantics.SemanticSyntax.Scan(text);
+            foreach (var d in scan.Declarations)
+                if (Free(d.NameRange.Start, d.NameRange.Length)) Set(d.NameRange.Start, d.NameRange.Length, Style.Declaration, true);
+            foreach (var u in scan.Usages)
+            {
+                if (u.Kind != Semantics.SemanticUsageKind.Reference || !Free(u.Range.Start, u.Range.Length)) continue;
+                Set(u.Range.Start, u.Range.Length, semantic.Resolves(u.Name) ? Style.Reference : Style.Unresolved, true);
+            }
+        }
         foreach (Match m in TagRx().Matches(text))
             if (Free(m.Index, m.Length) && !IsHeadingMark(text, m.Index)) Set(m.Index, m.Length, Style.Tag, true);
 

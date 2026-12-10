@@ -85,7 +85,7 @@ public sealed class ConnectionsPanel : Border
     /// The connections of <paramref name="graph"/>'s note, as it is now, and (F4) the links of the note that lead to no
     /// note or to more than one (<paramref name="broken"/>), listed first with why, so a broken link is seen, not silent.
     /// </summary>
-    public void Show(LinkGraphView graph, IReadOnlyList<BrokenLink>? broken = null)
+    public void Show(LinkGraphView graph, IReadOnlyList<BrokenLink>? broken = null, IReadOnlyList<Urbe.Core.Semantics.SemanticDiagnostic>? references = null)
     {
         _title.Text = "Conexões · " + graph.Title;
         Graph.View = graph;
@@ -94,6 +94,11 @@ public sealed class ConnectionsPanel : Border
         {
             _list.Children.Add(Heading("Links quebrados · " + broken.Count, UrbeTheme.Warn));
             foreach (var link in broken) _list.Children.Add(BrokenRow(link));
+        }
+        if (references is { Count: > 0 })
+        {
+            _list.Children.Add(Heading("Referências · " + references.Count, UrbeTheme.Warn));
+            foreach (var d in references) _list.Children.Add(ReferenceRow(d));
         }
         if (graph.Neighbours.Count == 0)
         {
@@ -142,6 +147,33 @@ public sealed class ConnectionsPanel : Border
         AutomationProperties.SetName(row, "Link quebrado: " + link.Written + ". " + link.Describe());
         return row;
     }
+
+    /// <summary>A semantic reference that does not resolve (ADR-0056): what was written, why, and where.</summary>
+    private static Border ReferenceRow(Urbe.Core.Semantics.SemanticDiagnostic d)
+    {
+        var written = new TextBlock
+        {
+            Text = "@" + d.Name, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
+            TextWrapping = TextWrapping.Wrap
+        };
+        var why = new TextBlock
+        {
+            Text = "Linha " + d.Line + " · " + d.Message,
+            FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), TextWrapping = TextWrapping.Wrap
+        };
+        var row = new Border
+        {
+            Margin = new Thickness(0, 2), Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), MinHeight = 48,
+            Background = UrbeTheme.Brush(UrbeTheme.Warn, .10), BorderBrush = UrbeTheme.Brush(UrbeTheme.Warn, .45), BorderThickness = new Thickness(1, 0, 0, 0),
+            Child = new StackPanel { Children = { written, why } }
+        };
+        AutomationProperties.SetName(row, "Referência: @" + d.Name + ". " + d.Message);
+        return row;
+    }
+
+    /// <summary>The semantic references that lead nowhere, listed (tests).</summary>
+    public IEnumerable<string> ReferenceItems => _list.Children.OfType<Border>()
+        .Select(b => AutomationProperties.GetName(b) ?? "").Where(n => n.StartsWith("Referência: ", StringComparison.Ordinal));
 
     /// <summary>The broken links listed (tests): how each was written.</summary>
     public IEnumerable<string> BrokenItems => _list.Children.OfType<Border>()

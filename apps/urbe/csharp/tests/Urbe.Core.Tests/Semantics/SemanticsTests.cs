@@ -217,4 +217,51 @@ public sealed class SemanticsTests
         Assert.Contains("Claudio chegou à cidade.", html);
         Assert.DoesNotContain("@PersonagemA", html);
     }
+
+    private static (PublicationSourceCatalog Catalog, PublicationProject Project) Book()
+    {
+        var store = new DocumentStore();
+        store.Upsert(new DocumentInput { Path = "Pers.md", Content = Decl + "@Perigo = <b>*x*</b> & 2*3 ^sym-p\n" });
+        var use = store.Upsert(new DocumentInput { Path = "Cap.md", Content = Use + "\n@Perigo e @Fantasma.\n" });
+        return (new PublicationSourceCatalog(store), PublicationProject.Create("Livro", use.Id));
+    }
+
+    [Fact]
+    public void ThePublicationHtmlShowsValuesAsTextAndKeepsWhatIsUnresolved()
+    {
+        var (catalog, project) = Book();
+        using var _ = catalog;
+        var html = PublicationHtml.Export(project, catalog).Html;
+        Assert.Contains("Claudio chegou à cidade.", html);
+        Assert.Contains("&lt;b&gt;*x*&lt;/b&gt; &amp; 2*3 e @Fantasma.", html);
+        Assert.DoesNotContain("<em>", html);
+        Assert.DoesNotContain("@PersonagemA", html);
+    }
+
+    [Fact]
+    public async Task TheEpubShowsTheValue()
+    {
+        var (catalog, project) = Book();
+        using var _ = catalog;
+        var bytes = await PublicationEpub.ExportAsync(project, catalog, cancellationToken: TestContext.Current.CancellationToken);
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
+        using var reader = new StreamReader(zip.GetEntry("EPUB/chapter-1.xhtml")!.Open());
+        var chapter = reader.ReadToEnd();
+        Assert.Contains("Claudio chegou", chapter);
+        Assert.DoesNotContain("@PersonagemA", chapter);
+        Assert.DoesNotContain("<em>", chapter);
+    }
+
+    [Fact]
+    public async Task TheDocxShowsTheValue()
+    {
+        var (catalog, project) = Book();
+        using var _ = catalog;
+        var result = await PublicationDocx.ExportAsync(project, catalog, null, TestContext.Current.CancellationToken);
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(result.Bytes), System.IO.Compression.ZipArchiveMode.Read);
+        using var reader = new StreamReader(zip.GetEntry("word/document.xml")!.Open());
+        var xml = reader.ReadToEnd();
+        Assert.Contains("Claudio chegou", xml);
+        Assert.DoesNotContain("@PersonagemA", xml);
+    }
 }
