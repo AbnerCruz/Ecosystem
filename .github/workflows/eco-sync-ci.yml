@@ -29,6 +29,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Servidor, contrato e cliente independente
-        run: dotnet test --project platform/eco-sync/tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj
+        run: cd platform/eco-sync && dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj
       - name: Numa contra o servidor real (loopback)
-        run: dotnet test --project tests/eco-sync-numa/Ecosystem.Sync.NumaTests.csproj
+        run: cd tests/eco-sync-numa && dotnet test --project Ecosystem.Sync.NumaTests.csproj

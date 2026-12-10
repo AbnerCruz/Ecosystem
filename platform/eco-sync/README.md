@@ -38,8 +38,8 @@ de pasta reais do Numa contra o servidor real em Kestrel/loopback).
 
 ```bash
 export PATH=$HOME/.dotnet:$PATH
-dotnet test --project platform/eco-sync/tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj   # servidor + Prova D + capacidade
-dotnet test --project tests/eco-sync-numa/Ecosystem.Sync.NumaTests.csproj                        # Numa contra o servidor
+(cd platform/eco-sync && dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj)   # servidor + Prova D + capacidade
+(cd tests/eco-sync-numa && dotnet test --project Ecosystem.Sync.NumaTests.csproj)                      # Numa contra o servidor
 # servidor de desenvolvimento (só loopback):
 ECO_SYNC_DEV_TOKENS='[{"token":"dev","principal":"eu","spaces":{"meu-espaco":"rw"}}]' \
   dotnet run --project platform/eco-sync/src/Ecosystem.Sync.Server   # ECO_SYNC_URL (padrão http://127.0.0.1:5077), ECO_SYNC_DB
