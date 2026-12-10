@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-14",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T23:40:18Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "caa3fa34807b7133ce854d439b7d3b5d8b70d527",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Fixture sintética de vault da beta 70 (1.8.4: mapa.json v4, mundo.json, lixeira/histórico/composições v1, BOM, Latin-1, CRLF, anexos): abre e reabre idêntico; mapa.json e mundo.json nunca reescritos (hash antes/depois); 9 testes (ace8cf6cf). NUM-R11 pode passar a implementado+testado com isto como evidência (MATRIZ não editada).",
+    "Defeito real corrigido: VaultWriter.Plan reescrevia sem BOM uma nota UTF-8 com BOM não editada e lançava InvalidDataException em nota UTF-16 não editada (exposto ao VaultGarbageCollector); teste falhava antes da correção.",
+    "Dois testes instáveis do Client identificados e corrigidos na causa, sem timeouts nem retries no produto: leitura de .publication.json durante a gravação em segundo plano e Stop antes do modelo ser chamado (caa3fa348). Reproduzidos com 4 laços de CPU; 4 execuções completas seguidas verdes sob estresse segundo o agente."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client (2 rodadas) em worktree limpo (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "caa3fa348",
+      "evidence": "22/22; ok; 297 casos; Core 2107/2107; Client 794/794 e 794/794 (sem estresse)"
+    }
+  ],
+  "known_issues": [
+    "Nada validado em aparelho; tudo headless/loopback; modelo da fatia vertical roteirizado.",
+    "A fixture da beta 70 replica a abertura com tipos do Core; não conduz MainView/FolderVaultStorage nem as guardas de SaveNotesRecordAsync. Migração da beta para um futuro modelo de variáveis/entidades segue indefinida.",
+    "Estabilidade do Client sob estresse atestada pelo agente P (4 execuções com carga); eu reexecutei só sem estresse.",
+    "Reatividade só nas partes visíveis da nota aberta; Between conservador; Inspetor só leitura; numa.data.op exige extensão de esquema (ADR); Android sem TypedDataFolder próprio.",
+    "Revisão independente (§10.5) não realizada."
+  ],
+  "next_actions": [
+    "Atualizar MATRIZ NUM-R11 com a evidência (via auditoria); smoke Linux/CI e release via Mai; keystore e revisor independente via Mai/proprietário.",
+    "Próximas fatias do Numa Dinâmico: ponte calculo<->@, qualificação Nota.Nome (decisão de escopo), consumo de dados tipados por referências, guardas de SaveNotesRecordAsync em teste de integração."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
