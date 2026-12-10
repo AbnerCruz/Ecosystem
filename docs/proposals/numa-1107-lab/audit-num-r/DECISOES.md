@@ -1,14 +1,21 @@
-# Itens que precisam de decisão do proprietário (não respondidos aqui)
+# Decisões: engenharia reversível x reservadas ao proprietário
 
-Cada item é **pendente**; nenhuma alternativa foi escolhida. Devem aparecer no portal (`decisions.json`, DEC-0007) pela governança; este arquivo apenas os lista com o objeto. Origem das siglas: dossiê 11 §9.
+Nada aqui foi decidido por mim. Início de implementação e testes na #1107 está dispensado pelo proprietário (dispensa 7583537691; isto não afirma que G2 foi aprovado nem altera checks ou protocolo). Origem das siglas: dossiê 11 §9.
 
-1. **DP-NUM-04 Onde vive o código 1.0 e se é reescrita ou evolução.** Fato observado: o protótipo C# em `apps/urbe/csharp` já implementa 10 de 18 escopos do dossiê (MATRIZ §2) e 5 de 24 NUM-R com teste; o mandato 10 §1 pede reconstrução desde fundamentos; AGENTS.md §1.2 proíbe outro cliente. Efeito: define se as prioridades #1-#3 entram no `Urbe.Core` atual.
-2. **DP-NUM-03 Autoridade de identidade** (`.urbe/notas.json` x ID de recurso Eco). Bloqueia R04 e a prioridade #1.
-3. **Sintaxe e representação persistente de variáveis/referências** (ex.: forma de `@PersonagemA`, escopo entre notas, rascunho x leitura). Exige ADR (NN-011); 10 §3 diz que a sintaxe final é estudo.
-4. **Tecnologia do banco do usuário** (ou nenhum banco inicial) e política tipo->política de sync (R12). 10 §5 não impõe SQLite; exige ADR/NN-005.
-5. **DP-NUM-01 Estágio "1.0 estável"** (ADD-0034: estágio é do proprietário) e **DP-NUM-02 evidência de aparelho** (ADD-0035 x 10:118): tratar como `known_issues`?
-6. **DEC-0074** (IdP, TLS, quotas, hospedagem do eco-sync) e **DEC-0075** (Web/iOS): bloqueiam R05 em produção, R14-R15, R09/R10.
-7. **F3: comportamento de um vault com nomes que só diferem por caixa** (hoje recusado inteiro): abrir somente leitura, avisar, ou manter recusa. Toca ADD-0033 ("sem limitadores").
-8. **Escrita por plugin** (`PluginHost.WriteNoteAsync`): aceitar que vire a mesma rota do editor (afeta compatibilidade pública da API de plugins, NN-011).
-9. **DP-NUM-06 Uso empresarial** (Numa x Mai) e **DP-NUM-05/08** (registro técnico `numa-dinamico`, README do plano): afetam escopo de R13-R15.
-10. **Achado de governança (já registrado em 11 §9)**: keystore de desenvolvimento versionado em `apps/numa-dinamico/tools/` (AGENTS.md §7). Não inspecionado por mim.
+## A. Engenharia reversível (autonomia do mandato; não pedir ao proprietário)
+Registrar em ADR/handoff pelo fluxo correto (NN-011 quando mudar persistência, protocolo ou tecnologia estrutural).
+1. **DP-NUM-04 (recomendação de engenharia):** preservar o núcleo e o editor C# existentes (`apps/urbe/csharp`; o protótipo já implementa 10 de 18 escopos, MATRIZ §2) e implementar os fundamentos dinâmicos de forma modular, como evolução e não reescrita. Formalizar pelo fluxo correto (ADR). AGENTS.md §1.2 já proíbe outro cliente.
+2. **DP-NUM-03:** ID estável local, independente de nome e caminho, com mapeamento explícito ao recurso Eco; editar nunca exige ID remoto. `.urbe/notas.json` segue autoridade local (NN-001); o mapeamento Eco é projeção declarada.
+3. **Sintaxe e representação persistente de variáveis/referências** (forma de `@PersonagemA`, escopo, rascunho x leitura): sintaxe `.md` (ADD-0033), ADR.
+4. **Tecnologia do banco do usuário** (ou nenhum no início) e política tipo->sync: ADR; 10 §5 não impõe SQLite.
+5. **Rota de escrita de plugins** pela mesma via do editor (histórico, autoria, evento): ADR por afetar a API de plugins.
+6. Ordem do backlog, sandbox de execução, estados de referência, sync de preferências/estudo: escolhas técnicas dentro do mandato.
+7. Itens F3, F4, F5 e o 413 do servidor: **já resolvidos** (d65c9df, 07bf56c, 8265f41, f89bcaa).
+
+## B. Reservadas (governança, estágio, despesa, assinatura, produção)
+1. **DP-NUM-01** estágio "1.0 estável" (ADD-0034: do proprietário).
+2. **DP-NUM-02** evidência de aparelho (ADD-0035: vira `known_issues`, nunca alegar CI/emulador como aparelho).
+3. **DEC-0074** (IdP, TLS, quotas, hospedagem/deploy do eco-sync) e **DEC-0075** (Web/iOS e despesa Apple).
+4. Assinatura Windows/macOS/Android e chaves; publicação (classe `extreme`).
+5. **DP-NUM-06** uso empresarial Numa x Mai; **DP-NUM-05/08** registro técnico `numa-dinamico` e README do plano (governança).
+6. Achado já registrado em 11 §9: keystore de desenvolvimento versionado em `apps/numa-dinamico/tools/` (AGENTS.md §7); não inspecionado por mim.
