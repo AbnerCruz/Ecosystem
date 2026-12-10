@@ -66,7 +66,10 @@ public sealed class CoordinatorOverHttpTests : IAsyncDisposable
         }
 
         await Write("Ideia.md", "primeira", create: true);
-        var status = await UntilAsync(coordinator, s => s.Phase == NoteSyncPhase.UpToDate);
+        // "UpToDate" alone is also the status before the write is recorded (the empty vault's own first cycle can finish first, LastSyncedAt included),
+        // so the observable fact to wait for is the server holding the revision; only then does the status mean "this write is settled"
+        await UntilRevisionsAsync(host, 1);
+        var status = await UntilAsync(coordinator, s => s.Phase == NoteSyncPhase.UpToDate && s.Pending == 0 && s.LastSyncedAt is not null);
         Assert.Equal(0, status.Pending);
         Assert.Equal(1, await RevisionsAsync(host));
 
@@ -80,9 +83,19 @@ public sealed class CoordinatorOverHttpTests : IAsyncDisposable
         // it comes back: the retry (or "Sincronizar agora") settles it
         await host.RestartAsync();
         var after = await coordinator.SyncNowAsync();
-        if (after.Phase != NoteSyncPhase.UpToDate) after = await UntilAsync(coordinator, s => s.Phase == NoteSyncPhase.UpToDate);
+        if (after.Phase != NoteSyncPhase.UpToDate || after.Pending != 0) after = await UntilAsync(coordinator, s => s.Phase == NoteSyncPhase.UpToDate && s.Pending == 0);
         Assert.Equal(0, after.Pending);
         Assert.Equal(2, await RevisionsAsync(host));
+    }
+
+    private static async Task UntilRevisionsAsync(TestHost host, int count)
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            if (await RevisionsAsync(host) >= count) return;
+            await Task.Delay(50, Token);
+        }
+        throw new TimeoutException("o servidor não recebeu " + count + " revisão(ões)");
     }
 
     private static async Task<int> RevisionsAsync(TestHost host)

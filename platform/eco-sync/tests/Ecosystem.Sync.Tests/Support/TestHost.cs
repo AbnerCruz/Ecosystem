@@ -33,9 +33,16 @@ public sealed class TestHost : IAsyncDisposable
 
     public static async Task<TestHost> StartAsync(long maxBody = 1024 * 1024)
     {
-        var h = new TestHost(maxBody);
-        await h.BootAsync();
-        return h;
+        // the free port is probed and released before Kestrel binds it, so another process can take it in between: pick again
+        for (var attempt = 1; ; attempt++)
+        {
+            var h = new TestHost(maxBody);
+            try { await h.BootAsync(); return h; }
+            catch (IOException) when (attempt < 8)
+            {
+                await h.DisposeAsync();
+            }
+        }
     }
 
     private async Task BootAsync()
@@ -50,7 +57,7 @@ public sealed class TestHost : IAsyncDisposable
     public async Task StopAsync()
     {
         if (_app is null) return;
-        Http.Dispose();
+        Http?.Dispose();
         await _app.StopAsync();
         await _app.DisposeAsync();
         _app = null;
