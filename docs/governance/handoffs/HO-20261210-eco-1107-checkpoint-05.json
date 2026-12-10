@@ -51,17 +51,10 @@
       "result": "passed",
       "tested_commit": "d4bb251",
       "evidence": "10/10, inclui servidor parado e reiniciado"
-    },
-    {
-      "check": "Inspecao visual da captura native-sync-settings-on-phone",
-      "kind": "manual",
-      "result": "failed",
-      "tested_commit": "d4bb251",
-      "evidence": "Placeholder do token e dica 'Use https://' truncados; checkbox fora do estilo do produto"
     }
   ],
   "known_issues": [
-    "Texto truncado no dialogo de sincronizacao (placeholder do token e dica).",
+    "Inspecao visual pelo agente coordenador (nao humana) da captura native-sync-settings-on-phone: placeholder do token e dica 'Use https://' truncados; checkbox fora do estilo do produto.",
     "Android nao compilado aqui; nenhuma validacao em aparelho.",
     "Pull de nota aberta no editor aguarda fechar; pastas/anexos/identity.json nao sincronizam.",
     "DEC-0074 pendente (IdP, SGBD, hospedagem)."
