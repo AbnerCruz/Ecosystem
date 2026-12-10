@@ -26,7 +26,14 @@ public sealed partial class MainView
     /// <summary>Opens a download in the browser (replaced in tests).</summary>
     public Func<Uri, Task>? OpenDownload { get; set; }
 
-    private DialogItem? UpdateItem() => UpdateAsset is null ? null
+    /// <summary>What a platform without an update file says about updating (replaced in tests): <see cref="UrbeApp.ManualUpdateNote"/>.</summary>
+    public string? ManualUpdateNote { get => _manualUpdateNote ?? UrbeApp.ManualUpdateNote; set => _manualUpdateNote = value; }
+    private string? _manualUpdateNote;
+
+    private DialogItem? UpdateItem() => UpdateAsset is null ? ManualUpdateNote is { } note
+            ? new DialogItem("Atualização manual", UrbeTheme.Icons.Download, "Instalada: " + (InstalledVersion ?? "desconhecida") + " · este sistema não atualiza sozinho",
+                Run: () => Dialogs.AlertAsync("Atualização manual", note + "\n\nVersão instalada: " + (InstalledVersion ?? "desconhecida") + "."))
+            : null
         : new DialogItem("Versões e novidades", UrbeTheme.Icons.Download, "Instalada: " + (InstalledVersion ?? "desconhecida") + " · histórico e instalação manual", Run: ShowVersionCenterAsync);
 
     private static async Task<string> FetchGitHubReleasesAsync()
