@@ -19,6 +19,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\platform\eco-sync\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
     <ProjectReference Include="..\..\apps\urbe\csharp\src\Urbe.Client\Urbe.Client.csproj" />
+    <ProjectReference Include="..\..\apps\institution\src\Institution.Core\Institution.Core.csproj" />
+    <Content Include="..\..\platform\eco-sync\profiles\**\*.json" Link="profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\TestHost.cs" Link="Support\TestHost.cs" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
   </ItemGroup>
