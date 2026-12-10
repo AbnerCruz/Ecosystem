@@ -19,9 +19,9 @@ Dar a uma informação nomeada uma identidade durável, referenciável de qualqu
 3. **Nome legível no consumidor; identidade na declaração, por marcador de bloco** (`@Nome = valor ^sym-xxxx`), com renomeação transacional dos consumidores. Reusa o marcador `^id` que o Numa já entende (`EmbedFragments`).
 4. Banco/arquivo estruturado para variáveis (dossiê 05 §5). Fora desta fatia: variável simples vive no Markdown.
 
-## Decisão (proposta)
+## Decisão
 
-Opção 3. **Hipóteses de trabalho (não são decisões do proprietário):** H1 o escopo de uma declaração é a nota e, quando o nome é único, o vault; H2 valores são texto; H3 a declaração sai da página na leitura/exportação; H4 a autoridade da identidade é a nota (DP-NUM-03 continua aberta, ver abaixo).
+Proposta: opção 3. **Hipóteses de trabalho (não são decisões do proprietário):** H1 o escopo de uma declaração é a nota e, quando o nome é único, o vault; H2 valores são texto; H3 a declaração sai da página na leitura/exportação; H4 a autoridade da identidade é a nota (DP-NUM-03 continua aberta, ver abaixo).
 
 ### Sintaxe
 
