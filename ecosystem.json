@@ -292,6 +292,36 @@
       "compatibility": "SemVer da Library; 1.x preserva a semântica de text.inspect@1.0.0. Mudança incompatível exige nova versão e revisão do contrato.",
       "dependencies": []
     },
+    "eco-sync": {
+      "name": "Eco Sync Authority",
+      "type": "service",
+      "language": "csharp",
+      "path": "platform/eco-sync",
+      "status": "active",
+      "description": "Autoridade de sincronização do Eco: contrato de fio versionado (JSON sobre HTTP), servidor ASP.NET Core com SQLite WAL, isolamento por espaço e resolvedor de principal plugável. Fatia 3 da fundação (ADR-0053, proposto); sem identidade real, sem TLS, sem deploy.",
+      "owners": [
+        "AbnerCruz"
+      ],
+      "version": {
+        "authority": "version-file",
+        "file": "platform/eco-sync/VERSION"
+      },
+      "docs": {
+        "readme": "platform/eco-sync/README.md"
+      },
+      "commands": {
+        "build": "dotnet build platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+        "test": "cd platform/eco-sync && dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj"
+      },
+      "responsibility": "Guardar e ordenar, por espaço isolado, o histórico canônico de registros opacos (corpo de texto, chave única opcional, revisão do cliente) com idempotência, conflito por revisão esperada, tombstones e paginação por cursor opaco. Não conhece o significado dos registros, não identifica pessoas (delegado a IPrincipalResolver) e não depende de nenhum Product.",
+      "contract": "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+      "consumers": [
+        "urbe"
+      ],
+      "extractionReason": "ADR-0053 (proposto): consumidor real 1, Numa (Urbe, HttpSyncAuthority escrito só pelo esquema, sem referência de projeto); consumidor real 2, o cliente independente MiniClient (Prova D, registros tasks.item) em platform/eco-sync/tests, que ainda não é componente. O ISyncAuthority do Urbe já define o contrato; a autoridade remove a necessidade de cada Product reinventar idempotência, ordem e tombstone.",
+      "compatibility": "O contrato de fio é versionado no caminho (/eco-sync/v1); mudanças aditivas mantêm 1.x e mudança incompatível cria /v2. SemVer do servidor no arquivo VERSION; 0.x é pré-produção.",
+      "dependencies": []
+    },
     "atlas-forge": {
       "name": "Atlas Forge",
       "type": "product",
