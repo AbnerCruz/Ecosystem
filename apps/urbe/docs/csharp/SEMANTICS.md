@@ -19,9 +19,10 @@ Leitura e exportação mostram `Claudio chegou às muralhas.` A declaração sai
 | Índice, identidade, escopo, valores, ciclos, diagnósticos | `Semantics/SemanticIndex.cs`, `SemanticIndexCache.cs` |
 | Leitura/exportação, valor como texto | `Semantics/SemanticText.cs`, decodificação em `MarkdownEngine.Render` |
 | Marcadores, renomeação (plano + desfazer) | `Semantics/SemanticEdits.cs` |
+| Gravação do plano e do marcador pelo caminho verificado (`NoteMutationService`) | `Semantics/SemanticMutations.cs` |
 | Exportações (HTML, curso, slides, EPUB, DOCX/ODT/PPTX, vídeo) | via `PublicationSourceCatalog.Read` |
-| Editor (destaque, aviso), leitura, painel | `MarkdownSyntax`, `MarkdownTextPresenter`, `VisualSurface.SemanticReading`, `ConnectionsPanel`, `MainView.Semantics.cs` |
-| Testes | `Urbe.Core.Tests/Semantics/SemanticsTests.cs`, `Urbe.Client.Tests/SemanticReferencesUiTests.cs` |
+| Editor (destaque, aviso), Fonte, leitura, painel, comandos | `MarkdownSyntax` (`Spans`, `SemanticSpans`), `MarkdownTextPresenter`, `VisualSurface.SemanticReading`, `ConnectionsPanel`, `MainView.Semantics.cs`, comandos `semantic.rename` e `semantic.rename.undo` |
+| Testes | `Urbe.Core.Tests/Semantics/SemanticsTests.cs`, `Urbe.Core.Tests/Semantics/SemanticMutationTests.cs`, `Urbe.Client.Tests/SemanticReferencesUiTests.cs`, `SemanticRenameUiTests.cs` |
 | Capturas (phone 412x860, desktop) | `docs/proposals/numa-1107-lab/semantics/` |
 
 ## Os 12 critérios de dossiê 09 §9
@@ -29,22 +30,23 @@ Leitura e exportação mostram `Claudio chegou às muralhas.` A declaração sai
 | # | Critério | Estado | Evidência |
 |---|---|---|---|
 | 1 | Identidade persistente independente de nome/valor | **Coberto** (nome, valor, caminho); provisória sem marcador | `ADeclarationIsFound…`, `ChangingTheValue…`, `RenamePropagates…`, `MoveDeleteAndRestore…` |
-| 2 | Editor reconhece a referência e preserva a fonte | **Coberto** no editor Visual (bloco em edição); **não** na Fonte nem nos blocos que não estão em edição | `SemanticReferencesUiTests`, capturas |
+| 2 | Editor reconhece a referência e preserva a fonte | **Coberto** no editor Visual (bloco em edição) e na Fonte de texto inteiro (só `@Nome`, o resto fica texto puro); **não** nos blocos que não estão em edição nem na Fonte por blocos (nota longa) | `SemanticReferencesUiTests`, `SemanticReferences_AreDrawnInTheFonteView…`, capturas |
 | 3 | Inspector altera o valor na fonte autorizada | **Não coberto** (não há Inspector; alterar = editar a linha) | fatia 2 do backlog |
 | 4 | Duas notas atualizam conforme política de leitura/rascunho | **Parcial**: leitura usa o texto na tela da nota aberta e o estado salvo das outras; atualizam ao salvar | `PublicationsReadTheValues…`, `ChangingTheValue…` |
 | 5 | Alterar valor não apaga as referências | **Coberto** | `ChangingTheValueKeepsIdentityAndReferences` |
-| 6 | Salvamento preserva bytes/semântica e autoria protegida | **Parcial**: ler nunca grava (bytes idênticos na UI); marcadores toleram selos `{ia:…}`; não há gravação nova neste código | `SemanticReferencesUiTests`, `AnchorsAreAdded…` |
+| 6 | Salvamento preserva bytes/semântica e autoria protegida | **Parcial**: ler nunca grava (bytes idênticos na UI); marcador e renomeação só gravam pelo `NoteMutationService` (revisão esperada, histórico, autoria protegida); notas com selo de IA não são alteradas pelo marcador nem pela renomeação (recusa, nada gravado) | `SemanticAnchor_IsAddedAfterTheEditorSaves…`, `AnchoringAdds…`, `AnchoringSkips…` |
 | 7 | Fechar/reabrir mantém o estado | **Coberto** (reconstrução do índice a partir dos arquivos; vault reaberto na UI) | `ReopeningRebuilds…`, `SemanticReferencesUiTests` |
-| 8 | Renomear mantém consumidores; colisões diagnosticadas | **Coberto no núcleo** (plano, desfazer, recusa por nome tomado/inválido); **sem comando na interface** | `RenamePropagates…`, `RenameToATaken…`, `RenameAnchors…` |
-| 9 | PDF, DOCX, EPUB e HTML mostram o valor | **HTML, EPUB, DOCX testados**; ODT/PPTX/PDF usam o mesmo `catalog.Read` mas **sem teste próprio** | `ThePublicationHtml…`, `TheEpub…`, `TheDocx…` |
+| 8 | Renomear mantém consumidores; colisões diagnosticadas | **Coberto**: plano, desfazer, recusa por nome tomado/inválido; comando “Renomear referência @Nome” (Comandos) grava todas as notas pelo caminho verificado, com recusa prévia de nota alterada e reversão se uma gravação falhar; “Desfazer renomeação de referência” | `RenamePropagates…`, `RenameToATaken…`, `RenameAnchors…`, `RenameWritesEveryNote…`, `AFailureMidway…`, `SemanticRename_…` |
+| 9 | PDF, DOCX, EPUB e HTML mostram o valor | **Coberto**: HTML, EPUB, DOCX, ODT, PPTX e PDF com teste próprio (valor mostrado, `@Fantasma` como escrito) | `ThePublicationHtml…`, `TheEpub…`, `TheDocx…`, `TheOdt…`, `ThePptx…`, `Pdf_ShowsTheValue…` |
 | 10 | IA localiza e manipula por ID mediante permissão, com diff | **Não coberto** (área de mutação é de outro agente) | — |
 | 11 | Referência inexistente gera diagnóstico explícito | **Coberto** (ausente, ambígua, ciclo, valor quebrado; editor e painel) | `MissingAmbiguousAndCycle…`, UI |
 | 12 | Notas comuns, e-mails, código, Markdown existente continuam | **Coberto** nos casos testados (front matter, cercas, `calculo`, e-mail, URL, `\@`); sem varredura de um vault real | `OrdinaryText…`, `ExistingMarkdownIsUntouched` |
 
 ## Lacunas conhecidas
 
-- Marcador não é inserido automaticamente ao digitar/salvar; ancorar é `SemanticAnchors.Ensure` ou a renomeação. Falta comando de renomear na interface.
-- Sem destaque nos blocos que não estão em edição, nem na Fonte; sem Inspector, tipos, objetos, funções, banco, reatividade com `calculo`.
+- Marcador: inserido após o salvamento do editor (`Editor.Saved`), pelo caminho verificado, nunca ao ler. Não é inserido enquanto um bloco da nota está sendo escrito (nem com alterações não salvas); fica provisório até o próximo salvamento. Nota com selo de IA `{ia:…}` não recebe marcador (fica provisório). A gravação do marcador pode se fundir à versão do editor na janela de 5 s do histórico. Notas alteradas por outros caminhos (plugin, Assistente, sync, importação) não são ancoradas automaticamente.
+- Renomear: plano feito sobre o texto salvo (o editor salva antes); nota com selo de IA ou alterada fora do app recusa o plano inteiro. O desfazer só vale enquanto nenhuma das notas mudou depois. Não há atalho de teclado nem item no menu da nota (só Comandos); o seletor lista todas as declarações do vault.
+- Fonte por blocos (nota longa) usa o desenho do Visual e não foi alterada; o destaque na Fonte vale para a caixa de texto inteiro. Sem destaque nos blocos que não estão em edição; sem Inspector, tipos, objetos, funções, banco, reatividade com `calculo`.
 - Valores são texto; sem tipos nem unidades. Sem qualificação `Nota.Nome`.
 - Pontuação privada pode vazar para consumidores de texto fora do motor (narração de vídeo).
-- Custo em Android real não medido; nenhuma validação em aparelho.
+- Custo em Android real não medido; nenhuma validação em aparelho (testes headless).

@@ -154,6 +154,7 @@ public sealed partial class MainView : Grid
             Dispatcher.UIThread.Post(RefreshNotes, DispatcherPriority.Background);
         };
         if (_vault is not null) Editor.SaveRequested += SaveNoteAsync;
+        Editor.Saved += AnchorAfterSave;   // ADR-0056: durable identity for new @Nome declarations
         if (_vault is not null) WireDrafts();   // CST-144
         Editor.Editor.TextChanged += (_, _) => CaptureEditorHistory();
         Editor.MoreRequested += ShowEditorMenuAsync;

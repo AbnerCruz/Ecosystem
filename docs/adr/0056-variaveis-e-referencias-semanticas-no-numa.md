@@ -45,7 +45,7 @@ Um único lugar guarda a identidade: o **marcador `^sym-…` da linha de declara
 - **Mover/renomear nota:** o `noteId` não muda, logo a identidade e os consumidores continuam.
 - **Copiar nota:** a cópia tem outro `noteId`; internamente sombreia; para as outras notas o nome vira **ambíguo** (diagnóstico), nunca resolve para a cópia por acaso.
 - **Excluir nota:** consumidores passam a **ausentes** (diagnóstico; texto como escrito). **Restaurar** devolve o mesmo `noteId` e tudo volta a resolver.
-- **Renomear a variável:** plano puro (`SemanticRename.Plan`) com as edições por nota (antes/depois) reescrevendo a declaração e só os usos que resolvem para ela; recusa nome inválido, igual ou já declarado. Não toca o valor nem o marcador; ancora a declaração provisória. O plano tem `Inverse()` (desfazer) e `StillApplies` (nada mudou nesse meio tempo). **Quem grava é o caminho verificado de escrita do chamador**; este ADR não cria caminho de escrita.
+- **Renomear a variável:** plano puro (`SemanticRename.Plan`) com as edições por nota (antes/depois) reescrevendo a declaração e só os usos que resolvem para ela; recusa nome inválido, igual ou já declarado. Não toca o valor nem o marcador; ancora a declaração provisória. O plano tem `Inverse()` (desfazer) e `StillApplies` (nada mudou nesse meio tempo). **Quem grava é o caminho verificado de escrita**: `SemanticMutations` aplica o plano pelo `NoteMutationService` (revisão esperada por nota, recusa prévia do plano inteiro, reversão se uma gravação falhar); este ADR não cria caminho de escrita novo.
 - **Alterar o valor** é editar a linha da declaração; referências não mudam.
 
 ### Diagnósticos
@@ -64,7 +64,7 @@ Texto sem `@` não é lido. Blocos ` ```calculo `, `dados`, formulário, `{{camp
 
 - Boa: usuário escreve `@PersonagemA chegou…` em qualquer nota, vê `Claudio` na leitura e nas exportações; a fonte é `.md` legível; nenhum arquivo novo.
 - Custo: o índice relê notas com `@`; `PublicationSourceCatalog` constrói um índice por revisão do store (só notas alteradas são varridas).
-- Limite honesto: ao salvar, o marcador **não** é inserido automaticamente; até a renomeação (ou `SemanticAnchors.Ensure` chamado por quem grava) a identidade é provisória.
+- Limite honesto: o marcador é inserido depois que o editor salva (nunca ao ler), pelo `NoteMutationService`; enquanto um bloco da nota está sendo escrito, ou em nota com selo de IA, a identidade fica provisória até o próximo salvamento ou até a renomeação.
 - Pontuação privada (U+E221..U+E27E) pode aparecer em consumidores de texto que não passam pelo motor (por exemplo a narração da linha do tempo de vídeo) quando um valor tem pontuação.
 
 ## Alternativas rejeitadas

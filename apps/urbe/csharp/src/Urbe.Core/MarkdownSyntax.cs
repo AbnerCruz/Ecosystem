@@ -186,6 +186,24 @@ public static partial class MarkdownSyntax
         return spans;
     }
 
+    /// <summary>
+    /// Only the semantic references of a whole note (ADR-0056), for the Fonte view, which shows the Markdown as written: the
+    /// declarations' names and the uses, the ones that lead nowhere as <see cref="Style.Unresolved"/>. Nothing else is styled,
+    /// and a note without an <c>@</c> costs nothing.
+    /// </summary>
+    public static IReadOnlyList<Span> SemanticSpans(string text, Semantics.ISemanticLookup? semantic)
+    {
+        if (semantic is null || string.IsNullOrEmpty(text) || !Semantics.SemanticSyntax.MayContain(text)) return [];
+        var scan = Semantics.SemanticSyntax.Scan(text);
+        var spans = new List<Span>();
+        foreach (var d in scan.Declarations) spans.Add(new Span(d.NameRange.Start, d.NameRange.Length, Style.Declaration));
+        foreach (var u in scan.Usages)
+            if (u.Kind == Semantics.SemanticUsageKind.Reference)
+                spans.Add(new Span(u.Range.Start, u.Range.Length, semantic.Resolves(u.Name) ? Style.Reference : Style.Unresolved));
+        spans.Sort((a, b) => a.Start.CompareTo(b.Start));
+        return spans;
+    }
+
     private static bool IsHeadingMark(string text, int at)
     {
         var lineStart = at == 0 ? 0 : text.LastIndexOf('\n', at - 1) + 1;

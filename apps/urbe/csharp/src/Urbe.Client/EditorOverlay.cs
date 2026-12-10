@@ -75,6 +75,8 @@ public sealed class EditorOverlay : Grid
     public bool SaveOnClose { get; set; }
     public bool HasChanges => _note is not null && !string.Equals(Editor.Text, _savedContent, StringComparison.Ordinal);
     public event Func<CityNote, Task>? SaveRequested;
+    /// <summary>A save of the editor finished and the note is marked saved: its path and the text that was written.</summary>
+    public event Action<string, string>? Saved;
 
     /// <summary>The split pane (editor.split): another note, read only, beside this one.</summary>
     public SplitPane Split { get; } = new();
@@ -186,6 +188,8 @@ public sealed class EditorOverlay : Grid
             Editor.Resources[key] = Brushes.Transparent;
         foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             Editor.Resources[key] = Brushes.Transparent;
+        // Fonte shows the Markdown as written; only the semantic references (@Nome) are drawn (ADR-0056)
+        Editor.Template = MarkdownTextPresenter.Template(() => false, semanticOnly: true);
         AutomationProperties.SetName(Editor, "Texto da nota");
         EditorInput.ConfigureMultiline(Editor);
         // The source editor must reject changes to system-owned AI attribution before
@@ -2189,6 +2193,7 @@ public sealed class EditorOverlay : Grid
             if (note.Path == _note?.Path) { _savedContent = note.Content; _saveError = null; }
             if (note.Path != _note?.Path || !HasChanges) DraftChanged?.Invoke(note.Path, note.Content, null);
             _failed.Remove(note.Path);
+            Saved?.Invoke(note.Path, note.Content);
             return true;
         }
         catch (Exception ex)

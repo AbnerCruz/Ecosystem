@@ -28,6 +28,9 @@ public sealed class MarkdownTextPresenter : TextPresenter
     /// <summary>Draws the text formatted (false: as plain text, as a code block is).</summary>
     public bool Formatted { get; set; } = true;
 
+    /// <summary>The Fonte view: the Markdown stays as plain source and only the semantic references are drawn (ADR-0056).</summary>
+    public bool SemanticOnly { get; set; }
+
     protected override Type StyleKeyOverride => typeof(TextPresenter);
 
     // as Avalonia's MathUtilities (internal): the same tolerance, so the constraint is the one the base keeps
@@ -51,8 +54,8 @@ public sealed class MarkdownTextPresenter : TextPresenter
     {
         var text = Text;
         // the keyboard's word being composed keeps the platform's underline (the base draws it)
-        if (!Formatted || string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(PreeditText) || PasswordChar != default) return base.CreateTextLayout();
-        var spans = MarkdownSyntax.Spans(text, Semantic?.Invoke());
+        if (!Formatted && !SemanticOnly || string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(PreeditText) || PasswordChar != default) return base.CreateTextLayout();
+        var spans = SemanticOnly ? MarkdownSyntax.SemanticSpans(text, Semantic?.Invoke()) : MarkdownSyntax.Spans(text, Semantic?.Invoke());
         if (spans.Count == 0) return base.CreateTextLayout();
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         var overrides = new List<Avalonia.Utilities.ValueSpan<TextRunProperties>>(spans.Count);
@@ -90,9 +93,9 @@ public sealed class MarkdownTextPresenter : TextPresenter
     /// A text box that draws its text with a <see cref="MarkdownTextPresenter"/>: the same parts as Fluent's (a scroll
     /// viewer around the presenter, both named as TextBox asks), bound to the box the same way.
     /// </summary>
-    public static FuncControlTemplate<TextBox> Template(Func<bool> formatted) => new((box, scope) =>
+    public static FuncControlTemplate<TextBox> Template(Func<bool> formatted, bool semanticOnly = false) => new((box, scope) =>
     {
-        var presenter = new MarkdownTextPresenter { Name = "PART_TextPresenter", Formatted = formatted() };
+        var presenter = new MarkdownTextPresenter { Name = "PART_TextPresenter", Formatted = formatted(), SemanticOnly = semanticOnly };
         presenter[!!TextPresenter.TextProperty] = box[!!TextBox.TextProperty];
         presenter[!TextPresenter.CaretIndexProperty] = box[!TextBox.CaretIndexProperty];
         presenter[!TextPresenter.SelectionStartProperty] = box[!TextBox.SelectionStartProperty];

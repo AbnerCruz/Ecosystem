@@ -61,3 +61,22 @@ public sealed class PublicationPdfTests
         Assert.Contains("item 90", string.Join(" ", Enumerable.Range(1, pdf.NumberOfPages).SelectMany(n => pdf.GetPage(n).GetWords().Select(w => w.Text))).Replace("item 90", "item 90"));
     }
 }
+
+/// <summary>ADR-0056: the PDF shows the semantic value, not the reference; the unresolved one stays as written.</summary>
+public sealed class PublicationPdfSemanticTests
+{
+    [Fact]
+    public async Task Pdf_ShowsTheValueOfASemanticReference()
+    {
+        var store = new DocumentStore();
+        store.Upsert(new DocumentInput { Path = "Pers.md", Content = "# Personagens\n\n@PersonagemA = Claudio ^sym-aaaa1111\n" });
+        var use = store.Upsert(new DocumentInput { Path = "Cap.md", Content = "# Capítulo\n\n@PersonagemA chegou à cidade.\n\n@Fantasma ficou.\n" });
+        using var catalog = new PublicationSourceCatalog(store);
+        var result = await PublicationPdf.ExportAsync(PublicationProject.Create("Livro", use.Id), catalog, cancellationToken: TestContext.Current.CancellationToken);
+        using var pdf = PdfDocument.Open(result.Bytes);
+        var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+        Assert.Contains("Claudio chegou", text);
+        Assert.Contains("@Fantasma", text);
+        Assert.DoesNotContain("@PersonagemA", text);
+    }
+}

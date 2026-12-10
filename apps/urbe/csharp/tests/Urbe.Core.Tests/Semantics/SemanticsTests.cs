@@ -264,4 +264,55 @@ public sealed class SemanticsTests
         Assert.Contains("Claudio chegou", xml);
         Assert.DoesNotContain("@PersonagemA", xml);
     }
+
+    private static string AllXml(byte[] bytes)
+    {
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
+        return string.Join("\n", zip.Entries.Where(e => e.FullName.EndsWith(".xml", StringComparison.Ordinal)).Select(e =>
+        {
+            using var r = new StreamReader(e.Open());
+            return r.ReadToEnd();
+        }));
+    }
+
+    [Fact]
+    public async Task TheOdtShowsTheValue()
+    {
+        var (catalog, project) = Book();
+        using var _ = catalog;
+        var result = await PublicationOdt.ExportAsync(project, catalog, null, TestContext.Current.CancellationToken);
+        var xml = AllXml(result.Bytes);
+        Assert.Contains("Claudio chegou", xml);
+        Assert.Contains("@Fantasma", xml);
+        Assert.DoesNotContain("@PersonagemA", xml);
+        Assert.DoesNotContain("@Perigo", xml);
+    }
+
+    [Fact]
+    public async Task ThePptxShowsTheValue()
+    {
+        var (catalog, project) = Book();
+        using var _ = catalog;
+        var result = await PublicationPptx.ExportAsync(project, catalog, null, TestContext.Current.CancellationToken);
+        var xml = AllXml(result.Bytes);
+        Assert.Contains("Claudio chegou", xml);
+        Assert.Contains("@Fantasma", xml);
+        Assert.DoesNotContain("@PersonagemA", xml);
+    }
+
+    [Fact]
+    public void TheSourceViewMarksOnlyDeclarationsAndReferencesWholeNoteAware()
+    {
+        var i = Vault(("n1", "Pers.md", Decl), ("n2", "Cap.md", "---\ntitulo: @x\n---\n@PersonagemA e @Fantasma e `@PersonagemA` e a@b.com\n\n```\n@PersonagemA\n```\n"));
+        var text = i.Note("n2")!.Text;
+        var spans = MarkdownSyntax.SemanticSpans(text, i.LookupFor("n2"));
+        var marked = spans.Select(s => (text.Substring(s.Start, s.Length), s.Style)).ToList();
+        Assert.Equal(2, marked.Count);
+        Assert.Contains(marked, m => m.Item1 == "@PersonagemA" && m.Style == MarkdownSyntax.Style.Reference);
+        Assert.Contains(marked, m => m.Item1 == "@Fantasma" && m.Style == MarkdownSyntax.Style.Unresolved);
+        var decl = MarkdownSyntax.SemanticSpans(Decl, i.LookupFor("n1"));
+        Assert.Equal("@PersonagemA", Decl.Substring(decl.Single().Start, decl.Single().Length));
+        Assert.Equal(MarkdownSyntax.Style.Declaration, decl.Single().Style);
+        Assert.Empty(MarkdownSyntax.SemanticSpans("**negrito** [[link]]", i.LookupFor("n1")));
+    }
 }
