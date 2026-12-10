@@ -48,7 +48,7 @@ public sealed class UiThreadSyncVault(ISyncVault inner, ISyncUiThread ui, Action
 }
 
 /// <summary>Remembers why the last call to the server failed, so the coordinator can tell "no connection" from "the token is wrong".</summary>
-public sealed class ObservedSyncAuthority(ISyncAuthority inner) : ISyncAuthority
+public sealed class ObservedSyncAuthority(ISyncAuthority inner) : ISyncAuthority, ISyncRecordAuthority
 {
     private volatile Exception? _last;
     public Exception? LastFailure => _last;
@@ -64,6 +64,28 @@ public sealed class ObservedSyncAuthority(ISyncAuthority inner) : ISyncAuthority
         try { var r = inner.Pull(cursor, limit); _last = null; return r; }
         catch (Exception e) { _last = e; throw; }
     }
+
+    /// <summary>The record face is there only when the authority behind has it; without it the asset engine is never built (NoteSyncHost checks the type, and so does this).</summary>
+    private ISyncRecordAuthority Records => inner as ISyncRecordAuthority ?? throw new NotSupportedException("O servidor de sincronização não leva pastas e anexos.");
+    public bool CarriesRecords => inner is ISyncRecordAuthority;
+
+    public long MaxBodyBytes()
+    {
+        try { var r = Records.MaxBodyBytes(); _last = null; return r; }
+        catch (Exception e) when (e is not NotSupportedException) { _last = e; throw; }
+    }
+
+    public RecordPushResult PushRecord(RecordPush push)
+    {
+        try { var r = Records.PushRecord(push); _last = null; return r; }
+        catch (Exception e) when (e is not NotSupportedException) { _last = e; throw; }
+    }
+
+    public RecordPage PullRecords(string recordType, string? cursor, int limit)
+    {
+        try { var r = Records.PullRecords(recordType, cursor, limit); _last = null; return r; }
+        catch (Exception e) when (e is not NotSupportedException) { _last = e; throw; }
+    }
 }
 
 /// <summary>Tuning of <see cref="NoteSyncCoordinator"/>; the defaults are the product's, tests shorten them.</summary>
@@ -78,6 +100,8 @@ public sealed class NoteSyncOptions
     /// <summary>How long to wait before trying again when the note a change touches is open in the editor.</summary>
     public TimeSpan DeferredRetry { get; init; } = TimeSpan.FromSeconds(10);
     public int PageSize { get; init; } = 50;
+    /// <summary>Records per page when listing folders and attachment manifests.</summary>
+    public int AssetPageSize { get; init; } = 50;
 }
 
 /// <summary>
@@ -251,7 +275,10 @@ public sealed class NoteSyncCoordinator
     private int ReconcileNow()
     {
         var documents = _ui.Invoke(_host.Documents);
-        return _host.Reconcile(documents);
+        var recorded = _host.Reconcile(documents);
+        // folders (empty ones too) and attachments: the vault is listed, one short UI call at a time; only a file whose stamp changed is read
+        if (_host.Assets is { } assets) recorded += assets.Reconcile();
+        return recorded;
     }
 
     private int Guarded(Func<int> action)
@@ -276,7 +303,10 @@ public sealed class NoteSyncCoordinator
         {
             ReconcileNow();
             var (push, pull) = _host.Engine.Sync(_options.PageSize);
-            if (push.Interrupted || pull is { Interrupted: true })
+            // folders and attachments follow the notes (a renamed folder's notes have moved by then); a note failure stops the cycle first
+            (AssetPushSummary Push, AssetPullSummary? Pull)? assetResult = null;
+            if (!push.Interrupted && pull is not { Interrupted: true } && _host.Assets is { } assets) assetResult = assets.Sync(_options.AssetPageSize);
+            if (push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true })
             {
                 retry = Classify(_net.LastFailure);
             }
@@ -342,7 +372,8 @@ public sealed class NoteSyncCoordinator
 
     private void Acknowledge()
     {
-        var seen = _host.Engine.Operations.Where(o => o.Status is SyncOperationStatus.Conflict or SyncOperationStatus.Rejected).Select(o => o.OpId).ToList();
+        var seen = _host.Engine.Operations.Where(o => o.Status is SyncOperationStatus.Conflict or SyncOperationStatus.Rejected).Select(o => o.OpId)
+            .Concat(AssetAttention().Select(a => a.Id)).ToList();
         foreach (var id in seen) _acknowledged.Add(id);
         if (_vaultKey is not null && _device is not null)
         {
@@ -361,18 +392,32 @@ public sealed class NoteSyncCoordinator
         _timer.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
+    /// <summary>What folders and attachments want the person to know: notices, refused operations, attachments over the server's maximum. Id is what "Já vi" remembers.</summary>
+    private List<(Guid Id, string Message)> AssetAttention()
+    {
+        if (_host.Assets is not { } assets) return [];
+        var list = assets.Notices.Select(n => (n.Id, n.Message)).ToList();
+        foreach (var o in assets.Operations.Where(o => o.Status is AssetOpStatus.TooLarge or AssetOpStatus.Rejected or AssetOpStatus.Conflict))
+            list.Add((o.OpId, o.Status == AssetOpStatus.Conflict ? "O servidor tinha outra versão de “" + o.Path + "”; a sua foi guardada numa cópia." : o.Outcome ?? "Não foi possível sincronizar “" + o.Path + "”."));
+        return list;
+    }
+
     private void Publish()
     {
         var ops = _host.Engine.Operations;
-        var pending = ops.Count(o => o.Status == SyncOperationStatus.Pending);
-        var conflicts = ops.Count(o => o.Status is SyncOperationStatus.Conflict or SyncOperationStatus.Rejected && !_acknowledged.Contains(o.OpId));
+        var assetOps = _host.Assets?.Operations ?? [];
+        var pending = ops.Count(o => o.Status == SyncOperationStatus.Pending) + assetOps.Count(o => o.Status == AssetOpStatus.Pending);
+        var noteConflicts = ops.Count(o => o.Status is SyncOperationStatus.Conflict or SyncOperationStatus.Rejected && !_acknowledged.Contains(o.OpId));
+        var assetAttention = AssetAttention().Where(a => !_acknowledged.Contains(a.Id)).ToList();
+        var conflicts = noteConflicts + assetAttention.Count;
         var problems = _host.Problems;
         NoteSyncStatus status;
         if (_syncing) status = new NoteSyncStatus(NoteSyncPhase.Syncing, pending, conflicts, null, _lastSyncedAt);
         else if (_error is not null) status = new NoteSyncStatus(NoteSyncPhase.Error, pending, conflicts, _error, _lastSyncedAt, _offline);
         else if (conflicts > 0)
             status = new NoteSyncStatus(NoteSyncPhase.Conflict, pending, conflicts,
-                "O servidor tinha outro texto numa nota. O seu texto foi guardado numa cópia chamada “… (conflito …)”; abra as duas e fique com o que quiser.", _lastSyncedAt, _offline);
+                (noteConflicts > 0 ? "O servidor tinha outro texto numa nota. O seu texto foi guardado numa cópia chamada “… (conflito …)”; abra as duas e fique com o que quiser. " : "")
+                + string.Join(" ", assetAttention.Take(2).Select(a => a.Message)) + (assetAttention.Count > 2 ? " (e mais " + (assetAttention.Count - 2) + ")" : ""), _lastSyncedAt, _offline);
         else if (pending > 0 || _offline || _deferred is not null)
             status = new NoteSyncStatus(NoteSyncPhase.Pending, pending, 0, _deferred ?? (_offline ? "Sem conexão com o servidor. As alterações estão guardadas e seguem quando a conexão voltar." : null), _lastSyncedAt, _offline);
         else status = new NoteSyncStatus(NoteSyncPhase.UpToDate, 0, 0, problems.Count > 0 ? "Não foi possível registrar: " + string.Join("; ", problems.Take(3)) : null, _lastSyncedAt);

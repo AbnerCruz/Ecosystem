@@ -449,6 +449,18 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         finally { _gate.Release(); }
     }
 
+    public async Task<string?> FileStampAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_root is not { } root || ExistingFile(root, path) is not { } full) return null;
+            var info = new FileInfo(full);
+            return info.Length + ":" + info.LastWriteTimeUtc.Ticks;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<VaultFileRead?> ReadFileAsync(string path, long maxBytes, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);

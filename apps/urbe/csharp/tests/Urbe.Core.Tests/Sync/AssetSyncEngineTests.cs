@@ -286,7 +286,7 @@ public sealed class AssetSyncEngineTests
         Assert.Equal(AssetOpStatus.TooLarge, op.Status);
         Assert.Contains("enorme.mp4", op.Outcome);
         Assert.Contains("máximo", op.Outcome);
-        Assert.Contains("171", op.Outcome);   // the server's maximum, in the message
+        Assert.Contains("175.104 bytes", op.Outcome);   // the server's maximum, in the message
         Assert.Equal(1, auth.RecordsOf(AssetSyncEngine.AttachmentType));
         Assert.DoesNotContain(auth.RecordLog, d => d.RecordType.StartsWith("numa.blob:") && d.Body is not null && Convert.FromBase64String(d.Body).Length == 0);
         // exactly at the limit goes up; a server with a larger body takes the big one too

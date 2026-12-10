@@ -29,14 +29,24 @@ public sealed class NoteSyncHost
 
     /// <param name="engineVault">What the engine sees as the vault, given the folder one; the default is the folder one itself. A host that
     /// runs the engine off the UI thread passes a wrapper here that does each call on the UI thread (SYNC.md, "Threads").</param>
+    /// <param name="engineAssets">The same for the folders and attachments: what the asset engine sees as the vault.</param>
     public NoteSyncHost(IAssistantStorage syncStorage, IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null,
-        Func<FolderSyncVault, ISyncVault>? engineVault = null)
+        Func<FolderSyncVault, ISyncVault>? engineVault = null, Func<FolderAssetVault, IAssetVault>? engineAssets = null)
     {
         ArgumentNullException.ThrowIfNull(syncStorage);
         _library = library ?? throw new ArgumentNullException(nameof(library));
         Vault = new FolderSyncVault(storage, library, trash);
         Engine = new SyncEngine(syncStorage, engineVault?.Invoke(Vault) ?? Vault, authority ?? new UnreachableSyncAuthority());
+        // folders and attachments need the record face of the authority; one that has none (an authority of notes only) syncs notes alone
+        if (authority is ISyncRecordAuthority records && authority is not ObservedSyncAuthority { CarriesRecords: false })
+        {
+            var folderAssets = new FolderAssetVault(storage, library);
+            Assets = new AssetSyncEngine(syncStorage, engineAssets?.Invoke(folderAssets) ?? folderAssets, records, Engine.ReplicaId);
+        }
     }
+
+    /// <summary>The engine of folders (empty ones too) and attachments, or null when the authority cannot carry them.</summary>
+    public AssetSyncEngine? Assets { get; }
 
     public SyncEngine Engine { get; }
     public FolderSyncVault Vault { get; }
@@ -49,11 +59,11 @@ public sealed class NoteSyncHost
 
     /// <summary>The host for this vault, or null when sync is off (the default) or the storage cannot sync notes. Reads one small file at most.</summary>
     public static NoteSyncHost? TryOpen(IUrbeVaultStorage storage, NoteLibrary library, Func<LegacyTrash> trash, ISyncAuthority? authority = null,
-        Func<FolderSyncVault, ISyncVault>? engineVault = null)
+        Func<FolderSyncVault, ISyncVault>? engineVault = null, Func<FolderAssetVault, IAssetVault>? engineAssets = null)
     {
         ArgumentNullException.ThrowIfNull(storage);
         if (storage.OpenSyncStorage() is not { } syncStorage || !NoteSyncSettings.IsEnabled(syncStorage)) return null;
-        return new NoteSyncHost(syncStorage, storage, library, trash, authority, engineVault);
+        return new NoteSyncHost(syncStorage, storage, library, trash, authority, engineVault, engineAssets);
     }
 
     public static bool IsSyncable(string path) =>

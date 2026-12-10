@@ -306,7 +306,7 @@ public sealed class AssetSyncEngine
                 d.Ops[i] = d.Ops[i] with
                 {
                     Status = AssetOpStatus.TooLarge,
-                    Outcome = "O anexo “" + System.IO.Path.GetFileName(o.Path) + "” tem " + HumanSize(bytes.Length) + " e o servidor aceita no máximo " + HumanSize(limit) + " por anexo. Ele continua só neste aparelho."
+                    Outcome = "O anexo “" + System.IO.Path.GetFileName(o.Path) + "” tem " + SizeText(bytes.Length, limit) + " e o servidor aceita no máximo " + SizeText(limit, bytes.Length) + " por anexo. Ele continua só neste aparelho."
                 };
             });
             return null;
@@ -340,6 +340,10 @@ public sealed class AssetSyncEngine
     private static Guid ChunkOpId(string sha, string chunk) => new(SHA256.HashData(Encoding.UTF8.GetBytes("numa-chunk-op-v1\0" + sha + "\0" + chunk)).AsSpan(0, 16));
 
     private AssetRecord? Known(AssetOp o) => Recs(_journal.State, o.Entity).GetValueOrDefault(o.Id);
+
+    /// <summary>The size in the unit a person reads; when two sizes would read the same, exact bytes, so the message never says "171 KB is more than 171 KB".</summary>
+    private static string SizeText(long bytes, long other) =>
+        HumanSize(bytes) == HumanSize(other) ? bytes.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + " bytes" : HumanSize(bytes);
 
     private static string HumanSize(long bytes) => bytes switch
     {

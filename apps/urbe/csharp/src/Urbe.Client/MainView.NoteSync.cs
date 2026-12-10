@@ -78,7 +78,8 @@ public sealed partial class MainView
                 NoteSyncCoordinator? coordinator = null;
                 var ui = SyncUiThread;
                 _noteSync = NoteSyncHost.TryOpen(_vault, _library, () => _trash, observed,
-                    folder => new UiThreadSyncVault(new SyncVaultBridge(folder, this), ui, () => coordinator?.NoteVaultChanged()));
+                    folder => new UiThreadSyncVault(new SyncVaultBridge(folder, this), ui, () => coordinator?.NoteVaultChanged()),
+                    folder => new UiThreadAssetVault(folder, ui, () => coordinator?.NoteVaultChanged()));
                 if (_noteSync is null) { PublishSyncStatus(NoteSyncStatus.Off); return; }
                 coordinator = _syncCoordinator = new NoteSyncCoordinator(_noteSync, observed, ui, SyncOptions, SyncDevice, SyncVaultKey, _syncStopping);
                 _syncStopping = null;

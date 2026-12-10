@@ -108,6 +108,12 @@ public interface IUrbeVaultStorage
     Task<string?> PeekTextAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
 
     /// <summary>
+    /// A cheap token that changes when the file changes (size and last write), so sync can tell a touched attachment from an untouched
+    /// one without reading it. Null when the host cannot tell (the file is then read when sync looks at it) or the file is not there.
+    /// </summary>
+    Task<string?> FileStampAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Renames or moves ONE attachment of the vault (renomearAsset / moverAsset): a file that is not a note or text
     /// document the Urbe reads (those move with <see cref="MoveTextFileAsync"/>), never inside <c>.urbe</c>. Nothing with
     /// the new name may exist; the folder of <paramref name="to"/> must exist; afterwards the file is there with the same

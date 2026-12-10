@@ -400,4 +400,36 @@ public sealed partial class HeadlessUiTests
         await menu;
         return true;
     }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_TheWorkerCarriesFoldersAndAttachments_AndSaysWhenOneIsTooBig() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        rig.Remote.MaxBody = 4096;
+        Assert.Null(Enable(rig));
+        Directory.CreateDirectory(Path.Combine(rig.Vault, "Vazia"));
+        var photo = new byte[9000]; new Random(3).NextBytes(photo);
+        Directory.CreateDirectory(Path.Combine(rig.Vault, "Fotos"));
+        File.WriteAllBytes(Path.Combine(rig.Vault, "Fotos", "praia.png"), photo);
+        var huge = new byte[(int)AttachmentManifest.MaxAttachmentBytes(4096) + 1]; new Random(4).NextBytes(huge);
+        File.WriteAllBytes(Path.Combine(rig.Vault, "enorme.png"), huge);
+        var status = await rig.View.SyncCoordinator!.SyncNowAsync();
+        Assert.True(await SyncWait(() => rig.Remote.RecordsOf(AssetSyncEngine.AttachmentType) == 1));
+        Assert.Contains("Vazia", rig.Remote.LiveKeys(AssetSyncEngine.FolderType));
+        Assert.Contains("Fotos", rig.Remote.LiveKeys(AssetSyncEngine.FolderType));
+        Assert.Equal(["Fotos/praia.png"], rig.Remote.LiveKeys(AssetSyncEngine.AttachmentType));
+        status = await rig.View.SyncCoordinator!.SyncNowAsync();
+        Assert.Equal(NoteSyncPhase.Conflict, status.Phase);
+        Assert.Contains("enorme.png", status.Detail);
+        Assert.Contains("no máximo", status.Detail);
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        Snapshot(rig.Window, "native-sync-settings-attachment-too-big-phone.png");
+        ClickButtonWithText(rig.View.Dialogs, "Já vi os conflitos");
+        await Pump(60);
+        ClickButtonWithText(rig.View.Dialogs, "Fechar");
+        await open;
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        return true;
+    }, CancellationToken.None));
 }
