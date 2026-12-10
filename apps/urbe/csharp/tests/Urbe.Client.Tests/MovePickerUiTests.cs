@@ -37,6 +37,11 @@ public sealed partial class HeadlessUiTests
         Dispatcher.UIThread.RunJobs();
         Assert.Empty(Shown());
         Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text == "Nada com “zzz”.");
+        // regression (lab #1107, D1): the line sat in a list with negative side margins and lost its first letter at the scroll's left edge
+        await Pump(80);
+        var none = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.IsVisible && t.Text == "Nada com “zzz”.");
+        var scroller = view.Dialogs.GetLogicalDescendants().OfType<ScrollViewer>().First(s => s.GetLogicalDescendants().Contains(none));
+        Assert.True(Avalonia.VisualExtensions.TranslatePoint(none, new Avalonia.Point(0, 0), scroller) is { X: >= 0 }, "the first letter is inside the scroll area");
 
         search.Text = "acao";
         Dispatcher.UIThread.RunJobs();

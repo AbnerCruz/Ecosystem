@@ -353,7 +353,7 @@ public sealed partial class UrbeDialogs : Grid
         // CST-039: a search that finds nothing says so, instead of an empty list
         var none = new TextBlock
         {
-            IsVisible = false, Margin = new Thickness(4, 12, 4, 4), TextWrapping = TextWrapping.Wrap, FontFamily = UrbeTheme.UiFont, FontSize = 14,
+            IsVisible = false, Margin = new Thickness(12, 12, 12, 4), TextWrapping = TextWrapping.Wrap, FontFamily = UrbeTheme.UiFont, FontSize = 14,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text3)
         };
         search.TextChanged += (_, _) =>
