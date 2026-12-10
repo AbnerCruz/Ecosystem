@@ -261,6 +261,23 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
             if (File.Exists(full)) File.Delete(full);
             return ValueTask.CompletedTask;
         }
+
+        public ValueTask EnsureFolderAsync(string path, CancellationToken cancellationToken)
+        {
+            var full = Inside(Root, path);
+            // every step must be a real folder: never a file, never a link out of the vault (as CreateDirectoryAsync)
+            var current = Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar);
+            foreach (var segment in Segments(path))
+            {
+                current = Path.Combine(current, segment);
+                if (File.Exists(current)) throw new IOException("Já existe um arquivo com esse nome: " + path);
+                if (Directory.Exists(current) && new DirectoryInfo(current).LinkTarget is not null)
+                    throw new IOException("A pasta é um atalho e não pode ser usada: " + path);
+            }
+            Directory.CreateDirectory(full);
+            if (!Directory.Exists(full)) throw new IOException("A pasta criada não passou na verificação: " + path);
+            return ValueTask.CompletedTask;
+        }
     }
 
     public string? VaultName => _root is null ? null : Path.GetFileName(Path.GetFullPath(_root).TrimEnd(Path.DirectorySeparatorChar));

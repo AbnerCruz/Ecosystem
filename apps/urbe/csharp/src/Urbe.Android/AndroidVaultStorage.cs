@@ -105,6 +105,13 @@ public sealed class AndroidVaultStorage : IUrbeVaultStorage
                 throw new IOException("O provedor recusou excluir " + path);
             return ValueTask.CompletedTask;
         }
+
+        public ValueTask EnsureFolderAsync(string path, CancellationToken cancellationToken)
+        {
+            EnsureDirectory(Tree, path);
+            if (FindDocument(Tree, path) is null) throw new IOException("A pasta criada não passou na verificação: " + path);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private static Android.Content.ISharedPreferences Preferences =>

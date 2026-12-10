@@ -466,6 +466,10 @@ public sealed partial class MainView : Grid
         // the library (every note's document, links, tags) is built off the screen's thread too; shown on it
         var otherFiles = _attachments.ToList();
         var library = await Task.Run(() => NoteLibrary.Open(notes.Select(n => (n.Path, n.Content, ids[n.Path])).ToList(), record, snapshot.MapJson, otherFiles, diskFolders));
+        // NUM-R23.11: a folder the record lists that is not on disk (deleted outside, or a restore that could not recreate it) is
+        // said, not dropped silently from notas.json
+        if (library.DroppedFolders.Count > 0 && !snapshot.IsReadOnly)
+            _identityNotice = string.Join(" ", new[] { _identityNotice, "Pastas vazias registradas não existem mais no disco e saíram do registro: " + string.Join(", ", library.DroppedFolders) + "." }.Where(t => t is not null));
         Open(library, notes);
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));
@@ -1606,8 +1610,13 @@ public sealed partial class MainView : Grid
             if (Editor.HasChanges && Editor.SaveOnClose && !await Editor.SaveAsync()) throw new IOException("a nota aberta não foi salva");
             await FlushPendingAsync();
             var files = await vault.ReadAllFilesAsync();
+            // NUM-R23.11: empty folders travel as ZIP directory entries (the manifest format does not change)
+            IReadOnlyList<string>? folders = null;
+            try { folders = await vault.ListFolderPathsAsync(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { /* the record's folders still travel in notas.json */ }
             var zip = VaultArchive.Export(files, new VaultArchiveExportOptions
             {
+                Folders = folders,
                 AppVersion = "urbe-native-preview",
                 VaultName = vault.VaultName,
                 VaultFormatVersion = _snapshot.VaultFormatVersion,
