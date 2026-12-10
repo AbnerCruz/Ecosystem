@@ -132,6 +132,32 @@ public static partial class DocumentModel
     }
 
     /// <summary>
+    /// F4: where each distinct wiki link target (<c>[[alvo]]</c>, <c>![[alvo]]</c>) first appears, with its 1-based line; the
+    /// same links <see cref="ParseLinks"/> reads (code is skipped, section and alias are cut), in the order they are written.
+    /// </summary>
+    public static IReadOnlyList<WikiLinkSite> ParseLinkSites(string? content)
+    {
+        var output = new List<WikiLinkSite>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var text = content ?? string.Empty;
+        // code is blanked but keeps its line breaks, so the lines stay true
+        text = FencedCodeRegex().Replace(text, m => BlankKeepingLines(m.Value));
+        text = InlineCodeRegex().Replace(text, m => BlankKeepingLines(m.Value));
+        foreach (Match match in WikiLinkRegex().Matches(text))
+        {
+            var target = match.Groups[1].Value.Split('|')[0].Split('#')[0].Trim();
+            if (target.Length == 0 || !seen.Add(target.ToLowerInvariant())) continue;
+            int line = 1;
+            for (int i = 0; i < match.Index; i++) if (text[i] == '\n') line++;
+            output.Add(new WikiLinkSite(target, line, match.Index > 0 && text[match.Index - 1] == '!'));
+        }
+        return output.AsReadOnly();
+    }
+
+    private static string BlankKeepingLines(string value) =>
+        string.Create(value.Length, value, static (span, source) => { for (int i = 0; i < span.Length; i++) span[i] = source[i] == '\n' ? '\n' : ' '; });
+
+    /// <summary>
     /// The wiki links of <paramref name="content"/> (<c>[[alvo]]</c>, <c>![[alvo]]</c>, with <c>#seção</c> and
     /// <c>|apelido</c>) whose target <paramref name="retarget"/> gives a new one, rewritten in place; the section, the
     /// alias and everything else stay as they are, and links inside code are left alone (as <see cref="ParseLinks"/>
@@ -459,3 +485,6 @@ public sealed class DocumentStore
             metadata);
     }
 }
+
+/// <summary>A wiki link target of a note, the line it first appears on and whether it is an embed (<c>![[...]]</c>).</summary>
+public sealed record WikiLinkSite(string Target, int Line, bool Embed);

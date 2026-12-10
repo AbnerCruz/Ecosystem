@@ -695,10 +695,9 @@ public static partial class AssistantTools
                 var links = host.Knowledge.Links(d.Id);
                 var output = links.Select(x => x.Path).ToList();
                 var back = host.Knowledge.Backlinks(d.Id).Select(x => x.Path).ToList();
-                var resolved = links.Select(x => Fold(x.Title)).ToHashSet(StringComparer.Ordinal);
-                var missing = d.Links.Where(l => !resolved.Contains(Fold(l.Split('/')[^1]))).ToList();
+                var unresolved = host.Knowledge.Unresolved(d.Id);
                 return Task.FromResult(new AiToolOutput("Links de " + d.Path + ":\n" + (output.Count > 0 ? string.Join("\n", output.Select(p => "- " + p)) : "- nenhum") +
-                    (missing.Count > 0 ? "\nLinks para notas inexistentes: " + string.Join(", ", missing.Select(l => "[[" + l + "]]")) : "") +
+                    (unresolved.Count > 0 ? "\nLinks quebrados: " + string.Join("; ", unresolved.Select(l => l.Describe() + " (linha " + l.Line + ")")) : "") +
                     "\n\nBacklinks:\n" + (back.Count > 0 ? string.Join("\n", back.Select(p => "- " + p)) : "- nenhum") +
                     "\n\nTags: " + (d.Tags.Count > 0 ? string.Join(" ", d.Tags.Select(t => "#" + t)) : "nenhuma") +
                     (host.Knowledge.Inherited(d.Id) is { Count: > 0 } inherited ? "\nHerdadas do projeto: " + string.Join(", ", inherited.Select(ProjectTags.Describe)) : "")));
