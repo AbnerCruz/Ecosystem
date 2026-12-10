@@ -10,3 +10,9 @@ apps/ecosystem-ai/**/obj/
 
 __pycache__/
 *.pyc
+
+# eco-sync (platform) and its tests
+platform/eco-sync/**/bin/
+platform/eco-sync/**/obj/
+tests/eco-sync-numa/bin/
+tests/eco-sync-numa/obj/
