@@ -71,7 +71,7 @@ public sealed partial class UrbeDialogs
                 };
                 var message = new TextBlock { IsVisible = false, FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 10, 2, 0) };
                 var syncNow = Action("Sincronizar agora", false);
-                var forget = new Ui.UrbeButton("Esquecer token", Ui.ButtonKind.Ghost) { HorizontalAlignment = HorizontalAlignment.Stretch };
+                var forget = new Ui.UrbeButton("Esquecer token", Ui.ButtonKind.Secondary) { HorizontalAlignment = HorizontalAlignment.Stretch };
                 AutomationProperties.SetName(forget, "Esquecer o token deste aparelho");
                 var save = Action("Salvar", true);
 
@@ -132,18 +132,20 @@ public sealed partial class UrbeDialogs
                 body.Children.Add(Label("Espaço deste vault")); body.Children.Add(space);
                 body.Children.Add(Label("Token de acesso")); body.Children.Add(token);
                 body.Children.Add(Note("O token fica só neste aparelho, nunca no vault. Prefira endereços https."));
-                body.Children.Add(message);
+                // the message, "Sincronizar agora"/"Esquecer token" and Fechar/Salvar stay in view under the fields (a phone sheet is shorter than the form)
+                var footer = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+                footer.Children.Add(message);
                 var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto"), Margin = new Thickness(0, 12, 0, 0) };
                 Grid.SetColumn(forget, 2);
                 tools.Children.Add(syncNow);
                 tools.Children.Add(forget);
-                body.Children.Add(tools);
+                footer.Children.Add(tools);
                 var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*"), Margin = new Thickness(0, 8, 0, 0) };
                 Grid.SetColumn(save, 2);
                 actions.Children.Add(close);
                 actions.Children.Add(save);
-                body.Children.Add(actions);
-                return (body, false, Save, enabled);
+                footer.Children.Add(actions);
+                return (new StickyFooterBody(body, footer), false, Save, enabled);
             });
         }
         finally { watch?.Dispose(); }

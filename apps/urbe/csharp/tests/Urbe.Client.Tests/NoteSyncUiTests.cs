@@ -77,6 +77,21 @@ public sealed partial class HeadlessUiTests
         await Pump(120);
     }
 
+    /// <summary>Regression (lab #1107, D3): on a phone the conflict state made the dialog taller than the screen, with Salvar below the fold.</summary>
+    private static void AssertSyncActionsInView(SyncRig rig)
+    {
+        var dialogs = rig.View.Dialogs;
+        foreach (var name in new[] { "Salvar", "Fechar", "Sincronizar agora" })
+        {
+            var button = dialogs.GetLogicalDescendants().OfType<Button>().First(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == name));
+            var top = Avalonia.VisualExtensions.TranslatePoint(button, new Avalonia.Point(0, 0), rig.Window) ?? default;
+            var box = new Avalonia.Rect(top, button.Bounds.Size);
+            Assert.True(box.Top >= 0 && box.Bottom <= rig.Window.Bounds.Height - 8, name + " is in view (" + box + " in " + rig.Window.Bounds.Size + ")");
+        }
+        var forget = dialogs.GetLogicalDescendants().OfType<Urbe.Client.Ui.UrbeButton>().FirstOrDefault(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Esquecer o token deste aparelho");
+        if (forget is not null) Assert.NotEqual(Urbe.Client.Ui.ButtonKind.Ghost, forget.Kind);   // a button with an outline, not loose text
+    }
+
     private static string? Enable(SyncRig rig) => rig.View.ApplySyncSettings(true, "http://127.0.0.1:5077", "vault-de-teste", SyncToken);
 
     private static async Task EditAsync(SyncRig rig, string path, string text)
@@ -341,6 +356,7 @@ public sealed partial class HeadlessUiTests
         Assert.Contains("1 conflito para revisar", texts);
         Assert.Contains(texts, t => t.Contains("(conflito", StringComparison.Ordinal));
         Snapshot(rig.Window, "native-sync-settings-conflict-phone.png");
+        AssertSyncActionsInView(rig);
         ClickButtonWithText(rig.View.Dialogs, "Já vi os conflitos");
         Assert.True(await SyncWait(() => rig.Status.Conflicts == 0 && rig.Status.Phase != NoteSyncPhase.Conflict), "status: " + rig.Status);
         ClickButtonWithText(rig.View.Dialogs, "Fechar");
@@ -439,6 +455,7 @@ public sealed partial class HeadlessUiTests
         Assert.Contains("Salvo. A sincronização está ligada.", texts);
         Assert.Equal("", tokenBox.Text);   // the token is not shown again
         Snapshot(rig.Window, "native-sync-settings-on-phone.png");
+        AssertSyncActionsInView(rig);
         rig.Window.Width = 1180; rig.Window.Height = 980;
         await Pump(120);
         Snapshot(rig.Window, "native-sync-settings-on-desktop.png");
