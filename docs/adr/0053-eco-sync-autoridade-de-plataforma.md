@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposto. Implementação inicial feita sob a missão #1107, em que o proprietário dispensou o G2 como pré-requisito de implementação; **o G2 não foi aprovado** e este ADR não o substitui. Decisões abertas: DEC-0073 (pendente, não respondida por agente).
+Proposto. Implementação inicial feita sob a missão #1107, em que o proprietário dispensou o G2 como pré-requisito de implementação; **o G2 não foi aprovado** e este ADR não o substitui. Decisões abertas: DEC-0074 (pendente, não respondida por agente).
 
 ## Contexto
 
@@ -35,7 +35,7 @@ Proposta: opção 2. Implementada como `platform/eco-sync` (tipo `service`, ecos
 4. **Custo novo de versionamento/integração:** um contrato de fio a manter, um VERSION próprio, um cliente por Product que sincronize; a camada de teste de raiz que conhece as duas pontas. Mudança incompatível exige `/v2` e convivência.
 5. **Saldo:** positivo enquanto o servidor permanecer pequeno (registros opacos, sem regras de domínio) e o Numa continuar funcionando sem ele (sync é opt-in e desligado por padrão; a autoridade em memória e o modo offline seguem). Se um segundo consumidor de produção não aparecer, o componente deve ser reavaliado (NN-020).
 
-### Decisões que permanecem abertas (DEC-0073, não respondida)
+### Decisões que permanecem abertas (DEC-0074, não respondida)
 
 - **Provedor de identidade (IdP)** e o resolvedor de produção: nada foi implementado além do resolvedor de desenvolvimento.
 - **PostgreSQL ou SQLite em produção:** o protótipo usa SQLite WAL por simplicidade e porque o laboratório o validou; um único escritor serializa os pushes.
@@ -56,4 +56,4 @@ Proposta: opção 2. Implementada como `platform/eco-sync` (tipo `service`, ecos
 
 ## Referências
 
-NN-002, NN-003, NN-004, NN-006, NN-011, NN-016, NN-020, NN-022, NN-023; [ADD-0038](../governance/addenda/ADD-0038-fundacao-eco.md); [docs/eco/17-Contratos.md](../eco/17-Contratos.md); [SYNC.md](../../apps/urbe/docs/csharp/SYNC.md); `platform/eco-sync/README.md`; DEC-0073 (pendente).
+NN-002, NN-003, NN-004, NN-006, NN-011, NN-016, NN-020, NN-022, NN-023; [ADD-0038](../governance/addenda/ADD-0038-fundacao-eco.md); [docs/eco/17-Contratos.md](../eco/17-Contratos.md); [SYNC.md](../../apps/urbe/docs/csharp/SYNC.md); `platform/eco-sync/README.md`; DEC-0074 (pendente).
