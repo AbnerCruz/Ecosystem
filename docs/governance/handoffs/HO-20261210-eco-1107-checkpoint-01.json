@@ -18,7 +18,7 @@
     "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-01.json"
   ],
   "work_completed": [
-    "Lido o mandato #1107 integral (14 secoes), protocolo §10 (G0-G4), docs/eco 12-18, Numa dossie 12 (NUM-R01..R24) e estado do PR #1104 (rascunho, 68 arquivos de laboratorio T1-T3; nao e G2).",
+    "Lido o mandato da issue #1107 (14 secoes). protocolo §10 (G0-G4), docs/eco 12-18, Numa dossie 12 (NUM-R01..R24) e estado do PR #1104 (rascunho, 68 arquivos de laboratorio T1-T3; nao e G2).",
     "Estado de gate observado: G2 nao atingido para nenhuma fatia (Numa 12, 18-Transicao T3). Producao/scaffolding da fundacao e do Numa permanece bloqueada ate G2; trabalho elegivel agora: estudo, baseline e provas isoladas (G1).",
     "Baseline do Numa (apps/urbe/csharp, base 6e90b2c) EXECUTADA pela primeira vez neste ciclo: Urbe.Core.Tests 1904/1904 passaram (28,6 s); Urbe.Client.Tests 736/736 passaram (5 min 42 s); tests/consistency/Check.cs 22/22. Isto converte a linha 'Testes ... nao executados' do dossie 12 §2 em baseline nivel A, headless, sem DEVICE."
   ],
@@ -58,8 +58,7 @@
   ],
   "decisions_required": [],
   "normative_sources": [
-    "https://github.com/AbnerCruz/Ecosystem/issues/1107",
-    "docs/governance/protocolo-estudo-desenvolvimento.md §10",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
     "docs/eco/18-Transicao.md",
     "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
     "AGENTS.md"
