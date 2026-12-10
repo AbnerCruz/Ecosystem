@@ -191,7 +191,20 @@ public sealed class WorkspaceIndex
             while (i < lines.Length && lines[i].Trim() != "---") i++;
             i++;
         }
-        for (; i < lines.Length; i++)
+        // formulas: block ones leave the snippet, inline ones become readable text (x^2 -> x²) after the marks are stripped
+        var body = string.Join("\n", lines[Math.Min(i, lines.Length)..]);
+        var formulas = MathEditing.Scan(body);
+        var text = new System.Text.StringBuilder();
+        var last = 0;
+        for (int f = 0; f < formulas.Count; f++)
+        {
+            text.Append(body, last, formulas[f].Start - last);
+            text.Append(formulas[f].Block ? "\n\n" : "\uE000" + f + "\uE001");
+            last = formulas[f].End;
+        }
+        text.Append(body, last, body.Length - last);
+        lines = text.ToString().Split('\n');
+        for (i = 0; i < lines.Length; i++)
         {
             var l = lines[i].Trim();
             if (l.Length == 0 || l.StartsWith('#') || l.StartsWith("```", StringComparison.Ordinal) || l is "---" or "***" || l.StartsWith("%%", StringComparison.Ordinal)) continue;
@@ -200,6 +213,7 @@ public sealed class WorkspaceIndex
             l = System.Text.RegularExpressions.Regex.Replace(l, @"\[\[([^\]|]+)\|?([^\]]*)\]\]", m => m.Groups[2].Value.Length > 0 ? m.Groups[2].Value : m.Groups[1].Value);
             l = System.Text.RegularExpressions.Regex.Replace(l, @"\[([^\]]*)\]\([^)]*\)", "$1");
             l = System.Text.RegularExpressions.Regex.Replace(l, @"[*_`~]|\{ia:""[^""]*""\}", "").Trim();
+            l = System.Text.RegularExpressions.Regex.Replace(l, "\uE000(\\d+)\uE001", m => MathPlainText.Text(formulas[int.Parse(m.Groups[1].Value)].Tex));
             if (l.Length == 0) continue;
             return l.Length > max ? l[..(max - 1)].TrimEnd() + "…" : l;
         }
