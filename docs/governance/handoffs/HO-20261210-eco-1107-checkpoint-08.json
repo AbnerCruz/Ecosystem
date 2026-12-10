@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-08",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T18:07:18Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "0433b5ec1e0eb3bf3f70ce23f9d9cf9581635749",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Mai/",
+    "apps/urbe/csharp/src/Urbe.Client/",
+    "apps/urbe/csharp/src/Urbe.Android/",
+    "platform/eco-sync/",
+    "tests/eco-sync-mai-numa/",
+    "tests/eco-sync-numa/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/proposals/eco-sync-defensive/",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-08.json"
+  ],
+  "work_completed": [
+    "G2 DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "Prova B (simulada): 'Pedir a Mai' no Numa (HttpMaiClient por contrato, sem referencia a apps/institution; conexao desligada por padrao; UI telefone/desktop); E2E com Mai real (processo, kill -9 no meio), eco-sync real e vault Numa: notas editaveis, done so com artefatos confirmados, orcamento, revogacao. Modelo roteirizado, sem IA real, sem aparelho.",
+    "Prova A (substituto headless, nao aparelho): Android->desktop offline/reabertura/reconexao com eco-sync real (55d2471).",
+    "Prova C: 5 defeitos do Eco Sync corrigidos, autoria autenticada, teste instavel corrigido (0 falhas em 660 execucoes), runbook e limites locais (fdcc09c..ce493ae).",
+    "Prova E (parcial): matriz de plataformas com evidencia (21e611c); DEC-0075 pendente (Web/iOS/despesa Apple).",
+    "Defeitos D1 (worker de sync ao sair da tela) e D2 (cleartext restrito a localhost, nao verificado em Android) corrigidos (32b193e)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run tests/consistency/Check.cs (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0433b5ec1e0eb3bf3f70ce23f9d9cf9581635749",
+      "evidence": "22/22"
+    },
+    {
+      "check": "Urbe.Core.Tests (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0433b5ec1e0eb3bf3f70ce23f9d9cf9581635749",
+      "evidence": "2003/2003"
+    },
+    {
+      "check": "eco-sync-mai-numa E2E curso (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0433b5ec1e0eb3bf3f70ce23f9d9cf9581635749",
+      "evidence": "13/13, Mai real + kill -9 + eco-sync real; modelo simulado"
+    },
+    {
+      "check": "Urbe.Client.Tests 778, eco-sync 75, eco-sync-numa 87, Institution.Tests 53 (relatado pelos agentes)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0433b5ec1e0eb3bf3f70ce23f9d9cf9581635749",
+      "evidence": "relatorios dos agentes E e C"
+    }
+  ],
+  "known_issues": [
+    "Sem DEVICE: Android/iOS/macOS/Web nao validados em aparelho; Web e iOS sem projeto (DEC-0075).",
+    "Sem IA real, sem TLS, sem IdP (DEC-0074); transporte do curso por token dev em loopback.",
+    "Aprovar/cancelar exigem token do dono da Mai.",
+    "Defeitos de UI do Numa listados em docs/proposals/numa-1107-lab/platforms/README.md; NoteSyncCoordinator.cs:423 mostra 'Tudo sincronizado' antes do primeiro ciclo.",
+    "Windows sem Authenticode; Linux/macOS sem pipeline de release; stash@{0} com trabalho nao revisado preservado."
+  ],
+  "next_actions": [
+    "Corrigir defeitos de UI e do coordenador; Linux CI smoke proposto (workflow = governanca, via Mai).",
+    "Mai: avaliar PR da branch para o integrador oficial."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
