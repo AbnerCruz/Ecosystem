@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-11",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T21:16:53Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "064331a32e7d14b4ec3e8f9af966c54c80a3900e",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Referências semânticas: comando Renomear @Nome com desfazer aplicado pelo NoteMutationService (plano recusado inteiro se alguma nota mudou; reversão se falhar no meio), marcador ^sym-xxxx inserido após salvar pelo caminho verificado, destaque no modo Fonte inteiro, testes de exportação ODT/PPTX/PDF (064331a32).",
+    "Laboratório de fatia vertical em loopback (f2303538e): login PKCE ES256 -> autorização no servidor eco-sync -> job durável Mai -> documento editável -> recibo -> revogação de dispositivo/credencial/vínculo; 9 testes. Modelo roteirizado: evidência parcial. Janela de revogação de token ≈30 s (limite superior: expiração 5 min + 30 s); revogação do vínculo Mai é imediata. LIMITES-E-CUSTO.md não responde DEC-0074/0075.",
+    "Anteriores: fatia 1 de referências (8effcbdda..b8c5cfd37), mutação, dados tipados, auditoria, correção 413."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Urbe.Core.Tests, Urbe.Client.Tests em worktree limpo (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "064331a32",
+      "evidence": "22/22; ok; 297 casos; Core 2079/2079; Client 789/789"
+    },
+    {
+      "check": "Lab eco-vertical-slice-lab (coordenador, dotnet test na pasta)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f2303538e",
+      "evidence": "9/9; Check 22/22"
+    }
+  ],
+  "known_issues": [
+    "Nada validado em aparelho; tudo headless/loopback; modelo da fatia vertical é roteirizado.",
+    "Referências: rename só na paleta; Fonte por blocos e blocos fora de edição sem destaque; notas com selos de IA não são ancoradas nem renomeadas; escritas por plugin/assistente/sync/import não ancoram; sem Inspetor semântico, tipos, Nota.Nome, ponte calculo; Android não medido.",
+    "Revogação por JWT (janela) diverge da promessa de revogação imediata do eco-sync atual: adotar exige ADR; feed de revogação indisponível não tratado no lab.",
+    "Revisão independente (§10.5) não realizada."
+  ],
+  "next_actions": [
+    "Inspetor semântico e grafo reativo (invalidação/ciclos); dados tipados na UI; tipos `numa.data.op` no perfil de escrita.",
+    "Linux CI/release via Mai; fixture de abertura da beta 70 (R11); triagem do keystore por Mai/proprietário; revisor independente via Mai/proprietário."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
