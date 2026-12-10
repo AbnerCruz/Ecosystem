@@ -49,6 +49,12 @@ ECO_SYNC_DEV_TOKENS='[{"token":"dev","principal":"eu","spaces":{"meu-espaco":"rw
   dotnet run --project platform/eco-sync/src/Ecosystem.Sync.Server   # ECO_SYNC_URL (padrão http://127.0.0.1:5077), ECO_SYNC_DB
 ```
 
+## Recuperação, backup e limites (Prova C)
+
+Runbook de backup/restauração, defeitos corrigidos, limites medidos (64 clientes, corpo máximo, crescimento do banco) e riscos residuais:
+[`docs/proposals/eco-sync-defensive/prova-c-recuperacao-e-limites.md`](../../docs/proposals/eco-sync-defensive/prova-c-recuperacao-e-limites.md).
+Autoria: cada revisão leva `author` (aditivo, opcional), carimbado pelo servidor a partir do token; recibos de idempotência são por principal.
+
 ## Capacidade (medida local, indicativa)
 
 `CapacityTests` mede pushes de 1 KiB neste contêiner (4 CPUs, loopback, SQLite WAL com fsync por commit): ordem de
