@@ -1,4 +1,4 @@
-# Sincronização de notas: diário offline (fatia 1)
+# Sincronização de notas: diário offline (fatia 1) e adaptador do vault (fatia 2)
 
 Estado: código em `apps/urbe/csharp/src/Urbe.Core/Sync/`, testes em `tests/Urbe.Core.Tests/Sync/`. Local ao Urbe
 (ADR-0011): nenhum componente de plataforma novo, nenhuma dependência nova. Missão #1107; G2 **não** está aprovado
@@ -42,12 +42,44 @@ Revisão = SHA-256 de (caminho, hash do conteúdo): renomear, mesmo só a caixa,
   `SyncJournalCorruptException`. Versão mais nova: `SyncJournalVersionException`. `SyncJournal.ResetAfterCorruption`
   afasta o arquivo (já copiado) para recomeçar, só por ação explícita do host.
 
+## Fatia 2: o motor sobre vaults reais (pasta)
+
+Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/`; testes em
+`tests/Urbe.Client.Tests/FolderSyncVaultTests.cs` e `NoteSyncHookUiTests.cs`.
+
+- **Opt-in por vault**, em `.urbe/sync/settings.json` (`{"version":1,"enabled":true}`; ausente, ilegível ou de outra versão
+  = desligado). Desligado (padrão): nenhum motor, nenhum arquivo, nenhum hash, nenhuma mudança de comportamento; o diretório
+  `.urbe/sync` nem existe. Ligar é `NoteSyncSettings.Set(storage.OpenSyncStorage(), true)` (ainda não há tela).
+- **`.urbe/sync/` é estado do aparelho**, não conteúdo do vault: `FolderVaultStorage` não o lista no baseline, no export nem na
+  restauração (senão o motor escrevendo o diário faria o guarda `VaultChangedOutsideException` recusar outras gravações, e um
+  backup restaurado em outro aparelho clonaria o `ReplicaId`). Não replique `.urbe/sync` com ferramenta de terceiros.
+- **`FolderSyncVault : ISyncVault`** sobre `IUrbeVaultStorage` + `NoteLibrary` + `LegacyTrash` do host. Ids só da
+  `NoteLibrary` (`.urbe/notas.json`): nota que chega recebe o id da autoridade e é registrada lá, então o id é o mesmo em
+  todos os vaults. `Find` lê o disco (não o cache). `Put` cria/substitui/move pelos caminhos verificados do storage
+  (`CreateTextFileAsync`, `SaveExistingTextFileAsync`, `MoveTextFileAsync`; mudança só de caixa mantém a nota). Se o storage
+  recusa com `VaultChangedOutsideException`, relê a pasta e tenta **uma** vez, apenas se o arquivo alvo continua exatamente
+  como estava; senão a exceção sobe, o cursor não avança e a página é reaplicada depois (o texto de fora vira cópia de
+  conflito). `Remove` **nunca apaga de vez**: grava a lixeira (`.urbe/trash.v2.json`, texto primeiro) e só então remove o
+  arquivo; repetir é no-op. Cópias de conflito são notas comuns, registradas na `NoteLibrary`. Caminho já ocupado por outra
+  nota local: a que chega entra em "nome (2).md" (nada local é tocado).
+- **`NoteSyncHost`** (um por vault aberto) é o gancho do host: `Reconcile()` roda a cada `NotesChanged()` do `MainView`
+  (já chamado em salvar, criar, renomear, mover, lixeira, restaurar...) e grava no diário o que a `NoteLibrary` mudou desde o
+  que o motor sabe: edição/criação (`RecordEdit`), renomear puro (`RecordRename`), nota que saiu (`RecordDelete`). Só
+  `.md`, `.markdown`, `.txt`. É durável e offline; nunca chama rede. Sem autoridade configurada usa
+  `UnreachableSyncAuthority` (tudo fica pendente).
+
 ## Limites (não feito)
 
 - Não há servidor, rede, transporte, autenticação nem criptografia: só o contrato e o motor. O `InMemorySyncAuthority`
   de teste implementa o contrato; um autoritativo real ainda precisa existir e ser decidido (Eco §17).
-- Não há adaptador do `ISyncVault` sobre `NoteLibrary`/`FolderVaultStorage`, nem integração na interface, nem opção do
-  usuário. O host precisa chamar `Record*` ao salvar. Sync é opt-in; nenhum comportamento existente muda.
+- Não há tela para ligar/desligar, nem disparo de `Sync()` pela interface, nem autoridade real: o host só **registra**
+  (`Reconcile`). Empurrar/puxar na interface exige decidir a thread (o motor é síncrono; `NoteLibrary`/`DocumentStore` não são
+  thread-safe e o host não pode usá-los enquanto uma página é aplicada) e uma autoridade; fica para a próxima fatia.
+- Só o adaptador de pasta (`FolderVaultStorage`) tem `OpenSyncStorage`; o Android (`AndroidVaultStorage`) não, então lá o
+  sync fica indisponível (desligado) até ser implementado e testado em aparelho.
+- Nota restaurada da lixeira depois de excluída na sincronização continua local (tombstone é final): `Reconcile` registra o
+  problema em `NoteSyncHost.Problems`, não a ressuscita. Pastas (inclusive vazias), anexos e `.urbe/identity.json` não sincronizam.
+- Arquivos de vault que só diferem pela caixa (F3) nunca são escritos pelo sync: a recusa de escrita do vault vale.
 - Só notas de texto (strings UTF-8; um texto que não faça ida e volta pelo disco falha na verificação, em voz alta).
   Anexos e binários ficam fora. Sem mesclagem automática: a alternativa é preservada, a pessoa decide.
 - Sem DEVICE: testado só por testes automatizados (xUnit, headless); nada foi validado em aparelho.

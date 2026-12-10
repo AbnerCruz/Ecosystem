@@ -280,6 +280,10 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         }
     }
 
+    /// <summary>The sync state of this replica, in <c>.urbe/sync</c> of the folder; created only when written to.</summary>
+    public Urbe.Core.Assistant.IAssistantStorage? OpenSyncStorage() =>
+        _root is null ? null : new Urbe.Core.Assistant.FolderAssistantStorage(Path.Combine(_root, ".urbe", "sync"));
+
     public string? VaultName => _root is null ? null : Path.GetFileName(Path.GetFullPath(_root).TrimEnd(Path.DirectorySeparatorChar));
 
     public async Task<IReadOnlyList<VaultFile>> ReadAllFilesAsync(CancellationToken cancellationToken = default)
@@ -806,6 +810,8 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         foreach (var (entry, path) in Entries(root, token))
         {
             if (entry is not FileInfo file || (!includeAll && !IsIncluded(path))) continue;
+            // this replica's sync state is not vault content: never part of the baseline, an export or a restore
+            if (path.StartsWith(".urbe/sync/", StringComparison.OrdinalIgnoreCase)) continue;
             if (file.Length > InMemoryTextBytes && !includeAll && !IsSupportedNote(path) && !path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase)) continue;
             files.Add(new VaultFile(path, ReadListed(file)));
         }

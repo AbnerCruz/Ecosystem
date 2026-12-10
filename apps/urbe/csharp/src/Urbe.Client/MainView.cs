@@ -474,6 +474,7 @@ public sealed partial class MainView : Grid
         if (snapshot.CaseCollisions.Count > 0)
             _identityNotice = string.Join(" ", new[] { _identityNotice, "Arquivos que só diferem pela caixa das letras: " + string.Join("; ", snapshot.CaseCollisions.Select(g => string.Join(" e ", g))) + ". Estão abertos só para leitura: o Urbe não grava neles nem os renomeia ou apaga. Resolva fora do Urbe e reabra o vault." }.Where(t => t is not null));
         Open(library, notes);
+        StartNoteSync();
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));
         Explorer.Status = snapshot.IsReadOnly ? "Somente leitura" : null;
@@ -564,6 +565,7 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        _noteSync = null;
         _store = library?.Store;
         _contents.Clear();
         foreach (var n in notes) _contents[n.Path] = n.Content;
@@ -604,7 +606,43 @@ public sealed partial class MainView : Grid
 
     /// <summary>The notes' ids, dates or folders changed: their record is written soon (marcarSinc).</summary>
     // the open graph redraws too: a card may have lost (or found again) its note (CST-066)
-    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); }
+    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); ReconcileNoteSync(); }
+
+    // Opt-in note sync (SYNC.md): null unless this vault's .urbe/sync/settings.json turned it on, so nothing below runs by default.
+    private NoteSyncHost? _noteSync;
+
+    /// <summary>The authority this vault's sync talks to; none is configured yet, so what is recorded stays pending.</summary>
+    public Urbe.Core.Sync.ISyncAuthority? SyncAuthority { get; set; }
+
+    /// <summary>The sync of the open vault, or null when the person did not turn it on.</summary>
+    public NoteSyncHost? NoteSync => _noteSync;
+
+    private void StartNoteSync()
+    {
+        _noteSync = null;
+        if (_vault is null || _library is null || _snapshot is null || _snapshot.IsReadOnly || _snapshot.RecoveredFromJournal || _notesReadOnly) return;
+        try
+        {
+            _noteSync = NoteSyncHost.TryOpen(_vault, _library, () => _trash, SyncAuthority);
+            _noteSync?.Reconcile();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
+        {
+            _noteSync = null;
+            ShowLifeNotice("A sincronização das notas não pôde ser aberta e ficou desligada: " + ex.Message, Ui.ToastKind.Warning);
+        }
+    }
+
+    /// <summary>The notes changed: with sync on, what changed is recorded in the sync journal (durable, offline). A failure is said, never lost silently.</summary>
+    private void ReconcileNoteSync()
+    {
+        if (_noteSync is not { } sync) return;
+        try { sync.Reconcile(); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
+        {
+            ShowLifeNotice("Não foi possível registrar a mudança para sincronizar: " + ex.Message, Ui.ToastKind.Warning);
+        }
+    }
 
     /// <summary>The save of the notes' record (null with no folder open and for read-only vaults).</summary>
     public NotesSaveScheduler? NotesSave => _notesSave;

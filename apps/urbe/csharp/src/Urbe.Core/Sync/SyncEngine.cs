@@ -28,6 +28,8 @@ public sealed class SyncEngine
     public string ReplicaId => _journal.State.ReplicaId;
     public string? Cursor => _journal.State.Cursor;
     public IReadOnlyList<SyncOperation> Operations => _journal.State.Ops.ToList();
+    /// <summary>The ids of the notes this replica knows at the authority and that were not deleted there.</summary>
+    public IReadOnlyCollection<string> KnownLiveNoteIds => _journal.State.Notes.Where(n => !n.Value.Deleted).Select(n => n.Key).ToList();
     public NoteSyncState? Known(string noteId) => _journal.State.Notes.GetValueOrDefault(noteId);
 
     // ---- recording local changes (offline, durable before returning)

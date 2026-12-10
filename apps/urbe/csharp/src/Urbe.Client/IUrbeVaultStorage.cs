@@ -50,6 +50,13 @@ public interface IUrbeVaultStorage
     Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("Este armazenamento ainda não cria pastas.");
 
+    /// <summary>
+    /// Where this replica keeps its note-sync state for this vault (the opt-in settings, the journal): a storage rooted
+    /// at <c>.urbe/sync</c>, which the vault's own reading never lists (never exported, restored or checked as vault
+    /// content: it belongs to this device). Nothing is created by asking. Null: a host that cannot sync notes.
+    /// </summary>
+    Urbe.Core.Assistant.IAssistantStorage? OpenSyncStorage() => null;
+
     /// <summary>The name of the vault's folder (Disco.cidade in the 1.8.4: the brand shows it), or null.</summary>
     string? VaultName => null;
 
