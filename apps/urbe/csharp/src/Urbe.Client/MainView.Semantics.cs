@@ -4,6 +4,9 @@ using Urbe.Core.Semantics;
 
 namespace Urbe.Client;
 
+/// <summary>How many times the reading view, Conexões and the Inspector were refreshed by a changed declaration.</summary>
+public readonly record struct SemanticRefreshCounts(int Reading, int Connections, int Inspector);
+
 /// <summary>
 /// Semantic references in the editor (ADR-0056): <c>@Nome = valor</c> in one note, <c>@Nome</c> in another. The index is a
 /// projection of the notes' text, rebuilt when the store changes; the open note counts with the text on the screen. Reading
@@ -19,8 +22,7 @@ public sealed partial class MainView
     public (string NoteId, SemanticIndex Index)? CurrentSemantics()
     {
         if (_store is null || Editor.Current is not { } note || _store.Get(note.Path) is not { } doc || !ArtifactModel.IsNote(doc.Path)) return null;
-        if (!ReferenceEquals(_semanticStore, _store)) { _semanticStore = _store; _semanticCache = new SemanticIndexCache(_store); _semanticOpen = null; }
-        var baseIndex = _semanticCache!.Current;
+        var baseIndex = EnsureSemanticCache().Current;
         var content = AiAuthorship.Strip(note.Content);
         if (_semanticOpen is { } open && open.Path == note.Path && open.Content == content && ReferenceEquals(_semanticOpenBase, baseIndex)) return (doc.Id, open.Index);
         var index = baseIndex.With(new SemanticNote(doc.Id, doc.Path, content));
@@ -30,6 +32,45 @@ public sealed partial class MainView
     }
 
     private SemanticIndex? _semanticOpenBase;
+
+    private SemanticChangeFeed _semanticFeed = new();
+
+    /// <summary>How many times each reader of the semantic index was refreshed because a declaration it depends on changed (tests, diagnostics).</summary>
+    public SemanticRefreshCounts SemanticRefreshes { get; private set; }
+
+    /// <summary>The saved notes' index changed: what it reaches (the declarations and notes whose reading may differ). Raised before the panels are refreshed.</summary>
+    public event Action<SemanticInvalidation>? SemanticsInvalidated;
+
+    private SemanticIndexCache EnsureSemanticCache()
+    {
+        if (ReferenceEquals(_semanticStore, _store) && _semanticCache is not null) return _semanticCache;
+        _semanticStore = _store;
+        _semanticCache = new SemanticIndexCache(_store!);
+        _semanticOpen = null;
+        _semanticFeed = new SemanticChangeFeed();
+        _semanticFeed.Advance(_semanticCache.Current);   // the baseline: later changes are measured from here
+        return _semanticCache;
+    }
+
+    /// <summary>
+    /// After the notes changed: <see cref="SemanticGraph.Between"/> says which declarations moved and which notes read them. Only
+    /// the open note's reading, "Conexões" and the Inspector are drawn again, and only when the open note is one of those. Reads
+    /// only; no write path (ADR-0056).
+    /// </summary>
+    private void RefreshSemanticDependents()
+    {
+        if (_store is null) return;
+        if (!ReferenceEquals(_semanticStore, _store) || _semanticCache is null) { EnsureSemanticCache(); return; }
+        var invalidation = _semanticFeed.Advance(_semanticCache.Current);
+        if (invalidation.Notes.Count == 0) return;
+        SemanticsInvalidated?.Invoke(invalidation);
+        if (Editor.Current is not { } note || _store.Get(note.Path) is not { } doc || !invalidation.Notes.Contains(doc.Id)) return;
+        var counts = SemanticRefreshes;
+        if (Editor.IsVisible && Editor.Surface.RefreshSemanticReading()) counts = counts with { Reading = counts.Reading + 1 };
+        if (Editor.Connections.IsVisible) { ShowEditorConnections(); counts = counts with { Connections = counts.Connections + 1 }; }
+        if (Editor.SemanticInspector.IsVisible) { ShowSemanticInspector(Editor.SemanticInspector.Inspection?.Name); counts = counts with { Inspector = counts.Inspector + 1 }; }
+        SemanticRefreshes = counts;
+    }
 
     private void WireSemantics()
     {
@@ -81,8 +122,7 @@ public sealed partial class MainView
         if (_store is null || !VaultWritable) { await Dialogs.AlertAsync("Renomear referência", NoVaultMessage); return null; }
         // the plan is made from what is saved: the open note is saved first
         if (Editor.IsVisible && Editor.HasChanges && !await Editor.SaveAsync()) return null;
-        if (!ReferenceEquals(_semanticStore, _store)) { _semanticStore = _store; _semanticCache = new SemanticIndexCache(_store); _semanticOpen = null; }
-        var index = _semanticCache!.Current;   // the saved notes
+        var index = EnsureSemanticCache().Current;   // the saved notes
         var openId = Editor.Current is { } cur ? _store.Get(cur.Path)?.Id : null;
         var symbols = index.Symbols.OrderBy(x => x.NoteId == openId ? 0 : 1).ThenBy(x => x.Path, StringComparer.Ordinal).ThenBy(x => x.Line).ToList();
         SemanticSymbol? symbol;

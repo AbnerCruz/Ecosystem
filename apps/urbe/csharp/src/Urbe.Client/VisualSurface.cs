@@ -162,6 +162,18 @@ public sealed class VisualSurface : StackPanel
         }
     }
 
+    /// <summary>
+    /// ADR-0056: a declaration this note reads changed; draws the reading again with the new values (the text of the note is the
+    /// same, so the drawings would be reused). Only while reading and not in Fonte: nothing is touched while a block is written.
+    /// </summary>
+    public bool RefreshSemanticReading()
+    {
+        if (!_readOnly || Raw) return false;
+        InvalidateDrawings();
+        Rebuild();
+        return true;
+    }
+
     private bool _hideFrontmatter;
 
     /// <summary>The frontmatter block is not drawn (the properties form shows it); the text keeps it.</summary>

@@ -570,7 +570,9 @@ public sealed partial class MainView : Grid
         }
         _library = library;
         _noteSync = null;
+        ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
+        if (_store is not null) EnsureSemanticCache();   // the baseline for what a later change reaches
         _contents.Clear();
         foreach (var n in notes) _contents[n.Path] = n.Content;
         RefreshNotes();
@@ -610,7 +612,7 @@ public sealed partial class MainView : Grid
 
     /// <summary>The notes' ids, dates or folders changed: their record is written soon (marcarSinc).</summary>
     // the open graph redraws too: a card may have lost (or found again) its note (CST-066)
-    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); ReconcileNoteSync(); }
+    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); ReconcileNoteSync(); RefreshSemanticDependents(); }
 
     /// <summary>The save of the notes' record (null with no folder open and for read-only vaults).</summary>
     public NotesSaveScheduler? NotesSave => _notesSave;
@@ -2032,6 +2034,7 @@ public sealed partial class MainView : Grid
         // one engine per journal: a view that leaves the screen stops its sync worker (idempotent), so a view opened later over the
         // same vault never shares the journal with a live one (that made both fail to write it, forever)
         StopNoteSyncWorker();
+        ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
 
