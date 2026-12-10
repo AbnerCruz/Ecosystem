@@ -22,6 +22,8 @@
     <ProjectReference Include="..\..\platform\eco-sync\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
     <ProjectReference Include="..\..\apps\urbe\csharp\src\Urbe.Client\Urbe.Client.csproj" />
     <ProjectReference Include="..\..\apps\institution\src\Institution.Core\Institution.Core.csproj" />
+    <!-- só para construir o servidor real da Mai (processo `institution serve`); nenhum tipo dele é usado aqui -->
+    <ProjectReference Include="..\..\apps\institution\src\Institution.Server\Institution.Server.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\TestHost.cs" Link="Support\TestHost.cs" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
     <Compile Include="..\..\apps\institution\tests\Institution.Tests\Harness.cs" Link="Support\MaiHarness.cs" />
