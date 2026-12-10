@@ -1,0 +1,396 @@
+using System.Net;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Urbe.Client;
+using Urbe.Core;
+using Urbe.Core.Assistant;
+using Urbe.Core.Sync;
+using Urbe.Core.Tests.Sync;
+
+namespace Urbe.Client.Tests;
+
+/// <summary>
+/// Slice 4 of note sync: the settings, the status and the worker, on the real MainView with a real folder vault. The server is the
+/// faithful in-memory authority (the real eco-sync server is exercised in tests/eco-sync-numa, which cannot reference Avalonia.Headless).
+/// </summary>
+public sealed partial class HeadlessUiTests
+{
+    private const string SyncToken = "tok-segredo-7f3a91c2";
+
+    private sealed class SyncRig : IDisposable
+    {
+        public required string Dir, Vault, DeviceFolder;
+        public required MainView View;
+        public required Window Window;
+        public required InMemorySyncAuthority Remote;
+        public List<NoteSyncPhase> Phases { get; } = [];
+        public NoteSyncStatus Status => View.SyncStatus;
+        public void Dispose() { try { Window.Close(); } catch { } try { Directory.Delete(Dir, true); } catch (IOException) { } }
+        public string Disk(string path) => File.ReadAllText(Path.Combine(Vault, path));
+    }
+
+    private static async Task<SyncRig> OpenSyncRigAsync(Func<ISyncAuthority, ISyncAuthority>? wrap = null, NoteSyncOptions? options = null, ISyncUiThread? ui = null)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "urbe-syncui-" + Guid.NewGuid().ToString("N"));
+        var vault = Path.Combine(dir, "vault");
+        Directory.CreateDirectory(vault);
+        File.WriteAllText(Path.Combine(vault, "Alfa.md"), "# Alfa\n\nPrimeira nota.\n");
+        File.WriteAllText(Path.Combine(vault, "Beta.md"), "# Beta\n\nSegunda nota.\n");
+        var remote = new InMemorySyncAuthority();
+        var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")))
+        {
+            SyncDeviceStorage = new FolderAssistantStorage(Path.Combine(dir, "assistant")),
+            SyncAuthorityFactory = _ => wrap?.Invoke(remote) ?? remote,
+            SyncOptions = options ?? new NoteSyncOptions { Debounce = TimeSpan.FromMilliseconds(40), MaxWait = TimeSpan.FromSeconds(2), RetryDelays = [TimeSpan.FromMilliseconds(80)], DeferredRetry = TimeSpan.FromMilliseconds(80) }
+        };
+        if (ui is not null) view.SyncUiThread = ui;
+        var window = new Window { Width = 412, Height = 860, Content = view };
+        window.Show();
+        var rig = new SyncRig { Dir = dir, Vault = vault, DeviceFolder = Path.Combine(dir, "assistant"), View = view, Window = window, Remote = remote };
+        view.SyncStatusChanged += s => { if (rig.Phases.Count == 0 || rig.Phases[^1] != s.Phase) rig.Phases.Add(s.Phase); };
+        await view.OpenVaultAsync();
+        await Settle(window, view);
+        return rig;
+    }
+
+    private static async Task<bool> SyncWait(Func<bool> condition, int timeoutMs = 8000)
+    {
+        for (int waited = 0; waited < timeoutMs; waited += 20)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (condition()) return true;
+            await Task.Delay(20);
+        }
+        Dispatcher.UIThread.RunJobs();
+        return condition();
+    }
+
+    private static Task<bool> SyncWaitPhase(SyncRig rig, NoteSyncPhase phase, int timeoutMs = 8000) => SyncWait(() => rig.Status.Phase == phase, timeoutMs);
+
+    /// <summary>The Explorer (where the sync line is), not the editor, for a capture.</summary>
+    private static async Task ShowExplorerAsync(SyncRig rig, params string[] closing)
+    {
+        foreach (var path in closing) await rig.View.Editor.CloseTabAsync(path);
+        rig.View.ShowNotes();
+        await Pump(120);
+    }
+
+    private static string? Enable(SyncRig rig) => rig.View.ApplySyncSettings(true, "http://127.0.0.1:5077", "vault-de-teste", SyncToken);
+
+    private static async Task EditAsync(SyncRig rig, string path, string text)
+    {
+        rig.View.OpenNoteByPath(path);
+        Dispatcher.UIThread.RunJobs();
+        rig.View.Editor.SetMode(EditorMode.Fonte);
+        rig.View.Editor.Editor.Text = text;
+        Assert.True(await rig.View.Editor.SaveAsync());
+        await Pump(60);
+    }
+
+    private sealed class StatusAuthority(ISyncAuthority inner, Func<HttpStatusCode?> failure) : ISyncAuthority
+    {
+        public int Calls;
+        public SyncPushResult Push(SyncPushRequest request) { Interlocked.Increment(ref Calls); Fail(); return inner.Push(request); }
+        public SyncPullPage Pull(string? cursor, int limit) { Interlocked.Increment(ref Calls); Fail(); return inner.Pull(cursor, limit); }
+        private void Fail() { if (failure() is { } code) throw new HttpRequestException("resposta " + (int)code, null, code); }
+    }
+
+    [Fact]
+    public async Task NoteSyncUi_IsOffByDefault_NoWorkerNoLineNoFilesAndTheDialogSaysSo() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(rig.View.NoteSync);
+        Assert.Null(rig.View.SyncCoordinator);
+        Assert.Equal(NoteSyncPhase.Off, rig.Status.Phase);
+        Assert.Null(rig.View.Explorer.SyncLine);
+        await rig.View.CreateNoteAsync(null, "Nova.md", open: false);
+        await Pump(200);
+        Assert.False(Directory.Exists(Path.Combine(rig.Vault, ".urbe", "sync")));
+        Assert.Equal(0, rig.Remote.PushCalls);
+        Assert.False(File.Exists(Path.Combine(rig.DeviceFolder, NoteSyncDeviceStore.FileName)));
+
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        var texts = rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Sincronização desligada", texts);
+        Assert.Contains(rig.View.Dialogs.GetLogicalDescendants().OfType<CheckBox>(), c => c.IsChecked == false && (string?)c.Content == "Sincronizar este vault");
+        Snapshot(rig.Window, "native-sync-settings-off-phone.png");
+        ClickButtonWithText(rig.View.Dialogs, "Fechar");
+        await open;
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_Enable_StoresTheTokenOnlyOnTheDevice_AndSyncsEverythingOnce() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Contains("https://", Assert.IsType<string>(rig.View.ApplySyncSettings(true, "http://sync.exemplo.com", "x", SyncToken)));
+        Assert.Contains("endereço", rig.View.ApplySyncSettings(true, "", "x", SyncToken)!);
+        Assert.Contains("token", rig.View.ApplySyncSettings(true, "https://sync.exemplo.com", "x", "")!);
+        Assert.Null(rig.View.NoteSync); // nothing was turned on by the refusals
+
+        Assert.Null(Enable(rig));
+        Assert.NotNull(rig.View.NoteSync);
+        Assert.NotNull(rig.View.SyncCoordinator);
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        Assert.Equal("Tudo sincronizado", rig.Status.Label[..17]);
+        Assert.StartsWith("Tudo sincronizado", rig.View.Explorer.SyncLine);
+        Assert.Equal(2, rig.Remote.LiveNotes);
+        Assert.Contains("Alfa.md", rig.Remote.LivePaths);
+
+        // the token is on the device, never in the vault: not in any file of the vault folder, not in its sync settings
+        var device = File.ReadAllText(Path.Combine(rig.DeviceFolder, NoteSyncDeviceStore.FileName));
+        Assert.Contains(SyncToken, device);
+        foreach (var file in Directory.GetFiles(rig.Vault, "*", SearchOption.AllDirectories))
+            Assert.DoesNotContain(SyncToken, File.ReadAllText(file));
+        Assert.Equal("{\n \"version\": 1,\n \"enabled\": true\n}\n", rig.Disk(".urbe/sync/settings.json"));
+        Assert.DoesNotContain(SyncToken, rig.View.SyncStatus.ToString());
+        Assert.DoesNotContain(SyncToken, new NoteSyncDeviceStore(new FolderAssistantStorage(rig.DeviceFolder)).Load(ReaderSessionCatalog.VaultKey(Path.GetFullPath(rig.Vault)))!.ToString());
+        // the phases went through syncing to up to date
+        Assert.Contains(NoteSyncPhase.Syncing, rig.Phases);
+        Assert.Equal(NoteSyncPhase.UpToDate, rig.Phases[^1]);
+
+        // turning it off stops the worker and the line goes away; the journal stays for next time
+        Assert.Null(rig.View.ApplySyncSettings(false, "", "", ""));
+        Assert.Null(rig.View.NoteSync);
+        Assert.Null(rig.View.SyncCoordinator);
+        Assert.Null(rig.View.Explorer.SyncLine);
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_AnEditIsSentByItself_StatusGoesPendingThenSyncingThenUpToDate() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        rig.Phases.Clear();
+        var id = rig.View.Library!.Store.Get("Alfa.md")!.Id;
+        await EditAsync(rig, "Alfa.md", "# Alfa\n\nEditada no aparelho.\n");
+        Assert.True(await SyncWait(() => rig.Remote.Content(id) == "# Alfa\n\nEditada no aparelho.\n"));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        var seen = rig.Phases.ToList();
+        Assert.Contains(NoteSyncPhase.Pending, seen);
+        Assert.True(seen.IndexOf(NoteSyncPhase.Pending) < seen.IndexOf(NoteSyncPhase.Syncing));
+        Assert.True(seen.IndexOf(NoteSyncPhase.Syncing) < seen.LastIndexOf(NoteSyncPhase.UpToDate));
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_Offline_StaysPendingWithoutNoticesAndGoesOutByItselfWhenTheServerReturns() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        rig.Remote.Offline = true;
+        var noticesBefore = rig.View.Notices.Count;
+        await EditAsync(rig, "Beta.md", "# Beta\n\nEscrita sem rede.\n");
+        await EditAsync(rig, "Alfa.md", "# Alfa\n\nTambem sem rede.\n");
+        Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true, Pending: 2 }));
+        Assert.Equal("2 alterações para enviar · sem conexão", rig.Status.Label);
+        Assert.Equal("2 alterações para enviar · sem conexão", rig.View.Explorer.SyncLine);
+        // several automatic retries later: still pending, still no notice, no error
+        await Pump(500);
+        Assert.True(rig.Remote.PushCalls > 3);
+        Assert.Equal(NoteSyncPhase.Pending, rig.Status.Phase);
+        Assert.DoesNotContain(NoteSyncPhase.Error, rig.Phases);
+        Assert.Equal(noticesBefore, rig.View.Notices.Count);
+        Assert.Equal(2, rig.Remote.LiveNotes);   // nothing arrived yet
+        await ShowExplorerAsync(rig, "Alfa.md", "Beta.md");
+        Assert.Equal("2 alterações para enviar · sem conexão", rig.View.Explorer.SyncLine);
+        Snapshot(rig.Window, "native-sync-line-offline-phone.png");
+
+        rig.Remote.Offline = false;                // the retry sends it, with nobody asking
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        Assert.Equal("# Beta\n\nEscrita sem rede.\n", rig.Remote.Content(rig.View.Library!.Store.Get("Beta.md")!.Id));
+        Assert.DoesNotContain(NoteSyncPhase.Error, rig.Phases);
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_ResumeAndSyncNow_BringWhatWaitedAndWhatOthersDid() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        // long waits: only a resume or "Sincronizar agora" can start these syncs
+        using var rig = await OpenSyncRigAsync(options: new NoteSyncOptions { Debounce = TimeSpan.FromMinutes(5), RetryDelays = [TimeSpan.FromMinutes(5)] });
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        var pushes = rig.Remote.PushCalls;
+        await EditAsync(rig, "Alfa.md", "# Alfa\n\nPara o resume.\n");
+        Assert.True(await SyncWait(() => rig.Status.Phase == NoteSyncPhase.Pending && rig.Status.Pending == 1));
+        await Pump(200);
+        Assert.Equal(pushes, rig.Remote.PushCalls);          // the debounce has not run
+        await rig.View.ReturnFromBackgroundAsync();            // the app comes back
+        Assert.True(await SyncWait(() => rig.Remote.PushCalls > pushes));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+
+        // another device wrote a new note; "Sincronizar agora" brings it
+        var vault = new InMemorySyncVault();
+        var remoteWriter = new SyncEngine(new MemoryAssistantStorage(), vault, rig.Remote);
+        vault.Save("doc_remota", "Da outra mesa.md", "# Da outra mesa\n\nvinda do servidor\n");
+        remoteWriter.RecordEdit("doc_remota", "Da outra mesa.md", "# Da outra mesa\n\nvinda do servidor\n");
+        Assert.Equal(1, remoteWriter.PushPending().Accepted);
+        var status = await rig.View.SyncCoordinator!.SyncNowAsync();
+        Assert.Equal(NoteSyncPhase.UpToDate, status.Phase);
+        Assert.Equal("# Da outra mesa\n\nvinda do servidor\n", rig.Disk("Da outra mesa.md"));
+        Assert.True(await SyncWait(() => rig.View.Documents!.Get("Da outra mesa.md") is not null));
+        Assert.Equal("doc_remota", rig.View.Documents!.Get("Da outra mesa.md")!.Id);
+        rig.View.ShowNotes();
+        await Pump(100);
+        Assert.Contains("Da outra mesa.md", rig.View.Explorer.VisibleNotePaths);   // the Explorer shows what sync brought
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_AConflictIsSurfacedWithTheLocalTextKept_AndAcknowledgingClearsTheLine() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        var id = rig.View.Library!.Store.Get("Alfa.md")!.Id;
+
+        // another device edits Alfa and the server has it first
+        var vault = new InMemorySyncVault();
+        var other = new SyncEngine(new MemoryAssistantStorage(), vault, rig.Remote);
+        other.Pull();
+        vault.Save(id, "Alfa.md", "# Alfa\n\nversao do servidor\n");
+        other.RecordEdit(id, "Alfa.md", "# Alfa\n\nversao do servidor\n");
+        Assert.Equal(1, other.PushPending().Accepted);
+
+        // meanwhile, on this device, with the server out of reach, Alfa is edited too
+        rig.Remote.Offline = true;
+        await EditAsync(rig, "Alfa.md", "# Alfa\n\nversao daqui\n");
+        await rig.View.Editor.CloseTabAsync("Alfa.md");   // closed, so the server's version may replace the file
+        await Pump(60);
+        Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true }));
+        rig.Remote.Offline = false;
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.Conflict));
+        Assert.Equal(1, rig.Status.Conflicts);
+        Assert.Equal("1 conflito para revisar", rig.View.Explorer.SyncLine);
+        // the local text was never dropped: it is a visible note beside the server's version
+        var copy = rig.View.Documents!.List().Single(d => d.Path.Contains("(conflito", StringComparison.Ordinal));
+        Assert.Contains("versao daqui", copy.Content);
+        Assert.Contains("versao daqui", File.ReadAllText(Path.Combine(rig.Vault, copy.Path)));
+        Assert.Equal("# Alfa\n\nversao do servidor\n", rig.Disk("Alfa.md"));
+        await ShowExplorerAsync(rig);
+        Snapshot(rig.Window, "native-sync-line-conflict-phone.png");
+
+        // the dialog explains it and "Já vi os conflitos" clears the line (the copy stays as a note)
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        var texts = rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+        Assert.Contains("1 conflito para revisar", texts);
+        Assert.Contains(texts, t => t.Contains("(conflito", StringComparison.Ordinal));
+        Snapshot(rig.Window, "native-sync-settings-conflict-phone.png");
+        ClickButtonWithText(rig.View.Dialogs, "Já vi os conflitos");
+        Assert.True(await SyncWait(() => rig.Status.Conflicts == 0 && rig.Status.Phase != NoteSyncPhase.Conflict), "status: " + rig.Status);
+        ClickButtonWithText(rig.View.Dialogs, "Fechar");
+        await open;
+        Assert.NotNull(rig.View.Documents.List().SingleOrDefault(d => d.Path.Contains("(conflito", StringComparison.Ordinal)));
+        // reopening does not announce it again
+        await rig.View.OpenVaultAsync();
+        await Settle(rig.Window, rig.View);
+        Assert.True(await SyncWait(() => rig.Status.Phase == NoteSyncPhase.UpToDate), "status after reopening: " + rig.Status);
+        return true;
+    }, CancellationToken.None));
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "não aceitou o token")]
+    [InlineData(HttpStatusCode.Forbidden, "permissão para gravar")]
+    [InlineData(HttpStatusCode.NotFound, "não achou o espaço")]
+    public async Task NoteSyncUi_AWrongTokenOrSpaceIsAReadableErrorNotRetriedInALoop(HttpStatusCode code, string words) => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        StatusAuthority? bad = null;
+        using var rig = await OpenSyncRigAsync(inner => bad = new StatusAuthority(inner, () => code));
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.Error));
+        Assert.Contains(words, rig.Status.Detail);
+        Assert.DoesNotContain(SyncToken, rig.Status.Detail);
+        Assert.Equal("Erro na sincronização", rig.View.Explorer.SyncLine);
+        var calls = bad!.Calls;
+        await Pump(400);
+        Assert.Equal(calls, bad.Calls);   // no automatic retry until the person acts
+        await ShowExplorerAsync(rig);
+        Snapshot(rig.Window, "native-sync-line-error-phone.png");
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        Assert.Contains(rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains(words, StringComparison.Ordinal) == true);
+        if (code == HttpStatusCode.Unauthorized) Snapshot(rig.Window, "native-sync-settings-error-phone.png");
+        ClickButtonWithText(rig.View.Dialogs, "Fechar");
+        await open;
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_ANoteOpenInTheEditorIsNotReplacedByTheServer_UntilItIsClosed() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        var id = rig.View.Library!.Store.Get("Alfa.md")!.Id;
+        rig.View.OpenNoteByPath("Alfa.md");
+        Dispatcher.UIThread.RunJobs();
+
+        var vault = new InMemorySyncVault();
+        var other = new SyncEngine(new MemoryAssistantStorage(), vault, rig.Remote);
+        other.Pull();
+        vault.Save(id, "Alfa.md", "# Alfa\n\ndo outro aparelho\n");
+        other.RecordEdit(id, "Alfa.md", "# Alfa\n\ndo outro aparelho\n");
+        other.PushPending();
+
+        var status = await rig.View.SyncCoordinator!.SyncNowAsync();
+        Assert.Equal(NoteSyncPhase.Pending, status.Phase);
+        Assert.Contains("aberta no editor", status.Detail);
+        Assert.Equal("# Alfa\n\nPrimeira nota.\n", rig.Disk("Alfa.md"));   // untouched
+        await rig.View.Editor.CloseTabAsync("Alfa.md");
+        await Pump(60);
+        Assert.True(await SyncWait(() => rig.Disk("Alfa.md") == "# Alfa\n\ndo outro aparelho\n"));   // the retry brings it
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task NoteSyncUi_TheDialogEnablesSyncFromTheFields_AndShowsTheLiveState() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        using var rig = await OpenSyncRigAsync();
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        var dialogs = rig.View.Dialogs;
+        TextBox Box(string name) => dialogs.GetLogicalDescendants().OfType<TextBox>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+        // saving with nothing typed says what is missing and turns nothing on
+        ClickButtonWithText(dialogs, "Salvar");
+        Assert.Null(rig.View.NoteSync);
+        dialogs.GetLogicalDescendants().OfType<CheckBox>().Single().IsChecked = true;
+        ClickButtonWithText(dialogs, "Salvar");
+        Assert.Contains(dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Escreva o endereço do servidor.");
+        Assert.Null(rig.View.NoteSync);
+        Box("Endereço do servidor").Text = "http://127.0.0.1:5077";
+        Box("Espaço deste vault no servidor").Text = "vault-de-teste";
+        var tokenBox = Box("Token de acesso");
+        tokenBox.Text = SyncToken;
+        Assert.Equal('•', tokenBox.PasswordChar);
+        await Pump(60);
+        Snapshot(rig.Window, "native-sync-settings-filled-phone.png");
+        ClickButtonWithText(dialogs, "Salvar");
+        Assert.NotNull(rig.View.NoteSync);
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        await Pump(120);
+        var texts = dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+        Assert.Contains(texts, t => t.StartsWith("Tudo sincronizado", StringComparison.Ordinal));
+        Assert.Contains("Salvo. A sincronização está ligada.", texts);
+        Assert.Equal("", tokenBox.Text);   // the token is not shown again
+        Snapshot(rig.Window, "native-sync-settings-on-phone.png");
+        ClickButtonWithText(dialogs, "Sincronizar agora");
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        ClickButtonWithText(dialogs, "Fechar");
+        await open;
+        Snapshot(rig.Window, "native-sync-line-uptodate-phone.png");
+        // the entry is in Configurações with the state
+        var menu = rig.View.ShowSettingsAsync();
+        await Pump(200);
+        Assert.Contains(rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Sincronização");
+        rig.View.Dialogs.Cancel();
+        await menu;
+        return true;
+    }, CancellationToken.None));
+}
