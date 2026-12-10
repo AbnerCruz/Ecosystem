@@ -73,7 +73,7 @@ Todos **ausentes** [obs]: mensagens Eco/identidade de agente (R25), escopo/audie
 | S17 | Audiovisual (vídeo, voz, legenda, podcast) | impl+testado (headless) | `Video*.cs`, `Subtitles.cs`, `LongAudio.cs`, `VideoRenderTests`, `VideoProjectTests`, `SubtitlesUiTests` | Desempenho em aparelho não medido |
 | S18 | Plataformas | parcial | Heads `Urbe.Android` (beta.70, `Urbe.Android.csproj:35`) e `Urbe.Desktop` compilam; Linux roda (matriz `platforms/README.md`) | Sem aparelho; sem iOS/Web (DEC-0075) |
 
-**Contagem S01..S18:** impl+testado **11** (S01, S07, S08, S09, S12, S13, S14, S15, S16, S17 e com ressalvas), parcial **4** (S02, S10, S11, S18), ausente **4** (S03, S04, S05, S06). *Conferência*: 10 + 4 + 4 = 18 (S01, S07, S08, S09, S12, S13, S14, S15, S16, S17 = 10 impl+testado).
+**Contagem S01..S18:** impl+testado **10** (S01, S07, S08, S09, S12, S13, S14, S15, S16, S17), parcial **4** (S02, S10, S11, S18), ausente **4** (S03, S04, S05, S06). Total 18.
 
 ## 3. Limites desta auditoria
 
