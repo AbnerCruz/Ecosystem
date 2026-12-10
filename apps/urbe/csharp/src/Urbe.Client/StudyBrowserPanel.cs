@@ -126,8 +126,31 @@ public sealed class StudyBrowserPanel : Grid
         SetRow(bottom, 3); Children.Add(bottom);
     }
 
+    /// <summary>What the page area shows when this system has no embedded browser: why, and the way out (the system browser).</summary>
+    private Control Unavailable()
+    {
+        var open = new Ui.UrbeButton("Abrir no navegador do sistema", Ui.ButtonKind.Primary, UrbeTheme.Icons.Forward) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        open.Click += (_, _) => _ = OpenExternallyAsync();
+        var copy = new Ui.UrbeButton("Copiar endereço", Ui.ButtonKind.Secondary) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        copy.Click += (_, _) => _ = Ui.TextActions.CopyAsync(this, Address);
+        return new ScrollViewer
+        {
+            Content = new StackPanel
+            {
+                Spacing = 12, Margin = new Thickness(20, 24), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center,
+                Children =
+                {
+                    new TextBlock { Text = "O navegador interno não está disponível neste sistema", FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Title.Size, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = "Ele existe hoje no Windows e no Android. Aqui a página abre no navegador do sistema. PDF, EPUB, notas e o restante do Estudo funcionam normalmente.", FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Callout.Size, LineHeight = UrbeTokens.Type.Callout.LineHeight, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), TextWrapping = TextWrapping.Wrap },
+                    open, copy
+                }
+            }
+        };
+    }
+
     private async Task<WebClip.Page?> ReadPageAsync()
     {
+        if (_browser is null) { Say("Modo leitura e salvar a página precisam do navegador interno, que não está disponível neste sistema."); return null; }
         if (_browser is not { } browser || ReaderUris.Web(Address) is null) return null;
         var address = Address;
         var html = await browser.PageHtmlAsync();
@@ -200,7 +223,13 @@ public sealed class StudyBrowserPanel : Grid
         if (_browser is null)
         {
             if (StudyWebViews.CreateBrowser?.Invoke(uri.AbsoluteUri) is not { } control || control is not IStudyWebView browser)
-            { _status.Text = "O navegador interno não está disponível neste host."; return false; }
+            {
+                // Linux and macOS have no embedded browser (WebView2 and Android's WebView are what the app registers): say so and offer the system browser
+                _status.Text = "";
+                _status.IsVisible = false;
+                _content.Content = Unavailable();
+                return false;
+            }
             _browser = browser; _content.Content = control;
             browser.NavigationChanged += Changed;
         }

@@ -46,6 +46,32 @@ public sealed partial class HeadlessUiTests
         finally { StudyWebViews.CreateBrowser = old; }
     }, CancellationToken.None));
 
+    [Fact]
+    public async Task StudyBrowser_WithoutAnInternalBrowser_SaysSoAndOffersTheSystemBrowser() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        // regression (lab #1107, D5): Linux and macOS register no StudyWebViews.CreateBrowser; the panel stayed blank with a one-line status
+        var old = StudyWebViews.CreateBrowser;
+        try
+        {
+            StudyWebViews.CreateBrowser = null;
+            var panel = new StudyBrowserPanel();
+            var window = new Window { Width = 412, Height = 860, Content = panel };
+            window.Show();
+            Assert.False(panel.Open("https://example.org/one"));
+            await Pump(80);
+            var texts = panel.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+            Assert.Contains(texts, t => t.Contains("não está disponível", StringComparison.Ordinal) && t.Contains("example.org", StringComparison.Ordinal) is false);
+            Assert.Contains(panel.GetLogicalDescendants().OfType<Button>(), b => b.IsVisible && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Abrir no navegador do sistema"));
+            Assert.Equal("https://example.org/one", panel.Address);
+            Snapshot(window, "native-study-browser-unavailable-phone.png");
+            // reading and saving the page need the internal browser: said, not silent
+            panel.Close();
+            window.Close();
+            return true;
+        }
+        finally { StudyWebViews.CreateBrowser = old; }
+    }, CancellationToken.None));
+
     private sealed class FakeVideoWeb : Border, IStudyWebView, IReaderMediaPosition
     {
         public double? Second { get; set; }
