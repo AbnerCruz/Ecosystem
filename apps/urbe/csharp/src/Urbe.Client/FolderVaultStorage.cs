@@ -566,6 +566,7 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
             var snapshot = VaultReader.Read(files, UrbeApp.InstalledVersion);
             if (snapshot.IsReadOnly || snapshot.FutureFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Formato futuro de vault ou arquivo protegido: escrita recusada.");
+            snapshot.EnsureNotCaseCollision(path);
             var existing = snapshot.Documents.SingleOrDefault(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase));
             if (!create && existing?.Text is null)
                 throw new InvalidDataException("O arquivo não pôde ser lido como texto seguro.");
@@ -858,8 +859,18 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase) ||
         VaultTextFiles.IsText(path);
 
-    private static IReadOnlyDictionary<string, VaultFile> Snapshot(IEnumerable<VaultFile> files) =>
-        new ReadOnlyDictionary<string, VaultFile>(files.ToDictionary(f => f.Path, f => f, StringComparer.OrdinalIgnoreCase));
+    /// <summary>
+    /// The files by path, case-insensitively. Files that differ only by case (a case-sensitive disk; F3) all stay:
+    /// the ordinal-first has its path as key, the others a key made of their exact path, so the reader still sees every
+    /// file and a change to any of them is still noticed.
+    /// </summary>
+    private static IReadOnlyDictionary<string, VaultFile> Snapshot(IEnumerable<VaultFile> files)
+    {
+        var map = new Dictionary<string, VaultFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files.OrderBy(f => f.Path, StringComparer.Ordinal))
+            if (!map.TryAdd(f.Path, f)) map.Add("\0caixa\0" + Convert.ToHexString(Encoding.UTF8.GetBytes(f.Path)), f);
+        return new ReadOnlyDictionary<string, VaultFile>(map);
+    }
 
     private static void EnsureUnchanged(IReadOnlyDictionary<string, VaultFile> original, IEnumerable<VaultFile> current)
     {

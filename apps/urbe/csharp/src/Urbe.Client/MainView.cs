@@ -470,6 +470,9 @@ public sealed partial class MainView : Grid
         // said, not dropped silently from notas.json
         if (library.DroppedFolders.Count > 0 && !snapshot.IsReadOnly)
             _identityNotice = string.Join(" ", new[] { _identityNotice, "Pastas vazias registradas não existem mais no disco e saíram do registro: " + string.Join(", ", library.DroppedFolders) + "." }.Where(t => t is not null));
+        // F3: files that differ only by case open (both readable) but are never written; said, not renamed or deleted
+        if (snapshot.CaseCollisions.Count > 0)
+            _identityNotice = string.Join(" ", new[] { _identityNotice, "Arquivos que só diferem pela caixa das letras: " + string.Join("; ", snapshot.CaseCollisions.Select(g => string.Join(" e ", g))) + ". Estão abertos só para leitura: o Urbe não grava neles nem os renomeia ou apaga. Resolva fora do Urbe e reabra o vault." }.Where(t => t is not null));
         Open(library, notes);
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));

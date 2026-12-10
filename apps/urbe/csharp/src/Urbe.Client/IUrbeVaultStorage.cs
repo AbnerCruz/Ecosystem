@@ -222,6 +222,8 @@ public interface IUrbeVaultStorage
         if (string.Equals(from, to, StringComparison.Ordinal))
             throw new InvalidOperationException("O arquivo já tem esse nome: " + to);
         var snapshot = VaultReader.Read(files);
+        snapshot.EnsureNotCaseCollision(from);
+        snapshot.EnsureNotCaseCollision(to);
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, from, StringComparison.OrdinalIgnoreCase) || string.Equals(f, to, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("Formato futuro de vault, arquivo protegido ou operação interrompida: escrita recusada.");
@@ -256,6 +258,7 @@ public interface IUrbeVaultStorage
         ArgumentNullException.ThrowIfNull(trashJson);
         EnsureWritableTextPath(path);
         var snapshot = VaultReader.Read(files);
+        snapshot.EnsureNotCaseCollision(path);
         var trashPath = files.FirstOrDefault(f => string.Equals(f.Path, LegacyTrash.Path, StringComparison.OrdinalIgnoreCase))?.Path ?? LegacyTrash.Path;
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase) || string.Equals(f, trashPath, StringComparison.OrdinalIgnoreCase)))
@@ -300,6 +303,7 @@ public interface IUrbeVaultStorage
         if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Count) throw new ArgumentException("Um arquivo aparece duas vezes.", nameof(paths));
         foreach (var path in paths) EnsureWritableTextPath(path);
         var snapshot = VaultReader.Read(files);
+        foreach (var path in paths) snapshot.EnsureNotCaseCollision(path);
         var trashPath = files.FirstOrDefault(f => string.Equals(f.Path, LegacyTrash.Path, StringComparison.OrdinalIgnoreCase))?.Path ?? LegacyTrash.Path;
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, trashPath, StringComparison.OrdinalIgnoreCase) || paths.Contains(f, StringComparer.OrdinalIgnoreCase)))

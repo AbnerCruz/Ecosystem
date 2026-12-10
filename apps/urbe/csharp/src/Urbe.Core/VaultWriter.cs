@@ -102,6 +102,7 @@ public static class VaultWriter
         if (snapshot.IsReadOnly) return null;
         var target = NormalizePath(path);
         if (IsSystemPath(target)) throw new InvalidDataException("Documento em caminho de sistema: " + target);
+        snapshot.EnsureNotCaseCollision(target);
         var future = new HashSet<string>(snapshot.FutureFiles, StringComparer.OrdinalIgnoreCase);
         if (future.Contains(target)) return null;
         // the plan keeps the documents read as text and drops the other text files, refusing one that is not UTF-8
@@ -408,7 +409,13 @@ public static class VaultWriter
         foreach (var file in files)
         {
             if (!result.TryAdd(file.Path, new VaultFile(file.Path, file.Bytes.ToArray())))
-                throw new InvalidDataException("Caminho duplicado no vault: " + file.Path);
+            {
+                // a whole-vault plan cannot hold two files of the same name by case: refused, nothing is touched
+                var first = result[file.Path].Path;
+                throw string.Equals(first, file.Path, StringComparison.Ordinal)
+                    ? new InvalidDataException("Caminho duplicado no vault: " + file.Path)
+                    : new VaultCaseCollisionException([first, file.Path]);
+            }
         }
 
         return result;
@@ -460,7 +467,12 @@ public static class VaultWriter
             if (string.IsNullOrWhiteSpace(document.Id))
                 throw new InvalidDataException("Documento sem ID: " + path);
             if (!paths.Add(path))
-                throw new InvalidDataException("Caminho duplicado no estado desejado: " + path);
+            {
+                var other = result.First(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase)).Path;
+                throw string.Equals(other, path, StringComparison.Ordinal)
+                    ? new InvalidDataException("Caminho duplicado no estado desejado: " + path)
+                    : new VaultCaseCollisionException([other, path]);
+            }
             if (!ids.Add(document.Id))
                 throw new InvalidDataException("ID duplicado no estado desejado: " + document.Id);
 
