@@ -50,12 +50,12 @@ public sealed partial class UrbeDialogs
                 }
 
                 var saved = host.Connection;
-                var enabled = new CheckBox { Content = "Sincronizar este vault", IsChecked = host.Enabled, MinHeight = UrbeTokens.MinTouch, VerticalContentAlignment = VerticalAlignment.Center, FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Body.Size };
-                AutomationProperties.SetName(enabled, "Sincronizar este vault");
+                var enabled = new Ui.UrbeToggleRow("Sincronizar este vault", host.Enabled);
                 var url = Field(saved?.Url ?? "", "https://sync.exemplo.com", "Endereço do servidor");
                 var space = Field(saved?.Space ?? "", "nome-do-espaco", "Espaço deste vault no servidor");
-                var token = Field("", saved is null ? "Cole o token que o servidor deu a você" : "Guardado neste aparelho; deixe em branco para manter", "Token de acesso", secret: true);
+                var token = Field("", saved is null ? "Cole o token do servidor" : "Guardado; vazio mantém", "Token de acesso", secret: true);
 
+                var seen = new Ui.UrbeButton("Já vi os conflitos", Ui.ButtonKind.Secondary) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
                 var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
                 var statusLabel = new TextBlock { FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Callout.Size, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextWrapping = TextWrapping.Wrap };
                 var statusDetail = new TextBlock { FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Footnote.Size, LineHeight = UrbeTokens.Type.Footnote.LineHeight, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -66,12 +66,11 @@ public sealed partial class UrbeDialogs
                     Child = new Grid
                     {
                         ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12,
-                        Children = { dot, new StackPanel { Spacing = 4, [Grid.ColumnProperty] = 1, Children = { statusLabel, statusDetail } } }
+                        Children = { dot, new StackPanel { Spacing = 4, [Grid.ColumnProperty] = 1, Children = { statusLabel, statusDetail, seen } } }
                     }
                 };
                 var message = new TextBlock { IsVisible = false, FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 10, 2, 0) };
                 var syncNow = Action("Sincronizar agora", false);
-                var seen = Action("Já vi os conflitos", false);
                 var forget = new Ui.UrbeButton("Esquecer token", Ui.ButtonKind.Ghost) { HorizontalAlignment = HorizontalAlignment.Stretch };
                 AutomationProperties.SetName(forget, "Esquecer o token deste aparelho");
                 var save = Action("Salvar", true);
@@ -98,25 +97,31 @@ public sealed partial class UrbeDialogs
                     forget.IsVisible = host.Connection is not null;
                     AutomationProperties.SetName(card, "Estado da sincronização: " + label + (string.IsNullOrEmpty(detail) ? "" : ". " + detail));
                 }
+                var problemShown = false;
                 void Say(string? problem, string? ok = null)
                 {
+                    problemShown = problem is not null;
                     message.IsVisible = problem is not null || ok is not null;
                     message.Text = problem ?? ok ?? "";
                     message.Foreground = UrbeTheme.Brush(problem is not null ? UrbeTheme.Danger : UrbeTheme.Ok);
                 }
                 void Save()
                 {
-                    var problem = host.Apply(enabled.IsChecked == true, url.Text ?? "", space.Text ?? "", token.Text ?? "");
+                    var problem = host.Apply(enabled.IsChecked, url.Text ?? "", space.Text ?? "", token.Text ?? "");
                     if (problem is not null) { Say(problem); return; }
                     token.Text = "";
-                    token.PlaceholderText = "Guardado neste aparelho; deixe em branco para manter";
-                    Say(null, enabled.IsChecked == true ? "Salvo. A sincronização está ligada." : "Salvo. A sincronização está desligada.");
+                    token.PlaceholderText = "Guardado; vazio mantém";
+                    Say(null, enabled.IsChecked ? "Salvo. A sincronização está ligada." : "Salvo. A sincronização está desligada.");
                     Paint();
                 }
+                url.TextChanged += (_, _) => { if (problemShown) Say(null); };
+                space.TextChanged += (_, _) => { if (problemShown) Say(null); };
+                token.TextChanged += (_, _) => { if (problemShown) Say(null); };
+                enabled.Changed += _ => { if (problemShown) Say(null); };
                 save.Click += (_, _) => Save();
                 syncNow.Click += async (_, _) => { Say(null); await host.SyncNowAsync(); Paint(); };
                 seen.Click += (_, _) => host.AcknowledgeConflicts();
-                forget.Click += (_, _) => { host.ForgetConnection(); url.Text = space.Text = ""; token.PlaceholderText = "Cole o token que o servidor deu a você"; Say(null, "O token deste aparelho foi esquecido."); Paint(); };
+                forget.Click += (_, _) => { host.ForgetConnection(); url.Text = space.Text = ""; token.PlaceholderText = "Cole o token do servidor"; Say(null, "O token deste aparelho foi esquecido."); Paint(); };
                 watch = host.WatchStatus(Paint);
                 Paint();
 
@@ -126,15 +131,13 @@ public sealed partial class UrbeDialogs
                 body.Children.Add(Label("Endereço do servidor")); body.Children.Add(url);
                 body.Children.Add(Label("Espaço deste vault")); body.Children.Add(space);
                 body.Children.Add(Label("Token de acesso")); body.Children.Add(token);
-                body.Children.Add(Note("O token fica só neste aparelho, nunca no vault. Use https://."));
+                body.Children.Add(Note("O token fica só neste aparelho, nunca no vault. Prefira endereços https."));
                 body.Children.Add(message);
                 var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto"), Margin = new Thickness(0, 12, 0, 0) };
                 Grid.SetColumn(forget, 2);
                 tools.Children.Add(syncNow);
                 tools.Children.Add(forget);
                 body.Children.Add(tools);
-                seen.Margin = new Thickness(0, 8, 0, 0);
-                body.Children.Add(seen);
                 var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*"), Margin = new Thickness(0, 8, 0, 0) };
                 Grid.SetColumn(save, 2);
                 actions.Children.Add(close);

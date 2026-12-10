@@ -114,7 +114,7 @@ public sealed partial class HeadlessUiTests
         await Pump(200);
         var texts = rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
         Assert.Contains("Sincronização desligada", texts);
-        Assert.Contains(rig.View.Dialogs.GetLogicalDescendants().OfType<CheckBox>(), c => c.IsChecked == false && (string?)c.Content == "Sincronizar este vault");
+        Assert.Contains(rig.View.Dialogs.GetLogicalDescendants().OfType<Urbe.Client.Ui.UrbeToggleRow>(), c => !c.IsChecked);
         Snapshot(rig.Window, "native-sync-settings-off-phone.png");
         ClickButtonWithText(rig.View.Dialogs, "Fechar");
         await open;
@@ -360,7 +360,7 @@ public sealed partial class HeadlessUiTests
         // saving with nothing typed says what is missing and turns nothing on
         ClickButtonWithText(dialogs, "Salvar");
         Assert.Null(rig.View.NoteSync);
-        dialogs.GetLogicalDescendants().OfType<CheckBox>().Single().IsChecked = true;
+        dialogs.GetLogicalDescendants().OfType<Urbe.Client.Ui.UrbeToggleRow>().Single().IsChecked = true;
         ClickButtonWithText(dialogs, "Salvar");
         Assert.Contains(dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Escreva o endereço do servidor.");
         Assert.Null(rig.View.NoteSync);
@@ -380,10 +380,17 @@ public sealed partial class HeadlessUiTests
         Assert.Contains("Salvo. A sincronização está ligada.", texts);
         Assert.Equal("", tokenBox.Text);   // the token is not shown again
         Snapshot(rig.Window, "native-sync-settings-on-phone.png");
+        rig.Window.Width = 1180; rig.Window.Height = 980;
+        await Pump(120);
+        Snapshot(rig.Window, "native-sync-settings-on-desktop.png");
+        rig.Window.Width = 412; rig.Window.Height = 860;
+        await Pump(120);
         ClickButtonWithText(dialogs, "Sincronizar agora");
         Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
         ClickButtonWithText(dialogs, "Fechar");
         await open;
+        await ShowExplorerAsync(rig, "Alfa.md", "Beta.md");
+        Assert.StartsWith("Tudo sincronizado", rig.View.Explorer.SyncLine, StringComparison.Ordinal);
         Snapshot(rig.Window, "native-sync-line-uptodate-phone.png");
         // the entry is in Configurações with the state
         var menu = rig.View.ShowSettingsAsync();

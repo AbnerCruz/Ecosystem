@@ -92,7 +92,8 @@ public sealed partial class UrbeDialogs : Grid
             if (Bounds.Width < Wide)   // the sheet's grabber
                 stack.Children.Add(new Border { Width = 40, Height = 4, CornerRadius = new CornerRadius(4), Background = UrbeTheme.Brush(UrbeTheme.Line2), Margin = new Thickness(0, 4, 0, 12), HorizontalAlignment = HorizontalAlignment.Center });
             stack.Children.Add(body);
-            _card.Child = new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+            // wide: room on the right so the scroll bar never sits over the fields and buttons
+            _card.Child = new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = Bounds.Width < Wide ? new Thickness(0) : new Thickness(0, 0, 14, 0) };
             _cancel = () => Finish(cancelValue);
             _enter = enter;
             Layout(Bounds.Width);
