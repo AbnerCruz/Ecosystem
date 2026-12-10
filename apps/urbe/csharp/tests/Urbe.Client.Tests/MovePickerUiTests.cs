@@ -41,6 +41,7 @@ public sealed partial class HeadlessUiTests
         await Pump(80);
         var none = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.IsVisible && t.Text == "Nada com “zzz”.");
         var scroller = view.Dialogs.GetLogicalDescendants().OfType<ScrollViewer>().First(s => s.GetLogicalDescendants().Contains(none));
+        Snapshot(vault.Window, "native-choose-empty-search-desktop.png");
         Assert.True(Avalonia.VisualExtensions.TranslatePoint(none, new Avalonia.Point(0, 0), scroller) is { X: >= 0 }, "the first letter is inside the scroll area");
 
         search.Text = "acao";
