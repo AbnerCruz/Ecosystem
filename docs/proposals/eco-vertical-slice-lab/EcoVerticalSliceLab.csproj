@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Vertical slice lab (loopback only): identity -> authentication -> authorization -> durable job -> editable document -> receipt -> revocation.
+    Lives under docs/proposals on purpose: it only COMPOSES existing pieces and changes none of them (no edits in apps/ or platform/).
+      - identity token contract : docs/proposals/eco-identity-lab (Jwt.cs, Idp.cs, Validator.cs compiled in as links, not copied)
+      - sync authority          : platform/eco-sync server (project reference, real Kestrel on 127.0.0.1)
+      - durable job runtime     : apps/institution Institution.Core (Mai), with the SCRIPTED model of its own test harness
+      - Numa write profile      : platform/eco-sync/profiles/numa-note.write-profile.v1.json (loaded as data by Mai)
+    No Urbe reference: the "editable document" is the Numa note record as the wire and the write profile define it (NN-002).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EcoVerticalSliceLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\platform\eco-sync\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
+    <ProjectReference Include="..\..\..\apps\institution\src\Institution.Core\Institution.Core.csproj" />
+    <Content Include="..\..\..\platform\eco-sync\profiles\**\*.json" Link="platform\eco-sync\profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\eco-identity-lab\Jwt.cs" Link="IdentityLab\Jwt.cs" />
+    <Compile Include="..\eco-identity-lab\Idp.cs" Link="IdentityLab\Idp.cs" />
+    <Compile Include="..\eco-identity-lab\Validator.cs" Link="IdentityLab\Validator.cs" />
+    <Compile Include="..\..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
+    <Compile Include="..\..\..\apps\institution\tests\Institution.Tests\Harness.cs" Link="Support\MaiHarness.cs" />
+  </ItemGroup>
+</Project>
