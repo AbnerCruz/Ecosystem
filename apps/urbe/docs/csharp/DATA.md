@@ -1,0 +1,43 @@
+# Dados tipados do Numa (fatia de laboratório, NUM-R06/R12/R22)
+
+Estado: **proposto**, sem uso em tela. Decisão e alternativas rejeitadas: [ADR-0055](../../../../docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md) (Proposto; o G2 da missão #1107 foi dispensado para iniciar, não aprovado). Este arquivo descreve o código; não é o catálogo de dados do assistente ([DATA-CATALOG.md](DATA-CATALOG.md)).
+
+Código: `src/Urbe.Core/Data/Typed*.cs`, `FileTypedDataStore.cs`. Testes: `tests/Urbe.Core.Tests/Data/TypedDataStoreTests.cs`.
+
+## Tecnologia (resumo)
+
+Arquivos próprios: `data.snapshot.json` (cabeçalho com tamanho e SHA-256 + corpo), `data.log` (uma linha por transação: `16 hex de SHA-256`, espaço, JSON `{seq, ops}`), `data.lock` (escritor exclusivo). SQLite foi estudado e **adiado** (pacote do Core travado por `ArchitectureTests`, binário nativo por ABI, inseguro em SAF); a interface `ITypedDataStore` permite trocar a implementação.
+
+Onde mora: **armazenamento privado do app**. A pasta do cofre (SAF no Android) nunca guarda o banco ativo; o formato portátil é o arquivo de backup. Não verificado em SAF/aparelho.
+
+## Modelo
+
+- Tipos criados pelo usuário: campos `Text`, `Number`, `Boolean`, `Date` (`aaaa-mm-dd`), `Reference` (a outro tipo), `Derived` (expressão `a * b + 2` sobre campos numéricos armazenados; calculado na leitura, nunca gravado).
+- Restrições: `Required`, `Unique`, referência existente, exclusão restrita se referenciado.
+- Entidade: id, revisão (sobe a cada mudança) e revisão por campo.
+
+## Operações (única via de escrita)
+
+`DataOp`: `CreateType`, `MigrateType` (`AddField`/`DropField`/`RenameField`, versão do tipo +1), `Insert`, `Update` (exige revisão esperada), `Delete` (exige revisão exata). `Commit(lista)` é atômico: tudo ou nada, em memória e no disco. `opId` repetido é `Duplicate` (idempotente).
+
+## Conflito
+
+Campos diferentes mesclam; mesmo campo com valor diferente lança `DataStoreException(Conflict)` com `Conflicts` (campo, revisão do campo, valor atual, valor tentado); valor igual converge. Migração com versão de esquema velha: `Conflict`.
+
+## Backup e restauração
+
+`Backup(dir)` serializa o estado da memória (nunca copia arquivo ativo), grava `.partial`, descarrega e renomeia para `typed-data-<seq>.backup.json`. `FileTypedDataStore.VerifyBackup` confere hash e tamanho; `Restore(backup, pastaNova)` recusa pasta não vazia e produz snapshot idêntico byte a byte; `ExportCanonical()` igual linha a linha. Interrupção no meio: o nome final nunca aparece incompleto; `.partial` sobra e é recusado/removido; a cauda rasgada do log é descartada na abertura; corrupção no meio do log é erro (`Corrupt`), não é escondida.
+
+## Forma para sync
+
+O log é a lista de `DataOp` em JSON estável (`TypedJson.OpToJson`); `ReadOps(afterSeq)` entrega as operações após um `seq` (ou `null` se já compactadas). Mapeamento candidato ao `eco-sync-wire.v1`: `recordType` `numa.data.op`, `recordId`=`opId`, `body`=JSON da operação, `revision`=SHA-256 do corpo. A revisão da entidade fica no corpo; o Numa decide ao aplicar, nenhuma autoridade remota é presumida. Transporte e perfil de escrita **não** implementados.
+
+## Pontos de contato com a trilha semântica/dinâmica
+
+- Tipos e campos aqui são a fonte; a trilha semântica deve **referenciar** `TypeDef`/`FieldDef` (nome, tipo, versão), não redefini-los (NN-001).
+- Expressões derivadas aqui são mínimas (`+ - * /` sobre números); a linguagem de fórmulas do Numa, quando existir, deve entrar como outra forma de `Expression` com o mesmo contrato (derivado é só leitura).
+- Mutações de outras trilhas devem passar por `Commit(DataOp)`.
+
+## Limites honestos
+
+Estado inteiro em memória; únicos e referências por busca linear; `opIds` crescem sem limite; sem criptografia em repouso; descarga de diretório após rename não garantida (pior caso: backup novo não aparece, nunca aparece incompleto); sem prova em SAF, Android ou aparelho; sem SQL; sem UI. Verificado por testes automáticos, não validado em aparelho.
