@@ -35,5 +35,5 @@ O editor grava o histórico enquanto a pessoa digita (`CaptureEditorHistory`, ja
 - Evento: gravação de plugin não vai para "nota:salva" dos plugins (evita laço); criação pelo Assistente passou a disparar "nota:salva". Mudança de comportamento observável.
 - Revisão de Assistente vem do `UrbeDocument` lido; se o editor tiver o mesmo texto não salvo, a regra anterior (recusar nota aberta com alterações) continua.
 - `UrbeDocument.Revision` (contador) e `NoteRevision` (hash do texto) são conceitos distintos; só o segundo é usado pela guarda.
-- Sem contrato público de capability: o serviço é a base para a futura camada (NUM-R14..R16), que ainda depende de G2.
+- Sem contrato público de capability: o serviço é a base para a futura camada (NUM-R14..R16), que depende de ADR e do contrato E/17 (G2 dispensado pelo proprietário na #1107, não aprovado).
 - Não validado em aparelho; testes headless.
