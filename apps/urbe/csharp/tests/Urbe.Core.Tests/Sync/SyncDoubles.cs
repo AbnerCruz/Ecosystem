@@ -3,7 +3,7 @@ using Urbe.Core.Sync;
 namespace Urbe.Core.Tests.Sync;
 
 /// <summary>A faithful in-memory authority: ordered stream, receipts per (replica, op), tombstones, path collisions.</summary>
-public sealed class InMemorySyncAuthority : ISyncAuthority
+public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
 {
     private sealed record Head(string Revision, string Path, string? Content, bool Deleted);
 
@@ -67,6 +67,83 @@ public sealed class InMemorySyncAuthority : ISyncAuthority
         long seq = _log.Count + 1;
         _log.Add(new SyncDelta(seq, r.NoteId, next.Revision, next.Path, next.Deleted, next.Content));
         return Store(new SyncPushResult.Accepted(new SyncReceipt(r.OpId, r.NoteId, SyncReceiptOutcome.Accepted, next.Revision, seq)));
+    }
+
+    // ---- generic records (folders, attachments, chunks): a faithful in-memory eco-sync record store
+
+    private sealed record RecHead(string Revision, string? Key, string? Body, bool Deleted, long Seq);
+    private readonly Dictionary<(string Type, string Id), RecHead> _records = [];
+    private readonly List<RecordDelta> _recLog = [];
+    private readonly Dictionary<(string, Guid), (string Fingerprint, RecordPushResult Result)> _recReceipts = [];
+
+    public long MaxBody { get; set; } = 1024 * 1024;
+    /// <summary>The record push after this many succeeded ones throws IOException (a connection that drops mid upload); null: never.</summary>
+    public int? DropRecordPushAfter { get; set; }
+    private int _recordPushes;
+    public int RecordPushCalls { get; private set; }
+    /// <summary>Changes the body of every chunk served on pull (a corrupted transfer).</summary>
+    public bool CorruptChunksOnPull { get; set; }
+
+    public long MaxBodyBytes() { if (Offline) throw new IOException("offline"); return MaxBody; }
+    public IEnumerable<RecordDelta> RecordLog => _recLog.ToList();
+    public int RecordsOf(string type) => _records.Count(r => r.Key.Type == type && !r.Value.Deleted);
+    public IEnumerable<string> LiveKeys(string type) => _records.Where(r => r.Key.Type == type && !r.Value.Deleted).Select(r => r.Value.Key!);
+    public RecHeadView? Record(string type, string id) => _records.TryGetValue((type, id), out var h) ? new RecHeadView(h.Revision, h.Key, h.Body, h.Deleted) : null;
+    public sealed record RecHeadView(string Revision, string? Key, string? Body, bool Deleted);
+
+    public RecordPushResult PushRecord(RecordPush r)
+    {
+        lock (_lock)
+        {
+            RecordPushCalls++;
+            if (Offline) throw new IOException("offline");
+            if (DropRecordPushAfter is { } n && _recordPushes >= n) throw new IOException("conexão caiu");
+            var result = DecideRecord(r);
+            if (result is RecordPushResult.Accepted) _recordPushes++;
+            return result;
+        }
+    }
+
+    private RecordPushResult DecideRecord(RecordPush r)
+    {
+        var fp = string.Join('\0', r.OpId, r.RecordType, r.RecordId, r.Kind, r.ExpectedRevision ?? "", r.Revision, r.Key ?? "", r.BodyHash ?? "");
+        var key = (r.ReplicaId, r.OpId);
+        if (_recReceipts.TryGetValue(key, out var prior))
+        {
+            if (prior.Fingerprint != fp) return new RecordPushResult.Rejected(SyncRejection.KeyMismatch, "mesma chave, conteúdo diferente");
+            return prior.Result is RecordPushResult.Accepted a ? new RecordPushResult.Duplicate(a.Seq, a.Revision) : prior.Result;
+        }
+        RecordPushResult Store(RecordPushResult res) { _recReceipts[key] = (fp, res); return res; }
+        if (r.Body is not null && System.Text.Encoding.UTF8.GetByteCount(r.Body) > MaxBody) return new RecordPushResult.Rejected(SyncRejection.Invalid, "corpo acima do limite (413)");
+        if (r.Kind == RecordPushKind.Put && (r.Body is null || SyncRevision.HashContent(r.Body) != r.BodyHash)) return new RecordPushResult.Rejected(SyncRejection.Invalid, "bodyHash não confere");
+        _records.TryGetValue((r.RecordType, r.RecordId), out var head);
+        if (head is { Deleted: true }) return Store(new RecordPushResult.Rejected(SyncRejection.Tombstoned, "registro excluído"));
+        if (head is null && r.ExpectedRevision is not null) return new RecordPushResult.Rejected(SyncRejection.Invalid, "registro desconhecido");
+        if (head is null && r.Kind != RecordPushKind.Put) return new RecordPushResult.Rejected(SyncRejection.Invalid, "registro desconhecido");
+        if (head is not null && r.ExpectedRevision != head.Revision) return Store(new RecordPushResult.Conflict(head.Revision));
+        if (r.Kind != RecordPushKind.Delete && r.Key is not null
+            && _records.Any(x => x.Key.Type == r.RecordType && x.Key.Id != r.RecordId && !x.Value.Deleted && string.Equals(x.Value.Key, r.Key, StringComparison.OrdinalIgnoreCase)))
+            return Store(new RecordPushResult.Rejected(SyncRejection.PathCollision, "chave em uso"));
+        string? body = r.Kind == RecordPushKind.Put ? r.Body : head!.Body;
+        if (r.Kind == RecordPushKind.Rekey && (head!.Body is null || SyncRevision.HashContent(head.Body) != r.BodyHash)) return new RecordPushResult.Rejected(SyncRejection.Invalid, "bodyHash não confere");
+        long seq = _recLog.Count + 1;
+        var next = r.Kind == RecordPushKind.Delete ? new RecHead(r.Revision, head!.Key, null, true, seq) : new RecHead(r.Revision, r.Key, body, false, seq);
+        _records[(r.RecordType, r.RecordId)] = next;
+        _recLog.Add(new RecordDelta(seq, r.RecordType, r.RecordId, r.Revision, next.Deleted ? null : next.Key, next.Deleted, next.Body));
+        return Store(new RecordPushResult.Accepted(seq, r.Revision));
+    }
+
+    public RecordPage PullRecords(string recordType, string? cursor, int limit)
+    {
+        lock (_lock)
+        {
+            if (Offline) throw new IOException("offline");
+            var after = cursor is null ? 0 : long.Parse(cursor);
+            var all = _recLog.Where(d => d.RecordType == recordType && d.Seq > after).ToList();
+            var deltas = all.Take(limit).Select(d => CorruptChunksOnPull && d.Body is not null && d.RecordType.StartsWith("numa.blob:") ? d with { Body = Convert.ToBase64String([1, 2, 3]) } : d).ToList();
+            var last = deltas.Count == 0 ? after : deltas[^1].Seq;
+            return new RecordPage(deltas, last.ToString(), all.Count > deltas.Count);
+        }
     }
 
     public SyncPullPage Pull(string? cursor, int limit)

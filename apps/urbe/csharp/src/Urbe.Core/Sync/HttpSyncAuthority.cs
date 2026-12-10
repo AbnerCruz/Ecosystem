@@ -15,7 +15,7 @@ namespace Urbe.Core.Sync;
 /// exceptions the engine treats as "try again later"; a request the server refuses as malformed or too large becomes a
 /// visible <see cref="SyncPushResult.Rejected"/> of the operation.
 /// </summary>
-public sealed class HttpSyncAuthority : ISyncAuthority
+public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
 {
     public const string RecordType = "numa.note";
 
@@ -106,6 +106,91 @@ public sealed class HttpSyncAuthority : ISyncAuthority
                 Str(d, "recordId"), Str(d, "revision"), d["key"]?.GetValue<string>() ?? "", deleted, d["body"]?.GetValue<string>()));
         }
         return new SyncPullPage(deltas, json["nextCursor"]?.GetValue<string>(), json["hasMore"]?.GetValue<bool>() ?? false);
+    }
+
+    // ---- generic records (folders, attachments and their chunks), the same wire calls with another record type
+
+    private long? _maxBody;
+
+    /// <summary>The server's largest record body, from GET /info (asked once, then remembered).</summary>
+    public long MaxBodyBytes()
+    {
+        if (_maxBody is { } known) return known;
+        using var message = new HttpRequestMessage(HttpMethod.Get, "eco-sync/v1/info");
+        using var response = Send(message);
+        Require200(response);
+        var json = ReadJson(response);
+        var max = json["maxBodyBytes"]?.GetValue<long>() ?? throw new SyncProtocolException("Resposta de /info sem 'maxBodyBytes'.");
+        if (max < 1024) throw new SyncProtocolException("Limite de corpo do servidor inválido.");
+        return (_maxBody = max).Value;
+    }
+
+    public RecordPushResult PushRecord(RecordPush push)
+    {
+        ArgumentNullException.ThrowIfNull(push);
+        var wire = new JsonObject
+        {
+            ["replicaId"] = push.ReplicaId,
+            ["opId"] = push.OpId.ToString("D"),
+            ["recordType"] = push.RecordType,
+            ["recordId"] = push.RecordId,
+            ["kind"] = push.Kind switch { RecordPushKind.Put => "put", RecordPushKind.Rekey => "rekey", _ => "delete" },
+            ["expectedRevision"] = push.ExpectedRevision,
+            ["revision"] = push.Revision,
+        };
+        if (push.Key is not null) wire["key"] = push.Key;
+        if (push.Body is not null) wire["body"] = push.Body;
+        if (push.BodyHash is not null) wire["bodyHash"] = push.BodyHash;
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"eco-sync/v1/spaces/{_space}/push")
+        {
+            Content = new StringContent(wire.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+        using var response = Send(message);
+        var status = response.StatusCode;
+        if (status is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge)
+            return new RecordPushResult.Rejected(SyncRejection.Invalid, "o servidor recusou a requisição (" + (int)status + "): " + ErrorMessage(response));
+        Require200(response);
+        var json = ReadJson(response);
+        (long Seq, string Revision) Receipt()
+        {
+            if (json["receipt"] is not JsonObject r) throw new SyncProtocolException("Resposta sem recibo.");
+            return (r["seq"]?.GetValue<long>() ?? throw new SyncProtocolException("Recibo sem 'seq'."), Str(r, "revision"));
+        }
+        switch (Str(json, "outcome"))
+        {
+            case "accepted": { var (seq, rev) = Receipt(); return new RecordPushResult.Accepted(seq, rev); }
+            case "duplicate": { var (seq, rev) = Receipt(); return new RecordPushResult.Duplicate(seq, rev); }
+            case "conflict": return new RecordPushResult.Conflict(Str(json, "canonicalRevision"));
+            case "rejected":
+                var reason = Str(json, "reason") switch
+                {
+                    "keyMismatch" => SyncRejection.KeyMismatch,
+                    "tombstoned" => SyncRejection.Tombstoned,
+                    "keyCollision" => SyncRejection.PathCollision,
+                    _ => SyncRejection.Invalid,
+                };
+                return new RecordPushResult.Rejected(reason, json["message"]?.GetValue<string>() ?? "recusada");
+            default: throw new SyncProtocolException("Resposta desconhecida do servidor de sincronização.");
+        }
+    }
+
+    public RecordPage PullRecords(string recordType, string? cursor, int limit)
+    {
+        var url = $"eco-sync/v1/spaces/{_space}/pull?limit={limit}&type={Uri.EscapeDataString(recordType)}";
+        if (cursor is not null) url += "&cursor=" + Uri.EscapeDataString(cursor);
+        using var message = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = Send(message);
+        Require200(response);
+        var json = ReadJson(response);
+        if (json["deltas"] is not JsonArray array) throw new SyncProtocolException("Página sem deltas.");
+        var deltas = new List<RecordDelta>(array.Count);
+        foreach (var node in array)
+        {
+            if (node is not JsonObject d) throw new SyncProtocolException("Delta inválido.");
+            deltas.Add(new RecordDelta(d["seq"]?.GetValue<long>() ?? throw new SyncProtocolException("Delta sem 'seq'."), Str(d, "recordType"), Str(d, "recordId"), Str(d, "revision"),
+                d["key"]?.GetValue<string>(), d["deleted"]?.GetValue<bool>() ?? throw new SyncProtocolException("Delta sem 'deleted'."), d["body"]?.GetValue<string>()));
+        }
+        return new RecordPage(deltas, json["nextCursor"]?.GetValue<string>(), json["hasMore"]?.GetValue<bool>() ?? false);
     }
 
     private HttpResponseMessage Send(HttpRequestMessage message)
