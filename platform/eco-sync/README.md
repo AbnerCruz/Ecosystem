@@ -31,6 +31,10 @@ opcional (o caminho da nota, por exemplo) e uma revisão escolhida pelo cliente.
 | Numa (Urbe) | `apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs` | implementa `ISyncAuthority` só pelo esquema; **nenhuma referência de projeto** a esta pasta |
 | Cliente independente (Prova D, semente) | `tests/Ecosystem.Sync.MiniClient` | registros `tasks.item`, esquema de revisão próprio, sem referência a servidor nem a Product |
 
+Os tipos de registro que o Numa usa sob a v1 (nenhum muda o contrato): `numa.note`, `numa.folder` (pasta, vazia inclusive), `numa.attachment`
+(manifesto de anexo) e `numa.blob:<prefixo do hash>` (partes endereçadas por conteúdo, um tipo por arquivo para o pull filtrar). O servidor
+só guarda corpo de texto de até `maxBodyBytes`; anexos grandes são partes em base64 e o limite de um anexo deriva desse valor (ver SYNC.md do Urbe).
+
 A integração das duas pontas só existe em testes de raiz: [`tests/eco-sync-numa`](../../tests/eco-sync-numa) (dois cofres
 de pasta reais do Numa contra o servidor real em Kestrel/loopback).
 

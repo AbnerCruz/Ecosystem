@@ -78,10 +78,10 @@ Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/
   `FilesDir/sync/<chave do vault>`). **O código Android não foi compilado nem testado em aparelho** (a carga de trabalho Android
   não existe neste ambiente): sem DEVICE, tratar como não validado.
 - Nota restaurada da lixeira depois de excluída na sincronização continua local (tombstone é final): `Reconcile` registra o
-  problema em `NoteSyncHost.Problems`, não a ressuscita. Pastas (inclusive vazias), anexos e `.urbe/identity.json` não sincronizam.
+  problema em `NoteSyncHost.Problems`, não a ressuscita. `.urbe/identity.json` não sincroniza. Pastas e anexos sincronizam desde a fatia 5 (abaixo).
 - Arquivos de vault que só diferem pela caixa (F3) nunca são escritos pelo sync: a recusa de escrita do vault vale.
-- Só notas de texto (strings UTF-8; um texto que não faça ida e volta pelo disco falha na verificação, em voz alta).
-  Anexos e binários ficam fora. Sem mesclagem automática: a alternativa é preservada, a pessoa decide.
+- Notas são só texto (strings UTF-8; um texto que não faça ida e volta pelo disco falha na verificação, em voz alta).
+  Anexos e pastas têm o motor próprio da fatia 5. Sem mesclagem automática: a alternativa é preservada, a pessoa decide.
 - Sem DEVICE: testado só por testes automatizados (xUnit, headless); nada foi validado em aparelho.
 
 ## Cliente HTTP (fatia 3)
@@ -131,3 +131,56 @@ retomada, "Sincronizar agora", conflito e reconhecimento, erros de autenticaçã
 `tests/Urbe.Core.Tests/Sync/NoteSyncConnectionTests.cs`; `tests/eco-sync-numa/CoordinatorOverHttpTests.cs` (worker contra o
 servidor real em loopback, com parada e volta do servidor). Capturas em `docs/proposals/numa-1107-lab/screens/native-sync-*.png`.
 **Sem DEVICE:** nada disso foi validado em aparelho; o Android não foi compilado.
+
+## Pastas e anexos (fatia 5)
+
+Código: `Urbe.Core/Sync/AssetSyncModel.cs`, `AssetSyncEngine.cs`, `SyncRecords.cs`, `HttpSyncAuthority` (face de registros);
+`Urbe.Client/NoteSync/FolderAssetVault.cs`. Testes: `Urbe.Core.Tests/Sync/AssetSyncEngineTests.cs` (21, dois cofres em memória contra
+`InMemorySyncAuthority`), `Urbe.Client.Tests/FolderAssetSyncTests.cs` (dois cofres de pasta reais), `NoteSyncUiTests` (o worker) e
+`tests/eco-sync-numa/AssetsOverHttpTests.cs` (servidor real). **Sem versão nova do contrato de fio**: são tipos de registro opacos sob a v1.
+
+**Motor à parte, mesmo worker.** `AssetSyncEngine` tem seu próprio diário (`.urbe/sync/assets.json`, mesma gravação verificada, estado do
+aparelho) e é do mesmo `NoteSyncCoordinator`: depois do motor das notas (uma pasta renomeada já viu suas notas se mexerem), o mesmo ciclo
+roda `Reconcile`, `Push` e `Pull` das pastas e anexos. Só existe quando o servidor tem a face de registros (`ISyncRecordAuthority`; o
+`HttpSyncAuthority` e o `InMemorySyncAuthority` de teste têm). O cofre é visto pela UI como o das notas: `UiThreadAssetVault`, uma chamada
+curta por vez.
+
+**Pastas** (`numa.folder`): registro com id próprio (`fld_…`), chave = caminho, revisão derivada do caminho. Criar, renomear (um `rekey`, mesmo
+id; a troca só de caixa também) e excluir (tombstone final). Pastas vazias contam: o que vale é a pasta no disco. Renomeação é detectada
+quando some uma pasta de topo e aparece outra no mesmo pai; as de baixo seguem. Pasta criada e excluída antes de qualquer envio nunca chega ao
+servidor. A mesma pasta criada em dois aparelhos vira uma só (o `keyCollision` do segundo descarta o seu pedido e o pull adota).
+**Exclusão remota:** só apaga a pasta daqui se ela estiver realmente vazia (nenhum arquivo, nenhuma nota, nenhuma subpasta); senão a pasta
+é **mantida**, um aviso diz isso (“… foi excluída em outro aparelho, mas ainda tem arquivos aqui. Ela foi mantida…”) e ela volta a ser
+sincronizada como pasta nova (nada local se perde).
+
+**Anexos** (`numa.attachment` + `numa.blob:<32 hex do hash>`): arquivo que não é nota nem documento de texto, não oculto e de tipo que o
+Numa grava. O conteúdo é cortado em pedaços de até 512 KiB (menos se o servidor tiver limite menor), cada pedaço é um registro
+**endereçado pelo conteúdo** (id = SHA-256 do pedaço, corpo em base64) do tipo `numa.blob:<prefixo do hash do arquivo>`; o tipo por arquivo
+deixa quem baixa pedir só o que precisa (o servidor filtra o pull por tipo). Por fim vem o **manifesto** (`numa.attachment`: chave =
+caminho, corpo = `{v,sha256,size,chunks[]}`).
+- **Parte nunca vira referência (NUM-R08).** O manifesto só é enviado depois de todas as partes aceitas, então um envio cortado no meio
+  deixa partes soltas e **nenhum manifesto**: os outros cofres não veem nada, nem um arquivo parcial. Retomar não reenvia o que subiu
+  (`ChunksSent` no diário, e as partes são idempotentes por conteúdo). Quem baixa lê as partes do próprio tipo, confere o hash de cada
+  uma e o do todo (tamanho incluído) e **só então** escreve o arquivo (`CreateBinaryFileAsync`, que relê e confere); hash que não bate é
+  `SyncProtocolException` e nada é gravado; conexão cortada no download deixa o item na fila e ele é tentado de novo.
+- **Limite = o máximo do servidor, sem limitador nosso.** `GET /eco-sync/v1/info` dá `maxBodyBytes`; o maior anexo é o número de pedaços que
+  cabe na lista do manifesto vezes o tamanho do pedaço (1 MiB de corpo: ~15 mil pedaços, ~7,6 GB; o limite prático do aparelho é a
+  memória, pois o arquivo é lido inteiro). Acima disso o anexo **não sobe**, fica só aqui, e o estado diz por quê, com os números
+  (“O anexo “x.mp4” tem 175.105 bytes e o servidor aceita no máximo 175.104 bytes por anexo. Ele continua só neste aparelho.”). Se o limite do
+  servidor crescer, o item é reavaliado no ciclo seguinte e sobe.
+- Renomear/mover é um `rekey` sem reenviar conteúdo; trocar o conteúdo no mesmo caminho é um `put` com a revisão esperada; excluir é tombstone.
+- **Nada local se perde.** Outro arquivo no caminho (mesmo hash: adotado, sem cópia; hash diferente), ou o mesmo anexo alterado nos dois
+  lados, vira uma cópia visível “nome (conflito xxxxxxxx).ext” que sincroniza como anexo novo; o canônico é o que chegou primeiro ao servidor.
+  Exclusão remota de um anexo que foi alterado aqui: mantido, com aviso, e sobe como anexo novo.
+- Para não ler todos os anexos a cada mudança, o app guarda um carimbo (tamanho e data; `IUrbeVaultStorage.FileStampAsync`) por anexo; só um
+  arquivo com carimbo diferente é lido e conferido. Onde o host não dá carimbo (Android, por ora), o arquivo é lido.
+
+**Estado.** Avisos (pasta mantida, cópias) e itens recusados ou grandes demais entram na contagem de “conflitos para revisar” e “Já vi”
+os reconhece (mesmo mecanismo das notas). Pendências de pastas e anexos entram em “N alterações para enviar”.
+
+**Garantia do laboratório.** Nada disso lê, escreve ou apaga `.urbe/mapa.json` nem `.urbe/mundo.json`: os testes de dois cofres reais e do
+servidor real comparam os **bytes** dos dois arquivos nos dois cofres depois de criar, renomear, excluir e conflitar pastas e anexos.
+
+**Limites (não feito).** O limite de memória acima; a detecção de renomeação de pasta vazia sob pais diferentes (é excluir e criar); anexo de
+tipo que o Numa não grava não sincroniza; trocar o conteúdo de um anexo por outro remoto apaga e recria o arquivo (uma queda no meio
+reaplica do servidor na próxima vez); o código Android não foi compilado e não tem carimbo. **Sem DEVICE.**
