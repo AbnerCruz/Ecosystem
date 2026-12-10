@@ -17,7 +17,7 @@ public sealed partial class UrbeDialogs
     {
         for (var next = MaiNext.Close; ;)
         {
-            next = await MaiHubAsync(host, poll);
+            next = await MaiListAsync(host, poll);
             if (next == MaiNext.Course) await MaiCourseAsync(host);
             else if (next == MaiNext.Connection) await MaiConnectionAsync(host);
             else return;
@@ -61,7 +61,7 @@ public sealed partial class UrbeDialogs
         return parts.Length >= 3 ? parts[^2] : "Pedido à Mai";
     }
 
-    private Task<MaiNext> MaiHubAsync(IMaiHost host, TimeSpan poll)
+    private Task<MaiNext> MaiListAsync(IMaiHost host, TimeSpan poll)
     {
         IDisposable? watch = null;
         DispatcherTimer? timer = null;

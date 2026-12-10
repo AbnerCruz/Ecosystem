@@ -76,7 +76,7 @@ public sealed partial class HeadlessUiTests
         var ask = rig.View.Dialogs.GetLogicalDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pedir um curso à Mai");
         Assert.False(ask.IsEnabled);
         Assert.Empty(fake.Requests);
-        Snapshot(rig.Window, "mai-hub-off-phone.png");
+        Snapshot(rig.Window, "mai-lista-off-phone.png");
         ClickButtonWithText(rig.View.Dialogs, "Fechar");
         await Pump(100);
         // the Numa itself keeps working: a note is created and saved with the Mai off
@@ -123,7 +123,7 @@ public sealed partial class HeadlessUiTests
         using var _r = rig;
         await OpenMaiAsync(rig);
         Assert.Contains("Conectado à Mai", MaiTexts(rig.View.Dialogs));
-        Snapshot(rig.Window, "mai-hub-online-empty-phone.png");
+        Snapshot(rig.Window, "mai-lista-online-empty-phone.png");
 
         ClickButtonWithText(rig.View.Dialogs, "Pedir um curso à Mai"); await Pump(200);
         Snapshot(rig.Window, "mai-course-empty-phone.png");
@@ -144,7 +144,7 @@ public sealed partial class HeadlessUiTests
         Assert.Contains("Fotossíntese", request.Brief("Mai/"));
         Assert.Contains("Seus pedidos", MaiTexts(rig.View.Dialogs));                                          // back on the list, with the new job
         Assert.Contains("Na fila", MaiTexts(rig.View.Dialogs));
-        Snapshot(rig.Window, "mai-hub-queued-phone.png");
+        Snapshot(rig.Window, "mai-lista-queued-phone.png");
 
         // every other state, as the executor would report it
         string[] e = [.. CoursePaths];
@@ -159,7 +159,7 @@ public sealed partial class HeadlessUiTests
         foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
         Assert.Contains("2 de 4 notas entregues", texts);
         Assert.Contains(texts, t => t is not null && t.StartsWith("Parou no limite de custo"));
-        Snapshot(rig.Window, "mai-hub-states-phone.png");
+        Snapshot(rig.Window, "mai-lista-states-phone.png");
 
         ClickButtonWithText(rig.View.Dialogs, "Aprovar " + e[2]); await Pump(150);
         Assert.Equal([("apr_1", true)], fake.Decisions);
@@ -183,11 +183,11 @@ public sealed partial class HeadlessUiTests
         await OpenMaiAsync(rig);
         Assert.Contains("Sem resposta da Mai", MaiTexts(rig.View.Dialogs));
         Assert.False(rig.View.Dialogs.GetLogicalDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pedir um curso à Mai").IsEnabled);
-        Snapshot(rig.Window, "mai-hub-unreachable-phone.png");
+        Snapshot(rig.Window, "mai-lista-unreachable-phone.png");
         fake.Fail = new MaiRefusedException("unauthenticated", "A Mai não aceitou o token. Confira o token em Pedir à Mai > Conexão.", 401);
         await Pump(300);
         Assert.Contains("A Mai recusou o acesso", MaiTexts(rig.View.Dialogs));
-        Snapshot(rig.Window, "mai-hub-refused-phone.png");
+        Snapshot(rig.Window, "mai-lista-refused-phone.png");
         ClickButtonWithText(rig.View.Dialogs, "Fechar"); await Pump(100);
         await rig.View.CreateNoteAsync(null, "SemMai.md", open: false);
         Assert.True(File.Exists(Path.Combine(rig.Vault, "SemMai.md")));
@@ -203,7 +203,7 @@ public sealed partial class HeadlessUiTests
         fake.Jobs.Add(FakeMai.Job("b", MaiJobState.WaitingApproval, [.. e], written: 2, approvals: [new MaiApproval("apr_1", "numa.notes.write", e[2])]));
         fake.Jobs.Add(FakeMai.Job("e", MaiJobState.Done, [.. e], written: 2, at: "2026-12-10T10:01:00Z", cost: "0.0314"));
         await OpenMaiAsync(rig);
-        Snapshot(rig.Window, "mai-hub-states-wide.png");
+        Snapshot(rig.Window, "mai-lista-states-wide.png");
         ClickButtonWithText(rig.View.Dialogs, "Pedir um curso à Mai"); await Pump(200);
         MaiBox(rig.View.Dialogs, "Assunto do curso").Text = "Fotossíntese";
         MaiBox(rig.View.Dialogs, "Roteiro esperado, um tópico por linha").Text = "A luz\nCloroplastos";
