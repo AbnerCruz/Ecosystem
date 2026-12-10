@@ -32,6 +32,8 @@ Campos diferentes mesclam; mesmo campo com valor diferente lança `DataStoreExce
 
 O log é a lista de `DataOp` em JSON estável (`TypedJson.OpToJson`); `ReadOps(afterSeq)` entrega as operações após um `seq` (ou `null` se já compactadas). Mapeamento candidato ao `eco-sync-wire.v1`: `recordType` `numa.data.op`, `recordId`=`opId`, `body`=JSON da operação, `revision`=SHA-256 do corpo. A revisão da entidade fica no corpo; o Numa decide ao aplicar, nenhuma autoridade remota é presumida. Transporte e perfil de escrita **não** implementados.
 
+**Por que ainda não há perfil `numa.data.op` (verificado, não suposto).** O esquema de perfil de escrita v1 ([`eco-sync-write-profile.v1.schema.json`](../../../../platform/eco-sync/profiles/eco-sync-write-profile.v1.schema.json)) só aceita `key.source = path`, exige o objeto `path` (sufixo obrigatório, prefixos reservados) e a concessão com pasta designada, e `revision.parts` só admite `path` e `contentHash`. Uma operação de dados é identificada por `opId`, não por caminho de nota. Um perfil para ela exigiria **estender o esquema** (nova origem de chave, `path` opcional) e, portanto, mudar o contrato de perfis lido pelo leitor do Numa e pelo escritor da Mai; isso não é só um arquivo de dados e fica fora desta fatia (NN-006/NN-011: ADR próprio e vetores novos). O fio `eco-sync/v1` em si não precisaria mudar. Guarda automática: `tests/eco-sync-numa/DataOpProfileGapTests.cs` falha quando o esquema crescer, lembrando de publicar o perfil e seus vetores.
+
 ## Pontos de contato com a trilha semântica/dinâmica
 
 - Tipos e campos aqui são a fonte; a trilha semântica deve **referenciar** `TypeDef`/`FieldDef` (nome, tipo, versão), não redefini-los (NN-001).
@@ -40,4 +42,8 @@ O log é a lista de `DataOp` em JSON estável (`TypedJson.OpToJson`); `ReadOps(a
 
 ## Limites honestos
 
-Estado inteiro em memória; únicos e referências por busca linear; `opIds` crescem sem limite; sem criptografia em repouso; descarga de diretório após rename não garantida (pior caso: backup novo não aparece, nunca aparece incompleto); sem prova em SAF, Android ou aparelho; sem SQL; sem UI. Verificado por testes automáticos, não validado em aparelho.
+Estado inteiro em memória; únicos e referências por busca linear; `opIds` crescem sem limite; sem criptografia em repouso; descarga de diretório após rename não garantida (pior caso: backup novo não aparece, nunca aparece incompleto); sem prova em SAF, Android ou aparelho; sem SQL; a UI é só a tabela mínima abaixo. Verificado por testes automáticos, não validado em aparelho.
+
+## Tabela tipada na interface (mínima)
+
+`Urbe.Client/Ui/TypedDataTableView.cs`: criar tabela com colunas tipadas (`Nome:texto|número|sim/não|data`, `Nome=expressão` para calculada), adicionar e editar linhas (Enter ou sair do campo), excluir; cada mudança é um `DataOp` no `ITypedDataStore`, recusas e conflitos aparecem em palavras e a linha recarrega o valor atual. Teste headless `TypedDataViewUiTests.cs` inclui reabrir o banco; capturas de celular e desktop com `URBE_CAPTURE=<pasta>`. **Ainda não está ligada à navegação do app** (nenhuma tela a abre) e não foi validada em aparelho (NN-017).
