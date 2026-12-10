@@ -1,0 +1,2 @@
+using Avalonia; using Avalonia.Browser; using Urbe.Client;
+internal static class P { private static Task Main() => BuildAvaloniaApp().StartBrowserAppAsync("out"); public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<UrbeApp>(); }
