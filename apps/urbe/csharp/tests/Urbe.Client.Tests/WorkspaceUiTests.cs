@@ -42,6 +42,35 @@ public sealed partial class HeadlessUiTests
     }
 
     [Fact]
+    public async Task Workspace_ANoteCardShowsItsFormulasAsReadableText() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            // regression (lab #1107, D2): the card showed "$x^2$ é $2x$" raw
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-area-" + Guid.NewGuid().ToString("N"));
+            var vault = WorkspaceVault(dir);
+            File.WriteAllText(Path.Combine(vault, "Cálculo.md"), "# Cálculo\n\n$x^2$ é $2x$ e a razão $\\frac{a}{b}$ vale $\\alpha \\leq 1$.\n");
+            var previous = UrbeApp.LocalStatePath;
+            UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
+            try
+            {
+                var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
+                var window = new Window { Width = 412, Height = 860, Content = view };
+                window.Show();
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                var texts = view.Workspace.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+                Assert.Contains("x² é 2x e a razão a/b vale α ≤ 1.", texts);
+                Assert.DoesNotContain(texts, t => t.Contains("$x^2$", StringComparison.Ordinal));
+                foreach (var sv in view.Workspace.GetLogicalDescendants().OfType<ScrollViewer>()) sv.ScrollToEnd();
+                await Pump(80);
+                Snapshot(window, "native-area-math-snippet-phone.png");
+                window.Close();
+                return true;
+            }
+            finally { UrbeApp.LocalStatePath = previous; try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
+
+    [Fact]
     public async Task Workspace_ProjectsAreGlassBoxesThatOpenIntoTheirFolder() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
         {

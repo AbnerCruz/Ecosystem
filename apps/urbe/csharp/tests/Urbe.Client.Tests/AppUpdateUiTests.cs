@@ -87,9 +87,9 @@ public sealed partial class HeadlessUiTests
             var open = view.ShowSettingsAsync();
             await Pump(120);
             Assert.Contains(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Atualização manual");
-            Snapshot(window, "native-settings-manual-update-phone.png");
             ClickButtonWithText(view.Dialogs, "Atualização manual");
             await Pump(120);
+            Snapshot(window, "native-settings-manual-update-phone.png");
             Assert.Contains(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Baixe a versão nova", StringComparison.Ordinal) == true);
             ClickButtonWithText(view.Dialogs, "Ok");
             await open;
