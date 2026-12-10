@@ -22,7 +22,8 @@ Leitura e exportação mostram `Claudio chegou às muralhas.` A declaração sai
 | Gravação do plano e do marcador pelo caminho verificado (`NoteMutationService`) | `Semantics/SemanticMutations.cs` |
 | Exportações (HTML, curso, slides, EPUB, DOCX/ODT/PPTX, vídeo) | via `PublicationSourceCatalog.Read` |
 | Editor (destaque, aviso), Fonte, leitura, painel, comandos | `MarkdownSyntax` (`Spans`, `SemanticSpans`), `MarkdownTextPresenter`, `VisualSurface.SemanticReading`, `ConnectionsPanel`, `MainView.Semantics.cs`, comandos `semantic.rename` e `semantic.rename.undo` |
-| Testes | `Urbe.Core.Tests/Semantics/SemanticsTests.cs`, `Urbe.Core.Tests/Semantics/SemanticMutationTests.cs`, `Urbe.Client.Tests/SemanticReferencesUiTests.cs`, `SemanticRenameUiTests.cs` |
+| Grafo reativo (declaração → consumidores, invalidação seletiva, ciclos) e Inspetor | `Semantics/SemanticGraph.cs`, `Semantics/SemanticInspector.cs`, `Urbe.Client/SemanticInspectorPanel.cs` (comando “Inspetor semântico (@Nome)”, painel ao lado do editor como Conexões) |
+| Testes | `Urbe.Core.Tests/Semantics/SemanticGraphTests.cs`, `SemanticInspectorTests.cs`, `Urbe.Client.Tests/SemanticInspectorUiTests.cs`, `Urbe.Core.Tests/Semantics/SemanticsTests.cs`, `Urbe.Core.Tests/Semantics/SemanticMutationTests.cs`, `Urbe.Client.Tests/SemanticReferencesUiTests.cs`, `SemanticRenameUiTests.cs` |
 | Capturas (phone 412x860, desktop) | `docs/proposals/numa-1107-lab/semantics/` |
 
 ## Os 12 critérios de dossiê 09 §9
@@ -31,7 +32,7 @@ Leitura e exportação mostram `Claudio chegou às muralhas.` A declaração sai
 |---|---|---|---|
 | 1 | Identidade persistente independente de nome/valor | **Coberto** (nome, valor, caminho); provisória sem marcador | `ADeclarationIsFound…`, `ChangingTheValue…`, `RenamePropagates…`, `MoveDeleteAndRestore…` |
 | 2 | Editor reconhece a referência e preserva a fonte | **Coberto** no editor Visual (bloco em edição) e na Fonte de texto inteiro (só `@Nome`, o resto fica texto puro); **não** nos blocos que não estão em edição nem na Fonte por blocos (nota longa) | `SemanticReferencesUiTests`, `SemanticReferences_AreDrawnInTheFonteView…`, capturas |
-| 3 | Inspector altera o valor na fonte autorizada | **Não coberto** (não há Inspector; alterar = editar a linha) | fatia 2 do backlog |
+| 3 | Inspector altera o valor na fonte autorizada | **Parcial**: Inspetor semântico **somente leitura** (identidade `{noteId}/{marcador}`, valor atual, nota declarante, dependências, consumidores por nota/bloco/linha, diagnósticos ausente/ambígua/ciclo); **não altera** o valor (alterar = editar a linha da declaração; nenhum caminho de escrita novo) | `SemanticInspectorTests`, `SemanticInspector_*` (UI) |
 | 4 | Duas notas atualizam conforme política de leitura/rascunho | **Parcial**: leitura usa o texto na tela da nota aberta e o estado salvo das outras; atualizam ao salvar | `PublicationsReadTheValues…`, `ChangingTheValue…` |
 | 5 | Alterar valor não apaga as referências | **Coberto** | `ChangingTheValueKeepsIdentityAndReferences` |
 | 6 | Salvamento preserva bytes/semântica e autoria protegida | **Parcial**: ler nunca grava (bytes idênticos na UI); marcador e renomeação só gravam pelo `NoteMutationService` (revisão esperada, histórico, autoria protegida); notas com selo de IA não são alteradas pelo marcador nem pela renomeação (recusa, nada gravado) | `SemanticAnchor_IsAddedAfterTheEditorSaves…`, `AnchoringAdds…`, `AnchoringSkips…` |
@@ -46,7 +47,8 @@ Leitura e exportação mostram `Claudio chegou às muralhas.` A declaração sai
 
 - Marcador: inserido após o salvamento do editor (`Editor.Saved`), pelo caminho verificado, nunca ao ler. Não é inserido enquanto um bloco da nota está sendo escrito (nem com alterações não salvas); fica provisório até o próximo salvamento. Nota com selo de IA `{ia:…}` não recebe marcador (fica provisório). A gravação do marcador pode se fundir à versão do editor na janela de 5 s do histórico. Notas alteradas por outros caminhos (plugin, Assistente, sync, importação) não são ancoradas automaticamente.
 - Renomear: plano feito sobre o texto salvo (o editor salva antes); nota com selo de IA ou alterada fora do app recusa o plano inteiro. O desfazer só vale enquanto nenhuma das notas mudou depois. Não há atalho de teclado nem item no menu da nota (só Comandos); o seletor lista todas as declarações do vault.
-- Fonte por blocos (nota longa) usa o desenho do Visual e não foi alterada; o destaque na Fonte vale para a caixa de texto inteiro. Sem destaque nos blocos que não estão em edição; sem Inspector, tipos, objetos, funções, banco, reatividade com `calculo`.
+- Fonte por blocos (nota longa) usa o desenho do Visual e não foi alterada; o destaque na Fonte vale para a caixa de texto inteiro. Sem destaque nos blocos que não estão em edição; sem tipos, objetos, funções, banco, reatividade com `calculo`.
 - Valores são texto; sem tipos nem unidades. Sem qualificação `Nota.Nome`.
 - Pontuação privada pode vazar para consumidores de texto fora do motor (narração de vídeo).
 - Custo em Android real não medido; nenhuma validação em aparelho (testes headless).
+- Inspetor: somente leitura, sem editar valor; a invalidação (`SemanticGraph.Between`) é conservadora (nomes que surgem/somem alcançam todos os usos do nome) e ainda não é consumida pelo editor/leitura (a leitura continua recalculando por revisão do `DocumentStore`); sem seleção por cursor (escolhe-se o nome no painel); sem validação em aparelho.

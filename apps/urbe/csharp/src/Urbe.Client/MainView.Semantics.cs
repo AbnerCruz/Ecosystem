@@ -34,12 +34,29 @@ public sealed partial class MainView
     private void WireSemantics()
     {
         MarkdownTextPresenter.Semantic = () => CurrentSemantics() is { } s ? s.Index.LookupFor(s.NoteId) : null;
+        Editor.SemanticInspector.NoteChosen += async path =>
+        {
+            var name = Editor.SemanticInspector.Inspection?.Name;
+            var going = Editor.NavigateAsync(new CityNote(path, _contents.GetValueOrDefault(path, "")));
+            ShowSemanticInspector(name);
+            await going;
+        };
         Editor.Surface.SemanticReading = block => CurrentSemantics() is { } s ? SemanticText.Render(s.Index, s.NoteId, block, wholeNote: false).Text : block;
     }
 
     /// <summary>The diagnostics of the open note, for the Conexões panel.</summary>
     internal IReadOnlyList<SemanticDiagnostic> SemanticDiagnosticsOfOpenNote() =>
         CurrentSemantics() is { } s ? s.Index.DiagnosticsOf(s.NoteId).Where(d => d.Severity != SemanticSeverity.Info).ToList() : [];
+
+    /// <summary>
+    /// "Inspetor semântico": opens the read-only panel for <paramref name="name"/> as written in the open note (default: the first
+    /// name that does not resolve, else the first). Nothing is written.
+    /// </summary>
+    public void ShowSemanticInspector(string? name = null)
+    {
+        if (CurrentSemantics() is not { } s) return;
+        Editor.SemanticInspector.Show(s.Index, s.NoteId, name);
+    }
 
     // ---------------------------------------------------------------- rename and anchoring (verified writes, ADR-0056)
 

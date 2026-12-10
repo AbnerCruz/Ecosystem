@@ -376,11 +376,12 @@ public sealed class EditorOverlay : Grid
         };
         // #mathDock: the formula bar of Fonte, over the bottom of the text
         MathBar = new MathDock(Editor, () => !OnSurface && IsVisible);
-        var text = new Grid { Children = { _sourceScroll, _visualScroll, MathBar, Context, Connections } };
-        text.SizeChanged += (_, e) => { MathBar.Place(e.NewSize.Width); Context.Place(e.NewSize.Width); Connections.Place(e.NewSize.Width); };
+        var text = new Grid { Children = { _sourceScroll, _visualScroll, MathBar, Context, Connections, SemanticInspector } };
+        text.SizeChanged += (_, e) => { MathBar.Place(e.NewSize.Width); Context.Place(e.NewSize.Width); Connections.Place(e.NewSize.Width); SemanticInspector.Place(e.NewSize.Width); };
         // one side panel at a time
-        Context.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Context.IsVisible) Connections.IsVisible = false; };
-        Connections.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Connections.IsVisible) Context.IsVisible = false; };
+        Context.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Context.IsVisible) { Connections.IsVisible = false; SemanticInspector.IsVisible = false; } };
+        Connections.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Connections.IsVisible) { Context.IsVisible = false; SemanticInspector.IsVisible = false; } };
+        SemanticInspector.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && SemanticInspector.IsVisible) { Context.IsVisible = false; Connections.IsVisible = false; } };
         // #urbeSplitPane: another note beside this one, (1 - ratio) of the width (editor/split-ui.js)
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         body.Children.Add(text);
@@ -573,6 +574,9 @@ public sealed class EditorOverlay : Grid
 
     /// <summary>"Conexões": the local graph of the note (UC-71, ADD-0029).</summary>
     public ConnectionsPanel Connections { get; } = new();
+
+    /// <summary>"Inspetor semântico": identity, value, consumers and diagnostics of an @Nome (read-only, ADR-0056).</summary>
+    public SemanticInspectorPanel SemanticInspector { get; } = new();
 
     /// <summary>The outline's tap: the caret at the start of that line of the text, focused.</summary>
     /// <summary>The one note a link's name means: its path, its name, or one of its aliases (null when none or several).</summary>

@@ -403,6 +403,7 @@ public sealed class SearchFeature
         Register("study.sessions", "Abrir sessão de estudo", "Estudo", () => _ = view.ShowStudySessionsAsync());
         Register("study.podcastAudio", "Gerar áudio do podcast", "Estudo", () => { if (view.Editor.Current is { } n) _ = view.SpeakPodcastAsync(n.Path); }, () => view.CanSpeakPodcast(view.Editor.Current?.Path));
         Register("semantic.rename", "Renomear referência @Nome", "Editor", () => _ = view.RenameSemanticAsync(), () => view.Editor.IsVisible);
+        Register("semantic.inspect", "Inspetor semântico (@Nome)", "Editor", () => view.ShowSemanticInspector(), () => view.Editor.IsVisible);
         Register("semantic.rename.undo", "Desfazer renomeação de referência", "Editor", () => _ = view.UndoSemanticRenameAsync(), () => view.CanUndoSemanticRename);
         Register("study.infographic", "Gerar infográfico da nota", "Estudo", () => { if (view.Editor.Current is { } n) _ = view.MakeInfographicAsync(n.Path); }, () => view.CanMakeInfographic(view.Editor.Current?.Path));
         Register("publications.fromTag", "Nova publicação de uma tag", "Publicações", () => _ = view.CreatePublicationFromTagAsync());
