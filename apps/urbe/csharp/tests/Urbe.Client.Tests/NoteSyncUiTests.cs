@@ -221,6 +221,22 @@ public sealed partial class HeadlessUiTests
     }, CancellationToken.None));
 
     [Fact]
+    public async Task NoteSyncUi_NeverClaimsEverythingIsSynced_BeforeTheFirstCycleHasCompleted() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        // regression (lab #1107/#1108): the coordinator published "Tudo sincronizado" (no time, nothing sent) before any cycle had run
+        using var rig = await OpenSyncRigAsync(seed: v => { foreach (var f in Directory.GetFiles(v, "*.md")) File.Delete(f); });   // nothing to record, so nothing makes the first status Pending but the cycle
+        var seen = new List<NoteSyncStatus>();
+        rig.View.SyncStatusChanged += seen.Add;
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        Assert.NotNull(rig.Status.LastSyncedAt);
+        Assert.All(seen.Where(s => s.Phase == NoteSyncPhase.UpToDate), s => Assert.NotNull(s.LastSyncedAt));
+        var firstUpToDate = seen.FindIndex(s => s.Phase == NoteSyncPhase.UpToDate);
+        Assert.True(seen.FindIndex(s => s.Phase == NoteSyncPhase.Syncing) is >= 0 and var syncing && syncing < firstUpToDate, string.Join(",", seen.Select(s => s.Phase)));
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
     public async Task NoteSyncUi_Offline_StaysPendingWithoutNoticesAndGoesOutByItselfWhenTheServerReturns() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         using var rig = await OpenSyncRigAsync();
