@@ -83,3 +83,13 @@ Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/
 - Só notas de texto (strings UTF-8; um texto que não faça ida e volta pelo disco falha na verificação, em voz alta).
   Anexos e binários ficam fora. Sem mesclagem automática: a alternativa é preservada, a pessoa decide.
 - Sem DEVICE: testado só por testes automatizados (xUnit, headless); nada foi validado em aparelho.
+
+## Cliente HTTP (fatia 3)
+
+`HttpSyncAuthority` (`Urbe.Core/Sync/`) implementa `ISyncAuthority` sobre o contrato de fio eco-sync v1 (JSON sobre
+HTTP; esquema em `platform/eco-sync/contract/eco-sync-wire.v1.schema.json`). Foi escrito só a partir do esquema: o Urbe
+**não** referencia o projeto do servidor (NN-002, NN-007). Nota = registro `numa.note`, caminho = chave única, revisão =
+a revisão por conteúdo que o motor já prevê. Falhas de transporte (sem resposta, tempo esgotado, 5xx, 401/403/404) viram
+as exceções que o motor já trata como "tentar depois"; 400/413 viram `Rejected(Invalid)` visível. O host decide
+se o injeta; nenhuma interface o liga por padrão. Testes de ponta a ponta (dois cofres de pasta reais contra o servidor
+real): `tests/eco-sync-numa`. ADR-0053 (proposto).
