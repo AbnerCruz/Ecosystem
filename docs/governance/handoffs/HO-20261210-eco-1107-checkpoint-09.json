@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-09",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T18:28:55Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "3ef8bfd6349805d5fbb446c089257549f556fabf",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "G2 DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "Defeitos de UI/coordenador corrigidos (1933761..3ef8bfd): 'Tudo sincronizado' so apos ciclo completo; busca, cartao com matematica legivel, dialogo de sync com rodape fixo, navegador de estudo e impressao sem Windows, aviso de atualizacao manual. Fonte embutida recusada (decisao de identidade, ADD-0037).",
+    "Estado contra a definicao de conclusao §13 registrado em docs/proposals/numa-1107-lab/CONCLUSAO-ESTADO.md."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Urbe.Core.Tests (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3ef8bfd6349805d5fbb446c089257549f556fabf",
+      "evidence": "22/22; ok; 297 casos; 2004/2004"
+    },
+    {
+      "check": "Urbe.Client.Tests 782, eco-sync-numa 87, CoordinatorOverHttpTests 50x sem falha (relatado pelo agente G)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3ef8bfd6349805d5fbb446c089257549f556fabf",
+      "evidence": "relatorio do agente G"
+    }
+  ],
+  "known_issues": [
+    "Sem DEVICE: Android/iOS/macOS/Web nao validados em aparelho; Web e iOS sem projeto (DEC-0075).",
+    "Sem IA real, sem TLS, sem IdP (DEC-0074); transporte do curso por token dev em loopback.",
+    "Aprovar/cancelar exigem token do dono da Mai.",
+    "Defeitos de UI do Numa listados em docs/proposals/numa-1107-lab/platforms/README.md; NoteSyncCoordinator.cs:423 mostra 'Tudo sincronizado' antes do primeiro ciclo.",
+    "Sem revisao independente (§10.5) nem Hub operacional; D8 (barra de status no Android) nao confirmado."
+  ],
+  "next_actions": [
+    "Mai: abrir/avaliar PR da branch para o integrador oficial; revisor independente.",
+    "Proprietario: DEC-0074, DEC-0075, assinatura/estagio.",
+    "Proxima frente sem bloqueio: auditar Numa item a item contra NUM-R01..R24 e fechar lacunas."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
