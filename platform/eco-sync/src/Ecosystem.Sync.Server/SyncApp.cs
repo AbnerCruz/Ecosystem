@@ -25,7 +25,13 @@ public static class EcoSyncServer
         {
             var auth = await Authorize(http, resolver, space, write: true, ct);
             if (auth.Failure is { } denied) return denied;
-            if (http.ContentLength > options.MaxRequestBytes) return Error(413, "payload_too_large", "requisição acima do limite");
+            if (http.ContentLength > options.MaxRequestBytes)
+            {
+                // The body is not read. Closing the connection abruptly while the client is still sending makes some clients
+                // see "response ended prematurely" instead of the 413; announce the close so the answer is delivered whole.
+                http.HttpContext.Response.Headers.Connection = "close";
+                return Error(413, "payload_too_large", "requisição acima do limite");
+            }
             PushRequest? request;
             try
             {
