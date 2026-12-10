@@ -171,6 +171,14 @@ public static partial class MarkdownEngine
     // The default remains byte-compatible with the editor's semantic umath atoms.
     internal static string Render(string? markdown, Func<string, bool, string>? math)
     {
+        var html = RenderCore(markdown, math);
+        // values that came in from semantic references (ADR-0056) carry their punctuation encoded: it is text, so it
+        // is decoded only now that the note is parsed
+        return Semantics.SemanticLiteral.HasEncoded(html) ? Semantics.SemanticLiteral.Decode(html, html: true) : html;
+    }
+
+    private static string RenderCore(string? markdown, Func<string, bool, string>? math)
+    {
         // ScanMath e RenderHeadings devem operar sobre o MESMO texto normalizado.
         // Caso contrário $ pode ser inline em CRLF e bloco em LF.
         var source = NormalizeNewlines(markdown ?? string.Empty);
