@@ -83,6 +83,13 @@ Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/
 - Notas são só texto (strings UTF-8; um texto que não faça ida e volta pelo disco falha na verificação, em voz alta).
   Anexos e pastas têm o motor próprio da fatia 5. Sem mesclagem automática: a alternativa é preservada, a pessoa decide.
 - Sem DEVICE: testado só por testes automatizados (xUnit, headless); nada foi validado em aparelho.
+- **Trânsito http no Android (achado do laboratório #1107):** o cliente só aceita `http://` para loopback (`NoteSyncConnection.Problem`). O
+  Android 9+ bloqueia cleartext por padrão; `Resources/xml/network_security_config.xml` (ligado em `MainActivity` por
+  `NetworkSecurityConfig`) libera cleartext **somente** para `localhost`, `127.0.0.1` e `10.0.2.2` (servidor de desenvolvimento no
+  emulador); qualquer outro endereço precisa de https. **Não compilado nem testado em aparelho** (sem carga de trabalho Android aqui).
+- **Um motor por diário:** a `MainView` que sai da tela (`OnDetachedFromVisualTree`) para o seu worker de sincronização (idempotente) e
+  o reinicia ao voltar; antes, uma segunda `MainView` sobre o mesmo vault disputava o diário com a primeira e as duas ficavam em
+  Erro ("Não foi possível gravar o diário de sincronização") sem se recuperar.
 
 ## Cliente HTTP (fatia 3)
 

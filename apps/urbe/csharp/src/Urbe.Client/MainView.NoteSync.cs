@@ -63,6 +63,15 @@ public sealed partial class MainView
         return new HttpSyncAuthority(http, connection.Space, () => connection.Token);
     }
 
+    /// <summary>Stops the sync worker of this view, if any. Safe to call twice; what was recorded is already durable in the journal.</summary>
+    private void StopNoteSyncWorker()
+    {
+        if (_syncCoordinator is not { } coordinator) return;
+        _syncStopping = coordinator.StopAsync();
+        _syncCoordinator = null;
+        _noteSync = null;
+    }
+
     private void StartNoteSync()
     {
         // the previous worker (another opening of the same vault, or this one turned off) stops first: one engine per journal

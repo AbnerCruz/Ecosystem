@@ -122,6 +122,48 @@ public sealed partial class HeadlessUiTests
     }, CancellationToken.None));
 
     [Fact]
+    public async Task NoteSyncUi_ALeavingView_StopsItsWorker_AndASecondViewOnTheSameVaultSyncsWithoutSticking() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        // regression (lab #1107, D1): two views over one journal both failed to write it and stayed in Error forever
+        using var rig = await OpenSyncRigAsync();
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        Assert.NotNull(rig.View.SyncCoordinator);
+
+        var view2 = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(rig.Vault), Path.Combine(rig.Dir, "app", "sel.json")))
+        {
+            SyncDeviceStorage = new FolderAssistantStorage(rig.DeviceFolder),
+            SyncAuthorityFactory = _ => rig.Remote,
+            SyncOptions = new NoteSyncOptions { Debounce = TimeSpan.FromMilliseconds(40), MaxWait = TimeSpan.FromSeconds(2), RetryDelays = [TimeSpan.FromMilliseconds(80)], DeferredRetry = TimeSpan.FromMilliseconds(80) }
+        };
+        var window2 = new Window { Width = 412, Height = 860, Content = view2 };
+        try
+        {
+            window2.Show();
+            await view2.OpenVaultAsync();          // the first view is still on screen and running when the second one opens
+            await Settle(window2, view2);
+            rig.Window.Content = null;              // the first view leaves the tree: its worker must stop
+            await Pump(200);
+            Assert.Null(rig.View.SyncCoordinator);
+            Assert.Null(rig.View.NoteSync);
+            rig.Window.Content = null;              // again: nothing breaks
+            // the overlap may have left a conflict copy to review (two engines wrote one journal); what it must never be is a stuck Error
+            Assert.True(await SyncWait(() => view2.SyncStatus.Phase is NoteSyncPhase.UpToDate or NoteSyncPhase.Conflict, 15000), "estado: " + view2.SyncStatus);
+
+            view2.OpenNoteByPath("Alfa.md");
+            Dispatcher.UIThread.RunJobs();
+            view2.Editor.SetMode(EditorMode.Fonte);
+            view2.Editor.Editor.Text = "# Alfa\n\nEditada na segunda tela.\n";
+            Assert.True(await view2.Editor.SaveAsync());
+            Assert.True(await SyncWait(() => view2.SyncStatus.Phase is NoteSyncPhase.UpToDate or NoteSyncPhase.Conflict && view2.NoteSync!.Engine.Operations.All(o => o.Status != SyncOperationStatus.Pending), 15000), "estado: " + view2.SyncStatus);
+            Assert.NotEqual(NoteSyncPhase.Error, view2.SyncStatus.Phase);
+            Assert.Contains("segunda tela", rig.Disk("Alfa.md"));
+        }
+        finally { try { window2.Close(); } catch { } }
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
     public async Task NoteSyncUi_Enable_StoresTheTokenOnlyOnTheDevice_AndSyncsEverythingOnce() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         using var rig = await OpenSyncRigAsync();

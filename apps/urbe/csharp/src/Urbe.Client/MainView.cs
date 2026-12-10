@@ -2011,6 +2011,8 @@ public sealed partial class MainView : Grid
         if (_insets is not null) _insets.SafeAreaChanged += OnSafeArea;
         if (_keyboardTop is not null) _keyboardTop.PropertyChanged += OnTopLevelResized;
         _keyboardClosed.Tick += OnKeyboardClosed;
+        // detached earlier (the worker was stopped below) and shown again: the sync of the open vault starts again, from the same journal
+        if (_vault is not null && _syncCoordinator is null) StartNoteSync();
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -2023,6 +2025,9 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        // one engine per journal: a view that leaves the screen stops its sync worker (idempotent), so a view opened later over the
+        // same vault never shares the journal with a live one (that made both fail to write it, forever)
+        StopNoteSyncWorker();
         base.OnDetachedFromVisualTree(e);
     }
 

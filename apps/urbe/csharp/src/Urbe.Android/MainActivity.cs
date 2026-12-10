@@ -26,7 +26,9 @@ internal static class AppInfo
 #endif
 }
 
-[Application(Label = AppInfo.Name, Icon = "@drawable/icon")]
+// http:// is allowed only for a development server on the device itself or the emulator host (Resources/xml/network_security_config.xml);
+// every other address needs https (the client refuses plain http for non-loopback addresses too)
+[Application(Label = AppInfo.Name, Icon = "@drawable/icon", NetworkSecurityConfig = "@xml/network_security_config")]
 public sealed class UrbeAndroidApplication : AvaloniaAndroidApplication<UrbeApp>
 {
     public UrbeAndroidApplication(IntPtr javaReference, JniHandleOwnership transfer) : base(javaReference, transfer)
