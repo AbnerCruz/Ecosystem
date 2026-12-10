@@ -32,6 +32,8 @@ public sealed class PlatformOptions
     public int MaxConcurrentRuns { get; set; } = 2;
     public int MaxChainDepth { get; set; } = 6;
     public int MaxFanOutPerRun { get; set; } = 8;
+    /// <summary>File of the eco-sync write profile Mai follows when it writes notes to a sync space (published by the provider of the record type). Unset: no note can be written.</summary>
+    public string? EcoSyncProfileFile { get; set; }
 }
 
 /// <summary>
@@ -49,6 +51,8 @@ public sealed partial class Platform
     public string WorkspaceRoot { get; }
     public Dictionary<string, CommandDef> Commands { get; } = new(StringComparer.Ordinal);
     public Func<HttpMessageHandler>? HttpHandlerFactory { get; set; }
+    /// <summary>The eco-sync write profile in force (from <see cref="PlatformOptions.EcoSyncProfileFile"/>, or set by the host/test). Null: note writing is off.</summary>
+    public Integration.WriteProfile? EcoSyncProfile { get; set; }
     /// <summary>Test seam: replaces the cognitive adapter (scripted models are never presented as real AI).</summary>
     public Func<Dictionary<string, object?>, Runtime.IModelAdapter>? ModelAdapterFactory { get; set; }
     public event Action<long>? EventAppended;
@@ -67,6 +71,7 @@ public sealed partial class Platform
         Directory.CreateDirectory(ArtifactDir);
         Directory.CreateDirectory(WorkspaceRoot);
         Sandbox = sandbox ?? Sandbox.Detect();
+        if (!string.IsNullOrWhiteSpace(options.EcoSyncProfileFile)) EcoSyncProfile = Integration.WriteProfile.Load(options.EcoSyncProfileFile);
         RegisterAll();
         EnsureLocalNode();
     }

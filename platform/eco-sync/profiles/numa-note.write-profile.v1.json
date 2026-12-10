@@ -1,0 +1,59 @@
+{
+  "$schema": "./eco-sync-write-profile.v1.schema.json",
+  "profile": "numa.note-write",
+  "version": "1.0.0",
+  "wire": "eco-sync/v1",
+  "provider": "numa",
+  "recordType": "numa.note",
+  "contentHash": {
+    "algorithm": "sha256",
+    "encoding": "hex-lowercase",
+    "input": "utf8-body"
+  },
+  "revision": {
+    "algorithm": "sha256",
+    "encoding": "hex-lowercase",
+    "domain": "urbe-sync-rev-v1",
+    "separator": "\u0000",
+    "parts": [
+      "path",
+      "contentHash"
+    ]
+  },
+  "key": {
+    "source": "path"
+  },
+  "path": {
+    "maxLength": 1024,
+    "separator": "/",
+    "requiredSuffix": ".md",
+    "reservedPrefixes": [
+      ".urbe/"
+    ],
+    "rules": [
+      "length",
+      "relative",
+      "separator",
+      "emptySegments",
+      "dotSegments",
+      "controlCharacters",
+      "paddedSegments",
+      "requiredSuffix",
+      "reservedPrefixes"
+    ],
+    "enforcedByReader": [
+      "length",
+      "relative",
+      "separator",
+      "emptySegments",
+      "dotSegments",
+      "controlCharacters",
+      "reservedPrefixes"
+    ]
+  },
+  "grant": {
+    "scope": "space",
+    "access": "read-write",
+    "pathPrefix": "required"
+  }
+}

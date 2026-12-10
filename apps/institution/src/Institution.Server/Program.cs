@@ -38,7 +38,7 @@ switch (cli.Command)
         return 2;
 }
 
-var platform = new Platform(new PlatformOptions { DataDir = cli.DataDir });
+var platform = new Platform(new PlatformOptions { DataDir = cli.DataDir, EcoSyncProfileFile = cli.Get("--eco-sync-profile") ?? Environment.GetEnvironmentVariable("INSTITUTION_ECO_SYNC_PROFILE") });
 var codeFile = platform.PrepareInstall();
 var urls = cli.Get("--urls") ?? Environment.GetEnvironmentVariable("INSTITUTION_URLS") ?? "http://127.0.0.1:8740";
 var allowRemote = cli.Has("--allow-remote") || Environment.GetEnvironmentVariable("INSTITUTION_ALLOW_REMOTE") == "true";

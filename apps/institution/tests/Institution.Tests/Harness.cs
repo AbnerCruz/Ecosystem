@@ -64,8 +64,23 @@ public sealed class Inst : IDisposable
         OwnerToken = r["token"]!.ToString();
         Owner = P.Authenticate(OwnerToken)!;
         P.ModelAdapterFactory = _ => Model;
+        P.EcoSyncProfile = PublishedProfile();
         ProviderId = Do("providers.create", new() { ["name"] = "scripted", ["base_url"] = "https://scripted.invalid/v1", ["default_model"] = "scripted-1", ["cost_policy"] = "declared_free" })!["id"]!.ToString();
         W = new Worker(P, "wrk_test");
+    }
+
+    /// <summary>
+    /// Test convenience: the write profile as the provider published it in the monorepo (found by walking up from the test binaries),
+    /// so suites that write to a real sync space follow the real profile. Product code never does this: its host configures the file.
+    /// </summary>
+    public static Institution.Core.Integration.WriteProfile? PublishedProfile()
+    {
+        for (var d = AppContext.BaseDirectory; d != null; d = Path.GetDirectoryName(d))
+        {
+            var f = Path.Combine(d, "platform", "eco-sync", "profiles", "numa-note.write-profile.v1.json");
+            if (File.Exists(f)) return Institution.Core.Integration.WriteProfile.Load(f);
+        }
+        return null;
     }
 
     public JsonNode? Do(string cmd, JsonObject args, Actor? as_ = null) => P.Execute(as_ ?? Owner, cmd, args);

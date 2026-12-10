@@ -83,3 +83,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0050](0050-lunet-canal-exclusivo-ecosystem.md) | Lunet com autoridade e distribuição exclusivas no Ecosystem | Aceito (DEC-0064) |
 | [0052](0052-instituicao-produto-e-runtime-proprio.md) | Instituição: Product independente, servidor C# com SQLite e loop de agentes próprio | Aceito (DEC-0070) |
 | [0053](0053-eco-sync-autoridade-de-plataforma.md) | Eco Sync: autoridade de sincronização como componente de plataforma | Proposto |
+| [0054](0054-perfil-de-escrita-numa-note.md) | Perfil de escrita `numa.note`: contrato formal entre o Numa (provedor) e a Mai (escritora) | Proposto |

@@ -32,11 +32,11 @@ public sealed partial class Platform
                 var space = J.Req(a, "space");
                 if (!Token.IsMatch(space)) throw new DomainException("invalid_argument", "space must match [A-Za-z0-9._:-]{1,64}");
                 var prefix = J.Opt(a, "path_prefix") ?? "Mai/";
-                var pp = NumaNoteProfile.PathProblem(prefix + "x.md");
-                if (!prefix.EndsWith('/') || pp != null) throw new DomainException("invalid_argument", "path_prefix: " + (pp ?? "must end with '/'"));
+                var profile = EcoSyncProfile ?? throw new DomainException("profile_missing", "No eco-sync write profile is configured for this instance", 409);
+                if (profile.PrefixProblem(prefix) is { } pp) throw new DomainException("invalid_argument", "path_prefix: " + pp);
                 var id = Ids.New("nlk");
-                Db.Exec(x.C, x.Tx, "INSERT INTO numa_links(id,organization_id,base_url,space,secret_ref,replica_id,path_prefix,created_by,created_at) VALUES($i,$o,$u,$s,$r,$rep,$p,$c,$n)",
-                    ("$i", id), ("$o", J.Req(a, "organization_id")), ("$u", u.GetLeftPart(UriPartial.Authority) + "/"), ("$s", space), ("$r", J.Req(a, "secret_ref")), ("$rep", "mai-" + id), ("$p", prefix), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
+                Db.Exec(x.C, x.Tx, "INSERT INTO numa_links(id,organization_id,base_url,space,secret_ref,replica_id,path_prefix,created_by,created_at,profile_json) VALUES($i,$o,$u,$s,$r,$rep,$p,$c,$n,$pj)",
+                    ("$pj", profile.Json), ("$i", id), ("$o", J.Req(a, "organization_id")), ("$u", u.GetLeftPart(UriPartial.Authority) + "/"), ("$s", space), ("$r", J.Req(a, "secret_ref")), ("$rep", "mai-" + id), ("$p", prefix), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
                 x.Event("numa.link_created", id, J.Req(a, "organization_id"), new JsonObject { ["space"] = space, ["path_prefix"] = prefix });
                 return new JsonObject { ["id"] = id, ["space"] = space, ["path_prefix"] = prefix };
             }, AgentTool: false));
@@ -121,16 +121,17 @@ public sealed partial class Platform
         if ((string)link["state"]! != "active") throw new DomainException("link_revoked", "The link to the Numa space is revoked", 409);
         var job = x.Actor.ExecutionId == null ? null : Db.Row(x.C, null, "SELECT * FROM numa_jobs WHERE execution_id=$e", ("$e", x.Actor.ExecutionId));
         if (job == null || (string)job["link_id"]! != (string)link["id"]!) throw new DomainException("no_job_context", "numa.notes.write only runs inside a Numa job of the same link", 409);
+        var profile = link["profile_json"] is string pj ? WriteProfile.Parse(pj) : throw new DomainException("profile_missing", "This link has no write profile; create the link again with a profile configured", 409);
         var path = J.Req(a, "path"); var body = J.Req(a, "body");
-        if (NumaNoteProfile.PathProblem(path) is { } problem) throw new DomainException("invalid_argument", problem);
+        if (profile.PathProblem(path) is { } problem) throw new DomainException("invalid_argument", problem);
         if (!path.StartsWith((string)link["path_prefix"]!, StringComparison.Ordinal))
             throw new DomainException("path_outside_designated_folder", $"Notes of this link go under '{link["path_prefix"]}'", 403);
         var token = Secrets.Get((string)link["secret_ref"]!) ?? throw new DomainException("credentials_missing", "The sync token secret of this link is not set", 409);
 
         var jobId = (string)job["id"]!; var space = (string)link["space"]!;
-        var hash = NumaNoteProfile.Sha256Hex(body);
-        var revision = NumaNoteProfile.Revision(path, hash);
-        var recordId = NumaNoteProfile.RecordId(space, jobId, path);
+        var hash = profile.ContentHash(body);
+        var revision = profile.Revision(path, hash);
+        var recordId = NoteLedgerIds.RecordId(space, jobId, path);
         var prior = Db.Row(x.C, null, "SELECT * FROM numa_job_artifacts WHERE job_id=$j AND path=$p", ("$j", jobId), ("$p", path));
         var priorWritten = prior != null && (string)prior["outcome"]! == "written";
         JsonObject Result(string outcome, long? seq = null, string? detail = null) => new()
@@ -141,7 +142,7 @@ public sealed partial class Platform
         EcoPushResult r;
         try
         {
-            r = new EcoSyncWriter(http, space, token).Put((string)link["replica_id"]!, NumaNoteProfile.OpId(recordId, hash), recordId,
+            r = new EcoSyncWriter(http, space, token, profile).Put((string)link["replica_id"]!, NoteLedgerIds.OpId(recordId, hash), recordId,
                 priorWritten ? (string)prior!["revision"]! : null, revision, path, body, hash);
         }
         catch (EcoSyncUnavailableException ex)
