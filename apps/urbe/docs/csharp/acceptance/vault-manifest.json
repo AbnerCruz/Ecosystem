@@ -8,7 +8,7 @@
   "sources": [
     {
       "path": "docs/v2/discovery/DATA-CATALOG.md",
-      "sha256": "a951974ecc8d2a4b681e12a49d5561c1dd8e6fd2f08adaaed8f64ec99beb25cc"
+      "sha256": "0e3ff3a3308474fc7b5a6b70a6872c0960a81ccf482bfb612709e3f6f75400f9"
     },
     {
       "path": "docs/v2/adr/0004-compatibilidade-1x-e-protecao-forward.md",
