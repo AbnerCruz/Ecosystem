@@ -49,7 +49,7 @@ Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/
 
 - **Opt-in por vault**, em `.urbe/sync/settings.json` (`{"version":1,"enabled":true}`; ausente, ilegível ou de outra versão
   = desligado). Desligado (padrão): nenhum motor, nenhum arquivo, nenhum hash, nenhuma mudança de comportamento; o diretório
-  `.urbe/sync` nem existe. Ligar é `NoteSyncSettings.Set(storage.OpenSyncStorage(), true)` (ainda não há tela).
+  `.urbe/sync` nem existe. Ligar é `NoteSyncSettings.Set(storage.OpenSyncStorage(), true)`; a tela é a da fatia 4 (abaixo).
 - **`.urbe/sync/` é estado do aparelho**, não conteúdo do vault: `FolderVaultStorage` não o lista no baseline, no export nem na
   restauração (senão o motor escrevendo o diário faria o guarda `VaultChangedOutsideException` recusar outras gravações, e um
   backup restaurado em outro aparelho clonaria o `ReplicaId`). Não replique `.urbe/sync` com ferramenta de terceiros.
@@ -72,11 +72,11 @@ Código em `src/Urbe.Core/Sync/NoteSyncSettings.cs` e `src/Urbe.Client/NoteSync/
 
 - Não há servidor, rede, transporte, autenticação nem criptografia: só o contrato e o motor. O `InMemorySyncAuthority`
   de teste implementa o contrato; um autoritativo real ainda precisa existir e ser decidido (Eco §17).
-- Não há tela para ligar/desligar, nem disparo de `Sync()` pela interface, nem autoridade real: o host só **registra**
-  (`Reconcile`). Empurrar/puxar na interface exige decidir a thread (o motor é síncrono; `NoteLibrary`/`DocumentStore` não são
-  thread-safe e o host não pode usá-los enquanto uma página é aplicada) e uma autoridade; fica para a próxima fatia.
-- Só o adaptador de pasta (`FolderVaultStorage`) tem `OpenSyncStorage`; o Android (`AndroidVaultStorage`) não, então lá o
-  sync fica indisponível (desligado) até ser implementado e testado em aparelho.
+- A tela e o disparo pela interface existem desde a fatia 4 (abaixo). Servidor e conta continuam fora do app: a pessoa informa
+  endereço, espaço e token.
+- `OpenSyncStorage` existe no adaptador de pasta e, desde a fatia 4, no Android (`AndroidVaultStorage`: pasta privada do app,
+  `FilesDir/sync/<chave do vault>`). **O código Android não foi compilado nem testado em aparelho** (a carga de trabalho Android
+  não existe neste ambiente): sem DEVICE, tratar como não validado.
 - Nota restaurada da lixeira depois de excluída na sincronização continua local (tombstone é final): `Reconcile` registra o
   problema em `NoteSyncHost.Problems`, não a ressuscita. Pastas (inclusive vazias), anexos e `.urbe/identity.json` não sincronizam.
 - Arquivos de vault que só diferem pela caixa (F3) nunca são escritos pelo sync: a recusa de escrita do vault vale.
@@ -91,5 +91,43 @@ HTTP; esquema em `platform/eco-sync/contract/eco-sync-wire.v1.schema.json`). Foi
 **não** referencia o projeto do servidor (NN-002, NN-007). Nota = registro `numa.note`, caminho = chave única, revisão =
 a revisão por conteúdo que o motor já prevê. Falhas de transporte (sem resposta, tempo esgotado, 5xx, 401/403/404) viram
 as exceções que o motor já trata como "tentar depois"; 400/413 viram `Rejected(Invalid)` visível. O host decide
-se o injeta; nenhuma interface o liga por padrão. Testes de ponta a ponta (dois cofres de pasta reais contra o servidor
+se o injeta; desde a fatia 4 a interface o liga, só quando a pessoa configura (desligado por padrão). Testes de ponta a ponta (dois cofres de pasta reais contra o servidor
 real): `tests/eco-sync-numa`. ADR-0053 (proposto).
+
+## Interface e threads (fatia 4)
+
+**Onde.** Configurações > Sincronização (também no QuickOpen `workspace.sync` e tocando a linha de estado do Explorer).
+A pessoa liga o vault, informa endereço (https; http só em loopback), espaço e token. Desligado por padrão, por vault.
+**Segredo.** O token fica no armazenamento nativo privado do app, o mesmo da chave de IA (`UrbeApp.AssistantFolder`), no
+arquivo `sync-connections.v1.json`, por vault (`ReaderSessionCatalog.VaultKey`). Nunca no vault, em `notas.json`,
+em `.urbe/sync/settings.json` (só o liga/desliga) nem em log (`NoteSyncConnection.ToString` mascara). O campo usa máscara.
+"Esquecer token" apaga a conexão. Os conflitos já vistos também ficam nesse arquivo (por id de operação).
+
+**Estados** (`NoteSyncStatus`): desligado; pendente N (com "sem conexão" quando for o caso); sincronizando; em dia;
+conflito N (cópias "Nome (conflito xxxxxxxx).md"; "Já vi os conflitos" reconhece); erro com mensagem legível.
+Sem rede = pendente, sem alerta nem repetição de aviso, com nova tentativa por recuo (15 s a 5 min). 401/403/404 = erro,
+**sem** tentar de novo sozinho (a pessoa corrige o token/espaço); 5xx = pendente com o motivo.
+
+**Gatilhos.** Salvar/renomear/excluir: registro imediato e sync após `Debounce` (3 s), nunca além de `MaxWait` (30 s).
+Voltar ao primeiro plano: sync na hora. "Sincronizar agora": sync na hora e devolve o estado.
+
+**Modelo de threads (decisão).**
+
+- Com servidor configurado, **um único worker** (`NoteSyncCoordinator`, fila `Channel` serializada) é dono do motor, do
+  diário e da autoridade; mais ninguém os toca, então o diário nunca é compartilhado (o coordenador anterior para antes
+  de o novo começar).
+- `NoteLibrary`, `DocumentStore`, o vault e o conteúdo em memória pertencem à thread de UI. O worker só os toca por
+  `ISyncUiThread.Invoke`, uma chamada curta por vez (`UiThreadSyncVault`: achar/gravar/remover uma nota). A rede e o
+  disco do diário correm fora da UI; a UI nunca espera o worker.
+- A cada `Reconcile` o worker pede à UI a lista atual de documentos (imutáveis) e registra a diferença sozinho.
+- Depois de um ciclo que escreveu ou removeu notas, a UI é avisada (`VaultChanged`) e atualiza Explorer/abas.
+- Sem servidor configurado vale o modo antigo: `Reconcile` síncrono na UI, só registra (offline), sem worker.
+- **Nota aberta no editor:** o pull dela é adiado (`NoteSyncDeferredException`, tentativa a cada 10 s, não é erro) para não
+  sobrescrever o que a pessoa digita; o cursor só avança quando a nota é fechada. Limite conhecido.
+- Uma falha em um comando nunca derruba o worker: vira estado de erro.
+
+**Testes.** `tests/Urbe.Client.Tests/NoteSyncUiTests.cs` (MainView headless: ligar, editar, transições, offline e volta,
+retomada, "Sincronizar agora", conflito e reconhecimento, erros de autenticação sem laço, nota aberta, diálogo);
+`tests/Urbe.Core.Tests/Sync/NoteSyncConnectionTests.cs`; `tests/eco-sync-numa/CoordinatorOverHttpTests.cs` (worker contra o
+servidor real em loopback, com parada e volta do servidor). Capturas em `docs/proposals/numa-1107-lab/screens/native-sync-*.png`.
+**Sem DEVICE:** nada disso foi validado em aparelho; o Android não foi compilado.

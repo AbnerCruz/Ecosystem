@@ -63,5 +63,5 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 - **Sem quotas por espaço/tenant, sem retenção/compactação do log, sem cifragem em repouso, sem rate limit, sem
   observabilidade além do básico.** Isto é a fundação, não o serviço.
 - **Sem DEVICE.** Nada foi validado em aparelho; os testes são de CI/headless, com HTTP em loopback.
-- O Numa só usa `HttpSyncAuthority` quando um host o injeta; hoje nenhuma interface do Urbe o liga por padrão (sync
-  continua opt-in e desligado).
+- O Numa só usa `HttpSyncAuthority` quando um host o injeta; o Numa o liga por uma tela de configurações (fatia 4), só quando a
+  pessoa informa endereço, espaço e token; o sync continua opt-in e desligado por padrão.
