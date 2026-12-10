@@ -96,7 +96,7 @@ public sealed class Db
 
 public static class Migrations
 {
-    public const int Current = 3;
+    public const int Current = 4;
 
     public static void Apply(SqliteConnection c)
     {
@@ -123,6 +123,14 @@ public static class Migrations
             // The write profile a link follows is part of the link: a process restarted with another configuration keeps writing the way the link was made.
             Db.Exec(c, tx, "ALTER TABLE numa_links ADD COLUMN profile_json TEXT");
             Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (3)");
+            tx.Commit();
+        }
+        if (v < 4)
+        {
+            using var tx = c.BeginTransaction();
+            // The set of notes a job must deliver: a job is done only when the ledger confirms all of them (the model's "final" is not evidence).
+            Db.Exec(c, tx, "ALTER TABLE numa_jobs ADD COLUMN expected_paths TEXT NOT NULL DEFAULT '[]'");
+            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (4)");
             tx.Commit();
         }
     }

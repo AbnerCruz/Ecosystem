@@ -13,7 +13,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
@@ -23,5 +23,6 @@
     <Content Include="..\..\platform\eco-sync\profiles\**\*.json" Link="profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\TestHost.cs" Link="Support\TestHost.cs" />
     <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
+    <Compile Include="..\..\apps\institution\tests\Institution.Tests\Harness.cs" Link="Support\MaiHarness.cs" />
   </ItemGroup>
 </Project>
