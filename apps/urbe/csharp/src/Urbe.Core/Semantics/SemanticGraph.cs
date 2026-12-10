@@ -4,11 +4,16 @@ namespace Urbe.Core.Semantics;
 /// Where a declaration is consumed: a use in the text of a note (<see cref="ViaSymbolId"/> null) or a use inside the value of
 /// another declaration (<see cref="ViaSymbolId"/> is that declaration's identity).
 /// </summary>
-public sealed record SemanticConsumer(string NoteId, string Path, int Line, SemanticRange Range, string? ViaSymbolId);
+public sealed record SemanticConsumer(string NoteId, string Path, int Line, SemanticRange Range, string? ViaSymbolId, string? CalcBlockId = null);
 
-/// <summary>What a change reaches: the declarations whose value may differ and the notes whose reading may differ.</summary>
+/// <summary>
+/// What a change reaches: the declarations whose value may differ, the notes whose reading may differ and the
+/// <c>```calculo</c> blocks that read a changed value (<see cref="SemanticCalcBlock.Id"/>).
+/// </summary>
 public sealed record SemanticInvalidation(IReadOnlySet<string> Symbols, IReadOnlySet<string> Notes)
 {
+    public IReadOnlySet<string> Blocks { get; init; } = new HashSet<string>();
+
     public static SemanticInvalidation None { get; } = new(new HashSet<string>(), new HashSet<string>());
 }
 
@@ -47,6 +52,11 @@ public sealed class SemanticGraph
                     AddOnce(_dependsOn, via.Id, target.Id);
                 }
             }
+            // the ```calculo blocks that read @Nome: an edge from the declaration to the block (and so to the note)
+            foreach (var block in index.CalcBlocksOf(noteId))
+                foreach (var u in block.Uses)
+                    if (index.Resolve(noteId, u.Name) is { Kind: SemanticResolutionKind.Resolved } r)
+                        Add(_consumers, r.Symbol!.Id, new SemanticConsumer(noteId, note.Path, u.LineNumber, u.Range, null, block.Id));
         }
         foreach (var list in _consumers.Values) list.Sort((a, b) => (a.Path, a.Line, a.Range.Start).CompareTo((b.Path, b.Line, b.Range.Start)));
         _cycles = new Lazy<IReadOnlyList<IReadOnlyList<string>>>(FindCycles);
@@ -92,6 +102,7 @@ public sealed class SemanticGraph
     {
         var symbols = new HashSet<string>(StringComparer.Ordinal);
         var notes = new HashSet<string>(StringComparer.Ordinal);
+        var blocks = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
         foreach (var id in changedSymbolIds)
             if (_index.Symbol(id) is not null && symbols.Add(id)) queue.Enqueue(id);
@@ -99,11 +110,15 @@ public sealed class SemanticGraph
         {
             var id = queue.Dequeue();
             notes.Add(_index.Symbol(id)!.NoteId);
-            foreach (var c in ConsumersOf(id)) notes.Add(c.NoteId);
+            foreach (var c in ConsumersOf(id))
+            {
+                notes.Add(c.NoteId);
+                if (c.CalcBlockId is { } block) blocks.Add(block);
+            }
             foreach (var next in DirectDependentSymbols(id))
                 if (symbols.Add(next)) queue.Enqueue(next);
         }
-        return new SemanticInvalidation(symbols, notes);
+        return new SemanticInvalidation(symbols, notes) { Blocks = blocks };
     }
 
     /// <summary>
@@ -131,11 +146,13 @@ public sealed class SemanticGraph
         if (seeds.Count == 0) return SemanticInvalidation.None;
 
         var symbols = new HashSet<string>(StringComparer.Ordinal);
+        var blocks = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (index, graph) in new[] { (before, Build(before)), (after, Build(after)) })
         {
             var reached = graph.Invalidate(seeds);
             symbols.UnionWith(reached.Symbols);
             notes.UnionWith(reached.Notes);
+            blocks.UnionWith(reached.Blocks);
             // a name that appeared or went away changes what every use of that name answers to
             var more = new HashSet<string>(StringComparer.Ordinal);
             foreach (var note in index.Notes)
@@ -147,12 +164,15 @@ public sealed class SemanticGraph
                     if (u.Declaration < 0) notes.Add(note.NoteId);
                     else if (inNote.FirstOrDefault(s => s.DeclarationIndex == u.Declaration) is { } owner) more.Add(owner.Id);
                 }
+                foreach (var block in index.CalcBlocksOf(note.NoteId))
+                    if (block.Uses.Any(u => names.Contains(u.Name))) { notes.Add(note.NoteId); blocks.Add(block.Id); }
             }
             var extra = graph.Invalidate(more);
             symbols.UnionWith(extra.Symbols);
             notes.UnionWith(extra.Notes);
+            blocks.UnionWith(extra.Blocks);
         }
-        return new SemanticInvalidation(symbols, notes);
+        return new SemanticInvalidation(symbols, notes) { Blocks = blocks };
     }
 
     // Tarjan, iterative enough for the graph sizes of a vault; recursion depth is the length of a dependency chain

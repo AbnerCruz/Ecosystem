@@ -79,7 +79,8 @@ public static class SemanticText
         if (!SemanticSyntax.MayContain(text)) return new SemanticRendering(text ?? "", [], 0);
         var scoped = wholeNote ? index.With(new SemanticNote(noteId, index.Note(noteId)?.Path ?? "", text)) : index;
         var scan = wholeNote ? scoped.ScanOf(noteId) : SemanticSyntax.Scan(text);
-        if (scan.Declarations.Count == 0 && scan.Usages.Count == 0 && scan.Escapes.Count == 0) return new SemanticRendering(text, [], 0);
+        var calcBlocks = wholeNote ? scoped.CalcBlocksOf(noteId) : SemanticCalc.Scan(noteId, text);
+        if (scan.Declarations.Count == 0 && scan.Usages.Count == 0 && scan.Escapes.Count == 0 && calcBlocks.Count == 0) return new SemanticRendering(text, [], 0);
 
         var edits = new List<(int Start, int End, string With)>();
         foreach (var d in scan.Declarations)
@@ -101,6 +102,8 @@ public static class SemanticText
             substituted++;
         }
         foreach (var e in scan.Escapes) edits.Add((e.Range.Start, e.Range.End, SemanticLiteral.Encode("@")));
+        // a ```calculo block reads the numbers (the line shows the number; the note keeps @Nome)
+        foreach (var s in SemanticCalc.Substitutions(scoped, noteId, calcBlocks)) { edits.Add(s); substituted++; }
 
         var sb = new StringBuilder(text.Length);
         var cursor = 0;

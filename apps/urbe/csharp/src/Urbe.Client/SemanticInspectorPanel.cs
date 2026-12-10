@@ -132,6 +132,11 @@ public sealed class SemanticInspectorPanel : Border
         if (i.Consumers.Count == 0) _body.Children.Add(Plain("Nenhuma nota usa este valor ainda.", UrbeTheme.Text2));
         foreach (var c in i.Consumers)
             _body.Children.Add(NoteRow(c.Path, "bloco " + c.Block + " · linha " + c.Line + (c.ViaName is null ? "" : " · no valor de @" + c.ViaName), "Consumidor: " + c.Path + ", linha " + c.Line, c.Path, c.Excerpt));
+        // the ```calculo blocks that read this value (read-only: the result is computed on reading, never written)
+        _body.Children.Add(Heading("Blocos de cálculo · " + i.CalcConsumers.Count));
+        if (i.CalcConsumers.Count == 0) _body.Children.Add(Plain("Nenhum bloco ```calculo lê este valor.", UrbeTheme.Text2));
+        foreach (var c in i.CalcConsumers)
+            _body.Children.Add(NoteRow(c.Path, "bloco de cálculo " + c.Block + " · linha " + c.Line, "Bloco de cálculo " + c.Block + " em " + c.Path + ", linha " + c.Line, c.Path, c.Excerpt));
         _body.Children.Add(Plain("Somente leitura. Para mudar o valor, edite a linha da declaração.", UrbeTheme.Text3));
     }
 
@@ -182,6 +187,7 @@ public sealed class SemanticInspectorPanel : Border
             SemanticDiagnosticCode.Missing => "Ausente",
             SemanticDiagnosticCode.Ambiguous => "Ambígua",
             SemanticDiagnosticCode.Cycle => "Ciclo",
+            SemanticDiagnosticCode.CalcNotNumeric => "Não numérico",
             _ => "Aviso"
         };
         var head = UrbeTokens.Type.Label.Apply(new TextBlock { Text = kind + " · linha " + d.Line, Foreground = UrbeTheme.Brush(d.Severity == SemanticSeverity.Error ? UrbeTheme.Danger : UrbeTheme.Warn) });

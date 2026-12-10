@@ -44,6 +44,8 @@ public enum SemanticDiagnosticCode
     DuplicateDeclaration,
     /// <summary>Two declarations of one note with the same marker (a copied line).</summary>
     DuplicateAnchor,
+    /// <summary>A <c>@Nome</c> in a <c>```calculo</c> block whose value is not a number.</summary>
+    CalcNotNumeric,
     /// <summary><c>@Nome = </c> with nothing after the sign.</summary>
     EmptyValue,
     /// <summary><c>@Nome.Campo</c> or <c>@Nome(…)</c>: syntax kept for later; the text is left as written.</summary>
@@ -82,6 +84,7 @@ public sealed class SemanticIndex
     private readonly Dictionary<string, SemanticValue> _values = new(StringComparer.Ordinal);
     private readonly Func<SemanticNote, SemanticScan> _scanner;
     private Dictionary<string, List<SemanticDiagnostic>>? _diagnostics;
+    private readonly Dictionary<string, IReadOnlyList<SemanticCalcBlock>> _calcBlocks = new(StringComparer.Ordinal);
 
     private SemanticIndex(Dictionary<string, SemanticNote> notes, Dictionary<string, SemanticScan> scans, Func<SemanticNote, SemanticScan> scanner)
     {
@@ -147,6 +150,17 @@ public sealed class SemanticIndex
     public IReadOnlyCollection<SemanticSymbol> Symbols => _byId.Values;
     public SemanticSymbol? Symbol(string symbolId) => _byId.GetValueOrDefault(symbolId);
     public IReadOnlyList<SemanticSymbol> SymbolsIn(string noteId) => _byNote.GetValueOrDefault(noteId) ?? (IReadOnlyList<SemanticSymbol>)[];
+    /// <summary>The <c>```calculo</c> blocks of the note that read <c>@Nome</c> (a projection of the text, like the scans).</summary>
+    public IReadOnlyList<SemanticCalcBlock> CalcBlocksOf(string noteId)
+    {
+        if (!_notes.TryGetValue(noteId, out var note)) return [];
+        lock (_calcBlocks)
+        {
+            if (!_calcBlocks.TryGetValue(noteId, out var blocks)) _calcBlocks[noteId] = blocks = SemanticCalc.Scan(noteId, note.Text);
+            return blocks;
+        }
+    }
+
     public IReadOnlyList<SemanticSymbol> Named(string name) => _byName.GetValueOrDefault(name) ?? (IReadOnlyList<SemanticSymbol>)[];
 
     /// <summary>
@@ -244,7 +258,7 @@ public sealed class SemanticIndex
     {
         _diagnostics ??= new Dictionary<string, List<SemanticDiagnostic>>(StringComparer.Ordinal);
         if (!_diagnostics.TryGetValue(noteId, out var list))
-            _diagnostics[noteId] = list = _notes.ContainsKey(noteId) ? [.. Compute(_notes[noteId], _scans[noteId]).OrderBy(d => d.Range.Start)] : [];
+            _diagnostics[noteId] = list = _notes.ContainsKey(noteId) ? [.. Compute(_notes[noteId], _scans[noteId]).Concat(CalcDiagnostics(_notes[noteId])).OrderBy(d => d.Range.Start)] : [];
         return list;
     }
 
@@ -301,6 +315,24 @@ public sealed class SemanticIndex
                 yield return Make(SemanticDiagnosticCode.BrokenValue, SemanticSeverity.Warning, u.Range, u.LineNumber, u.Name,
                     "O valor de @" + u.Name + " não pôde ser resolvido (" + Describe(broken) + ").", r.Symbol!.Id);
         }
+    }
+
+    private IEnumerable<SemanticDiagnostic> CalcDiagnostics(SemanticNote note)
+    {
+        foreach (var b in CalcBlocksOf(note.NoteId))
+            foreach (var u in b.Uses)
+            {
+                var v = SemanticCalc.Resolve(this, note.NoteId, u.Name);
+                if (v.Ok) continue;
+                var code = v.Fault switch
+                {
+                    SemanticCalcFault.Missing => SemanticDiagnosticCode.Missing,
+                    SemanticCalcFault.Ambiguous => SemanticDiagnosticCode.Ambiguous,
+                    SemanticCalcFault.NotNumeric => SemanticDiagnosticCode.CalcNotNumeric,
+                    _ => SemanticDiagnosticCode.BrokenValue
+                };
+                yield return new SemanticDiagnostic(code, SemanticSeverity.Warning, note.NoteId, note.Path, u.Range, u.LineNumber, u.Name, v.Message, v.Related);
+            }
     }
 
     public static string Describe(SemanticValue value) => value.Fault switch

@@ -5,6 +5,9 @@ public enum SemanticInspectionState { Resolved, Missing, Ambiguous, Broken }
 /// <summary>A place where the name is used: note, line, the block (blank-line separated paragraph) and the line as written.</summary>
 public sealed record SemanticInspectedUse(string NoteId, string Path, int Line, int Block, string Excerpt, string? ViaName);
 
+/// <summary>A <c>```calculo</c> block that reads the name: note, its order among the note's calculation blocks (1-based), the line of the use and the line as written.</summary>
+public sealed record SemanticInspectedCalc(string NoteId, string Path, string BlockId, int Block, int Line, string Excerpt);
+
 public sealed record SemanticInspectedCandidate(string Id, string Path, int Line);
 
 /// <summary>A name in the open note, for choosing what to inspect.</summary>
@@ -18,7 +21,7 @@ public sealed record SemanticNameEntry(string Name, SemanticInspectionState Stat
 public sealed record SemanticInspection(
     string Name, SemanticInspectionState State, string? Identity, bool Anchored, string? Value, string? ValueProblem,
     string? DeclaringNoteId, string? DeclaringPath, int DeclaringLine,
-    IReadOnlyList<SemanticInspectedUse> Consumers, IReadOnlyList<string> DependsOn, IReadOnlyList<string> DependentNames,
+    IReadOnlyList<SemanticInspectedUse> Consumers, IReadOnlyList<SemanticInspectedCalc> CalcConsumers, IReadOnlyList<string> DependsOn, IReadOnlyList<string> DependentNames,
     IReadOnlyList<SemanticInspectedCandidate> Candidates, IReadOnlyList<string> CycleChain, IReadOnlyList<SemanticDiagnostic> Diagnostics);
 
 public static class SemanticInspector
@@ -42,15 +45,20 @@ public static class SemanticInspector
         var value = index.ValueOf(symbol);
         var diagnostics = index.DiagnosticsOf(symbol.NoteId)
             .Where(d => d.Name == symbol.Name && d.Line == symbol.Line && d.Severity != SemanticSeverity.Info).ToList();
-        diagnostics.AddRange(here.Where(d => d.Code == SemanticDiagnosticCode.BrokenValue && !diagnostics.Contains(d)));
+        diagnostics.AddRange(here.Where(d => d.Code is SemanticDiagnosticCode.BrokenValue or SemanticDiagnosticCode.CalcNotNumeric && !diagnostics.Contains(d)));
         string NameOf(string id) => index.Symbol(id)?.Name ?? id;
-        var uses = graph.ConsumersOf(symbol.Id)
+        var consumers = graph.ConsumersOf(symbol.Id);
+        var calcs = consumers.Where(c => c.CalcBlockId is not null)
+            .Select(c => new SemanticInspectedCalc(c.NoteId, c.Path, c.CalcBlockId!,
+                index.CalcBlocksOf(c.NoteId).FirstOrDefault(b => b.Id == c.CalcBlockId)?.Ordinal ?? 0, c.Line, Excerpt(index.Note(c.NoteId)!.Text, c.Line)))
+            .ToList();
+        var uses = consumers.Where(c => c.CalcBlockId is null)
             .Select(c => new SemanticInspectedUse(c.NoteId, c.Path, c.Line, BlockOf(index.Note(c.NoteId)!.Text, c.Line), Excerpt(index.Note(c.NoteId)!.Text, c.Line), c.ViaSymbolId is { } v ? NameOf(v) : null))
             .ToList();
         return new SemanticInspection(
             symbol.Name, value.Ok ? SemanticInspectionState.Resolved : SemanticInspectionState.Broken, symbol.Id, symbol.Anchored,
             value.Text, value.Ok ? null : SemanticIndex.Describe(value),
-            symbol.NoteId, symbol.Path, symbol.Line, uses,
+            symbol.NoteId, symbol.Path, symbol.Line, uses, calcs,
             [.. graph.DependenciesOf(symbol.Id).Select(NameOf).Distinct(StringComparer.Ordinal)],
             [.. graph.DirectDependentSymbols(symbol.Id).Select(NameOf).Distinct(StringComparer.Ordinal)],
             [],
@@ -65,6 +73,7 @@ public static class SemanticInspector
         var seen = new List<(int At, string Name, bool Declares)>();
         foreach (var d in scan.Declarations) seen.Add((d.NameRange.Start, d.Name, true));
         foreach (var u in scan.Usages.Where(u => u.Kind == SemanticUsageKind.Reference)) seen.Add((u.Range.Start, u.Name, false));
+        foreach (var u in index.CalcBlocksOf(noteId).SelectMany(b => b.Uses)) seen.Add((u.Range.Start, u.Name, false));
         var result = new List<SemanticNameEntry>();
         foreach (var group in seen.OrderBy(s => s.At).GroupBy(s => s.Name, StringComparer.Ordinal))
         {
@@ -75,13 +84,16 @@ public static class SemanticInspector
                 SemanticResolutionKind.Ambiguous => SemanticInspectionState.Ambiguous,
                 _ => index.ValueOf(r.Symbol!).Ok ? SemanticInspectionState.Resolved : SemanticInspectionState.Broken
             };
+            // a calculation that cannot use the value (not a number) is a problem of this note's reading
+            if (state == SemanticInspectionState.Resolved && index.CalcBlocksOf(noteId).SelectMany(b => b.Uses).Any(u => u.Name == group.Key && !SemanticCalc.Resolve(index, noteId, u.Name).Ok))
+                state = SemanticInspectionState.Broken;
             result.Add(new SemanticNameEntry(group.Key, state, group.Any(g => g.Declares)));
         }
         return result;
     }
 
     private static SemanticInspection Empty(string name, SemanticInspectionState state, IReadOnlyList<SemanticInspectedCandidate> candidates, IReadOnlyList<SemanticDiagnostic> diagnostics) =>
-        new(name, state, null, false, null, null, null, null, 0, [], [], [], candidates, [], diagnostics);
+        new(name, state, null, false, null, null, null, null, 0, [], [], [], [], candidates, [], diagnostics);
 
     private static string? LineText(string text, int line)
     {
