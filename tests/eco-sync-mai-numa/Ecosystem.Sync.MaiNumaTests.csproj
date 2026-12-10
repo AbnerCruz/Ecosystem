@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Prova B (pré-requisito), ADR-0054 (proposto): a Mai executa um pedido durável e entrega notas a um espaço do eco-sync como
+    principal de escopo restrito; um cofre de pasta real do Numa as recebe como notas comuns, pelo sync que já existe.
+    Mora fora dos três componentes de propósito: a Mai não referencia o servidor nem o Numa (só o contrato de fio e o perfil
+    `numa.note`), o Numa não referencia a Mai, o servidor não conhece nenhum dos dois (NN-002, NN-007). Aqui é o único lugar que os conhece.
+    Provedor de modelo: falso e determinístico (ScriptedModel da suíte da Mai, declarado como simulado). Nenhuma chamada paga, nenhuma chave real.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <NoWarn>$(NoWarn);xUnit1051;CS8632;CS8618;CS8600;CS8602;CS8604;CS8603;CS8625</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\platform\eco-sync\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
+    <ProjectReference Include="..\..\apps\urbe\csharp\src\Urbe.Client\Urbe.Client.csproj" />
+    <ProjectReference Include="..\..\apps\institution\src\Institution.Core\Institution.Core.csproj" />
+    <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\TestHost.cs" Link="Support\TestHost.cs" />
+    <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
+    <Compile Include="..\..\apps\institution\tests\Institution.Tests\Harness.cs" Link="Support\MaiHarness.cs" />
+  </ItemGroup>
+</Project>
