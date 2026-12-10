@@ -192,7 +192,10 @@ public sealed partial class Customization
         catch (JsonException) { return []; }
     }
 
-    private static string ApprovalKey(string path) => "Numa::" + path;
+    /// <summary>The scope under which plugin approvals are kept on the device (<c>Numa::&lt;path&gt;</c>); backups collect and apply under the same one.</summary>
+    public const string ApprovalScope = "Numa";
+
+    private static string ApprovalKey(string path) => ApprovalScope + "::" + path;
 
     /// <summary>lista(): the plugin files with their state. The native app cannot run them: "aprovado" only records the owner's approval of this exact code.</summary>
     public IReadOnlyList<PluginEntry> Plugins()

@@ -497,4 +497,58 @@ public sealed class VaultArchiveTests
 
         return output.ToArray();
     }
+
+    private static VaultExportState PluginState(params (string Path, string ApprovalJson)[] approvals)
+    {
+        var manifest = VaultExportManifestCodec.Parse("{\"format\":\"urbe-export\",\"formatVersion\":1,\"exportedAt\":\"2026-10-04T00:00:00Z\",\"files\":[],\"state\":{\"plugins\":{"
+            + string.Join(",", approvals.Select(a => System.Text.Json.JsonSerializer.Serialize(a.Path) + ":" + a.ApprovalJson)) + "}}}");
+        Assert.Equal(VaultExportManifestState.Current, manifest.State);
+        return manifest.Manifest!.State;
+    }
+
+    /// <summary>F5: restore lists the approvals it cannot honour (plugin missing, another version) and writes only the ones that hold.</summary>
+    [Fact]
+    public void PluginApprovalsAreCheckedAgainstTheRestoredVault_MissingAndChangedAreListedNotWritten()
+    {
+        var good = "export default 1;";
+        var approved = LegacyPlugins.Fingerprint("export default 'v1';");
+        var state = PluginState(
+            ("Personalização/plugins/ok.js", "{\"hash\":\"" + LegacyPlugins.Fingerprint(good) + "\",\"em\":1}"),
+            ("Personalização/plugins/sumiu.js", "{\"hash\":\"" + approved + "\"}"),
+            ("Personalização/plugins/mudou.js", "\"" + approved + "\""),
+            ("Personalização/plugins/estranho.js", "42"));
+        var vault = new Dictionary<string, string>
+        {
+            ["Personalização/plugins/ok.js"] = good,
+            ["Personalização/plugins/mudou.js"] = "export default 'v2';",
+            ["Personalização/plugins/estranho.js"] = good
+        };
+        var destination = new Dictionary<string, string> { ["urbe.plugins.v1"] = "{\"Numa::outro.js\":{\"hash\":\"sha256:zz\"}}" };
+
+        var result = VaultExportStatePolicy.Apply(destination, state, "Numa", vault);
+
+        Assert.Equal(["Personalização/plugins/ok.js"], result.PluginsApplied);
+        Assert.Equal(
+            [("Personalização/plugins/estranho.js", PluginRestoreIssueKind.Unreadable),
+             ("Personalização/plugins/mudou.js", PluginRestoreIssueKind.Changed),
+             ("Personalização/plugins/sumiu.js", PluginRestoreIssueKind.Missing)],
+            result.PluginIssues.OrderBy(i => i.Path, StringComparer.Ordinal).Select(i => (i.Path, i.Kind)).ToArray());
+        Assert.All(result.PluginIssues, i => Assert.Contains(i.Path, i.Describe()));
+        using var written = JsonDocument.Parse(result.Writes["urbe.plugins.v1"]);
+        var keys = written.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(["Numa::Personalização/plugins/ok.js", "Numa::outro.js"], keys);
+    }
+
+    [Fact]
+    public void WhenNoApprovalHolds_NothingIsWrittenAndTheDestinationApprovalsStayAsTheyWere()
+    {
+        var state = PluginState(("a.js", "{\"hash\":\"sha256:aa\"}"));
+        var result = VaultExportStatePolicy.Apply(new Dictionary<string, string> { ["urbe.plugins.v1"] = "{}" }, state, "Numa", new Dictionary<string, string>());
+        Assert.DoesNotContain("urbe.plugins.v1", result.Writes.Keys);
+        Assert.Equal(PluginRestoreIssueKind.Missing, Assert.Single(result.PluginIssues).Kind);
+        // without the vault's files nothing is judged: the older behaviour, kept for callers that have none
+        var unchecked_ = VaultExportStatePolicy.Apply(null, state, "Numa");
+        Assert.Contains("urbe.plugins.v1", unchecked_.Writes.Keys);
+        Assert.Empty(unchecked_.PluginIssues);
+    }
 }

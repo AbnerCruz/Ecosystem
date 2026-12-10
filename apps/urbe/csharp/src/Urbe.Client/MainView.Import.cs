@@ -291,11 +291,25 @@ public sealed partial class MainView
     private async Task ApplyBackupPreferencesAsync(ImportInspection inspection)
     {
         if (inspection.Manifest?.State is not { } state || state.LocalStorage.Count == 0 && (state.Plugins?.Count ?? 0) == 0) return;
+        // F5: what the backup approved is checked against the restored vault: an approval is applied only for a plugin that is
+        // there with the code that was approved; the rest is listed, never written silently
+        var result = VaultExportStatePolicy.Apply(Customization.Device.All(), state, Customization.ApprovalScope, Customization.Documents);
+        var told = new List<string>();
+        if (result.PluginsApplied.Count > 0)
+            told.Add("Plugins que serão autorizados neste aparelho (o código é o que foi aprovado): " + string.Join(", ", result.PluginsApplied) + ".");
+        if (result.PluginIssues.Count > 0)
+            told.Add("Aprovações do backup que NÃO serão aplicadas:\n" + string.Join("\n", result.PluginIssues.Select(i => "• " + i.Describe())));
+        if (result.Writes.Count == 0)
+        {
+            if (told.Count > 0) await Dialogs.AlertAsync("Preferências do backup", string.Join("\n\n", told));
+            return;
+        }
+        var detail = told.Count > 0 ? "\n\n" + string.Join("\n\n", told) : "";
         if (!await Dialogs.ConfirmAsync("Preferências do backup",
-                "Aplicar as preferências deste backup? Permissões de plugins incluídas também serão autorizadas neste aparelho; mantenha as atuais se não confiar na origem.",
+                "Aplicar as preferências deste backup?" + (result.PluginsApplied.Count > 0 ? " As permissões de plugins listadas abaixo também serão autorizadas neste aparelho; mantenha as atuais se não confiar na origem." : "") + detail,
                 "Aplicar preferências", cancel: "Manter atuais"))
             return;
-        foreach (var (key, value) in VaultExportStatePolicy.Apply(Customization.Device.All(), state, "Urbe").Writes)
+        foreach (var (key, value) in result.Writes)
             Customization.Device.Set(key, value);
         SyncPlugins();
     }
