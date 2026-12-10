@@ -817,6 +817,8 @@ public sealed partial class MainView : Grid
         if (_vault is not null)
             items.Add(new("Sincronização", UrbeTheme.Icons.Connections, _syncStatus.Phase == NoteSyncPhase.Off ? "Desligada. Mantém este vault igual em outros aparelhos" : _syncStatus.Label, Run: ShowSyncSettingsAsync));
         if (_vault is not null)
+            items.Add(new("Pedir à Mai", UrbeTheme.Icons.Assistant, Mai.Enabled ? "Trabalhos longos feitos mesmo com o Numa fechado" : "Desligada. O Numa funciona por inteiro sem ela", Run: ShowMaiAsync));
+        if (_vault is not null)
             items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
         items.Add(new("Assistente", UrbeTheme.Icons.Assistant, "Agentes que pesquisam, escrevem e organizam o vault", Run: () => { ToggleAssistant(); return Task.CompletedTask; }));
         items.Add(new("Publicações", UrbeTheme.Icons.Page, "Livros, artigos e páginas feitos de notas reais", Run: ShowPublicationsAsync));

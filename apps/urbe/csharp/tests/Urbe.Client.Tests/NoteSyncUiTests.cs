@@ -30,13 +30,14 @@ public sealed partial class HeadlessUiTests
         public string Disk(string path) => File.ReadAllText(Path.Combine(Vault, path));
     }
 
-    private static async Task<SyncRig> OpenSyncRigAsync(Func<ISyncAuthority, ISyncAuthority>? wrap = null, NoteSyncOptions? options = null, ISyncUiThread? ui = null)
+    private static async Task<SyncRig> OpenSyncRigAsync(Func<ISyncAuthority, ISyncAuthority>? wrap = null, NoteSyncOptions? options = null, ISyncUiThread? ui = null, Action<string>? seed = null, double width = 412, double height = 860)
     {
         var dir = Path.Combine(Path.GetTempPath(), "urbe-syncui-" + Guid.NewGuid().ToString("N"));
         var vault = Path.Combine(dir, "vault");
         Directory.CreateDirectory(vault);
         File.WriteAllText(Path.Combine(vault, "Alfa.md"), "# Alfa\n\nPrimeira nota.\n");
         File.WriteAllText(Path.Combine(vault, "Beta.md"), "# Beta\n\nSegunda nota.\n");
+        seed?.Invoke(vault);
         var remote = new InMemorySyncAuthority();
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")))
         {
@@ -45,7 +46,7 @@ public sealed partial class HeadlessUiTests
             SyncOptions = options ?? new NoteSyncOptions { Debounce = TimeSpan.FromMilliseconds(40), MaxWait = TimeSpan.FromSeconds(2), RetryDelays = [TimeSpan.FromMilliseconds(80)], DeferredRetry = TimeSpan.FromMilliseconds(80) }
         };
         if (ui is not null) view.SyncUiThread = ui;
-        var window = new Window { Width = 412, Height = 860, Content = view };
+        var window = new Window { Width = width, Height = height, Content = view };
         window.Show();
         var rig = new SyncRig { Dir = dir, Vault = vault, DeviceFolder = Path.Combine(dir, "assistant"), View = view, Window = window, Remote = remote };
         view.SyncStatusChanged += s => { if (rig.Phases.Count == 0 || rig.Phases[^1] != s.Phase) rig.Phases.Add(s.Phase); };

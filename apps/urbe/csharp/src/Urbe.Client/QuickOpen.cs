@@ -411,6 +411,7 @@ public sealed class SearchFeature
         Register("workspace.diagnostics", "Diagnóstico do workspace", "Workspace", () => _ = view.ShowDiagnosticsAsync());
         Register("workspace.appData", "Dados do aplicativo", "Workspace", () => _ = view.ShowAppDataAsync());
         Register("workspace.sync", "Sincronização", "Workspace", () => _ = view.ShowSyncSettingsAsync());
+        Register("workspace.mai", "Pedir à Mai", "Workspace", () => _ = view.ShowMaiAsync());
         Register("tutorial.menu", "Tutorial: abrir ou restaurar", "Ajuda", () => _ = view.ShowTutorialMenuAsync());
         Register("ui.settings", "Configurações", "Aplicativo", () => _ = view.ShowSettingsAsync());
         Register("ui.assistant", "Assistente", "Aplicativo", view.ToggleAssistant);
