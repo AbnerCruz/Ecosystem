@@ -1,6 +1,6 @@
-# observed.txt - raw output of: dotnet bin/Release/net10.0/NumaR21R23Lab.dll <scratch-dir>
-# date=2026-12-10T10:51:48Z sdk=10.0.405 tested_commit=ef7316850a8f7c99d3534b54e91985874f08c597
-root=<scratch>/numa-1107-lab-45681d08 os=Unix 6.18.44.1478 runtime=10.0.16
+# observed.txt - raw output of: dotnet bin/Release/net10.0/NumaR21R23Lab.dll <scratch-dir>  (POST-FIX run; pre-fix run kept in observed.pre-fix.txt)
+# date=2026-12-10T11:14:15Z sdk=10.0.405 tested_commit=adf778e (fixes ad08970 = F1, adf778e = F2; lab replay updated in the following commit)
+root=<scratch>/numa-1107-lab-516717b3 os=Unix 6.18.44.1478 runtime=10.0.16
 filesystem case-sensitive probe: True
 
 === NUM-R21: rename vs edit, delete vs edit, case-only rename ===
@@ -47,10 +47,15 @@ filesystem case-sensitive probe: True
        Ref.md still contains [[Alpha]]: True (referrers are only rewritten by in-app renames)
 [PASS] R21.2e legacy files intact
 [PROBE] R21.3 rename + edit outside the app while closed
-       id before=id-alpha-0001, id after=doc_b2aa2e0f-6ae0-4d8f-9fc4-9716ec6e8eb7, identity-kept=False, notice=(none)
+       id before=id-alpha-0001, id after=doc_8fe4266f-ca9d-4ec3-9867-ae75651006bd, identity-kept=False, notice=Notas sumiram fora do app sem correspondência segura; estas entraram como notas novas, com outro id: Epsilon.md.
 [PASS] R21.3b no text lost: Epsilon.md bytes still contain the original and the external edit
-[FAIL] R21.3c identity of rename+edit preserved (id stable)
-       before=id-alpha-0001 after=doc_b2aa2e0f-6ae0-4d8f-9fc4-9716ec6e8eb7
+[PASS] R21.3c tiny note (3 lines) renamed+edited: no id is guessed, and the new id is announced (never silent)
+       before=id-alpha-0001 after=doc_8fe4266f-ca9d-4ec3-9867-ae75651006bd notice=Notas sumiram fora do app sem correspondência segura; estas entraram como notas novas, com outro id: Epsilon.md.
+[PASS] R21.3d rename + small edit of a 12-line note, unambiguous: id kept and announced
+       before=doc_d2a310d7-1893-4d9e-bd2d-879b43cc6e57 after=doc_d2a310d7-1893-4d9e-bd2d-879b43cc6e57 notice=Renomeada e editada fora do app, reconhecida pelo texto parecido: Longa2.md.
+[PASS] R21.3d2 legacy files intact
+[PASS] R21.3e two similar candidates are ambiguous: neither inherits an id (no wrong merge), notice shown
+       X=doc_efc1bb1d-00a5-4c97-babb-43a6730b3480 Y=doc_26f423a2-b555-4859-b6d4-06ea1b5ce4d3 notice=Notas sumiram fora do app sem correspondência segura; estas entraram como notas novas, com outro id: X.md, Y.md.
 [PASS] R21.4a rename after an external edit is refused (VaultChangedOutsideException)
        ex=VaultChangedOutsideException: A pasta foi modificada fora do Numa. Reabra o vault antes de salvar para evitar sobrescrever dados.
 [PASS] R21.4b refused rename leaves the externally edited bytes intact, no Zeta.md created
@@ -96,11 +101,11 @@ filesystem case-sensitive probe: True
 
 === NUM-R23: snapshot / backup and restore to a fresh directory ===
        source files:
-       74674e59a604  .urbe/identity.json
+       e779285628c0  .urbe/identity.json
        799da3da0cad  .urbe/mapa.json
        3d32f6784931  .urbe/mundo.json
-       05706612de6f  .urbe/notas.json
-       04d51c632ef0  .urbe/trash.v2.json
+       feaaab2bc851  .urbe/notas.json
+       36d494349077  .urbe/trash.v2.json
        a76bfbed67cc  Alpha.md
        d824d42549ff  Pasta/Sub/Aninhada.md
        96030559b3db  Pasta/foto.png
@@ -121,15 +126,14 @@ filesystem case-sensitive probe: True
        src=4 restored=4
 [PASS] R23.9 trash survived the restore (deleted Bom.md recoverable with its id)
 [PASS] R23.10 restored vault's legacy files still intact after the app opened it
-[FAIL] R23.11 empty folder 'PastaVazia' survives the backup/restore (Explorer folders equal)
-       source=[Pasta,Pasta/Sub,PastaVazia] restored=[Pasta,Pasta/Sub]
+[PASS] R23.11 empty folder 'PastaVazia' survives the backup/restore (Explorer folders equal)
+       source=[Pasta,Pasta/Sub,PastaVazia] restored=[Pasta,Pasta/Sub,PastaVazia]
 [PROBE] R23.11b recorded empty folder after opening + saving the restored vault
-       notas.json of the restored vault mentions PastaVazia: False (it did before the open: True)
+       notas.json of the restored vault mentions PastaVazia: True (it did before the open: True)
 [PROBE] R23.12 zip fidelity of the manifest state / dependencies
        state.LocalStorage keys=[urbe.explorer.v2], plugins=[demo-plugin]; VaultExportStatePolicy.Apply writes plugin approvals back without checking plugin presence/version (no 'missing dependency' diagnosis exists in Urbe.Core).
 [PASS] R23.13 a tampered backup (one byte flipped in a note) is refused at inspection, before any write
        O backup não confere com seu manifesto.
 [PASS] R23.14 the fresh restore target was not written by the refused tampered backup attempt
 
-SUMMARY pass=45 fail=2 probes=8
-exit=1
+SUMMARY pass=50 fail=0 probes=8

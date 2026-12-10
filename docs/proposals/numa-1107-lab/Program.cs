@@ -119,7 +119,33 @@ try
         Probe("R21.3", "rename + edit outside the app while closed", $"id before={id}, id after={newId}, identity-kept={newId == id}, notice={s2.Notice ?? "(none)"}");
         Check("R21.3b", "no text lost: Epsilon.md bytes still contain the original and the external edit",
             File.ReadAllText(Path.Combine(dir, "Epsilon.md")).Contains("Texto da nota Alpha") && File.ReadAllText(Path.Combine(dir, "Epsilon.md")).Contains("Linha nova"));
-        Check("R21.3c", "identity of rename+edit preserved (id stable)", newId == id, $"before={id} after={newId}");
+        // Alpha is a 3-line note: too little text to tell notes apart, so by design no identity is guessed (fix of F1) but it is never silent.
+        Check("R21.3c", "tiny note (3 lines) renamed+edited: no id is guessed, and the new id is announced (never silent)", newId != id && s2.Notice is { Length: > 0 } && s2.Notice.Contains("Epsilon.md"), $"before={id} after={newId} notice={s2.Notice ?? "(none)"}");
+    }
+
+    // ---- R21.3d/e (fix of F1): realistic notes, rename + edit while closed
+    {
+        string Body(string tag) => string.Join("\n", Enumerable.Range(1, 12).Select(i => $"{tag} linha {i} com texto suficiente para ser única")) + "\n";
+        var dir = NewVault("r21-3d");
+        File.WriteAllText(Path.Combine(dir, "Longa.md"), Body("longa"));
+        var s = await Open(dir); var id = s.Lib.Store.Get("Longa.md")!.Id; await s.PersistAsync();
+        File.Move(Path.Combine(dir, "Longa.md"), Path.Combine(dir, "Longa2.md"));
+        File.AppendAllText(Path.Combine(dir, "Longa2.md"), "uma linha acrescentada fora do app\n");
+        var s2 = await Open(dir);
+        var newId = s2.Lib.Store.Get("Longa2.md")?.Id;
+        Check("R21.3d", "rename + small edit of a 12-line note, unambiguous: id kept and announced", newId == id && s2.Notice is { Length: > 0 } && s2.Notice.Contains("texto parecido"), $"before={id} after={newId} notice={s2.Notice ?? "(none)"}");
+        Check("R21.3d2", "legacy files intact", LegacyIntact(dir));
+
+        var dir2 = NewVault("r21-3e");
+        File.WriteAllText(Path.Combine(dir2, "Um.md"), Body("mesmo"));
+        File.WriteAllText(Path.Combine(dir2, "Dois.md"), Body("mesmo") + "diferença do dois\n");
+        var t = await Open(dir2); var idUm = t.Lib.Store.Get("Um.md")!.Id; var idDois = t.Lib.Store.Get("Dois.md")!.Id; await t.PersistAsync();
+        File.Move(Path.Combine(dir2, "Um.md"), Path.Combine(dir2, "X.md")); File.AppendAllText(Path.Combine(dir2, "X.md"), "edição x\n");
+        File.Move(Path.Combine(dir2, "Dois.md"), Path.Combine(dir2, "Y.md")); File.AppendAllText(Path.Combine(dir2, "Y.md"), "edição y\n");
+        var t2 = await Open(dir2);
+        var ix = t2.Lib.Store.Get("X.md")?.Id; var iy = t2.Lib.Store.Get("Y.md")?.Id;
+        Check("R21.3e", "two similar candidates are ambiguous: neither inherits an id (no wrong merge), notice shown",
+            ix != idUm && ix != idDois && iy != idUm && iy != idDois && ix != iy && t2.Notice is { Length: > 0 } && t2.Notice.Contains("outro id"), $"X={ix} Y={iy} notice={t2.Notice ?? "(none)"}");
     }
 
     // ---- R21.4 edit vs rename: external edit while the app is open, then app renames
@@ -356,9 +382,14 @@ sealed class Session
         if (s._identity is not null)
         {
             var res = LegacyIdentity.Reconcile(items, s._identity);
-            if (res.Ambiguous.Count > 0) s.Notice = "Notas idênticas apareceram fora do app: entraram como notas novas.";
-            else if (res.Renames.Count == 1) s.Notice = "Uma nota renomeada fora do app foi reconhecida: " + res.Renames[0].To + ".";
-            else if (res.Renames.Count > 1) s.Notice = res.Renames.Count + " notas renomeadas ou movidas fora do app foram reconhecidas.";
+            var notices = new List<string>();
+            if (res.Ambiguous.Count > 0) notices.Add("Notas idênticas apareceram fora do app: entraram como notas novas.");
+            else if (res.Renames.Count == 1) notices.Add("Uma nota renomeada fora do app foi reconhecida: " + res.Renames[0].To + ".");
+            else if (res.Renames.Count > 1) notices.Add(res.Renames.Count + " notas renomeadas ou movidas fora do app foram reconhecidas.");
+            // fix of F1 (MainView.OpeningIds): rename+edit recognized only when unambiguous; otherwise said out loud
+            if (res.SimilarRenames.Count > 0) notices.Add("Renomeada e editada fora do app, reconhecida pelo texto parecido: " + string.Join(", ", res.SimilarRenames.Select(r => r.To)) + ".");
+            if (res.Unpaired.Count > 0) notices.Add("Notas sumiram fora do app sem correspondência segura; estas entraram como notas novas, com outro id: " + string.Join(", ", res.Unpaired) + ".");
+            if (notices.Count > 0) s.Notice = string.Join(" ", notices);
         }
         var ids = new Dictionary<string, string>(StringComparer.Ordinal); var used = new HashSet<string>(StringComparer.Ordinal);
         foreach (var i in items) if (i.Id is { } id && used.Add(id)) ids[i.Path] = id;

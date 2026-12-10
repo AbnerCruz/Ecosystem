@@ -1,0 +1,136 @@
+# PRE-FIX run (product commit ef73168), kept for before/after comparison. Post-fix run: observed.txt
+# observed.txt - raw output of: dotnet bin/Release/net10.0/NumaR21R23Lab.dll <scratch-dir>
+# date=2026-12-10T10:51:48Z sdk=10.0.405 tested_commit=ef7316850a8f7c99d3534b54e91985874f08c597
+root=<scratch>/numa-1107-lab-45681d08 os=Unix 6.18.44.1478 runtime=10.0.16
+filesystem case-sensitive probe: True
+
+=== NUM-R21: rename vs edit, delete vs edit, case-only rename ===
+[PASS] R21.1a first open takes the id from the 1.8.4 map (id-alpha-0001)
+       id=id-alpha-0001
+[PASS] R21.1b rename: Gamma.md has the exact bytes of Alpha.md, Alpha.md gone
+[PASS] R21.1c rename: in-memory id unchanged
+       Ref.md after rename:
+       # Ref
+       
+       Wiki: [[Gamma]] e [[Gamma|apelido]] e [[Gamma#seção]].
+       Markdown: [ver](Gamma.md).
+       Inexistente: [[Fantasma]].
+       
+[PASS] R21.1d wiki links [[Alpha]], alias and #section rewritten; Markdown link rewritten
+[PASS] R21.1e the unresolved pre-existing [[Fantasma]] link untouched
+[PASS] R21.1f after reopen id of Gamma.md is the same (notas.json)
+       id=id-alpha-0001
+[PASS] R21.1g notas.json has no stale Alpha.md key
+       {
+        "versao": 1,
+        "notas": {
+         "Gamma.md": {
+          "id": "id-alpha-0001",
+          "criado": "2026-01-01",
+          "modificado": "2026-12-10"
+         },
+         "Ref.md": {
+          "id": "id-ref-0002",
+          "criado": "2026-01-01",
+          "modificado": "2026-12-10"
+         }
+        },
+        "pastas": []
+       }
+[PASS] R21.1h .urbe/mapa.json and mundo.json byte-identical after rename+reopen
+[PASS] R21.2a external rename (same bytes): id kept via identity.json
+       before=id-alpha-0001 after=id-alpha-0001
+[PASS] R21.2b external rename is announced (identity notice)
+       notice=Uma nota renomeada fora do app foi reconhecida: Delta.md.
+[PASS] R21.2c links in Ref.md that now point to nothing are diagnosable (not silent)
+       unresolved=Alpha,Fantasma
+[PROBE] R21.2d external rename does not rewrite referrers
+       Ref.md still contains [[Alpha]]: True (referrers are only rewritten by in-app renames)
+[PASS] R21.2e legacy files intact
+[PROBE] R21.3 rename + edit outside the app while closed
+       id before=id-alpha-0001, id after=doc_b2aa2e0f-6ae0-4d8f-9fc4-9716ec6e8eb7, identity-kept=False, notice=(none)
+[PASS] R21.3b no text lost: Epsilon.md bytes still contain the original and the external edit
+[FAIL] R21.3c identity of rename+edit preserved (id stable)
+       before=id-alpha-0001 after=doc_b2aa2e0f-6ae0-4d8f-9fc4-9716ec6e8eb7
+[PASS] R21.4a rename after an external edit is refused (VaultChangedOutsideException)
+       ex=VaultChangedOutsideException: A pasta foi modificada fora do Numa. Reabra o vault antes de salvar para evitar sobrescrever dados.
+[PASS] R21.4b refused rename leaves the externally edited bytes intact, no Zeta.md created
+[PASS] R21.4c stale in-app save over an external edit refused, disk untouched
+       ex=VaultChangedOutsideException: A pasta foi modificada fora do Numa. Reabra o vault antes de salvar para evitar sobrescrever dados.
+[PASS] R21.5a in-app save of a note deleted outside is refused and does NOT silently recreate the file
+       ex=VaultChangedOutsideException: A pasta foi modificada fora do Numa. Reabra o vault antes de salvar para evitar sobrescrever dados.
+[PASS] R21.5b the unsaved text is still in the app's memory (nothing lost by the refusal)
+[PASS] R21.5c in-app delete after an external edit is refused; edited file and trash intact
+       ex=VaultChangedOutsideException
+[PASS] R21.5d delete moves Alpha.md to trash.v2.json, file gone, record without the note
+[PASS] R21.5e restore from trash after reopen: same id, same bytes
+       id=id-alpha-0001
+[PASS] R21.5f legacy files intact after delete/restore
+[PASS] R21.6a PlanRename(Nota.md -> nota.md) yields exactly nota.md (not 'nota (2).md')
+       plan=nota.md
+[PASS] R21.6b case-only rename executes
+[PASS] R21.6c exactly one of Nota.md/nota.md on disk, now lower-case, bytes identical
+       files=Alpha.md,Liga.md,nota.md,Ref.md
+[PASS] R21.6d id stable across case-only rename (memory and after reopen)
+[PROBE] R21.6e Liga.md after case-only rename
+       Veja [[nota]] e [x](nota.md).
+       
+[PASS] R21.6f creating a new note 'NOTA' when nota.md exists gets a unique, case-insensitive-safe name
+       plan=NOTA (2).md
+[PROBE] R21.7 two files differing only by case (Dup.md / dup.md) on a case-sensitive disk
+       InvalidDataException: Caminho duplicado no vault: dup.md
+[PASS] R21.7b such a vault opens with both notes visible, or is refused with a clear message (no silent drop)
+       InvalidDataException: Caminho duplicado no vault: dup.md
+[PASS] R21.7c neither file was modified by the open attempt
+
+=== NUM-R24: broken link target after delete ===
+[PASS] R24.1 after deleting Alpha.md the referrer's links to it are listed as unresolved (diagnosed)
+       before=[Fantasma] after=[Alpha,Fantasma]
+[PASS] R24.2 referrer text not silently rewritten or stripped on delete
+[PASS] R24.3 backlinks of the deleted note no longer resolve (index returns none, no exception)
+[PROBE] R24.4 broken Markdown link [ver](Alpha.md)
+       no Urbe.Core/Client API found that diagnoses it (UrbeDocument.Links holds wiki links only; KnowledgeIndex.Links drops unresolved ones). The lab's own regex finds it: [Alpha.md] -- this is the LAB's check, not an app capability.
+[PASS] R24.5 restoring the note makes the links resolve again
+       unresolved=Fantasma
+[PROBE] R24.6 states of E/17:39 (broken / revoked / transitive cascade)
+       Numa has a single state: a wiki link either resolves in the store or is absent from KnowledgeIndex.Links; there is no revoked/transitive state model (see README FINDINGS).
+
+=== NUM-R23: snapshot / backup and restore to a fresh directory ===
+       source files:
+       74674e59a604  .urbe/identity.json
+       799da3da0cad  .urbe/mapa.json
+       3d32f6784931  .urbe/mundo.json
+       05706612de6f  .urbe/notas.json
+       04d51c632ef0  .urbe/trash.v2.json
+       a76bfbed67cc  Alpha.md
+       d824d42549ff  Pasta/Sub/Aninhada.md
+       96030559b3db  Pasta/foto.png
+       e451f5a83009  Referencia.md
+       526eca4db73d  sem-fim-de-linha.md
+[PASS] R23.1 snapshot taken without touching the source vault (hashes before == after export)
+[PASS] R23.2 export manifest lists every file with SHA-256 and verifies against the entries
+       manifest=10 files=10 source=10; missing from zip: []
+[PASS] R23.3 secrets (AI key) are not exported in the state
+[PASS] R23.4 inspection recognises the zip as an Urbe export with the manifest
+       kind=HistoricalVault files=10
+       restore result: written=10 removed=0 unchanged=0
+[PASS] R23.5 every source file restored byte-for-byte (SHA-256), none missing/extra
+       missing=[] extra=[] different=[]
+[PASS] R23.6 .urbe/notas.json identical (ids/dates/folders preserved byte-for-byte)
+[PASS] R23.7 .urbe/mapa.json and mundo.json identical in source (never rewritten) and in the restored copy
+[PASS] R23.8 opening the restored vault gives the same ids for every note
+       src=4 restored=4
+[PASS] R23.9 trash survived the restore (deleted Bom.md recoverable with its id)
+[PASS] R23.10 restored vault's legacy files still intact after the app opened it
+[FAIL] R23.11 empty folder 'PastaVazia' survives the backup/restore (Explorer folders equal)
+       source=[Pasta,Pasta/Sub,PastaVazia] restored=[Pasta,Pasta/Sub]
+[PROBE] R23.11b recorded empty folder after opening + saving the restored vault
+       notas.json of the restored vault mentions PastaVazia: False (it did before the open: True)
+[PROBE] R23.12 zip fidelity of the manifest state / dependencies
+       state.LocalStorage keys=[urbe.explorer.v2], plugins=[demo-plugin]; VaultExportStatePolicy.Apply writes plugin approvals back without checking plugin presence/version (no 'missing dependency' diagnosis exists in Urbe.Core).
+[PASS] R23.13 a tampered backup (one byte flipped in a note) is refused at inspection, before any write
+       O backup não confere com seu manifesto.
+[PASS] R23.14 the fresh restore target was not written by the refused tampered backup attempt
+
+SUMMARY pass=45 fail=2 probes=8
+exit=1
