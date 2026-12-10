@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-06",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T13:02:39Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "0fae72d",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/",
+    "apps/urbe/csharp/tests/",
+    "apps/urbe/docs/csharp/SYNC.md",
+    "platform/eco-sync/README.md",
+    "tests/eco-sync-numa/",
+    "docs/proposals/numa-1107-lab/screens/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-06.json"
+  ],
+  "work_completed": [
+    "G2 DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "Fatia 5 (c44e962): dialogo de sync sem truncamentos, toggle do produto, erro obsoleto limpo, variante desktop; 13 capturas regeneradas e revisadas.",
+    "Fatia 5 (4c35b66, 731ca8d, 0fae72d): sync de pastas (inclusive vazias, exclusao remota so se vazia) e anexos em blocos enderecados por hash de ate 512 KiB, manifesto por ultimo (parcial nunca referenciado, NUM-R08), retomada, verificacao de hash, limite derivado do servidor com mensagem exata; contrato wire v1 inalterado."
+  ],
+  "verification": [
+    {
+      "check": "eco-sync-numa (reexecutado pelo coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0fae72d",
+      "evidence": "14/14, servidor real em loopback, anexo de 1,7 MB, conexao cortada no meio do envio"
+    },
+    {
+      "check": "Urbe.Core.Tests / Urbe.Client.Tests / eco-sync (relatado pelo agente)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0fae72d",
+      "evidence": "1999, 772, 15"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0fae72d",
+      "evidence": "22/22"
+    }
+  ],
+  "known_issues": [
+    "Android nao compilado; sem FileStampAsync no Android; nenhuma validacao em aparelho.",
+    "Anexo lido inteiro em memoria.",
+    "No telefone, dialogo em estado de conflito rola e os botoes ficam abaixo da dobra.",
+    "DEC-0074 pendente."
+  ],
+  "next_actions": [
+    "Mai: avaliar PR desta branch para o integrador oficial.",
+    "Build Android e Desktop (Windows/Linux) em CI e artefatos (Prova E parcial).",
+    "Identidade/contas apos DEC-0074; integracao Mai (IA) como proxima frente da fundacao."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
