@@ -37,7 +37,12 @@ public static class EcoSyncServer
             if (request is null) return Error(400, "invalid_input", "corpo ausente");
             if (Validation.Check(request, options.MaxBodyBytes) is { } problem)
                 return Error(problem.Contains("limite") ? 413 : 400, problem.Contains("limite") ? "payload_too_large" : "invalid_input", problem);
-            return Results.Json(store.Push(space, request), Wire.Json);
+            try { return Results.Json(store.Push(space, request), Wire.Json); }
+            catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode is 5 or 6) // SQLITE_BUSY / SQLITE_LOCKED: another process holds the database; nothing was written
+            {
+                http.HttpContext.Response.Headers.RetryAfter = "1";
+                return Results.StatusCode(503); // transport-level retry signal, outside the v1 error envelope; the same op is idempotent
+            }
         });
 
         app.MapGet(Base + "/spaces/{space}/pull", async (string space, HttpRequest http, CancellationToken ct) =>
@@ -52,7 +57,14 @@ public static class EcoSyncServer
                 return Error(400, "invalid_input", "limit fora de 1.." + options.MaxPullLimit);
             var type = http.Query["type"].FirstOrDefault();
             if (type is not null && !Validation.Token(type, 64)) return Error(400, "invalid_input", "type inválido");
-            return store.Pull(space, after, limit, type) is { } page
+            PullResponse? page;
+            try { page = store.Pull(space, after, limit, type); }
+            catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode is 5 or 6)
+            {
+                http.HttpContext.Response.Headers.RetryAfter = "1";
+                return Results.StatusCode(503);
+            }
+            return page is not null
                 ? Results.Json(page, Wire.Json)
                 : Error(400, "invalid_input", "cursor além da cabeça do espaço (emitido por outra história ou por um backup mais novo); recomece sem cursor");
         });

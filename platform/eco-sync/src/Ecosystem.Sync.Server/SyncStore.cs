@@ -30,6 +30,9 @@ public sealed class SyncStore : IDisposable
             PRIMARY KEY(space, replica, op));
         """;
 
+    /// <summary>How long a request waits for a lock held by someone else (another process) before giving up; the same value for the busy handler and the command timeout.</summary>
+    public const int BusySeconds = 5;
+
     private readonly string _connectionString;
     private readonly SqliteConnection _writer;
     private readonly object _writeLock = new();
@@ -40,7 +43,7 @@ public sealed class SyncStore : IDisposable
         _maxBody = maxBodyBytes;
         var dir = Path.GetDirectoryName(Path.GetFullPath(databasePath));
         if (dir is not null) Directory.CreateDirectory(dir);
-        _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false }.ToString();
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false, DefaultTimeout = BusySeconds }.ToString();
         _writer = Open();
         Exec(_writer, "PRAGMA journal_mode=WAL");
         Exec(_writer, Schema);
@@ -51,7 +54,7 @@ public sealed class SyncStore : IDisposable
     {
         var c = new SqliteConnection(_connectionString);
         c.Open();
-        Exec(c, "PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;");
+        Exec(c, "PRAGMA synchronous=FULL; PRAGMA busy_timeout=" + BusySeconds * 1000);
         return c;
     }
 
