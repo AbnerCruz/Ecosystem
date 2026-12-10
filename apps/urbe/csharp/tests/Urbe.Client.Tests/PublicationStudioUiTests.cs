@@ -102,7 +102,7 @@ public sealed partial class HeadlessUiTests
             var project = view.PublicationsStudio.Project!;
             Assert.Equal(new[] { "Bairro/Sub/Dois.md", "Bairro/Um.md" },
                 project.Sources.Select(s => view.Documents!.Get(s.DocumentId)!.Path));
-            Assert.DoesNotContain("Fonte aninhada", File.ReadAllText(Path.Combine(vault, "Publicações", "Do bairro.publication.json")));
+            Assert.DoesNotContain("Fonte aninhada", (await ReadSavedAsync(Path.Combine(vault, "Publicações", "Do bairro.publication.json"))));
             view.PublicationsStudio.Close();
 
             // Existing shortcut ID stays valid but cannot resurrect the retired editor.

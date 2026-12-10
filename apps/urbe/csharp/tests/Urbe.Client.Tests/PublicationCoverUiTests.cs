@@ -10,6 +10,20 @@ namespace Urbe.Client.Tests;
 
 public sealed partial class HeadlessUiTests
 {
+    /// <summary>
+    /// Reads a file the app saves in the background. The saver holds it exclusively while it writes, so a read that lands in that
+    /// window gets an IOException ("being used by another process"); that is a race of the test, not a failure of the app. Wait
+    /// (pumping the dispatcher) until the writer lets go instead of reading blind.
+    /// </summary>
+    internal static async Task<string> ReadSavedAsync(string path)
+    {
+        for (var i = 0; ; i++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (IOException) when (i < 200) { await Pump(); }
+        }
+    }
+
     /// <summary>CST-159: on a phone, a note of the book becomes its cover with one tap; it goes first, stays there and is saved.</summary>
     [Fact]
     public async Task PublicationCover_ANoteBecomesTheCoverWithOneTap() =>
@@ -51,8 +65,8 @@ public sealed partial class HeadlessUiTests
                 { for (int k = 0; k < 30; k++) { Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); } window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "cover-phone.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
                 // the cover has no move button, and the piece after it moves down only if there is somewhere to go
                 Assert.False(Has("Mover fonte para baixo") || Has("Mover fonte para cima"));
-                for (int j = 0; j < 80 && !File.ReadAllText(target).Contains("\"cover\""); j++) await Pump();
-                Assert.Contains("\"cover\"", File.ReadAllText(target));
+                for (int j = 0; j < 80 && !(await ReadSavedAsync(target)).Contains("\"cover\""); j++) await Pump();
+                Assert.Contains("\"cover\"", await ReadSavedAsync(target));
                 // the notes are untouched
                 Assert.Equal("# Águas\n\nContos de Lia Vale\n", File.ReadAllText(Path.Combine(vault, "Capa.md")));
                 Click(Named("Deixar de ser a capa"));

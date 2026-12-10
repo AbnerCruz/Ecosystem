@@ -35,7 +35,7 @@ public sealed partial class HeadlessUiTests
             ClickButtonWithText(view.Dialogs, "Criar");
             await run;
             await Settle(window, view);
-            var made = Urbe.Core.PublicationProjectCodec.Parse(File.ReadAllText(Path.Combine(vault, "Publicações", "Segundo.publication.json")));
+            var made = Urbe.Core.PublicationProjectCodec.Parse((await ReadSavedAsync(Path.Combine(vault, "Publicações", "Segundo.publication.json"))));
             Assert.Equal("Crianças", made.Audience);
             Assert.Equal("#225588", made.Design.Accent);
             Assert.Empty(made.Sources);
