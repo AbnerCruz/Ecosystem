@@ -72,7 +72,8 @@ public sealed record PushRequest
         ExpectedRevision ?? "", Revision, Key ?? "", BodyHash ?? ""));
 }
 
-public sealed record Receipt(string OpId, string RecordId, string Revision, long Seq);
+/// <param name="Author">Optional, additive (1.x): the authenticated principal that wrote the revision, set by the server from the bearer token only.</param>
+public sealed record Receipt(string OpId, string RecordId, string Revision, long Seq, string? Author = null);
 
 public sealed record PushResponse
 {
@@ -83,7 +84,8 @@ public sealed record PushResponse
     public string? Message { get; init; }
 }
 
-public sealed record Delta(long Seq, string RecordType, string RecordId, string Revision, string? Key, bool Deleted, string? Body);
+/// <param name="Author">Optional, additive (1.x): the authenticated principal that wrote this revision (server-assigned from the token; null for rows written before authorship existed).</param>
+public sealed record Delta(long Seq, string RecordType, string RecordId, string Revision, string? Key, bool Deleted, string? Body, string? Author = null);
 
 public sealed record PullResponse(IReadOnlyList<Delta> Deltas, string? NextCursor, bool HasMore);
 

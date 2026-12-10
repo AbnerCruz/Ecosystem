@@ -31,7 +31,8 @@
         "opId": { "type": "string" },
         "recordId": { "type": "string" },
         "revision": { "type": "string" },
-        "seq": { "type": "integer", "minimum": 0, "description": "Position in the ordered stream of the space (per space, increasing)." }
+        "seq": { "type": "integer", "minimum": 0, "description": "Position in the ordered stream of the space (per space, increasing)." },
+        "author": { "type": "string", "description": "Additive, optional (1.x). The authenticated principal that wrote this revision, assigned by the server from the bearer token only: never read from the request (pushRequest refuses an 'author' member) and never derived from replicaId. Absent on rows written before authorship existed and on conflict receipts." }
       }
     },
     "pushResponse": {
@@ -57,7 +58,8 @@
         "revision": { "type": "string" },
         "key": { "type": ["string", "null"] },
         "deleted": { "type": "boolean", "description": "Tombstone: body is absent and the record never comes back." },
-        "body": { "type": ["string", "null"] }
+        "body": { "type": ["string", "null"] },
+        "author": { "type": "string", "description": "Additive, optional (1.x). The authenticated principal that wrote this revision, assigned by the server from the bearer token only: never read from the request (pushRequest refuses an 'author' member) and never derived from replicaId. Absent on rows written before authorship existed." }
       }
     },
     "pullResponse": {

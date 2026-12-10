@@ -24,5 +24,7 @@ Auth and isolation: `Authorization: Bearer <token>` resolved on every request. 4
 A space the principal was not granted answers **404** (the same as a non-existent one); a read-only grant pushing
 answers **403**. Limits: body <= `maxBodyBytes` (413), pull `limit` <= `maxPullLimit` (400), ids/keys length-bounded (400).
 
+Authorship (additive, optional): the server stamps every revision with the authenticated principal (`author` on pull deltas and on accepted/duplicate receipts), taken only from the bearer token. The request cannot carry it (unknown member, 400) and `replicaId` is a device label, never an identity. Idempotency receipts are scoped per principal, so another principal reusing a `replicaId`/`opId` can neither read nor poison them. Pull cursors beyond the space head answer 400 (restore from an older backup: restart without a cursor); a busy database answers 503 with `Retry-After` (retry the same op).
+
 Compatibility: additive changes keep `1.x` and clients must ignore response members they do not know; the server refuses
 unknown request members. Incompatible changes move the path to `/v2`.

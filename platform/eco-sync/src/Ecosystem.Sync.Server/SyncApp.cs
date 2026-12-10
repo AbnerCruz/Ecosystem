@@ -37,7 +37,7 @@ public static class EcoSyncServer
             if (request is null) return Error(400, "invalid_input", "corpo ausente");
             if (Validation.Check(request, options.MaxBodyBytes) is { } problem)
                 return Error(problem.Contains("limite") ? 413 : 400, problem.Contains("limite") ? "payload_too_large" : "invalid_input", problem);
-            try { return Results.Json(store.Push(space, request), Wire.Json); }
+            try { return Results.Json(store.Push(space, request, auth.Principal!.Id), Wire.Json); }
             catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode is 5 or 6) // SQLITE_BUSY / SQLITE_LOCKED: another process holds the database; nothing was written
             {
                 http.HttpContext.Response.Headers.RetryAfter = "1";

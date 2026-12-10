@@ -15,18 +15,18 @@ public sealed class SyncStore : IDisposable
         CREATE TABLE IF NOT EXISTS spaces(space TEXT PRIMARY KEY, head_seq INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS records(
             space TEXT NOT NULL, type TEXT NOT NULL, id TEXT NOT NULL,
-            revision TEXT NOT NULL, key TEXT, key_fold TEXT, body TEXT, body_hash TEXT,
+            revision TEXT NOT NULL, key TEXT, key_fold TEXT, body TEXT, body_hash TEXT, author TEXT,
             deleted INTEGER NOT NULL CHECK(deleted IN (0,1)), seq INTEGER NOT NULL,
             PRIMARY KEY(space, type, id), CHECK(deleted = (body IS NULL)));
         CREATE UNIQUE INDEX IF NOT EXISTS records_live_key ON records(space, type, key_fold) WHERE deleted = 0 AND key_fold IS NOT NULL;
         CREATE TABLE IF NOT EXISTS log(
             space TEXT NOT NULL, seq INTEGER NOT NULL, type TEXT NOT NULL, id TEXT NOT NULL,
-            revision TEXT NOT NULL, key TEXT, body TEXT, deleted INTEGER NOT NULL,
+            revision TEXT NOT NULL, key TEXT, body TEXT, deleted INTEGER NOT NULL, author TEXT,
             PRIMARY KEY(space, seq));
         CREATE TABLE IF NOT EXISTS receipts(
             space TEXT NOT NULL, replica TEXT NOT NULL, op TEXT NOT NULL, fingerprint TEXT NOT NULL,
             outcome TEXT NOT NULL, record_id TEXT NOT NULL, revision TEXT, seq INTEGER NOT NULL,
-            canonical TEXT, reason TEXT, message TEXT,
+            canonical TEXT, reason TEXT, message TEXT, author TEXT,
             PRIMARY KEY(space, replica, op));
         """;
 
@@ -47,7 +47,18 @@ public sealed class SyncStore : IDisposable
         _writer = Open();
         Exec(_writer, "PRAGMA journal_mode=WAL");
         Exec(_writer, Schema);
+        foreach (var table in new[] { "records", "log", "receipts" }) EnsureAuthorColumn(table); // databases created before authorship keep their rows, with author NULL
         Exec(_writer, "INSERT OR IGNORE INTO meta(k,v) VALUES('schema','1')");
+    }
+
+    private void EnsureAuthorColumn(string table)
+    {
+        using (var cmd = _writer.CreateCommand())
+        {
+            cmd.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name='author'";
+            if (cmd.ExecuteScalar() is not null) return;
+        }
+        Exec(_writer, $"ALTER TABLE {table} ADD COLUMN author TEXT");
     }
 
     private SqliteConnection Open()
@@ -71,52 +82,57 @@ public sealed class SyncStore : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
+    private static string ScopedReplica(string author, string replica) => author + "/" + replica; // replica ids have no '/', so the split is unambiguous
+
     private sealed record Head(string Revision, string? Key, string? BodyHash, string? Body, bool Deleted, long Seq);
 
-    public PushResponse Push(string space, PushRequest r)
+    /// <param name="author">The authenticated principal id: the only source of authorship. Nothing the client sends can set or change it.</param>
+    public PushResponse Push(string space, PushRequest r, string author)
     {
         lock (_writeLock)
         {
             using var tx = _writer.BeginTransaction(deferred: false); // BEGIN IMMEDIATE: one writer, no lost updates
-            var response = PushInTransaction(space, r);
+            var response = PushInTransaction(space, r, author);
             tx.Commit();
             return response;
         }
     }
 
-    private PushResponse PushInTransaction(string space, PushRequest r)
+    private PushResponse PushInTransaction(string space, PushRequest r, string author)
     {
         var fingerprint = r.Fingerprint();
-        using (var cmd = _writer.CreateCommand())
+        // idempotency receipts are scoped to the authenticated principal: another principal cannot read, replay or poison them by reusing a replicaId/opId.
+        // Receipts written before authorship existed (author NULL, plain replica key) are still honoured so retries across an upgrade stay idempotent.
+        foreach (var (replicaKey, legacy) in new[] { (ScopedReplica(author, r.ReplicaId!), false), (r.ReplicaId!, true) })
         {
-            cmd.CommandText = "SELECT fingerprint,outcome,revision,seq,canonical,reason,message FROM receipts WHERE space=$s AND replica=$r AND op=$o";
-            cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$r", r.ReplicaId); cmd.Parameters.AddWithValue("$o", r.OpId);
+            using var cmd = _writer.CreateCommand();
+            cmd.CommandText = "SELECT fingerprint,outcome,revision,seq,canonical,reason,message,author FROM receipts WHERE space=$s AND replica=$r AND op=$o" + (legacy ? " AND author IS NULL" : "");
+            cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$r", replicaKey); cmd.Parameters.AddWithValue("$o", r.OpId);
             using var rd = cmd.ExecuteReader();
-            if (rd.Read())
+            if (!rd.Read()) continue;
+            if (rd.GetString(0) != fingerprint)
+                return Rejected(RejectReason.KeyMismatch, "mesma chave de idempotência, conteúdo diferente");
+            var outcome = rd.GetString(1);
+            var receiptAuthor = rd.IsDBNull(7) ? null : rd.GetString(7);
+            var receipt = new Receipt(r.OpId!, r.RecordId!, rd.IsDBNull(2) ? "" : rd.GetString(2), rd.GetInt64(3), outcome == PushOutcome.Accepted ? receiptAuthor : null);
+            return outcome switch
             {
-                if (rd.GetString(0) != fingerprint)
-                    return Rejected(RejectReason.KeyMismatch, "mesma chave de idempotência, conteúdo diferente");
-                var outcome = rd.GetString(1);
-                var receipt = new Receipt(r.OpId!, r.RecordId!, rd.IsDBNull(2) ? "" : rd.GetString(2), rd.GetInt64(3));
-                return outcome switch
-                {
-                    PushOutcome.Accepted => new PushResponse { Outcome = PushOutcome.Duplicate, Receipt = receipt },
-                    PushOutcome.Conflict => new PushResponse { Outcome = PushOutcome.Conflict, Receipt = receipt, CanonicalRevision = rd.GetString(4) },
-                    _ => Rejected(rd.GetString(5), rd.GetString(6)),
-                };
-            }
+                PushOutcome.Accepted => new PushResponse { Outcome = PushOutcome.Duplicate, Receipt = receipt },
+                PushOutcome.Conflict => new PushResponse { Outcome = PushOutcome.Conflict, Receipt = receipt, CanonicalRevision = rd.GetString(4) },
+                _ => Rejected(rd.GetString(5), rd.GetString(6)),
+            };
         }
 
         // payload that does not match what it claims: refused, not remembered (the client may fix and retry with the same key only if identical)
         if (r.Kind == PushKind.Put && Wire.Sha256Hex(r.Body!) != r.BodyHash) return Rejected(RejectReason.Invalid, "bodyHash não confere com o body");
 
         var head = LoadHead(space, r.RecordType!, r.RecordId!);
-        if (head is { Deleted: true }) return Remember(space, r, fingerprint, Rejected(RejectReason.Tombstoned, "registro excluído"), head.Seq);
+        if (head is { Deleted: true }) return Remember(space, r, author, fingerprint, Rejected(RejectReason.Tombstoned, "registro excluído"), head.Seq);
         if (head is null && (r.Kind != PushKind.Put || r.ExpectedRevision is not null))
             return Rejected(RejectReason.Invalid, "registro desconhecido");
         var current = HeadSeq(space);
         if (head is not null && r.ExpectedRevision != head.Revision)
-            return Remember(space, r, fingerprint, new PushResponse
+            return Remember(space, r, author, fingerprint, new PushResponse
             {
                 Outcome = PushOutcome.Conflict,
                 Receipt = new Receipt(r.OpId!, r.RecordId!, head.Revision, current),
@@ -134,22 +150,23 @@ public sealed class SyncStore : IDisposable
 
         var key = r.Kind == PushKind.Delete ? head!.Key : r.Key;
         if (r.Kind != PushKind.Delete && key is not null && KeyTaken(space, r.RecordType!, r.RecordId!, key.ToLowerInvariant()))
-            return Remember(space, r, fingerprint, Rejected(RejectReason.KeyCollision, "chave em uso"), current);
+            return Remember(space, r, author, fingerprint, Rejected(RejectReason.KeyCollision, "chave em uso"), current);
 
         var seq = current + 1;
-        Upsert(space, r, key, r.Kind == PushKind.Delete ? null : key?.ToLowerInvariant(), body, bodyHash, r.Kind == PushKind.Delete, seq);
-        var accepted = new PushResponse { Outcome = PushOutcome.Accepted, Receipt = new Receipt(r.OpId!, r.RecordId!, r.Revision!, seq) };
-        return Remember(space, r, fingerprint, accepted, seq);
+        Upsert(space, r, author, key, r.Kind == PushKind.Delete ? null : key?.ToLowerInvariant(), body, bodyHash, r.Kind == PushKind.Delete, seq);
+        var accepted = new PushResponse { Outcome = PushOutcome.Accepted, Receipt = new Receipt(r.OpId!, r.RecordId!, r.Revision!, seq, author) };
+        return Remember(space, r, author, fingerprint, accepted, seq);
     }
 
     private static PushResponse Rejected(string reason, string message) =>
         new() { Outcome = PushOutcome.Rejected, Reason = reason, Message = message };
 
-    private PushResponse Remember(string space, PushRequest r, string fingerprint, PushResponse response, long seq)
+    private PushResponse Remember(string space, PushRequest r, string author, string fingerprint, PushResponse response, long seq)
     {
         using var cmd = _writer.CreateCommand();
-        cmd.CommandText = "INSERT INTO receipts(space,replica,op,fingerprint,outcome,record_id,revision,seq,canonical,reason,message) VALUES($s,$r,$o,$f,$out,$id,$rev,$seq,$can,$rea,$msg)";
-        cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$r", r.ReplicaId); cmd.Parameters.AddWithValue("$o", r.OpId);
+        cmd.CommandText = "INSERT INTO receipts(space,replica,op,fingerprint,outcome,record_id,revision,seq,canonical,reason,message,author) VALUES($s,$r,$o,$f,$out,$id,$rev,$seq,$can,$rea,$msg,$au)";
+        cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$r", ScopedReplica(author, r.ReplicaId!)); cmd.Parameters.AddWithValue("$o", r.OpId);
+        cmd.Parameters.AddWithValue("$au", author);
         cmd.Parameters.AddWithValue("$f", fingerprint); cmd.Parameters.AddWithValue("$out", response.Outcome); cmd.Parameters.AddWithValue("$id", r.RecordId);
         cmd.Parameters.AddWithValue("$rev", (object?)response.Receipt?.Revision ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$seq", seq);
@@ -187,7 +204,7 @@ public sealed class SyncStore : IDisposable
         return cmd.ExecuteScalar() is not null;
     }
 
-    private void Upsert(string space, PushRequest r, string? key, string? fold, string? body, string? bodyHash, bool deleted, long seq)
+    private void Upsert(string space, PushRequest r, string author, string? key, string? fold, string? body, string? bodyHash, bool deleted, long seq)
     {
         using (var cmd = _writer.CreateCommand())
         {
@@ -198,23 +215,24 @@ public sealed class SyncStore : IDisposable
         using (var cmd = _writer.CreateCommand())
         {
             cmd.CommandText = """
-                INSERT INTO records(space,type,id,revision,key,key_fold,body,body_hash,deleted,seq) VALUES($s,$t,$i,$rev,$k,$kf,$b,$bh,$d,$q)
-                ON CONFLICT(space,type,id) DO UPDATE SET revision=$rev,key=$k,key_fold=$kf,body=$b,body_hash=$bh,deleted=$d,seq=$q
+                INSERT INTO records(space,type,id,revision,key,key_fold,body,body_hash,deleted,seq,author) VALUES($s,$t,$i,$rev,$k,$kf,$b,$bh,$d,$q,$au)
+                ON CONFLICT(space,type,id) DO UPDATE SET revision=$rev,key=$k,key_fold=$kf,body=$b,body_hash=$bh,deleted=$d,seq=$q,author=$au
                 """;
-            Bind(cmd, space, r, key, fold, body, bodyHash, deleted, seq);
+            Bind(cmd, space, r, author, key, fold, body, bodyHash, deleted, seq);
             cmd.ExecuteNonQuery();
         }
         using (var cmd = _writer.CreateCommand())
         {
-            cmd.CommandText = "INSERT INTO log(space,seq,type,id,revision,key,body,deleted) VALUES($s,$q,$t,$i,$rev,$k,$b,$d)";
-            Bind(cmd, space, r, key, fold, body, bodyHash, deleted, seq);
+            cmd.CommandText = "INSERT INTO log(space,seq,type,id,revision,key,body,deleted,author) VALUES($s,$q,$t,$i,$rev,$k,$b,$d,$au)";
+            Bind(cmd, space, r, author, key, fold, body, bodyHash, deleted, seq);
             cmd.ExecuteNonQuery();
         }
     }
 
-    private static void Bind(SqliteCommand cmd, string space, PushRequest r, string? key, string? fold, string? body, string? bodyHash, bool deleted, long seq)
+    private static void Bind(SqliteCommand cmd, string space, PushRequest r, string author, string? key, string? fold, string? body, string? bodyHash, bool deleted, long seq)
     {
         cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$t", r.RecordType); cmd.Parameters.AddWithValue("$i", r.RecordId);
+        cmd.Parameters.AddWithValue("$au", author);
         cmd.Parameters.AddWithValue("$rev", r.Revision); cmd.Parameters.AddWithValue("$q", seq); cmd.Parameters.AddWithValue("$d", deleted ? 1 : 0);
         cmd.Parameters.AddWithValue("$k", (object?)key ?? DBNull.Value);
         if (cmd.CommandText.Contains("$kf")) cmd.Parameters.AddWithValue("$kf", (object?)fold ?? DBNull.Value);
@@ -239,12 +257,12 @@ public sealed class SyncStore : IDisposable
         var deltas = new List<Delta>();
         using (var cmd = c.CreateCommand())
         {
-            cmd.CommandText = "SELECT seq,type,id,revision,key,deleted,body FROM log WHERE space=$s AND seq>$a AND ($t IS NULL OR type=$t) ORDER BY seq LIMIT $n";
+            cmd.CommandText = "SELECT seq,type,id,revision,key,deleted,body,author FROM log WHERE space=$s AND seq>$a AND ($t IS NULL OR type=$t) ORDER BY seq LIMIT $n";
             cmd.Parameters.AddWithValue("$s", space); cmd.Parameters.AddWithValue("$a", after);
             cmd.Parameters.AddWithValue("$t", (object?)type ?? DBNull.Value); cmd.Parameters.AddWithValue("$n", limit + 1);
             using var rd = cmd.ExecuteReader();
             while (rd.Read())
-                deltas.Add(new Delta(rd.GetInt64(0), rd.GetString(1), rd.GetString(2), rd.GetString(3), rd.IsDBNull(4) ? null : rd.GetString(4), rd.GetInt64(5) == 1, rd.IsDBNull(6) ? null : rd.GetString(6)));
+                deltas.Add(new Delta(rd.GetInt64(0), rd.GetString(1), rd.GetString(2), rd.GetString(3), rd.IsDBNull(4) ? null : rd.GetString(4), rd.GetInt64(5) == 1, rd.IsDBNull(6) ? null : rd.GetString(6), rd.IsDBNull(7) ? null : rd.GetString(7)));
         }
         var more = deltas.Count > limit;
         if (more) deltas.RemoveAt(deltas.Count - 1);
