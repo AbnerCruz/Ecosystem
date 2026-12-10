@@ -44,13 +44,17 @@ public static class EcoSyncServer
         {
             var auth = await Authorize(http, resolver, space, write: false, ct);
             if (auth.Failure is { } denied) return denied;
+            // each parameter at most once: "limit=5&limit=6x" must not be read as one thing by a proxy and another by us
+            if (http.Query["cursor"].Count > 1 || http.Query["limit"].Count > 1 || http.Query["type"].Count > 1) return Error(400, "invalid_input", "parâmetro repetido");
             if (!Cursor.TryDecode(http.Query["cursor"].FirstOrDefault(), out var after)) return Error(400, "invalid_input", "cursor inválido");
             var limit = options.DefaultPullLimit;
-            if (http.Query["limit"].FirstOrDefault() is { } l && (!int.TryParse(l, out limit) || limit < 1 || limit > options.MaxPullLimit))
+            if (http.Query["limit"].FirstOrDefault() is { } l && (l.Length is 0 or > 9 || !l.All(char.IsAsciiDigit) || (limit = int.Parse(l, System.Globalization.CultureInfo.InvariantCulture)) < 1 || limit > options.MaxPullLimit))
                 return Error(400, "invalid_input", "limit fora de 1.." + options.MaxPullLimit);
             var type = http.Query["type"].FirstOrDefault();
             if (type is not null && !Validation.Token(type, 64)) return Error(400, "invalid_input", "type inválido");
-            return Results.Json(store.Pull(space, after, limit, type), Wire.Json);
+            return store.Pull(space, after, limit, type) is { } page
+                ? Results.Json(page, Wire.Json)
+                : Error(400, "invalid_input", "cursor além da cabeça do espaço (emitido por outra história ou por um backup mais novo); recomece sem cursor");
         });
 
         return app;

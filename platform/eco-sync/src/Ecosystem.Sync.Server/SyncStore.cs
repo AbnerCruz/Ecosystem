@@ -220,7 +220,8 @@ public sealed class SyncStore : IDisposable
     }
 
     /// <summary>One page of the ordered stream after <paramref name="after"/>, optionally for one record type.</summary>
-    public PullResponse Pull(string space, long after, int limit, string? type)
+    /// <summary>Null when <paramref name="after"/> is beyond the space head: such a cursor was not issued by this history (tampering, or a restore from an older backup) and honouring it would silently skip future operations.</summary>
+    public PullResponse? Pull(string space, long after, int limit, string? type)
     {
         using var c = Open();
         using var tx = c.BeginTransaction(deferred: true); // one snapshot for the page and the head it reports
@@ -231,6 +232,7 @@ public sealed class SyncStore : IDisposable
             cmd.Parameters.AddWithValue("$s", space);
             head = cmd.ExecuteScalar() is long l ? l : 0;
         }
+        if (after > head) return null;
         var deltas = new List<Delta>();
         using (var cmd = c.CreateCommand())
         {
@@ -258,6 +260,9 @@ public static class Cursor
     {
         seq = 0;
         if (cursor is null) return true;
-        return cursor.StartsWith("c1.", StringComparison.Ordinal) && long.TryParse(cursor.AsSpan(3), out seq) && seq >= 0;
+        // digits only, canonical form (no sign, blanks, leading zeros or non-ASCII digits): one spelling per cursor
+        var digits = cursor.AsSpan(cursor.StartsWith("c1.", StringComparison.Ordinal) ? 3 : cursor.Length);
+        return digits.Length is > 0 and <= 18 && (digits.Length == 1 || digits[0] != '0') && digits.ToString().All(char.IsAsciiDigit)
+            && long.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out seq);
     }
 }

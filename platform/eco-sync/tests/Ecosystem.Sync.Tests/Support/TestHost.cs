@@ -58,6 +58,12 @@ public sealed class TestHost : IAsyncDisposable
 
     public async Task RestartAsync() { await StopAsync(); await BootAsync(); }
 
+    /// <summary>Stops the server, lets <paramref name="mutate"/> touch the database files (restore, damage), then boots on the same file.</summary>
+    public async Task RestartWithAsync(Action<string> mutate) { await StopAsync(); mutate(DbPath); await BootAsync(); }
+
+    public int Port => _port;
+    public string Dir => _dir;
+
     public async ValueTask DisposeAsync()
     {
         await StopAsync();
