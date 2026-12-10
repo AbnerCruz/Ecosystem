@@ -116,7 +116,7 @@ public static class VaultWriter
         if (original is not null)
         {
             var originalBytes = original.Bytes.ToArray();
-            if (string.Equals(Encoding.UTF8.GetString(originalBytes), content, StringComparison.Ordinal)) return originalBytes;
+            if (SameText(originalBytes, content)) return originalBytes;
             if (!IsValidUtf8(originalBytes))
                 throw new InvalidDataException(
                     "O arquivo foi alterado, mas sua codificação original " +
@@ -125,6 +125,15 @@ public static class VaultWriter
         }
         return Encoding.UTF8.GetBytes(content);
     }
+
+    /// <summary>
+    /// True when the file's bytes already are <paramref name="content"/> as the reader shows it: the plain UTF-8 text or
+    /// the text under a BOM (UTF-8, UTF-16). The reader strips the BOM from <see cref="VaultDocument.Text"/>, so comparing
+    /// only with the raw UTF-8 decode rewrote an untouched BOM note without it (NUM-R11).
+    /// </summary>
+    private static bool SameText(byte[] originalBytes, string content) =>
+        string.Equals(Encoding.UTF8.GetString(originalBytes), content, StringComparison.Ordinal) ||
+        string.Equals(VaultReader.TryDecode(originalBytes), content, StringComparison.Ordinal);
 
     public static VaultWriteResult Plan(VaultWriteRequest request)
     {
@@ -196,8 +205,7 @@ public static class VaultWriter
                 // ANSI/Latin-1 Markdown file would otherwise have invalid
                 // bytes converted to UTF-8 replacement characters merely
                 // because a different note was edited.
-                if (string.Equals(Encoding.UTF8.GetString(originalBytes),
-                    document.Content, StringComparison.Ordinal))
+                if (SameText(originalBytes, document.Content))
                 {
                     desired[document.Path] = originalBytes;
                     continue;

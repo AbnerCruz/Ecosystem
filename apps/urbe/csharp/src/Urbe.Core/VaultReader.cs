@@ -639,7 +639,7 @@ public static class VaultReader
         return VaultTextFiles.IsText(path);
     }
 
-    private static string TryDecode(byte[] bytes)
+    internal static string TryDecode(byte[] bytes)
     {
         // Imported text is stored byte-for-byte, including UTF-16 BOM. Keep the canonical
         // vault reader able to reopen it instead of displaying UTF-16 bytes as corrupt UTF-8.
