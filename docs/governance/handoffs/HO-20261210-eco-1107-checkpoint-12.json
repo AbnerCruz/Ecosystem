@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-12",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T21:42:22Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "4a633760f6ab09aa78b3563f2cee3b9cc6f88b20",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Inspetor semântico somente leitura (identidade, valor, declarante, consumidores por nota/bloco, diagnósticos) e grafo de dependências com invalidação transitiva e detecção de ciclos (Tarjan), 17 testes Core + 2 de UI (4a633760f).",
+    "Tabela de dados tipados mínima na UI sobre ITypedDataStore (criar, linhas, edição, colunas derivadas, reabertura) (c150e9195). numa.data.op NÃO foi adicionado ao perfil: o esquema v1 só aceita chave por path; documentado em DATA.md e guardado por teste.",
+    "Anteriores: checkpoint 11 (rename/âncora/Fonte, lab vertical loopback)."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client, eco-sync-numa em worktree limpo (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4a633760f",
+      "evidence": "22/22; ok; 297 casos; Core 2096/2096; Client 792/792; eco-sync-numa 89/89"
+    }
+  ],
+  "known_issues": [
+    "Nada validado em aparelho; tudo headless/loopback; modelo da fatia vertical roteirizado.",
+    "Inspetor é só leitura e a invalidação (SemanticGraph.Between) ainda não é consumida pelo editor/leitura; sem cancelamento; critério #3 parcial.",
+    "TypedDataTableView não está ligada à navegação do app; tipos de coluna por texto; sem Reference/obrigatório/único na UI.",
+    "numa.data.op no perfil exige extensão do esquema do perfil (decisão de contrato, ADR) — não feito.",
+    "Um flake não identificado (1/792 no Client) visto uma vez pelo agente M com builds concorrentes; reexecuções verdes (a minha também).",
+    "Referências: rename só na paleta; Fonte por blocos sem destaque; selos de IA impedem âncora/rename; sem Nota.Nome/ponte calculo.",
+    "Revisão independente (§10.5) não realizada."
+  ],
+  "next_actions": [
+    "Ligar o Inspetor/invalidação à leitura reativa; ligar a tabela tipada à navegação; decidir extensão do esquema do perfil para numa.data.op (ADR).",
+    "Linux CI/release via Mai; fixture beta 70 (R11); keystore por Mai/proprietário; revisor independente via Mai/proprietário."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
