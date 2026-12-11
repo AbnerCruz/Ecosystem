@@ -33,7 +33,7 @@ public sealed class CourseEndToEndTests : IAsyncDisposable
         try { Directory.Delete(_dir, true); } catch (IOException) { }
     }
 
-    private static string Repo()
+    internal static string Repo()
     {
         for (var d = AppContext.BaseDirectory; d != null; d = Path.GetDirectoryName(d))
             if (File.Exists(Path.Combine(d, "ecosystem.json"))) return d;
@@ -43,7 +43,7 @@ public sealed class CourseEndToEndTests : IAsyncDisposable
     // ------------------------------------------------------------------------------------------ the SIMULATED model
 
     /// <summary>OpenAI-compatible endpoint answering from a script that is a function of the conversation (the count of tool results seen), so a retried call gets the same answer.</summary>
-    private sealed class ScriptedProvider : IAsyncDisposable
+    internal sealed class ScriptedProvider : IAsyncDisposable
     {
         private readonly HttpListener _l = new();
         public int Port { get; }
@@ -124,7 +124,7 @@ public sealed class CourseEndToEndTests : IAsyncDisposable
 
     // ------------------------------------------------------------------------------------------ the REAL Mai server process
 
-    private sealed class MaiProcess : IAsyncDisposable
+    internal sealed class MaiProcess : IAsyncDisposable
     {
         private Process? _p;
         private readonly string _data;
