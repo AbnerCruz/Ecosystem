@@ -1,0 +1,54 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261205-institution-instalacao-limpa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-05T09:08:49.000Z",
+  "agent": { "id": "claude-code-institution", "kind": "ai-agent" },
+  "task_id": "INST-4",
+  "component": "institution",
+  "state": "review",
+  "branch": "ccr-c61b92c8-sl3ghr-limpo",
+  "base_commit": "a677deb6dfa9eb675dca185b6bc51e1bdc69be46",
+  "commit": "0b9df0c",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1092",
+  "files_changed": [
+    "apps/institution/deploy/vps/bootstrap.sh",
+    "apps/institution/deploy/linux/install.sh",
+    "apps/institution/docs/DEPLOY-VPS.md",
+    "apps/institution/docs/RELATORIO-DE-TESTES.md",
+    "apps/institution/README.md",
+    "apps/institution/VERSION",
+    "apps/institution/src/Institution.Android/MainActivity.cs",
+    "apps/institution/src/Institution.Android/Screens2.cs",
+    "apps/institution/src/Institution.Android/Ui.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/tests/Institution.Tests/CleanInstallAndViewTests.cs"
+  ],
+  "work_completed": [
+    "Direção do proprietário (05/12): sem equipe/receita pré-montada; #1091 marcado como rascunho e não usado.",
+    "Bootstrap limpo para VPS: release institution-v0.1.0 (main a677deb) com SHA-256 fixados, Tailscale privado, selfcheck só leitura; não cria organização, agente, missão, provedor, gatilho nem token.",
+    "Melhorias gerais: submissões e fontes na tela da missão, agente por execução, diálogo de chave seguro, tool_use_failed/413 no adaptador, serviço espera o tailscaled."
+  ],
+  "verification": [
+    { "check": "dotnet run --project tests/Institution.Tests", "kind": "automated", "result": "passed", "evidence": "49/49 local, inclui First_login_sees_an_empty_institution" },
+    { "check": "Release 0.1.0 x64 executada num diretório novo", "kind": "automated", "result": "passed", "evidence": "primeiro login: 0 organizações, agentes, missões, provedores, gatilhos, contas; 1 principal (dono)" },
+    { "check": "Checksums da release e certificado do APK", "kind": "automated", "result": "passed", "evidence": "SHA256SUMS OK; APK 0.1.0 certificado 4389541e…1d74 (DEC-0071)" }
+  ],
+  "known_issues": [
+    "bootstrap.sh não executado numa VPS real (sem systemd/Tailscale aqui); só download e checksums.",
+    "Não testado no aparelho (G32).",
+    "Prova com IA real pendente: o dono monta a empresa pelo app e insere a chave Groq.",
+    "Este ambiente não tem saída SSH; deploy pela Console Web."
+  ],
+  "blockers": ["Dono: colar o bootstrap na Console Web, autorizar a VPS no Tailscale e entrar pelo app."],
+  "next_actions": ["Após instalação: conferir instituicao-status e reinício; prova com ordem escolhida pelo dono."],
+  "decisions_required": [],
+  "reuse_assessment": [ { "subject": "institution-vps-bootstrap", "status": "product-specific", "rationale": "Instalação da Instituição; sem segundo consumidor." } ],
+  "normative_sources": ["AGENTS.md", "apps/institution/AGENTS.md", "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"],
+  "invariants": [
+    { "id": "NN-016", "evidence": "Instalação não cria token nem provedor; acesso só pelo Tailscale." },
+    { "id": "NN-017", "evidence": "known_issues separa CI/local de VPS real e aparelho." }
+  ]
+}
