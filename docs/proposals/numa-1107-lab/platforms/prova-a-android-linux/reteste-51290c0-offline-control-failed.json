@@ -1,0 +1,30 @@
+{
+  "commit": "51290c0a657f1396ae08fc44fb5cdf3edf13a6ab",
+  "before_reconnect": true,
+  "reverse_list_empty": true,
+  "new_guest_connection_result": "nc: connect: Connection refused\nnc_exit=1",
+  "sqlite_observation": [
+    {
+      "seq": 1,
+      "tipo": "numa.note",
+      "nota": "SoLinux.md",
+      "autor": "linux-lab",
+      "tem_marcador_offline": false
+    },
+    {
+      "seq": 2,
+      "tipo": "numa.note",
+      "nota": "ProvaA.md",
+      "autor": "android-lab",
+      "tem_marcador_offline": false
+    },
+    {
+      "seq": 3,
+      "tipo": "numa.note",
+      "nota": "ProvaA.md",
+      "autor": "android-lab",
+      "tem_marcador_offline": true
+    }
+  ],
+  "conclusion": "Controle reprovado. Possível conexão HTTP prévia; causa não medida. Não conta como prova offline; Linux ainda não havia aplicado a edição."
+}
