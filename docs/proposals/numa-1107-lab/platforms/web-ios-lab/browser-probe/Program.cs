@@ -12,9 +12,17 @@ internal static class P
     {
         if (args.Any(a => a.Contains("seed=1", StringComparison.Ordinal)))
         {
+            // Semeia apenas se a camada de persistencia (?persist=1, main.js) nao restaurou nada.
+            if (!File.Exists("/vault/Bem-vindo.md"))
+            {
             Directory.CreateDirectory("/vault/Estudo");
             File.WriteAllText("/vault/Bem-vindo.md", "# Bem-vindo\n\nTexto com [[Calculo]] e uma lista:\n\n- item um\n- item dois\n");
             File.WriteAllText("/vault/Estudo/Calculo.md", "# Calculo\n\nA derivada de $x^2$ e $2x$.\n");
+            }
+            Console.WriteLine("PROBE-SEEDED-OR-RESTORED");
+            if (args.Any(a => a.Contains("dump=1", StringComparison.Ordinal)))
+                foreach (var f in Directory.GetFiles("/vault", "*.md", SearchOption.AllDirectories).OrderBy(x => x))
+                    Console.WriteLine("PROBE-DUMP " + f + " :: " + File.ReadAllText(f).Replace("\n", "\\n"));
             Directory.CreateDirectory("/home/sel");
             File.WriteAllText("/home/sel/native-vault.json", "{\"Folder\":\"/vault\"}");
             UrbeApp.VaultStorageFactory = () => new FolderVaultStorage(_ => Task.FromResult<string?>("/vault"), "/home/sel/native-vault.json");

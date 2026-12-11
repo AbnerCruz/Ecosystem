@@ -1,0 +1,8 @@
+PERSIST: FS disponivel=function
+PERSIST: restaurados 0 arquivos do IndexedDB
+PROBE-SEEDED-OR-RESTORED
+PROBE-DUMP /vault/Bem-vindo.md :: # Bem-vindo\n\nTexto com [[Calculo]] e uma lista:\n\n- item um\n- item dois\n
+PROBE-DUMP /vault/Estudo/Calculo.md :: # Calculo\n\nA derivada de $x^2$ e $2x$.\n
+PROBE-RESTORE: snapshot=ok docs=2
+PERSIST: gravados 2 arquivos no IndexedDB
+PERSIST: gravados 4 arquivos no IndexedDB
