@@ -6,6 +6,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Urbe.Core.Data;
 using Urbe.Core.Data.Typed;
 using C = Urbe.Client.UrbeTokens.Color;
@@ -26,6 +28,7 @@ public sealed class TypedDataTableView : Border
     private readonly Dictionary<string, TextBox> _news = [];
     private readonly TextBox _name, _columns;
     private readonly StackPanel _create;
+    private readonly Dictionary<string, Control> _focusable = [];
 
     /// <summary>The table shown, or null when there is none yet.</summary>
     public string? Selected { get; private set; }
@@ -37,7 +40,10 @@ public sealed class TypedDataTableView : Border
         _store = store;
         _name = Field("Nome da tabela", "Nome da tabela");
         _columns = Field("Colunas", "Item*:texto, Código!:texto, Preço:número, Cliente>Clientes, Total=Preço*Qtd");
+        _name.Tag = "create-name"; _columns.Tag = "create-columns";
         _error = UrbeTokens.Type.Footnote.Apply(new TextBlock { Foreground = UrbeTheme.Brush(C.Danger), TextWrapping = TextWrapping.Wrap, IsVisible = false });
+        AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);   // a refusal is said to a screen reader without moving the focus
+        AutomationProperties.SetName(this, "Tabela de dados");
         Padding = new Thickness(UrbeTokens.Space.L);
         Background = UrbeTheme.Brush(C.Background);
         Child = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _root };
@@ -50,7 +56,7 @@ public sealed class TypedDataTableView : Border
     public bool Select(string name)
     {
         if (_store.GetType(name) is null) return false;
-        Selected = name; _news.Clear(); Fail(null); Rebuild();
+        Selected = name; _news.Clear(); Fail(null); Rebuild("chip:" + name);
         return true;
     }
 
@@ -65,7 +71,7 @@ public sealed class TypedDataTableView : Border
             _store.Commit([DataOp.CreateType(new TypeDef(name.Trim(), 1, fields))]);
             Selected = name.Trim();
             Fail(null);
-            Rebuild();
+            Rebuild(NewKey());   // the next thing to do is the first row
             return true;
         }
         catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex is DataStoreException d ? Words(d) : ex.Message); Rebuild(); return false; }
@@ -79,7 +85,7 @@ public sealed class TypedDataTableView : Border
             _store.Commit([DataOp.Insert(def.Name, ToValues(def, texts))]);
             Fail(null);
             _news.Clear();
-            Rebuild();
+            Rebuild(NewKey());   // the button that was pressed is rebuilt: the focus goes to the first field of the next row
             return true;
         }
         catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex is DataStoreException d ? Words(d) : ex.Message); return false; }
@@ -107,7 +113,15 @@ public sealed class TypedDataTableView : Border
     public bool DeleteRow(string rowId, long revision)
     {
         if (Selected is null) return false;
-        try { _store.Commit([DataOp.Delete(Selected, rowId, revision)]); Fail(null); Rebuild(); return true; }
+        var was = _store.List(Selected).ToList().FindIndex(r => r.Id == rowId);
+        try
+        {
+            _store.Commit([DataOp.Delete(Selected, rowId, revision)]);
+            Fail(null);
+            var left = _store.List(Selected).Count;
+            Rebuild(left == 0 ? NewKey() : "del:" + Math.Min(Math.Max(was, 0), left - 1));   // the row below, else the one above, else the new row
+            return true;
+        }
         catch (DataStoreException ex) { Fail(Words(ex)); Rebuild(); return false; }
     }
 
@@ -242,8 +256,34 @@ public sealed class TypedDataTableView : Border
     private static TextBlock Label(string text, UrbeTokens.TextStyle style, string color = C.TextPrimary) =>
         style.Apply(new TextBlock { Text = text, Foreground = UrbeTheme.Brush(color), TextWrapping = TextWrapping.Wrap });
 
-    private void Rebuild()
+    /// <summary>The focus key of the first field of the new row (the first column that is not calculated).</summary>
+    private string? NewKey() =>
+        Selected is not null && _store.GetType(Selected)?.Fields.FirstOrDefault(f => f.Kind != FieldKind.Derived) is { } f ? "new:" + f.Name : null;
+
+    /// <summary>The key of the control of this table that has the keyboard focus, or null when it is elsewhere.</summary>
+    private string? FocusKey() => PanelFocus.Current(this) is Control { Tag: string key } c && PanelFocus.Inside(this, c) ? key : null;
+
+    /// <summary>Gives the keyboard focus to the first control of the table: the chosen table's chip, else the name of a new table.</summary>
+    public void FocusFirst() => FocusKeyLater(Selected is not null ? "chip:" + Selected : "create-name", force: true);
+
+    /// <summary>
+    /// The focus lands on the control with this key once the rebuilt controls are in the tree, but only if it is not already on
+    /// something real: a control that was rebuilt (add, delete, edit, choose, create) never leaves it on nothing.
+    /// </summary>
+    private void FocusKeyLater(string key, bool force = false) => Dispatcher.UIThread.Post(() =>
     {
+        if (!IsEffectivelyVisible) return;
+        if (!force && PanelFocus.Current(this) is Visual { IsEffectivelyVisible: true } now && TopLevel.GetTopLevel(now) is not null) return;   // already on something real
+        if (_focusable.TryGetValue(key, out var target) || _focusable.TryGetValue(NewKey() ?? "", out target) || _focusable.TryGetValue("create-name", out target)) target.Focus();
+    }, DispatcherPriority.Input);
+
+    private T Keyed<T>(T control, string key) where T : Control { control.Tag = key; _focusable[key] = control; return control; }
+
+    private void Rebuild(string? focus = null)
+    {
+        focus ??= FocusKey();
+        _focusable.Clear();
+        _focusable[(string)_name.Tag!] = _name; _focusable[(string)_columns.Tag!] = _columns;
         _root.Children.Clear();
         _root.Children.Add(Label("Tabelas tipadas", UrbeTokens.Type.Title));
         _root.Children.Add(_error);
@@ -254,9 +294,9 @@ public sealed class TypedDataTableView : Border
             var chips = new WrapPanel { Orientation = Orientation.Horizontal };
             foreach (var t in _store.Types)
             {
-                var chip = new UrbeButton(t.Name, t.Name == Selected ? ButtonKind.Primary : ButtonKind.Secondary) { Margin = new Thickness(0, 0, UrbeTokens.Space.S, UrbeTokens.Space.S) };
+                var chip = Keyed(new UrbeButton(t.Name, t.Name == Selected ? ButtonKind.Primary : ButtonKind.Secondary) { Margin = new Thickness(0, 0, UrbeTokens.Space.S, UrbeTokens.Space.S) }, "chip:" + t.Name);
                 var name = t.Name;
-                chip.Click += (_, _) => { Selected = name; _news.Clear(); Fail(null); Rebuild(); };
+                chip.Click += (_, _) => { Selected = name; _news.Clear(); Fail(null); Rebuild("chip:" + name); };
                 chips.Children.Add(chip);
             }
             _root.Children.Add(chips);
@@ -264,7 +304,9 @@ public sealed class TypedDataTableView : Border
 
         if (Selected is not null && _store.GetType(Selected) is { } def) _root.Children.Add(Grid(def));
 
+        _focusable["create-make"] = (Control)_create.Children[^1];
         _root.Children.Add(_create);
+        if (focus is not null) FocusKeyLater(focus);
     }
 
     private StackPanel BuildCreate()
@@ -273,7 +315,7 @@ public sealed class TypedDataTableView : Border
         create.Children.Add(Label("Nova tabela", UrbeTokens.Type.Label, C.TextSecondary));
         create.Children.Add(_name);
         create.Children.Add(_columns);
-        var make = new UrbeButton("Criar tabela", ButtonKind.Secondary, UrbeTheme.Icons.Plus) { HorizontalAlignment = HorizontalAlignment.Left };
+        var make = new UrbeButton("Criar tabela", ButtonKind.Secondary, UrbeTheme.Icons.Plus) { HorizontalAlignment = HorizontalAlignment.Left, Tag = "create-make" };
         make.Click += (_, _) => { if (CreateTable(_name.Text ?? "", _columns.Text ?? "")) { _name.Text = ""; _columns.Text = ""; } };
         create.Children.Add(make);
         return create;
@@ -305,7 +347,7 @@ public sealed class TypedDataTableView : Border
             for (int c = 0; c < def.Fields.Count; c++)
             {
                 var f = def.Fields[c];
-                var box = Field($"{f.Name}, linha {r + 1}", "");
+                var box = Keyed(Field($"{f.Name}, linha {r + 1}", ""), $"cell:{r}:{f.Name}");
                 box.Text = ShowCell(f, row.Values.GetValueOrDefault(f.Name));
                 if (f.Kind == FieldKind.Derived) { box.IsReadOnly = true; box.Opacity = .75; }
                 else
@@ -317,12 +359,16 @@ public sealed class TypedDataTableView : Border
                         original = box.Text;   // one attempt per edit; a refusal rebuilds the row with the stored value
                         EditCell(row.Id, row.Revision, f.Name, box.Text ?? "");
                     }
-                    box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Commit(); e.Handled = true; } };
+                    box.KeyDown += (_, e) =>
+                    {
+                        if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
+                        else if (e.Key == Key.Escape && box.Text != original) { box.Text = original; e.Handled = true; }   // first Esc undoes the edit, the next one closes the screen
+                    };
                     box.LostFocus += (_, _) => Commit();
                 }
                 Place(box, r + 1, c);
             }
-            var del = new UrbeIconButton(UrbeTheme.Icons.Close, $"Excluir linha {r + 1}", 18);
+            var del = Keyed(new UrbeIconButton(UrbeTheme.Icons.Close, $"Excluir linha {r + 1}", 18), "del:" + r);
             del.Click += (_, _) => DeleteRow(row.Id, row.Revision);
             Place(del, r + 1, def.Fields.Count);
         }
@@ -333,11 +379,11 @@ public sealed class TypedDataTableView : Border
         {
             var f = def.Fields[c];
             if (f.Kind == FieldKind.Derived) continue;
-            var box = Field("Novo " + f.Name, "novo");
+            var box = Keyed(Field("Novo " + f.Name, "novo"), "new:" + f.Name);
             _news[f.Name] = box;
             Place(box, rows.Count + 1, c);
         }
-        var add = new UrbeButton("Adicionar linha", ButtonKind.Primary, UrbeTheme.Icons.Plus) { Margin = new Thickness(0, UrbeTokens.Space.S, 0, 0) };
+        var add = Keyed(new UrbeButton("Adicionar linha", ButtonKind.Primary, UrbeTheme.Icons.Plus) { Margin = new Thickness(0, UrbeTokens.Space.S, 0, 0) }, "add");
         add.Click += (_, _) => AddRow(_news.ToDictionary(p => p.Key, p => p.Value.Text ?? ""));
 
         var panel = new StackPanel { Spacing = UrbeTokens.Space.S };

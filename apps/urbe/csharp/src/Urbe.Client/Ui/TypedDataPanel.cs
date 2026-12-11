@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Urbe.Core.Data;
 using Urbe.Core.Data.Typed;
@@ -18,10 +20,33 @@ public sealed class TypedDataPanel : Grid
     /// <summary>Voltar.</summary>
     public event Action? Closed;
 
+    private IInputElement? _invoker;
+
+    /// <summary>Opening remembers who had the keyboard focus and moves it into the table; closing (Voltar, Esc, system Back, another vault) gives it back.</summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsVisibleProperty) return;
+        if (change.GetNewValue<bool>())
+        {
+            var now = PanelFocus.Current(this);
+            _invoker = PanelFocus.Inside(this, now) ? _invoker : now;
+            if (KeyboardFocusPolicy.AutoFocusOnOpen(OperatingSystem.IsAndroid())) Table.FocusFirst();
+        }
+        else
+        {
+            var invoker = _invoker;
+            _invoker = null;
+            PanelFocus.Return(this, invoker);
+        }
+    }
+
     public TypedDataPanel(ITypedDataStore store)
     {
         Table = new TypedDataTableView(store);
         IsVisible = false;
+        AutomationProperties.SetName(this, "Tabela de dados");
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && !e.Handled) { e.Handled = true; Close(); } };
         Background = UrbeTheme.Brush(C.Background);
         RowDefinitions = new RowDefinitions("Auto,*");
         var back = new UrbeIconButton(UrbeTheme.Icons.Back, "Voltar", 20);

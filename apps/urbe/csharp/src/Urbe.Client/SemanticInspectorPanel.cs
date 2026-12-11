@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Urbe.Client.Ui;
 using Urbe.Core.Semantics;
 
 namespace Urbe.Client;
@@ -27,6 +30,9 @@ public sealed class SemanticInspectorPanel : Border
     /// <summary>What the app remembers about notes out of the index and renames (read-only); null says nothing beyond missing.</summary>
     public SemanticReferenceContext? Context { get; set; }
     private string _noteId = "";
+    private readonly Button _close;
+    private readonly Dictionary<string, Button> _chipByName = [];
+    private IInputElement? _invoker;
 
     public SemanticInspectorPanel()
     {
@@ -45,7 +51,10 @@ public sealed class SemanticInspectorPanel : Border
         });
         ToolTip.SetTip(close, "Fechar");
         AutomationProperties.SetName(close, "Fechar o Inspetor semântico");
-        close.Click += (_, _) => IsVisible = false;
+        close.Click += (_, _) => Close();
+        _close = close;
+        AutomationProperties.SetName(this, "Inspetor semântico");
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && !e.Handled) { e.Handled = true; Close(); } };
         var header = new DockPanel { Height = 48, Margin = new Thickness(UrbeTokens.Space.S, 0) };
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
@@ -58,6 +67,26 @@ public sealed class SemanticInspectorPanel : Border
                 new ScrollViewer { Content = new Border { Padding = new Thickness(UrbeTokens.Space.S, 0, UrbeTokens.Space.S, 72), Child = _body } }
             }
         };
+    }
+
+    /// <summary>Closes the panel (button or Escape) and gives the keyboard focus back to what had it when the panel opened.</summary>
+    public void Close() => IsVisible = false;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsVisibleProperty) return;
+        if (change.GetNewValue<bool>())
+        {
+            var now = PanelFocus.Current(this);
+            _invoker = PanelFocus.Inside(this, now) ? _invoker : now;
+        }
+        else
+        {
+            var invoker = _invoker;
+            _invoker = null;
+            PanelFocus.Return(this, invoker);   // also when another side panel hides this one while the focus was inside it
+        }
     }
 
     /// <summary>A consumer or the declaring note was chosen: its path.</summary>
@@ -86,6 +115,9 @@ public sealed class SemanticInspectorPanel : Border
     /// <summary>Inspects <paramref name="name"/> (or, with none, the first name with a problem, else the first) as written in the note.</summary>
     public void Show(SemanticIndex index, string noteId, string? name = null)
     {
+        var opening = !IsVisible;
+        // a refresh while typing in the note keeps the focus there; one that rebuilds the control the person was on gives it back
+        var focusInside = PanelFocus.Inside(this, PanelFocus.Current(this));
         _index = index;
         _noteId = noteId;
         Names = SemanticInspector.NamesIn(index, noteId);
@@ -93,11 +125,21 @@ public sealed class SemanticInspectorPanel : Border
         Inspection = name is null ? null : SemanticInspector.InspectName(index, noteId, name, Context);
         Render();
         IsVisible = true;
+        if ((opening && KeyboardFocusPolicy.AutoFocusOnOpen(OperatingSystem.IsAndroid())) || focusInside) FocusSelected();
     }
+
+    /// <summary>The chip of the inspected name (else Fechar) takes the keyboard focus once the rebuilt rows are in the tree.</summary>
+    private void FocusSelected() => Dispatcher.UIThread.Post(() =>
+    {
+        if (!IsVisible) return;
+        var target = Inspection is { } i && _chipByName.TryGetValue(i.Name, out var chip) ? chip : _close;
+        target.Focus();
+    }, DispatcherPriority.Input);
 
     private void Render()
     {
         _body.Children.Clear();
+        _chipByName.Clear();
         _title.Text = Inspection is null ? "Inspetor semântico" : "Inspetor · @" + Inspection.Name;
         if (Names.Count == 0 || Inspection is null)
         {
@@ -179,6 +221,7 @@ public sealed class SemanticInspectorPanel : Border
         });
         AutomationProperties.SetName(b, "Inspecionar @" + n.Name);
         b.Click += (_, _) => { if (_index is not null) Show(_index, _noteId, n.Name); };
+        _chipByName[n.Name] = b;
         return b;
     }
 

@@ -106,6 +106,7 @@ Pontos de navegação sem tela localizada neste mapa: gestos além dos testados 
 - Política de foco: `KeyboardFocusPolicy.cs` (Android só abre o teclado ao tocar; desktop foca ao abrir), testada por `KeyboardFocusPolicyTests`.
 - Alvos de toque: `TouchTargetsUiTests` (todo botão das telas principais com no mínimo 40 px no telefone) e `TouchTargetsSettingsUiTests` (Personalização e Páginas).
 - Atalhos: `MainView.Shortcuts.cs`, `ShortcutProblemsUiTests`.
+- Teclado e foco no Inspetor semântico e na Tabela de dados: `InspectorTableKeyboardFocusUiTests` (2 testes, janela de PC e de telefone, teclas enviadas à janela): Tab alcança todo controle acionável uma vez e na ordem de leitura, Shift+Tab volta, Enter e Espaço ativam, Esc fecha (no Inspetor e na tabela) e devolve o foco ao campo de texto da nota, o foco entra no painel ao abrir e nunca fica em "nada" depois de escolher nome/consumidor, adicionar, editar (Enter e Tab), recusar, excluir linha, escolher ou criar tabela; na célula, o primeiro Esc desfaz a edição. Cada guarda provada por mutação. Só headless; **não** é teste com leitor de tela nem no aparelho. Outros painéis seguem sem teste de ordem de foco.
 - Movimento reduzido: `UrbeAppearance.ReduceMotion` (animações "reduzidas") existe; **não** há teste que prove que todo movimento respeita a opção [obs: busca por `ReduceMotion` achou só a definição].
 
 ### B.3 Semântica de acessibilidade e contraste que existem
@@ -113,7 +114,7 @@ Pontos de navegação sem tela localizada neste mapa: gestos além dos testados 
 | Item | Evidência | Escopo real |
 |---|---|---|
 | Nomes acessíveis (`AutomationProperties`) | 201 ocorrências em 58 arquivos de `src/Urbe.Client` [obs, contagem por `grep`] | Cobertura por tela não medida além do teste abaixo |
-| Todo botão visível tem nome para leitor de tela | `Urbe.Client.Tests/AccessibleNamesUiTests.cs` (`Accessibility_EveryButtonHasAName`) | Área de trabalho, Explorer, editor, 4 seções de Personalização e Assistente; **não** cobre botões de outros painéis, nem controles que não são `Button` |
+| Todo botão visível tem nome para leitor de tela | `Urbe.Client.Tests/AccessibleNamesUiTests.cs` (`Accessibility_EveryButtonHasAName`) | Área de trabalho, Explorer, editor, 4 seções de Personalização e Assistente; **não** cobre botões de outros painéis, nem controles que não são `Button`. Inspetor semântico e Tabela de dados têm teste próprio (`InspectorTableKeyboardFocusUiTests`): painel, todo `Button`/`TextBox`/`ComboBox`/`ListBox` visível com `AutomationProperties.Name` explícito, inclusive as células da grade ("Item, linha 1"); recusa da tabela é região viva assertiva (só nome; não há teste de leitor de tela) |
 | Região viva para avisos | `Ui/UrbeToast.cs:73` (`AutomationLiveSetting.Polite`) | Só o aviso transitório |
 | Contraste WCAG AA (4,5:1) dos temas prontos | `Urbe.Core.Tests/ThemeContrastTests.cs` (texto, texto2, texto3, destaque, perigo, sucesso, aviso sobre 4 superfícies, por tema) | Só os temas prontos; temas e cores personalizados pelo usuário não são verificados [obs] |
 | Alvos de toque | seção B.2 | Telefone, headless |
@@ -140,8 +141,8 @@ Origem: `docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Ec
 Observações próprias, rotuladas [obs] ou [inferência]; não são decisões.
 
 1. Sem teste de que o texto respeita escala de fonte do sistema ou tamanho de texto maior [obs: `grep` por `FontScale` não achou teste].
-2. Sem teste de movimento reduzido nem de ordem de foco/tabulação nas telas (B.2) [obs].
-3. Teste de nomes acessíveis só varre `Button`; campos de texto, listas, sliders e canvas (grafo, constelação) não são verificados [obs]. Se tecnologia assistiva consegue percorrer o grafo é desconhecido [inferência].
+2. Sem teste de movimento reduzido [obs]. Ordem de foco/tabulação: **coberta só** no Inspetor semântico e na Tabela de dados (headless, B.2); demais telas e painéis seguem sem teste.
+3. Teste de nomes acessíveis (`AccessibleNamesUiTests`) só varre `Button`; campos de texto, listas, sliders e canvas (grafo, constelação) não são verificados nas demais telas [obs]; campos e listas do Inspetor e da Tabela de dados são verificados em `InspectorTableKeyboardFocusUiTests`. Se tecnologia assistiva consegue percorrer o grafo é desconhecido [inferência].
 4. Contraste só vale para temas prontos; não há verificação de contraste para o tema personalizado do usuário nem para capturas em tema claro de cada tela [obs].
 5. Nenhuma verificação com leitor de tela real (TalkBack, Narrador, VoiceOver) existe no repositório [obs]. Não validado no aparelho.
 
