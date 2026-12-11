@@ -120,12 +120,14 @@ public sealed class AdversarialReview2Tests : IDisposable
     [Fact]
     public void ScanOfManyDeclarationsAndUsesIsNotQuadratic()
     {
-        var sb = new System.Text.StringBuilder();
-        for (var i = 0; i < 20_000; i++) sb.Append("@v").Append(i).Append(" = ").Append(i).Append('\n');
-        for (var i = 0; i < 20_000; i++) sb.Append("uso @v").Append(i).Append(" aqui\n");
-        var sw = Stopwatch.StartNew();
-        SemanticSyntax.Scan(sb.ToString());
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), "took " + sw.Elapsed);
+        Scaling.AssertNearLinear(n =>
+        {
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < n; i++) sb.Append("@v").Append(i).Append(" = ").Append(i).Append('\n');
+            for (var i = 0; i < n; i++) sb.Append("uso @v").Append(i).Append(" aqui\n");
+            var text = sb.ToString();
+            return () => SemanticSyntax.Scan(text);
+        }, small: 2_500, big: 20_000);
     }
 
     // ---- ADV2-05: rename partial failure
