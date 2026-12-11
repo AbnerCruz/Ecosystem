@@ -49,18 +49,22 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     FileTypedDataStore _working = null!;
     readonly Journal _journal;
     bool _disposed, _otherSpace;
+    Action<IReadOnlyList<DataOp>>? _beforeReplay;
 
     SyncedTypedDataStore(string root, FileTypedDataStore confirmed, Journal journal)
     { _root = root; _confirmed = confirmed; _journal = journal; }
 
     /// <summary>Opens (or creates) the synced store under an app-private directory. A second instance on the same directory gets Locked.</summary>
-    public static SyncedTypedDataStore Open(string directory)
+    public static SyncedTypedDataStore Open(string directory) => Open(directory, beforeReplay: null);
+
+    /// <summary>Test seam: <paramref name="beforeReplay"/> runs before each pending transaction is replayed by a rebuild (it may throw to simulate a storage failure).</summary>
+    internal static SyncedTypedDataStore Open(string directory, Action<IReadOnlyList<DataOp>>? beforeReplay)
     {
         Directory.CreateDirectory(directory);
         var confirmed = FileTypedDataStore.Open(Path.Combine(directory, ConfirmedName));
         try
         {
-            var store = new SyncedTypedDataStore(directory, confirmed, Journal.Load(Path.Combine(directory, JournalName)));
+            var store = new SyncedTypedDataStore(directory, confirmed, Journal.Load(Path.Combine(directory, JournalName))) { _beforeReplay = beforeReplay };
             store.Rebuild();
             return store;
         }
@@ -343,12 +347,14 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         var info = _confirmed.Backup(backup);
         FileTypedDataStore.Restore(info.Path, next);
         DeleteDir(backup);
-        var changed = false;
+        // Refusals are published only once the whole rebuild has succeeded: a storage failure later in the replay leaves every
+        // pending transaction, and the journal, exactly as they were.
+        var refused = new List<(PendingTx Tx, string Code, string Message)>();
         using (var fresh = FileTypedDataStore.Open(next))
         {
             foreach (var tx in _journal.Pending.ToList())
             {
-                try { fresh.Commit(tx.Ops); }
+                try { _beforeReplay?.Invoke(tx.Ops); fresh.Commit(tx.Ops); }
                 catch (DataStoreException e) when (IsStorageFailure(e))
                 {
                     // the storage failed, not the transaction: keep every pending one and the working store as it was
@@ -361,7 +367,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 {
                     // Not sent yet: it can never apply anywhere, so it leaves the journal with a visible notice.
                     // Already sent: the confirmed store decides when it comes back, the same way on every device.
-                    if (!tx.Pushed) { Drop(tx, e.Code.ToString().ToLowerInvariant(), Describe(e)); changed = true; }
+                    if (!tx.Pushed) refused.Add((tx, e.Code.ToString().ToLowerInvariant(), Describe(e)));
                 }
             }
         }
@@ -369,7 +375,8 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         DeleteDir(working);
         Directory.Move(next, working);
         _working = FileTypedDataStore.Open(working);
-        if (changed) _journal.Save();
+        foreach (var (tx, code, message) in refused) Drop(tx, code, message);
+        if (refused.Count > 0) _journal.Save();
         _needsRebuild = false;
     }
 
