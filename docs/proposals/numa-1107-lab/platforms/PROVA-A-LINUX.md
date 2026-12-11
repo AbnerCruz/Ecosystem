@@ -30,7 +30,7 @@ Entrada: eventos X11 reais (XTEST) com `scripts/xdrive2.py` (cliques, teclas, di
 Persistência verificada em disco: `Lab.md` (132 B) com o texto e o bloco; `…/typed-data/<hash>/data.log` com as operações `CreateType` e `Insert` (a tabela fica no armazenamento privado do app, fora do vault, por ADR-0055; "Guardada só neste aparelho").
 
 ## Achados de produto (não corrigidos aqui)
-- **PA-1 Descobribilidade:** o botão do menu do Explorer "Buscar notas e comandos" abre só a busca de **notas** (rótulo promete comandos). "Tabela de dados" só aparece pela paleta, que só abre por `Ctrl/Cmd+K`; num aparelho de toque não há caminho visível (nenhum chamador de `OpenPalette` fora do atalho). Observado no laboratório local (capturas não guardadas): a busca de notas não lista o comando.
+- **PA-1 Descobribilidade (CORRIGIDO depois, headless):** o Explorer ganhou os itens "Buscar notas" e "Comandos" (este abre a paleta; teste `Commands_AreReachableFromTheExplorerMenuWithoutAKeyboard`, provado por mutação). Antes: o botão do menu do Explorer "Buscar notas e comandos" abre só a busca de **notas** (rótulo promete comandos). "Tabela de dados" só aparece pela paleta, que só abre por `Ctrl/Cmd+K`; num aparelho de toque não há caminho visível (nenhum chamador de `OpenPalette` fora do atalho). Observado no laboratório local (capturas não guardadas): a busca de notas não lista o comando.
 - **PA-2** A pasta de dados tipados resolveu para `<XDG_DATA_HOME>/../Urbe/typed-data` (`/tmp/provaA/Urbe/typed-data`) e não para dentro de `XDG_DATA_HOME`; não investigado.
 
 ## O que **não** foi provado (ainda aberto)
