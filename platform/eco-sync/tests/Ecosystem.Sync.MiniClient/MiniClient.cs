@@ -27,6 +27,26 @@ public sealed class MiniClient(HttpClient http, string space, Func<string?> toke
     public int Pending => _outbox.Count;
     public List<string> Outcomes { get; } = [];
 
+    /// <summary>
+    /// Test support: the replica, the cursor and the unsent operations as JSON, for a test to keep in a file and give back to a new
+    /// instance (a restart of the process of a second consumer). Not a store: nothing here is saved by itself.
+    /// </summary>
+    public string ExportState() => new JsonObject
+    {
+        ["cursor"] = _cursor,
+        ["replica"] = new JsonArray(_replica.Values.Select(i => (JsonNode)new JsonObject { ["id"] = i.Id, ["text"] = i.Text, ["revision"] = i.Revision, ["deleted"] = i.Deleted }).ToArray()),
+        ["outbox"] = new JsonArray(_outbox.Select(o => (JsonNode)new JsonObject { ["opId"] = o.OpId, ["id"] = o.Id, ["kind"] = o.Kind, ["expected"] = o.Expected, ["revision"] = o.Revision, ["text"] = o.Text }).ToArray()),
+    }.ToJsonString();
+
+    public void ImportState(string json)
+    {
+        var o = JsonNode.Parse(json)!.AsObject();
+        _cursor = (string?)o["cursor"];
+        _replica.Clear(); _outbox.Clear();
+        foreach (var i in o["replica"]!.AsArray()) _replica[(string)i!["id"]!] = new Item((string)i["id"]!, (string)i["text"]!, (string)i["revision"]!, (bool)i["deleted"]!);
+        foreach (var x in o["outbox"]!.AsArray()) _outbox.Add(new Op((string)x!["opId"]!, (string)x["id"]!, (string)x["kind"]!, (string?)x["expected"], (string)x["revision"]!, (string?)x["text"]));
+    }
+
     public static string RevisionOf(string text) => "t1-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant()[..16];
 
     public void Set(string id, string text)
