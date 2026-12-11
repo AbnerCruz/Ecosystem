@@ -430,10 +430,10 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
     }
 
     /// <summary>Makes the next write of the table store's log fail the way a storage error does: the log can still be read, not written.</summary>
-    private static void BreakTheTableStorage(SyncedTypedDataStore s)
+    private static void BreakTheTableStorage(SyncedTypedDataStore s, string store = "_working")
     {
         const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-        var working = typeof(SyncedTypedDataStore).GetField("_working", Private)!.GetValue(s)!;
+        var working = typeof(SyncedTypedDataStore).GetField(store, Private)!.GetValue(s)!;
         var field = working.GetType().GetField("_log", Private)!;
         var log = (FileStream)field.GetValue(working)!;
         var path = log.Name;
@@ -487,6 +487,46 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         var b = Open("B");
         Ok(b.Sync(Online(host), SpaceA));
         Assert.Equal(Canon(reopened), Canon(b));
+    }
+
+    /// <summary>Runs <paramref name="before"/> just before the second page is asked for.</summary>
+    private sealed class BeforeSecondPage(ISyncRecordAuthority inner, Action before) : ISyncRecordAuthority
+    {
+        private int _pulls;
+        public long MaxBodyBytes() => inner.MaxBodyBytes();
+        public RecordPushResult PushRecord(RecordPush push) => inner.PushRecord(push);
+        public RecordPage PullRecords(string recordType, string? cursor, int limit)
+        {
+            if (++_pulls == 2) before();
+            return inner.PullRecords(recordType, cursor, limit);
+        }
+    }
+
+    [Fact]
+    public async Task AReceivedTransactionThatThisDeviceCannotStore_IsNotSkipped_AndArrivesOnceWhenTheStorageWorks()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "arroz"), ("preco", 6.0)), id: "r1")]);
+        a.Commit([DataOp.Insert("Produto", V(("codigo", "feijao"), ("preco", 8.0)), id: "f1")]);
+        Ok(a.Sync(Online(host), SpaceA));
+
+        var b = Open("B");
+        var r = b.Sync(new BeforeSecondPage(Online(host), () => BreakTheTableStorage(b, "_confirmed")), SpaceA, pageSize: 1);
+        Assert.True(r.Interrupted);                               // the second transaction could not be stored here
+        Assert.Empty(b.Notices);                                  // a storage failure is never noted as a refusal
+        Assert.True(b.Sync(Online(host), SpaceA).Interrupted);   // still failing in this session: stopped again at the same place
+        Assert.Empty(b.Notices);
+        Assert.Null(b.Get("Produto", "f1"));
+        b.Dispose();
+
+        var reopened = Open("B");                                 // the storage works again
+        var after = reopened.Sync(Online(host), SpaceA);
+        Ok(after);
+        Assert.Equal(1, after.Pulled);                            // only the one that was not stored: the first is not received again
+        Assert.Equal(2, reopened.List("Produto").Count);
+        Assert.Equal(8.0, Num(reopened, "f1", "preco"));
+        Assert.Equal(Canon(a), Canon(reopened));
     }
 
     [Fact]
