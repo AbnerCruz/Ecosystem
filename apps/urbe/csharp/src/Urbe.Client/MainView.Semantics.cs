@@ -86,11 +86,29 @@ public sealed partial class MainView
     }
 
     /// <summary>The diagnostics of the open note, for the Conexões panel.</summary>
-    internal IReadOnlyList<SemanticDiagnostic> SemanticDiagnosticsOfOpenNote() =>
+    public IReadOnlyList<SemanticDiagnostic> SemanticDiagnosticsOfOpenNote() =>
         CurrentSemantics() is { } s ? SemanticReferenceStates.DiagnosticsOf(s.Index, s.NoteId, SemanticReferenceContextNow()).Where(d => d.Severity != SemanticSeverity.Info).ToList() : [];
 
-    /// <summary>What the app can say about a reference beyond missing: the index before the last change (renames). The trash keeps no note text here, so trashed/unreadable notes are not listed.</summary>
-    private SemanticReferenceContext SemanticReferenceContextNow() => new(_semanticFeed.Before, []);
+    /// <summary>
+    /// What the app can say about a reference beyond missing: the index before the last change (renames) and the notes now in the
+    /// Lixeira (the trash keeps each note's text, so what it declared can be named). Read-only and local: nothing is written, and the
+    /// text never leaves this call. Unreadable notes are still not tracked by the app.
+    /// </summary>
+    private SemanticReferenceContext SemanticReferenceContextNow() => new(_semanticFeed.Before, TrashedNotesForSemantics());
+
+    private IReadOnlyList<SemanticUnavailableNote> TrashedNotesForSemantics()
+    {
+        var list = new List<SemanticUnavailableNote>();
+        foreach (var item in _trash.Items)
+        {
+            var id = (string?)item["document"]?["id"];
+            var text = (string?)item["document"]?["content"];
+            if (id is null || text is null) continue;
+            var path = (string?)item["originalPath"] ?? (string?)item["document"]?["path"] ?? "";
+            list.Add(new SemanticUnavailableNote(id, path, SemanticUnavailability.Trashed, text));
+        }
+        return list;
+    }
 
     /// <summary>
     /// "Inspetor semântico": opens the read-only panel for <paramref name="name"/> as written in the open note (default: the first
