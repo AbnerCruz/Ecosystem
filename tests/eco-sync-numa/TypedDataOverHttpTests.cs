@@ -429,6 +429,60 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Empty(b.Notices);                                                      // nothing refused reached the server
     }
 
+    /// <summary>Makes the next write of the table store fail the way a storage error does (its log handle is gone).</summary>
+    private static void BreakTheTableStorage(SyncedTypedDataStore s)
+    {
+        var working = typeof(SyncedTypedDataStore).GetField("_working", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s)!;
+        var log = (FileStream)working.GetType().GetField("_log", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(working)!;
+        log.Dispose();
+    }
+
+    [Fact]
+    public async Task AValidChangeHitByAStorageFailure_IsKeptAndSaidSo_ThenAppliedAndSentOnce()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        Ok(a.Sync(Online(host), SpaceA));
+        var asked = 0;
+        a.Committed += () => asked++;
+
+        BreakTheTableStorage(a);
+        var e = Assert.Throws<TypedChangeKeptException>(() => a.Commit([DataOp.Insert("Produto", V(("codigo", "cha"), ("preco", 7.0)), id: "c1")]));
+        Assert.Equal(DataErrorCode.Io, e.Code);
+        Assert.Contains("ficou guardada", e.Message);           // the screen is told the change is kept, not that it failed
+        Assert.Equal(1, a.PendingCount);                         // the intent is not swallowed
+        Assert.Equal(1, asked);                                  // and a sync is asked for
+
+        Ok(a.Sync(Online(host), SpaceA));                        // storage works again: applied here and sent
+        Assert.Equal(7.0, Num(a, "c1", "preco"));
+        Ok(a.Sync(Online(host), SpaceA));
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Single(b.List("Produto"));
+        Assert.Equal(Canon(a), Canon(b));
+    }
+
+    [Fact]
+    public async Task AValidChangeHitByAStorageFailure_AndThenACrash_IsAppliedOnReopening_AsTheScreenWasTold()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        BreakTheTableStorage(a);
+        Assert.Throws<TypedChangeKeptException>(() => a.Commit([DataOp.Insert("Produto", V(("codigo", "cafe"), ("preco", 9.0)), id: "k1")]));
+        a.Dispose();                                             // no sync before the app goes away
+
+        var reopened = Open("A");
+        Assert.Equal(9.0, Num(reopened, "k1", "preco"));          // kept, as promised: neither lost nor a surprise
+        Assert.Equal(2, reopened.PendingCount);
+        Assert.Empty(reopened.Notices);
+        Ok(reopened.Sync(Online(host), SpaceA));
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Equal(Canon(reopened), Canon(b));
+    }
+
     [Fact]
     public async Task PendingTransactionsOfOneSpace_AreNeverSentToAnother_AndStillGoToTheirOwn()
     {

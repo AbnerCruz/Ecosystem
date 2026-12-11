@@ -9,6 +9,13 @@ namespace Urbe.Core.Sync;
 public sealed record TypedSyncNotice(string TxId, string Code, string Message);
 
 /// <summary><c>OtherSpace</c>: the store belongs to another sync space than the one asked for, so nothing was sent or received.</summary>
+/// <summary>
+/// A change that the journal holds but the table store could not apply because its storage failed (not because the data's rules
+/// refused it). It is not lost and not failed: it is applied at the next sync or when the tables are opened again.
+/// </summary>
+public sealed class TypedChangeKeptException(Exception inner) : DataStoreException(DataErrorCode.Io,
+    "Não foi possível salvar esta alteração na tabela agora. Ela ficou guardada neste aparelho e entra na tabela na próxima sincronização ou ao reabrir.", inner: inner);
+
 public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int Rejected, int Pending, bool Interrupted, string? Error, bool OtherSpace = false);
 
 /// <summary>
@@ -83,7 +90,9 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <summary>Journals the transaction (durable, offline), then applies it; a refused transaction leaves no trace in the journal.</summary>
     public CommitResult Commit(IReadOnlyList<DataOp> ops)
     {
-        var result = CommitLocal(ops, splittable: false);
+        CommitResult result;
+        try { result = CommitLocal(ops, splittable: false); }
+        catch (TypedChangeKeptException) { Committed?.Invoke(); throw; }   // kept in the journal: a sync is what applies it
         if (result.Seq > 0) Committed?.Invoke();
         return result;
     }
@@ -103,7 +112,15 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             catch { _journal.Pending.Remove(tx); throw; }
             CommitResult result;
             try { result = _working.Commit(ops); }
-            catch { _journal.Pending.Remove(tx); SaveSoon(); throw; }
+            catch (DataStoreException e) when (e.Code is DataErrorCode.Io or DataErrorCode.Locked or DataErrorCode.Corrupt)
+            {
+                // The storage failed, not the change: the journal already holds it durably. Contract: the outcome is "kept, applied
+                // later" (at the next sync or reopening), and the caller is told exactly that. Undoing it here could not be made
+                // durable either, and a reopened app would then revive a change that the screen called failed.
+                _needsRebuild = true;
+                throw new TypedChangeKeptException(e);
+            }
+            catch { _journal.Pending.Remove(tx); SaveSoon(); throw; }   // refused by the data's own rules: a definitive failure
             if (result.Seq == 0) { _journal.Pending.Remove(tx); SaveSoon(); } // every op was already known: nothing to send
             return result;
         }
@@ -204,6 +221,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 if (_otherSpace)
                     return new TypedSyncSummary(0, 0, 0, 0, _journal.Pending.Count, false, "Estas tabelas pertencem a outro espaço de sincronização; nada foi enviado nem recebido.", OtherSpace: true);
                 if (_journalStale) { _journal.Save(); _journalStale = false; }
+                rebuild = _needsRebuild;   // a change kept after a storage failure is applied by the rebuild at the end
             }
             List<PendingTx> toSend;
             lock (_gate) toSend = _journal.Pending.Where(p => !p.Pushed).ToList();
@@ -330,6 +348,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         Directory.Move(next, working);
         _working = FileTypedDataStore.Open(working);
         if (changed) _journal.Save();
+        _needsRebuild = false;
     }
 
     /// <summary>After a refused commit the journal on disk may still hold the transaction; the next save (any sync) writes the truth.</summary>
@@ -339,7 +358,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _journalStale = true; }
     }
 
-    bool _journalStale;
+    bool _journalStale, _needsRebuild;
 
     static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..32];
 
