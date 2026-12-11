@@ -36,7 +36,7 @@ public sealed class TypedDataTableView : Border
     {
         _store = store;
         _name = Field("Nome da tabela", "Nome da tabela");
-        _columns = Field("Colunas", "Item:texto, Preço:número, Pago:sim/não, Dia:data, Total=Preço*Qtd");
+        _columns = Field("Colunas", "Item*:texto, Código!:texto, Preço:número, Cliente>Clientes, Total=Preço*Qtd");
         _error = UrbeTokens.Type.Footnote.Apply(new TextBlock { Foreground = UrbeTheme.Brush(C.Danger), TextWrapping = TextWrapping.Wrap, IsVisible = false });
         Padding = new Thickness(UrbeTokens.Space.L);
         Background = UrbeTheme.Brush(C.Background);
@@ -46,9 +46,17 @@ public sealed class TypedDataTableView : Border
         Rebuild();
     }
 
+    /// <summary>Shows another existing table.</summary>
+    public bool Select(string name)
+    {
+        if (_store.GetType(name) is null) return false;
+        Selected = name; _news.Clear(); Fail(null); Rebuild();
+        return true;
+    }
+
     // ------------------------------------------------------------------ operations (also what the buttons call)
 
-    /// <summary>Creates a table. Columns: <c>Nome:tipo</c> (texto, número, sim/não, data) or <c>Nome=expressão</c> (derived).</summary>
+    /// <summary>Creates a table. Columns: <c>Nome:tipo</c> (texto, número, sim/não, data), <c>Nome=expressão</c> (derived), <c>Nome*</c> required, <c>Nome!</c> unique, <c>Nome>Tabela</c> reference.</summary>
     public bool CreateTable(string name, string columnsSpec)
     {
         try
@@ -60,7 +68,7 @@ public sealed class TypedDataTableView : Border
             Rebuild();
             return true;
         }
-        catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex.Message); Rebuild(); return false; }
+        catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex is DataStoreException d ? Words(d) : ex.Message); Rebuild(); return false; }
     }
 
     public bool AddRow(IReadOnlyDictionary<string, string> texts)
@@ -74,7 +82,7 @@ public sealed class TypedDataTableView : Border
             Rebuild();
             return true;
         }
-        catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex.Message); return false; }
+        catch (Exception ex) when (ex is DataStoreException or FormatException) { Fail(ex is DataStoreException d ? Words(d) : ex.Message); return false; }
     }
 
     public bool EditCell(string rowId, long revision, string field, string text)
@@ -90,7 +98,7 @@ public sealed class TypedDataTableView : Border
         }
         catch (Exception ex) when (ex is DataStoreException or FormatException)
         {
-            Fail(ex is DataStoreException { Code: DataErrorCode.Conflict } ? $"“{field}” mudou em outro lugar; mostrei o valor atual. Edite de novo se ainda quiser." : ex.Message);
+            Fail(ex is DataStoreException { Code: DataErrorCode.Conflict } ? $"“{field}” mudou em outro lugar; mostrei o valor atual. Edite de novo se ainda quiser." : ex is DataStoreException d ? Words(d) : ex.Message);
             Rebuild();
             return false;
         }
@@ -100,7 +108,7 @@ public sealed class TypedDataTableView : Border
     {
         if (Selected is null) return false;
         try { _store.Commit([DataOp.Delete(Selected, rowId, revision)]); Fail(null); Rebuild(); return true; }
-        catch (DataStoreException ex) { Fail(ex.Message); Rebuild(); return false; }
+        catch (DataStoreException ex) { Fail(Words(ex)); Rebuild(); return false; }
     }
 
     // ------------------------------------------------------------------ text <-> typed values
@@ -112,8 +120,17 @@ public sealed class TypedDataTableView : Border
         {
             var eq = part.IndexOf('=');
             if (eq > 0) { fields.Add(new FieldDef(part[..eq].Trim(), FieldKind.Derived, Expression: part[(eq + 1)..].Trim())); continue; }
+            var gt = part.IndexOf('>');
+            if (gt > 0)
+            {
+                var (rn, rq, ru) = SplitMarks(part[..gt]);
+                var target = part[(gt + 1)..].Trim();
+                if (rn.Length == 0 || target.Length == 0) throw new FormatException($"Coluna de referência incompleta em “{part}”. Use Cliente>Clientes.");
+                fields.Add(new FieldDef(rn, FieldKind.Reference, Required: rq, Unique: ru, RefType: target));
+                continue;
+            }
             var colon = part.IndexOf(':');
-            var name = colon > 0 ? part[..colon].Trim() : part;
+            var (name, required, unique) = SplitMarks(colon > 0 ? part[..colon] : part);
             var kind = colon > 0 ? Fold(part[(colon + 1)..]) : "texto";
             fields.Add(new FieldDef(name, kind switch
             {
@@ -122,16 +139,28 @@ public sealed class TypedDataTableView : Border
                 "sim/nao" or "booleano" or "boolean" => FieldKind.Boolean,
                 "data" or "date" => FieldKind.Date,
                 _ => throw new FormatException($"Tipo de coluna desconhecido em “{part}”. Use texto, número, sim/não ou data.")
-            }));
+            }, Required: required, Unique: unique));
         }
         if (fields.Count == 0) throw new FormatException("Diga ao menos uma coluna, por exemplo: Item:texto, Preço:número.");
         return fields;
     }
 
+    /// <summary>"Nome*" is required, "Código!" is unique, both marks may be combined.</summary>
+    private static (string Name, bool Required, bool Unique) SplitMarks(string raw)
+    {
+        var name = raw.Trim(); bool req = false, uni = false;
+        while (name.Length > 0 && name[^1] is '*' or '!')
+        {
+            if (name[^1] == '*') req = true; else uni = true;
+            name = name[..^1].TrimEnd();
+        }
+        return (name, req, uni);
+    }
+
     private static string Fold(string s) =>
         string.Concat(s.Trim().Normalize(System.Text.NormalizationForm.FormD).Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
 
-    private static Dictionary<string, object?> ToValues(TypeDef def, IReadOnlyDictionary<string, string> texts, bool keepEmpty = false)
+    private Dictionary<string, object?> ToValues(TypeDef def, IReadOnlyDictionary<string, string> texts, bool keepEmpty = false)
     {
         var values = new Dictionary<string, object?>();
         foreach (var (name, raw) in texts)
@@ -145,11 +174,43 @@ public sealed class TypedDataTableView : Border
                 FieldKind.Number => DataTable.ParseNumber(text) ?? throw new FormatException($"“{name}” espera um número (por exemplo 12,5)."),
                 FieldKind.Boolean => DataTable.ParseBool(text) ?? throw new FormatException($"“{name}” espera sim ou não."),
                 FieldKind.Date => DataTable.ParseDate(text)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? throw new FormatException($"“{name}” espera uma data (aaaa-mm-dd ou dd/mm/aaaa)."),
+                FieldKind.Reference => ResolveReference(f, text),
                 _ => text
             };
         }
         return values;
     }
+
+    /// <summary>The field of the referenced table that names a row for a person: its first text column (else the id).</summary>
+    private FieldDef? DisplayField(string refType) => _store.GetType(refType)?.Fields.FirstOrDefault(x => x.Kind == FieldKind.Text);
+
+    private string ResolveReference(FieldDef f, string text)
+    {
+        var target = f.RefType!;
+        var rows = _store.List(target);
+        if (rows.Any(r => r.Id == text)) return text;
+        var shown = DisplayField(target);
+        var hits = shown is null ? [] : rows.Where(r => Fold(Show(shown, r.Values.GetValueOrDefault(shown.Name))) == Fold(text)).ToList();
+        if (hits.Count == 1) return hits[0].Id;
+        if (hits.Count > 1) throw new FormatException($"Há mais de uma linha “{text}” em {target}; “{f.Name}” precisa de uma só.");
+        throw new FormatException($"“{f.Name}”: não achei “{text}” em {target}. Crie essa linha primeiro.");
+    }
+
+    private string ShowCell(FieldDef f, JsonNode? v)
+    {
+        if (f.Kind != FieldKind.Reference || v is not JsonValue j || !j.TryGetValue<string>(out var id)) return Show(f, v);
+        var row = _store.Get(f.RefType!, id);
+        var shown = DisplayField(f.RefType!);
+        return row is not null && shown is not null ? Show(shown, row.Values.GetValueOrDefault(shown.Name)) : id;
+    }
+
+    private static string Words(DataStoreException ex) => ex.Code switch
+    {
+        DataErrorCode.Constraint when ex.Message.Contains("ainda é referenciado por") =>
+            "Esta linha ainda é usada em " + ex.Message[(ex.Message.IndexOf("referenciado por", StringComparison.Ordinal) + 17)..].Trim('\'', '.', ' ') + "; troque ou apague essas linhas antes.",
+        DataErrorCode.Invalid when ex.Message.Contains("tipo referenciado inexistente") => ex.Message.Replace("tipo referenciado inexistente", "a tabela referenciada não existe; crie-a antes"),
+        _ => ex.Message
+    };
 
     private static string Show(FieldDef f, JsonNode? v)
     {
@@ -230,7 +291,9 @@ public sealed class TypedDataTableView : Border
         for (int c = 0; c < def.Fields.Count; c++)
         {
             var f = def.Fields[c];
-            var kind = f.Kind switch { FieldKind.Number => "número", FieldKind.Boolean => "sim/não", FieldKind.Date => "data", FieldKind.Derived => "calculado", _ => "texto" };
+            var kind = f.Kind switch { FieldKind.Number => "número", FieldKind.Boolean => "sim/não", FieldKind.Date => "data", FieldKind.Derived => "calculado", FieldKind.Reference => "→ " + f.RefType, _ => "texto" };
+            if (f.Required) kind += ", obrigatório";
+            if (f.Unique) kind += ", único";
             var head = new StackPanel { Margin = new Thickness(4, 0, 0, 4) };
             head.Children.Add(Label(f.Name, UrbeTokens.Type.Label));
             head.Children.Add(Label(kind, UrbeTokens.Type.Caption, C.TextTertiary));
@@ -243,7 +306,7 @@ public sealed class TypedDataTableView : Border
             {
                 var f = def.Fields[c];
                 var box = Field($"{f.Name}, linha {r + 1}", "");
-                box.Text = Show(f, row.Values.GetValueOrDefault(f.Name));
+                box.Text = ShowCell(f, row.Values.GetValueOrDefault(f.Name));
                 if (f.Kind == FieldKind.Derived) { box.IsReadOnly = true; box.Opacity = .75; }
                 else
                 {

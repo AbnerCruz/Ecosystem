@@ -107,6 +107,123 @@ public sealed partial class HeadlessUiTests
         finally { store.Dispose(); try { Directory.Delete(dir, true); } catch (IOException) { } }
     }, CancellationToken.None));
 
+    /// <summary>Required (Nome*), unique (Código!) and Reference (Cliente>Clientes) columns declared from the spec text; violations are said in words and write nothing.</summary>
+    [Fact]
+    public async Task TypedDataTable_ConstraintsRequiredUniqueReferenceViolateInWordsAndPersist() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "urbe-typeddata-" + Guid.NewGuid().ToString("N"));
+        var store = FileTypedDataStore.Open(dir);
+        var view = new TypedDataTableView(store);
+        var window = new Window { Width = 412, Height = 860, Content = view };
+        window.Show();
+        try
+        {
+            // a bad spec writes nothing
+            FieldNamed(view, "Nome da tabela").Text = "Pedidos";
+            FieldNamed(view, "Colunas").Text = "Item:texto, Cliente>Clientes";
+            ClickButtonWithText(view, "Criar tabela");
+            Assert.Contains("referenciada", view.Error);
+            Assert.Empty(store.Types);
+
+            FieldNamed(view, "Nome da tabela").Text = "Clientes";
+            FieldNamed(view, "Colunas").Text = "Nome*:texto, Código!:texto";
+            ClickButtonWithText(view, "Criar tabela");
+            Assert.Null(view.Error);
+            var clientes = store.GetType("Clientes")!;
+            Assert.True(clientes.Fields[0].Required && !clientes.Fields[0].Unique);
+            Assert.True(clientes.Fields[1].Unique && !clientes.Fields[1].Required);
+
+            // required: an empty row is refused, nothing written
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Contains("obrigatório", view.Error);
+            Assert.Empty(store.List("Clientes"));
+
+            FieldNamed(view, "Novo Nome").Text = "Ana";
+            FieldNamed(view, "Novo Código").Text = "A1";
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Null(view.Error);
+            FieldNamed(view, "Novo Nome").Text = "Bruno";
+            FieldNamed(view, "Novo Código").Text = "B2";
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Equal(2, store.List("Clientes").Count);
+
+            // unique: a duplicate is refused in words, on add and on edit
+            FieldNamed(view, "Novo Nome").Text = "Carla";
+            FieldNamed(view, "Novo Código").Text = "A1";
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Contains("duplicado", view.Error);
+            Assert.Equal(2, store.List("Clientes").Count);
+            // rows are listed by id, so find each person's line instead of assuming insertion order
+            int Line(string who) => store.List("Clientes").ToList().FindIndex(r => r.Values["Nome"]!.GetValue<string>() == who) + 1;
+            var dup = FieldNamed(view, $"Código, linha {Line("Bruno")}");
+            dup.Text = "A1";
+            Commit(dup);
+            Assert.Contains("duplicado", view.Error);
+            Assert.Equal("B2", FieldNamed(view, $"Código, linha {Line("Bruno")}").Text);   // reloaded with the stored value
+            // required on edit: blanking is refused
+            var nome = FieldNamed(view, $"Nome, linha {Line("Ana")}");
+            nome.Text = "";
+            Commit(nome);
+            Assert.Contains("obrigatório", view.Error);
+            Assert.Equal("Ana", FieldNamed(view, $"Nome, linha {Line("Ana")}").Text);
+
+            // reference column, chosen by the name of the row of the other table
+            FieldNamed(view, "Nome da tabela").Text = "Pedidos";
+            FieldNamed(view, "Colunas").Text = "Item*:texto, Cliente*>Clientes";
+            ClickButtonWithText(view, "Criar tabela");
+            Assert.Null(view.Error);
+            var cliente = store.GetType("Pedidos")!.Fields[1];
+            Assert.Equal((FieldKind.Reference, "Clientes", true), (cliente.Kind, cliente.RefType, cliente.Required));
+
+            FieldNamed(view, "Novo Item").Text = "Caneta";
+            FieldNamed(view, "Novo Cliente").Text = "Zé";
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Contains("não achei", view.Error);
+            Assert.Empty(store.List("Pedidos"));
+            FieldNamed(view, "Novo Cliente").Text = "bruno";
+            ClickButtonWithText(view, "Adicionar linha");
+            Assert.Null(view.Error);
+            var bruno = store.List("Clientes").Single(r => r.Values["Nome"]!.GetValue<string>() == "Bruno");
+            Assert.Equal(bruno.Id, store.List("Pedidos").Single().Values["Cliente"]!.GetValue<string>());
+            Assert.Equal("Bruno", FieldNamed(view, "Cliente, linha 1").Text);   // the person sees the name, not the id
+
+            Capture(window, "typeddata-constraints-phone.png");
+            window.Width = 1100; window.Height = 700;
+            for (int i = 0; i < 5; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            Capture(window, "typeddata-constraints-desktop.png");
+            window.Width = 412; window.Height = 860;
+
+            // a referenced row cannot be deleted; the refusal is in words
+            view.Select("Clientes");
+            Assert.False(view.DeleteRow(bruno.Id, bruno.Revision));
+            Assert.Contains("ainda é usada", view.Error);
+            Assert.Equal(2, store.List("Clientes").Count);
+
+            // a stale revision reloads
+            var ana = store.List("Clientes").Single(r => r.Values["Nome"]!.GetValue<string>() == "Ana");
+            store.Commit([DataOp.Update("Clientes", ana.Id, ana.Revision, new Dictionary<string, object?> { ["Nome"] = "Ana M." })]);
+            Assert.False(view.EditCell(ana.Id, ana.Revision, "Nome", "Outra"));
+            Assert.Contains("mudou em outro lugar", view.Error);
+            Assert.Equal("Ana M.", FieldNamed(view, $"Nome, linha {Line("Ana M.")}").Text);
+            window.Close();
+
+            // persistence: reopening keeps constraints and the reference
+            store.Dispose();
+            using var again = FileTypedDataStore.Open(dir);
+            var view2 = new TypedDataTableView(again);
+            var window2 = new Window { Width = 412, Height = 860, Content = view2 };
+            window2.Show();
+            Assert.True(again.GetType("Clientes")!.Fields[0].Required);
+            Assert.True(again.GetType("Clientes")!.Fields[1].Unique);
+            view2.Select("Pedidos");
+            Assert.Equal("Bruno", FieldNamed(view2, "Cliente, linha 1").Text);
+            window2.Close();
+            await Pump();
+            return true;
+        }
+        finally { store.Dispose(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }, CancellationToken.None));
+
     private static void Capture(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("URBE_CAPTURE") is not { Length: > 0 } dir) return;
