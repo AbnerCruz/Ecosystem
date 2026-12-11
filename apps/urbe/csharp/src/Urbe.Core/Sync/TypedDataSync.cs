@@ -193,7 +193,13 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 var key = SpaceKey(space);
-                if (_journal.Space is null) { _journal.Space = key; _journal.Save(); }
+                if (_journal.Space is null)
+                {
+                    // bound only once the binding is on disk: a failed write leaves the store unbound, so a retry in this session cannot send on a binding that a restart would forget
+                    _journal.Space = key;
+                    try { _journal.Save(); }
+                    catch { _journal.Space = null; throw; }
+                }
                 _otherSpace = _journal.Space != key;
                 if (_otherSpace)
                     return new TypedSyncSummary(0, 0, 0, 0, _journal.Pending.Count, false, "Estas tabelas pertencem a outro espaço de sincronização; nada foi enviado nem recebido.", OtherSpace: true);

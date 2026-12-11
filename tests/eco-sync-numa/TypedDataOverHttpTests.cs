@@ -352,6 +352,37 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AFirstBindingThatCannotBeWritten_SendsNothing_EvenOnARetryInTheSameSession_AndIsNotRemembered()
+    {
+        var host = await HostAsync();
+        var dir = Path.Combine(_dir, "A");
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "sal"), ("preco", 3.0)), id: "s1")]);
+
+        var blocker = Path.Combine(dir, "sync.json.partial");
+        Directory.CreateDirectory(blocker);                        // controlled I/O failure while the store is bound for the first time
+        var net = new Counting(Online(host));
+        for (var attempt = 0; attempt < 2; attempt++)               // the first try and a retry in the same session
+        {
+            var r = a.Sync(net, SpaceA);
+            Assert.True(r.Interrupted);
+            Assert.False(r.OtherSpace);
+            Assert.Equal(0, net.Calls);                             // not one request without a binding on disk
+            Assert.Equal(1, a.PendingCount);
+        }
+        Directory.Delete(blocker);
+
+        // the failed binding was not kept in memory: the store is still free and binds to the first space that syncs with it
+        const string spaceB = "http://servidor-de-teste/|space-b";
+        Ok(a.Sync(Online(host), spaceB));
+        Assert.False(a.BoundToOtherSpace);
+        Assert.Equal(0, a.PendingCount);
+        a.Dispose();
+        var reopened = Open("A");
+        Assert.True(reopened.Sync(new Counting(Online(host)), SpaceA).OtherSpace);   // and that binding is the durable one
+    }
+
+    [Fact]
     public async Task PendingTransactionsOfOneSpace_AreNeverSentToAnother_AndStillGoToTheirOwn()
     {
         var host = await HostAsync();
