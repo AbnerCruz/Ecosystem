@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-22",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T08:23:13Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "091a43c97",
+  "commit": "8b73ab037",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Item 16 (b95064428): suíte com rede observada = zero e grafo de pacotes sem o controle central; 6 testes, guardas provadas por mutação.",
+    "Item 5 (fc640d396): estados locais de referência semântica (lixeira, ilegível, obsoleta, ciclo); só obsoleta alimentada pelo app em execução.",
+    "Item 17 (943ee9fee): MAPA-REQUISITOS-E-UX.md (IDs REQ-* são propostas).",
+    "Item 4 (d692473d7, 8b73ab037): relink, importação, sessões de estudo, rascunho de podcast e cópia de conflito pelo caminho único de mutação; regra de autoria única; 7 testes de equivalência provados por mutação. Item permanece parcial.",
+    "MATRIZ S03/S06 corrigidas para parcial (b35aacc68)."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, Core e Client em worktree limpo de 8b73ab037 (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8b73ab037",
+      "evidence": "Check 22/22; Core 2177 (1 Skip: delta veneno), 0 falhas; Client 812/812; CI de 091a43c97: 12/12 verdes"
+    }
+  ],
+  "known_issues": [
+    "Exit 139 do host de teste do Client no CI de 381c01081 (499/802) segue sem causa; 3 CIs seguidos verdes depois e 9 execuções locais completas sem crash; captura de dump exigiria alterar workflow (governança).",
+    "Uma falha de OfflineStandaloneTests (coleção vazia) numa rodada com dois agentes compilando na mesma árvore; hipótese de restore concorrente, não confirmada.",
+    "Item 4 parcial: gráficos, páginas, Personalização, sync e restauração do vault gravam artefatos próprios; editor mantém caminho próprio por desenho.",
+    "Tudo headless; nada validado em aparelho (Android, iOS, macOS); iOS não compila em Linux; Web só em Chrome headless.",
+    "Revisão independente §10.5 não feita (revisões adversariais foram do mesmo modelo)."
+  ],
+  "next_actions": [
+    "Se o exit 139 reaparecer, capturar dump do host antes de qualquer retry.",
+    "Itens 6, 8 e 11-15 de PRIORIDADES.md dependem de ADR/DEC-0074 ou de aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
