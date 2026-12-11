@@ -37,9 +37,11 @@ public static class SemanticMutations
                 await mutations.ApplyAsync(new NoteMutation(e.Path, e.After, actor, MutationMode.Update, NoteRevision.Of(e.Before)));
                 written.Add(e);
             }
-            catch (Exception error) when (error is NoteMutationException or IOException)
+            catch (Exception error) when (error is not OperationCanceledException)
             {
                 var back = true;
+                // the failing note itself may have reached the disk before the failure (e.g. persisting the history): put it back too
+                if (currentText(e.Path) is { } now && string.Equals(now, e.After, StringComparison.Ordinal)) written.Add(e);
                 foreach (var done in Enumerable.Reverse(written))
                 {
                     try { await mutations.ApplyAsync(new NoteMutation(done.Path, done.Before, actor, MutationMode.Update, NoteRevision.Of(done.After))); }

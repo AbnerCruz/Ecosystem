@@ -40,7 +40,8 @@ public static class SemanticAnchors
     {
         if (!SemanticSyntax.MayContain(text)) return text;
         var scan = SemanticSyntax.Scan(text);
-        var missing = scan.Declarations.Where(d => d.Anchor is null && (onlyName is null || d.Name == onlyName)).ToList();
+        // an empty unquoted value has no place for a marker that the grammar would read back ("@a = ^sym-x" is a value): it stays provisional
+        var missing = scan.Declarations.Where(d => d.Anchor is null && (d.Value.Length > 0 || d.Quoted) && (onlyName is null || d.Name == onlyName)).ToList();
         if (missing.Count == 0) return text;
         newId ??= NewAnchor;
         var taken = new HashSet<string>(scan.Declarations.Where(d => d.Anchor is not null).Select(d => d.Anchor!).Concat(EmbedFragments.BlockIds(text)), StringComparer.Ordinal);
@@ -57,8 +58,6 @@ public static class SemanticAnchors
         foreach (var (d, id) in Enumerable.Reverse(ids))
         {
             var at = d.Quoted ? d.ValueRange.End + 1 : d.ValueRange.End;
-            // an empty value has no end of its own: the marker goes after the sign
-            if (d.Value.Length == 0 && !d.Quoted) at = d.NameRange.End;
             result = result.Insert(at, " ^" + id);
         }
         return result;

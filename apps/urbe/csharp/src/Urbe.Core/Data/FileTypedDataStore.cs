@@ -198,7 +198,11 @@ public sealed class FileTypedDataStore : ITypedDataStore
             }
             _state.Seq = seq;
             _logOps.Add((seq, applied));
-            if (_logOps.Count >= _compactEvery) CompactLocked();
+            // compaction only folds an already durable log: its failure must not turn a committed transaction into a failed one
+            if (_logOps.Count >= _compactEvery)
+            {
+                try { CompactLocked(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* tried again at the next commit */ }
+            }
             return new CommitResult(seq, outcomes);
         }
     }

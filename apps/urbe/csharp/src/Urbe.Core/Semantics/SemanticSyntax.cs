@@ -123,7 +123,7 @@ public static partial class SemanticSyntax
         }
 
         // declarations first: they own their line's name, and their value is searched for uses on its own
-        var occupied = new List<SemanticRange>();
+        var occupied = new HashSet<int>();
         for (int i = 0; i < lineStarts.Count; i++)
         {
             var start = lineStarts[i];
@@ -165,7 +165,7 @@ public static partial class SemanticSyntax
             declarations.Add(new SemanticDeclaration(
                 name, new SemanticRange(nameGroup.Index - 1, name.Length + 1), new SemanticRange(start, end - start), LineOf(start),
                 value, new SemanticRange(valueStart, valueEnd - valueStart), quoted, anchor, anchorRange));
-            occupied.Add(new SemanticRange(nameGroup.Index - 1, name.Length + 1));
+            occupied.Add(nameGroup.Index - 1);
         }
 
         foreach (Match m in EscapeRx().Matches(source))
@@ -175,7 +175,7 @@ public static partial class SemanticSyntax
         {
             if (guarded[m.Index]) continue;
             var range = new SemanticRange(m.Index, m.Length);
-            if (occupied.Any(o => o.Start == range.Start)) continue;
+            if (occupied.Contains(range.Start)) continue;
             var after = m.Index + m.Length;
             var kind = SemanticUsageKind.Reference;
             if (after < source.Length)
@@ -183,7 +183,15 @@ public static partial class SemanticSyntax
                 if (source[after] == '(') kind = SemanticUsageKind.Call;
                 else if (source[after] == '.' && after + 1 < source.Length && IsNameChar(source[after + 1])) kind = SemanticUsageKind.Member;
             }
-            var owner = declarations.FindIndex(d => d.ValueRange.Start <= range.Start && range.End <= d.ValueRange.End);
+            // declarations are in text order and do not overlap: the last one starting at or before the use is the only candidate
+            var owner = -1;
+            int lo = 0, hi = declarations.Count - 1;
+            while (lo <= hi)
+            {
+                var mid = (lo + hi) / 2;
+                if (declarations[mid].ValueRange.Start <= range.Start) { owner = mid; lo = mid + 1; } else hi = mid - 1;
+            }
+            if (owner >= 0 && !(range.End <= declarations[owner].ValueRange.End)) owner = -1;
             usages.Add(new SemanticUsage(m.Groups[1].Value, range, LineOf(m.Index), kind, owner));
         }
         if (declarations.Count == 0 && usages.Count == 0 && escapes.Count == 0) return SemanticScan.Empty;
