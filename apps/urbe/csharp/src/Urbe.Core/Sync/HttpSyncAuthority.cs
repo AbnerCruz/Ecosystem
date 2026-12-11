@@ -18,6 +18,8 @@ namespace Urbe.Core.Sync;
 public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
 {
     public const string RecordType = "numa.note";
+    /// <summary>Largest answer buffered: a page of the default limit (100 records) at the server's largest body (1 MiB) fits.</summary>
+    public const long MaxAnswerBytes = 128L << 20;
 
     private readonly HttpClient _http;
     private readonly string _space;
@@ -33,6 +35,9 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
         if (http.BaseAddress is null) throw new ArgumentException("O HttpClient precisa de BaseAddress.", nameof(http));
         if (string.IsNullOrWhiteSpace(spaceId)) throw new ArgumentException("Espaço vazio.", nameof(spaceId));
         _http = http;
+        // an answer is buffered whole: never more than this (the default is 2 GB, a hostile or broken server could exhaust a phone); beyond it the call fails as transport trouble
+        try { if (http.MaxResponseContentBufferSize > MaxAnswerBytes) http.MaxResponseContentBufferSize = MaxAnswerBytes; }
+        catch (InvalidOperationException) { /* the caller already used this client: its own limit stands */ }
         _space = Uri.EscapeDataString(spaceId);
         _token = bearerToken;
     }

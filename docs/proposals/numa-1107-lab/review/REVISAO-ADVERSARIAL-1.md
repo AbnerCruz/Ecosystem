@@ -14,7 +14,16 @@
 - `SemanticMutations`: pré-checagem de todas as notas, reversão verificada.
 - Mai: `FileName` neutraliza separadores e `..`; token nunca impresso em `ToString`.
 
-## Abertos / não reproduzidos (hipóteses, sem teste)
-- `HttpSyncAuthority`/`HttpMaiClient` bufferizam a resposta inteira sem limite (servidor hostil do próprio usuário poderia esgotar memória). Sem teste.
-- Concorrência: `SyncEngine` não é thread-safe (clone/commit podem perder `RecordEdit` concorrente a `PushPending`); o host o chama fora da UI, sem trava no motor. Não reproduzido de forma determinística.
-- `eco-sync` servidor e `apps/institution` (`EcoSyncWriter`/`WriteProfile`) não foram revisados nesta passada (tempo); ficam para a continuação.
+| 5 | Média | `WriteProfile.PathViolation` (Mai) comparava `reservedPrefixes` com `Ordinal`: `.URBE/x.md` passava, e um vínculo podia ter `path_prefix` `.Urbe/`. Com a correção 2 o leitor do Numa passou a recusar `.URBE/` (e o motor então para o pull inteiro, achado 7), então o escritor precisava concordar | `ReviewAdversarial1Tests` (apps/institution) falhava | corrigido (`OrdinalIgnoreCase`) |
+| 6 | Média | `HttpSyncAuthority` e `HttpMaiClient` bufferizam a resposta inteira com o limite padrão de 2 GB de `HttpClient` (timeout 20 a 30 s): um servidor hostil ou defeituoso esgotava a memória do aparelho. Reproduzido: 400 MiB lidos de uma única resposta | 2 testes falhavam (`AdversarialReview1HttpTests`) | corrigido (limite de 128 MiB no sync e 16 MiB na Mai, aplicado no construtor; excedê-lo vira falha de transporte, tenta de novo depois) |
+| 7 | Média | Delta "veneno": um delta aceito pelo servidor mas recusado pelo leitor (chave inválida, revisão que não confere) faz `SyncEngine.Check` lançar `SyncProtocolException` a cada pull; o cursor nunca avança e as notas boas depois dele nunca chegam, em todas as réplicas | teste escrito, `Skip` (falha hoje) | ABERTO: corrigir muda o contrato "nada de uma página inválida é aplicado" (exige decisão: pular e relatar o delta, ou quarentena) |
+
+## Revisado sem defeito reproduzido
+- **platform/eco-sync/src** (isolamento por espaço, recibos, corpo, autoria, cursor, tombstones): recibos com escopo (principal/replicaId), 404 igual para "não é seu" e "não existe", autoria só do token (campo `author` recusado por `UnmappedMemberHandling.Disallow`), idempotência dentro da transação IMMEDIATE, impressão digital do recibo, cursor canônico e recusa de cursor além da cabeça, tombstone final, SQL parametrizado, logs desligados. Observação de projeto (sem teste): uma página de pull é limitada em número (500) e não em bytes (até 500 x 1 MiB na memória do servidor); recibos legados (autor nulo) valem para qualquer principal do espaço que conheça replicaId/opId, só em bancos anteriores à autoria.
+- **apps/institution** (`numa.notes.write`, `numa.jobs.submit`, `NumaJobJson`): caminho validado pelo perfil e pelo prefixo do vínculo antes de gravar, contexto de job obrigatório e do mesmo vínculo, autoridade e delegação (escopo do agente dentro do escopo do solicitante) checadas antes de enfileirar, chave de idempotência por autor, linha `written` nunca rebaixada, `done` rebaixado a `failed` sem confirmação do ledger dos caminhos esperados, sem redirecionamento HTTP, token nunca em mensagem. Observação: sem `expected_paths` declarado, um job que escreveu zero notas aparece como `done` (o contrato declara o conjunto; o Numa sempre o declara).
+
+## Descartado
+- **Thread-safety do `SyncEngine`:** o motor não é thread-safe por contrato, mas só é usado por um consumidor (o worker único de `NoteSyncCoordinator`, fila serializada); não há chamada concorrente, então nenhuma corrida reproduzível.
+
+## Fora do escopo desta passada
+- Memória de página no servidor (acima) e o limite de bytes por página ficam como proposta, não defeito reproduzido.

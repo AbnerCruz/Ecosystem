@@ -82,7 +82,7 @@ public sealed class WriteProfile
                 "controlCharacters" => path.Any(char.IsControl),
                 "paddedSegments" => path.Split(_pathSeparator[0]).Any(s => s != s.Trim()),
                 "requiredSuffix" => !path.EndsWith(_suffix, StringComparison.Ordinal),
-                "reservedPrefixes" => _reserved.Any(r => path.StartsWith(r, StringComparison.Ordinal)),
+                "reservedPrefixes" => _reserved.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase)),
                 _ => false,
             };
             if (bad) return rule;

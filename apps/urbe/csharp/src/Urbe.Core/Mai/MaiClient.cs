@@ -38,6 +38,7 @@ public interface IMaiClient
 /// </summary>
 public sealed class HttpMaiClient : IMaiClient
 {
+    public const long MaxAnswerBytes = 16L << 20;
     private readonly HttpClient _http;
     private readonly Func<MaiConnection> _connection;
 
@@ -46,6 +47,9 @@ public sealed class HttpMaiClient : IMaiClient
     {
         ArgumentNullException.ThrowIfNull(http);
         _http = http;
+        // answers are buffered whole: a job list is small, so a hostile or broken executor cannot exhaust memory (the default limit is 2 GB)
+        try { if (http.MaxResponseContentBufferSize > MaxAnswerBytes) http.MaxResponseContentBufferSize = MaxAnswerBytes; }
+        catch (InvalidOperationException) { /* the caller already used this client: its own limit stands */ }
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         if (http.BaseAddress is null) throw new ArgumentException("O HttpClient precisa de BaseAddress.", nameof(http));
     }
