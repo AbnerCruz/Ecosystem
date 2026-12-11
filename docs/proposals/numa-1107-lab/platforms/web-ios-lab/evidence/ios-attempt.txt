@@ -1,0 +1,24 @@
+$ uname -sm
+Linux x86_64
+$ dotnet --version
+10.0.405
+$ dotnet workload search ios
+
+Workload ID      Description
+----------------------------
+
+$ dotnet workload install ios
+Workload installation failed: Workload ID ios isn't supported on this platform.
+$ dotnet build ios-probe -c Release
+    0 Warning(s)
+    1 Error(s)
+/root/.dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.ImportWorkloads.targets(38,5): error NETSDK1178: The project depends on the following workload packs that do not exist in any of the workloads available in this installation: Microsoft.iOS.Sdk.net10.0_27.2 [/home/user/Ecosys
+/root/.dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.ImportWorkloads.targets(38,5): error NETSDK1178: You may need to build the project on another operating system or architecture, or update the .NET SDK. [/home/user/Ecosystem/docs/proposals/numa-1107-lab/platforms/web-ios-lab
+Time Elapsed 00:00:00.70
+$ dotnet package search Avalonia.iOS --take 1 (rede/NuGet)
+****************************************
+Source: nuget.org (https://api.nuget.org/v3/index.json)
+| Package ID   | Version | Owners | Total Downloads |
+| ------------ | ------- | ------ | --------------- |
+| Avalonia.iOS | 0.4.0   |        | N/A             |
+| ------------ | ------- | ------ | --------------- |

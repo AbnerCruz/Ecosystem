@@ -1,0 +1,20 @@
+# build final do probe (JsonSerializerIsReflectionEnabledByDefault=true, TrimMode=partial, WasmBuildNative=true)
+wwwroot/_framework raw (sem .gz/.br): 50362402 bytes
+gzip total (wwwroot): 20417067
+brotli total (wwwroot): 15803769
+arquivos raw em _framework: 110
+--- maiores (raw)
+9383635 dotnet.native.knl9dcqti5.wasm
+7470361 Urbe.Readers.Assets.w2fmzaiftr.wasm
+4504345 Urbe.Core.55pyo0gid3.wasm
+4068633 UglyToad.PdfPig.83uskhmfvl.wasm
+3243289 Urbe.Client.g1tn4zvfy2.wasm
+2288409 Jint.my6cxuclcb.wasm
+2152729 System.Private.CoreLib.tr4s3fteey.wasm
+1797909 CSharpMath.Rendering.m1ke2qvbpv.wasm
+1665813 Avalonia.Base.5dxjvfv3cu.wasm
+1107168 icudt_no_CJK.lfu7j35m59.dat
+1043733 UglyToad.PdfPig.Fonts.yofzxh4lnl.wasm
+956416 icudt_CJK.tjcz0u77k5.dat
+avisos de trim (linhas): 106
+real	1m58.835s

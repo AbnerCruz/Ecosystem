@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tentativa descartavel: cabeca iOS do Urbe.Client. Em Linux deve falhar (workload ios exige macOS + Xcode). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" Version="12.1.3" />
+    <ProjectReference Include="../../../../../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" />
+  </ItemGroup>
+</Project>

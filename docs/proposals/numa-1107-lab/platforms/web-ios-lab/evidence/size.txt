@@ -1,0 +1,21 @@
+# baseline (probe vazio, sem seed)
+publish total (bytes, du -sb): 82975404
+wwwroot/_framework raw (excl .gz/.br): 47582054
+gzip total: 19474563
+brotli total: 15150912
+arquivos em _framework (raw): 94
+--- maiores (raw)
+9380292 dotnet.native.emrddw1w5z.wasm
+7470361 Urbe.Readers.Assets.ftovt6dygl.wasm
+4068121 UglyToad.PdfPig.wx19875dzg.wasm
+3580697 Urbe.Core.sufn1g79g2.wasm
+2846489 Urbe.Client.eclsm4otv7.wasm
+2287385 Jint.26n6813czt.wasm
+2122521 System.Private.CoreLib.s5a9a0abpw.wasm
+1662229 Avalonia.Base.2z2k2h4tly.wasm
+1107168 icudt_no_CJK.lfu7j35m59.dat
+1043221 UglyToad.PdfPig.Fonts.12w1the93t.wasm
+1016085 CSharpMath.Rendering.2wvj6rg9dj.wasm
+956416 icudt_CJK.tjcz0u77k5.dat
+--- avisos de trim: 172
+--- warnings/errors summary

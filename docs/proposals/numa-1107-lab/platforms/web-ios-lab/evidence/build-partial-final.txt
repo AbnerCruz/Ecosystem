@@ -1,0 +1,24 @@
+  Determining projects to restore...
+  Restored /home/user/Ecosystem/docs/proposals/numa-1107-lab/platforms/web-ios-lab/browser-probe/BrowserProbe.csproj (in 356 ms).
+  3 of 4 projects are up-to-date for restore.
+  Urbe.Readers.Assets -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Readers.Assets/bin/Release/net10.0/Urbe.Readers.Assets.dll
+  Urbe.Core -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Core/bin/Release/net10.0/Urbe.Core.dll
+  Urbe.Client -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Client/bin/Release/net10.0/Urbe.Client.dll
+  BrowserProbe -> /home/user/Ecosystem/docs/proposals/numa-1107-lab/platforms/web-ios-lab/browser-probe/bin/Release/net10.0-browser/BrowserProbe.dll
+  Optimizing assemblies for size. This process might take a while.
+/root/.nuget/packages/avalonia/12.1.3/lib/net10.0/Avalonia.DesignerSupport.dll : warning IL2104: Assembly 'Avalonia.DesignerSupport' produced trim warnings. For more information see https://aka.ms/il2104 [/home/user/Ecos
+/root/.nuget/packages/jint/4.18.0/lib/net10.0/Jint.dll : warning IL2104: Assembly 'Jint' produced trim warnings. For more information see https://aka.ms/il2104 [/home/user/Ecosystem/docs/proposals/numa-1107-lab/platforms
+  Urbe.Core -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Core/bin/Release/net10.0/Urbe.Core.dll
+  Urbe.Readers.Assets -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Readers.Assets/bin/Release/net10.0/Urbe.Readers.Assets.dll
+  Urbe.Client -> /home/user/Ecosystem/apps/urbe/csharp/src/Urbe.Client/bin/Release/net10.0/Urbe.Client.dll
+  Compiling native assets with /root/.dotnet/packs/Microsoft.NET.Runtime.Emscripten.3.1.56.Sdk.linux-x64/10.0.16/Sdk/../tools/emscripten/emcc with -Oz. This may take a while ...
+  [1/4] corebindings.c -> corebindings.o [took 0.21s]
+  [2/4] pinvoke.c -> pinvoke.o [took 0.21s]
+  [3/4] driver.c -> driver.o [took 0.22s]
+  [4/4] runtime.c -> runtime.o [took 0.25s]
+  Linking for initial memory $(WasmInitialHeapSize)=44957696 bytes. Set this msbuild property to change the value.
+  Linking with emcc with -O2. This may take a while ...
+  BrowserProbe -> /home/user/Ecosystem/docs/proposals/numa-1107-lab/platforms/web-ios-lab/out/publish/
+real	1m58.835s
+user	0m5.662s
+sys	0m0.967s
