@@ -58,7 +58,7 @@ Leitura e exportação trocam a referência pelo valor e **retiram a linha de de
 
 ### Compatibilidade
 
-Texto sem `@` não é lido. Blocos ` ```calculo `, `dados`, formulário, `{{campo}}` do `NoteTemplateEngine` e `$propriedade` do `NoteProgress` ficam intactos (estão em cercas ou têm outra sintaxe); **não há ponte entre variáveis do Calculus e `@`** nesta fatia. Um `@algo` solto (por exemplo uma conta de rede social) passa a ter diagnóstico de ausente; o remédio é `\@algo`; a leitura e a exportação o mostram igual a antes.
+Texto sem `@` não é lido. Blocos ` ```calculo `, `dados`, formulário, `{{campo}}` do `NoteTemplateEngine` e `$propriedade` do `NoteProgress` ficam intactos (estão em cercas ou têm outra sintaxe); a ponte entre blocos ` ```calculo ` e `@Nome` entrou depois, somente leitura (`e3064e698`; ver `SEMANTICS.md`): o bloco lê declarações numéricas e a dependência fica no grafo, sem declarar nem escrever variável semântica. Um `@algo` solto (por exemplo uma conta de rede social) passa a ter diagnóstico de ausente; o remédio é `\@algo`; a leitura e a exportação o mostram igual a antes.
 
 ## Consequências
 
