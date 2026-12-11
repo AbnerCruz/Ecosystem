@@ -201,7 +201,9 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
     private HttpResponseMessage Send(HttpRequestMessage message)
     {
         if (_token() is { Length: > 0 } token) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        try { return _http.Send(message, HttpCompletionOption.ResponseContentRead); }
+        // The native mobile handler only supports SendAsync. The sync coordinator's worker owns this
+        // synchronous authority; waiting here keeps the engine contract without blocking the UI thread.
+        try { return _http.SendAsync(message, HttpCompletionOption.ResponseContentRead).GetAwaiter().GetResult(); }
         catch (TaskCanceledException e) { throw new TimeoutException("O servidor de sincronização não respondeu a tempo.", e); }
     }
 
