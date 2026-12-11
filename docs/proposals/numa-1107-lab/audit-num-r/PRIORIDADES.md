@@ -20,7 +20,7 @@ Base: [MATRIZ.md](MATRIZ.md) (HEAD `88d7450`). Ordem = valor ao usuário no cami
 | 14 | **Publicação como snapshot de dependências transitivas**, com falha explícita por dependência revogada. R13 | Médio | M | #1, #5, R02 | Não |
 | 15 | **Manifesto de projeto Numa->Mai** (recursos, revisões, dependências, direitos) no lugar de pasta+caminhos esperados; IA real. R17 | Médio | M-L | #11; IA real e IdP (DEC-0074) | Não |
 | 16 | **Suíte com rede desligada e empacotamento sem Hub** como teste. R18 | Baixo (já atendido por desenho) | S | nenhuma | **Feito (headless):** `OfflineCoreTests` (Client, 3) e `OfflineStandaloneTests` (Core, 3); ver MATRIZ R18 |
-| 17 | Documentação: matriz feedbacks/requisitos, IDs para requisitos de 10 §3/§5, mapa de UX e acessibilidade (G-01..G-09). R03, R19, R20 | Médio (gate de entendimento) | M | nenhuma | Não |
+| 17 | Documentação: matriz feedbacks/requisitos, IDs para requisitos de 10 §3/§5, mapa de UX e acessibilidade (G-01..G-09). R03, R19, R20. **[PARCIAL: primeira versão em [`MAPA-REQUISITOS-E-UX.md`](MAPA-REQUISITOS-E-UX.md)]** matriz #1107 (25 REQ-1107-nn) e domínios 10 §5 (REQ-M10-5.nn), IDs propostos; mapa de telas/fluxos e semântica de acessibilidade existente; G-04/G-07/G-08 parciais, G-01/G-02/G-03/G-05/G-06/G-09 abertas; nada validado em aparelho | Médio (gate de entendimento) | M | nenhuma | Não |
 
 ## Caminho crítico sugerido [prop]
 `#4 + #5` (curtos, independentes, endurecem o que existe; #10 já feito) em paralelo com `ADR de sintaxe` -> `#1` -> `#2` -> `#3`; `#7` assim que o formato de #1 estiver fixado; `#8` só depois do gate. `#11-#15` dependem de contrato E/17 (ADR) e de DEC-0074 (IdP/hospedagem), não de G2.
