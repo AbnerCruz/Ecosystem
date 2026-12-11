@@ -8,7 +8,8 @@ namespace Urbe.Core.Sync;
 /// <summary>Something sync could not apply, kept visible instead of dropped in silence (NUM-R06). <c>Code</c> is the store's error code.</summary>
 public sealed record TypedSyncNotice(string TxId, string Code, string Message);
 
-public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int Rejected, int Pending, bool Interrupted, string? Error);
+/// <summary><c>OtherSpace</c>: the store belongs to another sync space than the one asked for, so nothing was sent or received.</summary>
+public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int Rejected, int Pending, bool Interrupted, string? Error, bool OtherSpace = false);
 
 /// <summary>
 /// Typed data (ADR-0055) that travels between devices over the generic record face of eco-sync v1, with no new wire version and no
@@ -24,6 +25,8 @@ public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int R
 /// When another device's transaction arrives, it is rebuilt from a backup of the confirmed store (never by copying live files) and the
 /// pending transactions are replayed on top.</item>
 /// </list>
+/// The journal belongs to one sync space: the first sync binds it, and a sync for another space sends and receives nothing, so a
+/// pending transaction of one space can never reach another.
 /// Both stores live in app-private storage, never in the vault. Local writes may come from any thread; <see cref="Sync"/> from one at a time.
 /// </summary>
 public sealed class SyncedTypedDataStore : ITypedDataStore
@@ -38,7 +41,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     readonly FileTypedDataStore _confirmed;
     FileTypedDataStore _working = null!;
     readonly Journal _journal;
-    bool _disposed;
+    bool _disposed, _otherSpace;
 
     SyncedTypedDataStore(string root, FileTypedDataStore confirmed, Journal journal)
     { _root = root; _confirmed = confirmed; _journal = journal; }
@@ -62,6 +65,8 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     public string ReplicaId => _journal.ReplicaId;
     public int PendingCount { get { lock (_gate) return _journal.Pending.Count; } }
+    /// <summary>The last sync was asked for another space than the one this store belongs to.</summary>
+    public bool BoundToOtherSpace { get { lock (_gate) return _otherSpace; } }
     public IReadOnlyList<TypedSyncNotice> Notices { get { lock (_gate) return _journal.Notices.ToList(); } }
 
     // ================================================================ ITypedDataStore (reads and writes go to the working store)
@@ -93,11 +98,13 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             var tx = new PendingTx(TxId(ops), ops.ToList(), false);
             if (_journal.Pending.Any(p => p.TxId == tx.TxId)) return _working.Commit(ops);
             _journal.Pending.Add(tx);
-            _journal.Save();
+            // the journal is written before anything is applied; if it cannot be written, nothing was applied and nothing will be sent
+            try { _journal.Save(); }
+            catch { _journal.Pending.Remove(tx); throw; }
             CommitResult result;
             try { result = _working.Commit(ops); }
-            catch { _journal.Pending.Remove(tx); _journal.Save(); throw; }
-            if (result.Seq == 0) { _journal.Pending.Remove(tx); _journal.Save(); } // every op was already known: nothing to send
+            catch { _journal.Pending.Remove(tx); SaveSoon(); throw; }
+            if (result.Seq == 0) { _journal.Pending.Remove(tx); SaveSoon(); } // every op was already known: nothing to send
             return result;
         }
     }
@@ -139,14 +146,29 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     // ================================================================ sync
 
-    /// <summary>Sends pending transactions, then pulls the space's transactions in order. Network trouble stops it without losing anything.</summary>
-    public TypedSyncSummary Sync(ISyncRecordAuthority authority, int pageSize = 200)
+    /// <summary>
+    /// Sends pending transactions, then pulls the space's transactions in order. Network trouble stops it without losing anything.
+    /// <paramref name="space"/> names the server and space that <paramref name="authority"/> talks to; the first sync binds the store to
+    /// it, and a sync for another space touches neither the network nor the data.
+    /// </summary>
+    public TypedSyncSummary Sync(ISyncRecordAuthority authority, string space, int pageSize = 200)
     {
         ArgumentNullException.ThrowIfNull(authority);
+        ArgumentException.ThrowIfNullOrWhiteSpace(space);
         int pushed = 0, pulled = 0, applied = 0, rejected = 0;
         var rebuild = false;
         try
         {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                var key = SpaceKey(space);
+                if (_journal.Space is null) { _journal.Space = key; _journal.Save(); }
+                _otherSpace = _journal.Space != key;
+                if (_otherSpace)
+                    return new TypedSyncSummary(0, 0, 0, 0, _journal.Pending.Count, false, "Estas tabelas pertencem a outro espaço de sincronização; nada foi enviado nem recebido.", OtherSpace: true);
+                if (_journalStale) { _journal.Save(); _journalStale = false; }
+            }
             List<PendingTx> toSend;
             lock (_gate) toSend = _journal.Pending.Where(p => !p.Pushed).ToList();
             foreach (var tx in toSend)
@@ -215,7 +237,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             if (rebuild) lock (_gate) Rebuild();
             return new TypedSyncSummary(pushed, pulled, applied, rejected, PendingCount, false, null);
         }
-        catch (Exception e) when (e is IOException or TimeoutException or HttpRequestException or SyncProtocolException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException or HttpRequestException or SyncProtocolException)
         {
             if (rebuild) lock (_gate) Rebuild();
             return new TypedSyncSummary(pushed, pulled, applied, rejected, PendingCount, true, e.Message);
@@ -250,6 +272,17 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         _working = FileTypedDataStore.Open(working);
         if (changed) _journal.Save();
     }
+
+    /// <summary>After a refused commit the journal on disk may still hold the transaction; the next save (any sync) writes the truth.</summary>
+    void SaveSoon()
+    {
+        try { _journal.Save(); _journalStale = false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _journalStale = true; }
+    }
+
+    bool _journalStale;
+
+    static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..32];
 
     void Drop(PendingTx tx, string code, string message) { _journal.Pending.Remove(tx); Note(tx.TxId, code, message); }
 
@@ -309,6 +342,8 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         string _path = "";
         public string ReplicaId { get; private set; } = "";
         public string? Cursor { get; set; }
+        /// <summary>Hash of the server and space this journal belongs to (null until the first sync).</summary>
+        public string? Space { get; set; }
         public List<PendingTx> Pending { get; } = [];
         public List<TypedSyncNotice> Notices { get; } = [];
 
@@ -319,6 +354,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             var n = TypedJson.ParseOrCorrupt(File.ReadAllText(path, Encoding.UTF8));
             j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
             j.Cursor = n["cursor"]?.GetValue<string>();
+            j.Space = n["space"]?.GetValue<string>();
             foreach (var p in n["pending"]?.AsArray() ?? [])
                 j.Pending.Add(new PendingTx(p!["txId"]!.GetValue<string>(), p["ops"]!.AsArray().Select(o => TypedJson.OpFromJson(o!)).ToList(), p["pushed"]!.GetValue<bool>()));
             foreach (var x in n["notices"]?.AsArray() ?? [])
@@ -331,7 +367,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         {
             var o = new JsonObject
             {
-                ["format"] = "numa.data.sync-journal/1", ["replicaId"] = ReplicaId, ["cursor"] = Cursor,
+                ["format"] = "numa.data.sync-journal/1", ["replicaId"] = ReplicaId, ["cursor"] = Cursor, ["space"] = Space,
                 ["pending"] = new JsonArray(Pending.Select(p => (JsonNode)new JsonObject
                 {
                     ["txId"] = p.TxId, ["pushed"] = p.Pushed,

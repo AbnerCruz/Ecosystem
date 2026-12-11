@@ -84,10 +84,12 @@ public sealed partial class MainView
     private void AttachTypedDataSync(NoteSyncCoordinator coordinator)
     {
         coordinator.TypedData = () => _typedStore;
+        var space = _syncSpaceName;
+        coordinator.TypedDataSpace = () => space;
         coordinator.TypedDataChanged += () =>
         {
             if (_syncCoordinator != coordinator || _typedStore is not { } store) return;
-            TypedDataPanel?.ShowSync(store.PendingCount, store.Notices);
+            TypedDataPanel?.ShowSync(store.PendingCount, store.Notices, store.BoundToOtherSpace);
         };
     }
 

@@ -78,13 +78,14 @@ public sealed class TypedDataPanel : Grid
     /// After a sync: the table shows the data as it is now, and the caption says, in words, a change that could not enter because
     /// another device changed the same data first (never dropped in silence, NUM-R06).
     /// </summary>
-    public void ShowSync(int pending, IReadOnlyList<TypedSyncNotice> notices)
+    public void ShowSync(int pending, IReadOnlyList<TypedSyncNotice> notices, bool otherSpace = false)
     {
         Table.Refresh();
         var text = LocalText;
         if (pending > 0) text = pending == 1 ? "1 alteração esperando para ir aos outros aparelhos." : pending + " alterações esperando para ir aos outros aparelhos.";
         if (notices.Count > 0)
             text = (notices.Count == 1 ? "1 alteração não entrou" : notices.Count + " alterações não entraram") + " porque outro aparelho mudou o mesmo dado antes. Última: " + notices[^1].Message;
+        if (otherSpace) text = "Estas tabelas estão ligadas a outro servidor ou espaço de sincronização e não vão para este. Continuam guardadas neste aparelho.";
         _where.Text = text;
     }
 

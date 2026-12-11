@@ -172,6 +172,9 @@ public sealed class NoteSyncCoordinator
     /// <summary>The typed tables to sync after notes, folders and attachments (null: none open). Read on the worker thread.</summary>
     public Func<SyncedTypedDataStore?>? TypedData { get; set; }
 
+    /// <summary>The server and space that this coordinator's authority talks to; the typed tables belong to one (null: they do not sync).</summary>
+    public Func<string?>? TypedDataSpace { get; set; }
+
     /// <summary>A sync brought typed data from another device, or refused some. Raised on the UI thread, after the cycle.</summary>
     public event Action? TypedDataChanged;
 
@@ -314,12 +317,12 @@ public sealed class NoteSyncCoordinator
             if (!push.Interrupted && pull is not { Interrupted: true } && _host.Assets is { } assets) assetResult = assets.Sync(_options.AssetPageSize);
             var interrupted = push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true };
             // typed tables (ADR-0055) last: their transactions are independent of notes and folders
-            if (!interrupted && _net.CarriesRecords && TypedData?.Invoke() is { } typed)
+            if (!interrupted && _net.CarriesRecords && TypedData?.Invoke() is { } typed && TypedDataSpace?.Invoke() is { } space)
             {
                 TypedSyncSummary? typedResult = null;
-                try { typedResult = typed.Sync(_net, _options.AssetPageSize); }
+                try { typedResult = typed.Sync(_net, space, _options.AssetPageSize); }
                 catch (ObjectDisposedException) { }   // the table was closed meanwhile; its journal keeps everything for the next opening
-                if (typedResult is { Pulled: > 0 } or { Rejected: > 0 }) _ui.Post(() => TypedDataChanged?.Invoke());
+                if (typedResult is { Pulled: > 0 } or { Rejected: > 0 } or { OtherSpace: true }) _ui.Post(() => TypedDataChanged?.Invoke());
                 interrupted = typedResult is { Interrupted: true };
             }
             if (interrupted)

@@ -54,6 +54,18 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         }
     }
 
+    /// <summary>The name the app gives a server and space (the store keeps only its hash).</summary>
+    private const string SpaceA = "http://servidor-de-teste/|space-a";
+
+    /// <summary>Counts every call, to prove that a sync for another space never reaches the network.</summary>
+    private sealed class Counting(ISyncRecordAuthority inner) : ISyncRecordAuthority
+    {
+        public int Calls;
+        public long MaxBodyBytes() { Calls++; return inner.MaxBodyBytes(); }
+        public RecordPushResult PushRecord(RecordPush push) { Calls++; return inner.PushRecord(push); }
+        public RecordPage PullRecords(string recordType, string? cursor, int limit) { Calls++; return inner.PullRecords(recordType, cursor, limit); }
+    }
+
     private static HttpSyncAuthority Online(TestHost host) => new(host.NewClient(), "space-a", () => TestHost.TokenA);
     private static HttpSyncAuthority Offline() => new(new HttpClient(new NoNetwork()) { BaseAddress = new Uri("http://127.0.0.1:9/") }, "space-a", () => TestHost.TokenA);
 
@@ -91,14 +103,14 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         a.Commit([DataOp.Insert("Produto", V(("codigo", "cafe"), ("preco", 10.0), ("quantidade", 3.0)), id: "p1"),
                   DataOp.Insert("Produto", V(("codigo", "cha"), ("preco", 7.5), ("quantidade", 1.0)), id: "p2")]);
 
-        var down = a.Sync(Offline());
+        var down = a.Sync(Offline(), SpaceA);
         Assert.True(down.Interrupted);
         Assert.Equal(2, a.PendingCount);                          // nothing lost while offline
 
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
         var b = Open("B");
         Assert.Null(b.GetType("Produto"));
-        var pulled = b.Sync(Online(host));
+        var pulled = b.Sync(Online(host), SpaceA);
         Ok(pulled);
         Assert.Equal(2, pulled.Applied);
         Assert.Equal(10.0, Num(b, "p1", "preco"));
@@ -106,8 +118,8 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
 
         // the way back: an edit made on B reaches A
         b.Commit([DataOp.Update("Produto", "p2", b.Get("Produto", "p2")!.Revision, V(("quantidade", 4.0)))]);
-        Ok(b.Sync(Online(host)));
-        Ok(a.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
+        Ok(a.Sync(Online(host), SpaceA));
         Assert.Equal(4.0, Num(a, "p2", "quantidade"));
         Assert.Equal(Canon(a), Canon(b));
         Assert.Empty(a.Notices);
@@ -122,9 +134,9 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         a.Commit([DataOp.Update("Produto", "p1", 1, V(("preco", 12.0)))]);
         b.Commit([DataOp.Update("Produto", "p1", 1, V(("quantidade", 9.0)))]);
 
-        Ok(a.Sync(Online(host)));
-        Ok(b.Sync(Online(host)));
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
+        Ok(b.Sync(Online(host), SpaceA));
+        Ok(a.Sync(Online(host), SpaceA));
 
         foreach (var s in new[] { a, b })
         {
@@ -146,11 +158,11 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         b.Commit(lost);
         Assert.Equal(30.0, Num(b, "p1", "preco"));                // offline, B sees its own edit
 
-        Ok(a.Sync(Online(host)));                                 // A reaches the server first
-        var rb = b.Sync(Online(host));
+        Ok(a.Sync(Online(host), SpaceA));                                 // A reaches the server first
+        var rb = b.Sync(Online(host), SpaceA);
         Ok(rb);
         Assert.Equal(1, rb.Rejected);
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
 
         Assert.Equal(20.0, Num(a, "p1", "preco"));
         Assert.Equal(20.0, Num(b, "p1", "preco"));
@@ -171,15 +183,15 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         var host = await HostAsync();
         var a = Open("A");
         a.Commit([DataOp.CreateType(Produto)]);
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
         var b = Open("B");
-        Ok(b.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
 
         a.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 1.0)), id: "a1")]);
         b.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 2.0)), id: "b1")]);
-        Ok(b.Sync(Online(host)));
-        Ok(a.Sync(Online(host)));
-        Ok(b.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
+        Ok(a.Sync(Online(host), SpaceA));
+        Ok(b.Sync(Online(host), SpaceA));
 
         foreach (var s in new[] { a, b })
         {
@@ -199,16 +211,16 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         {
             a.Commit([DataOp.CreateType(Produto)]);
             a.Commit([DataOp.Insert("Produto", V(("codigo", "sal"), ("preco", 3.0)), id: "s1")]);
-            Assert.True(a.Sync(Offline()).Interrupted);
+            Assert.True(a.Sync(Offline(), SpaceA).Interrupted);
         }
         var again = Open("A");
         Assert.Equal(2, again.PendingCount);
         Assert.Equal(3.0, Num(again, "s1", "preco"));            // the app reopened offline and the table is there
-        Ok(again.Sync(Online(host)));
-        Ok(again.Sync(Online(host)));                             // a second sync is a no-op, never a second write
+        Ok(again.Sync(Online(host), SpaceA));
+        Ok(again.Sync(Online(host), SpaceA));                             // a second sync is a no-op, never a second write
 
         var b = Open("B");
-        Ok(b.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
         Assert.Equal(3.0, Num(b, "s1", "preco"));
         Assert.Single(b.List("Produto"));
         Assert.Equal(Canon(again), Canon(b));
@@ -223,9 +235,9 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         var e = Assert.Throws<DataStoreException>(() => a.Commit([DataOp.Insert("Produto", V(("preco", 1.0)))]));  // required 'codigo' missing
         Assert.Contains(e.Code, new[] { DataErrorCode.Constraint, DataErrorCode.Invalid });
         Assert.Equal(1, a.PendingCount);
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
         var b = Open("B");
-        Assert.Equal(1, b.Sync(Online(host)).Pulled);
+        Assert.Equal(1, b.Sync(Online(host), SpaceA).Pulled);
     }
 
     [Fact]
@@ -235,13 +247,13 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         var a = Open("A");
         a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "mel"), ("preco", 5.0)), id: "m1")]);
         var lossy = new HttpSyncAuthority(new HttpClient(new LoseFirstAnswer()) { BaseAddress = host.BaseAddress }, "space-a", () => TestHost.TokenA);
-        Assert.True(a.Sync(lossy).Interrupted);                   // the server stored it; A did not hear back
+        Assert.True(a.Sync(lossy, SpaceA).Interrupted);                   // the server stored it; A did not hear back
         Assert.Equal(1, a.PendingCount);
-        Ok(a.Sync(Online(host)));                                 // sent again: a duplicate, never a second record
+        Ok(a.Sync(Online(host), SpaceA));                                 // sent again: a duplicate, never a second record
         Assert.Single(a.List("Produto"));
 
         var b = Open("B");
-        var r = b.Sync(Online(host));
+        var r = b.Sync(Online(host), SpaceA);
         Ok(r);
         Assert.Equal(1, r.Pulled);
         Assert.Single(b.List("Produto"));
@@ -255,7 +267,7 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         var a = Open("A");
         a.Commit([DataOp.CreateType(Produto)]);
         a.Commit([DataOp.Insert("Produto", V(("codigo", "ovo"), ("preco", 1.5)), id: "o1"), DataOp.Insert("Produto", V(("codigo", "leite"), ("preco", 4.0)), id: "l1")]);
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
 
         var dirB = Path.Combine(_dir, "B");
         var journal = Path.Combine(dirB, "sync.json");
@@ -263,14 +275,14 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         using (var b = SyncedTypedDataStore.Open(dirB))
         {
             before = File.ReadAllText(journal);                    // the place in the stream before pulling
-            Ok(b.Sync(Online(host)));
+            Ok(b.Sync(Online(host), SpaceA));
             Assert.Equal(2, b.List("Produto").Count);
         }
         File.WriteAllText(journal, before);                        // as if the device died after applying but before saving its place
 
         var reopened = Open("B");
         Assert.Equal(2, reopened.List("Produto").Count);           // the data is there after reopening, before any network
-        var again = reopened.Sync(Online(host));
+        var again = reopened.Sync(Online(host), SpaceA);
         Ok(again);
         Assert.Equal(2, again.Pulled);                             // the same transactions came again...
         Assert.Equal(0, again.Applied);                            // ...and changed nothing
@@ -297,22 +309,117 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
             Assert.Equal(0, a.Adopt(local));                      // once: a store that already has data adopts nothing
         }
         Assert.Equal(6.5, Num(a, "r1", "preco"));
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
         var b = Open("B");
-        Ok(b.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
         Assert.Equal(6.5, Num(b, "r1", "preco"));
         Assert.Equal(Canon(a), Canon(b));
         using var untouched = FileTypedDataStore.Open(oldDir);
         Assert.Equal(6.5, untouched.Get("Produto", "r1")!.Values["preco"]!.GetValue<double>());   // the old files stay as they were
     }
 
+    [Fact]
+    public async Task AJournalThatCannotBeWritten_LeavesNoChange_NothingToSend_AndALaterRetryWritesOnce()
+    {
+        var host = await HostAsync();
+        var dir = Path.Combine(_dir, "A");
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        Ok(a.Sync(Online(host), SpaceA));
+        var journal = Path.Combine(dir, "sync.json");
+        var onDisk = File.ReadAllText(journal);
+
+        var blocker = Path.Combine(dir, "sync.json.partial");
+        Directory.CreateDirectory(blocker);                        // controlled I/O failure: the journal's temporary file cannot be created
+        var insert = DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 2.0)), id: "x1");
+        Assert.ThrowsAny<Exception>(() => a.Commit([insert]));
+        Assert.Equal(0, a.PendingCount);                            // no phantom pending transaction...
+        Assert.Empty(a.List("Produto"));                            // ...no local change...
+        Assert.Equal(onDisk, File.ReadAllText(journal));           // ...and the journal on disk is the one before
+        Directory.Delete(blocker);
+
+        Ok(a.Sync(Online(host), SpaceA));                           // nothing to send
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Empty(b.List("Produto"));                            // no remote change
+
+        a.Commit([insert]);                                         // the explicit retry
+        Ok(a.Sync(Online(host), SpaceA));
+        Ok(a.Sync(Online(host), SpaceA));
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Single(b.List("Produto"));                           // written exactly once
+        Assert.Equal(Canon(a), Canon(b));
+    }
+
+    [Fact]
+    public async Task PendingTransactionsOfOneSpace_AreNeverSentToAnother_AndStillGoToTheirOwn()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        Ok(a.Sync(Online(host), SpaceA));                           // the store now belongs to space A
+        a.Commit([DataOp.Insert("Produto", V(("codigo", "uva"), ("preco", 9.0)), id: "u1")]);
+
+        var other = new Counting(Online(host));
+        var r = a.Sync(other, "http://servidor-de-teste/|space-b");
+        Assert.True(r.OtherSpace);
+        Assert.False(r.Interrupted);
+        Assert.Equal(0, other.Calls);                               // not one request
+        Assert.Equal(1, a.PendingCount);                            // the pending transaction stays in its space
+        Assert.True(a.BoundToOtherSpace);
+        a.Dispose();
+
+        var reopened = Open("A");                                   // the binding survives a closed app
+        var again = new Counting(Online(host));
+        Assert.True(reopened.Sync(again, "http://outro-servidor/|space-a").OtherSpace);
+        Assert.Equal(0, again.Calls);
+        Assert.Equal(1, reopened.PendingCount);
+
+        Ok(reopened.Sync(Online(host), SpaceA));                    // back to its own space: sent there
+        Assert.False(reopened.BoundToOtherSpace);
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Equal(9.0, Num(b, "u1", "preco"));
+    }
+
+    [Fact]
+    public async Task ATableKeptOnlyOnThisDevice_AdoptedOffline_SurvivesReopening_AndIsImportedOnce()
+    {
+        var host = await HostAsync();
+        var oldDir = Path.Combine(_dir, "local-only");
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            local.Commit([DataOp.CreateType(Produto)]);
+            local.Commit([DataOp.Insert("Produto", V(("codigo", "feijao"), ("preco", 8.0)), id: "f1")]);
+        }
+        var original = Directory.GetFiles(oldDir).Where(f => !f.EndsWith("data.lock")).ToDictionary(Path.GetFileName, File.ReadAllText);
+        var dir = Path.Combine(_dir, "A");
+        using (var a = SyncedTypedDataStore.Open(dir))
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            Assert.Equal(1, a.Adopt(local));
+            Assert.True(a.Sync(Offline(), SpaceA).Interrupted);    // offline: nothing sent yet
+        }
+        var reopened = Open("A");
+        Assert.Equal(8.0, Num(reopened, "f1", "preco"));            // the table is there after reopening, offline
+        using (var local = FileTypedDataStore.Open(oldDir))
+            Assert.Equal(0, reopened.Adopt(local));                 // not imported a second time
+        Ok(reopened.Sync(Online(host), SpaceA));
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Single(b.List("Produto"));
+        Assert.Equal(Canon(reopened), Canon(b));
+        foreach (var (name, text) in original)
+            Assert.Equal(text, File.ReadAllText(Path.Combine(oldDir, name!)));   // the original files are byte for byte the same
+    }
+
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
     {
         var a = Open("A");
         a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "cafe"), ("preco", 10.0), ("quantidade", 3.0)), id: "p1")]);
-        Ok(a.Sync(Online(host)));
+        Ok(a.Sync(Online(host), SpaceA));
         var b = Open("B");
-        Ok(b.Sync(Online(host)));
+        Ok(b.Sync(Online(host), SpaceA));
         Assert.Equal(1, b.Get("Produto", "p1")!.Revision);
         return (a, b);
     }
