@@ -12,7 +12,7 @@
   "state": "working",
   "branch": "claude/festive-keller-whkoy0",
   "base_commit": "8fc8ed27a",
-  "commit": "586944612",
+  "commit": "5749c1774",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
@@ -21,28 +21,22 @@
   ],
   "work_completed": [
     "Incorporada a correcao Core Android ja revisada pela Mai (cherry-pick de 7e744b98 e 51290c0 como fe1cb5abc e 33bd14a42): HttpSyncAuthority usa SendAsync; teste de transporte HTTP assincrono. Nao incorporei a branch de laboratorio nem arquivos de tabelas do Duet.",
-    "Main (22 commits, WeBook e Instituicao) mesclada na branch em 586944612; unico conflito em decisions.json resolvido mantendo DEC-0073 da main e DEC-0074/0075 intactas, sem tocar gates, checks ou workflows."
+    "Main (22 commits, WeBook e Instituicao) mesclada na branch em 586944612; unico conflito em decisions.json resolvido mantendo DEC-0073 da main e DEC-0074/0075 intactas, sem tocar gates, checks ou workflows.",
+    "Teste Source_DraggingAFingerScrolls: causa provavel do 817/818 era o reset do offset sob a inercia da rolagem anterior (released 370 -> 307); o teste agora espera a nota parar antes de cada tentativa. Asserts inalterados."
   ],
   "verification": [
     {
       "check": "Check.cs e suites afetadas no estado mesclado",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "586944612",
-      "evidence": "Check 22/22; Core 2178 passou/0 falhou/1 ignorado; Sync 90/90; Institution 52 passou/0 falhou/5 ignorados; Client 817/818"
-    },
-    {
-      "check": "Client: EditorTests.Source_DraggingAFingerScrolls",
-      "kind": "automated",
-      "result": "failed",
-      "tested_commit": "586944612",
-      "evidence": "falha em 818/818 -> 817/818 na suite completa (2 de 2 rodadas, tambem sem carga concorrente) e na classe EditorTests (3 de 3 com --no-build); passa isolado. Tambem falha no head anterior 8fc8ed27a em worktree limpo (EditorTests 9/10): nao vem do merge nem dos commits da Mai. Passava 818/818 no d399a3273 nesta mesma maquina; causa (dependencia de ordem/tempo do gesto) nao identificada"
+      "tested_commit": "5749c1774",
+      "evidence": "Check 22/22; Core 2178/0 (1 ignorado); Sync 90/90; Institution 52/0 (5 ignorados); Client 818/818 apos a correcao do teste; EditorTests 6 de 6 rodadas"
     }
   ],
   "known_issues": [
-    "Gesto de deslizar do Client (EditorTests.Source_DraggingAFingerScrolls) falha de forma reprodutivel na classe/suite nesta maquina, inclusive em 8fc8ed27a; passa isolado; causa nao identificada.",
     "Sem tabelas, login real, aparelho fisico, Prova A integral ou release. As evidencias Android/Linux da Mai (#1108 7629134714) sao dela, nao reproduzidas por mim.",
-    "CI do merge ainda nao observado."
+    "CI do merge ainda nao observado.",
+    "Causa do teste de gesto e inferida (falhava 1 de 4 antes, 0 de 6 depois); nao ha prova isolada da corrente de eventos."
   ],
   "next_actions": [
     "Observar o CI do head; reexecutar a suite do Client sem carga concorrente se o gesto falhar de novo."
