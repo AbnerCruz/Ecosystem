@@ -391,6 +391,45 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARefusedChangeLeftInTheJournalByADoubleFailure_IsDroppedWithANotice_OnReopening_AndNeverSent()
+    {
+        var host = await HostAsync();
+        var dir = Path.Combine(_dir, "A");
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 2.0)), id: "p1")]);
+        a.Dispose();
+
+        // The state that a crash leaves after a double failure: the journal kept a transaction that the store refused
+        // (the same unique code as p1), because the journal could not write the undo either.
+        var journal = Path.Combine(dir, "sync.json");
+        var j = JsonNode.Parse(File.ReadAllText(journal))!.AsObject();
+        j["pending"]!.AsArray().Add(new JsonObject
+        {
+            ["txId"] = "tx-recusada-nao-desfeita", ["pushed"] = false, ["splittable"] = false,
+            ["ops"] = new JsonArray(new JsonObject
+            {
+                ["opId"] = "op-recusada", ["kind"] = "Insert", ["type"] = "Produto", ["id"] = "p2",
+                ["values"] = new JsonObject { ["codigo"] = "pao", ["preco"] = 3.0 },
+            }),
+        });
+        File.WriteAllText(journal, j.ToJsonString());
+
+        var reopened = Open("A");
+        Assert.Equal(1, reopened.PendingCount);                                       // only the change that applies
+        Assert.Contains(reopened.Notices, n => n.TxId == "tx-recusada-nao-desfeita"); // the refused one is visible, never silent
+        Assert.Single(reopened.List("Produto"));
+        var onDisk = JsonNode.Parse(File.ReadAllText(journal))!["pending"]!.AsArray();
+        Assert.DoesNotContain(onDisk, p => p!["txId"]!.GetValue<string>() == "tx-recusada-nao-desfeita");   // and the journal no longer holds it
+
+        Ok(reopened.Sync(Online(host), SpaceA));
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Single(b.List("Produto"));
+        Assert.Equal(2.0, Num(b, "p1", "preco"));
+        Assert.Empty(b.Notices);                                                      // nothing refused reached the server
+    }
+
+    [Fact]
     public async Task PendingTransactionsOfOneSpace_AreNeverSentToAnother_AndStillGoToTheirOwn()
     {
         var host = await HostAsync();
