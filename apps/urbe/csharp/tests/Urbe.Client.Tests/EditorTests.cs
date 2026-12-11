@@ -201,7 +201,7 @@ public sealed class EditorTests
         // 1 px/ms, so the glide is long enough on a slow machine and never runs into the end of the note)
         // a flick is fast: when the machine stalls between the moves (a loaded CI runner turned 30 ms into hundreds),
         // what was made is a slow drag, which rightly does not glide; that gesture is made again (at most 3 times)
-        double released = 0, highest = 0; var timeline = new List<string>();
+        double released = 0; var trace = new GlideTrace();
         for (int attempt = 0; attempt < 3; attempt++)
         {
             // the previous drag (or attempt) may still be gliding: resetting the offset under a live glide made the old glide resume,
@@ -213,7 +213,6 @@ public sealed class EditorTests
                 Dispatcher.UIThread.RunJobs();
                 quiet = scroll.Offset.Y == before ? quiet + 1 : 0;
             }
-            timeline.Clear(); timeline.Add("attempt " + attempt);
             scroll.Offset = default;
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(TouchIntent.SettleMs + 50);
@@ -232,18 +231,28 @@ public sealed class EditorTests
             released = scroll.Offset.Y;
             // the glide's first frame comes from a timer: a slow machine may take longer than a frame to run it
             // bounded (as the loop it replaced): not gliding in time on a stalled gesture means the gesture is made again; the Assert below is what fails
-            // the highest offset seen counts as the glide: CI once read 64 → 0 (the offset went back after the glide had begun); the samples go in the failure message
-            highest = released;
+            // the glide's first frame comes from a timer: a slow machine may take longer than a frame to run it; the offsets seen are kept (GlideTrace)
+            trace = new GlideTrace();
             var clock = System.Diagnostics.Stopwatch.StartNew(); var lastSample = -100L;
+            trace.Add(0, released);
             await UiWait.TryUntilAsync(() =>
             {
-                highest = Math.Max(highest, scroll.Offset.Y);
-                if (clock.ElapsedMilliseconds - lastSample >= 50 && timeline.Count < 40) { lastSample = clock.ElapsedMilliseconds; timeline.Add($"{clock.ElapsedMilliseconds}ms:{scroll.Offset.Y:0}"); }
-                return highest > released;
+                if (clock.ElapsedMilliseconds - lastSample >= 50) { lastSample = clock.ElapsedMilliseconds; trace.Add(lastSample, scroll.Offset.Y); }
+                return scroll.Offset.Y > released;
             }, 1500);
-            if (highest > released || !stalled) break;
+            if (scroll.Offset.Y > released || !stalled) break;
         }
-        Assert.True(highest > released, $"a nota não deslizou ({released} → {scroll.Offset.Y}; extent {scroll.Extent.Height} viewport {scroll.Viewport.Height}; {string.Join(' ', timeline)})");
+        Assert.True(scroll.Offset.Y > released, $"a nota não deslizou ({released} → {scroll.Offset.Y}; extent {scroll.Extent.Height} viewport {scroll.Viewport.Height}; {trace})");
+
+        // and it holds: a glide never goes back (a jump to the top after the finger left was seen once on CI: 64 → 0, cause not found)
+        var holdClock = System.Diagnostics.Stopwatch.StartNew(); var heldAt = 0L;
+        while (holdClock.ElapsedMilliseconds < 400)
+        {
+            await Task.Delay(10); Dispatcher.UIThread.RunJobs();
+            if (holdClock.ElapsedMilliseconds - heldAt >= 50) { heldAt = holdClock.ElapsedMilliseconds; trace.Add(1000 + heldAt, scroll.Offset.Y); }
+        }
+        var back = trace.Regression();
+        Assert.True(back is null, $"a nota voltou depois de deslizar: {back?.From:0} → {back?.To:0} aos {back?.Ms} ms; extent {scroll.Extent.Height} viewport {scroll.Viewport.Height}; {trace}");
 
         // the note still glides: a tap only stops it (no caret, so no keyboard), as on a phone (22/10/2026)
         var caretBefore = editor.Editor.CaretIndex;
