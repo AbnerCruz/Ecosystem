@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Urbe.Core.Data.Typed;
 using Urbe.Core.Sync;
@@ -64,5 +65,48 @@ public sealed class TypedDataRebuildTests : IDisposable
         Assert.NotNull(reopened.Get("Produto", "p1"));
         Assert.NotNull(reopened.Get("Produto", "s1"));
         Assert.Null(reopened.Get("Produto", "p2"));
+    }
+
+    private static object Field(SyncedTypedDataStore s, string name) =>
+        typeof(SyncedTypedDataStore).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(s)!;
+
+    private static void Rebuild(SyncedTypedDataStore s) =>
+        typeof(SyncedTypedDataStore).GetMethod("Rebuild", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(s, null);
+
+    [Fact]
+    public void ARefusalFollowedByAStorageFailureInARebuildOfAnOpenStore_LeavesItsPendingAndNoticesAsTheyWere()
+    {
+        var failing = false;
+        using var s = SyncedTypedDataStore.Open(_dir, ops =>
+        {
+            if (failing && ops.Any(o => o.Id == "s1")) throw new DataStoreException(DataErrorCode.Io, "falha de disco simulada");
+        });
+        DataOp[] create = [DataOp.CreateType(Produto)];
+        s.Commit(create);
+        s.Commit([DataOp.Insert("Produto", V(("codigo", "uva"), ("preco", 4.0)), id: "u1")]);
+        s.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 2.0)), id: "p2")]);
+        s.Commit([DataOp.Insert("Produto", V(("codigo", "sal"), ("preco", 1.0)), id: "s1")]);
+        Assert.Equal(4, s.PendingCount);
+
+        // Another device's transaction reaches the confirmed store first and takes the code "pao", so p2 is now refused.
+        var confirmed = (FileTypedDataStore)Field(s, "_confirmed");
+        confirmed.Commit(create);
+        confirmed.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 9.0)), id: "x1")]);
+
+        failing = true;                                              // the storage fails at s1, after p2 was found refused
+        var e = Assert.Throws<TargetInvocationException>(() => Rebuild(s));
+        Assert.IsAssignableFrom<IOException>(e.InnerException);
+        Assert.Equal(4, s.PendingCount);                             // the open store keeps every pending transaction...
+        Assert.Empty(s.Notices);                                     // ...and notes nothing
+        Assert.NotNull(s.Get("Produto", "p2"));                      // its working tables are as they were
+        Assert.Null(s.Get("Produto", "x1"));
+
+        failing = false;                                             // the storage works again
+        Rebuild(s);
+        Assert.Equal(3, s.PendingCount);                             // only the refused one leaves...
+        Assert.Single(s.Notices);                                    // ...with its notice
+        Assert.Null(s.Get("Produto", "p2"));
+        Assert.NotNull(s.Get("Produto", "s1"));
+        Assert.Equal(9.0, s.Get("Produto", "x1")!.Values["preco"]!.GetValue<double>());
     }
 }
