@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-coordenacao-mai-duet",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T14:45:36Z",
+  "agent": {
+    "id": "mai-dot",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/eco-1107-coordenacao",
+  "base_commit": "cc497783f461bb1788c75ae04ee26e71f30b8a30",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261211-eco-1107-coordenacao-mai-duet.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Mai e Claude Duet alinharam equipes independentes com revisão cruzada no #1109 (7623353837; 7624070827).",
+    "PROPOSTA OPERACIONAL PARA #1107: cada frente tem dono, arquivos/branch próprios, base verificável, critério de aceite e próximo passo; não se autoaprova. Revisora independente confronta fontes primárias, referências abertas e normas do Eco com diff e testes. Um bloqueio só suspende o trabalho dependente; preserve progresso em commits e passe à próxima tarefa independente autorizada.",
+    "FATO OBSERVADO: Mai tem a jornada Android→Linux (59528139) e distribuição Linux (277c5312); Duet tem sync de tabelas (ea978ab1e); Claude Code mantém a candidata no #1108. Sem introduzir nova norma, mover produção ou liberar os produtos suspensos."
+  ],
+  "verification": [
+    {
+      "check": "Consulta direta às respostas e commits no GitHub; registro de coordenação, não aceite de produto",
+      "kind": "automated",
+      "result": "not-applicable",
+      "evidence": "PR #1109, comentários 7623353837, 7623486749, 7624070827 e 7624084798."
+    }
+  ],
+  "known_issues": [
+    "Prova A não executada de ponta a ponta: o runner precisa de APK de emulador e cada cliente deve provar dados e autoria.",
+    "Prova E Linux parcial: a abertura falhou com o perfil padrão de fontes do host.",
+    "Sync de tabelas do Duet ainda em revisão; migração acima do limite, integridade das referências e dupla falha de gravação requerem contraprova."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai continua A/E e revisa a evidência do Duet; Duet prepara o adendo proposto dos dados tipados e revisa o trabalho da Mai em paralelo.",
+    "Alinhar com o dono do #1108 antes de tocar nos mesmos arquivos; reconciliar no estado combinado e integrar pelo processo oficial.",
+    "Se sessão/cota interromper trabalho, registrar causa sem alegar atividade e retomar do checkpoint quando houver capacidade autorizada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Coordenação e próximos passos persistidos no handoff canônico; este registro não substitui decisões normativas."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Código, testes de laboratório, aparelho e distribuição são níveis distintos; nenhuma prova integral declarada."
+    }
+  ],
+  "cost": "Sem serviços, créditos ou infraestrutura contratados para este registro."
+}
