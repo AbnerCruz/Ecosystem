@@ -59,11 +59,46 @@ public sealed class AdversarialReview2Tests : IDisposable
     }
 
     // ---- ADV2-03: a note that really contains U+E2xx (icon fonts) is rewritten by the engine
-    [Fact(Skip = "ADV2-03 open: reproduced (renders '*'); fix needs an escape for real U+E221..E27E, outside a small local change")]
+    [Fact]
     public void RealPrivateUseCharactersInANoteAreNotRewrittenByTheEngine()
     {
         var html = MarkdownEngine.Render("icone  fim");
         Assert.Contains("", html);
+    }
+
+    [Fact]
+    public void EveryRealCodePointInTheEncodedRangeSurvivesTheEngineAndDecode()
+    {
+        for (int cp = 0xE200 + 0x21; cp <= 0xE200 + 0x7E; cp++)
+        {
+            var c = ((char)cp).ToString();
+            Assert.Contains(c, MarkdownEngine.Render("a " + c + " b"));
+            Assert.Equal("a " + c + " b", Urbe.Core.Semantics.SemanticLiteral.Decode("a " + c + " b"));
+        }
+    }
+
+    [Fact]
+    public void RealRangeCharactersBesideSubstitutedValuesStayRealAndTheValueStaysText()
+    {
+        var index = Urbe.Core.Semantics.SemanticIndex.Build([
+            new Urbe.Core.Semantics.SemanticNote("n1", "D.md", "@V = 2*3 # x\n"),
+            new Urbe.Core.Semantics.SemanticNote("n2", "U.md", "ico \uE22A @V \uE22A fim\n")]);
+        var text = Urbe.Core.Semantics.SemanticText.ForReading(index, "n2", index.Note("n2")!.Text);
+        var html = MarkdownEngine.Render(text);
+        Assert.Contains("\uE22A", html);
+        Assert.Contains("2*3 # x", html);
+        Assert.DoesNotContain("<em>", html);
+        Assert.DoesNotContain("<h1", html);
+        Assert.Equal(2, html.Split('\uE22A').Length - 1);
+        var plain = Urbe.Core.Semantics.SemanticLiteral.Decode(text);
+        Assert.Contains("\uE22A @".Replace("@", "2*3 # x"), plain.Replace("\n", ""));
+    }
+
+    [Fact]
+    public void EncodeThenDecodeIsTheIdentityForAnyValueAndLeavesRealCharactersAlone()
+    {
+        var value = "a*b_c# [x](y) <t> & 1. " + string.Concat(Enumerable.Range(0xE221, 0x5E).Select(i => (char)i));
+        Assert.Equal(value, Urbe.Core.Semantics.SemanticLiteral.Decode(Urbe.Core.Semantics.SemanticLiteral.Encode(value)));
     }
 
     // ---- ADV2-04: scan time on hostile big notes

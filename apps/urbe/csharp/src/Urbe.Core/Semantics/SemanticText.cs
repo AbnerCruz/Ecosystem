@@ -12,6 +12,13 @@ public static class SemanticLiteral
 {
     private const int Base = 0xE200;
 
+    /// <summary>
+    /// Marks the next character as an encoded one. A private-use character in the note's own text (an icon font) has no
+    /// mark in front of it, so it is never taken for an encoded value (ADV2-03). The mark is a Unicode noncharacter, which
+    /// notes do not carry.
+    /// </summary>
+    internal const char Mark = '\uFDD0';
+
     private static bool Encodable(char c) => c is > ' ' and < (char)0x7F && !char.IsLetterOrDigit(c) && c is not ('.' or ',' or ';' or '?' or '\'' or '"');
 
     public static string Encode(string value)
@@ -23,7 +30,8 @@ public static class SemanticLiteral
             var c = value[i];
             // "1. x" at the start of a line would make a list: the point is a mark there
             var listMark = (c is '.' or ')') && i > 0 && char.IsDigit(value[i - 1]) && value.AsSpan(0, i).Trim("0123456789").Length == 0;
-            sb.Append(Encodable(c) || listMark ? (char)(Base + c) : c);
+            if (Encodable(c) || listMark) sb.Append(Mark).Append((char)(Base + c));
+            else sb.Append(c);
         }
         return sb.ToString();
     }
@@ -31,7 +39,8 @@ public static class SemanticLiteral
     public static bool HasEncoded(string? text)
     {
         if (string.IsNullOrEmpty(text)) return false;
-        foreach (var c in text) if (c >= Base + 0x21 && c <= Base + 0x7E) return true;
+        for (int i = 0; i + 1 < text.Length; i++)
+            if (text[i] == Mark && text[i + 1] >= Base + 0x21 && text[i + 1] <= Base + 0x7E) return true;
         return false;
     }
 
@@ -43,10 +52,11 @@ public static class SemanticLiteral
     {
         if (!HasEncoded(text)) return text;
         var sb = new StringBuilder(text.Length);
-        foreach (var c in text)
+        for (int i = 0; i < text.Length; i++)
         {
-            if (c < Base + 0x21 || c > Base + 0x7E) { sb.Append(c); continue; }
-            var plain = (char)(c - Base);
+            var c = text[i];
+            if (c != Mark || i + 1 >= text.Length || text[i + 1] < Base + 0x21 || text[i + 1] > Base + 0x7E) { sb.Append(c); continue; }
+            var plain = (char)(text[++i] - Base);
             if (html && plain == '&') sb.Append("&amp;");
             else if (html && plain == '<') sb.Append("&lt;");
             else if (html && plain == '>') sb.Append("&gt;");
