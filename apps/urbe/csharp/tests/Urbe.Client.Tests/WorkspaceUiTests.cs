@@ -326,7 +326,8 @@ public sealed partial class HeadlessUiTests
             var previous = UrbeApp.LocalStatePath;
             UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
             var file = Path.Combine(vault, ".urbe", "area.json");
-            async Task Until(Func<bool> done) { for (int i = 0; i < 300 && !done(); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); } }
+            // waits for the real completion (a background write, a dialog); 30 s is only the ceiling of a hang, never a delay, and a timeout fails here instead of letting the next step read stale state
+            async Task Until(Func<bool> done) { for (int i = 0; i < 3000 && !done(); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); } Assert.True(done(), "timed out waiting for the background work"); }
             // the app may be writing the file right now (an exclusive write): read it when it lets go
             string Read() { try { return File.Exists(file) ? File.ReadAllText(file) : ""; } catch (IOException) { return ""; } }
             try
@@ -466,7 +467,7 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-workspace-drag.png");
                 window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
                 var moved = Path.Combine(vault, "Matemática", "Herói.md");
-                for (int i = 0; i < 300 && !File.Exists(moved); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && !File.Exists(moved); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(File.Exists(moved));
                 Assert.False(File.Exists(Path.Combine(vault, "Personagens", "Herói.md")));
                 Assert.False(view.Editor.IsVisible);   // the drop opened nothing
@@ -485,7 +486,7 @@ public sealed partial class HeadlessUiTests
                     Dispatcher.UIThread.RunJobs();
                 }
                 window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
-                for (int i = 0; i < 300 && view.Workspace.ProjectOrder[0] != "Personagens"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && view.Workspace.ProjectOrder[0] != "Personagens"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.Equal(["Personagens", "Matemática"], view.Workspace.ProjectOrder);
                 Assert.Equal("", view.Workspace.Folder);   // the drop opened no box
                 window.Close();
@@ -512,7 +513,7 @@ public sealed partial class HeadlessUiTests
                 await view.OpenVaultAsync();
                 await Settle(window, view);
                 Click(Named(view.Workspace, "Constelação"));
-                for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(view.SkyPanel.IsVisible);
                 var kept = Read();
                 Assert.Contains("única autoridade", kept);
@@ -615,7 +616,7 @@ public sealed partial class HeadlessUiTests
                 box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 Assert.Null(explorer.Renaming);
                 var renamed = Path.Combine(vault, "Boas-vindas.md");
-                for (int i = 0; i < 300 && (!File.Exists(renamed) || File.Exists(Path.Combine(vault, "Comece.md"))); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && (!File.Exists(renamed) || File.Exists(Path.Combine(vault, "Comece.md"))); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(File.Exists(renamed));
                 Assert.False(File.Exists(Path.Combine(vault, "Comece.md")));
 
@@ -659,10 +660,10 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(0, view.FirstRun.Step);
                 Snapshot(window, "native-first-run.png");
                 Click(Named(view.FirstRun, "Escolher pasta"));
-                for (int i = 0; i < 300 && view.FirstRun.Step != 1; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && view.FirstRun.Step != 1; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.Equal(1, view.FirstRun.Step);
                 Click(Named(view.FirstRun, "Tema Sépia"));
-                for (int i = 0; i < 300 && view.FirstRun.Step != 2; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && view.FirstRun.Step != 2; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.Contains("sepia", File.ReadAllText(Path.Combine(vault, "Personalização", "tema.json")));
                 Click(Named(view.FirstRun, "Deixar para depois"));
                 Assert.False(view.FirstRun.IsVisible);
@@ -710,7 +711,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Contains("Abrir comandos", texts);
                 ClickButtonWithText(view.Dialogs, "Editar meus atalhos");
                 var file = Path.Combine(vault, "Personalização", "atalhos.json");
-                for (int i = 0; i < 300 && !(File.Exists(file) && view.Editor.IsVisible); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 3000 && !(File.Exists(file) && view.Editor.IsVisible); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.Contains("ui.constellation", File.ReadAllText(file));
                 Assert.Equal("Personalização/atalhos.json", view.Editor.Current?.Path);
                 await showing;

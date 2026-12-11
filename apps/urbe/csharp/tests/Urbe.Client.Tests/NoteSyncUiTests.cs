@@ -261,18 +261,18 @@ public sealed partial class HeadlessUiTests
         var noticesBefore = rig.View.Notices.Count;
         await EditAsync(rig, "Beta.md", "# Beta\n\nEscrita sem rede.\n");
         await EditAsync(rig, "Alfa.md", "# Alfa\n\nTambem sem rede.\n");
-        Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true, Pending: 2 }));
-        Assert.Equal("2 alterações para enviar · sem conexão", rig.Status.Label);
-        Assert.Equal("2 alterações para enviar · sem conexão", rig.View.Explorer.SyncLine);
+        Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true, Pending: 2, Label: "2 alterações para enviar · sem conexão" }), rig.Status.ToString());
+        Assert.True(await SyncWait(() => rig.View.Explorer.SyncLine == "2 alterações para enviar · sem conexão"), rig.View.Explorer.SyncLine);
         // several automatic retries later: still pending, still no notice, no error
+        // (a retry in flight reads "Syncing" for an instant, so the state is awaited, not sampled at an arbitrary tick)
         await Pump(500);
         Assert.True(rig.Remote.PushCalls > 3);
-        Assert.Equal(NoteSyncPhase.Pending, rig.Status.Phase);
+        Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true, Pending: 2 }));
         Assert.DoesNotContain(NoteSyncPhase.Error, rig.Phases);
         Assert.Equal(noticesBefore, rig.View.Notices.Count);
         Assert.Equal(2, rig.Remote.LiveNotes);   // nothing arrived yet
         await ShowExplorerAsync(rig, "Alfa.md", "Beta.md");
-        Assert.Equal("2 alterações para enviar · sem conexão", rig.View.Explorer.SyncLine);
+        Assert.True(await SyncWait(() => rig.View.Explorer.SyncLine == "2 alterações para enviar · sem conexão"), rig.View.Explorer.SyncLine);
         Snapshot(rig.Window, "native-sync-line-offline-phone.png");
 
         rig.Remote.Offline = false;                // the retry sends it, with nobody asking
