@@ -11,10 +11,10 @@ public sealed record TypedSyncNotice(string TxId, string Code, string Message);
 /// <summary><c>OtherSpace</c>: the store belongs to another sync space than the one asked for, so nothing was sent or received.</summary>
 /// <summary>
 /// A change that the journal holds but the table store could not apply because its storage failed (not because the data's rules
-/// refused it). It is not lost and not failed: it is applied at the next sync or when the tables are opened again.
+/// refused it). It is not lost and not failed: it is applied once the storage works again (tried at each sync and reopening).
 /// </summary>
 public sealed class TypedChangeKeptException(Exception inner) : DataStoreException(DataErrorCode.Io,
-    "Não foi possível salvar esta alteração na tabela agora. Ela ficou guardada neste aparelho e entra na tabela na próxima sincronização ou ao reabrir.", inner: inner);
+    "Não foi possível salvar esta alteração na tabela agora. Ela ficou guardada neste aparelho e entra na tabela quando o armazenamento voltar a funcionar; o app tenta de novo ao sincronizar e ao reabrir.", inner: inner);
 
 public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int Rejected, int Pending, bool Interrupted, string? Error, bool OtherSpace = false);
 
@@ -112,10 +112,10 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             catch { _journal.Pending.Remove(tx); throw; }
             CommitResult result;
             try { result = _working.Commit(ops); }
-            catch (DataStoreException e) when (e.Code is DataErrorCode.Io or DataErrorCode.Locked or DataErrorCode.Corrupt)
+            catch (DataStoreException e) when (IsStorageFailure(e))
             {
                 // The storage failed, not the change: the journal already holds it durably. Contract: the outcome is "kept, applied
-                // later" (at the next sync or reopening), and the caller is told exactly that. Undoing it here could not be made
+                // later" (once the storage works again; it is tried at each sync and reopening), and the caller is told exactly that. Undoing it here could not be made
                 // durable either, and a reopened app would then revive a change that the screen called failed.
                 _needsRebuild = true;
                 throw new TypedChangeKeptException(e);
@@ -288,6 +288,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                         if (d.RecordType != RecordType || d.Deleted || d.Body is null) continue;
                         pulled++;
                         var mine = _journal.Pending.FirstOrDefault(p => p.TxId == d.RecordId);
+                        var mineAt = mine is null ? -1 : _journal.Pending.IndexOf(mine);
                         if (mine is null) rebuild = true;
                         else _journal.Pending.Remove(mine);
                         List<DataOp> ops;
@@ -299,6 +300,14 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                             continue;
                         }
                         try { if (_confirmed.Commit(ops).Seq > 0) applied++; }
+                        catch (DataStoreException e) when (IsStorageFailure(e))
+                        {
+                            // This device's storage failed, not the transaction: stop here without moving the cursor, so the same
+                            // transaction is received again once the storage works (the ones before it are already applied and
+                            // come back as known operations). Nothing is noted as refused, and a pending one of ours stays pending.
+                            if (mine is not null) _journal.Pending.Insert(mineAt, mine);
+                            throw new IOException("Não foi possível gravar as tabelas neste aparelho: " + e.Message, e);
+                        }
                         catch (DataStoreException e)
                         {
                             // refused the same way on every device: the data still converges, and the refusal stays visible
@@ -316,7 +325,12 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException or HttpRequestException or SyncProtocolException)
         {
-            if (rebuild) lock (_gate) Rebuild();
+            if (rebuild)
+                lock (_gate)
+                {
+                    try { Rebuild(); }
+                    catch (Exception again) when (again is IOException or UnauthorizedAccessException) { /* kept for the next sync or reopening */ }
+                }
             return new TypedSyncSummary(pushed, pulled, applied, rejected, PendingCount, true, e.Message);
         }
     }
@@ -335,6 +349,14 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             foreach (var tx in _journal.Pending.ToList())
             {
                 try { fresh.Commit(tx.Ops); }
+                catch (DataStoreException e) when (IsStorageFailure(e))
+                {
+                    // the storage failed, not the transaction: keep every pending one and the working store as it was
+                    fresh.Dispose();
+                    DeleteDir(next);
+                    _needsRebuild = true;
+                    throw new IOException("Não foi possível reconstruir as tabelas neste aparelho: " + e.Message, e);
+                }
                 catch (DataStoreException e)
                 {
                     // Not sent yet: it can never apply anywhere, so it leaves the journal with a visible notice.
@@ -359,6 +381,9 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     }
 
     bool _journalStale, _needsRebuild;
+
+    /// <summary>The device's storage failed (not the data's rules): the transaction is kept and tried again, never noted as refused.</summary>
+    static bool IsStorageFailure(DataStoreException e) => e.Code is DataErrorCode.Io or DataErrorCode.Locked or DataErrorCode.Corrupt;
 
     static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..32];
 
