@@ -65,7 +65,16 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             var mapFile = Path.Combine(vault, "Estudos", "Física.grafo.json");
             var newtonBefore = File.ReadAllText(Path.Combine(vault, "Newton.md"));
-            bool OnMap() => Urbe.Core.GraphDocument.Parse(File.ReadAllText(mapFile)).Nodes.Any(n => n.Label == "Dúvida minha: e a terceira lei?");
+            // the app may still be writing the map when the test looks (CI: "being used by another process", 18:36 run): a read that finds the
+            // file held is made again for a moment; any other failure, and a file that stays held, still fail the test
+            bool OnMap()
+            {
+                for (var attempt = 0; ; attempt++)
+                {
+                    try { return Urbe.Core.GraphDocument.Parse(File.ReadAllText(mapFile)).Nodes.Any(n => n.Label == "Dúvida minha: e a terceira lei?"); }
+                    catch (IOException) when (attempt < 100) { Thread.Sleep(20); }
+                }
+            }
             Assert.True(OnMap());
             var again = view.OpenStudySessionAsync(path!);
             await Click("Mapa da sessão");
