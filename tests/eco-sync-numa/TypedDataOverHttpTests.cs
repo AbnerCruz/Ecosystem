@@ -1,0 +1,229 @@
+using System.Text.Json.Nodes;
+using Urbe.Core.Data.Typed;
+using Urbe.Core.Sync;
+
+namespace Ecosystem.Sync.Tests;
+
+/// <summary>
+/// Prova A (#1107), typed data: two Numa devices keep a typed table (ADR-0055) in app-private storage and converge through the real
+/// eco-sync server over HTTP, using the generic record face of wire v1 (record type <c>numa.data.tx</c>), offline first, with refusals
+/// decided by the server's order the same way on every device and kept visible.
+/// </summary>
+public sealed class TypedDataOverHttpTests : IAsyncDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("numa-typed-http-").FullName;
+    private readonly List<TestHost> _hosts = [];
+    private readonly List<IDisposable> _open = [];
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var d in _open) d.Dispose();
+        foreach (var h in _hosts) await h.DisposeAsync();
+        try { Directory.Delete(_dir, true); } catch (IOException) { }
+    }
+
+    private sealed class NoNetwork : HttpMessageHandler
+    {
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("sem rede");
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("sem rede");
+    }
+
+    private async Task<TestHost> HostAsync()
+    {
+        var host = await TestHost.StartAsync();
+        _hosts.Add(host);
+        return host;
+    }
+
+    private SyncedTypedDataStore Open(string name)
+    {
+        var s = SyncedTypedDataStore.Open(Path.Combine(_dir, name));
+        _open.Add(s);
+        return s;
+    }
+
+    private static HttpSyncAuthority Online(TestHost host) => new(host.NewClient(), "space-a", () => TestHost.TokenA);
+    private static HttpSyncAuthority Offline() => new(new HttpClient(new NoNetwork()) { BaseAddress = new Uri("http://127.0.0.1:9/") }, "space-a", () => TestHost.TokenA);
+
+    private static readonly TypeDef Produto = new("Produto", 1,
+    [
+        new FieldDef("codigo", FieldKind.Text, Required: true, Unique: true),
+        new FieldDef("preco", FieldKind.Number),
+        new FieldDef("quantidade", FieldKind.Number),
+    ]);
+
+    private static Dictionary<string, object?> V(params (string K, object? V)[] kv) => kv.ToDictionary(x => x.K, x => x.V);
+
+    /// <summary>The whole data without the local log counter: equal text means the two devices hold the same data and revisions.</summary>
+    private static string Canon(ITypedDataStore s)
+    {
+        var o = JsonNode.Parse(s.ExportCanonical())!.AsObject();
+        o.Remove("seq");
+        return o.ToJsonString();
+    }
+
+    private static double Num(ITypedDataStore s, string id, string field) => s.Get("Produto", id)!.Values[field]!.GetValue<double>();
+
+    private static void Ok(TypedSyncSummary r)
+    {
+        Assert.False(r.Interrupted, r.Error);
+        Assert.Equal(0, r.Pending);
+    }
+
+    [Fact]
+    public async Task OfflineEditsOnOneDevice_ArriveOnTheOther_AsTheSameTypedTable()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        a.Commit([DataOp.Insert("Produto", V(("codigo", "cafe"), ("preco", 10.0), ("quantidade", 3.0)), id: "p1"),
+                  DataOp.Insert("Produto", V(("codigo", "cha"), ("preco", 7.5), ("quantidade", 1.0)), id: "p2")]);
+
+        var down = a.Sync(Offline());
+        Assert.True(down.Interrupted);
+        Assert.Equal(2, a.PendingCount);                          // nothing lost while offline
+
+        Ok(a.Sync(Online(host)));
+        var b = Open("B");
+        Assert.Null(b.GetType("Produto"));
+        var pulled = b.Sync(Online(host));
+        Ok(pulled);
+        Assert.Equal(2, pulled.Applied);
+        Assert.Equal(10.0, Num(b, "p1", "preco"));
+        Assert.Equal(Canon(a), Canon(b));
+
+        // the way back: an edit made on B reaches A
+        b.Commit([DataOp.Update("Produto", "p2", b.Get("Produto", "p2")!.Revision, V(("quantidade", 4.0)))]);
+        Ok(b.Sync(Online(host)));
+        Ok(a.Sync(Online(host)));
+        Assert.Equal(4.0, Num(a, "p2", "quantidade"));
+        Assert.Equal(Canon(a), Canon(b));
+        Assert.Empty(a.Notices);
+        Assert.Empty(b.Notices);
+    }
+
+    [Fact]
+    public async Task ConcurrentEditsOfDifferentFields_Merge_OnBothDevices()
+    {
+        var host = await HostAsync();
+        var (a, b) = TwoWithOneRow(host);
+        a.Commit([DataOp.Update("Produto", "p1", 1, V(("preco", 12.0)))]);
+        b.Commit([DataOp.Update("Produto", "p1", 1, V(("quantidade", 9.0)))]);
+
+        Ok(a.Sync(Online(host)));
+        Ok(b.Sync(Online(host)));
+        Ok(a.Sync(Online(host)));
+
+        foreach (var s in new[] { a, b })
+        {
+            Assert.Equal(12.0, Num(s, "p1", "preco"));
+            Assert.Equal(9.0, Num(s, "p1", "quantidade"));
+        }
+        Assert.Equal(Canon(a), Canon(b));
+        Assert.Empty(a.Notices);
+        Assert.Empty(b.Notices);
+    }
+
+    [Fact]
+    public async Task ConcurrentEditsOfTheSameField_AreDecidedByTheServerOrder_AndTheRefusalIsVisibleOnBothDevices()
+    {
+        var host = await HostAsync();
+        var (a, b) = TwoWithOneRow(host);
+        a.Commit([DataOp.Update("Produto", "p1", 1, V(("preco", 20.0)))]);
+        var lost = new[] { DataOp.Update("Produto", "p1", 1, V(("preco", 30.0))) };
+        b.Commit(lost);
+        Assert.Equal(30.0, Num(b, "p1", "preco"));                // offline, B sees its own edit
+
+        Ok(a.Sync(Online(host)));                                 // A reaches the server first
+        var rb = b.Sync(Online(host));
+        Ok(rb);
+        Assert.Equal(1, rb.Rejected);
+        Ok(a.Sync(Online(host)));
+
+        Assert.Equal(20.0, Num(a, "p1", "preco"));
+        Assert.Equal(20.0, Num(b, "p1", "preco"));
+        Assert.Equal(Canon(a), Canon(b));
+        var txId = SyncedTypedDataStore.TxId(lost);
+        foreach (var s in new[] { a, b })
+        {
+            var n = Assert.Single(s.Notices);
+            Assert.Equal(txId, n.TxId);
+            Assert.Equal("conflict", n.Code);
+            Assert.Contains("30", n.Message);                     // the value that did not win is named, never lost in silence
+        }
+    }
+
+    [Fact]
+    public async Task TheSameUniqueValueCreatedOfflineOnTwoDevices_KeepsOneRecord_TheSameOnBoth()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        Ok(a.Sync(Online(host)));
+        var b = Open("B");
+        Ok(b.Sync(Online(host)));
+
+        a.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 1.0)), id: "a1")]);
+        b.Commit([DataOp.Insert("Produto", V(("codigo", "pao"), ("preco", 2.0)), id: "b1")]);
+        Ok(b.Sync(Online(host)));
+        Ok(a.Sync(Online(host)));
+        Ok(b.Sync(Online(host)));
+
+        foreach (var s in new[] { a, b })
+        {
+            var only = Assert.Single(s.List("Produto"));
+            Assert.Equal("b1", only.Id);
+            Assert.Equal("constraint", Assert.Single(s.Notices).Code);
+        }
+        Assert.Equal(Canon(a), Canon(b));
+    }
+
+    [Fact]
+    public async Task PendingTransactions_SurviveAClosedApp_AndAreSentOnTheNextSync()
+    {
+        var host = await HostAsync();
+        var dir = Path.Combine(_dir, "A");
+        using (var a = SyncedTypedDataStore.Open(dir))
+        {
+            a.Commit([DataOp.CreateType(Produto)]);
+            a.Commit([DataOp.Insert("Produto", V(("codigo", "sal"), ("preco", 3.0)), id: "s1")]);
+            Assert.True(a.Sync(Offline()).Interrupted);
+        }
+        var again = Open("A");
+        Assert.Equal(2, again.PendingCount);
+        Assert.Equal(3.0, Num(again, "s1", "preco"));            // the app reopened offline and the table is there
+        Ok(again.Sync(Online(host)));
+        Ok(again.Sync(Online(host)));                             // a second sync is a no-op, never a second write
+
+        var b = Open("B");
+        Ok(b.Sync(Online(host)));
+        Assert.Equal(3.0, Num(b, "s1", "preco"));
+        Assert.Single(b.List("Produto"));
+        Assert.Equal(Canon(again), Canon(b));
+    }
+
+    [Fact]
+    public async Task ARefusedLocalTransaction_IsNeverJournaled_NorSent()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        var e = Assert.Throws<DataStoreException>(() => a.Commit([DataOp.Insert("Produto", V(("preco", 1.0)))]));  // required 'codigo' missing
+        Assert.Contains(e.Code, new[] { DataErrorCode.Constraint, DataErrorCode.Invalid });
+        Assert.Equal(1, a.PendingCount);
+        Ok(a.Sync(Online(host)));
+        var b = Open("B");
+        Assert.Equal(1, b.Sync(Online(host)).Pulled);
+    }
+
+    private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
+    {
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "cafe"), ("preco", 10.0), ("quantidade", 3.0)), id: "p1")]);
+        Ok(a.Sync(Online(host)));
+        var b = Open("B");
+        Ok(b.Sync(Online(host)));
+        Assert.Equal(1, b.Get("Produto", "p1")!.Revision);
+        return (a, b);
+    }
+}
