@@ -204,6 +204,15 @@ public sealed class EditorTests
         double released = 0;
         for (int attempt = 0; attempt < 3; attempt++)
         {
+            // the previous drag (or attempt) may still be gliding: resetting the offset under a live glide made the old glide resume,
+            // and its movement was read as this flick's (released 370 → 307 on a loaded run). Wait for the note to stand still first.
+            for (int quiet = 0, waited = 0; quiet < 2 && waited < 3000; waited += 100)
+            {
+                var before = scroll.Offset.Y;
+                await Task.Delay(100);
+                Dispatcher.UIThread.RunJobs();
+                quiet = scroll.Offset.Y == before ? quiet + 1 : 0;
+            }
             scroll.Offset = default;
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(TouchIntent.SettleMs + 50);
@@ -225,7 +234,7 @@ public sealed class EditorTests
             await UiWait.TryUntilAsync(() => scroll.Offset.Y > released, 1500);
             if (scroll.Offset.Y > released || !stalled) break;
         }
-        Assert.True(scroll.Offset.Y > released, $"a nota não deslizou ({released} → {scroll.Offset.Y})");
+        Assert.True(scroll.Offset.Y > released, $"a nota não deslizou ({released} → {scroll.Offset.Y}; extent {scroll.Extent.Height} viewport {scroll.Viewport.Height})");
 
         // the note still glides: a tap only stops it (no caret, so no keyboard), as on a phone (22/10/2026)
         var caretBefore = editor.Editor.CaretIndex;
