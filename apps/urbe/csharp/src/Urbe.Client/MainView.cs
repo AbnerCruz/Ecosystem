@@ -678,7 +678,7 @@ public sealed partial class MainView : Grid
     /// knew it. When the note was changed outside too, nothing is overwritten: the person's text goes to a copy next
     /// to it, which the editor goes on with.
     /// </summary>
-    private async Task SaveAfterOutsideChangeAsync(CityNote note)
+    private async Task SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
     {
         var known = _contents.GetValueOrDefault(note.Path);
         if (await _vault!.ReloadAsync() is not { } snapshot) throw new VaultChangedOutsideException();
@@ -692,12 +692,15 @@ public sealed partial class MainView : Grid
         await ShowVaultAsync(snapshot);
         if (known is not null && _contents.TryGetValue(note.Path, out var onDisk) && onDisk == known)
         {
-            await SaveNoteAsync(note, expectedUndoContent: null);
+            if (save is not null) await save(note);   // the caller's own route (the mutation path), not the editor's
+            else await SaveNoteAsync(note, expectedUndoContent: null);
             Editor.Notify("A pasta mudou fora do Numa: ela foi lida de novo, e a nota foi salva.");
             return;
         }
         var copy = ConflictCopyPath(note.Path, DateTimeOffset.Now);
-        await WriteVaultFileAsync(copy, note.Content, exists: false);
+        // the copy is the person's own note: it is created through the one mutation path (document, event), next to the note
+        await Mutations.ApplyAsync(new NoteMutation(copy, note.Content, MutationActor.Person, MutationMode.Create));
+        RefreshNotes();
         await SaveHistoryAsync();
         if (Editor.Current?.Path == note.Path) Editor.Renamed(copy);
         ShowLifeNotice("“" + System.IO.Path.GetFileNameWithoutExtension(note.Path) + "” foi alterada fora do Numa. As duas versões ficaram: " +

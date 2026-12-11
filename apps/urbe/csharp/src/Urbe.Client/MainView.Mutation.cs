@@ -24,6 +24,28 @@ public sealed partial class MainView
         }
     }
 
+    /// <summary>
+    /// The person's save of a note the app writes itself (study sessions, the podcast draft): not typed in the editor, so
+    /// there is no editor history to join. It goes through the one mutation path — a version of the replaced text, the
+    /// expected revision of the text the app holds, the protected authorship, "nota:salva" — and keeps what the editor's
+    /// save did around it: a folder changed outside is read again (the conflict copy included) and the publications
+    /// that use the note are told.
+    /// </summary>
+    private async Task SaveNoteByPersonAsync(CityNote note)
+    {
+        try { await ApplyPersonSaveAsync(note); }
+        catch (VaultChangedOutsideException) { await SaveAfterOutsideChangeAsync(note, ApplyPersonSaveAsync); }
+        TellAffectedPublications(note.Path);
+    }
+
+    private Task ApplyPersonSaveAsync(CityNote note)
+    {
+        var known = _contents.GetValueOrDefault(note.Path);
+        return Mutations.ApplyAsync(known is null
+            ? new NoteMutation(note.Path, note.Content, MutationActor.Person, MutationMode.Create)
+            : new NoteMutation(note.Path, note.Content, MutationActor.Person, MutationMode.Update, NoteRevision.Of(known)));
+    }
+
     private void OnMutated(MutationRecord record)
     {
         if (record.Kind == MutationKind.Trashed) return;

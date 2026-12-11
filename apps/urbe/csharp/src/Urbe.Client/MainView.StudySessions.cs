@@ -58,7 +58,7 @@ public sealed partial class MainView
         {
             var based = session.Sources.Select(x => x.Seen is null && MarkdownOfSource(x.DocumentId) is { } md ? x with { Seen = PublicationExportRecord.Version(md) } : x).ToList();
             session = session with { Sources = based };
-            await SaveNoteAsync(new CityNote(path, session.Serialize()));
+            await SaveNoteByPersonAsync(new CityNote(path, session.Serialize()));
         }
         var (present, missing) = session.Resolve(PathOfSource);
         // #956: the same note can be in several sessions; each one says when it changed since it was studied here
@@ -78,11 +78,11 @@ public sealed partial class MainView
         if (changes.Count > 0) items.Add(new DialogItem("Marcar como revistas", Detail: "as mudanças deixam de ser avisadas nesta sessão"));
         var pick = await Dialogs.ChooseAsync(session.Title, items, lines.Count > 0 ? string.Join("\n", lines) : null);
         if (pick is not int i) return;
-        if (i == present.Count + 3) { await SaveNoteAsync(new CityNote(path, session.MarkSeen(MarkdownOfSource).Serialize())); return; }
+        if (i == present.Count + 3) { await SaveNoteByPersonAsync(new CityNote(path, session.MarkSeen(MarkdownOfSource).Serialize())); return; }
         if (i == present.Count)
         {
             var more = await PickStudySourcesAsync(session);
-            if (more.Sources.Count != session.Sources.Count) await SaveNoteAsync(new CityNote(path, more.Serialize()));
+            if (more.Sources.Count != session.Sources.Count) await SaveNoteByPersonAsync(new CityNote(path, more.Serialize()));
             return;
         }
         if (i == present.Count + 1)
