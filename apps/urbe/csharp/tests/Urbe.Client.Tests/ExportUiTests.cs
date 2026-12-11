@@ -44,13 +44,13 @@ public sealed partial class HeadlessUiTests
                 && notes.IndexOf("Exportar tudo (.zip)") < notes.IndexOf("Lixeira")
                 && notes.IndexOf("Lixeira") < notes.IndexOf("Pasta do Numa no dispositivo"), string.Join(" / ", notes));
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
-            for (int i = 0; i < 20 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
 
             _ = view.ShowSettingsAsync();
             Dispatcher.UIThread.RunJobs();
             Assert.Contains("Cópia de segurança de todas as notas", Menu(view));
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
-            for (int i = 0; i < 20 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
 
             // an unsaved edit is written before the export, like exportarVault's flush
             view.OpenNoteByPath("Casa.md");

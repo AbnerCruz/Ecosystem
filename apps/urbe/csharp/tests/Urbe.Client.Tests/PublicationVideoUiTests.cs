@@ -46,11 +46,7 @@ public sealed partial class HeadlessUiTests
                 panel.Show(timeline, new Dictionary<string, byte[]>(), id => id);
                 panel.TogglePlay();
                 Assert.Equal(0, Assert.Single(starts));
-                for (int i = 0; i < 50 && Math.Abs(panel.CurrentTime - 1.5) > 0.001; i++)
-                {
-                    await Task.Delay(10);
-                    Dispatcher.UIThread.RunJobs();
-                }
+                await UiWait.UntilAsync(() => !(Math.Abs(panel.CurrentTime - 1.5) > 0.001), "!(Math.Abs(panel.CurrentTime - 1.5) > 0.001)");
                 Assert.Equal(1.5, panel.CurrentTime, 3);
                 panel.TogglePlay();
                 Assert.True(clock.Disposed);
@@ -151,7 +147,7 @@ public sealed partial class HeadlessUiTests
             var target = Path.Combine(vault, "Publicações", "Filme.publication.json");
             Click(Named("Alongar cena Cena"));
             await Pump();
-            for (int j = 0; j < 80 && !File.ReadAllText(target).Contains("\"duration\": " + (scene.Duration + 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture)); j++) await Pump();
+            await UiWait.UntilAsync(() => File.ReadAllText(target).Contains("\"duration\": " + (scene.Duration + 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture)), "File.ReadAllText(target).Contains(\"\\\"duration\\\": \" + (scene.Duration + 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture))");
             var json = File.ReadAllText(target);
             Assert.Contains(scene.Id, json);
             Assert.DoesNotContain("frase do roteiro", json);
@@ -214,7 +210,7 @@ public sealed partial class HeadlessUiTests
             // CST-172: a track's volume is adjusted on screen, and it can be taken out
             studio.UpdateProject(studio.Project! with { Video = studio.Project.Video! with { Audio = [new VideoAudioClip { Path = "trilha.wav", Kind = "music" }] } });
             await Pump();
-            async Task Choose(string text) { for (int j = 0; j < 100 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == text); j++) await Pump(); ClickButtonWithText(view.Dialogs, text); }
+            async Task Choose(string text) { await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == text), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == text)"); ClickButtonWithText(view.Dialogs, text); }
             var previousPreview = PlatformAudio.StartPreview;
             var preview = new PreviewClock { Position = 0.25 };
             string? mixedPath = null;
@@ -233,7 +229,7 @@ public sealed partial class HeadlessUiTests
             {
                 panel.ShowAt(0);
                 panel.TogglePlay();
-                for (int j = 0; j < 50 && !panel.IsPlaying; j++) await Pump();
+                await UiWait.UntilAsync(() => panel.IsPlaying, "panel.IsPlaying");
                 Assert.True(panel.IsPlaying);
                 Assert.True(hasAudio);
                 panel.TogglePlay();
@@ -243,10 +239,10 @@ public sealed partial class HeadlessUiTests
             finally { PlatformAudio.StartPreview = previousPreview; }
             var adjust = view.AdjustPublicationAudioAsync();
             await Choose("trilha.wav");
-            for (int j = 0; j < 100 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains('█') == true); j++) await Pump();
+            await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains('█') == true), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains('█') == true)");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("█▁") == true); // loud, then quiet
             await Choose("Volume");
-            for (int j = 0; j < 100 && !view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(); j++) await Pump();
+            await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(), "view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any()");
             view.Dialogs.GetLogicalDescendants().OfType<TextBox>().First().Text = "50";
             ClickButtonWithText(view.Dialogs, "Aplicar");
             await adjust;
@@ -273,7 +269,7 @@ public sealed partial class HeadlessUiTests
             try
             {
                 var tight = view.ExportPublicationVideoAsync();
-                for (int j = 0; j < 100 && !view.Dialogs.IsOpen; j++) await Pump();
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Libere espaço ou encurte o vídeo") == true);
                 ClickButtonWithText(view.Dialogs, "Ok");
                 await tight;
@@ -287,7 +283,7 @@ public sealed partial class HeadlessUiTests
             (string Name, byte[] Bytes)? saved = null;
             view.SavePageFile = (name, bytes) => { saved = (name, bytes); return Task.FromResult<bool?>(true); };
             Click(Named("Exportar vídeo MP4"));
-            for (int j = 0; j < 600 && saved is null; j++) await Pump();
+            await UiWait.UntilAsync(() => saved is not null, "saved is not null");
             Assert.True(saved is not null, "dialog: " + string.Join(" | ", view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t)).Take(6)) + " / " + view.NoticeText);
             Assert.Equal("Filme.mp4", saved!.Value.Name);
             var info = Mp4Inspection.Read(new MemoryStream(saved.Value.Bytes))!;
@@ -296,12 +292,12 @@ public sealed partial class HeadlessUiTests
             Assert.Equal((int)Math.Ceiling((scene.Duration + 0.5) * 30 - 1e-6), info.Video.SampleCount);
             Assert.Equal((256, 144), (info.Video.Width, info.Video.Height));
             // #956 acceptance 5: the MP4 is recorded as the last export, with what each scene showed; made again, it says what changed
-            for (int j = 0; j < 80 && !File.ReadAllText(target).Contains("\"rendered\""); j++) await Pump();
+            await UiWait.UntilAsync(() => File.ReadAllText(target).Contains("\"rendered\""), "File.ReadAllText(target).Contains(\"\\\"rendered\\\"\")");
             Assert.Equal("mp4", studio.Project!.LastExport!.Format);
             Assert.Equal(studio.Project.Video!.Scenes.Single().Id, Assert.Single(studio.Project.Video.Rendered!).Key);
             saved = null;
             Click(Named("Exportar vídeo MP4"));
-            for (int j = 0; j < 600 && saved is null; j++) await Pump();
+            await UiWait.UntilAsync(() => saved is not null, "saved is not null");
             Assert.Contains("Nenhuma cena mudou desde o último MP4", view.NoticeText);
             return true;
         }

@@ -71,7 +71,7 @@ public sealed partial class HeadlessUiTests
             var titleBox = panel.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Título do novo conjunto");
             titleBox.Text = "Plantas";
             ClickButtonWithText(panel, "Criar conjunto");
-            for (int i = 0; i < 200 && panel.Screen != "set"; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => panel.Screen == "set", "panel.Screen == \"set\"");
             Assert.Equal("set", panel.Screen);
             Assert.Contains(panel.GetLogicalDescendants().OfType<TextBox>(), t => Avalonia.Automation.AutomationProperties.GetName(t) == "Frente do novo cartão");
             Assert.Contains(study.Sets(), x => x.Set.Title == "Plantas" && x.Set.Cards.Count == 0);
@@ -82,19 +82,19 @@ public sealed partial class HeadlessUiTests
             Named("Frente do novo cartão").Text = "Maior ave?";
             Named("Verso do novo cartão").Text = "Avestruz";
             ClickButtonWithText(panel, "Adicionar cartão");
-            for (int i = 0; i < 200 && study.Sets()[0].Set.Cards.Count < 3; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(study.Sets()[0].Set.Cards.Count < 3), "!(study.Sets()[0].Set.Cards.Count < 3)");
             Assert.Equal(3, study.Sets()[0].Set.Cards.Count);
             // a card edited in its place: changing only the back keeps the card (and its progress)
             var idBefore = study.Sets()[0].Set.Cards[2].Id;
             ClickButtonWithText(panel, "Cartão Maior ave?");
             Named("Verso do cartão").Text = "Avestruz (Struthio camelus)";
             ClickButtonWithText(panel, "Salvar");
-            for (int i = 0; i < 200 && study.Sets()[0].Set.Cards[2].Back != "Avestruz (Struthio camelus)"; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => study.Sets()[0].Set.Cards[2].Back == "Avestruz (Struthio camelus)", "study.Sets()[0].Set.Cards[2].Back == \"Avestruz (Struthio camelus)\"");
             Assert.Equal(("Avestruz (Struthio camelus)", idBefore), (study.Sets()[0].Set.Cards[2].Back, study.Sets()[0].Set.Cards[2].Id));
             Named("Frente do novo cartão").Text = "Maior ave?";
             Named("Verso do novo cartão").Text = "Outra";
             ClickButtonWithText(panel, "Adicionar cartão");
-            for (int i = 0; i < 200 && !panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("repete")); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(!panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("repete"))), "!(!panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? \"\").Contains(\"repete\")))");
             Assert.Contains(panel.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && (t.Text ?? "").Contains("repete"));
             Assert.Equal(3, study.Sets()[0].Set.Cards.Count);
             panel.StartReview(study.Sets()[0].Set, all: false);

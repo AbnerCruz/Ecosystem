@@ -39,7 +39,7 @@ public sealed partial class HeadlessUiTests
             byte[]? docx = null;
             view.SavePageFile = (_, bytes) => { docx = bytes; return Task.FromResult<bool?>(true); };
             var export = view.ExportPublicationOfficeAsync("docx");
-            for (int i = 0; i < 300 && !export.IsCompleted; i++) { if (view.Dialogs.IsOpen) ClickButtonWithText(view.Dialogs, "Ok"); await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => export.IsCompleted, "export.IsCompleted", each: () => { if (view.Dialogs.IsOpen) ClickButtonWithText(view.Dialogs, "Ok"); });
             await export;
             Assert.NotNull(docx);
             using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(docx!));
@@ -129,7 +129,7 @@ public sealed partial class HeadlessUiTests
             string Saved() { try { return File.ReadAllText(Path.Combine(vault, "Publicações", "Livro.publication.json")); } catch (IOException) { return ""; } }
             string last = "";
             bool HtmlRecorded(string json) => System.Text.RegularExpressions.Regex.IsMatch(json, "\"lastExport\":\\s*\\{\\s*\"format\":\\s*\"html\"");
-            for (int i = 0; i < 300 && !HtmlRecorded(last = Saved()); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => HtmlRecorded(last = Saved()), "HtmlRecorded(last = Saved())");
             Assert.Contains("lastExport", last);   // the HTML export's own record, the last save, not the package's before it
             view.PublicationsStudio.Close();
             view.OpenNoteByPath("Fonte.md");
@@ -170,7 +170,7 @@ public sealed partial class HeadlessUiTests
             var saved = false;
             view.SavePageFile = (_, _) => { saved = true; return Task.FromResult<bool?>(true); };
             var export = view.ExportPublicationHtmlAsync();
-            for (int i = 0; i < 200 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Voltar"); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Voltar"), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Voltar\")");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("e-mail: ana@exemplo.com") == true);
             ClickButtonWithText(view.Dialogs, "Voltar");
             await export;

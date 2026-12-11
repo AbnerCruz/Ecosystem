@@ -33,7 +33,7 @@ public sealed partial class HeadlessUiTests
             await Pump();
 
             var review = view.ReviewPublicationAsync();
-            for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) await Pump();
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             var issues = view.LastPublicationReview;
             Assert.Contains(issues, i => i.Message.StartsWith("Imagem não encontrada no vault: figura.png", StringComparison.Ordinal) && i.Line == 5);
             Assert.Contains(issues, i => i.Message.StartsWith("Imagem sem descrição", StringComparison.Ordinal));

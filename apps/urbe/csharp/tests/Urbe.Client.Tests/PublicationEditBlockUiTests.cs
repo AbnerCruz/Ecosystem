@@ -26,7 +26,7 @@ public sealed partial class HeadlessUiTests
                 await Settle(window, view);
                 var id = view.Documents!.Get("Longa.md")!.Id;
                 var edit = view.EditPublicationReferenceAsync(new PublicationSourceReference(id));
-                for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 ClickButtonWithText(view.Dialogs, "Terceiro alvo.");
                 await edit;
                 await Settle(window, view);

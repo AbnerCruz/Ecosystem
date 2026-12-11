@@ -18,7 +18,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         try
         {
             await view.OpenVaultAsync();
@@ -60,7 +60,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         async Task Type(string text, string confirm)
         {
             await Wait(() => view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any());
@@ -99,7 +99,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         try
         {
             await view.OpenVaultAsync();

@@ -28,7 +28,7 @@ public sealed partial class HeadlessUiTests
             await view.OpenVaultAsync();
             await Settle(window, view);
             var convert = view.ConvertPageToPublicationAsync("Páginas/Portfólio.page.json");
-            for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("“contact”", StringComparison.Ordinal) == true);
             ClickButtonWithText(view.Dialogs, "Ok");
             await convert;

@@ -38,7 +38,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Contains("Livros, artigos e páginas feitos de notas reais", view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
                 view.Dialogs.Cancel();
                 Assert.True(view.Search.Execute("pages.home"));
-                for (int i = 0; i < 20 && !view.Pages.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Pages.IsVisible, "view.Pages.IsVisible");
                 var card = Assert.Single(view.Pages.Listed);
                 Assert.Equal(new PageCard("Páginas/Meu site.page.json", "Meu site", "🚀", 2), card);
                 Snapshot(window, "native-pages-home.png");
@@ -48,7 +48,7 @@ public sealed partial class HeadlessUiTests
                 ClickButtonWithTip(view.Pages, "Opções");
                 Dispatcher.UIThread.RunJobs();
                 ClickButtonWithText(view.Dialogs, "Ver página");
-                for (int i = 0; i < 40 && view.FilePreview.Shown != "viewer"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FilePreview.Shown == "viewer", "view.FilePreview.Shown == \"viewer\"");
                 Assert.Equal("viewer", view.FilePreview.Shown);
                 Assert.Equal("Páginas/Meu site.page.json", view.FilePreview.GeneratedFrom);
                 var request = Assert.Single(requests);
@@ -60,7 +60,7 @@ public sealed partial class HeadlessUiTests
 
                 // Fonte: the HTML as text
                 ClickButtonWithText(view.FilePreview, "Fonte");
-                for (int i = 0; i < 20 && view.FilePreview.Shown != "text"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FilePreview.Shown == "text", "view.FilePreview.Shown == \"text\"");
                 Assert.Equal(html, view.FilePreview.ShownText);
                 view.FilePreview.Close();
 
@@ -87,11 +87,11 @@ public sealed partial class HeadlessUiTests
                 ClickButtonWithTip(view.Pages, "Opções");
                 Dispatcher.UIThread.RunJobs();
                 ClickButtonWithText(view.Dialogs, "Mover para a lixeira");
-                for (int i = 0; i < 40 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Mover"); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Mover"), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Mover\")");
                 ClickButtonWithText(view.Dialogs, "Mover");
-                for (int i = 0; i < 100 && File.Exists(Path.Combine(vault, "Páginas", "Meu site.page.json")); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(File.Exists(Path.Combine(vault, "Páginas", "Meu site.page.json"))), "!(File.Exists(Path.Combine(vault, \"Páginas\", \"Meu site.page.json\")))");
                 Assert.False(File.Exists(Path.Combine(vault, "Páginas", "Meu site.page.json")));
-                for (int i = 0; i < 40 && view.Pages.Listed.Count > 0; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(view.Pages.Listed.Count > 0), "!(view.Pages.Listed.Count > 0)");
                 Assert.Empty(view.Pages.Listed);
                 window.Close();
                 return true;
