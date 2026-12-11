@@ -17,7 +17,8 @@ O ADR-0055 descreve uma forma *possível* de levar `DataOp` ao `eco-sync-wire.v1
 - **Diário antes de aplicar.** `sync.json` guarda pendências, cursor, avisos e o espaço; gravação atômica (temporário, `Flush(true)`, rename). Se o diário não grava, nada é aplicado nem enviado. Uma pendência só sai do diário quando volta do servidor na sequência.
 - **Idempotência.** Reenvio após resposta perdida chega como duplicata ou conflito com a mesma revisão e conta como enviado; reaplicar uma transação já vista não muda nada (`opId`).
 - **Um espaço por diário.** A primeira sincronização liga o diário a servidor + espaço (só o hash é guardado). Sincronizar para outro espaço não faz requisição nem envia pendência.
-- **Adoção única de tabela antiga.** Uma tabela que existia só no aparelho entra uma vez, como uma transação local, sem alterar os arquivos originais.
+- **Adoção única de tabela antiga.** Uma tabela que existia só no aparelho entra uma vez, como uma transação local, sem alterar os arquivos originais. Cada registro entra depois daquele para o qual aponta, qualquer que seja o id; uma referência em ciclo entra por atualização depois. As revisões recomeçam em 1: o histórico anterior não viaja.
+- **Limite de corpo do servidor.** Uma adoção é feita de registros independentes, então é enviada em partes que cabem no limite, na mesma ordem. Uma alteração que sozinha passa do limite não é descartada: fica neste aparelho, pendente e visível, com aviso, e não vai para os outros. Uma transação comum acima do limite tem o mesmo tratamento (não é partida, para não quebrar o tudo-ou-nada).
 
 ## Custo de reprocessar (descrição, não medida)
 
@@ -32,11 +33,13 @@ O ADR-0055 descreve uma forma *possível* de levar `DataOp` ao `eco-sync-wire.v1
 2. **Perfil de escrita.** O ADR-0055 diz que transporte exigiria perfil próprio, como o ADR-0054. Esta implementação funciona sem perfil porque o servidor aceita registros opacos e o único escritor é o próprio Numa. Se um escritor de terceiros (por exemplo a Mai) for escrever `numa.data.tx`, um perfil passa a ser necessário; `DataOpProfileGapTests` continua registrando essa lacuna. Decisão do proprietário.
 3. **Integração.** A ligação com a tela editou cinco arquivos do escopo da #1108 com autorização do proprietário. Se entra por rebase sobre a #1108 ou por PR próprio depois dela é decisão dele.
 4. **Mesmo nome de tabela criado offline em dois aparelhos** colide: o segundo `CreateType` é recusado e aparece como aviso. Não há mescla de esquemas.
-5. A tabela só sincroniza enquanto o painel está aberto; não há sincronização em segundo plano.
+5. **Limitação consciente:** a tabela só sincroniza enquanto o painel está aberto. Nada se perde (o diário guarda as pendências e o cursor), mas um aparelho só recebe as mudanças dos outros ao abrir a tabela. Se a jornada obrigatória da #1107 exigir receber com o painel fechado, isso vira trabalho novo.
+6. **Ciclo entre tipos diferentes** (A aponta para B e B para A, criado por migração) não é tratado: a adoção falha, a tela diz que não pôde abrir e o original fica intacto. Também não há leitura do original pela tela nesse caso.
+7. **Dupla falha de gravação** (o store recusa e a gravação de desfazer do diário também falha) segue sem teste: depende de falha de E/S em dois pontos seguidos.
 
 ## Evidência
 
-Testes em `tests/eco-sync-numa/TypedDataOverHttpTests.cs`, contra o servidor eco-sync real por HTTP (12 testes): edição offline que chega ao outro aparelho; mescla de campos diferentes; mesmo campo decidido pela ordem do servidor com recusa visível nos dois; único criado offline nos dois mantém um registro; pendências sobrevivem ao app fechado; transação recusada localmente nunca vai ao diário; resposta perdida reenviada sem duplicar; destino que caiu antes de salvar o cursor não reaplica nada; tabela antiga adotada uma vez; diário que não grava não deixa pendência e nova tentativa grava uma vez; pendência de um espaço nunca vai a outro; adoção offline sobrevive à reabertura e importa uma vez. Verificado automaticamente na CI; **não validado em aparelho** (NN-017).
+Testes em `tests/eco-sync-numa/TypedDataOverHttpTests.cs`, contra o servidor eco-sync real por HTTP (14 testes): edição offline que chega ao outro aparelho; mescla de campos diferentes; mesmo campo decidido pela ordem do servidor com recusa visível nos dois; único criado offline nos dois mantém um registro; pendências sobrevivem ao app fechado; transação recusada localmente nunca vai ao diário; resposta perdida reenviada sem duplicar; destino que caiu antes de salvar o cursor não reaplica nada; tabela antiga adotada uma vez; diário que não grava não deixa pendência e nova tentativa grava uma vez; pendência de um espaço nunca vai a outro; adoção offline sobrevive à reabertura e importa uma vez; adoção acima de um limite de 8 KiB chega em partes e o registro grande fica visível aqui; pai/filho com id fora de ordem, ciclo e fórmula conferidos depois de reabrir e no outro aparelho. Verificado automaticamente na CI; **não validado em aparelho** (NN-017).
 
 ## Referências
 
