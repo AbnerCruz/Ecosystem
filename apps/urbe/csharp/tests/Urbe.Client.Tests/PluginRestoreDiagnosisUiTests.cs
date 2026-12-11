@@ -52,7 +52,7 @@ public sealed partial class HeadlessUiTests
                     ClickButtonWithText(view.Dialogs, "Continuar");
                     await Pump(200);
                     ClickButtonWithText(view.Dialogs, "Restaurar com backup");
-                    for (int i = 0; i < 100 && !view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Preferências do backup"); i++) await Pump(40);
+                    await UiWait.UntilAsync(() => view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Preferências do backup"), "view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == \"Preferências do backup\")");
                     shown = view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
                     Snapshot(window, "native-restore-plugin-diagnosis.png");
                     ClickButtonWithText(view.Dialogs, "Aplicar preferências");

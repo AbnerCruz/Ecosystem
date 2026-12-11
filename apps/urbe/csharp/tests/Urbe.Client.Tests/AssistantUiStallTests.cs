@@ -25,7 +25,7 @@ public sealed partial class HeadlessUiTests
         async Task Run(AssistantPanel panel, string text)
         {
             panel.Send(text);
-            for (int i = 0; i < 400 && panel.CurrentRun is null; i++) await Task.Delay(2);
+            await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
             await panel.CurrentRun!;
             for (int i = 0; i < 50; i++) await Task.Delay(5);
         }

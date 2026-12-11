@@ -60,7 +60,7 @@ public sealed partial class HeadlessUiTests
             var run = panel.CurrentRun!;
             // the stop must land while the first answer is really in flight: the run begins on another thread, so on a busy
             // machine a stop issued right after Send could still beat the request and abort before the model was ever called
-            for (int i = 0; i < 250 && Volatile.Read(ref model.Started) < 1; i++) await Pump(20);
+            await UiWait.UntilAsync(() => !(Volatile.Read(ref model.Started) < 1), "!(Volatile.Read(ref model.Started) < 1)");
             Assert.Equal(1, Volatile.Read(ref model.Started));
             Queue(panel, "Segunda");
             panel.StopCompact();

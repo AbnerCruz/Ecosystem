@@ -55,7 +55,7 @@ public sealed partial class HeadlessUiTests
                 panel.SelectAgent("one");
                 panel.Conversation.ProviderId = "p"; panel.Conversation.Model = "modelo-de-quem-pede";
                 panel.Send("Fale sobre estrelas; consulte o especialista.");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 await panel.CurrentRun!;
                 Assert.Equal(3, model.Sent.Count);
                 static string Model(string body) => (string)JsonNode.Parse(body)!["model"]!;

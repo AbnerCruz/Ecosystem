@@ -97,14 +97,14 @@ public sealed partial class HeadlessUiTests
 
             panel.Input.Text = "O que tem na foto?";
             panel.Input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            for (int i = 0; i < 40 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.True(view.Dialogs.IsOpen);
             Assert.Empty(model.Bodies); // nothing sent before the person answers
             var texts = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
             Assert.Contains(texts, t => t.Contains("não consegue ler imagem") && t.Contains("Visão · OpenRouter consegue"));
             var use = view.Dialogs.GetLogicalDescendants().OfType<Button>().First(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Usar Visão") || b.Content as string == "Usar Visão");
             use.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            for (int i = 0; i < 200 && (panel.CurrentRun is null || !panel.CurrentRun.IsCompleted); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !((panel.CurrentRun is null || !panel.CurrentRun.IsCompleted)), "!((panel.CurrentRun is null || !panel.CurrentRun.IsCompleted))");
             Assert.Equal(new AiModelChoice("or", "acme/vision"), panel.Config.AgentModels[panel.Conversation.AgentId]);
             Assert.Contains(model.Bodies, b => b.Contains("\"model\":\"acme/vision\"") && b.Contains("image_url"));
             Assert.Equal(2, panel.CurrentModelCapabilities!.Price!.Output);

@@ -42,7 +42,7 @@ public sealed partial class HeadlessUiTests
                 panel.Conversation.ProviderId = "openrouter"; panel.Conversation.Model = "org/m";
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":""" + System.Text.Json.JsonSerializer.Serialize(answer) + """}}]}"""));
                 panel.Send("Escreva uma função");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 await panel.CurrentRun!;
                 await Pump();
                 var messages = panel.Conversation.Messages.Count;
@@ -50,7 +50,7 @@ public sealed partial class HeadlessUiTests
 
                 var block = panel.GetLogicalDescendants().OfType<CodeBlockView>().Single();
                 block.CopyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                for (int i = 0; i < 30 && block.CopyButton.Content as string != "Copiado"; i++) await Pump();
+                await UiWait.UntilAsync(() => block.CopyButton.Content as string == "Copiado", "block.CopyButton.Content as string == \"Copiado\"");
                 Assert.Equal(code.TrimEnd('\n'), await window.Clipboard!.TryGetTextAsync());   // the fence's line break is not code
 
                 panel.GetLogicalDescendants().OfType<Button>().Last(b => b.Content as string == "Copiar" || b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Copiar"))

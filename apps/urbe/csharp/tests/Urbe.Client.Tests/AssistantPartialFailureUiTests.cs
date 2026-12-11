@@ -49,7 +49,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Alterei Um; Dois estava aberta com mudanças."}}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Revisado."}}]}"""));
                 panel.Send("Troque velho por novo em Um e Dois");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 Assert.True(panel.CurrentRun is not null, "não começou: " + string.Join(" | ", panel.Conversation.Messages.Select(m => m.Role)) + " / " + view.NoticeText);
                 await panel.CurrentRun!;
                 for (int i = 0; i < 20; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
@@ -107,7 +107,7 @@ public sealed partial class HeadlessUiTests
                 var seen = new List<string>();
                 foreach (var (note, line) in new[] { ("Um.md", "+ - novo um"), ("Dois.md", "+ - novo dois") })
                 {
-                    for (int i = 0; i < 300 && panel.PendingApproval?.Preview?.Path != note; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                    await UiWait.UntilAsync(() => panel.PendingApproval?.Preview?.Path == note, "panel.PendingApproval?.Preview?.Path == note");
                     Assert.Equal(note, panel.PendingApproval?.Preview?.Path);
                     for (int i = 0; i < 10; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
                     var texts = panel.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();

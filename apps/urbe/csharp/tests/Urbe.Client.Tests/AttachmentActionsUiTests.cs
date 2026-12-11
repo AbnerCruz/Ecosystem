@@ -34,7 +34,7 @@ public sealed partial class HeadlessUiTests
                 var options = view.Dialogs.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
                 foreach (var o in new[] { "Visualizar", "Renomear", "Mover", "Excluir" }) Assert.Contains(o, options);
                 ClickButtonWithText(view.Dialogs, "Visualizar");
-                for (int i = 0; i < 40 && view.FilePreview.Current != "foto.png"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FilePreview.Current == "foto.png", "view.FilePreview.Current == \"foto.png\"");
                 Assert.Equal("foto.png", view.FilePreview.Current);
                 view.FilePreview.Close();
 

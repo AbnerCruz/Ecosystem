@@ -74,7 +74,7 @@ public sealed partial class HeadlessUiTests
                 Assert.False(view.PublicationsStudio.IsVisible);
                 Assert.True(panel.IsVisible);
                 ClickButtonWithText(panel, "Abrir no Estúdio · Órbita");
-                for (int i = 0; i < 50 && !view.PublicationsStudio.IsVisible; i++) await Task.Delay(10);
+                await UiWait.UntilAsync(() => view.PublicationsStudio.IsVisible, "view.PublicationsStudio.IsVisible");
                 Assert.True(view.PublicationsStudio.IsVisible);
                 Assert.Equal("Órbita", view.PublicationsStudio.Project!.Title);
                 Assert.DoesNotContain("\"name\":\"render_video\"", model.Sent[0]);
@@ -126,8 +126,8 @@ public sealed partial class HeadlessUiTests
                 var key = panel.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Chave da API");
                 key.Text = " sk-or-teste ";
                 ClickButtonWithText(panel, "Salvar e escolher modelo");
-                for (int i = 0; i < 50 && panel.ViewTitle != "Modelo"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
-                for (int i = 0; i < 50 && !panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Modelo B"); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.ViewTitle == "Modelo", "panel.ViewTitle == \"Modelo\"");
+                await UiWait.UntilAsync(() => panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Modelo B"), "panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Modelo B\")");
                 ClickButtonWithText(panel, "Modelo B");
                 Assert.Null(panel.ViewTitle);
                 Assert.Equal("org/modelo-b", panel.Conversation.Model);
@@ -145,7 +145,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Revisei o conteúdo salvo e confirmei a alteração."}}]}"""));
                 panel.Input.Text = "Troque a primeira tarefa";
                 panel.Send(panel.Input.Text);
-                for (int i = 0; i < 200 && panel.PendingApproval is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.PendingApproval is not null, "panel.PendingApproval is not null");
                 var pending = Assert.IsType<AiApprovalRequest>(panel.PendingApproval);
                 Assert.Equal(("edit_note", "Editar Comece", "Comece.md"), (pending.Call.Name, pending.Label, pending.Preview!.Path));
                 for (int i = 0; i < 20; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
@@ -188,7 +188,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Pronto, tema sépia."}}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Revisei a personalização salva."}}]}"""));
                 panel.Send("Deixe o Numa em sépia");
-                for (int i = 0; i < 200 && panel.PendingApproval is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.PendingApproval is not null, "panel.PendingApproval is not null");
                 Assert.Equal(("set_appearance", "Personalização/tema.json"), (panel.PendingApproval!.Call.Name, panel.PendingApproval.Preview!.Path));
                 Assert.False(File.Exists(Path.Combine(vault, "Personalização", "tema.json")));
                 panel.Answer(AiApproval.Approve);
@@ -266,7 +266,7 @@ public sealed partial class HeadlessUiTests
                     """{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Combinado, sou o Jarvis."}}]}"""));
                 panel.Send("Sim, pode se chamar Jarvis");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 if (panel.CurrentRun is { } run) await run;
                 for (int i = 0; i < 20; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
                 Assert.Contains("## Seu nome", model.Sent[0]);
@@ -332,10 +332,10 @@ public sealed partial class HeadlessUiTests
 
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Sugiro Aurora."}}]}"""));
                 ClickNamed(view.Editor, "Pedir a Jarvis");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 if (panel.CurrentRun is { } run) await run;
                 // under a loaded machine the compact card settles later: wait for it, never a fixed time
-                for (int i = 0; i < 800 && panel.CompactStatus != "result"; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CompactStatus == "result", "panel.CompactStatus == \"result\"");
                 // UC-81: note invocation completes in a contextual sheet, not an unsolicited full chat.
                 Assert.False(panel.IsVisible);
                 Assert.True(view.AssistantMini.IsVisible);
@@ -358,7 +358,7 @@ public sealed partial class HeadlessUiTests
                 // a name no agent has: it says so, and nothing is sent
                 panel.Close();
                 ClickNamed(view.Editor, "Pedir a Sexta");
-                for (int i = 0; i < 20 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 Assert.True(view.Dialogs.IsOpen);
                 Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith("Nenhum agente se chama Sexta.", StringComparison.Ordinal) == true);
                 Assert.Single(model.Sent);
@@ -411,7 +411,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Edit("call_1", "&&: Dê uma sugestão de nome", "Nome sugerido: Aurora"));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Pronto."}}]}"""));
                 ClickNamed(view.Editor, "Pedir ao Assistente");
-                for (int i = 0; i < 300 && view.Editor.Suggestion is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Suggestion is not null, "view.Editor.Suggestion is not null");
                 var sg = Assert.IsType<VisualSurface.Suggestion>(view.Editor.Suggestion);
                 Assert.Equal("Assistente", sg.Who);
                 Assert.StartsWith("Nome sugerido: Aurora", sg.Change.Replacement);
@@ -444,7 +444,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Edit("call_2", "&&: e um apelido", "Apelido: Faísca"));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Tudo bem."}}]}"""));
                 ClickNamed(view.Editor, "Pedir ao Assistente");
-                for (int i = 0; i < 300 && view.Editor.Suggestion is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Suggestion is not null, "view.Editor.Suggestion is not null");
                 ClickNamed(view.Editor, "Recusar");
                 await panel.CurrentRun!;
                 Assert.Equal(text, File.ReadAllText(file));
@@ -538,7 +538,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Pronto."}}]}"""));
                 panel.Send("Troque a primeira tarefa");
                 var earlier = panel.Log.Children.Take(30).ToList();
-                for (int i = 0; i < 200 && panel.PendingApproval is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.PendingApproval is not null, "panel.PendingApproval is not null");
                 Assert.NotNull(panel.PendingApproval);
                 for (int i = 0; i < 20; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
                 for (int i = 0; i < 30; i++) Assert.Same(earlier[i], panel.Log.Children[i]);

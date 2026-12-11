@@ -30,7 +30,7 @@ public sealed partial class HeadlessUiTests
             async Task Run(AssistantPanel panel, string text)
             {
                 panel.Send(text);
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 Assert.NotNull(panel.CurrentRun);
                 await panel.CurrentRun!;
                 for (int i = 0; i < 30; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
@@ -111,7 +111,7 @@ public sealed partial class HeadlessUiTests
                     """{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Feito."}}]}"""));
                 panel.Send("Troque velho por novo em Um");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 await panel.CurrentRun!;
                 await view.FlushPendingAsync();
                 for (int i = 0; i < 30; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }

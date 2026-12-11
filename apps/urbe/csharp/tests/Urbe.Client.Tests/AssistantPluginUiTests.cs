@@ -55,7 +55,7 @@ public sealed partial class HeadlessUiTests
                 model.Chats.Enqueue(Sse(call, """{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Pronto: o cronômetro está no topo do editor."}}]}"""));
                 panel.Send("faz um plugin de cronômetro para a aba do editor");
-                for (int i = 0; i < 300 && panel.PendingApproval is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.PendingApproval is not null, "panel.PendingApproval is not null");
                 Assert.True(panel.PendingApproval is not null, string.Join("\n", panel.Conversation.Messages.SelectMany(m => m.Content).Select(b => b.Type + ": " + (b.Text ?? b.Content)[..Math.Min(400, (b.Text ?? b.Content).Length)])) + "\nERR " + panel.Conversation.Runs.LastOrDefault()?.Error);
                 var pending = Assert.IsType<AiApprovalRequest>(panel.PendingApproval);
                 Assert.Equal(("write_plugin", "plugin", "Personalização/plugins/Cronômetro.plugin.json"), (pending.Call.Name, pending.Access, pending.Preview!.Path));

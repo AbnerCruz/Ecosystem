@@ -81,10 +81,10 @@ public sealed partial class HeadlessUiTests
             ClickNamed(panel, "Configurações: Agentes");
             Dispatcher.UIThread.RunJobs();
             ClickNamed(panel, "Excluir Revisora");
-            for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains("1 lembrança(s) privada(s)", StringComparison.Ordinal));
             ClickButtonWithText(view.Dialogs, "Excluir agente e histórico");
-            for (int i = 0; i < 100 && panel.Config.CustomAgents.Any(a => a.Id == "two"); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            await UiWait.UntilAsync(() => !(panel.Config.CustomAgents.Any(a => a.Id == "two")), "!(panel.Config.CustomAgents.Any(a => a.Id == \"two\"))");
             Assert.DoesNotContain(panel.Config.MemoryRecords, m => m.Id == "p1");
             Assert.Contains(panel.Config.MemoryRecords, m => m.Id == "s1");
             return true;

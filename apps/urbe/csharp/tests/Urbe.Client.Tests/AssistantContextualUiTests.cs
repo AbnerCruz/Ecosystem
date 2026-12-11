@@ -95,11 +95,7 @@ public sealed partial class HeadlessUiTests
 
                 Assert.Null(panel.AskInNote("Comece.md", "Comece",
                     new NoteMarks.AgentCall(0, 0, "", "Substitua a primeira tarefa")));
-                for (var i = 0; i < 200 && panel.PendingApproval is null; i++)
-                {
-                    await Task.Delay(10);
-                    Dispatcher.UIThread.RunJobs();
-                }
+                await UiWait.UntilAsync(() => panel.PendingApproval is not null, "panel.PendingApproval is not null");
                 Assert.NotNull(panel.PendingApproval);
                 Assert.False(panel.IsVisible);
                 Assert.True(view.AssistantMini.IsVisible);

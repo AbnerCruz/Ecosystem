@@ -34,7 +34,7 @@ public sealed partial class HeadlessUiTests
                 ClickButtonWithText(panel, "OpenRouter");
                 panel.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Chave da API").Text = "sk-or-teste";
                 ClickButtonWithText(panel, "Salvar e escolher modelo");
-                for (int i = 0; i < 50 && !panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Modelo B"); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Modelo B"), "panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Modelo B\")");
                 ClickButtonWithText(panel, "Modelo B");
 
                 var memory = AssistantMemoryEngine.Remember(panel.Config, "Prefiro respostas curtas", ((IAssistantApp)view).VaultName, kind: "preference");

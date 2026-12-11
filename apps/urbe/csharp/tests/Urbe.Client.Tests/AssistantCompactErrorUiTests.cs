@@ -48,7 +48,7 @@ public sealed partial class HeadlessUiTests
                 panel.Close();
                 Assert.Null(panel.AskInNote("Comece.md", "Comece", new NoteMarks.AgentCall(0, 0, "", "Resuma a nota")));
                 if (panel.CurrentRun is { } run) { try { await run; } catch (Exception e) when (e is not OutOfMemoryException) { } }
-                for (int i = 0; i < 60 && panel.CompactStatus == "thinking"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(panel.CompactStatus == "thinking"), "!(panel.CompactStatus == \"thinking\")");
                 Assert.Equal("error", panel.CompactStatus);
                 var texts = view.AssistantMini.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
                 Assert.Contains("Não foi possível concluir", texts);
