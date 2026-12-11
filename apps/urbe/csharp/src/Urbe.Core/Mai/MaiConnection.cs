@@ -52,9 +52,23 @@ public sealed class MaiDeviceStore(IAssistantStorage storage)
         return [];
     }
 
+    /// <summary>A file this version cannot read (newer, or damaged) is copied aside before it is replaced, so no saved token is lost.</summary>
+    private void KeepUnreadable()
+    {
+        var old = storage.Read(FileName);
+        if (string.IsNullOrWhiteSpace(old)) return;
+        try { if (JsonNode.Parse(old.TrimStart('\uFEFF')) is JsonObject o && o["version"]?.GetValue<int>() == Version && o["vaults"] is JsonObject) return; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
+        var name = FileName + ".unreadable-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(old)))[..12].ToLowerInvariant();
+        if (storage.Read(name) == old) return;
+        storage.Write(name, old);
+        if (storage.Read(name) != old) throw new IOException("Não foi possível guardar a cópia do arquivo de conexões; nada foi alterado.");
+    }
+
     private void Write(JsonObject vaults)
     {
         var text = new JsonObject { ["version"] = Version, ["vaults"] = vaults }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        KeepUnreadable();
         storage.Write(FileName, text);
         if (storage.Read(FileName) != text) throw new IOException("Não foi possível guardar a conexão com a Mai neste aparelho.");
     }

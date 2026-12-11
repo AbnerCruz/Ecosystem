@@ -105,13 +105,16 @@ public sealed class NoteMutationService(INoteMutationHost host)
     {
         if (!host.Writable)
             throw new NoteMutationException(MutationRefusal.ReadOnly, "O vault está só para leitura. Abra a pasta do seu vault para alterar notas.");
-        if (string.IsNullOrWhiteSpace(path) || path.Split('/').Any(s => s is "" or "." or ".."))
+        // the storage reads a backslash as a separator and a drive letter as a root: judge the path the way the disk will
+        var unified = (path ?? "").Replace('\\', '/');
+        if (string.IsNullOrWhiteSpace(path) || unified.Split('/').Any(s => s is "" or "." or "..") || unified.Any(char.IsControl)
+            || (unified.Length >= 2 && unified[1] == ':'))
             throw new NoteMutationException(MutationRefusal.InvalidPath, "Caminho inválido: " + path);
         // a plugin never writes the app's own data nor the plugins (it could install itself or others)
         if (actor.Kind == MutationActorKind.Plugin &&
-            (path.StartsWith(".urbe", StringComparison.OrdinalIgnoreCase) || path.StartsWith(LegacyPlugins.Folder, StringComparison.Ordinal)))
+            (unified.StartsWith(".urbe", StringComparison.OrdinalIgnoreCase) || unified.StartsWith(LegacyPlugins.Folder, StringComparison.OrdinalIgnoreCase)))
             throw new NoteMutationException(MutationRefusal.InvalidPath, "Caminho inválido para um plugin: " + path);
-        if (path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase))
+        if (unified.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase))
             throw new NoteMutationException(MutationRefusal.InvalidPath, "Caminho inválido: " + path);
     }
 

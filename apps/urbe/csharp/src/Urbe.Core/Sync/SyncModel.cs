@@ -62,7 +62,7 @@ public static class SyncRevision
     {
         if (string.IsNullOrEmpty(path) || path.Length > 1024 || DocumentModel.NormalizePath(path) != path
             || path.Any(char.IsControl) || path.Split('/').Any(s => s is "." or "..")
-            || path.StartsWith(".urbe/", StringComparison.Ordinal))
+            || path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Caminho de nota inválido para sincronização: " + path, nameof(path));
         return path;
     }

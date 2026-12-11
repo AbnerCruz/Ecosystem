@@ -119,7 +119,11 @@ public sealed class SyncJournal
         var text = storage.Read(FileName);
         if (text is null) return;
         try { Parse(text); throw new InvalidOperationException("O diário não está corrompido."); }
-        catch (Exception e) when (e is JsonException or InvalidDataException) { }
+        catch (Exception e) when (e is JsonException or InvalidDataException)
+        {
+            // a journal of a newer app is not corrupt: it is never set aside
+            if (e is InvalidDataException && TryVersion(text, out var found) && found > Version) throw new SyncJournalVersionException(found);
+        }
         _ = Quarantine(storage, text, "reinício");
         storage.Delete(FileName);
         if (storage.Read(FileName) is not null) throw new IOException("Não foi possível afastar o diário corrompido.");
