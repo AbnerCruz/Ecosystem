@@ -116,6 +116,9 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                         case RecordPushResult.Accepted or RecordPushResult.Duplicate:
                             tx.Pushed = true; pushed++;
                             break;
+                        case RecordPushResult.Conflict c when c.CanonicalRevision == hash:
+                            tx.Pushed = true; pushed++;           // already there with the same content (an earlier send whose answer was lost)
+                            break;
                         case RecordPushResult.Conflict:
                             Drop(tx, "conflict", "Outra transação com o mesmo id já está no servidor; esta não foi enviada.");
                             rebuild = true;

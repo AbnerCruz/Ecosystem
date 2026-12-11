@@ -42,6 +42,18 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         return s;
     }
 
+    /// <summary>Delivers the first push to the server, then drops its answer: the server has it, the device does not know.</summary>
+    private sealed class LoseFirstAnswer() : DelegatingHandler(new SocketsHttpHandler())
+    {
+        private int _lost;
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = base.Send(request, cancellationToken);
+            if (request.Method == HttpMethod.Post && Interlocked.Exchange(ref _lost, 1) == 0) { response.Dispose(); throw new HttpRequestException("resposta perdida"); }
+            return response;
+        }
+    }
+
     private static HttpSyncAuthority Online(TestHost host) => new(host.NewClient(), "space-a", () => TestHost.TokenA);
     private static HttpSyncAuthority Offline() => new(new HttpClient(new NoNetwork()) { BaseAddress = new Uri("http://127.0.0.1:9/") }, "space-a", () => TestHost.TokenA);
 
@@ -214,6 +226,57 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Ok(a.Sync(Online(host)));
         var b = Open("B");
         Assert.Equal(1, b.Sync(Online(host)).Pulled);
+    }
+
+    [Fact]
+    public async Task ASendWhoseAnswerWasLost_IsSentAgain_AndTheRowExistsOnce()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto), DataOp.Insert("Produto", V(("codigo", "mel"), ("preco", 5.0)), id: "m1")]);
+        var lossy = new HttpSyncAuthority(new HttpClient(new LoseFirstAnswer()) { BaseAddress = host.BaseAddress }, "space-a", () => TestHost.TokenA);
+        Assert.True(a.Sync(lossy).Interrupted);                   // the server stored it; A did not hear back
+        Assert.Equal(1, a.PendingCount);
+        Ok(a.Sync(Online(host)));                                 // sent again: a duplicate, never a second record
+        Assert.Single(a.List("Produto"));
+
+        var b = Open("B");
+        var r = b.Sync(Online(host));
+        Ok(r);
+        Assert.Equal(1, r.Pulled);
+        Assert.Single(b.List("Produto"));
+        Assert.Equal(Canon(a), Canon(b));
+    }
+
+    [Fact]
+    public async Task ADestinationThatCrashedBeforeSavingItsPlace_ReappliesNothing_AndKeepsItsStateAfterReopening()
+    {
+        var host = await HostAsync();
+        var a = Open("A");
+        a.Commit([DataOp.CreateType(Produto)]);
+        a.Commit([DataOp.Insert("Produto", V(("codigo", "ovo"), ("preco", 1.5)), id: "o1"), DataOp.Insert("Produto", V(("codigo", "leite"), ("preco", 4.0)), id: "l1")]);
+        Ok(a.Sync(Online(host)));
+
+        var dirB = Path.Combine(_dir, "B");
+        var journal = Path.Combine(dirB, "sync.json");
+        string before;
+        using (var b = SyncedTypedDataStore.Open(dirB))
+        {
+            before = File.ReadAllText(journal);                    // the place in the stream before pulling
+            Ok(b.Sync(Online(host)));
+            Assert.Equal(2, b.List("Produto").Count);
+        }
+        File.WriteAllText(journal, before);                        // as if the device died after applying but before saving its place
+
+        var reopened = Open("B");
+        Assert.Equal(2, reopened.List("Produto").Count);           // the data is there after reopening, before any network
+        var again = reopened.Sync(Online(host));
+        Ok(again);
+        Assert.Equal(2, again.Pulled);                             // the same transactions came again...
+        Assert.Equal(0, again.Applied);                            // ...and changed nothing
+        Assert.Equal(2, reopened.List("Produto").Count);
+        Assert.Equal(Canon(a), Canon(reopened));
+        Assert.Empty(reopened.Notices);
     }
 
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
