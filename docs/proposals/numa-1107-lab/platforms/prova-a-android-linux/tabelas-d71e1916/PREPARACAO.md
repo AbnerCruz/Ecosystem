@@ -1,0 +1,8 @@
+# Bancada de tabelas tipadas no SHA d71e1916
+
+Roteiro: [proposta do Duet no #1109](https://github.com/AbnerCruz/Ecosystem/pull/1109#issuecomment-7629638922). Este checkpoint não contém resultado da sincronização das tabelas.
+
+- Versão de teste: `d71e191699301c39b49d07fb947fb9bb9e3e8d92`, `laboratorio/tabelas-transporte`; três artefatos recompilados de checkout limpo para Android x86_64 de depuração, Linux x86_64 e servidor local. [Hashes do manifesto local](build-manifest.json). Nenhum deploy, assinatura de distribuição, serviço pago ou mudança na branch do Duet.
+- Android 13 em emulador TCG, ambiente descartável. O servidor real de bancada usa apenas loopback e credenciais de desenvolvimento efêmeras. O APK foi instalado; a ANR inicial foi atribuída pelo sistema à **System UI** do Android, não se pode atribuir isso ao Numa a partir do diálogo.
+- A execução Linux com perfil padrão abortou com `System.InvalidOperationException: Could not create glyphTypeface. Font family: Inter (key: compositefont:fonts:Inter#Inter, $Default). Style: Normal. Weight: DemiBold. Stretch: Normal`. O mesmo Linux de laboratório abriu e mostrou a interface inicial quando executado sob perfil Fontconfig isolado com Inter/DejaVu/Liberation e cache descartável. Isso é condição experimental, não correção da distribuição. A branch de tabelas nasceu antes do fix Linux de `d399a3273`; não se observou regressão daquele fix.
+- A prova só contará se executar a UI dos dois clientes e a interrupção/reconexão controlada, com o estado de tabelas conferido no servidor e a ausência de edições no intervalo sem acesso. Não cobre conta/IdP/TLS de produção, aparelho físico ou release.
