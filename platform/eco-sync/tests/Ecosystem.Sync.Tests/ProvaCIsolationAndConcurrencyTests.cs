@@ -234,7 +234,9 @@ public sealed class ProvaCIsolationAndConcurrencyTests
         Assert.Equal(HttpStatusCode.OK, rs);
         Assert.Single(page!["deltas"]!.AsArray());
         var result = await blocked; TestContext.Current.SendDiagnosticMessage("blocked ms " + sw.ElapsedMilliseconds + " " + result.Status);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(20));
+        // a hang guard tied to the contract, not a speed test: the wait is the store's own busy timeout (BusySeconds, 5 s, the same
+        // 5.3 s alone and 5.5 s with every core busy), so the limit is a multiple of that constant instead of a free-standing number
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(Ecosystem.Sync.Server.SyncStore.BusySeconds * 4), "the 503 took " + sw.Elapsed);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, result.Status);
 
         using (var cmd = holder.CreateCommand()) { cmd.CommandText = "ROLLBACK"; cmd.ExecuteNonQuery(); }
