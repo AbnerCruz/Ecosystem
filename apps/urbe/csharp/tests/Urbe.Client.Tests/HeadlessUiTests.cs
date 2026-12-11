@@ -19,6 +19,7 @@ public static class HeadlessApp
         UrbeTokens.Motion.Reduced = true;
         return AppBuilder.Configure<UrbeApp>()
             .UseSkia()
+            .UseUrbeFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 }
