@@ -1,0 +1,167 @@
+{
+  "outcome": "passed_linux_only_typed_tables_control",
+  "cross_platform_android_to_linux": false,
+  "proof_a_integral": false,
+  "source_sha": "d71e191699301c39b49d07fb947fb9bb9e3e8d92",
+  "original_android_result": "blocked_before_typed_baseline",
+  "typed_rows_counts": {
+    "author_baseline": 4,
+    "server_stopped_after_ui_changes": 4,
+    "author_reconnected": 6,
+    "new_reader_opened_and_server_stopped": 6
+  },
+  "checks_in_synthetic_wire": {
+    "immutable_initial_4_rows": true,
+    "unique_typed_transaction_ids": true,
+    "author_only_dev_token": "linux-autor",
+    "body_hashes_verified": true,
+    "parafuso_row_id_kept": true,
+    "both_reference_correct_setor_id": true,
+    "declared_formula": "preco*qtd"
+  },
+  "operator_ui_observations": {
+    "author_before_server_stop": "parafuso=3",
+    "author_restarted_while_server_off": "2 pendências; porca=1,5; parafuso=6; ambos Setor A",
+    "separate_reader_online_after_initial_empty_vault": "porca=1,5; parafuso=6; ambos Setor A",
+    "separate_reader_restarted_while_server_off": "porca=1,5; parafuso=6; ambos Setor A; uma linha de cada; sem aviso"
+  },
+  "projection_records": [
+    {
+      "seq": 2,
+      "transaction_id": "tx-63ddeb673ac51e43a13c538933cf33617763a968",
+      "body_sha256": "20fb801a7d33df7a8c810c32c9a3b96680ce3338414338e160260e46ea90f34b",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "b72543c3e7d644cfbdf134edaafb96c0",
+        "kind": "CreateType",
+        "type": "Setor",
+        "typeDef": {
+          "name": "Setor",
+          "version": 1,
+          "fields": [
+            {
+              "name": "nome",
+              "kind": "Text",
+              "required": true,
+              "unique": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "transaction_id": "tx-a9bf445ea9b1bab57e9b08881732c0a626e25f00",
+      "body_sha256": "05218cf5bbc2a1646229b313c2a30379ccc0f0f40f26cea00880122e3601e0fc",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "a6048b3d3a3742f68173f0f98de95635",
+        "kind": "Insert",
+        "type": "Setor",
+        "id": "6d67bd2c7c164c10a8a38b63306242fb",
+        "values": {
+          "nome": "Setor A"
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "transaction_id": "tx-c59c42e39c895b870bf2d8e0ee23065367504d92",
+      "body_sha256": "b2f98e25c2b96bf3c153cee6aae5e271ef25198b250b33009819004e08ae157a",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "cc18c2dadca1486ba76b251cf8cce033",
+        "kind": "CreateType",
+        "type": "Item",
+        "typeDef": {
+          "name": "Item",
+          "version": 1,
+          "fields": [
+            {
+              "name": "nome",
+              "kind": "Text",
+              "required": true,
+              "unique": true
+            },
+            {
+              "name": "setor",
+              "kind": "Reference",
+              "required": true,
+              "refType": "Setor"
+            },
+            {
+              "name": "qtd",
+              "kind": "Number"
+            },
+            {
+              "name": "preco",
+              "kind": "Number"
+            },
+            {
+              "name": "total",
+              "kind": "Derived",
+              "expression": "preco*qtd"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "transaction_id": "tx-8541c17c81ba3e51abfc9f9d60f766192430de65",
+      "body_sha256": "9250157f6208b704411b75f77c971d849115f7b69f1a54c0928cc4ceddb7a4ca",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "4a7a50f02b2d4b85bf31f251b3bf0900",
+        "kind": "Insert",
+        "type": "Item",
+        "id": "f361bfe792284b94aa72eeaf08a372d4",
+        "values": {
+          "nome": "parafuso",
+          "preco": 1.5,
+          "qtd": 2,
+          "setor": "6d67bd2c7c164c10a8a38b63306242fb"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "transaction_id": "tx-e8b4146633312e6e44bd1ab96a926ab409fc5d21",
+      "body_sha256": "5227aeb50756f04a225281e0543fe421967126656966ba72828c69a45015e443",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "bcf71b6f71f645ed837acab0deb8f325",
+        "kind": "Update",
+        "type": "Item",
+        "id": "f361bfe792284b94aa72eeaf08a372d4",
+        "expectedRevision": 1,
+        "values": {
+          "qtd": 4
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "transaction_id": "tx-c5447fdbf71f7b17f61e53d7e8e47a5ad9ee83de",
+      "body_sha256": "140d364c78962b9933c1186d56263dd800aefa43a9b7af6e2725022c6d0b7037",
+      "author": "linux-autor",
+      "operation": {
+        "opId": "e0cbf675e46547899c6b807895f4b727",
+        "kind": "Insert",
+        "type": "Item",
+        "id": "4b14486495824405b33742365c4b7356",
+        "values": {
+          "nome": "porca",
+          "preco": 0.5,
+          "qtd": 3,
+          "setor": "6d67bd2c7c164c10a8a38b63306242fb"
+        }
+      }
+    }
+  ],
+  "png_sha256": {
+    "linux-autor-offline-reaberto.png": "e1d8817f5ce93dcda22ea95f829d3e2c85709f0091bf1d82d045792000a567a3",
+    "linux-leitor-recebido.png": "eadf8c091750b04c33ab9c565bf99227d96c22aa4a63d304d53ba50b7fd975f1",
+    "linux-leitor-offline-reaberto.png": "ad94f68cc53973a2c3d9f82994f9e54017e538f91976ffbc45bc2382499a8fb6"
+  }
+}
