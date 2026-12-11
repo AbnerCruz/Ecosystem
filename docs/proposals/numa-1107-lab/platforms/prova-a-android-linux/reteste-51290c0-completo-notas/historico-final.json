@@ -1,0 +1,22 @@
+{
+  "scope": "terminal state after actual second user-interface sync; no credentials",
+  "synthetic_note_rows": [
+    {
+      "seq": 2,
+      "recordId": "doc_1c9b0151-4233-4f5f-bd2a-472c712a6a64",
+      "revision": "fab6bbe3d32cf94ecb0eb44f3fac7c943a26f5b2ccdc2601f2b3e16df23cea21",
+      "key": "ProvaA.md",
+      "body": "# Nota de laboratório\n\nAntes6a2aa1c07c3b\n",
+      "author": "android-lab"
+    },
+    {
+      "seq": 3,
+      "recordId": "doc_1c9b0151-4233-4f5f-bd2a-472c712a6a64",
+      "revision": "f28bf595f2deebd669d2968e789aa91e72c88f4a7275cb12a672b00e62d6ce3c",
+      "key": "ProvaA.md",
+      "body": "# Nota de laboratório\n\nAntes6a2aa1c07c3b\nOffline7e635c3958588f27",
+      "author": "android-lab"
+    }
+  ],
+  "linux_matches_final_server_body_sha256": "2577bc55a587e85e951ee3453c9143a1186aeec11eb01d67d1e636af78d0781a"
+}

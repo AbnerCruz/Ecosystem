@@ -1,0 +1,61 @@
+{
+  "origin": {
+    "status": "matches_unsigned_local_build_manifest",
+    "source_sha_manifest": "51290c0a657f1396ae08fc44fb5cdf3edf13a6ab"
+  },
+  "artifacts_sha256": {
+    "apk": "08502fa40842c3618b6f69e616b57ab3a407362b76e8402d2faa1bb041d4398e",
+    "desktop": "515233a565c540e9e9b1c98a7160673e8af723c79ebdd3889ce5a61963d64d6a",
+    "server": "0d05018fcaa3c053bd04d232b6e551b9357cb40c92635bb90feefd2659dcebe3"
+  },
+  "scope": "lab; notas Android emulador -> Linux; sem IdP, TLS, tabelas ou aparelho",
+  "evidence_level": "partial_notes_lab_only",
+  "proof_a_integral": false,
+  "automated": [
+    "baseline: arquivo do vault Linux + registro do servidor com autoria android-lab",
+    "isolação: processo Android encerrado antes de remover a ponte e nova conexão local recusada",
+    "offline: sem ponte, marcador no arquivo Android após reiniciar, ausente no arquivo Linux e no servidor",
+    "reconexão: marcador no arquivo Linux e no log do servidor; ID, revisão e autoria verificados, sem duplicata após segundo sync"
+  ],
+  "ui_operator_attestations": [
+    {
+      "platform": "linux",
+      "observation": "nota inicial apareceu na interface e a aba foi fechada",
+      "method": "operator_enter_after_prompt_not_automated"
+    },
+    {
+      "platform": "android",
+      "observation": "marcador editado e salvo pela interface, não pelo ADB",
+      "method": "operator_enter_after_prompt_not_automated"
+    },
+    {
+      "platform": "android",
+      "observation": "marcador visível após reiniciar sem ponte",
+      "method": "operator_enter_after_prompt_not_automated"
+    },
+    {
+      "platform": "linux",
+      "observation": "marcador novo conferido na nota aberta na interface",
+      "method": "operator_enter_after_prompt_not_automated"
+    }
+  ],
+  "captures": {
+    "android": [
+      {
+        "file": "01-android-offline-reaberto.png",
+        "sha256": "e9e7eda1c0bcf56d09a7a32212c894859565c98aa5b02eaf4aefe7759c169d5f"
+      },
+      {
+        "file": "02-android-reconectado.png",
+        "sha256": "99f470832b55113024a10584927a7b4ea52128c25c9c03d5222ae7f71bc6dafb"
+      }
+    ],
+    "linux": {
+      "status": "captured_app_window",
+      "file": "02-linux-app.png",
+      "sha256": "726eb8943cc6847877978f3c3d3ede9afc9fe2582ba12772f020b3ee815f1cda"
+    }
+  },
+  "stage": "nota_confirmada_em_arquivos_e_servidor",
+  "outcome": "passed_notes_lab_only"
+}
