@@ -118,7 +118,7 @@ public sealed class NoteSyncOptions
 /// </summary>
 public sealed class NoteSyncCoordinator
 {
-    private enum Kind { Reconcile, Sync, Acknowledge }
+    private enum Kind { Reconcile, Sync, Acknowledge, TypedChanged }
     private sealed record Work(Kind Kind, TaskCompletionSource<NoteSyncStatus>? Done = null);
 
     private readonly NoteSyncHost _host;
@@ -191,6 +191,13 @@ public sealed class NoteSyncCoordinator
         if (Interlocked.Exchange(ref _reconcileQueued, 1) == 0) _work.Writer.TryWrite(new Work(Kind.Reconcile));
     }
 
+    /// <summary>A typed table changed or was opened: a sync follows after the debounce, as for a note (notes need no reconcile for it).</summary>
+    public void NotifyTypedDataChanged()
+    {
+        if (_stopped == 1) return;
+        _work.Writer.TryWrite(new Work(Kind.TypedChanged));
+    }
+
     /// <summary>The app came back to the foreground: sync now (what waited offline goes out, what others did comes in).</summary>
     public void NotifyResume()
     {
@@ -259,6 +266,9 @@ public sealed class NoteSyncCoordinator
                             break;
                         case Kind.Acknowledge:
                             Acknowledge();
+                            break;
+                        case Kind.TypedChanged:
+                            ArmAuto(_options.Debounce);
                             break;
                     }
                 }

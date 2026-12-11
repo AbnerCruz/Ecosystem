@@ -46,13 +46,13 @@ public sealed partial class MainView
                 ReleaseTypedData();
                 _typedStore = OpenSyncedTypedData(dir);
                 _typedStoreDir = dir;
-                _typedStore.Committed += () => _syncCoordinator?.NotifyChanged();
+                _typedStore.Committed += () => _syncCoordinator?.NotifyTypedDataChanged();
                 TypedDataPanel = new TypedDataPanel(_typedStore) { ZIndex = 3 };
                 _stage.Children.Add(TypedDataPanel);
                 TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices, _typedStore.BoundToOtherSpace);
             }
             TypedDataPanel.IsVisible = true;
-            _syncCoordinator?.NotifyChanged();   // opening the table also brings what other devices changed
+            _syncCoordinator?.NotifyTypedDataChanged();   // opening the table also brings what other devices changed
         }
         catch (Exception ex) when (ex is DataStoreException or IOException or UnauthorizedAccessException)
         {

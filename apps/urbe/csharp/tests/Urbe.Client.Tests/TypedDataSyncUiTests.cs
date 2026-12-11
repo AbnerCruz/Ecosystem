@@ -46,6 +46,13 @@ public sealed partial class HeadlessUiTests
             Assert.Equal("Caneta", FieldNamed(panel, "Item, linha 1").Text);
             Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
 
+            // a row added on the table goes by itself, with no note changed
+            FieldNamed(panel, "Novo Item").Text = "Borracha";
+            FieldNamed(panel, "Novo Qtd").Text = "1";
+            ClickButtonWithText(panel, "Adicionar linha");
+            Assert.Null(panel.Table.Error);
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 2 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
+
             // another space: a new row stays here, and the table says why
             Assert.Null(rig.View.ApplySyncSettings(true, "http://127.0.0.1:5077", "outro-espaco", ""));
             FieldNamed(panel, "Novo Item").Text = "Lapis";
@@ -53,12 +60,14 @@ public sealed partial class HeadlessUiTests
             ClickButtonWithText(panel, "Adicionar linha");
             Assert.Null(panel.Table.Error);
             Assert.True(await SyncWait(() => panel.SyncText.Contains("outro servidor ou espaço")), panel.SyncText);
-            Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+            Assert.Equal(2, rig.Remote.RecordsOf(TxType));
             await Pump(30);
             Snapshot(rig.Window, "native-typed-data-other-space.png");
 
             // the app is closed and opened again, still on the other space
+            var oldWorker = rig.View.SyncCoordinator!;
             rig.Window.Close();
+            await oldWorker.Stopped.WaitAsync(TimeSpan.FromSeconds(10));   // one engine per journal: the closed app's worker has stopped
             await Pump(60);
             var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(rig.Vault), Path.Combine(rig.Dir, "app", "sel.json")))
             {
@@ -72,19 +81,20 @@ public sealed partial class HeadlessUiTests
             {
                 await view.OpenVaultAsync();
                 await Settle(window, view);
+                Assert.True(await SyncWait(() => view.SyncCoordinator is not null), view.SyncStatus.Label);
                 view.ShowTypedData();
                 Dispatcher.UIThread.RunJobs();
                 var again = view.TypedDataPanel!;
-                var rows = new[] { FieldNamed(again, "Item, linha 1").Text, FieldNamed(again, "Item, linha 2").Text };   // rows are in id order
-                Assert.Equal(new[] { "Caneta", "Lapis" }, rows.Order().ToArray());
+                var rows = Enumerable.Range(1, 3).Select(i => FieldNamed(again, $"Item, linha {i}").Text);   // rows are in id order
+                Assert.Equal(new[] { "Borracha", "Caneta", "Lapis" }, rows.Order().ToArray());
                 Assert.True(await SyncWait(() => again.SyncText.Contains("outro servidor ou espaço")), again.SyncText);
-                Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+                Assert.Equal(2, rig.Remote.RecordsOf(TxType));
 
                 // back to its own space: the row goes, once
                 Assert.Null(view.ApplySyncSettings(true, "http://127.0.0.1:5077", "vault-de-teste", ""));
-                Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 2 && again.SyncText == TypedDataPanel.LocalText), again.SyncText);
+                Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 3 && again.SyncText == TypedDataPanel.LocalText), again.SyncText);
                 await Pump(200);
-                Assert.Equal(2, rig.Remote.RecordsOf(TxType));
+                Assert.Equal(3, rig.Remote.RecordsOf(TxType));
             }
             finally { window.Close(); await Pump(30); }
             Assert.Equal(original, File.ReadAllText(Path.Combine(tableDir, "data.log")));   // the table kept only on this device is untouched
