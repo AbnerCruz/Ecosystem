@@ -48,10 +48,10 @@ public sealed partial class HeadlessUiTests
             await panel.CurrentRun!;
             for (int i = 0; i < 30; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); }
             Directory.CreateDirectory(outDir);
-            window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "chat-phone.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            SnapshotPng.Save(window.CaptureRenderedFrame()!, Path.Combine(outDir, "chat-phone.png"));
             window.Width = 1280; window.Height = 900;
             for (int i = 0; i < 20; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); }
-            window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "chat-wide.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            SnapshotPng.Save(window.CaptureRenderedFrame()!, Path.Combine(outDir, "chat-wide.png"));
             return true;
         }
         finally { UrbeApp.AssistantFolder = before; window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
