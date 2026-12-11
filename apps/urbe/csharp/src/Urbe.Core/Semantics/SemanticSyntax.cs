@@ -80,8 +80,25 @@ public static partial class SemanticSyntax
     [GeneratedRegex(@"%%.*?%%", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex CommentRx();
 
-    [GeneratedRegex(@"<!--.*?-->|</?[A-Za-z][^<>\n]*>", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    // tags only: an HTML comment is found by CommentSpans, because "<!--.*?-->" without a closing "-->" rescans to the end of the
+    // text from every "<!--" (quadratic on a long note of unterminated comments)
+    [GeneratedRegex(@"</?[A-Za-z][^<>\n]*>", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex HtmlRx();
+
+    /// <summary>The HTML comments "&lt;!-- … --&gt;" of the text, in one linear pass; after the first one that never closes, no later one can.</summary>
+    private static IEnumerable<(int Start, int Length)> HtmlCommentSpans(string text)
+    {
+        var from = 0;
+        while (from < text.Length)
+        {
+            var open = text.IndexOf("<!--", from, StringComparison.Ordinal);
+            if (open < 0) yield break;
+            var close = text.IndexOf("-->", open + 4, StringComparison.Ordinal);
+            if (close < 0) yield break;
+            yield return (open, close + 3 - open);
+            from = close + 3;
+        }
+    }
 
     [GeneratedRegex(@"\$\$.+?\$\$|(?<![\\$])\$(?!\s)(?:[^$\n\\]|\\.)+?(?<!\s)\$", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex MathRx();
@@ -254,6 +271,7 @@ public static partial class SemanticSyntax
         foreach (var rx in new[] { InlineCodeRx(), CommentRx(), HtmlRx(), MathRx(), WikiRx(), DestinationRx(), UrlRx() })
             foreach (Match m in rx.Matches(view))
                 Mark(m.Index, m.Length);
+        foreach (var (start, length2) in HtmlCommentSpans(view)) Mark(start, length2);
         return guarded;
     }
 

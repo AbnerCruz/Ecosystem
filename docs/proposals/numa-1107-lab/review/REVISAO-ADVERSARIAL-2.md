@@ -21,3 +21,8 @@ Escopo: `Urbe.Core/Semantics/*`, `Urbe.Core/Data/*`, ponte `SemanticCalc`, codif
 
 ## Não verificado
 Corrida do Client: `AnchorAsync` reabre a nota (`Editor.Open`) depois de um `await`; digitação durante a escrita pode ser descartada. Não reproduzido (exige teste de UI com o editor). Registrado como suspeita, não como defeito. Políticas de codificação UTF-16 do `VaultWriter.PlanOne` recusam editar originais não UTF-8 (comportamento documentado), sem defeito visto.
+
+
+## Retificação ADV2-04b (coordenador)
+
+O CI de `82978977b` falhou em `csharp-portable` e `csharp-client-native (windows-latest)` no teste `ScanOfAHugeHostileNoteStaysFast("<!--")` (3,7 s contra o limite de 3 s). A medição local mostrou que não era só lentidão do runner: o caso `<!--` sem `-->` seguia **quadrático** (120/165/629/2480 ms ao dobrar 15 mil → 120 mil repetições), porque `<!--.*?-->` varre até o fim do texto a partir de cada abertura. A correção anterior do ADV2-04 cobria só declarações × usos. Agora o comentário HTML é achado em uma passada linear (`HtmlCommentSpans`; após o primeiro que não fecha, nenhum seguinte fecha), a regex ficou só com as tags, e o teste usa 200 mil repetições: sem a correção o caso levou 8,1 s localmente, com ela fica bem abaixo do limite. Não houve aumento de limite nem retentativa.

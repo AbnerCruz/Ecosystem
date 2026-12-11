@@ -109,7 +109,9 @@ public sealed class AdversarialReview2Tests : IDisposable
     [InlineData("`` `")]
     public void ScanOfAHugeHostileNoteStaysFast(string piece)
     {
-        var text = "@a = 1\n" + string.Concat(Enumerable.Repeat(piece + " x ", 60_000));
+        // big enough that a quadratic scan (about 10 s on a 4-core box for the unterminated "<!--" case) cannot hide inside the limit,
+        // while the linear one takes well under a second even on a slow shared runner
+        var text = "@a = 1\n" + string.Concat(Enumerable.Repeat(piece + " x ", 200_000));
         var sw = Stopwatch.StartNew();
         SemanticSyntax.Scan(text);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), piece + " took " + sw.Elapsed);
