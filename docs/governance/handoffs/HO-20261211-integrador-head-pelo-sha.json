@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261211-integrador-head-pelo-sha",
   "category": "HANDOFF",
-  "timestamp": "2026-12-11T13:10:00Z",
+  "timestamp": "2026-12-11T13:00:00Z",
   "agent": {
     "id": "claude-duet",
     "kind": "ai-agent"
@@ -23,8 +23,10 @@
   "work_completed": [
     "FATO OBSERVADO: desde pelo menos 05/12/2026 toda execução bem-sucedida do integrate.yml escolhia o PR #1089 e terminava em 'O PR #1089 mudou durante o planejamento'. A ref refs/pull/1089/head do GitHub ficou parada em c9a31f7 enquanto o branch e a API do PR apontam para 603bb06; prepare() comparava o head planejado com essa ref, abortava sem gravar status e a próxima execução escolhia o mesmo PR. Nenhum outro PR (ex.: #1092, #1106) era avaliado.",
     "prepare() passa a conferir o head pela API do PR (a mesma fonte da fila, headRefOid) e busca o commit exato pelo SHA (com a ref do PR só como alternativa). A ref refs/pull/N/head não decide mais nada.",
-    "Se o commit do head não puder ser obtido, o PR recebe status 'bloqueado' no próprio head (falha fechada) e a fila segue para o próximo, em vez de travar.",
-    "simulate.sh ganhou dois cenários: ref do PR velha (o head real é avaliado e integra) e head inacessível (bloqueado com status, fila não o repete contra a mesma main)."
+    "Falha ao ler o head pela API (3 tentativas) não é tratada como 'PR mudou': a execução falha visível, sem status nem integração, e a seguinte tenta de novo sem exigir commit novo.",
+    "Busca do commit com 3 tentativas. Se ainda assim não vier, o PR recebe status 'bloqueado' no head e a fila segue para o próximo; ele é reavaliado sozinho quando a main avançar ou o PR receber commit novo.",
+    "simulate.sh: cenários de ref velha (head real avaliado e integrado), head inacessível (bloqueado, não repetido contra a mesma main), dois PRs elegíveis (a fila passa para o próximo) e API indisponível (falha visível; o mesmo PR é avaliado quando a API volta).",
+    "Revisão da Mai no canal #1109 (comentário 7620944359) apontou os casos de API e de fetch transitórios; incorporados."
   ],
   "verification": [
     {

@@ -98,16 +98,28 @@ prepare() {
   # O head atual vem da API do PR, a mesma fonte da fila (headRefOid). A ref refs/pull/N/head é atualizada pelo GitHub em segundo
   # plano e pode ficar parada num commit antigo: comparar com ela fez a fila escolher e abortar o mesmo PR em toda execução,
   # sem nunca avaliar os outros (PR #1089, de 05/12 a 11/12/2026). Ela não decide mais nada aqui.
-  local live; live="$(gh api "repos/${repo}/pulls/${PR}" --jq '{state: .state, draft: .draft, head: .head.sha}')" || live='{}'
-  if [ "$(jq -r '.head // ""' <<<"$live")" != "$HEAD_SHA" ]; then
-    echo "action=none" >> "$out"; echo "O PR #${PR} mudou durante o planejamento; a próxima execução o reavalia."; return 0
+  local live="" try
+  for try in 1 2 3; do
+    live="$(gh api "repos/${repo}/pulls/${PR}" --jq '{head: .head.sha}' 2>/dev/null | jq -r '.head // empty')" && [ -n "$live" ] && break
+    live=""; sleep $((try * 5))
+  done
+  # Falha da consulta não é "o PR mudou": a execução falha visível (nada é integrado) e a próxima tenta de novo.
+  if [ -z "$live" ]; then echo "Não foi possível ler o head atual do PR #${PR} pela API; a próxima execução tenta de novo." >&2; return 1; fi
+  if [ "$live" != "$HEAD_SHA" ]; then
+    echo "action=none" >> "$out"; echo "O PR #${PR} mudou durante o planejamento (head ${live}); a próxima execução avalia o head novo."; return 0
   fi
-  # Busca o commit EXATO pelo SHA; se o servidor não o servir assim, tenta a ref do PR. Só segue com o próprio HEAD_SHA.
-  git fetch -q origin "$HEAD_SHA" 2>/dev/null || git fetch -q origin "+refs/pull/${PR}/head:refs/remotes/pr/${PR}" 2>/dev/null || true
+  # Busca o commit EXATO pelo SHA (com novas tentativas); se o servidor não o servir assim, tenta a ref do PR. Só segue com o HEAD_SHA.
+  for try in 1 2 3; do
+    git fetch -q origin "$HEAD_SHA" 2>/dev/null && break
+    git fetch -q origin "+refs/pull/${PR}/head:refs/remotes/pr/${PR}" 2>/dev/null || true
+    git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null && break
+    sleep $((try * 5))
+  done
   if ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
-    # Falha fechada, mas registrada no head: a fila marca este PR e segue para o próximo em vez de travar nele.
-    status "$HEAD_SHA" failure bloqueado "$MAIN" - - "commit do head inacessível; envie um commit novo ao PR"
-    { echo "action=blocked"; echo "outcome=bloqueado"; echo "gate_reason=O commit do head (${HEAD_SHA}) não pôde ser obtido do GitHub; envie um commit novo ao PR para reavaliar."; } >> "$out"
+    # Falha fechada, registrada no head: a fila segue para o próximo PR em vez de travar neste. Este PR volta a ser avaliado
+    # sozinho quando a main avançar (status de outra main = reavaliar) ou quando o PR receber um commit novo.
+    status "$HEAD_SHA" failure bloqueado "$MAIN" - - "commit do head inacessível; reavaliado quando a main avançar ou o PR mudar"
+    { echo "action=blocked"; echo "outcome=bloqueado"; echo "gate_reason=O commit do head (${HEAD_SHA}) não pôde ser obtido do GitHub depois de 3 tentativas. A fila segue para o próximo PR; este é reavaliado sozinho quando a main avançar ou o PR receber um commit novo."; } >> "$out"
     return 0
   fi
   local title; title="$(gh pr view "$PR" --repo "$repo" --json title --jq .title)"
