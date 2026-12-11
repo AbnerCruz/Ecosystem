@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-32",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T23:57:34Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "962fed592",
+  "commit": "19764255c",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCBackupContentRestoreTests.cs",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-ECO-SYNC.md"
+  ],
+  "work_completed": [
+    "Prova C, recuperacao do banco do Eco Sync: auditoria do runbook e das provas existentes; lacuna fechada com 2 testes (conteudo completo, autoria de dois principais, revisoes, exclusao, conflito e corpo grande iguais ao original apos restaurar em diretorio limpo; reenvio por principal = duplicate com seq e autor originais; operacao perdida e aceita de novo; backup antigo = prefixo estrito). Mutacao temporaria do autor no backup quebrou o teste. So teste, sem codigo de produto."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "19764255c",
+      "evidence": "22/22 antes do push"
+    },
+    {
+      "check": "Ecosystem.Sync.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "19764255c",
+      "evidence": "ProvaCBackupContentRestoreTests 2/2; suite completa 84/84 numa rodada e 83/84 noutra (falha intermitente em teste anterior, ver known_issues)"
+    }
+  ],
+  "known_issues": [
+    "Backup sem escritores no teste de conteudo; restauracao em Kestrel em processo, nao num segundo executavel; CLI sqlite3 ausente (usada a API de backup do runbook).",
+    "Nao cobre backup agendado, retencao, criptografia, copia externa, disco de producao, tokens/concessoes, nem clientes reais reconciliando.",
+    "ProvaCNetworkAndInputTests.OversizedBody_DeclaredOrChunked_IsRefusedWith413_WithoutBufferingIt falhou 1 de 3 execucoes da suite completa e 0 de 12 isoladas; causa nao investigada; teste nao alterado.",
+    "Nada em aparelho; CI deste commit nao observado."
+  ],
+  "next_actions": [
+    "Observar o CI; investigar a falha intermitente do teste de corpo grande se reaparecer no CI."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
