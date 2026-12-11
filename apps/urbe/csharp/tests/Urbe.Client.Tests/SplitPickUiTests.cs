@@ -21,7 +21,7 @@ public sealed partial class HeadlessUiTests
         view.OpenNoteByPath("Nota 01.md");
         await Settle(vault.Window, view);
         var choosing = view.ChooseSplitAsync();
-        for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
         ClickButtonWithText(view.Dialogs, "Buscar entre todas as notas…");
         await choosing;
         Assert.True(view.Search.QuickOpen.IsOpen);

@@ -133,7 +133,7 @@ public sealed partial class HeadlessUiTests
             Assert.True(view.Dialogs.IsOpen);
             Assert.Empty(editor.Surface.GetLogicalDescendants().OfType<TextBox>());   // the tap followed the link, not an edit
             ClickButtonWithText(view.Dialogs, "Criar nota");
-            for (int i = 0; i < 200 && editor.Current?.Path != "nova nota.md"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => editor.Current?.Path == "nova nota.md", "editor.Current?.Path == \"nova nota.md\"");
             Assert.Equal("nova nota.md", editor.Current!.Path);
             Assert.True(File.Exists(Path.Combine(vault, "nova nota.md")));
             Assert.NotNull(view.Documents!.Get("nova nota.md"));

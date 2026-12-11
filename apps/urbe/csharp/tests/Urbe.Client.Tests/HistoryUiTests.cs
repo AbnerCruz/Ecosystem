@@ -37,7 +37,7 @@ public sealed partial class HeadlessUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith("Esta nota ainda não tem versões", StringComparison.Ordinal) == true);
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
-            for (int i = 0; i < 20 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
 
             // an edit: the previous text is kept, and written with the note by the autosave
             view.Editor.Editor.Text = "# Casa\n\nSegundo texto.\n";
@@ -46,7 +46,7 @@ public sealed partial class HeadlessUiTests
             // the history and the note are two writes of the autosave; under load either may land first, so wait for both
             var note = Path.Combine(vault, "Casa.md");
             // wait on the editor's verified save, not by reading the note while it is written (the read would hold it)
-            for (int i = 0; i < 300 && !(File.Exists(history) && view.Editor.SaveState == "saved" && !view.Editor.HasChanges); i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(!(File.Exists(history) && view.Editor.SaveState == "saved" && !view.Editor.HasChanges)), "!(!(File.Exists(history) && view.Editor.SaveState == \"saved\" && !view.Editor.HasChanges))");
             Assert.Equal("# Casa\n\nSegundo texto.\n", File.ReadAllText(note));
             var saved = File.ReadAllText(history);
             Assert.StartsWith("{\"version\":2,\"documents\":{\"", saved);
@@ -65,7 +65,7 @@ public sealed partial class HeadlessUiTests
             Option("Restaurar").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             for (int i = 0; i < 20; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
             Assert.Equal("# Casa\n\nPrimeiro texto.\n", view.Editor.Editor.Text);
-            for (int i = 0; i < 300 && view.Editor.HasChanges; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(view.Editor.HasChanges), "!(view.Editor.HasChanges)");
             Assert.Equal("# Casa\n\nPrimeiro texto.\n", File.ReadAllText(Path.Combine(vault, "Casa.md")));
             window.Close();
             return true;

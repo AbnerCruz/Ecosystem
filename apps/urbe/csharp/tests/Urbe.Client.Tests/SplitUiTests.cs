@@ -22,13 +22,13 @@ public sealed partial class HeadlessUiTests
 
                 // Abrir em painel dividido: "Abrir ao lado" lists the other notes
                 Assert.True(view.Search.Execute("editor.split.open"));
-                for (int i = 0; i < 40 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 var texts = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
                 Assert.Contains("Abrir ao lado", texts);
                 Assert.Contains("Bairro/Um.md", texts);
                 Assert.DoesNotContain("Comece.md", texts);
                 ClickButtonWithText(view.Dialogs, "Bairro/Um.md");
-                for (int i = 0; i < 40 && !view.Editor.Split.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Split.IsVisible, "view.Editor.Split.IsVisible");
                 Assert.True(view.Editor.Split.IsVisible);
                 Assert.Equal("Bairro/Um.md", view.Editor.Split.Path);
                 Assert.Contains("Um", view.Editor.Split.ShownText);

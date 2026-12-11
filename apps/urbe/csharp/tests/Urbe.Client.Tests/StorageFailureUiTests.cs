@@ -341,7 +341,7 @@ public sealed partial class HeadlessUiTests
         var closed = false;
         vault.Window.Closed += (_, _) => closed = true;
         vault.Window.Close();
-        for (int i = 0; i < 200 && !closed; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => closed, "closed");
         Assert.True(closed);
         Assert.Equal("# Comece\n\nescrito agora\n", vault.Read("Comece.md"));
         return true;

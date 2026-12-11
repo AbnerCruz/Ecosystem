@@ -58,7 +58,7 @@ public sealed partial class HeadlessUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(e.Dragging);
             window.MouseUp(to, MouseButton.Left);
-            for (int i = 0; i < 100 && !File.Exists(Path.Combine(vault, "Bairro", "Um.md")); i++) await Settled();
+            await UiWait.UntilAsync(() => File.Exists(Path.Combine(vault, "Bairro", "Um.md")), "File.Exists(Path.Combine(vault, \"Bairro\", \"Um.md\"))");
             Assert.True(File.Exists(Path.Combine(vault, "Bairro", "Um.md")));
             Assert.True(File.Exists(Path.Combine(vault, "Bairro", "Dois.md")));
             Assert.Null(view.Editor.Current);   // nothing was opened by the hold or the drop

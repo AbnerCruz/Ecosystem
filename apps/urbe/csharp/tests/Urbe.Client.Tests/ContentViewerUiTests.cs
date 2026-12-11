@@ -56,11 +56,11 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("<h1>Olá</h1>", FilePreviewPanel.Text(html.Bytes!));
                 // Fonte: its source as text, without asking the viewer again
                 ClickButtonWithText(preview, "Fonte");
-                for (int i = 0; i < 20 && preview.Shown != "text"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => preview.Shown == "text", "preview.Shown == \"text\"");
                 Assert.Equal("<h1>Olá</h1>", preview.ShownText);
                 Assert.Single(requests);
                 ClickButtonWithText(preview, "Página");
-                for (int i = 0; i < 20 && preview.Shown != "viewer"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => preview.Shown == "viewer", "preview.Shown == \"viewer\"");
                 Assert.Equal("viewer", preview.Shown);
 
                 // audio: played from the vault (only its size read), "Abrir" still there as an extra

@@ -48,7 +48,7 @@ public sealed partial class HeadlessUiTests
             view.ShowTrashView();
             await Settled();
             ClickButtonWithText(view.Explorer, "Restaurar tudo");
-            for (int i = 0; i < 300 && !File.Exists(Path.Combine(vault, "Estudos", "Plano.md")); i++) await Settled();
+            await UiWait.UntilAsync(() => File.Exists(Path.Combine(vault, "Estudos", "Plano.md")), "File.Exists(Path.Combine(vault, \"Estudos\", \"Plano.md\"))");
             await Settled();
 
             Assert.Equal("# Aula 1\n", File.ReadAllText(Path.Combine(vault, "Estudos", "Física", "Aula 1.md")));

@@ -55,7 +55,7 @@ public sealed partial class HeadlessUiTests
             ClickButtonWithText(view.Customize, "Oceano");
             // the theme is applied at once and written to tema.json right after (the click's save runs on its own): wait for the
             // write to be recorded (Customization.FileContent), or the next save below races it and tries to create the file twice
-            for (int i = 0; i < 3000 && !(UrbeTheme.Current(UrbeTheme.Bg) == "#081317" && view.Customization.FileContent?.Contains("\"tema\": \"oceano\"", StringComparison.Ordinal) == true); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(!(UrbeTheme.Current(UrbeTheme.Bg) == "#081317" && view.Customization.FileContent?.Contains("\"tema\": \"oceano\"", StringComparison.Ordinal) == true)), "!(!(UrbeTheme.Current(UrbeTheme.Bg) == \"#081317\" && view.Customization.FileContent?.Contains(\"\\\"tema\\\": \\\"oceano\\\"\", StringComparison.Ordinal) == true))");
             Assert.Contains("\"tema\": \"oceano\"", view.Customization.FileContent);
             // the shared token brush (used by every control that already exists) changed colour
             Assert.Equal(Avalonia.Media.Color.Parse("#081317"), bg.Color);

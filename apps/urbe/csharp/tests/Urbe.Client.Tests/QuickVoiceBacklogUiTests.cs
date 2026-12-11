@@ -33,7 +33,7 @@ public sealed partial class HeadlessUiTests
                 view.OfferVoiceBacklog();
                 Assert.Equal("Há 3 notas de voz para transcrever.", view.NoticeText);
                 ClickButtonWithText(view, "Tentar");
-                for (int i = 0; i < 100 && queue.Load().Count == 3; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(queue.Load().Count == 3), "!(queue.Load().Count == 3)");
                 await Task.Delay(50);
                 Dispatcher.UIThread.RunJobs();
 

@@ -29,11 +29,7 @@ public sealed partial class HeadlessUiTests
     /// <summary>Until the scheduler of the notes' record has nothing pending nor running (it may never have had to write).</summary>
     private static async Task UntilNotesRecordQuiet(MainView v)
     {
-        for (int i = 0; i < 300 && (v.NotesSave!.HasPending || v.NotesSave.IsBusy); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+        await UiWait.UntilAsync(() => !((v.NotesSave!.HasPending || v.NotesSave.IsBusy)), "!((v.NotesSave!.HasPending || v.NotesSave.IsBusy))");
         Dispatcher.UIThread.RunJobs();
         Assert.False(v.NotesSave!.HasPending);
         Assert.NotEqual("error", v.NotesSave.State);

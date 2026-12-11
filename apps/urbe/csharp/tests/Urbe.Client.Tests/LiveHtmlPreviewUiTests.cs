@@ -64,7 +64,7 @@ public sealed partial class HeadlessUiTests
             view.Editor.Editor.Text = "<html><body><h1>De novo</h1></body></html>";
             var line = "";
             var read = Task.Run(async () => { while (!(line = await reader.ReadLineAsync() ?? "").StartsWith("data:")) { } });
-            for (int i = 0; i < 100 && !read.IsCompleted; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => read.IsCompleted, "read.IsCompleted");
             Assert.True(read.IsCompleted, "the browser was not told to reload");
             Assert.Contains("<h1>De novo</h1>", await http.GetStringAsync(address));
 

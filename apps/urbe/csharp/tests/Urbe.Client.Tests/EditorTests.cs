@@ -221,7 +221,7 @@ public sealed class EditorTests
             Dispatcher.UIThread.RunJobs();
             released = scroll.Offset.Y;
             // the glide's first frame comes from a timer: a slow machine may take longer than a frame to run it
-            for (int i = 0; i < 20 && scroll.Offset.Y <= released; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(scroll.Offset.Y <= released), "!(scroll.Offset.Y <= released)");
             if (scroll.Offset.Y > released || !stalled) break;
         }
         Assert.True(scroll.Offset.Y > released, $"a nota não deslizou ({released} → {scroll.Offset.Y})");
@@ -259,7 +259,7 @@ public sealed class EditorTests
         editor.SetMode(EditorMode.Fonte);
         editor.Editor.Text = "um dois";
         Assert.True(editor.HasChanges);
-        for (var i = 0; i < 60 && written is null; i++) { await Task.Delay(50); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => written is not null, "written is not null");
         Assert.Equal("um dois", written);
         Assert.False(editor.HasChanges);
         return true;

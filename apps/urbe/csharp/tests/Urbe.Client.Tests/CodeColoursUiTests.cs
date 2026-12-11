@@ -40,7 +40,7 @@ public sealed partial class HeadlessUiTests
             view.Editor.Editor.Text = code + "let x = 1;\n";
             Dispatcher.UIThread.RunJobs();
             Assert.False(view.Editor.CodeColoured);   // typing: the plain text, never colours of another text
-            for (int i = 0; i < 50 && !view.Editor.CodeColoured; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Editor.CodeColoured, "view.Editor.CodeColoured");
             Assert.True(view.Editor.CodeColoured);
             Assert.Contains(view.Editor.CodeColours, c => c.Text == "let");
 

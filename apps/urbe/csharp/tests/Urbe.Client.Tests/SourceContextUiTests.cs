@@ -32,7 +32,7 @@ public sealed partial class HeadlessUiTests
             panel.Config.Model = "acme/text";
             panel.Input.Text = "O que diz esta página?";
             panel.Input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            for (int i = 0; i < 300 && (panel.CurrentRun is null || !panel.CurrentRun.IsCompleted); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !((panel.CurrentRun is null || !panel.CurrentRun.IsCompleted)), "!((panel.CurrentRun is null || !panel.CurrentRun.IsCompleted))");
             var body = Assert.Single(model.Bodies);
             Assert.Contains("fonte aberta no leitor = visual.pdf", body);
             Assert.Contains("read_document (path \\\"visual.pdf\\\", page 2)", body);
