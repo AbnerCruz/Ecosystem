@@ -12,7 +12,7 @@
   "state": "working",
   "branch": "claude/festive-keller-whkoy0",
   "base_commit": "7a1378d67",
-  "commit": "6e3824f9f",
+  "commit": "d960da61e",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/",
@@ -21,7 +21,8 @@
   ],
   "work_completed": [
     "Item 5 ligado à Lixeira do app (0b54df267): mover a nota declarante à lixeira muda o diagnóstico para 'na lixeira' e restaurar devolve a resolução, somente leitura; teste de interface local com mutação.",
-    "Item 17 acessibilidade (6e3824f9f): teclado, foco e nomes acessíveis do Inspetor semântico e da Tabela de dados (PanelFocus, Escape, foco restaurado após reconstrução); 2 testes de interface, 9 mutações."
+    "Item 17 acessibilidade (6e3824f9f): teclado, foco e nomes acessíveis do Inspetor semântico e da Tabela de dados (PanelFocus, Escape, foco restaurado após reconstrução); 2 testes de interface, 9 mutações.",
+    "Regressão da varredura de esperas corrigida (d960da61e): a conversão de um laço limitado para espera com teto de 30 s em EditorTests.Source_DraggingAFingerScrolls quebrava a repetição do gesto de deslizar em runner lento (CI de bf4510827, csharp-portable); UiWait.TryUntilAsync devolve falso no limite; 3 execuções sob 6 laços de CPU verdes; demais conversões de espera seguidas de decisão auditadas sem mudança de semântica."
   ],
   "verification": [
     {
@@ -29,7 +30,7 @@
       "kind": "automated",
       "result": "passed",
       "tested_commit": "6e3824f9f",
-      "evidence": "Check 22/22; Client 815/815; Core 2177 (1 Skip: delta veneno); testes KeyboardFocus passam sob estresse"
+      "evidence": "Check 22/22; Client 815/815; Core 2177 (1 Skip: delta veneno); testes KeyboardFocus passam sob estresse; CI de d960da61e: 12/12 verdes (inclui csharp-portable)"
     }
   ],
   "known_issues": [
