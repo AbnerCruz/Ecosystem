@@ -429,12 +429,18 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Empty(b.Notices);                                                      // nothing refused reached the server
     }
 
-    /// <summary>Makes the next write of the table store fail the way a storage error does (its log handle is gone).</summary>
+    /// <summary>Makes the next write of the table store's log fail the way a storage error does: the log can still be read, not written.</summary>
     private static void BreakTheTableStorage(SyncedTypedDataStore s)
     {
-        var working = typeof(SyncedTypedDataStore).GetField("_working", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s)!;
-        var log = (FileStream)working.GetType().GetField("_log", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(working)!;
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var working = typeof(SyncedTypedDataStore).GetField("_working", Private)!.GetValue(s)!;
+        var field = working.GetType().GetField("_log", Private)!;
+        var log = (FileStream)field.GetValue(working)!;
+        var path = log.Name;
         log.Dispose();
+        var readOnly = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        readOnly.Seek(0, SeekOrigin.End);
+        field.SetValue(working, readOnly);
     }
 
     [Fact]
