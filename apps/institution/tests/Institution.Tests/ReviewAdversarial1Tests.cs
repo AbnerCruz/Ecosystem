@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Institution.Core.Integration;
 
 namespace Institution.Tests;
@@ -6,13 +7,15 @@ namespace Institution.Tests;
 public class ReviewAdversarial1Tests
 {
     [Fact]
-    public void TheReservedAreaOfTheNumaProfileIsReservedInAnyCase()
+    public void AReservedAreaOfAProfileIsReservedInAnyCase()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ecosystem.json"))) dir = dir.Parent;
-        var p = WriteProfile.Load(Path.Combine(dir!.FullName, "platform/eco-sync/profiles/numa-note.write-profile.v1.json"));
-        Assert.NotNull(p.PathProblem(".urbe/x.md"));
-        Assert.NotNull(p.PathProblem(".URBE/x.md"));
-        Assert.NotNull(p.PrefixProblem(".Urbe/"));
+        var json = File.ReadAllText(Path.Combine(dir!.FullName, "platform/eco-sync/profiles/numa-note.write-profile.v1.json"));
+        var reserved = ((JsonObject)JsonNode.Parse(json)!)["path"]!["reservedPrefixes"]![0]!.GetValue<string>();
+        var p = WriteProfile.Parse(json);
+        Assert.NotNull(p.PathProblem(reserved + "x.md"));
+        Assert.NotNull(p.PathProblem(reserved.ToUpperInvariant() + "x.md"));
+        Assert.NotNull(p.PrefixProblem(reserved.ToUpperInvariant()));
     }
 }
