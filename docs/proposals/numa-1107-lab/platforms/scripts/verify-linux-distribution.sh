@@ -9,7 +9,7 @@ sha=$2
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "informe o SHA completo"
 [[ $(git -C "$source_root" rev-parse --verify "$sha^{commit}") == "$sha" ]] || fail "commit não encontrado"
 [[ $(uname -s):$(uname -m) == Linux:x86_64 ]] || fail "é preciso um Linux x64"
-for tool in dotnet tar gzip sha256sum timeout xvfb-run Xvfb xauth python3 import tesseract readelf; do
+for tool in dotnet tar gzip sha256sum timeout xvfb-run Xvfb xauth python3 import convert tesseract readelf; do
     command -v "$tool" >/dev/null || fail "dependência ausente: $tool"
 done
 python3 -c 'from Xlib import display; from Xlib.ext import xtest' || fail "instale python-xlib no ambiente de prova"
@@ -121,12 +121,22 @@ start() {
     (cd "$work/extracted"; exec ./Urbe) > "$evidence/app-$label.log" 2>&1 &
     app=$!
 }
+screen_text() {
+    local snapshot=$1 expected=$2
+    # The editor is a known region of this fixed-geometry lab display. Full-screen OCR can crop
+    # the first letters of a high-contrast title; keep the original PNG, crop only OCR input.
+    if [[ $expected == "$fixture" || $expected == "$marker" ]]; then
+        convert "$snapshot" -crop 680x400+345+185 +repage png:- | tesseract stdin stdout -l eng --psm 6 2>/dev/null
+    else
+        tesseract "$snapshot" stdout -l eng --psm 11 2>/dev/null
+    fi
+}
 poll_screen() {
     local pattern=$1 snapshot=$2
     for _ in {1..20}; do
         kill -0 "$app" 2>/dev/null || { printf 'App encerrou antes de mostrar %s\n' "$pattern" >&2; return 1; }
         if python3 "$driver" shot "$snapshot" &&
-            tesseract "$snapshot" stdout -l eng --psm 11 2>/dev/null | grep -Fi "$pattern" >/dev/null; then
+            screen_text "$snapshot" "$pattern" | grep -Fi "$pattern" >/dev/null; then
             return 0
         fi
         sleep 0.5
@@ -164,7 +174,7 @@ for _ in {1..20}; do
     kill -0 "$app" 2>/dev/null
     python3 "$driver" shot "$evidence/04-reabertura.png"
     words=$(tesseract "$evidence/04-reabertura.png" stdout -l eng --psm 11 2>/dev/null)
-    grep -Fi "$marker" <<< "$words" >/dev/null && break
+    screen_text "$evidence/04-reabertura.png" "$marker" | grep -Fi "$marker" >/dev/null && break
     if grep -Fi 'Buscar em todos os projetos' <<< "$words" >/dev/null; then
         python3 "$driver" click 502 280
         break
