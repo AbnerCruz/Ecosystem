@@ -221,7 +221,8 @@ public sealed class EditorTests
             Dispatcher.UIThread.RunJobs();
             released = scroll.Offset.Y;
             // the glide's first frame comes from a timer: a slow machine may take longer than a frame to run it
-            await UiWait.UntilAsync(() => !(scroll.Offset.Y <= released), "!(scroll.Offset.Y <= released)");
+            // bounded (as the loop it replaced): not gliding in time on a stalled gesture means the gesture is made again; the Assert below is what fails
+            await UiWait.TryUntilAsync(() => scroll.Offset.Y > released, 1500);
             if (scroll.Offset.Y > released || !stalled) break;
         }
         Assert.True(scroll.Offset.Y > released, $"a nota não deslizou ({released} → {scroll.Offset.Y})");

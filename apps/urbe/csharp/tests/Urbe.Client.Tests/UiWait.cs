@@ -27,4 +27,22 @@ internal static class UiWait
             Dispatcher.UIThread.RunJobs();
         }
     }
+
+    /// <summary>
+    /// For the one case where "it did not happen in time" is an answer the test acts on (a gesture to be made again), not a failure:
+    /// pumps the dispatcher until the condition holds (true) or the bound passes (false). Never use it to hide a missing condition:
+    /// the test must still assert what it needed afterwards.
+    /// </summary>
+    public static async Task<bool> TryUntilAsync(Func<bool> condition, int timeoutMs)
+    {
+        var clock = Stopwatch.StartNew();
+        Dispatcher.UIThread.RunJobs();
+        while (!condition())
+        {
+            if (clock.ElapsedMilliseconds >= timeoutMs) return false;
+            await Task.Delay(5);
+            Dispatcher.UIThread.RunJobs();
+        }
+        return true;
+    }
 }
