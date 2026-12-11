@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-24",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T12:41:40Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "5de38be73",
+  "commit": "c339b3031",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Prova A parcial na interface Linux real em display virtual (716ad147c): edição offline, bloco de fórmula (total 50), tabela tipada com coluna calculada (total 25), reabertura após reiniciar o processo; relatório PROVA-A-LINUX.md com 8 capturas e driver X11. Não é a Prova A integral nem aparelho.",
+    "Impedimento exato do emulador Android neste ambiente: sem /dev/kvm, adb, emulator, avdmanager e Android SDK; o emulador existe só no CI.",
+    "Achado PA-1 corrigido (1d79aad3b): o menu do Explorer ganhou 'Buscar notas' e 'Comandos' (abre a paleta); teste de interface com mutação.",
+    "Diagnóstico do exit 139 (c339b3031): extensão CrashDump no projeto de testes do Client; dump vai para native-snapshots/crash (artefato já enviado pelo CI); provado com SIGSEGV real."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, Core e Client em worktree limpo (coordenador) e CI",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c339b3031",
+      "evidence": "Check 22/22; Client 816/816; Core 2177; CI de c339b3031 12/12. CI de 1d79aad3b: csharp-portable com exit 139 (507/816, 0 falhas de asserção); 16 rodadas locais completas sem crash, incluindo as condições do CI"
+    }
+  ],
+  "known_issues": [
+    "Uma falha de OfflineStandaloneTests (coleção vazia) numa rodada com dois agentes compilando na mesma árvore; hipótese de restore concorrente, não confirmada.",
+    "Tudo headless; nada validado em aparelho (Android, iOS, macOS); iOS não compila em Linux; Web só em Chrome headless.",
+    "Revisão independente §10.5 não feita (revisões adversariais foram do mesmo modelo).",
+    "Item 4 parcial: gráficos, páginas, Personalização, sync e restauração gravam artefatos próprios.",
+    "Estado 'ilegível' de referência ainda sem fonte no app.",
+    "Acessibilidade: cobertura de teclado/foco só no Inspetor e na Tabela de dados; sem leitor de tela nem aparelho; outros painéis sem teste de foco.",
+    "Exit 139 do host de teste do Client no CI: 2 casos em 8 execuções (381c01081 e 1d79aad3b), sem causa conhecida; o dump será capturado se ocorrer de novo (artefato urbe-native-client-snapshots, pasta crash).",
+    "Prova A integral não feita (Android e sincronização entre aparelhos pela interface); PA-2 (pasta de dados tipados fora do XDG_DATA_HOME) não investigado."
+  ],
+  "next_actions": [
+    "Se o exit 139 reaparecer, capturar dump do host antes de qualquer retry.",
+    "Itens 6, 8 e 11-15 de PRIORIDADES.md dependem de ADR/DEC-0074 ou de aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
