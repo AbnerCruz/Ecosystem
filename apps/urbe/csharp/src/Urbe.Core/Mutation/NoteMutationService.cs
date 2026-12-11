@@ -125,17 +125,27 @@ public sealed class NoteMutationService(INoteMutationHost host)
     /// </summary>
     private static void CheckAuthorship(NoteMutation r, string? current)
     {
-        if (!r.Path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return;
-        bool refused = r.Actor.Kind switch
+        if (RefusesAuthorship(r.Path, current, r.Content, r.Actor.Kind, r.SealsManagedByEngine, r.ExpectedUndoContent))
+            throw new NoteMutationException(MutationRefusal.ProtectedAuthorship, ProtectedAuthorshipMessage);
+    }
+
+    public const string ProtectedAuthorshipMessage =
+        "A marca de autoria da IA é protegida pelo Numa. A alteração não foi salva; preserve o selo e edite somente o conteúdo.";
+
+    /// <summary>
+    /// The one authorship rule (NN-001): the service and the editor's own save ask it, so the two cannot drift apart.
+    /// True when <paramref name="next"/> would drop, forge or move a seal the caller does not own.
+    /// </summary>
+    public static bool RefusesAuthorship(string path, string? current, string next, MutationActorKind actor, bool sealsManagedByEngine = false, string? expectedUndoContent = null)
+    {
+        if (!path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return false;
+        return actor switch
         {
-            MutationActorKind.Plugin => !NoteMarks.AllowsUserAuthorshipEdit(current, r.Content),
-            _ when r.SealsManagedByEngine => false,
-            _ => current is not null && !NoteMarks.PreservesAiAuthorship(current, r.Content) &&
-                 r.Content != AiAuthorship.Attribute(current, r.Content, null) &&
-                 !string.Equals(current, r.ExpectedUndoContent, StringComparison.Ordinal)
+            MutationActorKind.Plugin => !NoteMarks.AllowsUserAuthorshipEdit(current, next),
+            _ when sealsManagedByEngine => false,
+            _ => current is not null && !NoteMarks.PreservesAiAuthorship(current, next) &&
+                 next != AiAuthorship.Attribute(current, next, null) &&
+                 !string.Equals(current, expectedUndoContent, StringComparison.Ordinal)
         };
-        if (refused)
-            throw new NoteMutationException(MutationRefusal.ProtectedAuthorship,
-                "A marca de autoria da IA é protegida pelo Numa. A alteração não foi salva; preserve o selo e edite somente o conteúdo.");
     }
 }

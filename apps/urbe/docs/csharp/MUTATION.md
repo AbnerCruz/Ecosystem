@@ -22,12 +22,16 @@ Fiação (Client): `MainView.Mutation.cs` (host), `PluginHost.cs` (`WriteNoteAsy
 | Editor `SaveNoteAsync` (MainView.cs) | guarda de autoria + gravação + `RecordSaved` + evento | **não roteado** (abaixo) |
 | Personalização (`WriteVaultFileAsync`, criar via assistente em Personalização/) | gravação direta | não roteado: arquivos de configuração, não notas |
 | Grafos, páginas, tutorial, recuperação de falhas, voz (Android), AtlasMap | `SaveExistingTextFileAsync` direto | não roteados: artefatos próprios, fora do escopo desta fatia |
-| Importação/restauração (`ImportTransaction`) | transação própria byte a byte | não roteada: substitui o vault inteiro, tem exclusividade e verificação próprias |
+| Importação de documentos (`ImportSelectionAsync`, só caminhos novos) | `WriteVaultFileAsync`, sem evento | roteada (criar, pessoa): documento, evento; sem versão (nada é substituído; o que já existe com outro texto é mantido) |
+| Reescrita de links após renomear (`RelinkAsync`) | `SaveNoteAsync` do editor, sem versão | roteada (atualizar, pessoa, revisão do texto lido): versão do texto anterior, evento |
+| Renomear referência semântica | já pelo serviço | inalterado |
+| Dados tipados | loja própria fora do vault (ADR-0055) | não escreve notas |
+| Restauração de vault/backup (`ImportTransaction`) | transação própria byte a byte | não roteada: substitui o vault inteiro, tem exclusividade e verificação próprias |
 | Sync (`FolderSyncVault.Put`) | `SaveExistingTextFileAsync` | **diverge de propósito**: aplica o estado remoto já decidido pelo protocolo (com diário e conflito próprios), não é edição de um autor; histórico/autoria/evento locais não se aplicam |
 
 ## Por que o editor não foi roteado
 
-O editor grava o histórico enquanto a pessoa digita (`CaptureEditorHistory`, janela de 5 s), antes do salvar; rotear o salvar pelo serviço duplicaria versões ou mudaria o agrupamento. Também tem recriação de nota apagada fora do app (CST-101) e recuperação por falha de armazenamento ligadas à interface. Equivalência: `NoteMutationServiceTests.TheSameMutationByEditorPluginAndAssistantLeavesTheSameAuditableRecord` compara o registro do serviço (pessoa, plugin, Assistente) com a captura que o editor faz (`LegacyHistory.Capture` sem autor): mesmo caminho, texto substituído, instante, revisão e evento; só o autor difere.
+O editor grava o histórico enquanto a pessoa digita (`CaptureEditorHistory`, janela de 5 s), antes do salvar; rotear o salvar pelo serviço duplicaria versões ou mudaria o agrupamento. Também tem recriação de nota apagada fora do app (CST-101) e recuperação por falha de armazenamento ligadas à interface. Regra de autoria: uma só, `NoteMutationService.RefusesAuthorship`, consultada pelo serviço e pelo salvar do editor. Equivalência no app real: `MutationPathEquivalenceUiTests` (editor, plugin, Assistente, renomeação semântica, links, importação, dados tipados). Equivalência: `NoteMutationServiceTests.TheSameMutationByEditorPluginAndAssistantLeavesTheSameAuditableRecord` compara o registro do serviço (pessoa, plugin, Assistente) com a captura que o editor faz (`LegacyHistory.Capture` sem autor): mesmo caminho, texto substituído, instante, revisão e evento; só o autor difere.
 
 ## Divergências residuais
 

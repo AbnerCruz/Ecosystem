@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Urbe.Core;
 using Urbe.Core.Sync;
 using Urbe.Core.Assistant;
+using Urbe.Core.Mutation;
 
 namespace Urbe.Client;
 
@@ -726,15 +727,8 @@ public sealed partial class MainView : Grid
             throw new InvalidOperationException("Vault em modo somente leitura.");
         // Last defense for every native write route (editor Fonte/Visual and assistant):
         // keep already-persisted attribution tokens immutable.
-        if (!sealsByEngine && note.Path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) &&
-            _contents.TryGetValue(note.Path, out var previous) &&
-            !NoteMarks.PreservesAiAuthorship(previous, note.Content) &&
-            // a person's split or join of an AI block, as the Visual editor composes it
-            note.Content != AiAuthorship.Attribute(previous, note.Content, null) &&
-            // A verified inverse of the exact previous AI transaction is permitted.
-            // This cannot authorize a generic replacement or stale restoration.
-            !string.Equals(previous, expectedUndoContent, StringComparison.Ordinal))
-            throw new InvalidOperationException("A marca de autoria da IA é protegida pelo Numa. A alteração não foi salva; preserve o selo e edite somente o conteúdo.");
+        if (NoteMutationService.RefusesAuthorship(note.Path, _contents.GetValueOrDefault(note.Path), note.Content, MutationActorKind.Person, sealsByEngine, expectedUndoContent))
+            throw new InvalidOperationException(NoteMutationService.ProtectedAuthorshipMessage);
         // CST-101: the open note was deleted outside the Urbe: it is created again, never lost
         if (await RecreateIfGoneAsync(note)) return;
         try { await _vault.SaveExistingTextFileAsync(note.Path, note.Content); }

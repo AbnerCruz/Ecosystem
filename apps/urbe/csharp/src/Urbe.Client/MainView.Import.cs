@@ -117,9 +117,11 @@ public sealed partial class MainView
             foreach (var (path, content) in plan.New)
             {
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
-                await WriteVaultFileAsync(path, content, exists: false);
+                // the one mutation path (NUM-R16): verified write, document, event; the plan holds only paths that are not in the vault
+                await Mutations.ApplyAsync(new Urbe.Core.Mutation.NoteMutation(path, content, Urbe.Core.Mutation.MutationActor.Person, Urbe.Core.Mutation.MutationMode.Create));
                 written++;
             }
+            if (plan.New.Count > 0) RefreshNotes();
             foreach (var (path, bytes) in plan.Attachments)
             {
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
