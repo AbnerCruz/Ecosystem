@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-30",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T21:59:24Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "599e7017b",
+  "commit": "cd5219db7",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/GlideTrace.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/GlideTraceTests.cs",
+    "docs/proposals/numa-1107-lab/platforms/web-ios-lab/PROVA-E-WEB.md",
+    "docs/proposals/numa-1107-lab/platforms/web-ios-lab/prova_e.py",
+    "docs/proposals/numa-1107-lab/platforms/web-ios-lab/browser-probe/Program.cs",
+    "docs/proposals/numa-1107-lab/platforms/web-ios-lab/browser-probe/wwwroot/main.js"
+  ],
+  "work_completed": [
+    "Teste de arrasto (EditorTests.Source_DraggingAFingerScrolls): a aceitação voltou a ser estrita (a nota desliza e depois NAO volta por 400 ms); o 'maior offset' de 599e7017b, que podia mascarar um retorno real, foi desfeito. GlideTrace.Regression detecta o salto (3 testes, incluindo o 64 -> 0 do CI). Contraprova controlada: um reset forcado a 0 durante a janela fez o teste falhar com '156 -> 0' e as amostras de 50 ms (mutacao temporaria, nao commitada).",
+    "Prova E Web (laboratorio, sonda descartavel): auditoria do smoke existente (nao afirma nada sobre persistencia) e persistencia IndexedDB so na sonda (main.js/Program.cs), sem Eco Sync: edicao sobrevive a fechar/reabrir no mesmo perfil do Chromium headless; controles: perfil novo, camada desligada e perfil sem camada NAO mostram a edicao. Detalhe e comandos em PROVA-E-WEB.md."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cd5219db7",
+      "evidence": "22/22"
+    },
+    {
+      "check": "Urbe.Client.Tests EditorTests + GlideTraceTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "49807c964",
+      "evidence": "EditorTests 10/10 em 7 rodadas (3 sob 6 loops de CPU), GlideTraceTests 3/3; o retorno ao zero do CI NAO foi reproduzido localmente"
+    },
+    {
+      "check": "Prova E Web headless",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cd5219db7",
+      "evidence": "evidence/prova-e/prova-e-resultado.json e logs; 5 cenarios; subagente, capturas 1-3 vistas"
+    }
+  ],
+  "known_issues": [
+    "Causa do offset 64 -> 0 visto uma vez no CI de 474536cac continua desconhecida; o teste agora o detecta e imprime o historico, mas nao corrige produto (nao reproduzido).",
+    "Web: Chromium headless Linux com swiftshader e loopback; sonda de laboratorio, nao cabeca de produto (DEC-0075 pendente); persistencia IndexedDB nao e IUrbeVaultStorage nem pasta real; fechamento abrupto, quota e limpeza de armazenamento nao testados; nao e teste em aparelho, assinatura ou publicacao.",
+    "Nada em aparelho; CI deste commit nao observado."
+  ],
+  "next_actions": [
+    "Observar urbe-checks do head publicado; se o teste falhar, o historico de offsets indica o instante do retorno."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
