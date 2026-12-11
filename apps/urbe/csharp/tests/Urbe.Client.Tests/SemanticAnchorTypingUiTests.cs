@@ -6,6 +6,8 @@ namespace Urbe.Client.Tests;
 /// <summary>
 /// ADR-0056 anchoring race (REVISAO-ADVERSARIAL-2, suspeita): text typed while the anchoring write is in flight must not be
 /// lost, and the file and the editor must converge on the same text after the next save (headless; not DEVICE).
+/// Mutation check (worktree, not committed): removing the `current.Path == note.Path && HasChanges` early return in
+/// EditorOverlay.OpenDirect makes this test FAIL (typed text discarded); with the code restored it passes.
 /// </summary>
 public sealed partial class HeadlessUiTests
 {
