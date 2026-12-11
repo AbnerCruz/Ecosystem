@@ -49,7 +49,7 @@ public sealed partial class MainView
                 _typedStore.Committed += () => _syncCoordinator?.NotifyChanged();
                 TypedDataPanel = new TypedDataPanel(_typedStore) { ZIndex = 3 };
                 _stage.Children.Add(TypedDataPanel);
-                TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices);
+                TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices, _typedStore.BoundToOtherSpace);
             }
             TypedDataPanel.IsVisible = true;
             _syncCoordinator?.NotifyChanged();   // opening the table also brings what other devices changed
