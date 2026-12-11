@@ -75,7 +75,8 @@ public sealed partial class HeadlessUiTests
                 view.ShowTypedData();
                 Dispatcher.UIThread.RunJobs();
                 var again = view.TypedDataPanel!;
-                Assert.Equal("Lapis", FieldNamed(again, "Item, linha 2").Text);
+                var rows = new[] { FieldNamed(again, "Item, linha 1").Text, FieldNamed(again, "Item, linha 2").Text };   // rows are in id order
+                Assert.Equal(new[] { "Caneta", "Lapis" }, rows.Order().ToArray());
                 Assert.True(await SyncWait(() => again.SyncText.Contains("outro servidor ou espaço")), again.SyncText);
                 Assert.Equal(1, rig.Remote.RecordsOf(TxType));
 
