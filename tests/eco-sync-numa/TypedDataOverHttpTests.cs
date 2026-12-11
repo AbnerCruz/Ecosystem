@@ -392,7 +392,7 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
             local.Commit([DataOp.CreateType(Produto)]);
             local.Commit([DataOp.Insert("Produto", V(("codigo", "feijao"), ("preco", 8.0)), id: "f1")]);
         }
-        var original = Directory.GetFiles(oldDir).Where(f => !f.EndsWith("data.lock")).ToDictionary(Path.GetFileName, File.ReadAllText);
+        var original = Directory.GetFiles(oldDir).Where(f => !f.EndsWith("data.lock")).ToDictionary(f => Path.GetFileName(f), File.ReadAllText);
         var dir = Path.Combine(_dir, "A");
         using (var a = SyncedTypedDataStore.Open(dir))
         using (var local = FileTypedDataStore.Open(oldDir))
@@ -410,7 +410,7 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Single(b.List("Produto"));
         Assert.Equal(Canon(reopened), Canon(b));
         foreach (var (name, text) in original)
-            Assert.Equal(text, File.ReadAllText(Path.Combine(oldDir, name!)));   // the original files are byte for byte the same
+            Assert.Equal(text, File.ReadAllText(Path.Combine(oldDir, name)));   // the original files are byte for byte the same
     }
 
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
