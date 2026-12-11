@@ -248,6 +248,8 @@ public sealed partial class Platform
             : ledgerRows.Where(r => (string)r["outcome"]! != "written").Select(r => (string)r["path"]!).ToList();
         string? unconfirmed = null;
         if (state == "done" && missing.Count > 0) { state = "failed"; unconfirmed = "artifacts_unconfirmed: " + string.Join(", ", missing); }
+        // A job that declared nothing and left no confirmed write has nothing to show for "done": no artifact is not a delivery.
+        else if (state == "done" && written.Count == 0) { state = "failed"; unconfirmed = "artifacts_unconfirmed: no artifact was confirmed written"; }
         var accounts = Db.Rows(c, tx, "SELECT id, unit, balance, reserved FROM resource_accounts WHERE scope=$s", ("$s", "job:" + jobId));
         var spendByUnit = new SortedDictionary<string, decimal>(StringComparer.Ordinal);
         var ledger = new JsonArray();

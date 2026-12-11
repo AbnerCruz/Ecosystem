@@ -93,6 +93,21 @@ public sealed class MaiJobHardeningTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AJobWithoutADeclaredSetAndWithoutAnyConfirmedWrite_IsNotDone()
+    {
+        var w = await SetupAsync();
+        w.T.Model.Then(Text("Pronto, escrevi tudo."));                       // the model claims success and wrote nothing
+        var id = w.Submit("sem-nada")["id"]!.ToString();                      // no expected_paths either
+        await w.T.Drain();
+        var j = w.Job(id);
+        Assert.NotEqual("done", j["state"]!.ToString());
+        Assert.Equal("failed", j["state"]!.ToString());
+        Assert.StartsWith("artifacts_unconfirmed", j["error"]!.ToString());
+        Assert.Empty(j["artifacts"]!.AsArray());
+        Assert.Equal(0, await ServerNoteCount(w.Host));
+    }
+
+    [Fact]
     public async Task ARejectedOrConflictingDelivery_WithoutADeclaredSet_IsNotDone()
     {
         var w = await SetupAsync();
