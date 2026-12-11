@@ -49,6 +49,14 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var response = base.Send(request, cancellationToken);
+            return Lose(request, response);
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Lose(request, await base.SendAsync(request, cancellationToken));  // the transport may use either path (Android only has SendAsync)
+
+        private HttpResponseMessage Lose(HttpRequestMessage request, HttpResponseMessage response)
+        {
             if (request.Method == HttpMethod.Post && Interlocked.Exchange(ref _lost, 1) == 0) { response.Dispose(); throw new HttpRequestException("resposta perdida"); }
             return response;
         }
