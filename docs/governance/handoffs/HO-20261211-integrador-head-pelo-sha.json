@@ -8,7 +8,7 @@
     "id": "claude-duet",
     "kind": "ai-agent"
   },
-  "task_id": "INTEGRADOR-FILA-PARADA",
+  "task_id": "INTEGRADOR-1110",
   "component": "integrator",
   "state": "review",
   "branch": "fix/integrador-head-pelo-sha",
