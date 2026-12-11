@@ -65,8 +65,26 @@ public sealed partial class HeadlessUiTests
                 { for (int k = 0; k < 30; k++) { Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); } window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "cover-phone.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
                 // the cover has no move button, and the piece after it moves down only if there is somewhere to go
                 Assert.False(Has("Mover fonte para baixo") || Has("Mover fonte para cima"));
-                for (int j = 0; j < 80 && !(await ReadSavedAsync(target)).Contains("\"cover\""); j++) await Pump();
+                // The save is confirmed, not guessed: SavePublicationAsync waits for the (serialized) writer and answers true only when the
+                // version on screen is the one written. Counting pumps instead let a slow CI runner read the file of the PREVIOUS save.
+                Assert.True(await view.SavePublicationAsync());
                 Assert.Contains("\"cover\"", await ReadSavedAsync(target));
+                // and it is the right cover, by id, as the file says it
+                Assert.Equal(capa.Id, Urbe.Core.PublicationProjectCodec.Parse(await ReadSavedAsync(target)).Cover!.Source.DocumentId);
+                // reopened in a fresh app, the same note is the cover
+                var reopened = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
+                var window2 = new Window { Width = 360, Height = 800, Content = reopened };
+                window2.Show();
+                try
+                {
+                    await reopened.OpenVaultAsync();
+                    await Settle(window2, reopened);
+                    await reopened.OpenPublicationAsync("Publicações/Águas.publication.json");
+                    await Pump();
+                    Assert.Equal(reopened.Documents!.Get("Capa.md")!.Id, reopened.PublicationsStudio.Project!.Cover!.Source.DocumentId);
+                    Assert.Equal(capa.Id, reopened.PublicationsStudio.Project.Cover!.Source.DocumentId);
+                }
+                finally { window2.Close(); }
                 // the notes are untouched
                 Assert.Equal("# Águas\n\nContos de Lia Vale\n", File.ReadAllText(Path.Combine(vault, "Capa.md")));
                 Click(Named("Deixar de ser a capa"));
