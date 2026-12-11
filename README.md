@@ -1,6 +1,6 @@
 # Eco
 
-Eco é um ecossistema de produtos independentes, com identidade, dados, colaboração e composição de capacidades compartilhadas como direção aprovada. **Hub** é a porta de entrada; **Numa**, **Lunet** (Lunet Hub, IDE code-first, lojas e launcher), **Mai** e **Fantasy** são os produtos selecionados. Urbe e Instituição são nomes históricos. A visão e especificação estão na [fundação do Eco](docs/eco/README.md); código existente e identificadores históricos permanecem preservados. Não confundir direção com estado implementado.
+Eco é um ecossistema de produtos independentes, com identidade, dados, colaboração e composição de capacidades compartilhadas como direção aprovada. **Hub** é a porta de entrada; **Numa**, **Lunet** (Lunet Hub, IDE code-first, lojas e launcher), **Mai**, **Fantasy** e **WeBook** são os produtos selecionados. WeBook é direção de produto em fundação, não implementação existente. Urbe e Instituição são nomes históricos. A visão e especificação estão na [fundação do Eco](docs/eco/README.md); código existente e identificadores históricos permanecem preservados. Não confundir direção com estado implementado.
 
 > **Estado vivo não mora aqui.** Este README é navegação e explicação estável: ele **não** declara fase, status de componente nem andamento. Fontes (uma por pergunta):
 >

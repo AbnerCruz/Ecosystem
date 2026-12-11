@@ -1,0 +1,134 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261208-webook-mandato",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-08T12:31:25Z",
+  "agent": {
+    "id": "chatgpt",
+    "kind": "ai-agent"
+  },
+  "task_id": "ISSUE-1105",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "docs/webook-fundacao",
+  "base_commit": "6e90b2c7e260f1df00495561da2aa617fcd7a668",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1106",
+  "files_changed": [
+    "docs/governance/addenda/ADD-0039-webook.md",
+    "docs/product-plans/webook/00-Indice.md",
+    "docs/eco/README.md",
+    "MANIFEST.md",
+    "README.md",
+    "AGENTS.md",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261208-webook-mandato.json",
+    "docs/product-plans/webook/01-Auditoria-e-referencias.md",
+    "docs/product-plans/webook/02-Produto-e-UX.md",
+    "docs/product-plans/webook/03-Dominio-e-contratos.md",
+    "docs/product-plans/webook/04-Arquitetura-plataformas-e-offline.md",
+    "docs/product-plans/webook/05-Seguranca-direitos-e-operacao.md",
+    "docs/product-plans/webook/06-Requisitos-testes-e-entrega.md",
+    "docs/product-plans/webook/07-Confronto-e-decisoes.md"
+  ],
+  "work_completed": [
+    "Mandato aprovado de WeBook consolidado em ADD-0039/DEC-0073 e dossiê inicial WB-D01–08, WB-R01–11.",
+    "Reconciliada seleção de produtos do Eco no manifesto, AGENTS, README e índice da fundação.",
+    "Issue #1105 registra missão documental; nenhum código, publicação de livro ou alteração de infraestrutura.",
+    "Dossiê 00–07: árvore e código focal do Eco, referências oficiais e recortes de código externo, comunidades, 12 jornadas, entidades/estados/contratos, alternativas de UI/infra, offline/sync, direitos/segurança/operabilidade, requisitos derivados, provas e fatias. Estudo documental sem execução de testes ou mudança de produção."
+  ],
+  "verification": [
+    {
+      "check": "Leitura de volta dos commits e JSON válido",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Documentos gravados pela API GitHub e decisions.json validado por JSON.parse antes da gravação."
+    },
+    {
+      "check": "Check.cs e --self-test no estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Integrador/CI; não executados nesta sessão."
+    }
+  ],
+  "known_issues": [
+    "Dossiê abrangente, auditoria focal e fontes mutáveis; falta aprofundamento de código crítico, licenças, comunidades brasileiras e revisão independente de reconstruibilidade.",
+    "Sem provas G1/G2, benchmarks, dispositivos, inventário Qnax, validação jurídica ou comercial; recomendações técnicas não são ADRs aprovados.",
+    "Windows/macOS/Linux interpretados como desktop alvo; não se afirma paridade."
+  ],
+  "blockers": [
+    "G2 não aprovado; implementação produtiva fora do escopo desta missão.",
+    "Revisão independente e provas críticas P1–P6 ainda não executadas."
+  ],
+  "next_actions": [
+    "Integrador/CI no estado combinado; revisar documentação e corrigir lacunas sem merge manual.",
+    "Completar revisão independente e estudos/provas críticas autorizados de #1105 conforme 06/07; não duplicar decisões transversais Eco."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ecosystem.json",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/eco/README.md",
+    "docs/eco/17-Contratos.md",
+    "docs/architecture/product-model.md",
+    "docs/design/linguagem-visual.md",
+    "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Dossiê identifica autoridades de domínio e distingue direção de implementação."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Integração por contratos, sem dependência direta de produtos."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Hub não é requisito de execução nem distribuição."
+    },
+    {
+      "id": "NN-005",
+      "evidence": "C# decidido; sem reescrita de legado."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Issue #1105 e handoff."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "DEC-0073 e ADD-0039 persistem decisão do proprietário."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes consultadas listadas; auditoria integral ainda pendente."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Direção explícita do proprietário; arquitetura técnica não congelada."
+    },
+    {
+      "id": "NN-015",
+      "evidence": "GitHub não será runtime de publicação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Autoria pública não implica privilégios; grants e isolamento requeridos."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso condicionado a justificativa e prova."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Distribuição independente do Hub."
+    }
+  ]
+}

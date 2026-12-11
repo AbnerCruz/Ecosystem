@@ -1,6 +1,6 @@
 # AGENTS.md — Instruções operacionais para agentes
 
-> **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. Nenhuma produção do novo Eco nesta missão documental; aplique protocolo canônico §10 antes de iniciar código autorizado.
+> **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. [ADD-0039 / DEC-0073](docs/governance/addenda/ADD-0039-webook.md) inclui WeBook na direção aprovada; missão atual documental, sem código. Nenhuma produção do novo Eco nesta missão documental; aplique protocolo canônico §10 antes de iniciar código autorizado.
 
 
 ## Diretriz vigente: automação plena (DEC-0065 / ADD-0035)

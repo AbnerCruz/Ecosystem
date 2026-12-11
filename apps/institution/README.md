@@ -15,6 +15,7 @@ O dono compõe livremente organizações, unidades, relações, agentes, autorid
 | Para quê | Onde |
 |---|---|
 | Hospedar a instituição usando só o celular | [docs/GUIA-DO-PROPRIETARIO.md](docs/GUIA-DO-PROPRIETARIO.md) |
+| Instalação limpa numa VPS (Console Web) | [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md) |
 | Operação, backup, atualização e rollback | [docs/OPERACAO.md](docs/OPERACAO.md) |
 | Segurança | [docs/MODELO-DE-AMEACAS.md](docs/MODELO-DE-AMEACAS.md) |
 | O que foi testado e o que não foi | [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TESTES.md) |

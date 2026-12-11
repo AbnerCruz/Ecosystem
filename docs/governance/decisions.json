@@ -2587,6 +2587,37 @@
       "consequencesApplied": true
     },
     {
+      "id": "DEC-0073",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "WeBook: plataforma literária pública, autoria aberta e leitura multiplataforma offline",
+      "context": "Em 08/12/2026 o proprietário incluiu WeBook no Eco, determinou C#, acesso público, publicação por qualquer escritor, ambos os modelos de publicação, leitura offline e cobertura Web/mobile/desktop/iOS/Android. O Rei do Gado será o primeiro livro concluído.",
+      "question": "Qual a direção de produto do WeBook?",
+      "alternatives": [
+        {
+          "option": "A — plataforma pública, aberta a escritores, livros completos e seriados, offline e multiplataforma",
+          "consequences": "Exige domínio editorial, autorização por recurso, operação pública, moderação, direitos e sincronização."
+        },
+        {
+          "option": "B — biblioteca privada de proprietário",
+          "consequences": "Menor escopo, não atende às decisões expressas."
+        }
+      ],
+      "decision": "A — decisão expressa do proprietário; desktop Windows/macOS/Linux é interpretação de cobertura a validar tecnicamente, sem impor framework.",
+      "consequences": "Incluir WeBook na direção Eco, registrar fundação e missão documental; código, publicação e infraestrutura só em etapas autorizadas com gates. Políticas comerciais e técnicas em aberto.",
+      "manifestCompatibility": "Complementa ADD-0038. Preserva NN-001/002/003/005/006/008/009/010/011/014/015/016/020/022/023; não cria componente implementado nem muda autoridade ou integração.",
+      "raisedBy": "chatgpt",
+      "raisedAt": "2026-12-08",
+      "decidedAt": "2026-12-08",
+      "record": "docs/governance/addenda/ADD-0039-webook.md",
+      "related": [
+        "docs/product-plans/webook/00-Indice.md",
+        "docs/eco/README.md"
+      ],
+      "consequencesApplied": true
+    },
+    {
       "id": "DEC-0074",
       "status": "pending",
       "component": "eco-sync",
