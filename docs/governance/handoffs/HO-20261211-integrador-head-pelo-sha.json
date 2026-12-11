@@ -43,8 +43,9 @@
     }
   ],
   "known_issues": [
+    "Limite: se o commit do head não vier depois das 3 tentativas, o PR fica 'bloqueado' naquele head contra aquela main. Se for o único PR elegível e a main não avançar, ele só volta à fila com um commit novo no PR; a recuperação do GitHub sozinha não o recoloca. Nova tentativa com espera fica para revisão própria (apontado pela Mai no #1109).",
     "Sem .NET no ambiente do agente: simulate.sh e Check.cs rodam no CI deste PR (Foundation consistency checks), não localmente.",
-    "Ao integrar, a fila volta a andar e avalia na ordem os PRs abertos que não são rascunho: #1089 (Lunet Studios), #1092 (Instituição VPS) e #1106 (WeBook). Lunet e WeBook estão suspensos pela #1107; se não devem entrar, precisam virar rascunho antes."
+    "#1089 foi convertido em rascunho pela Mai em 11/12; a execução seguinte do integrador já avaliou outro candidato (#1092), sem esta correção. A correção evita que a mesma situação volte a travar a fila."
   ],
   "blockers": [
     "Classe extreme (muda o próprio integrador): só integra com a review do proprietário no head (ADD-0035)."
