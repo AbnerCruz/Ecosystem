@@ -131,25 +131,35 @@ def terminate(process):
 
 
 def assert_records(records, baseline, offline, *, after, original=None):
-    # The edited body normally still contains the baseline marker. Never let it
-    # establish its own expected ID/revision; carry these from the offline check.
-    initial = [d for d in records if baseline in (d.get("body") or "")
-               and offline not in (d.get("body") or "") and d.get("author") == "android-lab"]
-    if not initial or len({d.get("recordId") for d in initial}) != 1:
+    # A prefix typed offline can create a legitimate queued intermediate revision.
+    # Keep the observed baseline fixed; do not replace it with a later body that
+    # happens to contain the baseline marker. Before reconnect, no revision of
+    # this record may advance. After reconnect, the full edit must be the latest
+    # revision of that record and must occur only once in the complete history.
+    def key(row):
+        return row.get("recordId"), row.get("revision")
+
+    base_marked = [d for d in records if baseline in (d.get("body") or "")]
+    initial = [d for d in base_marked if offline not in (d.get("body") or "")
+               and d.get("author") == "android-lab"]
+    if not initial or len({d.get("recordId") for d in base_marked}) != 1:
         raise RuntimeError("Servidor não confirmou uma identidade inicial com autoria android-lab.")
-    initial_key = (initial[-1].get("recordId"), initial[-1].get("revision"))
-    if not all(initial_key) or (original is not None and original != initial_key):
-        raise RuntimeError("Identidade ou revisão da nota inicial mudou antes da edição.")
+    anchor = original if original is not None else key(initial[-1])
+    if not all(anchor) or anchor not in [key(d) for d in initial]:
+        raise RuntimeError("A revisão inicial observada não existe mais no histórico da mesma nota.")
+    history = [d for d in records if d.get("recordId") == anchor[0]]
     edits = [d for d in records if offline in (d.get("body") or "")]
     if not after:
         if edits:
             raise RuntimeError("Servidor já tinha a edição antes da reconexão: controle offline falhou.")
-        return initial_key
+        if key(history[-1]) != anchor:
+            raise RuntimeError("Houve revisão da nota inicial antes de reconectar, ainda sem o marcador completo.")
+        return anchor
     if original is None or len(edits) != 1 or edits[0].get("author") != "android-lab":
         raise RuntimeError("Edição ausente, duplicada ou sem autoria android-lab.")
-    new_key = (edits[0].get("recordId"), edits[0].get("revision"))
-    if new_key[0] != original[0] or not new_key[1] or new_key[1] == original[1]:
-        raise RuntimeError("Edição não é uma revisão nova da mesma nota.")
+    new_key = key(edits[0])
+    if new_key[0] != anchor[0] or not new_key[1] or new_key[1] == anchor[1] or edits[0] is not history[-1]:
+        raise RuntimeError("Edição não é a revisão mais recente e nova da mesma nota.")
     return new_key
 
 
@@ -289,9 +299,28 @@ def journey(opts, root, staged):
         staged["automated"].append("baseline: arquivo do vault Linux + registro do servidor com autoria android-lab")
         update("baseline_comprovada_em_arquivo_e_servidor")
 
+        # Removing an adb reverse listener does not guarantee that already
+        # established connections are closed. End this app process first.
+        device("shell", "am", "force-stop", PKG)
         device("reverse", "--remove", target)
         have_bridge = False
         wait_for("ponte ao servidor desligada", lambda: android_bridge(False), seconds=5)
+
+        def insist_endpoint_down():
+            probe = subprocess.run(
+                [opts.adb, "-s", opts.serial, "shell",
+                 f"printf 'GET /eco-sync/v1/info HTTP/1.0\r\n\r\n' | toybox nc -w 2 127.0.0.1 {port}"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
+            )
+            if probe.returncode == 0 or b"Connection refused" not in probe.stderr:
+                raise RuntimeError("Endpoint Android não teve nova conexão recusada; controle offline inválido.")
+        insist_endpoint_down()
+        component = device("shell", "cmd", "package", "resolve-activity", "--brief", PKG).decode().splitlines()[-1].strip()
+        if not component.startswith(PKG + "/"):
+            raise RuntimeError("Componente principal Android não resolvido.")
+        device("shell", "am", "start", "-n", component)
+        staged["automated"].append("isolação: processo Android encerrado antes de remover a ponte e nova conexão local recusada")
+        update("ponte_desligada_sem_conexao_anterior")
         ask("Android desconectado do servidor de sync. Abra ProvaA pela lista e edite em Fonte."
             f"\nAcrescente numa linha e salve na UI: {offline}"
             "\nUse Sincronizar agora, verifique que não sincronizou e feche/reabra a nota pela interface.")
@@ -302,7 +331,8 @@ def journey(opts, root, staged):
             raise RuntimeError("Linux já tinha o marcador com a ponte removida.")
         assert_records(pull(), base, offline, after=False, original=original)
         device("shell", "am", "force-stop", PKG)
-        device("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        insist_endpoint_down()
+        device("shell", "am", "start", "-n", component)
         ask("Ainda sem ponte: reabra ProvaA no Android depois de reiniciar o app e confira o marcador.")
         record_ui_attestation(staged, "android", "marcador visível após reiniciar sem ponte")
         insist_alive()

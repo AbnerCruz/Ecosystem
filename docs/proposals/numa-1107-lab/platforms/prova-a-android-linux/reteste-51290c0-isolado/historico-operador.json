@@ -1,0 +1,45 @@
+{
+  "kind": "post_run_read_only_corroboration_not_second_sync",
+  "original_observation": "offline check before reconnect recorded by the original runner; endpoint blocked, server initially without revision",
+  "rows_no_bearer_or_vault_credentials": [
+    {
+      "auth_seq": 1,
+      "recordId": "doc_b096c987-cc48-4acb-ad6e-3fcff5b6b710",
+      "revision": "1d4995a9bc6ec23e9dcf61b14e65d28e3f5422503e4e7e05ef80aa78edc78c23",
+      "key": "SoLinux.md",
+      "body": "# Nota inicial apenas do destino\n",
+      "author": "linux-lab"
+    },
+    {
+      "auth_seq": 2,
+      "recordId": "doc_381eeb7c-4c24-4a4b-8943-fbe17fdfe99d",
+      "revision": "e2a77c5e6c4f25207d239dfaaa2664e6861ffef5b648d0a20fa5eeb54b2662d3",
+      "key": "ProvaA.md",
+      "body": "# Nota de laboratório\n\nAntes452d8f4bb02b\n",
+      "author": "android-lab"
+    },
+    {
+      "auth_seq": 3,
+      "recordId": "doc_381eeb7c-4c24-4a4b-8943-fbe17fdfe99d",
+      "revision": "bb1f25a7b22b775585658106583e6b888eebfb0e1b90a0b1b21063d256963146",
+      "key": "ProvaA.md",
+      "body": "# Nota de laboratório\n\nAntes452d8f4bb02b\nOffline5011",
+      "author": "android-lab"
+    },
+    {
+      "auth_seq": 4,
+      "recordId": "doc_381eeb7c-4c24-4a4b-8943-fbe17fdfe99d",
+      "revision": "9a00f8c3ca9e041e9bceee86cb72bb81b83d200988f9cf9f10ce629eb6c36c13",
+      "key": "ProvaA.md",
+      "body": "# Nota de laboratório\n\nAntes452d8f4bb02b\nOffline501119c4b357b1c6",
+      "author": "android-lab"
+    }
+  ],
+  "same_document": true,
+  "new_revision": true,
+  "full_marker_rows_count": 1,
+  "linux_final_body_equals_lab_log": true,
+  "manual_linux_capture_file": "02-linux-app-operador.png",
+  "manual_linux_capture_sha256": "f9f447294b90ae7f3c8c7764e25dde979959c8ca0683010a772408108c6b6eb7",
+  "second_manual_sync_after_reconnect": false
+}

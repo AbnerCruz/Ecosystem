@@ -34,6 +34,23 @@ class ProofOracleTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(RuntimeError):
                 self.observe(rows, after=True)
 
+    def test_queued_prefix_after_reconnect_does_not_replace_baseline(self):
+        prefix = dict(self.edit, revision="r-mid", body="base\nedi")
+        self.assertEqual(("same", "r2"), self.observe([self.initial, prefix, self.edit], after=True))
+
+    def test_same_queued_prefix_before_reconnect_rejects_wrong_isolation(self):
+        prefix = dict(self.edit, revision="r-mid", body="base\nedi")
+        with self.assertRaisesRegex(RuntimeError, "antes de reconectar"):
+            runner.assert_records([self.initial, prefix], "base", "edited",
+                                  after=False, original=("same", "r1"))
+
+    def test_full_edit_must_still_be_current_and_preserve_note_identity(self):
+        later = dict(self.edit, revision="r3", body="unexpected overwrite")
+        swapped = dict(self.edit, recordId="another", revision="r-mid", body="base\nedi")
+        for rows in [[self.initial, self.edit, later], [self.initial, swapped, self.edit]]:
+            with self.subTest(rows=rows), self.assertRaises(RuntimeError):
+                self.observe(rows, after=True)
+
     def test_no_baseline_or_unattributed_baseline_is_incomplete(self):
         for rows in [[], [dict(self.initial, author=None)]]:
             with self.subTest(rows=rows), self.assertRaises(RuntimeError):
