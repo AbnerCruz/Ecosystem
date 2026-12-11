@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-prova-a-android-linux",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T14:23:00Z",
+  "agent": {
+    "id": "mai-prova-a",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/eco-1107-prova-a-android-linux",
+  "base_commit": "1e51b3174ea77be19ce4b90cbdfe4879caba5b3c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/README.md",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/prova-a-android-linux.py",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/test_prova_a.py",
+    "docs/governance/handoffs/HO-20261211-eco-1107-prova-a-android-linux.json"
+  ],
+  "work_completed": [
+    "Runner guiado isolado para nota editada offline na UI Android, reabertura ainda desconectada e recebimento no Numa Linux com servidor real de teste, controles de ausência anterior, autoria, identidade e repetição sem duplicata.",
+    "Caminho usa localhost via adb reverse, pois o validador real não aceita 10.0.2.2 em HTTP."
+  ],
+  "verification": [
+    {
+      "check": "Oráculo e pré-voo do runner",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "4 testes unitários (Python 3.11+); prévia ARM64 real recusada com exit 2 antes de ADB."
+    },
+    {
+      "check": "Jornada em emulador Android e Numa Linux",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Runner guiado ainda não executado de ponta a ponta; o CI de smoke não guarda APK x86_64."
+    }
+  ],
+  "known_issues": [
+    "Não valida aparelho, login real, TLS, tabelas ou distribuição; nenhuma evidência de jornada foi criada neste passo."
+  ],
+  "blockers": [
+    "Ambiente sem APK x86_64 ou workload/SDK Android completo para produzir o APK do smoke."
+  ],
+  "next_actions": [
+    "Compilar os três artefatos na revisão exata, operar as duas UIs e registrar resultado da primeira jornada; revisão independente antes de integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch separada, base exata, escopo, testes e próximo passo registrados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Servidor paralelo só loopback, espaço e dados sintéticos, emulador descartável, sem produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste unitário, emulador e aparelho não são equivalentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Jornada Android-Linux explicitamente pendente; nenhuma função em produção declarada."
+    }
+  ]
+}
