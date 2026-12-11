@@ -57,7 +57,7 @@ public static class Program
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<UrbeApp>().UsePlatformDetect();
+        AppBuilder.Configure<UrbeApp>().UsePlatformDetect().UseUrbeFonts();
 
     private static async Task<string?> PickFolderAsync(CancellationToken cancellationToken)
     {
