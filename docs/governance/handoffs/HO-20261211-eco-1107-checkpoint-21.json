@@ -12,7 +12,7 @@
   "state": "working",
   "branch": "claude/festive-keller-whkoy0",
   "base_commit": "381c01081",
-  "commit": "b565678e0e80e23af9ab19dad158e7790873abbc",
+  "commit": "381c01081",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/",
