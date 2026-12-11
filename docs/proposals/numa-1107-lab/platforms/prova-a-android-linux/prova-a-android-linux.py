@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -30,6 +31,69 @@ def sha256(path):
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
+
+ARTIFACTS = ("apk", "desktop", "server")
+MANIFEST_FORMAT = "numa.notes-lab-build/1"
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def evidence_index(source_sha, artifacts, manifest=None):
+    if manifest is None:
+        origin = {"status": "operator_reported_only", "source_sha_reported": source_sha}
+    else:
+        wanted = {"format": MANIFEST_FORMAT, "source_sha": source_sha, "artifacts_sha256": artifacts}
+        if manifest != wanted:
+            raise ValueError("Manifesto de build não corresponde ao formato, SHA informado ou hashes dos três artefatos.")
+        origin = {"status": "matches_unsigned_local_build_manifest", "source_sha_manifest": source_sha}
+    return {
+        "origin": origin, "artifacts_sha256": artifacts,
+        "scope": "lab; notas Android emulador -> Linux; sem IdP, TLS, tabelas ou aparelho",
+        "evidence_level": "partial_notes_lab_only", "proof_a_integral": False,
+        "automated": [],
+        "ui_operator_attestations": [],
+        "captures": {"android": [], "linux": {"status": "not_attempted"}},
+        "stage": "preflight", "outcome": "incomplete",
+    }
+
+
+def complete_notes_lab(index):
+    # No successful path in this scope can approve the umbrella proof.
+    index.update({"outcome": "passed_notes_lab_only", "evidence_level": "partial_notes_lab_only",
+                  "proof_a_integral": False})
+
+def record_ui_attestation(index, platform, observation):
+    index["ui_operator_attestations"].append({
+        "platform": platform, "observation": observation,
+        "method": "operator_enter_after_prompt_not_automated",
+    })
+
+
+def capture_linux_window(pid, target, display_env, *, isolated=False):
+    # Never capture the root window or choose a window by its title. Accept
+    # exactly one visible X11 window whose _NET_WM_PID is our launched app.
+    if not display_env.get("DISPLAY") or any(not shutil.which(n) for n in ("xprop", "import")):
+        return {"status": "unavailable_x11_tools_or_display"}
+    try:
+        if shutil.which("xdotool"):
+            windows = cmd("xdotool", "search", "--onlyvisible", "--pid", str(pid), env=display_env, timeout=5)
+            ids = set(w for w in windows.decode("ascii").split() if w.isdecimal() and int(w) > 0)
+        elif isolated and shutil.which("xwininfo"):
+            # Listing top-level windows is acceptable only on a declared isolated display.
+            windows = cmd("xwininfo", "-root", "-children", env=display_env, timeout=5)
+            ids = {w.decode("ascii") for w in re.findall(rb"(?m)^\s+(0x[0-9a-f]+)\s+", windows)}
+        else:
+            return {"status": "unavailable_x11_tools_or_display"}
+        verified = [w for w in ids if re.search(rb"_NET_WM_PID\(CARDINAL\) = " + str(pid).encode() + rb"\s*$",
+                                               cmd("xprop", "-id", w, "_NET_WM_PID", env=display_env, timeout=5))]
+        if len(verified) != 1:
+            return {"status": "unavailable_unambiguous_app_window"}
+        png = cmd("import", "-window", verified[0], "png:-", env=display_env, timeout=12)
+        if not png.startswith(PNG):
+            return {"status": "unavailable_invalid_png"}
+        target.write_bytes(png)
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return {"status": "unavailable_x11_capture_error"}
+    return {"status": "captured_app_window", "file": target.name, "sha256": sha256(target)}
 
 def verify_apk(path):
     with zipfile.ZipFile(path) as apk:
@@ -98,7 +162,12 @@ def journey(opts, root, staged):
     device = lambda *args, **kwargs: cmd(opts.adb, "-s", opts.serial, *args, **kwargs)
 
     def png(label):
-        (evidence / (label + ".png")).write_bytes(device("exec-out", "screencap", "-p"))
+        path = evidence / (label + ".png")
+        photo = device("exec-out", "screencap", "-p")
+        if not photo.startswith(PNG):
+            raise RuntimeError("ADB não retornou uma captura PNG válida.")
+        path.write_bytes(photo)
+        staged["captures"]["android"].append({"file": path.name, "sha256": sha256(path)})
 
     def note_android():
         return device("exec-out", "run-as", PKG, "cat", REMOTE).decode("utf-8")
@@ -213,10 +282,12 @@ def journey(opts, root, staged):
             f"\nTokens temporários, NÃO copiar para evidências: Android {android_key}; Linux {linux_key}."
             "\nSalve, use Sincronizar agora no Android e depois no Linux."
             "\nVerifique no Linux que a nota ProvaA apareceu. Feche a aba da nota no Linux antes de continuar.")
+        record_ui_attestation(staged, "linux", "nota inicial apareceu na interface e a aba foi fechada")
         insist_alive()
         wait_for("Linux recebeu a nota inicial", lambda: base in note_linux())
         original = assert_records(pull(), base, offline, after=False)
-        update("baseline_confirmada_por_cliente_e_servidor")
+        staged["automated"].append("baseline: arquivo do vault Linux + registro do servidor com autoria android-lab")
+        update("baseline_comprovada_em_arquivo_e_servidor")
 
         device("reverse", "--remove", target)
         have_bridge = False
@@ -224,6 +295,7 @@ def journey(opts, root, staged):
         ask("Android desconectado do servidor de sync. Abra ProvaA pela lista e edite em Fonte."
             f"\nAcrescente numa linha e salve na UI: {offline}"
             "\nUse Sincronizar agora, verifique que não sincronizou e feche/reabra a nota pela interface.")
+        record_ui_attestation(staged, "android", "marcador editado e salvo pela interface, não pelo ADB")
         insist_alive()
         wait_for("edição offline gravada pelo editor Android", lambda: offline in note_android())
         if offline in note_linux():
@@ -232,13 +304,15 @@ def journey(opts, root, staged):
         device("shell", "am", "force-stop", PKG)
         device("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
         ask("Ainda sem ponte: reabra ProvaA no Android depois de reiniciar o app e confira o marcador.")
+        record_ui_attestation(staged, "android", "marcador visível após reiniciar sem ponte")
         insist_alive()
         wait_for("marcador persistiu depois de reabrir Android", lambda: offline in note_android())
         if not android_bridge(False) or offline in note_linux():
             raise RuntimeError("Conectividade ou destino mudaram antes da reconexão prevista.")
         assert_records(pull(), base, offline, after=False, original=original)
         png("01-android-offline-reaberto")
-        update("edicao_offline_reaberta_e_ausente_no_destino")
+        staged["automated"].append("offline: sem ponte, marcador no arquivo Android após reiniciar, ausente no arquivo Linux e no servidor")
+        update("offline_comprovado_no_arquivo_apos_reinicio")
 
         device("reverse", "--no-rebind", target, target)
         have_bridge = True
@@ -246,9 +320,13 @@ def journey(opts, root, staged):
         ask("Ponte reconectada. Use Sincronizar agora no Android e depois no Linux."
             f"\nAbra ProvaA no Numa Linux e confira na tela o novo marcador: {offline}"
             "\nNo Android, garanta que a nota editada apareça para a captura.")
+        record_ui_attestation(staged, "linux", "marcador novo conferido na nota aberta na interface")
         insist_alive()
         wait_for("Linux recebeu edição após reconexão", lambda: offline in note_linux())
         edit = assert_records(pull(), base, offline, after=True, original=original)
+        staged["captures"]["linux"] = capture_linux_window(
+            desktop.pid, evidence / "02-linux-app.png", clean_env, isolated=opts.isolated_x11_capture)
+        print("Captura Linux:", staged["captures"]["linux"]["status"], flush=True)
         ask("Repita Sincronizar agora nos dois clientes e espere ambos terminarem, sem editar a nota.")
         insist_alive()
         if assert_records(pull(), base, offline, after=True, original=original) != edit:
@@ -256,8 +334,9 @@ def journey(opts, root, staged):
         if offline not in note_linux():
             raise RuntimeError("Marcador não permaneceu no destino após segundo sync.")
         png("02-android-reconectado")
-        staged["outcome"] = "passed_notes_lab_only"
-        update("nota_confirmada_no_android_no_servidor_e_no_linux")
+        complete_notes_lab(staged)
+        staged["automated"].append("reconexão: marcador no arquivo Linux e no log do servidor; ID, revisão e autoria verificados, sem duplicata após segundo sync")
+        update("nota_confirmada_em_arquivos_e_servidor")
         print("PASS: fatia de notas (emulador + desktop). Não valida login real, tabelas ou aparelho.")
     finally:
         terminate(desktop)
@@ -277,7 +356,10 @@ def main():
     p.add_argument("--desktop", type=Path, required=True, help="executável Linux publicado da mesma revisão")
     p.add_argument("--server", type=Path, required=True, help="Ecosystem.Sync.Server.dll publicado da mesma revisão")
     p.add_argument("--serial", required=True, help="ADB serial de emulador dedicado e limpo")
-    p.add_argument("--source-sha", required=True, help="SHA informado da revisão em que os binários foram compilados")
+    p.add_argument("--source-sha", required=True, help="SHA declarado; só vinculado quando confrontado com manifesto local")
+    p.add_argument("--build-manifest", type=Path, help="manifesto local opcional do build-prova-a.sh")
+    p.add_argument("--isolated-x11-capture", action="store_true",
+                   help="permite xwininfo se DISPLAY for dedicado, sem outras aplicações ou dados")
     p.add_argument("--adb", default="adb")
     p.add_argument("--dotnet", default="dotnet")
     p.add_argument("--output", type=Path, required=True, help="diretório dentro do qual criar a execução")
@@ -291,17 +373,17 @@ def main():
         setattr(opts, name, path)
     try:
         verify_apk(opts.apk)
-    except (OSError, RuntimeError, zipfile.BadZipFile) as error:
+        manifest = json.loads(opts.build_manifest.read_text(encoding="utf-8")) if opts.build_manifest else None
+        if opts.build_manifest and not isinstance(manifest, dict):
+            raise ValueError("Manifesto de build não é um objeto JSON.")
+        matrix = evidence_index(opts.source_sha, {n: sha256(getattr(opts, n)) for n in ARTIFACTS}, manifest)
+    except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
         p.error(str(error))
     if not os.isatty(0):
         p.error("o laboratório é guiado; execute num terminal com as duas interfaces visíveis")
     opts.output.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="prova-a-", dir=opts.output)).resolve()
     print("Evidência:", root / "evidence", flush=True)
-    matrix = {"source_sha_reported": opts.source_sha,
-              "artifacts_sha256": {n: sha256(getattr(opts, n)) for n in ("apk", "desktop", "server")},
-              "scope": "lab; notas Android emulador -> Linux; sem IdP, TLS, tabelas ou aparelho",
-              "stage": "preflight"}
     try:
         journey(opts, root, matrix)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, KeyboardInterrupt, EOFError) as e:

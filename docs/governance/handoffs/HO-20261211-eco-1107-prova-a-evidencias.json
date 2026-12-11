@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-prova-a-evidencias",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T15:32:51Z",
+  "agent": {
+    "id": "mai-prova-a",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/eco-1107-prova-a-android-linux",
+  "base_commit": "59528139f2fab5584fda13ae1857c8a71cce669e",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/README.md",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/prova-a-android-linux.py",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/build-prova-a.sh",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/test_prova_a.py",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/linux-capture-preflight.png",
+    "docs/governance/handoffs/HO-20261211-eco-1107-prova-a-evidencias.json"
+  ],
+  "work_completed": [
+    "Aplicada revisão de evidência do Duet (comentário #1109 7624775348): observações de operador para ambas as UIs separadas das checagens em arquivo e servidor; captura Linux por PID, ausências explícitas, prova sempre parcial.",
+    "Wrapper gera manifesto local não assinado de SHA e hashes dos três artefatos; runner recusa divergências e indica origem autodeclarada sem manifesto."
+  ],
+  "verification": [
+    {
+      "check": "Regressões do runner e sintaxe do wrapper",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "10 testes; captura recusada para PID errado ou display ausente; mudança de SHA/hash recusada; mesmo sucesso não habilita Prova A integral; bash -n."
+    },
+    {
+      "check": "Captura isolada da janela Linux",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1e51b3174ea77be19ce4b90cbdfe4879caba5b3c",
+      "evidence": "Numa Linux com vault sintético, X11 descartável autenticado; PNG 1190x790 em docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/linux-capture-preflight.png (SHA-256 a1a8ff6659179fbdaf50079ad4e721963097f5d6003b56ae68d7a985967aea9f). Apenas helper, não sync."
+    },
+    {
+      "check": "Jornada Android–Linux com artefatos do wrapper",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Sem SDK/workload Android completo ou APK x86_64, não compilados os três binários pelo wrapper nem executada a jornada."
+    }
+  ],
+  "known_issues": [
+    "Manifesto local não assinado não atesta cadeia de build nem suas dependências; UI atestada pelo operador, não reconhecida pelo código; validação integral permanece falsa."
+  ],
+  "blockers": [
+    "Ambiente sem APK x86_64 ou workload/SDK Android completo para produzir o APK do smoke."
+  ],
+  "next_actions": [
+    "Gerar os três binários em checkout limpo pelo wrapper e observar pela primeira vez a jornada emulador → desktop, mantendo tabelas e identidade real como lacunas separadas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch separada, base exata, escopo, testes e próximo passo registrados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Servidor paralelo só loopback, espaço e dados sintéticos, emulador descartável, sem produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste unitário, emulador e aparelho não são equivalentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Jornada Android-Linux explicitamente pendente; nenhuma função em produção declarada."
+    }
+  ]
+}

@@ -7,34 +7,30 @@ Runner guiado de laboratório, uma fatia da [#1107](https://github.com/AbnerCruz
 
 Use Linux com .NET 10, workload Android, SDK Android, JDK, Python 3.11+, ADB e um emulador x86_64 descartável já iniciado, com visualização e interação nas janelas Android e Linux. O roteiro não instala SDK, não dispara o CI e não aceita celular físico. Use uma instância sem prévia já instalada; não desinstale prévias de uma instância compartilhada.
 
-Compile os três programas **na mesma revisão de código** do #1108; não use o APK ARM64 de distribuição. Na raiz de um checkout limpo dessa revisão:
+Compile os três programas **na mesma revisão de código** do #1108; não use o APK ARM64 de distribuição. Abra um checkout descartável, limpo e no SHA exato. O wrapper reproduz os flags de build existentes, verifica o SHA e a limpeza antes e depois e emite o caminho dos três artefatos e do manifesto.
 
-    SHA=$(git rev-parse HEAD)
-    BIN=$(mktemp -d)
-    dotnet publish apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj -c Debug \
-      -p:UrbeEmulatorBuild=true -p:EmbedAssembliesIntoApk=true -o "$BIN/android"
-    dotnet publish apps/urbe/csharp/src/Urbe.Desktop/Urbe.Desktop.csproj -c Release \
-      -r linux-x64 --self-contained true -o "$BIN/linux"
-    dotnet publish platform/eco-sync/src/Ecosystem.Sync.Server -c Release -o "$BIN/server"
+    SHA=1e51b3174ea77be19ce4b90cbdfe4879caba5b3c  # substitua se a revisão verificada for outra
+    bash /caminho/do/laboratorio/build-prova-a.sh /caminho/do/checkout-do-numa "$SHA"
     adb devices -l
 
-Execute o runner a partir da branch do laboratório ou forneça o caminho absoluto do arquivo. Substitua o serial de exemplo pelo emulador descartável e confira o nome do APK gerado:
+Substitua BIN pela pasta emitida no build e ajuste o serial/nomes conforme a saída:
 
     python3 docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/prova-a-android-linux.py \
       --apk "$BIN/android/app.urbe.nativepreview-Signed.apk" \
       --desktop "$BIN/linux/Urbe" \
       --server "$BIN/server/Ecosystem.Sync.Server.dll" \
-      --serial emulator-5554 --source-sha "$SHA" --output "$BIN/resultados"
+      --serial emulator-5554 --source-sha "$SHA" --build-manifest "$BIN/build-manifest.json" \
+      --output "$BIN/resultados"
 
-O SHA informado pelo operador e o hash dos artefatos são registrados; o runner **não** atesta sua proveniência. Use o mesmo checkout limpo e arquive o log de build separadamente para esse vínculo. Não redirecione a sessão interativa para um log público: o terminal mostra as credenciais sintéticas, específicas da execução. Não use credenciais reais.
+O runner recalcula os hashes dos três arquivos e recusa divergência de SHA, artefatos ou formato. Isso vincula os arquivos ao **manifesto local não assinado**, não constitui atestado de fornecedor, nem prova do conjunto de dependências. Sem manifesto, a origem fica **autodeclarada pelo operador**, mesmo com hashes. Em ambos os casos o nível é `partial_notes_lab_only` e `proof_a_integral` permanece falso. Não redirecione a sessão interativa para um log público: o terminal mostra credenciais sintéticas e específicas da execução. Não use credenciais reais.
 
 ## O que roda
 
 - Inicia Kestrel + SQLite reais e efêmeros, restritos a loopback, com um espaço vazio e dois tokens sintéticos. Não encaminha chamadas a serviços externos.
 - Instala a prévia x86_64 depurável num emulador limpo, com fixture sintética, reutilizando a abertura de cofre de teste do Android. Lança o Numa Linux real com HOME/XDG novos. O operador liga o sync dos dois pela UI. O runner exige **baseline**: nota do Android persistida no cofre Linux e recebida pelo servidor com autoria Android.
 - Retira a ponte ADB, edição e gravação pela **UI Android**; o runner verifica a edição no disco do Android e **ausência do marcador** no Linux e no servidor. Ainda sem ponte, encerra e reinicia a prévia Android, pede confirmação do marcador na interface e repete os controles. É offline em relação ao servidor de sync, não mede o modo avião do sistema.
-- Repõe a ponte, manda sincronizar pelas **duas interfaces** e pede inspeção visual no Linux. Verifica no arquivo Linux e no registro do servidor que a revisão chegou uma vez, com mesmo ID e autoria. Pede uma segunda sincronização sem edições e verifica de novo que não houve duplicata. Numa máquina de revisão, capture a janela Linux mostrando a mesma nota (não a área de trabalho inteira).
-- Salva estado alcançado e hashes em result.json e duas capturas Android em evidence/. Não envie private/ (log e banco descartáveis) junto da evidência. Restaura a ponte usada, encerra só os processos que iniciou e desinstala apenas a prévia que acabou de instalar.
+- Repõe a ponte, manda sincronizar pelas **duas interfaces** e pede inspeção visual no Linux. A edição pela interface Android e a inspeção da interface Linux ficam explicitamente registradas como confirmações do operador, não verificações automáticas. Verifica no arquivo Linux e no registro do servidor que a revisão chegou uma vez, com mesmo ID e autoria. Pede uma segunda sincronização sem edições e verifica de novo que não houve duplicata.
+- Salva em `evidence/result.json` separadamente: origem do build, checagens automáticas de **arquivo** e **servidor**, atestações de UI do operador, e situação das capturas. Salva dois PNGs do Android. Em sessão X11 com `xdotool`, `xprop` e ImageMagick disponíveis, tenta capturar somente uma janela associada ao PID do Numa Linux recém-aberto; se faltar ferramenta, display ou associação inequívoca, registra a ausência e não usa captura da tela inteira. Em display dedicado e descartável, `--isolated-x11-capture` habilita o fallback `xwininfo` se `xdotool` não estiver instalado. A captura, quando disponível, é imagem para revisão independente, não reconhecimento automático do conteúdo da UI. Não envie private/ (log e banco descartáveis) junto da evidência. Restaura a ponte usada, encerra só os processos que iniciou e desinstala apenas a prévia que acabou de instalar.
 
 Por que ponte ADB: a segurança de rede do Android aceita 10.0.2.2 para desenvolvimento, mas o validador de conexão do Numa em NoteSyncConnection.Problem só aceita HTTP se Uri.IsLoopback; 10.0.2.2 seria recusado pela própria UI. Usamos localhost via adb reverse, sem desativar as checagens, e removemos a porta reversa como intervenção de perda de conectividade. Referências internas: [smoke Android](../../../../../apps/urbe/csharp/tools/android-e2e.sh), [contrato HTTP](../../../../../platform/eco-sync/contract/eco-sync-wire.v1.md), [prova parcial Linux](../PROVA-A-LINUX.md). A passagem parte do fluxo existente em vez de mudar o produto para facilitar o teste.
 
@@ -43,4 +39,4 @@ Por que ponte ADB: a segurança de rede do Android aceita 10.0.2.2 para desenvol
     cd docs/proposals/numa-1107-lab/platforms/prova-a-android-linux
     python3 -B -m unittest -v test_prova_a.py
 
-Resultado local: 4 testes do oráculo e do pré-voo passaram. A prévia ARM64 real foi recusada com exit 2 antes de abrir o emulador. Esses controles não executam o Numa. A jornada completa deste runner **não rodou**: ambiente sem APK x86_64 e sem workload/SDK Android completo; a alternativa via TCG não torna compatível a prévia ARM64. O CI existente do #1108 comprova a execução do smoke de vídeo em seu próprio emulador, não disponibiliza esse APK x86_64 como artefato e não fez este caminho. Próximo passo: compilar/preservar o APK debug da revisão exata num ambiente Android preparado e rodar o roteiro com revisão independente.
+Resultado local: 10 testes do oráculo, pré-voo e níveis de evidência passaram; sintaxe do wrapper conferida com `bash -n`. A prévia ARM64 real foi recusada com exit 2 antes de abrir o emulador. Esses controles unitários não executam o Numa. Separadamente, o helper de captura foi executado sobre o Numa Linux real (1e51b317) em display X11 descartável e autenticado, com cofre sintético e sem sync. [Captura de pré-voo Linux](linux-capture-preflight.png), 1190×790, SHA-256 `a1a8ff6659179fbdaf50079ad4e721963097f5d6003b56ae68d7a985967aea9f`: é apenas evidência de que o helper capturou a janela do processo exato, e não a jornada. A jornada completa deste runner **não rodou**: ambiente sem APK x86_64 e sem workload/SDK Android completo; a alternativa via TCG não torna compatível a prévia ARM64. O CI existente do #1108 comprova a execução do smoke de vídeo em seu próprio emulador, não disponibiliza esse APK x86_64 como artefato e não fez este caminho. Próximo passo: compilar/preservar o APK debug da revisão exata num ambiente Android preparado e rodar o roteiro com revisão independente.
