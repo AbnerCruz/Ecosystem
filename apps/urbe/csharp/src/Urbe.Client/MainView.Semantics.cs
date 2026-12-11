@@ -87,7 +87,10 @@ public sealed partial class MainView
 
     /// <summary>The diagnostics of the open note, for the Conexões panel.</summary>
     internal IReadOnlyList<SemanticDiagnostic> SemanticDiagnosticsOfOpenNote() =>
-        CurrentSemantics() is { } s ? s.Index.DiagnosticsOf(s.NoteId).Where(d => d.Severity != SemanticSeverity.Info).ToList() : [];
+        CurrentSemantics() is { } s ? SemanticReferenceStates.DiagnosticsOf(s.Index, s.NoteId, SemanticReferenceContextNow()).Where(d => d.Severity != SemanticSeverity.Info).ToList() : [];
+
+    /// <summary>What the app can say about a reference beyond missing: the index before the last change (renames). The trash keeps no note text here, so trashed/unreadable notes are not listed.</summary>
+    private SemanticReferenceContext SemanticReferenceContextNow() => new(_semanticFeed.Before, []);
 
     /// <summary>
     /// "Inspetor semântico": opens the read-only panel for <paramref name="name"/> as written in the open note (default: the first
@@ -96,6 +99,7 @@ public sealed partial class MainView
     public void ShowSemanticInspector(string? name = null)
     {
         if (CurrentSemantics() is not { } s) return;
+        Editor.SemanticInspector.Context = SemanticReferenceContextNow();
         Editor.SemanticInspector.Show(s.Index, s.NoteId, name);
     }
 

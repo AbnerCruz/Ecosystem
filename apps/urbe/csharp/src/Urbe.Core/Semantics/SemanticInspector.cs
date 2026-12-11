@@ -1,6 +1,6 @@
 namespace Urbe.Core.Semantics;
 
-public enum SemanticInspectionState { Resolved, Missing, Ambiguous, Broken }
+public enum SemanticInspectionState { Resolved, Missing, Ambiguous, Broken, Trashed, Unreadable, Stale }
 
 /// <summary>A place where the name is used: note, line, the block (blank-line separated paragraph) and the line as written.</summary>
 public sealed record SemanticInspectedUse(string NoteId, string Path, int Line, int Block, string Excerpt, string? ViaName);
@@ -27,12 +27,20 @@ public sealed record SemanticInspection(
 public static class SemanticInspector
 {
     /// <summary>Inspects <c>@name</c> as it is written in (or declared by) <paramref name="noteId"/>.</summary>
-    public static SemanticInspection InspectName(SemanticIndex index, string noteId, string name)
+    public static SemanticInspection InspectName(SemanticIndex index, string noteId, string name, SemanticReferenceContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         name = name.TrimStart('@');
         var resolution = index.Resolve(noteId, name);
         var here = index.DiagnosticsOf(noteId).Where(d => d.Name == name && d.Severity != SemanticSeverity.Info).ToList();
+        if (resolution.Kind == SemanticResolutionKind.Missing && context is not null
+            && SemanticReferenceStates.DiagnosticsOf(index, noteId, context).Where(d => d.Name == name && d.Code is SemanticDiagnosticCode.Trashed or SemanticDiagnosticCode.Unreadable or SemanticDiagnosticCode.Stale).ToList() is { Count: > 0 } specific)
+            return Empty(name, specific[0].Code switch
+            {
+                SemanticDiagnosticCode.Trashed => SemanticInspectionState.Trashed,
+                SemanticDiagnosticCode.Unreadable => SemanticInspectionState.Unreadable,
+                _ => SemanticInspectionState.Stale
+            }, [], specific);
         if (resolution.Kind == SemanticResolutionKind.Missing)
             return Empty(name, SemanticInspectionState.Missing, [], here.Where(d => d.Code == SemanticDiagnosticCode.Missing).ToList());
         if (resolution.Kind == SemanticResolutionKind.Ambiguous)

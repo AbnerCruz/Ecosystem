@@ -23,6 +23,9 @@ public sealed class SemanticInspectorPanel : Border
         Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
     });
     private SemanticIndex? _index;
+
+    /// <summary>What the app remembers about notes out of the index and renames (read-only); null says nothing beyond missing.</summary>
+    public SemanticReferenceContext? Context { get; set; }
     private string _noteId = "";
 
     public SemanticInspectorPanel()
@@ -87,7 +90,7 @@ public sealed class SemanticInspectorPanel : Border
         _noteId = noteId;
         Names = SemanticInspector.NamesIn(index, noteId);
         name ??= (Names.FirstOrDefault(n => n.State != SemanticInspectionState.Resolved) ?? Names.FirstOrDefault())?.Name;
-        Inspection = name is null ? null : SemanticInspector.InspectName(index, noteId, name);
+        Inspection = name is null ? null : SemanticInspector.InspectName(index, noteId, name, Context);
         Render();
         IsVisible = true;
     }
@@ -112,7 +115,7 @@ public sealed class SemanticInspectorPanel : Border
             _body.Children.Add(Heading("Declarado em"));
             foreach (var c in i.Candidates) _body.Children.Add(NoteRow(c.Path, "linha " + c.Line, c.Id, c.Path));
         }
-        if (i.State is SemanticInspectionState.Missing or SemanticInspectionState.Ambiguous) return;
+        if (i.Identity is null) return;
 
         _body.Children.Add(Heading("Identidade"));
         _body.Children.Add(Field(i.Identity!, mono: true, name: "Identidade: " + i.Identity));
@@ -188,6 +191,9 @@ public sealed class SemanticInspectorPanel : Border
             SemanticDiagnosticCode.Ambiguous => "Ambígua",
             SemanticDiagnosticCode.Cycle => "Ciclo",
             SemanticDiagnosticCode.CalcNotNumeric => "Não numérico",
+            SemanticDiagnosticCode.Trashed => "Na lixeira",
+            SemanticDiagnosticCode.Unreadable => "Ilegível",
+            SemanticDiagnosticCode.Stale => "Renomeada",
             _ => "Aviso"
         };
         var head = UrbeTokens.Type.Label.Apply(new TextBlock { Text = kind + " · linha " + d.Line, Foreground = UrbeTheme.Brush(d.Severity == SemanticSeverity.Error ? UrbeTheme.Danger : UrbeTheme.Warn) });

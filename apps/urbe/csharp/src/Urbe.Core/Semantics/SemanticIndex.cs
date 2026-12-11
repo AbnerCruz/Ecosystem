@@ -51,7 +51,13 @@ public enum SemanticDiagnosticCode
     /// <summary><c>@Nome.Campo</c> or <c>@Nome(…)</c>: syntax kept for later; the text is left as written.</summary>
     Reserved,
     /// <summary>A declaration with no marker: its identity is provisional.</summary>
-    Unanchored
+    Unanchored,
+    /// <summary>A use whose declaration is in a note in the trash.</summary>
+    Trashed,
+    /// <summary>A use whose declaration was in a note that cannot be read.</summary>
+    Unreadable,
+    /// <summary>A use that still writes the name a declaration had before it was renamed.</summary>
+    Stale
 }
 
 public enum SemanticSeverity { Info, Warning, Error }
