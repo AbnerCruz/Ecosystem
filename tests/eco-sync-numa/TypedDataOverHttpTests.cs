@@ -279,6 +279,33 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Empty(reopened.Notices);
     }
 
+    [Fact]
+    public async Task ATableKeptOnlyOnThisDevice_IsBroughtIntoSyncOnce_AndReachesTheOtherDevice()
+    {
+        var host = await HostAsync();
+        var oldDir = Path.Combine(_dir, "local-only");
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            local.Commit([DataOp.CreateType(Produto)]);
+            local.Commit([DataOp.Insert("Produto", V(("codigo", "arroz"), ("preco", 6.0)), id: "r1")]);
+            local.Commit([DataOp.Update("Produto", "r1", 1, V(("preco", 6.5)))]);
+        }
+        var a = Open("A");
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            Assert.Equal(1, a.Adopt(local));
+            Assert.Equal(0, a.Adopt(local));                      // once: a store that already has data adopts nothing
+        }
+        Assert.Equal(6.5, Num(a, "r1", "preco"));
+        Ok(a.Sync(Online(host)));
+        var b = Open("B");
+        Ok(b.Sync(Online(host)));
+        Assert.Equal(6.5, Num(b, "r1", "preco"));
+        Assert.Equal(Canon(a), Canon(b));
+        using var untouched = FileTypedDataStore.Open(oldDir);
+        Assert.Equal(6.5, untouched.Get("Produto", "r1")!.Values["preco"]!.GetValue<double>());   // the old files stay as they were
+    }
+
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
     {
         var a = Open("A");

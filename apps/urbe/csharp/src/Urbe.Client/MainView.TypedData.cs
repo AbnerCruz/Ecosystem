@@ -3,6 +3,7 @@ using System.Text;
 using Urbe.Client.Ui;
 using Urbe.Core.Data;
 using Urbe.Core.Data.Typed;
+using Urbe.Core.Sync;
 
 namespace Urbe.Client;
 
@@ -19,7 +20,7 @@ public sealed partial class MainView
     /// </summary>
     public static string? TypedDataFolder { get; set; }
 
-    private FileTypedDataStore? _typedStore;
+    private SyncedTypedDataStore? _typedStore;
     private string? _typedStoreDir;
 
     /// <summary>The screen of the typed table, or null until the command has been run.</summary>
@@ -43,18 +44,51 @@ public sealed partial class MainView
             if (TypedDataPanel is null || _typedStoreDir != dir)
             {
                 ReleaseTypedData();
-                _typedStore = FileTypedDataStore.Open(dir);
+                _typedStore = OpenSyncedTypedData(dir);
                 _typedStoreDir = dir;
+                _typedStore.Committed += () => _syncCoordinator?.NotifyChanged();
                 TypedDataPanel = new TypedDataPanel(_typedStore) { ZIndex = 3 };
                 _stage.Children.Add(TypedDataPanel);
+                TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices);
             }
             TypedDataPanel.IsVisible = true;
+            _syncCoordinator?.NotifyChanged();   // opening the table also brings what other devices changed
         }
         catch (Exception ex) when (ex is DataStoreException or IOException or UnauthorizedAccessException)
         {
             ReleaseTypedData();
             ShowLifeNotice("Não foi possível abrir a tabela de dados: " + ex.Message, Ui.ToastKind.Warning);
         }
+    }
+
+    /// <summary>
+    /// The synced store lives in <c>sync/</c> beside the files of the table kept only on this device (before sync); those are brought
+    /// in once, as one transaction, and left in place untouched.
+    /// </summary>
+    private static SyncedTypedDataStore OpenSyncedTypedData(string dir)
+    {
+        var synced = SyncedTypedDataStore.Open(Path.Combine(dir, "sync"));
+        try
+        {
+            if (File.Exists(Path.Combine(dir, "data.snapshot.json")) || File.Exists(Path.Combine(dir, "data.log")))
+            {
+                using var local = FileTypedDataStore.Open(dir);
+                synced.Adopt(local);
+            }
+            return synced;
+        }
+        catch { synced.Dispose(); throw; }
+    }
+
+    /// <summary>Wires the open table into a sync worker: it is synced after the notes, and what arrives is shown.</summary>
+    private void AttachTypedDataSync(NoteSyncCoordinator coordinator)
+    {
+        coordinator.TypedData = () => _typedStore;
+        coordinator.TypedDataChanged += () =>
+        {
+            if (_syncCoordinator != coordinator || _typedStore is not { } store) return;
+            TypedDataPanel?.ShowSync(store.PendingCount, store.Notices);
+        };
     }
 
     /// <summary>Closes the screen and the store (another vault, or the view leaving the screen); the files stay.</summary>

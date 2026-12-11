@@ -94,6 +94,7 @@ public sealed partial class MainView
                 _syncStopping = null;
                 coordinator.StatusChanged += status => { if (_syncCoordinator == coordinator) PublishSyncStatus(status); };
                 coordinator.VaultChanged += () => { if (_syncCoordinator == coordinator) AfterSyncChangedNotes(); };
+                AttachTypedDataSync(coordinator);
                 PublishSyncStatus(new NoteSyncStatus(NoteSyncPhase.Pending));
                 return;
             }

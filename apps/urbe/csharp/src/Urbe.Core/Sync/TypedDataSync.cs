@@ -57,6 +57,9 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         catch { confirmed.Dispose(); throw; }
     }
 
+    /// <summary>A local transaction was journaled and applied (raised after the store's lock is released), so a host can schedule a sync.</summary>
+    public event Action? Committed;
+
     public string ReplicaId => _journal.ReplicaId;
     public int PendingCount { get { lock (_gate) return _journal.Pending.Count; } }
     public IReadOnlyList<TypedSyncNotice> Notices { get { lock (_gate) return _journal.Notices.ToList(); } }
@@ -75,6 +78,13 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <summary>Journals the transaction (durable, offline), then applies it; a refused transaction leaves no trace in the journal.</summary>
     public CommitResult Commit(IReadOnlyList<DataOp> ops)
     {
+        var result = CommitLocal(ops);
+        if (result.Seq > 0) Committed?.Invoke();
+        return result;
+    }
+
+    CommitResult CommitLocal(IReadOnlyList<DataOp> ops)
+    {
         ArgumentNullException.ThrowIfNull(ops);
         lock (_gate)
         {
@@ -90,6 +100,41 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             if (result.Seq == 0) { _journal.Pending.Remove(tx); _journal.Save(); } // every op was already known: nothing to send
             return result;
         }
+    }
+
+    /// <summary>
+    /// Brings the tables of a store kept only on this device (before sync existed) into this one, once, as one local transaction:
+    /// each type at its current shape and each record with its stored values. The old files are left as they are. Returns the
+    /// number of records brought in; 0 when this store already has data or the old one has none.
+    /// </summary>
+    public int Adopt(ITypedDataStore local)
+    {
+        ArgumentNullException.ThrowIfNull(local);
+        List<DataOp> ops;
+        lock (_gate)
+        {
+            if (_working.Types.Count > 0 || _journal.Pending.Count > 0 || _journal.Cursor is not null || local.Types.Count == 0) return 0;
+            // a type that others point to comes first, so references find their record inside the same transaction
+            var order = new List<TypeDef>();
+            var left = local.Types.ToList();
+            while (left.Count > 0)
+            {
+                var next = left.FirstOrDefault(t => t.Fields.All(f => f.Kind != FieldKind.Reference || f.RefType == t.Name || !left.Any(l => l.Name == f.RefType))) ?? left[0];
+                order.Add(next);
+                left.Remove(next);
+            }
+            ops = [];
+            foreach (var t in order) ops.Add(DataOp.CreateType(t with { Version = 1 }, "adopt:" + ReplicaId + ":type:" + t.Name));
+            foreach (var t in order)
+                foreach (var e in local.List(t.Name))
+                {
+                    var stored = t.Fields.Where(f => f.Kind != FieldKind.Derived)
+                        .ToDictionary(f => f.Name, f => (object?)e.Values.GetValueOrDefault(f.Name)?.DeepClone());
+                    ops.Add(DataOp.Insert(t.Name, stored, e.Id, "adopt:" + ReplicaId + ":" + t.Name + ":" + e.Id));
+                }
+        }
+        Commit(ops);
+        return ops.Count(o => o.Kind == OpKind.Insert);
     }
 
     // ================================================================ sync

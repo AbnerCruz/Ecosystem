@@ -169,6 +169,12 @@ public sealed class NoteSyncCoordinator
     /// <summary>A sync wrote or removed notes in the vault, so the host shows them. Raised on the UI thread, after the cycle.</summary>
     public event Action? VaultChanged;
 
+    /// <summary>The typed tables to sync after notes, folders and attachments (null: none open). Read on the worker thread.</summary>
+    public Func<SyncedTypedDataStore?>? TypedData { get; set; }
+
+    /// <summary>A sync brought typed data from another device, or refused some. Raised on the UI thread, after the cycle.</summary>
+    public event Action? TypedDataChanged;
+
     /// <summary>The worker finished (stopped).</summary>
     public Task Stopped => _loop;
 
@@ -306,7 +312,17 @@ public sealed class NoteSyncCoordinator
             // folders and attachments follow the notes (a renamed folder's notes have moved by then); a note failure stops the cycle first
             (AssetPushSummary Push, AssetPullSummary? Pull)? assetResult = null;
             if (!push.Interrupted && pull is not { Interrupted: true } && _host.Assets is { } assets) assetResult = assets.Sync(_options.AssetPageSize);
-            if (push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true })
+            var interrupted = push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true };
+            // typed tables (ADR-0055) last: their transactions are independent of notes and folders
+            if (!interrupted && _net.CarriesRecords && TypedData?.Invoke() is { } typed)
+            {
+                TypedSyncSummary? typedResult = null;
+                try { typedResult = typed.Sync(_net, _options.AssetPageSize); }
+                catch (ObjectDisposedException) { }   // the table was closed meanwhile; its journal keeps everything for the next opening
+                if (typedResult is { Pulled: > 0 } or { Rejected: > 0 }) _ui.Post(() => TypedDataChanged?.Invoke());
+                interrupted = typedResult is { Interrupted: true };
+            }
+            if (interrupted)
             {
                 retry = Classify(_net.LastFailure);
             }
