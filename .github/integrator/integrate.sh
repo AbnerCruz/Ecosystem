@@ -95,9 +95,20 @@ collect() {
 }
 
 prepare() {
-  git fetch -q origin "+refs/pull/${PR}/head:refs/remotes/pr/${PR}"
-  if [ "$(git rev-parse "refs/remotes/pr/${PR}")" != "$HEAD_SHA" ]; then
+  # O head atual vem da API do PR, a mesma fonte da fila (headRefOid). A ref refs/pull/N/head é atualizada pelo GitHub em segundo
+  # plano e pode ficar parada num commit antigo: comparar com ela fez a fila escolher e abortar o mesmo PR em toda execução,
+  # sem nunca avaliar os outros (PR #1089, de 05/12 a 11/12/2026). Ela não decide mais nada aqui.
+  local live; live="$(gh api "repos/${repo}/pulls/${PR}" --jq '{state: .state, draft: .draft, head: .head.sha}')" || live='{}'
+  if [ "$(jq -r '.head // ""' <<<"$live")" != "$HEAD_SHA" ]; then
     echo "action=none" >> "$out"; echo "O PR #${PR} mudou durante o planejamento; a próxima execução o reavalia."; return 0
+  fi
+  # Busca o commit EXATO pelo SHA; se o servidor não o servir assim, tenta a ref do PR. Só segue com o próprio HEAD_SHA.
+  git fetch -q origin "$HEAD_SHA" 2>/dev/null || git fetch -q origin "+refs/pull/${PR}/head:refs/remotes/pr/${PR}" 2>/dev/null || true
+  if ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+    # Falha fechada, mas registrada no head: a fila marca este PR e segue para o próximo em vez de travar nele.
+    status "$HEAD_SHA" failure bloqueado "$MAIN" - - "commit do head inacessível; envie um commit novo ao PR"
+    { echo "action=blocked"; echo "outcome=bloqueado"; echo "gate_reason=O commit do head (${HEAD_SHA}) não pôde ser obtido do GitHub; envie um commit novo ao PR para reavaliar."; } >> "$out"
+    return 0
   fi
   local title; title="$(gh pr view "$PR" --repo "$repo" --json title --jq .title)"
   git worktree remove --force ../work >/dev/null 2>&1 || true; rm -rf ../work; git worktree prune
