@@ -45,10 +45,13 @@ public static class MemoryGraph
                 y += height + 36;
             }
         }
+        // a relation finds its target by id; scanning every record for each relation made the build quadratic (the first record of an id wins, as before)
+        var byId = new Dictionary<string, AiMemoryRecord>(StringComparer.Ordinal);
+        foreach (var r in records) byId.TryAdd(r.Id, r);
         foreach (var m in records)
         {
             foreach (var other in m.RelatedMemoryIds)
-                if (nodes.TryGetValue(other, out var to) && records.FirstOrDefault(r => r.Id == other) is { } target)
+                if (nodes.TryGetValue(other, out var to) && byId.TryGetValue(other, out var target))
                     graph.Connect(nodes[m.Id], to, target.State == "superseded" ? "substitui" : "refina", target.State == "superseded" ? "substitui" : "refina");
             foreach (var path in m.RelatedPaths.Take(4))
             {

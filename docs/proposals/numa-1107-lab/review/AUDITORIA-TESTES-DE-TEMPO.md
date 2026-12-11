@@ -49,3 +49,8 @@ Verificada com uma carga sintética quadrática (falha: x55 contra limite x34) e
 
 Limitação: a razão não pega uma regressão por fator constante (por exemplo 10x mais lento e ainda linear); isso continua
 com os orçamentos `URBE_PERF=1` e as medições do PerformanceBudgetTests.
+
+
+## Seguimento (coordenador): MemoryGraph.Build
+
+O defeito super-linear de `MemoryGraph.Build` (relações achavam o alvo com `records.FirstOrDefault` por id) foi corrigido com um dicionário por id (o primeiro registro de um id vence, como antes). Teste novo `BuildingTheGraphGrowsNearLinearlyWithTheMemories` (2 mil -> 16 mil memórias, `Scaling.AssertNearLinear`): falhava antes da correção (x36,8 contra o limite x34, 1,5 s para 16 mil) e passa depois, 3 execuções seguidas. Era inofensivo na escala de hoje (~10 ms a 2 mil memórias); a correção evita o custo crescer com o histórico.
