@@ -36,11 +36,11 @@
       "kind": "automated",
       "result": "failed",
       "tested_commit": "586944612",
-      "evidence": "falhou 1 vez na suite completa rodada ao mesmo tempo que outras suites (gesto de deslizar dependente de tempo); passou 3/3 isolado. Nao e regressao do merge comprovada nem descartada"
+      "evidence": "falha em 818/818 -> 817/818 na suite completa (2 de 2 rodadas, tambem sem carga concorrente) e na classe EditorTests (3 de 3 com --no-build); passa isolado. Tambem falha no head anterior 8fc8ed27a em worktree limpo (EditorTests 9/10): nao vem do merge nem dos commits da Mai. Passava 818/818 no d399a3273 nesta mesma maquina; causa (dependencia de ordem/tempo do gesto) nao identificada"
     }
   ],
   "known_issues": [
-    "Gesto de deslizar do Client e sensivel a carga (ja visto no checkpoint 23); falhou 1/818 aqui.",
+    "Gesto de deslizar do Client (EditorTests.Source_DraggingAFingerScrolls) falha de forma reprodutivel na classe/suite nesta maquina, inclusive em 8fc8ed27a; passa isolado; causa nao identificada.",
     "Sem tabelas, login real, aparelho fisico, Prova A integral ou release. As evidencias Android/Linux da Mai (#1108 7629134714) sao dela, nao reproduzidas por mim.",
     "CI do merge ainda nao observado."
   ],
