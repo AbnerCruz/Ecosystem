@@ -31,3 +31,14 @@ Many Client tests use bounded polling loops of `i < 300` x 5-20 ms (1.5-6 s) tha
 ## Proof
 
 Three consecutive full runs under 4 busy-loop processes after all fixes: 802 total / 0 failed each (proof-1..3; 802 = 801 + the new regression test). Earlier: fixes 1 under stress 2 of 3 runs green; fixes 1-2 under stress 2 of 3 green (failures above were the next flake each time).
+
+## Round 3: sweep of the silent polling loops
+
+The "remaining risk" above is closed for the pattern `for (int i = 0; i < N && <waiting condition>; i++) <pump>`. One shared helper, `UiWait.UntilAsync(Func<bool> condition, string what, int timeoutMs = 30000, Action? each = null)` (`UiWait.cs`, Client tests only), pumps the dispatcher (5 ms steps, `each` for render ticks, layout passes or dialog clicks), returns as soon as the condition holds and throws `XunitException("Timed out after 30000 ms waiting for: <what>")` at the ceiling. Behaviour when the condition is met is unchanged (no added delay); only the timeout became an explicit failure.
+
+- Converted: 178 loops in 73 files (the 187 `i < N &&` loops found by grep, minus the ones below), including HistoryUiTests, RenameUiTests, Beta70VaultUiTests, ReaderFormatsUiTests, Publication{Images,Selection,Style,Studio,Video,...}UiTests, WorkspaceUiTests, Assistant*, Folder*, Pages*.
+- Left as they were on purpose (already followed by an assertion of the same condition or they drive the UI instead of waiting): `ApprovalDiffUiTests` (click loop), `ChatRefreshUiTests`, `EditorRedesignUiTests`, `StartupEarlyNoteUiTests` (asserted right after), `NotesSaveSchedulerTests.Until` and the local `Until` of `WorkspaceUiTests` (assert inside), `StorageFailureUiTests` and `VaultScaleBenchUiTests` (answer dialogs while the task runs), `TouchDebugUiTests` (closes dialogs).
+- Fixed-count settle loops without a condition (`for (i < 20) { Delay; RunJobs }`) are plain sleeps, not polling; not touched.
+- Real product defect found: none.
+
+Proof of round 3 (clean `git worktree` at the commit with the conversion, full Client suite): run 1 clean 802 total / 0 failed (6m05s); run 2 clean 802 / 0 failed (5m59s); run 3 under 4 busy-loop CPU processes 802 / 0 failed (8m30s). No timeout from `UiWait` was hit. Headless only, not a DEVICE claim.
