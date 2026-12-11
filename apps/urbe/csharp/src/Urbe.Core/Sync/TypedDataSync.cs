@@ -83,19 +83,19 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <summary>Journals the transaction (durable, offline), then applies it; a refused transaction leaves no trace in the journal.</summary>
     public CommitResult Commit(IReadOnlyList<DataOp> ops)
     {
-        var result = CommitLocal(ops);
+        var result = CommitLocal(ops, splittable: false);
         if (result.Seq > 0) Committed?.Invoke();
         return result;
     }
 
-    CommitResult CommitLocal(IReadOnlyList<DataOp> ops)
+    CommitResult CommitLocal(IReadOnlyList<DataOp> ops, bool splittable)
     {
         ArgumentNullException.ThrowIfNull(ops);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (ops.Count == 0) return _working.Commit(ops); // the store's own refusal of an empty transaction
-            var tx = new PendingTx(TxId(ops), ops.ToList(), false);
+            var tx = new PendingTx(TxId(ops), ops.ToList(), false, splittable);
             if (_journal.Pending.Any(p => p.TxId == tx.TxId)) return _working.Commit(ops);
             _journal.Pending.Add(tx);
             // the journal is written before anything is applied; if it cannot be written, nothing was applied and nothing will be sent
@@ -111,13 +111,17 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     /// <summary>
     /// Brings the tables of a store kept only on this device (before sync existed) into this one, once, as one local transaction:
-    /// each type at its current shape and each record with its stored values. The old files are left as they are. Returns the
-    /// number of records brought in; 0 when this store already has data or the old one has none.
+    /// each type at its current shape and each record with its stored values. A record is inserted after the records it points to,
+    /// whatever their ids; a reference inside a cycle is set by an update after every record exists. The old files are left as they
+    /// are. Revisions start again at 1 (the history before sync is not carried). The transaction may be sent in several parts when
+    /// the server's body limit asks for it. Returns the number of records brought in; 0 when this store already has data or the old
+    /// one has none.
     /// </summary>
     public int Adopt(ITypedDataStore local)
     {
         ArgumentNullException.ThrowIfNull(local);
         List<DataOp> ops;
+        int inserted;
         lock (_gate)
         {
             if (_working.Types.Count > 0 || _journal.Pending.Count > 0 || _journal.Cursor is not null || local.Types.Count == 0) return 0;
@@ -132,16 +136,42 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             }
             ops = [];
             foreach (var t in order) ops.Add(DataOp.CreateType(t with { Version = 1 }, "adopt:" + ReplicaId + ":type:" + t.Name));
-            foreach (var t in order)
-                foreach (var e in local.List(t.Name))
+
+            // records in dependency order (depth first: what a record points to goes in before it)
+            var types = order.ToDictionary(t => t.Name);
+            var all = new Dictionary<(string Type, string Id), EntityView>();
+            foreach (var t in order) foreach (var e in local.List(t.Name)) all[(t.Name, e.Id)] = e;
+            var state = new Dictionary<(string, string), int>();   // 1 = being placed, 2 = placed
+            var later = new List<(string Type, string Id, string Field, JsonNode? Value)>();
+            void Place((string Type, string Id) key)
+            {
+                if (state.TryGetValue(key, out var st) && st != 0) return;
+                state[key] = 1;
+                var t = types[key.Type];
+                var e = all[key];
+                var stored = new Dictionary<string, object?>();
+                foreach (var f in t.Fields.Where(f => f.Kind != FieldKind.Derived))
                 {
-                    var stored = t.Fields.Where(f => f.Kind != FieldKind.Derived)
-                        .ToDictionary(f => f.Name, f => (object?)e.Values.GetValueOrDefault(f.Name)?.DeepClone());
-                    ops.Add(DataOp.Insert(t.Name, stored, e.Id, "adopt:" + ReplicaId + ":" + t.Name + ":" + e.Id));
+                    var v = e.Values.GetValueOrDefault(f.Name)?.DeepClone();
+                    if (f.Kind == FieldKind.Reference && v is JsonValue jv && jv.TryGetValue<string>(out var target) && all.ContainsKey((f.RefType!, target)))
+                    {
+                        var dep = (f.RefType!, target);
+                        if (dep != key && state.GetValueOrDefault(dep) == 1 && !f.Required) { later.Add((key.Type, key.Id, f.Name, v)); v = null; }
+                        else if (dep != key) Place(dep);
+                    }
+                    stored[f.Name] = v;
                 }
+                ops.Add(DataOp.Insert(key.Type, stored, key.Id, "adopt:" + ReplicaId + ":" + key.Type + ":" + key.Id));
+                state[key] = 2;
+            }
+            foreach (var key in all.Keys) Place(key);
+            inserted = all.Count;
+            foreach (var g in later.GroupBy(l => (l.Type, l.Id)))
+                ops.Add(DataOp.Update(g.Key.Type, g.Key.Id, 1, g.ToDictionary(x => x.Field, x => (object?)x.Value),
+                    "adopt:" + ReplicaId + ":" + g.Key.Type + ":" + g.Key.Id + ":refs"));
         }
-        Commit(ops);
-        return ops.Count(o => o.Kind == OpKind.Insert);
+        if (CommitLocal(ops, splittable: true).Seq > 0) Committed?.Invoke();
+        return inserted;
     }
 
     // ================================================================ sync
@@ -171,9 +201,32 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             }
             List<PendingTx> toSend;
             lock (_gate) toSend = _journal.Pending.Where(p => !p.Pushed).ToList();
-            foreach (var tx in toSend)
+            long? max = null;
+            for (var i = 0; i < toSend.Count; i++)
             {
+                var tx = toSend[i];
                 var body = Body(tx.Ops);
+                max ??= authority.MaxBodyBytes();
+                if (Encoding.UTF8.GetByteCount(body) > max)
+                {
+                    lock (_gate)
+                    {
+                        var at = _journal.Pending.IndexOf(tx);
+                        if (tx.Splittable && tx.Ops.Count > 1 && at >= 0)
+                        {
+                            // an adopted table is many independent records: it goes in parts, in the same order, and reads the same
+                            var parts = Split(tx.Ops, max.Value).Select(p => new PendingTx(TxId(p), p, false, true)).ToList();
+                            _journal.Pending.RemoveAt(at);
+                            _journal.Pending.InsertRange(at, parts);
+                            toSend.InsertRange(i + 1, parts);
+                        }
+                        else
+                            // kept here, visible and unsent: refusing it would make it vanish from the table on this device
+                            Note(tx.TxId, "too-large", "Alteração maior que o limite do servidor; ela continua neste aparelho e não vai para os outros.");
+                        _journal.Save();
+                    }
+                    continue;
+                }
                 var hash = Sha256Hex(body);
                 var result = authority.PushRecord(new RecordPush(ReplicaId, WireOpId(tx.TxId), RecordType, tx.TxId, RecordPushKind.Put, null, hash, null, body, hash));
                 lock (_gate)
@@ -284,6 +337,22 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..32];
 
+    /// <summary>Consecutive parts whose bodies fit under <paramref name="max"/> bytes (a single operation above it stays alone).</summary>
+    static List<List<DataOp>> Split(List<DataOp> ops, long max)
+    {
+        var parts = new List<List<DataOp>>();
+        var current = new List<DataOp>();
+        long size = Encoding.UTF8.GetByteCount(Body([]));
+        foreach (var op in ops)
+        {
+            long add = Encoding.UTF8.GetByteCount(TypedJson.OpToJson(op).ToJsonString()) + 1;
+            if (current.Count > 0 && size + add > max) { parts.Add(current); current = []; size = Encoding.UTF8.GetByteCount(Body([])); }
+            current.Add(op); size += add;
+        }
+        if (current.Count > 0) parts.Add(current);
+        return parts;
+    }
+
     void Drop(PendingTx tx, string code, string message) { _journal.Pending.Remove(tx); Note(tx.TxId, code, message); }
 
     void Note(string txId, string code, string message)
@@ -330,11 +399,13 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     // ================================================================ journal (cursor, pending transactions, notices)
 
-    sealed class PendingTx(string txId, List<DataOp> ops, bool pushed)
+    sealed class PendingTx(string txId, List<DataOp> ops, bool pushed, bool splittable)
     {
         public string TxId { get; } = txId;
         public List<DataOp> Ops { get; } = ops;
         public bool Pushed { get; set; } = pushed;
+        /// <summary>Independent records (an adoption), so it may go to the server in parts.</summary>
+        public bool Splittable { get; } = splittable;
     }
 
     sealed class Journal
@@ -356,7 +427,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             j.Cursor = n["cursor"]?.GetValue<string>();
             j.Space = n["space"]?.GetValue<string>();
             foreach (var p in n["pending"]?.AsArray() ?? [])
-                j.Pending.Add(new PendingTx(p!["txId"]!.GetValue<string>(), p["ops"]!.AsArray().Select(o => TypedJson.OpFromJson(o!)).ToList(), p["pushed"]!.GetValue<bool>()));
+                j.Pending.Add(new PendingTx(p!["txId"]!.GetValue<string>(), p["ops"]!.AsArray().Select(o => TypedJson.OpFromJson(o!)).ToList(), p["pushed"]!.GetValue<bool>(), p["splittable"]?.GetValue<bool>() ?? false));
             foreach (var x in n["notices"]?.AsArray() ?? [])
                 j.Notices.Add(new TypedSyncNotice(x!["txId"]!.GetValue<string>(), x["code"]!.GetValue<string>(), x["message"]!.GetValue<string>()));
             return j;
@@ -370,7 +441,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 ["format"] = "numa.data.sync-journal/1", ["replicaId"] = ReplicaId, ["cursor"] = Cursor, ["space"] = Space,
                 ["pending"] = new JsonArray(Pending.Select(p => (JsonNode)new JsonObject
                 {
-                    ["txId"] = p.TxId, ["pushed"] = p.Pushed,
+                    ["txId"] = p.TxId, ["pushed"] = p.Pushed, ["splittable"] = p.Splittable,
                     ["ops"] = new JsonArray(p.Ops.Select(op => (JsonNode)TypedJson.OpToJson(op)).ToArray()),
                 }).ToArray()),
                 ["notices"] = new JsonArray(Notices.Select(x => (JsonNode)new JsonObject { ["txId"] = x.TxId, ["code"] = x.Code, ["message"] = x.Message }).ToArray()),

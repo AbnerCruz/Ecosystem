@@ -28,9 +28,9 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("sem rede");
     }
 
-    private async Task<TestHost> HostAsync()
+    private async Task<TestHost> HostAsync(long maxBody = 1024 * 1024)
     {
-        var host = await TestHost.StartAsync();
+        var host = await TestHost.StartAsync(maxBody);
         _hosts.Add(host);
         return host;
     }
@@ -411,6 +411,89 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Equal(Canon(reopened), Canon(b));
         foreach (var (name, text) in original)
             Assert.Equal(text, File.ReadAllText(Path.Combine(oldDir, name)));   // the original files are byte for byte the same
+    }
+
+    [Fact]
+    public async Task AnAdoptedTableAboveTheServerLimit_GoesInParts_AndARecordTooBigToSendStaysVisibleHere()
+    {
+        var host = await HostAsync(maxBody: 8192);
+        var oldDir = Path.Combine(_dir, "local-only");
+        var nota = new TypeDef("Nota", 1, [new FieldDef("titulo", FieldKind.Text, Required: true), new FieldDef("texto", FieldKind.Text)]);
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            local.Commit([DataOp.CreateType(nota)]);
+            for (var i = 0; i < 60; i++)
+                local.Commit([DataOp.Insert("Nota", V(("titulo", "n" + i), ("texto", new string('x', 300))), id: "n" + i.ToString("D2"))]);
+            local.Commit([DataOp.Insert("Nota", V(("titulo", "grande"), ("texto", new string('y', 10_000))), id: "zz-grande")]);
+        }
+        var a = Open("A");
+        using (var local = FileTypedDataStore.Open(oldDir)) Assert.Equal(61, a.Adopt(local));
+
+        var r = a.Sync(Online(host), SpaceA);
+        Assert.False(r.Interrupted, r.Error);
+        Assert.Equal(1, r.Pending);                                  // only the record bigger than the limit stays unsent
+        Assert.Equal("too-large", Assert.Single(a.Notices).Code);
+        Assert.Equal(61, a.List("Nota").Count);   // nothing disappeared on this device
+        Assert.True(a.Sync(Online(host), SpaceA).Pending == 1);       // a second sync neither sends it nor drops it
+        Assert.Single(a.Notices);
+
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Assert.Equal(60, b.List("Nota").Count);                      // every other record arrived, each once
+        Assert.Null(b.Get("Nota", "zz-grande"));
+        Assert.Empty(b.Notices);
+
+        a.Dispose();
+        var reopened = Open("A");
+        Assert.Equal(61, reopened.List("Nota").Count);               // still there after reopening, still waiting
+        Assert.Equal(1, reopened.PendingCount);
+    }
+
+    [Fact]
+    public async Task AdoptedRecordsThatPointToRecordsListedAfterThem_KeepReferencesAndFormulas_AfterReopening()
+    {
+        var host = await HostAsync();
+        var oldDir = Path.Combine(_dir, "local-only");
+        var categoria = new TypeDef("Categoria", 1, [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("pai", FieldKind.Reference, RefType: "Categoria")]);
+        var item = new TypeDef("Item", 1,
+        [
+            new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("categoria", FieldKind.Reference, Required: true, RefType: "Categoria"),
+            new FieldDef("preco", FieldKind.Number), new FieldDef("qtd", FieldKind.Number), new FieldDef("total", FieldKind.Derived, Expression: "preco * qtd"),
+        ]);
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            local.Commit([DataOp.CreateType(categoria), DataOp.CreateType(item)]);
+            local.Commit([DataOp.Insert("Categoria", V(("nome", "raiz")), id: "z-pai")]);
+            local.Commit([DataOp.Insert("Categoria", V(("nome", "folha"), ("pai", "z-pai")), id: "a-filho")]);        // the child's id sorts first
+            local.Commit([DataOp.Insert("Item", V(("nome", "cafe"), ("categoria", "a-filho"), ("preco", 4.0), ("qtd", 3.0)), id: "a-item")]);
+            local.Commit([DataOp.Insert("Categoria", V(("nome", "c1")), id: "c1")]);                                   // a cycle: c1 -> c2 -> c1
+            local.Commit([DataOp.Insert("Categoria", V(("nome", "c2"), ("pai", "c1")), id: "c2")]);
+            local.Commit([DataOp.Update("Categoria", "c1", 1, V(("pai", "c2")))]);
+        }
+        var dir = Path.Combine(_dir, "A");
+        using (var a = SyncedTypedDataStore.Open(dir))
+        using (var local = FileTypedDataStore.Open(oldDir))
+            Assert.Equal(5, a.Adopt(local));
+
+        static void Check(ITypedDataStore s)
+        {
+            string Ref(string type, string id, string field) => s.Get(type, id)!.Values[field]!.GetValue<string>();
+            Assert.Equal("z-pai", Ref("Categoria", "a-filho", "pai"));
+            Assert.Equal("a-filho", Ref("Item", "a-item", "categoria"));
+            Assert.Equal("c2", Ref("Categoria", "c1", "pai"));
+            Assert.Equal("c1", Ref("Categoria", "c2", "pai"));
+            Assert.Equal(12.0, s.Get("Item", "a-item")!.Values["total"]!.GetValue<double>());
+            Assert.All(new[] { ("Categoria", "z-pai"), ("Categoria", "a-filho"), ("Item", "a-item") }, k => Assert.Equal(1, s.Get(k.Item1, k.Item2)!.Revision));
+            Assert.Equal(3, s.Get("Categoria", "c1")!.Revision + s.Get("Categoria", "c2")!.Revision);   // one of the cycle got its reference by a later update
+        }
+        var reopened = Open("A");
+        Check(reopened);
+        Ok(reopened.Sync(Online(host), SpaceA));
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Check(b);
+        Assert.Equal(Canon(reopened), Canon(b));
+        Assert.Empty(b.Notices);
     }
 
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
