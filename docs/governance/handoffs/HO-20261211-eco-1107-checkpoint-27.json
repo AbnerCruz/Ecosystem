@@ -12,7 +12,7 @@
   "state": "working",
   "branch": "claude/festive-keller-whkoy0",
   "base_commit": "8fc8ed27a",
-  "commit": "57141e6d3",
+  "commit": "8c005cba3",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
@@ -23,14 +23,15 @@
     "Incorporada a correcao Core Android ja revisada pela Mai (cherry-pick de 7e744b98 e 51290c0 como fe1cb5abc e 33bd14a42): HttpSyncAuthority usa SendAsync; teste de transporte HTTP assincrono. Nao incorporei a branch de laboratorio nem arquivos de tabelas do Duet.",
     "Main (22 commits, WeBook e Instituicao) mesclada na branch em 586944612; unico conflito em decisions.json resolvido mantendo DEC-0073 da main e DEC-0074/0075 intactas, sem tocar gates, checks ou workflows.",
     "Teste Source_DraggingAFingerScrolls: causa provavel do 817/818 era o reset do offset sob a inercia da rolagem anterior (released 370 -> 307); o teste agora espera a nota parar antes de cada tentativa. Asserts inalterados.",
-    "CI de ba5cf203d: csharp-portable falhou em StudySession_ReferencesSourcesAndOpensOneInEstudo (IOException lendo Estudos/Fisica.grafo.json enquanto o app ainda gravava). O teste repete a leitura por ate 2 s quando o arquivo esta preso; Client 818/818 depois."
+    "CI de ba5cf203d: csharp-portable falhou em StudySession_ReferencesSourcesAndOpensOneInEstudo (IOException lendo Estudos/Fisica.grafo.json enquanto o app ainda gravava). O teste repete a leitura por ate 2 s quando o arquivo esta preso; Client 818/818 depois.",
+    "Exit 139 do host de teste do Client: o CI de 54c8dba8c capturou o dump (artefato urbe-native-client-snapshots/crash). A pilha gerenciada da thread que cai termina em sk_pngencoder_encode <- Avalonia ImageSavingHelper.SaveImage <- HeadlessUiTests.Snapshot (SIGSEGV 11). Esse caminho so roda no CI (URBE_SNAPSHOT_DIR). As capturas passam a ser gravadas por um escritor de PNG gerenciado (SnapshotPng); PNG validado (1280x760 RGBA, cores corretas); Client 818/818 com URBE_SNAPSHOT_DIR (201 capturas)."
   ],
   "verification": [
     {
       "check": "Check.cs e suites afetadas no estado mesclado",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "57141e6d3",
+      "tested_commit": "8c005cba3",
       "evidence": "Check 22/22; Core 2178/0 (1 ignorado); Sync 90/90; Institution 52/0 (5 ignorados); Client 818/818 apos a correcao do teste; EditorTests 6 de 6 rodadas; CI de ba5cf203d: numa-dinamico, institution, eco-sync e consistency verdes, urbe-checks vermelho so nesse teste"
     }
   ],
@@ -38,7 +39,8 @@
     "Sem tabelas, login real, aparelho fisico, Prova A integral ou release. As evidencias Android/Linux da Mai (#1108 7629134714) sao dela, nao reproduzidas por mim.",
     "CI do merge ainda nao observado.",
     "Causa do teste de gesto e inferida (falhava 1 de 4 antes, 0 de 6 depois); nao ha prova isolada da corrente de eventos.",
-    "Nao investiguei se o app grava o mapa da sessao mais de uma vez; a correcao e do lado do teste."
+    "Nao investiguei se o app grava o mapa da sessao mais de uma vez; a correcao e do lado do teste.",
+    "Exit 139: o ponto da queda esta provado pelo dump; a causa dentro do Skia (por que o encoder nativo falha) nao foi analisada, e so o CI mostra se o crash some. Corrupcao de memoria anterior nao esta descartada."
   ],
   "next_actions": [
     "Observar o CI do head; reexecutar a suite do Client sem carga concorrente se o gesto falhar de novo."
