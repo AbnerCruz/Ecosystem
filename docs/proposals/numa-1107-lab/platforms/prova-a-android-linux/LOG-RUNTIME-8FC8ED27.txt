@@ -1,0 +1,13 @@
+BANCADA SINTÉTICA / TRECHOS REDIGIDOS — versão-fonte 8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1
+Não contém tokens, caminhos privados, banco ou console bruto do operador.
+16:40:12 UTC: sys.boot_completed=1; ro.build.version.sdk=33; ro.product.cpu.abi=x86_64.
+ADB pm path: package app.urbe.nativepreview, base.apk presente.
+ADB dumpsys activity: ResumedActivity app.urbe.nativepreview/.MainActivity.
+ADB events inicial: am_anr com.android.systemui (SystemUIService); também com.android.phone, com.android.bluetooth e com.android.providers.media.module.
+A vista do app Android ficou acessível depois que o aviso do sistema foi fechado.
+Android UX primeira tentativa e botão manual: Erro na sincronização / A sincronização parou: Operation is not supported on this platform.
+Linux UX: Tudo sincronizado, conectado ao servidor local; sem ProvaA.md no vault.
+ADB reverse observado: mesma porta TCP do Android e do host, em loopback.
+16:51:38 UTC: HTTP/1.1 200 OK (GET /eco-sync/v1/info originado no shell do emulador).
+Corpo da resposta de metadados: {"contract":"eco-sync","version":"1.0","maxBodyBytes":1048576,"maxPullLimit":500}
+Baseline não satisfeita. Nenhuma edição offline, reabertura offline ou transferência Android-Linux validada.

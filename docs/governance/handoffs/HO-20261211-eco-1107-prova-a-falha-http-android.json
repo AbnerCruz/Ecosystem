@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-prova-a-falha-http-android",
+  "category": "BLOCKER",
+  "timestamp": "2026-12-11T16:52:48Z",
+  "agent": {
+    "id": "mai-prova-a",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "blocked",
+  "branch": "mai/eco-1107-prova-a-android-linux",
+  "base_commit": "310461c8863fd53ad9fa2ef88dd25e52cfdd18f4",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/RESULTADO-RUNTIME-8FC8ED27.md",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/LOG-RUNTIME-8FC8ED27.txt",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/android-sync-platform-error-8fc8ed27.png",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/linux-sync-local-ok-8fc8ed27.png",
+    "docs/governance/handoffs/HO-20261211-eco-1107-prova-a-falha-http-android.json"
+  ],
+  "work_completed": [
+    "Android API 33 x86_64 bootado, APK de teste instalado e a UI Android e Linux observadas com a mesma revisão e espaço sintético.",
+    "Falha HTTP do app Android reproduzida no botão manual; ponte e servidor local respondem HTTP 200 de dentro do emulador no endpoint de metadados."
+  ],
+  "verification": [
+    {
+      "check": "UI Android instalada e visível em emulador; UI Linux aberta",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1",
+      "evidence": "ADB sys.boot_completed=1, app em primeiro plano e capturas sintéticas na pasta do laboratório."
+    },
+    {
+      "check": "Controle de baseline Android → Linux no app",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1",
+      "evidence": "UI Android acusa PlatformNotSupported no sync; Linux não recebeu ProvaA.md. GET Android /info na mesma ponte retornou 200; não substitui pedido do app."
+    }
+  ],
+  "known_issues": [
+    "Sem stack da exceção capturada; o código do runtime móvel lança PlatformNotSupportedException no caminho síncrono usado pela autoridade de sync.",
+    "Resultados são de emulador/desktop e servidor sintético, sem dispositivo físico, tabelas, login real ou release."
+  ],
+  "blockers": [
+    "Cliente Android usa HttpClient.Send síncrono, incompatível com o handler móvel em uso. A baseline falha antes de iniciar a parte offline."
+  ],
+  "next_actions": [
+    "Dono do #1108 corrige o transporte com SendAsync e regressão usando handler apenas assíncrono; repete o runner desde a baseline no APK corrigido."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch separada, base exata, escopo, testes e próximo passo registrados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Servidor paralelo só loopback, espaço e dados sintéticos, emulador descartável, sem produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste unitário, emulador e aparelho não são equivalentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Jornada Android-Linux explicitamente pendente; nenhuma função em produção declarada."
+    }
+  ]
+}
