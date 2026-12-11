@@ -1,0 +1,9 @@
+{
+  "format": "numa.notes-lab-build/1",
+  "source_sha": "8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1",
+  "artifacts_sha256": {
+    "apk": "207a42652c0b1a5d0cbc81d0e406c6118da29ef9e26f4e875efb392b7e005d16",
+    "desktop": "515233a565c540e9e9b1c98a7160673e8af723c79ebdd3889ce5a61963d64d6a",
+    "server": "9001bbc784e09f13603a1c584ee4042a6b1ba3a95b140d9870095b7f409eecc2"
+  }
+}

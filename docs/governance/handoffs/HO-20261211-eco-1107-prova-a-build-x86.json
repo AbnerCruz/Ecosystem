@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-prova-a-build-x86",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T16:37:26Z",
+  "agent": {
+    "id": "mai-prova-a",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/eco-1107-prova-a-android-linux",
+  "base_commit": "56c52efe59ab384f7a033255b2d91a2bba21fd3a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/RESULTADO-BUILD-8FC8ED27.md",
+    "docs/proposals/numa-1107-lab/platforms/prova-a-android-linux/build-manifest-8fc8ed27.json",
+    "docs/governance/handoffs/HO-20261211-eco-1107-prova-a-build-x86.json"
+  ],
+  "work_completed": [
+    "Build Android Debug x86_64, Linux autocontido e servidor da mesma revisão 8fc8ed27, com manifesto local do wrapper."
+  ],
+  "verification": [
+    {
+      "check": "Build dos três artefatos e validação do APK x86_64",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1",
+      "evidence": "APK 54.275.751 B; aapt2 native-code x86_64; apksigner v2/v3 debug; hashes no manifesto publicado."
+    },
+    {
+      "check": "Jornada das notas Android emulador → desktop Linux",
+      "kind": "automated",
+      "result": "pending",
+      "tested_commit": "8fc8ed27a3a0c005d6fee2c004bc2a199ac497d1",
+      "evidence": "AVD não reportou boot na primeira sessão combinada. Nova tentativa preparada; sem nota editada/sincronizada no checkpoint."
+    }
+  ],
+  "known_issues": [
+    "Emulador não é aparelho; assinatura de debug não é distribuição; manifesto local não é atestado remoto."
+  ],
+  "blockers": [
+    "AVD novo exige 7372,80 MB para inicialização de userdata; primeiro boot TCG da cópia da bancada foi encerrado antes de sys.boot_completed, causa não confirmada."
+  ],
+  "next_actions": [
+    "Tentar boot em sessão única com memória liberada; rodar jornada guiada com o manifesto se o guest iniciar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch separada, base exata, escopo, testes e próximo passo registrados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Servidor paralelo só loopback, espaço e dados sintéticos, emulador descartável, sem produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste unitário, emulador e aparelho não são equivalentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Jornada Android-Linux explicitamente pendente; nenhuma função em produção declarada."
+    }
+  ]
+}
