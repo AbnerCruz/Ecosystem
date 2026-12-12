@@ -1,0 +1,5 @@
+== Mai jobs
+njb_8c371c99893d02b5ed4e exe_58f14078d805424bdf82 blocked [('01 A luz.md', 'written', 2, 'doc_ba0bbaf0-7477-471b-988e-417345518fd9', '664edc0a1e')]
+== servidor
+1 tenant-a doc_9b33b647-de0a-4566-bf86-ae804b2e9bc4 Lab.md
+2 mai-writer doc_ba0bbaf0-7477-471b-988e-417345518fd9 Mai/Curso Fotossíntese/01 A luz.md

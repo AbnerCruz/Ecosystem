@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-40",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:42:45Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "cfd3335eb",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-mai-numa/ProvaBHarness.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-ORCAMENTO-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-b-orcamento/"
+  ],
+  "work_completed": [
+    "Prova B, limite de custo pelo Numa real no Linux (X11 real): limite digitado no formulario; pedido para em 'Parou no limite' (1 de 4, 0,0028 USD simulado) com texto de orientacao; Mai blocked, 1 recibo, nada escrito enquanto parado; dono da Mai aumenta o limite (operacao de laboratorio, a do teste HTTP); mesmo pedido/execucao retoma ate Pronto 4 de 4, recibo 01 inalterado, 4 registros sem duplicata, sha256 em disco = recibos. Provedor priced com precos simulados; sem gasto. Harness ganhou ECO_PROVAB_PRICED e raise-budget (so laboratorio)."
+  ],
+  "verification": [
+    {
+      "check": "Prova B limite de custo pelo aplicativo (Linux X11 real, capturas e snapshots)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cfd3335eb",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-B-ORCAMENTO-APP-LINUX.md e evidence/prova-b-orcamento; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; modelo simulado e precos simulados; loopback sem TLS.",
+    "A-1 segue com a equipe da Mai.",
+    "CI de cfd3335eb: android-runtime-smoke, csharp-client-native (windows) e csharp-portable cancelados, nao verificados; nao repus o CI.",
+    "Limite com app fechado, combinado com aprovacao e outras moedas nao provados."
+  ],
+  "next_actions": [
+    "Re-execucao de jobs cancelados por quem tem autoridade sobre o CI; re-execucao da Prova B pela Mai no head; revisao independente."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}
