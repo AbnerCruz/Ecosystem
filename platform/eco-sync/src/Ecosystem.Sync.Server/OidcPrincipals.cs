@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -16,13 +17,20 @@ public sealed record OidcResolverOptions
     public required string Issuer { get; init; }
     /// <summary>The <c>aud</c> that names this service. A token minted for another service (another audience) is refused.</summary>
     public required string Audience { get; init; }
-    public required IReadOnlyList<SecurityKey> SigningKeys { get; init; }
+    /// <summary>Fixed keys. Ignored when <see cref="KeySource"/> is set.</summary>
+    public IReadOnlyList<SecurityKey> SigningKeys { get; init; } = [];
+    /// <summary>Keys that can change while the server runs (rotation), e.g. <see cref="JwksFileKeySource"/>.</summary>
+    public ISigningKeySource? KeySource { get; init; }
     public TimeSpan ClockSkew { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>Asymmetric algorithms only: a shared-secret (HS*) token or an unsigned one is never accepted.</summary>
     public IReadOnlyList<string> Algorithms { get; init; } = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256];
     public int MaxTokenLength { get; init; } = 16 * 1024;
     /// <summary>JOSE <c>typ</c> of a JWT access token (RFC 9068 §4): an ID token or any other JWT from the same issuer is refused.</summary>
     public IReadOnlyList<string> AccessTokenTypes { get; init; } = ["at+jwt", "application/at+jwt"];
+    /// <summary>RFC 9068 §2.2 profile: the claim naming the client (default <c>client_id</c>; a laboratory issuer that only emits <c>azp</c> can name that).</summary>
+    public string ClientIdClaim { get; init; } = "client_id";
+    /// <summary>RFC 9068 §2.2 profile: <c>jti</c> and <c>iat</c> are required (also what token revocation and audit key on).</summary>
+    public bool RequireTokenIdAndIssuedAt { get; init; } = true;
 
     public static IReadOnlyList<SecurityKey> KeysFromJwks(string jwksJson) => new JsonWebKeySet(jwksJson).GetSigningKeys().ToList();
 }
@@ -87,14 +95,18 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
     private readonly OidcResolverOptions _options;
     private readonly ISpaceGrants _grants;
     private readonly ISessionRevocations _revocations;
+    private readonly ISigningKeySource _keys;
 
     /// <summary>Revocation is required, never silently off: a store with nothing revoked is the explicit "none yet".</summary>
     public OidcAccessTokenResolver(OidcResolverOptions options, ISpaceGrants grants, ISessionRevocations revocations)
     {
         ArgumentNullException.ThrowIfNull(grants);
         ArgumentNullException.ThrowIfNull(revocations);
-        if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) || options.SigningKeys.Count == 0 || options.AccessTokenTypes.Count == 0)
-            throw new ArgumentException("issuer, audience, access token types and at least one signing key are required", nameof(options));
+        if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) || options.AccessTokenTypes.Count == 0)
+            throw new ArgumentException("issuer, audience and access token types are required", nameof(options));
+        if (string.IsNullOrWhiteSpace(options.ClientIdClaim)) throw new ArgumentException("client id claim is required", nameof(options));
+        _keys = options.KeySource ?? new StaticKeySource(options.SigningKeys);
+        if (_keys.Current().Count == 0) throw new ArgumentException("at least one signing key is required", nameof(options));
         _options = options;
         _grants = grants;
         _revocations = revocations;
@@ -102,7 +114,7 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
         {
             ValidIssuer = options.Issuer,
             ValidAudience = options.Audience,
-            IssuerSigningKeys = options.SigningKeys,
+            IssuerSigningKeyResolver = (_, _, _, _) => _keys.Current(),   // read on every token: rotated keys apply without restart
             ValidAlgorithms = options.Algorithms,
             ValidTypes = options.AccessTokenTypes,
             IgnoreTrailingSlashWhenValidatingAudience = false,   // the audience is matched exactly
@@ -125,9 +137,87 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
         if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt) return null;
         var subject = jwt.Subject;
         if (string.IsNullOrEmpty(subject)) return null;
+        if (!jwt.TryGetPayloadValue<string>(_options.ClientIdClaim, out var client) || string.IsNullOrEmpty(client)) return null;
+        if (_options.RequireTokenIdAndIssuedAt)
+        {
+            if (string.IsNullOrEmpty(jwt.Id) || !jwt.TryGetPayloadValue<long>("iat", out var iat)) return null;
+            if (DateTimeOffset.FromUnixTimeSeconds(iat) > DateTimeOffset.UtcNow + _options.ClockSkew) return null;   // issued in the future
+        }
         var sessionId = jwt.TryGetPayloadValue<string>("sid", out var sid) && !string.IsNullOrEmpty(sid) ? sid : null;
         var tokenId = string.IsNullOrEmpty(jwt.Id) ? null : jwt.Id;
         if (_revocations.IsRevoked(subject, sessionId, tokenId)) return null;
         return new Principal(subject, _grants.For(subject));
+    }
+}
+
+/// <summary>Where the resolver reads the issuer's current signing keys, on every token.</summary>
+public interface ISigningKeySource
+{
+    IReadOnlyList<SecurityKey> Current();
+}
+
+public sealed class StaticKeySource(IReadOnlyList<SecurityKey> keys) : ISigningKeySource
+{
+    public IReadOnlyList<SecurityKey> Current() => keys;
+}
+
+/// <summary>
+/// A JWKS document the operator keeps up to date on disk (copied from the issuer). Checked at most every <c>checkEvery</c>;
+/// a changed file replaces the keys, so a rotation needs no restart and a removed key stops verifying. An unreadable,
+/// unparseable or keyless update is NOT applied: the last good keys stay and <see cref="LastError"/> says why. The first
+/// load must succeed (fail closed at start). Does no network fetch.
+/// </summary>
+public sealed class JwksFileKeySource : ISigningKeySource
+{
+    private readonly string _path;
+    private readonly TimeSpan _checkEvery;
+    private readonly object _lock = new();
+    private IReadOnlyList<SecurityKey> _keys;
+    private string _hash;
+    private DateTime _checkedAt;
+
+    public string? LastError { get; private set; }
+
+    public JwksFileKeySource(string path, TimeSpan? checkEvery = null)
+    {
+        _path = path;
+        _checkEvery = checkEvery ?? TimeSpan.FromSeconds(30);
+        var text = File.ReadAllText(path);
+        _keys = Parse(text) ?? throw new ArgumentException("JWKS sem chave de assinatura utilizável", nameof(path));
+        _hash = Hash(text);
+        _checkedAt = DateTime.UtcNow;
+    }
+
+    private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
+    private static IReadOnlyList<SecurityKey>? Parse(string text)
+    {
+        try
+        {
+            var keys = OidcResolverOptions.KeysFromJwks(text).Where(k => k is not SymmetricSecurityKey && k is not JsonWebKey { Kty: "oct" }).ToList();
+            return keys.Count == 0 ? null : keys;
+        }
+        catch (Exception) { return null; }   // any unreadable document is "no usable key"
+    }
+
+    public IReadOnlyList<SecurityKey> Current()
+    {
+        lock (_lock)
+        {
+            if (DateTime.UtcNow - _checkedAt < _checkEvery) return _keys;
+            _checkedAt = DateTime.UtcNow;
+            string text;
+            try { text = File.ReadAllText(_path); }
+            catch (IOException e) { LastError = e.Message; return _keys; }
+            catch (UnauthorizedAccessException e) { LastError = e.Message; return _keys; }
+            var hash = Hash(text);
+            if (hash == _hash) return _keys;
+            var parsed = Parse(text);
+            if (parsed is null) { LastError = "JWKS novo sem chave utilizável; mantidas as chaves anteriores"; return _keys; }
+            _keys = parsed;
+            _hash = hash;
+            LastError = null;
+            return _keys;
+        }
     }
 }

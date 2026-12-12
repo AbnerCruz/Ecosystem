@@ -220,7 +220,7 @@ public sealed class SqliteAuthorizationTests
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer, Audience = Audience, TokenType = "at+jwt", IssuedAt = now, NotBefore = now.AddMinutes(-1), Expires = now.AddMinutes(5),
-            Claims = new Dictionary<string, object> { ["sub"] = sub, ["sid"] = sid, ["jti"] = Guid.NewGuid().ToString("N") },
+            Claims = new Dictionary<string, object> { ["sub"] = sub, ["sid"] = sid, ["client_id"] = "numa-lab", ["jti"] = Guid.NewGuid().ToString("N") },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
         });
     }

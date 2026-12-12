@@ -67,8 +67,9 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 - **Sem provedor de identidade real na rota.** O executável só usa `DevStaticTokenResolver` (tokens estáticos,
   `ECO_SYNC_DEV_TOKENS`), **somente desenvolvimento e teste**, e se recusa a iniciar sem ele. Existem como biblioteca de
   laboratório, **não ligadas ao executável** até fechar a revisão P10 e a prova P11 (#1113): `OidcAccessTokenResolver`
-  (P10: emissor, audiência exata, `typ` de token de acesso RFC 9068, validade e assinatura assimétrica; principal = `sub`
-  estável; revogação obrigatória) e `SqliteAuthorization` (P12: permissões por espaço e revogações de sessão, token e conta
+  (P10: emissor, audiência exata, `typ` de token de acesso e claims `client_id`, `jti` e `iat` do RFC 9068, validade e
+  assinatura assimétrica; principal = `sub` estável; revogação obrigatória; chaves de um JWKS em arquivo trocadas sem
+  reinício, com atualização ruim ignorada e a última boa mantida) e `SqliteAuthorization` (P12: permissões por espaço e revogações de sessão, token e conta
   num arquivo próprio, separado do histórico, valendo na requisição seguinte; titularidade do espaço em registro próprio,
   distinta das permissões: só o primeiro dono de um espaço **novo** o provisiona, histórico preexistente sem dono só ganha
   dono por associação explícita do operador, e um dono nunca é substituído). Comandos de operador no arquivo de laboratório:
