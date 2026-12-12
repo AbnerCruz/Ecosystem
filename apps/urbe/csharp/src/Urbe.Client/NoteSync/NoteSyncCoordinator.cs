@@ -455,6 +455,13 @@ public sealed class NoteSyncCoordinator
         catch (ObjectDisposedException) { return 0; }
     }
 
+    /// <summary>Why table changes keep waiting after a cycle that finished: the tables belong to another space, so they never go (null otherwise).</summary>
+    private string? TypedOtherSpace()
+    {
+        try { return TypedData?.Invoke() is { BoundToOtherSpace: true, PendingCount: > 0 } ? SyncedTypedDataStore.OtherSpaceMessage : null; }
+        catch (ObjectDisposedException) { return null; }
+    }
+
     private void Publish()
     {
         var ops = _host.Engine.Operations;
@@ -473,7 +480,7 @@ public sealed class NoteSyncCoordinator
                 (noteConflicts > 0 ? "O servidor tinha outro texto numa nota. O seu texto foi guardado numa cópia chamada “… (conflito …)”; abra as duas e fique com o que quiser. " : "")
                 + string.Join(" ", assetAttention.Take(2).Select(a => a.Message)) + (assetAttention.Count > 2 ? " (e mais " + (assetAttention.Count - 2) + ")" : ""), _lastSyncedAt, _offline);
         else if (pending > 0 || _offline || _deferred is not null || _lastSyncedAt is null || _reconcileQueued == 1)
-            status = new NoteSyncStatus(NoteSyncPhase.Pending, pending, 0, _deferred ?? (_offline ? "Sem conexão com o servidor. As alterações estão guardadas e seguem quando a conexão voltar." : null), _lastSyncedAt, _offline);
+            status = new NoteSyncStatus(NoteSyncPhase.Pending, pending, 0, _deferred ?? (_offline ? "Sem conexão com o servidor. As alterações estão guardadas e seguem quando a conexão voltar." : null) ?? TypedOtherSpace(), _lastSyncedAt, _offline);
         else status = new NoteSyncStatus(NoteSyncPhase.UpToDate, 0, 0, problems.Count > 0 ? "Não foi possível registrar: " + string.Join("; ", problems.Take(3)) : null, _lastSyncedAt);
         if (status == _status) return;
         _status = status;

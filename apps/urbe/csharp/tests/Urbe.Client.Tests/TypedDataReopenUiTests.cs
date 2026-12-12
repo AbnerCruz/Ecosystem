@@ -302,6 +302,7 @@ public sealed partial class HeadlessUiTests
             Assert.Equal(NoteSyncPhase.Pending, rig.Status.Phase);
             Assert.Equal(1, rig.Status.Pending);
             Assert.Equal("1 alteração para enviar", rig.Status.Label);
+            Assert.Equal(SyncedTypedDataStore.OtherSpaceMessage, rig.Status.Detail);   // and why it does not go
             return true;
         }
         finally

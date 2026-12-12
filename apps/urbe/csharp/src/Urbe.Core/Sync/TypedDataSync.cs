@@ -42,6 +42,8 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public const string BodyFormat = "numa.data.tx/1";
     const string JournalName = "sync.json", ConfirmedName = "confirmed", WorkingName = "working", NextName = "working.next", RebuildName = "rebuild";
     const int MaxNotices = 200;
+    /// <summary>What a sync for another space than the store's says (the summary's error, and the app's sync status while changes wait).</summary>
+    public const string OtherSpaceMessage = "Estas tabelas pertencem a outro espaço de sincronização; nada foi enviado nem recebido.";
 
     readonly object _gate = new();
     readonly string _root;
@@ -255,7 +257,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 }
                 _otherSpace = _journal.Space != key;
                 if (_otherSpace)
-                    return new TypedSyncSummary(0, 0, 0, 0, _journal.Pending.Count, false, "Estas tabelas pertencem a outro espaço de sincronização; nada foi enviado nem recebido.", OtherSpace: true);
+                    return new TypedSyncSummary(0, 0, 0, 0, _journal.Pending.Count, false, OtherSpaceMessage, OtherSpace: true);
                 if (_journalStale) { _journal.Save(); _journalStale = false; }
                 rebuild = _needsRebuild;   // a change kept after a storage failure is applied by the rebuild at the end
             }
