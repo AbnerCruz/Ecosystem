@@ -148,4 +148,18 @@ public sealed class TableFormBlockTests : IDisposable
         using var db = WithClients();
         Assert.True(TableFormBlock.Submit(db, "Pedidos", new Dictionary<string, string> { ["Cliente"] = "c3" }).Saved);
     }
+
+    [Fact]
+    public void TheOptionsOfAReference_LabelByName_TellTwoEqualNamesApart_AndKeepTheStableId()
+    {
+        var db = WithClients();
+        var field = TableFormBlock.Fields(db, "Pedidos")!.Single(f => f.Name == "Cliente");
+        var options = TableFormBlock.Options(db, field);
+        Assert.Equal(3, options.Count);
+        Assert.Contains(options, o => o.Id == "c1" && o.Label == "Ana");
+        var bias = options.Where(o => o.Id is "c2" or "c3").ToList();
+        Assert.Equal(2, bias.Select(o => o.Label).Distinct().Count());
+        Assert.All(bias, o => Assert.StartsWith("Bia · código ", o.Label));
+        Assert.Empty(TableFormBlock.Options(db, TableFormBlock.Fields(db, "Pedidos")!.Single(f => f.Name == "Valor")));
+    }
 }

@@ -7,6 +7,9 @@ namespace Urbe.Core.Data;
 /// <summary>What a ```formulario block names: the typed table whose rows it adds.</summary>
 public sealed record TableFormSpec(string Table);
 
+/// <summary>One row a reference field can point to: the stable id (what is stored) and a label a person can tell apart.</summary>
+public sealed record TableFormOption(string Id, string Label);
+
 /// <summary>What pressing "Salvar" did: the new row's id, or what is wrong with each field (nothing is written then).</summary>
 public sealed record TableFormResult(bool Saved, string? RowId, IReadOnlyDictionary<string, string> Errors, string? Message);
 
@@ -33,6 +36,22 @@ public static partial class TableFormBlock
     /// <summary>The stored (not derived) fields of the table, or null when it does not exist.</summary>
     public static IReadOnlyList<FieldDef>? Fields(ITypedDataStore store, string table) =>
         store.GetType(table) is { } def ? def.Fields.Where(f => f.Kind != FieldKind.Derived).ToList() : null;
+
+    /// <summary>
+    /// The rows a reference field can choose from, labelled by the first text column of the referenced table. Rows whose label repeats (or is empty)
+    /// carry a short code so two people with the same name can be told apart; nothing is ever chosen for the person.
+    /// </summary>
+    public static IReadOnlyList<TableFormOption> Options(ITypedDataStore store, FieldDef field)
+    {
+        if (field.Kind != FieldKind.Reference || field.RefType is not { } target) return [];
+        var shown = store.GetType(target)?.Fields.FirstOrDefault(f => f.Kind == FieldKind.Text);
+        var rows = store.List(target).Select(r => (r.Id, Name: shown is null ? "" : Plain(r.Values.GetValueOrDefault(shown.Name)).Trim())).ToList();
+        var repeated = rows.GroupBy(r => Fold(r.Name)).Where(g => g.Count() > 1 || g.Key.Length == 0).SelectMany(g => g).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        return rows.Select(r => new TableFormOption(r.Id, repeated.Contains(r.Id)
+                ? (r.Name.Length == 0 ? "(sem nome)" : r.Name) + " · código " + r.Id[..Math.Min(8, r.Id.Length)]
+                : r.Name))
+            .OrderBy(o => o.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
 
     public static TableFormResult Submit(ITypedDataStore store, string table, IReadOnlyDictionary<string, string> texts)
     {

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-63",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T18:56:01Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "fa8069bf5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/TableFormBlock.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TableFormBlockView.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TableFormBlockTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TableFormBlockUiTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-checkpoint-63.json"
+  ],
+  "work_completed": [
+    "P23-b: campo de referência do formulário vira seleção (ComboBox) com rótulo legível e id estável gravado; opção vazia; nomes iguais distinguidos por código curto; só Salvar grava."
+  ],
+  "verification": [
+    {
+      "check": "TableFormBlock (Core 17) e TableForm_ (Client 5)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "fa8069bf5",
+      "evidence": "testes focais, 0 falhas; working tree com a mudança no momento do teste; suítes completas não reexecutadas"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; seleção não testada em aparelho (toque, layout, lista longa).",
+    "Testes escritos junto com a implementação, não red-first.",
+    "Suítes completas Core/Client não reexecutadas; só os focais.",
+    "Referência digitada por nome/id continua aceita na camada Core (Submit); a interface usa seleção."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
