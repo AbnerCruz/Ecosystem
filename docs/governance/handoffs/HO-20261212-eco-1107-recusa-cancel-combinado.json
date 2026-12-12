@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-recusa-cancel-combinado",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:56:43Z",
+  "agent": {
+    "id": "mai-recusa-cancel",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/numa-1107-recusa-cancel-combinado",
+  "base_commit": "c2d525df8c95c96e707db79eaaa8aa6986d936f5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Mai.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.Mai.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiClient.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiContract.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MaiUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Mai/MaiContractTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-recusa-cancel-combinado.json"
+  ],
+  "work_completed": [
+    "Correção localizada de UX A-1, reconciliada com o checkpoint 38 C-1 da Prova B. Base c2d525df contém o cancelamento corrigido; portado o candidato 0c725d25, sem gravar na branch da #1108 ou na branch de recusa original.",
+    "Pedido encerrado (Cancelado, Falhou ou Pronto) não oferece Aprovar/Recusar mesmo se o executor ainda listar uma aprovação. O pedido ativo que aguarda aprovação oferece ambos. O teste do checkpoint 38 agora verifica ambos os controles nas três variantes terminais.",
+    "Recusa local anuncia 'Recusa registrada para esta ação.' somente quando a Mai confirma rejected. Falta de recibo não vira prova de recusa: mostra 'Entrega não confirmada' sem código interno. Falha distinta continua 'Falhou'. Não houve mudança de regra, API, permissões ou persistência.",
+    "Confronto: as evidências Linux da recusa e do cancelamento observaram autorização/zero efeitos; este candidato preserva ambas as correções de apresentação. O anúncio de confirmação sem mudança de foco segue a orientação WCAG 2.2 §4.1.3 (referência externa: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+  ],
+  "verification": [
+    {
+      "check": "Revisão estática do estado combinado",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c2d525df8c95c96e707db79eaaa8aa6986d936f5",
+      "evidence": "Comparação dos blobs com ancestral comum 9aa208aab: quatro arquivos intactos na base; nos dois sobrepostos, guard de terminal e regressão preservados. A evidência verifica a base e simulação do diff, não executa o produto."
+    },
+    {
+      "check": "Core MaiContractTests e UI HeadlessUiTests.Mai_* no combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A sessão que fez a reconciliação dispõe de checkout somente leitura. Comandos em apps/urbe/csharp: dotnet build tests/Urbe.Core.Tests; dotnet build tests/Urbe.Client.Tests; executar os DLLs Debug com -class '*MaiContractTests' e -method '*Mai_*', respectivamente."
+    }
+  ],
+  "known_issues": [
+    "Este head não foi exercitado na janela real nem em aparelho. Não integrado nem publicado. A confirmação da recusa é local à ação reconhecida, não um histórico durável."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Compilar e rodar as suítes focadas num checkout gravável; se possível reexecutar ambas as jornadas no app com serviços de laboratório, depois encaminhar ao autor da #1108 para integração governada (sem duplicar a Prova B em execução)."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-CANCELAR-APP-LINUX.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A Mai continua autoridade do estado canonical e da confirmação da ação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem modificação de contratos compartilhados, executor, regra de acesso ou credenciais."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Sem alegação de prova em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Candidato e testes distinguem revisão estática, execução e integração."
+    }
+  ]
+}

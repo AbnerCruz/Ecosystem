@@ -76,8 +76,13 @@ public sealed class HttpMaiClient : IMaiClient
 
     public async Task<MaiJob> GetAsync(string jobId, CancellationToken ct = default) => MaiJob.Parse(Object(await Call(MaiJobContract.Get, new JsonObject { ["id"] = jobId }, ct)));
 
-    public Task ApproveAsync(string approvalId, bool approve, CancellationToken ct = default)
-        => Call(MaiJobContract.Decide, new JsonObject { ["id"] = approvalId, ["decision"] = approve ? "approved" : "rejected" }, ct);
+    public async Task ApproveAsync(string approvalId, bool approve, CancellationToken ct = default)
+    {
+        var decision = approve ? "approved" : "rejected";
+        var data = await Call(MaiJobContract.Decide, new JsonObject { ["id"] = approvalId, ["decision"] = decision }, ct).ConfigureAwait(false);
+        if (data is not JsonObject receipt || receipt["state"]?.ToString() != decision)
+            throw new MaiRefusedException("invalid_response", "A Mai não confirmou sua decisão.", 0);
+    }
 
     public Task CancelAsync(string executionId, CancellationToken ct = default) => Call(MaiJobContract.Cancel, new JsonObject { ["id"] = executionId }, ct);
 
