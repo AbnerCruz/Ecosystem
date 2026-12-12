@@ -5,6 +5,9 @@
 # table arrives, the server goes down, a row is created on the table, the Android process is killed, the app is opened again (the row is
 # there and waiting), the server comes back, and the Linux client checks one single arrival with references and totals.
 set -u
+exec 2>&1
+trap 'echo "fim do roteiro: linha $LINENO, código $?"' EXIT
+step() { echo "== $*"; }
 PKG=app.urbe.nativepreview
 OUT=apps/urbe/csharp/artifacts/android-smoke
 LAB=/tmp/tables-lab
@@ -116,9 +119,12 @@ alive "relaunch"
 PID2=$(adb shell pidof "$PKG" | tr -d '\r')
 echo "processo antes: $PID1, depois: $PID2" | tee "$OUT/processo.txt"
 [ "$PID1" != "$PID2" ] || fail "same process"
+step "reaberto: abrir a tabela"
 intent --ez urbe.table true
 sleep 4
+screen > "$OUT/05a.xml"; echo "--- reaberto:"; texts "$OUT/05a.xml"
 tap_named "Pessoa"; sleep 2
+step "reaberto: procurar a linha"
 expect 'text="6"' 05-reaberto
 expect "esperando para ir" 05-reaberto-esperando 10
 shot 05-reaberto
