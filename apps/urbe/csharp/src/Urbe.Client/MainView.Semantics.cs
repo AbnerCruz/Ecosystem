@@ -64,12 +64,31 @@ public sealed partial class MainView
         var invalidation = _semanticFeed.Advance(_semanticCache.Current);
         if (invalidation.Notes.Count == 0) return;
         SemanticsInvalidated?.Invoke(invalidation);
-        if (Editor.Current is not { } note || _store.Get(note.Path) is not { } doc || !invalidation.Notes.Contains(doc.Id)) return;
+        if (Editor.Current is not { } note || _store.Get(note.Path) is not { } doc) return;
+        // P21: a variable used inside a ```dados block is not a reference of the note (code is literal), so the note is not in the
+        // invalidation; its reading is drawn again when any declaration moved and one of its blocks names a variable
+        if (!invalidation.Notes.Contains(doc.Id))
+        {
+            if (Editor.IsVisible && DataBlocksNameVariables(doc.Content) && Editor.Surface.RefreshSemanticReading()) SemanticRefreshes = SemanticRefreshes with { Reading = SemanticRefreshes.Reading + 1 };
+            return;
+        }
         var counts = SemanticRefreshes;
         if (Editor.IsVisible && Editor.Surface.RefreshSemanticReading()) counts = counts with { Reading = counts.Reading + 1 };
         if (Editor.Connections.IsVisible) { ShowEditorConnections(); counts = counts with { Connections = counts.Connections + 1 }; }
         if (Editor.SemanticInspector.IsVisible) { ShowSemanticInspector(Editor.SemanticInspector.Inspection?.Name); counts = counts with { Inspector = counts.Inspector + 1 }; }
         SemanticRefreshes = counts;
+    }
+
+    private static bool DataBlocksNameVariables(string markdown)
+    {
+        bool inBlock = false;
+        foreach (var raw in markdown.Replace("\r", "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("```", StringComparison.Ordinal)) { inBlock = !inBlock && Urbe.Core.Data.DataBlock.IsLanguage(line[3..]); continue; }
+            if (inBlock && line.Contains('@')) return true;
+        }
+        return false;
     }
 
     private void WireSemantics()
@@ -82,6 +101,7 @@ public sealed partial class MainView
             ShowSemanticInspector(name);
             await going;
         };
+        Editor.Surface.DataCode = code => CurrentSemantics() is { } s ? SemanticText.Render(s.Index, s.NoteId, code, wholeNote: false).Text : code;
         Editor.Surface.SemanticReading = block => CurrentSemantics() is { } s ? SemanticText.Render(s.Index, s.NoteId, block, wholeNote: false).Text : block;
     }
 
