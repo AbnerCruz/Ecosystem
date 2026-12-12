@@ -359,6 +359,14 @@ public sealed class NoteSyncCoordinator
         {
             _error = "O servidor respondeu de um jeito que o Numa não entende (" + e.Message + "). Nada foi perdido; as alterações continuam guardadas e serão enviadas quando isso for resolvido.";
         }
+        catch (System.Net.WebException e)
+        {
+            // Android's own HTTP handler says a lost connection this way ("unexpected end of stream" while the server is down), and a
+            // WebException is an InvalidOperationException: it was taken for a fault and never tried again (seen on the emulator, #1109).
+            // It is a connection that failed: offline, and tried again like any other
+            _lastException = e;
+            retry = Classify(e);
+        }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or SyncJournalCorruptException or SyncJournalVersionException)
         {
             _lastException = e; _error = Readable(e);
@@ -366,9 +374,8 @@ public sealed class NoteSyncCoordinator
         }
         catch (Exception e) when (e is not (NotSupportedException or ObjectDisposedException or OperationCanceledException))
         {
-            // a failure this client does not know by type, like the network exception of Android's own HTTP handler ("unexpected end of
-            // stream" when the server is down): it is said, and the sync is tried again later like any lost connection, so what waits goes
-            // out by itself when the server is back (before, the worker said it and stood still until the next change)
+            // a failure this client does not know by type (another platform's own network exception): it is said, and the sync is
+            // tried again later like a lost connection, so what waits goes out by itself (before, the worker stood still until a change)
             _lastException = e; _error = Readable(e);
             retry = true;
         }
