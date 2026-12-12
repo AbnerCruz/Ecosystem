@@ -45,8 +45,6 @@ sealed class ReleaseNotesDialogs(Activity activity)
     {
         if (_historyContent is not { } content || _history is not { } history) return;
         content.RemoveAllViews();
-        Text(content, $"Versão no SOURCE: {history.SourceVersion.Value ?? "indisponível"}"
-            + (history.SourceVersion.Availability == Availability.Stale ? " (último estado)" : ""));
         Text(content, $"Instalada: {history.InstalledVersion.Value ?? "não conhecida — ainda não consultada"}"
             + (history.InstalledVersion.Availability == Availability.Stale ? " (último estado)" : ""));
         Text(content, history.Releases.Count == 0 ? "Mais recente publicada: indisponível"

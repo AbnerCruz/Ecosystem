@@ -12,7 +12,8 @@ public sealed record HubSnapshot(
     PastNowNext Timeline,
     IReadOnlyDictionary<string, Datum<IReadOnlyList<ReleaseInfo>>> ProductReleases,
     bool Stale,
-    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? ReleaseChannels = null);
+    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? ReleaseChannels = null,
+    bool DistributionProfileUnavailable = false);
 
 /// <summary>
 /// Carrega o estado do Ecosystem a partir do repositório e do GitHub — só leitura, nada é gravado de volta, nada é inventado.
@@ -32,6 +33,22 @@ public sealed class HubLoader
         _http = http;
         _options = options;
         _releaseProvider = releaseProvider;
+    }
+
+    /// <summary>Biblioteca do usuário: lê identidade, distribuição e versões publicadas, sem consultar desenvolvimento.</summary>
+    public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default)
+    {
+        var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
+        var eco = files.ReadTextAsync("ecosystem.json", ct);
+        var profile = files.ReadTextAsync(DistributionReader.ProfilePath, ct);
+        await Task.WhenAll(eco, profile).ConfigureAwait(false);
+
+        // Versão no código e versão publicada são informações distintas.
+        var products = eco.Result.Value is { } json ? EcosystemReader.ReadProducts(json, _ => null, eco.Result.Source) : [];
+        var channels = ReadChannels(products, profile.Result);
+        var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
+        return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
+            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profile.Result));
     }
 
     public async Task<HubSnapshot> LoadAsync(CancellationToken ct = default)
@@ -85,9 +102,30 @@ public sealed class HubLoader
         timeline = TimelineGitHub.AddGitHub(timeline, ghT.Result, o.Branch);
         timeline = timeline with { Notes = notes.Concat(timeline.Notes).ToList() };
 
-        // Canal operacional declarado pelo perfil. SOURCE e DISTRIBUTION não são intercambiáveis.
-        var releases = new Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>>();
-        var channels = products.ToDictionary(p => p.Id, p => DistributionReader.ReleaseChannelFor(p, profileT.Result, o.Repository));
+        var channels = ReadChannels(products, profileT.Result);
+        var releases = await ReadProductReleases(products, channels, ghT.Result.Releases, ct).ConfigureAwait(false);
+        return new HubSnapshot(products, timeline, releases, Stale: false, channels,
+            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profileT.Result));
+    }
+
+    Dictionary<string, Datum<ReleaseChannel>> ReadChannels(IEnumerable<ProductSummary> products, Datum<string> profile) =>
+        products.ToDictionary(p => p.Id, p => DistributionReader.ReleaseChannelFor(p, profile, _options.Repository));
+
+    async Task<Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>>> ReadProductReleases(
+        IEnumerable<ProductSummary> products, IReadOnlyDictionary<string, Datum<ReleaseChannel>> channels,
+        Datum<IReadOnlyList<ReleaseInfo>>? ownReleases, CancellationToken ct)
+    {
+        // A resposta do mesmo repositório pode atender vários canais, cada um com seu filtro declarado.
+        var byRepository = new Dictionary<string, Task<Datum<IReadOnlyList<ReleaseInfo>>>>(StringComparer.OrdinalIgnoreCase);
+        if (ownReleases is not null) byRepository[_options.Repository.FullName] = Task.FromResult(ownReleases);
+        Task<Datum<IReadOnlyList<ReleaseInfo>>> Read(ReleaseChannel channel)
+        {
+            if (_releaseProvider is not null) return _releaseProvider(channel).ReadReleasesAsync(ct);
+            var repo = channel.Repository;
+            if (!byRepository.TryGetValue(repo.FullName, out var request))
+                byRepository[repo.FullName] = request = new GitHubReader(_http, repo, _options.Token).ReadReleasesAsync(ct);
+            return request;
+        }
         var releaseTasks = products
             .Select(async p =>
             {
@@ -96,8 +134,7 @@ public sealed class HubLoader
                     return (p.Id, Data: Datum<IReadOnlyList<ReleaseInfo>>.Missing(channel.Source, channel.Note));
                 try
                 {
-                    var data = _releaseProvider is null && c.Repository.FullName.Equals(o.Repository.FullName, StringComparison.OrdinalIgnoreCase)
-                        ? ghT.Result.Releases : await (_releaseProvider?.Invoke(c) ?? new GitHubReader(_http, c.Repository, o.Token)).ReadReleasesAsync(ct).ConfigureAwait(false);
+                    var data = await Read(c).ConfigureAwait(false);
                     return (p.Id, Data: GitHubReader.ForChannel(data, c));
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -105,9 +142,7 @@ public sealed class HubLoader
                 { return (p.Id, Data: Datum<IReadOnlyList<ReleaseInfo>>.Missing(channel.Source, "provider de releases indisponível")); }
             })
             .ToList();
-        foreach (var (id, data) in await Task.WhenAll(releaseTasks).ConfigureAwait(false)) releases[id] = data;
-
-        return new HubSnapshot(products, timeline, releases, Stale: false, channels);
+        return (await Task.WhenAll(releaseTasks).ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.Data);
     }
 
     static async Task<Dictionary<string, string?>> ReadAll(RepositoryFileSource files, IEnumerable<string> paths, CancellationToken ct)
