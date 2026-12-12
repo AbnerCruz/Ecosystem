@@ -422,6 +422,46 @@ public sealed partial class Platform
             throw new DomainException("forbidden", "Not a participant of this conversation", 403);
     }
 
+    private static JsonObject ConfirmLegacyMessageReceipt(Ctx x, JsonObject args, JsonNode? previous)
+    {
+        var conv = previous?["conversation_id"]?.GetValue<string>();
+        var id = previous?["id"]?.GetValue<string>();
+        if (conv is null || id is null) throw MessageRetryConflict();
+        RequireParticipant(x, conv);
+
+        var requested = J.Opt(args, "conversation_id");
+        if (requested is not null)
+        {
+            if (!string.Equals(requested, conv, StringComparison.Ordinal)) throw MessageRetryConflict();
+        }
+        else
+        {
+            var target = J.Opt(args, "to_principal_id");
+            if (target is null || target == x.Actor.PrincipalId || Db.Scalar(x.C, x.Tx, """
+                SELECT 1 FROM conversations c WHERE c.id=$c AND kind='direct'
+                    AND (SELECT COUNT(*) FROM participants WHERE conversation_id=c.id)=2
+                    AND EXISTS(SELECT 1 FROM participants WHERE conversation_id=c.id AND principal_id=$a)
+                    AND EXISTS(SELECT 1 FROM participants WHERE conversation_id=c.id AND principal_id=$b)
+                """, ("$c", conv), ("$a", x.Actor.PrincipalId), ("$b", target)) is null)
+                throw MessageRetryConflict();
+        }
+
+        var stored = Db.Row(x.C, x.Tx, "SELECT id,seq,body,refs FROM messages WHERE id=$i AND conversation_id=$c AND sender_id=$s",
+            ("$i", id), ("$c", conv), ("$s", x.Actor.PrincipalId)) ?? throw MessageRetryConflict();
+        return MessageReceipt(conv, stored, J.Req(args, "body"), J.S(args["refs"] as JsonArray ?? new JsonArray()));
+    }
+
+    private static DomainException MessageRetryConflict() =>
+        new("idempotency_conflict", "Retry id already used for a different message", 409);
+
+    private static JsonObject MessageReceipt(string conv, Dictionary<string, object?> stored, string body, string refsJson)
+    {
+        if (!string.Equals(body, (string)stored["body"]!, StringComparison.Ordinal) ||
+            !string.Equals(refsJson, (string)stored["refs"]!, StringComparison.Ordinal))
+            throw MessageRetryConflict();
+        return new JsonObject { ["id"] = (string)stored["id"]!, ["conversation_id"] = conv, ["seq"] = (long)stored["seq"]! };
+    }
+
     private JsonObject SendMessage(Ctx x, string conv, string body, JsonArray refs, string? requestId)
     {
         RequireParticipant(x, conv);
@@ -431,12 +471,7 @@ public sealed partial class Platform
                 SELECT id, seq, body, refs FROM messages
                 WHERE conversation_id=$c AND sender_id=$s AND client_request_id=$r
                 """, ("$c", conv), ("$s", x.Actor.PrincipalId), ("$r", requestId)) is { } prior)
-        {
-            if (!string.Equals(body, (string)prior["body"]!, StringComparison.Ordinal) ||
-                !string.Equals(refsJson, (string)prior["refs"]!, StringComparison.Ordinal))
-                throw new DomainException("idempotency_conflict", "Retry id already used for a different message", 409);
-            return new JsonObject { ["id"] = (string)prior["id"]!, ["conversation_id"] = conv, ["seq"] = (long)prior["seq"]! };
-        }
+            return MessageReceipt(conv, prior, body, refsJson);
         if (x.Actor.IsOwner) Db.Exec(x.C, x.Tx, "INSERT OR IGNORE INTO participants VALUES($c,$p)", ("$c", conv), ("$p", x.Actor.PrincipalId));
         var seq = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "UPDATE conversations SET last_seq=last_seq+1 WHERE id=$c RETURNING last_seq", ("$c", conv)));
         var id = Ids.New("msg");

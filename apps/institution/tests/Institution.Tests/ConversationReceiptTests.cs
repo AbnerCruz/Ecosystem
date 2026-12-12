@@ -56,6 +56,38 @@ public sealed class ConversationReceiptTests
         Assert.Single(Assert.IsType<JsonArray>(items!["items"]));
     }
     [Fact]
+    public void EachClientUsesExactlyOneReceiptModeAndLegacyStillReadsTheOriginal()
+    {
+        using var t = new Inst();
+        var recipient = t.Id("principals.create_human", new() { ["name"] = "Leitora" });
+        var direct = new JsonObject { ["to_principal_id"] = recipient, ["body"] = "Bons estudos." };
+        var first = t.P.Execute(t.Owner, "messages.send", direct, "legacy-sent")!;
+        Assert.True(JsonNode.DeepEquals(first, t.P.Execute(t.Owner, "messages.send", direct, "legacy-sent")));
+        var conv = first["conversation_id"]!.ToString();
+        var unsupported = Message(conv, "new-client", "Valide a configuração.");
+        Ex.Throws(() => t.P.Execute(t.Owner, "messages.send", unsupported, "new-legacy"), "invalid_argument");
+        var history = t.P.Execute(t.Owner, "messages.list", new() { ["conversation_id"] = conv });
+        Assert.Single(Assert.IsType<JsonArray>(history!["items"]));
+    }
+
+    [Fact]
+    public void TheCommandAuditDoesNotCopyMessageContentOrIdentifiersForRetry()
+    {
+        using var t = new Inst();
+        var conv = t.Id("conversations.create", new() { ["title"] = "Estudo", ["participants"] = new JsonArray() });
+        var args = Message(conv, "audit-test-1", "Conteúdo privado da conversa");
+        args["refs"] = new JsonArray("ref-test-01");
+        t.P.Execute(t.Owner, "messages.send", args);
+        var metadata = t.P.Db.Read(c => (string)Db.Scalar(c, null, "SELECT params FROM audit WHERE action='messages.send'")!);
+        var audit = Assert.IsType<JsonObject>(JsonNode.Parse(metadata));
+        Assert.Equal(conv, audit["conversation_id"]!.ToString());
+        Assert.True(audit["has_references"]!.GetValue<bool>());
+        Assert.DoesNotContain("Conteúdo privado", metadata);
+        Assert.DoesNotContain("audit-test-1", metadata);
+        Assert.DoesNotContain("ref-test-01", metadata);
+    }
+
+    [Fact]
     public void SchemaFourHistoryRemainsReadableAfterTheAdditiveUpgrade()
     {
         var dir = Directory.CreateTempSubdirectory("inst-messages-v4-");

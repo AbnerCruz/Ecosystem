@@ -105,7 +105,11 @@ public sealed partial class Platform
         idempotencyKey ??= J.Opt(args, "idempotency_key");
         JsonSchema.Validate(def.Schema, clean, "args");
 
-        if (idempotencyKey != null)
+        var isMessage = name == "messages.send";
+        if (isMessage && idempotencyKey is not null && clean.ContainsKey("client_request_id"))
+            throw new DomainException("invalid_argument", "Use client_request_id or the legacy Idempotency-Key for messages, not both");
+
+        if (idempotencyKey != null && !isMessage)
         {
             var prior = Db.Read(c => Db.Row(c, null, "SELECT command, result FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", idempotencyKey), ("$p", actor.PrincipalId)));
             if (prior != null)
@@ -129,6 +133,13 @@ public sealed partial class Platform
             return 0;
         });
 
+        // Conversation contents and retry IDs belong to the message store, not the command audit.
+        var auditArgs = isMessage ? new JsonObject
+        {
+            ["conversation_id"] = J.Opt(clean, "conversation_id"),
+            ["has_references"] = clean["refs"] is JsonArray { Count: > 0 },
+        } : clean;
+
         JsonNode? result;
         try
         {
@@ -136,9 +147,23 @@ public sealed partial class Platform
             {
                 Mode.Mutate => Db.Write((c, tx) =>
                 {
-                    var r = def.Handler(new Ctx(this, actor, c, tx), clean);
+                    var ctx = new Ctx(this, actor, c, tx);
+                    if (isMessage) Authz.EnsureActive(c, tx, actor);
+                    if (isMessage && idempotencyKey is not null)
+                    {
+                        // Legacy message receipts remain compatible but use the current message authority.
+                        var prior = Db.Row(c, tx, "SELECT command,result FROM idempotency WHERE key=$k AND principal_id=$p",
+                            ("$k", idempotencyKey), ("$p", actor.PrincipalId));
+                        if (prior is not null)
+                        {
+                            if ((string)prior["command"]! != name)
+                                throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
+                            return ConfirmLegacyMessageReceipt(ctx, clean, J.P((string)prior["result"]!));
+                        }
+                    }
+                    var r = def.Handler(ctx, clean);
                     if (approvalId != null) Db.Exec(c, tx, "UPDATE approvals SET used_at=$n, state='used' WHERE id=$i AND used_at IS NULL", ("$n", Ids.Ts(Clock.Now)), ("$i", approvalId));
-                    Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), clean, "ok");
+                    Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), auditArgs, "ok");
                     if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
                         ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
@@ -149,7 +174,7 @@ public sealed partial class Platform
         }
         catch (DomainException ex)
         {
-            if (def.Mode != Mode.Query) Db.Write((c, tx) => { Journal.Audit(c, tx, Clock, actor, name, null, clean, "error:" + ex.Code); return 0; });
+            if (def.Mode != Mode.Query) Db.Write((c, tx) => { Journal.Audit(c, tx, Clock, actor, name, null, auditArgs, "error:" + ex.Code); return 0; });
             throw;
         }
         if (def.Mode != Mode.Query) NotifyEvents();
