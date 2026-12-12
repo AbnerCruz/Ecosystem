@@ -279,6 +279,13 @@ public sealed class TypedDataTableView : Border
 
     private T Keyed<T>(T control, string key) where T : Control { control.Tag = key; _focusable[key] = control; return control; }
 
+    /// <summary>Shows the store as it is now (another device's changes arrived by sync).</summary>
+    public void Refresh()
+    {
+        if (Selected is null || _store.GetType(Selected) is null) Selected = _store.Types.FirstOrDefault()?.Name;
+        Rebuild();
+    }
+
     private void Rebuild(string? focus = null)
     {
         focus ??= FocusKey();
