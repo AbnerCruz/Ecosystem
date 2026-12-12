@@ -160,4 +160,49 @@ public sealed partial class HeadlessUiTests
             try { Directory.Delete(otherDevice, true); } catch (IOException) { }
         }
     }, CancellationToken.None));
+    /// <summary>
+    /// A row added with no connection: the table says at once that a change waits to go (before, the caption kept saying only where the
+    /// table lives until a sync that could not come, or until the app was opened again). When the connection is back it goes, and the
+    /// caption says so.
+    /// </summary>
+    [Fact]
+    public async Task TypedData_ARowAddedWithNoConnection_IsSaidToBeWaiting_AtOnce() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousRoot = MainView.TypedDataFolder;
+        var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedwait-" + Guid.NewGuid().ToString("N"));
+        MainView.TypedDataFolder = typedRoot;
+        try
+        {
+            using var rig = await OpenSyncRigAsync();
+            var tableDir = (string)typeof(MainView).GetMethod("TypedDataDirectory", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.View, null)!;
+            using (var legacy = FileTypedDataStore.Open(tableDir))
+            {
+                legacy.Commit([DataOp.CreateType(new TypeDef("Compras", 1, [new FieldDef("Item", FieldKind.Text, Required: true)]))]);
+                legacy.Commit([DataOp.Insert("Compras", new Dictionary<string, object?> { ["Item"] = "Caneta" }, id: "r1")]);
+            }
+            Assert.Null(Enable(rig));
+            rig.View.ShowTypedData();
+            Dispatcher.UIThread.RunJobs();
+            var panel = rig.View.TypedDataPanel!;
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
+
+            rig.Remote.Offline = true;
+            FieldNamed(panel, "Novo Item").Text = "Borracha";
+            ClickButtonWithText(panel, "Adicionar linha");
+            Assert.Null(panel.Table.Error);
+            Assert.True(await SyncWait(() => panel.SyncText == "1 alteração esperando para ir aos outros aparelhos.", 2000), panel.SyncText);
+            await Pump(300);
+            Assert.Equal("1 alteração esperando para ir aos outros aparelhos.", panel.SyncText);   // the failed sync does not take it away
+            Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+
+            rig.Remote.Offline = false;
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 2 && panel.SyncText == TypedDataPanel.LocalText, 10000), panel.SyncText);
+            return true;
+        }
+        finally
+        {
+            MainView.TypedDataFolder = previousRoot;
+            try { Directory.Delete(typedRoot, true); } catch (IOException) { }
+        }
+    }, CancellationToken.None));
 }

@@ -81,6 +81,15 @@ public sealed class TypedDataPanel : Grid
     public void ShowSync(int pending, IReadOnlyList<TypedSyncNotice> notices, bool otherSpace = false)
     {
         Table.Refresh();
+        ShowWaiting(pending, notices, otherSpace);
+    }
+
+    /// <summary>
+    /// Only the caption, after a change made here: what waits to go is said at once, also with no connection (the table itself is already
+    /// up to date on this device, so it is not rebuilt).
+    /// </summary>
+    public void ShowWaiting(int pending, IReadOnlyList<TypedSyncNotice> notices, bool otherSpace = false)
+    {
         var text = LocalText;
         if (pending > 0) text = pending == 1 ? "1 alteração esperando para ir aos outros aparelhos." : pending + " alterações esperando para ir aos outros aparelhos.";
         if (notices.Count > 0)
