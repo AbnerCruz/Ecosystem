@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-hub-p40-estado-instalado",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T16:51:19.566Z",
+  "agent": {
+    "id": "mai-hub-p40",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/p40-hub-biblioteca-20261212",
+  "base_commit": "16d888f99682458f4d40d2ddad8586473e77b955",
+  "commit": "9186f558e2a02be6517131a5914df6d256cf65d5",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-hub-p40-estado-instalado.json"
+  ],
+  "work_completed": [
+    "P40 de #1113, fatia 2: a Biblioteca Android distingue a versão publicada da instalação local. Só mostra instalado mediante verificação atual da identidade já aprovada e do certificado do pacote pelo Android. Sem consulta ou vínculo confirmado, exibe não verificada; não encontrado ou não visível e identidade não confirmada são distintos.",
+    "O dado local nunca é salvo no cache de releases, não infere atualização e não cria ações. A lista se atualiza com a verificação existente e mudanças de instalação; permissões, lista de visibilidade do Android, hash, confiança e botões de instalação/abertura continuam sob a política anterior."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests (Linux, .NET 10.0.16)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9186f558e2a02be6517131a5914df6d256cf65d5",
+      "evidence": "288/288; os dois novos casos falharam com o comportamento de referência e passaram. O estado da release em cache e o estado do pacote atual permanecem distintos; sem aprovação/identidade não há confirmação de instalação."
+    },
+    {
+      "check": "dotnet build Hub.Android (Debug, android-x64, SDK 36 / JDK Temurin 21 verificado)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9186f558e2a02be6517131a5914df6d256cf65d5",
+      "evidence": "0 erros, 40 avisos. APK local de depuração, SHA-256 0e996be48139fbd8aefa0a9d03e9cb8d6acbc775930997b355b311cefc75dd87; árvore de código verificada: 7f29d84ce7f9e191d3d336e4c0af9907e2a40084."
+    }
+  ],
+  "known_issues": [
+    "A descoberta de vínculos já aprovados depende da escolha elegível de artefato existente; sem uma escolha verificada, o estado fica desconhecido mesmo se o pacote estiver no aparelho. Não é prova de ausência nem ampliação de visibilidade.",
+    "O AVD Android 13 parou antes de iniciar ou instalar: exige 7372,80 MB para userdata, acima de 2862,40 MB e 2665,17 MB nas duas tentativas. Isso não valida/disprova a execução nativa. Nenhuma release, publicação ou alteração de produção.",
+    "Identidade pública e prefixos ainda seguem o catálogo atual. Não conclui P40 integral nem P41/P42."
+  ],
+  "next_actions": [
+    "Reproduzir instalação visual em AVD com espaço, sem tratar compilação como execução. Rodar o fluxo oficial somente depois de revisão e candidatura elegível.",
+    "Consolidar identidade pública e prefixos declarativos do catálogo com a autoridade existente, mantendo os IDs, pacotes e canais técnicos."
+  ],
+  "blockers": [],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "docs/product-plans/hub/08-Requisitos-testes-e-evidencias.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Estado instalado lê o Android; a release lê o canal; cache não atribui instalação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Vínculos, certificado, visibilidade e verificação de ações preservados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Compilação e testes explícitos; não houve execução Android."
+    }
+  ]
+}
