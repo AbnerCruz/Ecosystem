@@ -48,8 +48,10 @@ alive() { adb shell pidof "$PKG" > /dev/null || fail "$PKG is not running after:
 
 # 0. the disposable server and the Linux client (built here; the emulator waits)
 echo "$ROW" > "$LAB/wanted.txt"
-(ECO_TABLES_LAB_DIR=$LAB dotnet test --project tests/eco-sync-numa/Ecosystem.Sync.NumaTests.csproj -c Release --filter-method "*Lab_TablesServerAndLinuxClient*" > "$OUT/harness.log" 2>&1 &)
-for i in $(seq 1 900); do [ -f "$LAB/ready" ] && break; sleep 1; done
+# from its own folder: its global.json picks the Microsoft.Testing.Platform runner (the repository root would pick VSTest)
+HLOG="$PWD/$OUT/harness.log"
+(cd tests/eco-sync-numa && ECO_TABLES_LAB_DIR=$LAB dotnet test --project Ecosystem.Sync.NumaTests.csproj -c Release --filter-method "*Lab_TablesServerAndLinuxClient*" > "$HLOG" 2>&1 &)
+for i in $(seq 1 900); do [ -f "$LAB/ready" ] && break; grep -q "error MSB\|error CS\|Unknown switch" "$HLOG" 2>/dev/null && break; sleep 1; done
 echo "laboratório pronto em ${i}s"
 [ -f "$LAB/ready" ] || fail "the laboratory server did not start (harness.log)"
 cp "$LAB/info.json" "$OUT/info.json"; cat "$LAB/info.json"; echo
