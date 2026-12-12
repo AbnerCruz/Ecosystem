@@ -259,6 +259,27 @@ public class HubLoaderTests
     }
 
     [Fact]
+    public async Task TheReleaseHistoryTracksTheSameCurrentObservationAsTheLibrary()
+    {
+        var snapshot = await Make().Item1.LoadLibraryAsync(T);
+        var local = new InstalledObservation(InstalledObservationState.Verified, "1.0.0", 1);
+        var library = HubScreenBuilder.BuildLibrary(snapshot, _ => local);
+        var line = Assert.Single(Assert.Single(library.Sections).Lines, x => x.ProductId == "alpha");
+        var history = ReleaseHistoryBuilder.Build(snapshot, "alpha", local.AsHistoryVersion());
+
+        Assert.Contains(local.StatusText, line.Detail);
+        Assert.Equal(local.StatusText, history.InstalledVersion.Note);
+        Assert.Equal("1.0.0", history.InstalledVersion.Value);
+        Assert.True(history.Changes.Comparable);
+
+        var unverified = new InstalledObservation(InstalledObservationState.Unverified);
+        var after = ReleaseHistoryBuilder.Build(snapshot, "alpha", unverified.AsHistoryVersion());
+        Assert.Equal("Instalação não verificada.", after.InstalledVersion.Note);
+        Assert.Null(after.InstalledVersion.Value);
+        Assert.False(after.Changes.Comparable);
+    }
+
+    [Fact]
     public async Task ReadsOnlyJsonFilesOfTheHandoffsFolderAndNeverWrites()
     {
         var (loader, fake) = Make();

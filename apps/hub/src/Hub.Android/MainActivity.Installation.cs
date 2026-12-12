@@ -105,14 +105,14 @@ public sealed partial class MainActivity
         bool installedUnavailable = false;
         try { if (trust is not null) installed = HubInstaller.Installed(this, trust.PackageId); }
         catch (Exception) { installedUnavailable = true; }
+        var observation = installedUnavailable ? new InstalledObservation(InstalledObservationState.Unverified)
+            : InstallationPolicy.ObserveInstalled(trust, installed);
         _install!.Enabled = !_refreshing && !busy && !transfer.Active && !installedUnavailable && trust is not null && downloadMatches;
-        _install.Text = installed is null ? "Instalar" : "Atualizar";
+        _install.Text = observation.ActionText;
         _openProduct!.Enabled = !_refreshing && _installConfirmation is null && !_checkingInstall && trust is not null && installed is not null && InstallationPolicy.TrustedPackage(trust, installed);
         _cancelInstall!.Enabled = _checkingInstall || HubInstaller.Preparing || HubInstaller.HasOperation(this);
         _installationStatus.Text = (trust is null ? "Instalação/abertura bloqueadas: identidade ou certificado sem aprovação atual. Canal independente continua disponível."
-            : installedUnavailable ? "Estado instalado indisponível; instalação bloqueada."
-            : installed is null ? "Pacote não encontrado/acessível no Android."
-            : $"Instalado: {installed.VersionName ?? "versão sem nome"} ({installed.VersionCode}).") + "\n" + HubInstaller.Message;
+            : observation.StatusText + (installedUnavailable ? " Instalação bloqueada." : "")) + "\n" + HubInstaller.Message;
     }
 
     async void ConfirmInstallation()
@@ -131,8 +131,9 @@ public sealed partial class MainActivity
             if (_destroyed || ct.IsCancellationRequested) return;
             if (trust is null) { HubInstaller.SetMessage("Aprovação/canal atual indisponível. Não foi iniciada instalação."); return; }
             var installed = HubInstaller.Installed(this, trust.PackageId);
-            _installConfirmation = new AlertDialog.Builder(this).SetTitle(installed is null ? "Instalar " + choice.ProductName : "Atualizar " + choice.ProductName)
-                .SetMessage($"{trust.PackageId}\n{choice.Tag}\nInstalado: {installed?.VersionName ?? "não encontrado"}\n"
+            var observation = InstallationPolicy.ObserveInstalled(trust, installed);
+            _installConfirmation = new AlertDialog.Builder(this).SetTitle($"{observation.ActionText}: {choice.ProductName}")
+                .SetMessage($"{trust.PackageId}\n{choice.Tag}\n{observation.StatusText}\n"
                     + "O pacote e os bytes serão reconferidos. A confirmação do Android ainda será necessária."
                     + (trust.PublicDevelopmentKey ? "\nChave pública de desenvolvimento: não comprova autoria." : ""))
                 .SetNegativeButton("Cancelar", (_, _) => { })
@@ -188,5 +189,6 @@ public sealed partial class MainActivity
         if (_destroyed || _startupFailed) return;
         UpdateDownloadControls(); // também atualiza os controles de instalação
         RenderLibrary();
+        _releaseNotes?.Refresh(_snapshot, _refreshing);
     });
 }

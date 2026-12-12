@@ -52,15 +52,7 @@ public static class HubScreenBuilder
             if (channel?.Value is not null && (channel.Availability == Availability.Stale || history.State == ReleaseHistoryState.Stale))
                 detail += " Mostrando o último estado conhecido.";
             if (installed?.Invoke(id) is { } local)
-                detail += "\n" + (local.State switch
-                {
-                    InstalledObservationState.Verified when !string.IsNullOrWhiteSpace(local.VersionName)
-                        => $"Instalado: {local.VersionName}.",
-                    InstalledObservationState.Verified => "Instalado. Versão não informada.",
-                    InstalledObservationState.NotFoundOrHidden => "Não encontrado ou não visível no Android.",
-                    InstalledObservationState.Untrusted => "Pacote encontrado; identidade não confirmada.",
-                    _ => "Instalação não verificada.",
-                });
+                detail += "\n" + local.StatusText;
             return new ScreenLine(product.Name.Value ?? id, detail, id);
         }).ToList();
 

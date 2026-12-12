@@ -11,7 +11,31 @@ public sealed record AndroidPackageEvidence(string PackageId, long VersionCode, 
     IReadOnlyList<string> CurrentSigners);
 public sealed record InstallVerdict(bool Allowed, string Message);
 public enum InstalledObservationState { Unverified, NotFoundOrHidden, Untrusted, Verified }
-public sealed record InstalledObservation(InstalledObservationState State, string? VersionName = null, long? VersionCode = null);
+public sealed record InstalledObservation(InstalledObservationState State, string? VersionName = null, long? VersionCode = null)
+{
+    bool HasVerifiedVersion => State == InstalledObservationState.Verified && !string.IsNullOrWhiteSpace(VersionName);
+
+    public string StatusText => State switch
+    {
+        InstalledObservationState.Verified when HasVerifiedVersion => $"Instalado: {VersionName}.",
+        InstalledObservationState.Verified => "Instalado. Versão não informada.",
+        InstalledObservationState.NotFoundOrHidden => "Não encontrado ou não visível no Android.",
+        InstalledObservationState.Untrusted => "Pacote encontrado; identidade não confirmada.",
+        _ => "Instalação não verificada.",
+    };
+
+    public string ActionText => State switch
+    {
+        InstalledObservationState.Verified => "Atualizar",
+        InstalledObservationState.Untrusted => "Conferir pacote",
+        _ => "Instalar",
+    };
+
+    // O histórico não compara nem divulga versão que não foi confirmada pelo SO e pelo vínculo aprovado.
+    public Datum<string> AsHistoryVersion() => HasVerifiedVersion
+        ? Datum<string>.From(VersionName!, "Android") with { Note = StatusText }
+        : Datum<string>.Missing("Android", StatusText);
+}
 
 public static class InstallationPolicy
 {

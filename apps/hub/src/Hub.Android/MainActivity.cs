@@ -87,8 +87,8 @@ public sealed partial class MainActivity : Activity
         root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
         SetContentView(root);
 
-        _releaseNotes = new ReleaseNotesDialogs(this);
-        _renderer = new ScreenRenderer(this, productsContent, id => _releaseNotes.ShowHistory(ReleaseHistoryBuilder.Build(_snapshot, id, loading: _refreshing)));
+        _releaseNotes = new ReleaseNotesDialogs(this, ObserveLibraryInstallation);
+        _renderer = new ScreenRenderer(this, productsContent, id => _releaseNotes.ShowHistory(_snapshot, id, _refreshing));
 
         // Mostra já o último estado conhecido (marcado como tal) e só então tenta a leitura atual.
         var cached = SnapshotPolicy.Choose(null, ReadCache());
@@ -161,6 +161,7 @@ public sealed partial class MainActivity : Activity
             HubInstaller.Recover(this);
             UpdateInstallationControls();
             RenderLibrary();
+            _releaseNotes?.Refresh(_snapshot, _refreshing);
             PromptPendingIpcPairing();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
