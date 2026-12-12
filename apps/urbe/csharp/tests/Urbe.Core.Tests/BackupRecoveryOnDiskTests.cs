@@ -157,6 +157,50 @@ public sealed class BackupRecoveryOnDiskTests : IDisposable
         Assert.Equal(before, Tree(existing));
     }
 
+    /// <summary>The person edits between a refused backup and the valid one: nothing is lost silently, and what Replace overwrites stays recoverable.</summary>
+    [Fact]
+    public async Task ARefusedBackup_ThenALocalEdit_ThenAValidRestore_NeverDropsTheEditWithoutAChoice_AndKeepsTheReplacedTextRecoverable()
+    {
+        var source = Dir("origem"); WriteVault(source);
+        var zip = Backup(source);
+        var tampered = Rewrite(zip, e => e == "Anexos/foto.bin" ? (_, b) => { var c = b.ToArray(); c[7] ^= 0x01; return c; } : null);
+
+        var vault = Dir("vault");
+        File.WriteAllText(Path.Combine(vault, "Solta.md"), "versão antiga\n");
+        await Assert.ThrowsAsync<InvalidDataException>(() => Restore(vault, tampered));   // refused: nothing written
+
+        File.WriteAllText(Path.Combine(vault, "Solta.md"), "editada depois da recusa\n");        // same path as the backup, other text
+        File.WriteAllText(Path.Combine(vault, "Nova.md"), "só existe aqui\n");                   // not in the backup
+        var before = Tree(vault);
+
+        var storage = new DirStorage(vault);
+        var input = await Inspect(zip);
+        var snapshot = VaultReader.Read(ReadFiles(vault));
+        var plan = ImportPipeline.Plan(input, snapshot, ImportTransaction.Revision(snapshot.Files.Values));
+
+        // both the edited note and the local-only note are listed as conflicts; executing without a choice writes nothing
+        Assert.Contains(plan.Conflicts, c => c.Path == "Solta.md");
+        Assert.Contains(plan.Conflicts, c => c.Path == "Nova.md");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ImportPipeline.ExecuteAsync(plan, new ImportTransaction(storage), Token).AsTask());
+        Assert.Equal(before, Tree(vault));
+
+        // keeping the current text of a file the backup also has would break the restore: refused, still nothing written
+        var keep = plan.Conflicts.ToDictionary(c => c.Path, _ => ImportConflictChoice.KeepCurrent);
+        Assert.Throws<InvalidDataException>(() => ImportPipeline.Plan(input, snapshot, ImportTransaction.Revision(snapshot.Files.Values), keep));
+        Assert.Equal(before, Tree(vault));
+
+        // the person chooses Replace for everything: the restore happens, and the replaced texts are still somewhere in the vault
+        var replace = plan.Conflicts.ToDictionary(c => c.Path, _ => ImportConflictChoice.Replace);
+        var resolved = ImportPipeline.Plan(input, snapshot, ImportTransaction.Revision(snapshot.Files.Values), replace);
+        await ImportPipeline.ExecuteAsync(resolved, new ImportTransaction(storage), Token);
+
+        Assert.Equal("só uma nota\n", File.ReadAllText(Path.Combine(vault, "Solta.md")));
+        var kept = Directory.GetFiles(vault, "*", SearchOption.AllDirectories)
+            .Select(f => File.ReadAllBytes(f)).ToList();
+        Assert.Contains(kept, b => Encoding.UTF8.GetString(b).Contains("editada depois da recusa"));
+        Assert.Contains(kept, b => Encoding.UTF8.GetString(b).Contains("só existe aqui"));
+    }
+
     /// <summary>The archive again with some payloads changed (the manifest is copied as it was) or an entry dropped.</summary>
     private static byte[] Rewrite(byte[] zip, Func<string, Func<string, ReadOnlyMemory<byte>, byte[]?>?> change, string? drop = null)
     {
