@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-candidata-numa-consolidada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T23:55:39Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/numa-candidata-handoffs-separados-1797110000",
+  "base_commit": "66372dda5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261212-eco-1107-candidata-numa-consolidada.json"
+  ],
+  "work_completed": [
+    "Candidata revisável da entrega Numa: mesma árvore de código/docs de 66372dda5; os 55 registros de checkpoint 01–64 (estado working, escritos pelo agente durante o trabalho) NÃO foram alterados nem aprovados: foram retirados desta árvore e continuam íntegros no histórico Git (commits de origem preservados, ancestral 66372dda5) e no branch claude/numa-convergencia-p00-p23-1797100000. Este registro único, em review, referencia-os. Nada aqui é aprovação por lote."
+  ],
+  "verification": [
+    {
+      "check": "Pré-voo da regra da main (--integration-gates, base origin/main@98e73557)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "66372dda5",
+      "evidence": "ver comentário no #1113; este registro cobre o estado dos handoffs, não valida o conteúdo dos checkpoints"
+    }
+  ],
+  "known_issues": [
+    "Registros retirados da árvore (preservados no Git): 1210#01, 1210#02, 1210#03, 1210#04, 1210#05, 1210#06, 1210#07, 1210#08, 1210#09, 1210#10, 1210#11, 1210#12, 1210#13, 1210#14, 1211#15, 1211#16, 1211#17, 1211#18, 1211#19, 1211#20, 1211#21, 1211#22, 1211#23, 1211#24, 1211#25, 1211#26, 1211#27, 1211#28, 1211#29, 1211#30, 1211#31, 1211#32, 1212#33, 1212#34, 1212#35, 1212#36, 1212#37, 1212#38, 1212#39, 1212#40, 1212#41, 1212#42, 1212#43, 1212#45, 1212#54, 1212#55, 1212#56, 1212#57, 1212#58, 1212#59, 1212#60, 1212#61, 1212#62, 1212#63, 1212#64.",
+    "checkpoint-02 traz verificação failed (laboratório F1/F2, corrigido em checkpoints posteriores); checkpoint-45 é só relato de decisões recebidas por chat, sem verificação e sem valor de decisão (ADR-0007): permanecem working no histórico.",
+    "Os demais (53) têm verificações passed em Linux headless, sem validação em aparelho e sem QA independente concluído para 42–61.",
+    "ADR-0053/0054/0055/0056 seguem Propostos: a regra NN-011 da main exige ADR aceito em normative_sources para mudança estrutural; não foi contornada.",
+    "Nada em aparelho; nenhum release."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0054-perfil-de-escrita-numa-note.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
+    "docs/eco/18-Transicao.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
