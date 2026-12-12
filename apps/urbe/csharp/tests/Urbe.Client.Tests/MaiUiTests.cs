@@ -117,6 +117,24 @@ public sealed partial class HeadlessUiTests
     }, CancellationToken.None));
 
     [Fact]
+    public async Task Mai_AFinishedJob_NeverOffersApproveOrRefuse_EvenIfTheExecutorStillListsAPendingApproval() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var (rig, fake) = await OpenMaiRigAsync(configured: true, seeded: 0);
+        using var _r = rig;
+        string[] e = [.. CoursePaths];
+        fake.Jobs.Clear();
+        fake.Jobs.Add(FakeMai.Job("x", MaiJobState.Cancelled, [.. e], written: 0, approvals: [new MaiApproval("apr_x", "numa.notes.write", e[0])]));
+        fake.Jobs.Add(FakeMai.Job("w", MaiJobState.WaitingApproval, [.. e], written: 0, approvals: [new MaiApproval("apr_w", "numa.notes.write", e[1])]));
+        await OpenMaiAsync(rig);
+        await Pump(300);
+        bool Has(string name) => rig.View.Dialogs.GetLogicalDescendants().OfType<Button>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+        Assert.Contains("Cancelado", MaiTexts(rig.View.Dialogs));
+        Assert.False(Has("Aprovar " + e[0]), "pedido cancelado não pode oferecer Aprovar");   // the stale decision of a finished job
+        Assert.True(Has("Aprovar " + e[1]), "pedido que aguarda a pessoa segue oferecendo Aprovar");
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
     public async Task Mai_RequestACourse_SendsOneJobWithTheExpectedNotes_AndTheListShowsEveryState() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var (rig, fake) = await OpenMaiRigAsync(configured: true, seeded: 2);
