@@ -33,6 +33,30 @@ public static class HubScreenBuilder
         return new HubScreen(snapshot.Stale ? StaleBanner : null, sections);
     }
 
+    /// <summary>Projeção de uso diário; não inclui dados de desenvolvimento, nem com cache antigo.</summary>
+    public static HubScreen BuildLibrary(HubSnapshot? snapshot)
+    {
+        if (snapshot is null || snapshot.Products.Count == 0)
+            return new HubScreen("Biblioteca indisponível. Tente atualizar.", []);
+
+        var lines = snapshot.Products.Select(product =>
+        {
+            var id = product.Id;
+            var channel = snapshot.ReleaseChannels?.GetValueOrDefault(id);
+            var history = ReleaseHistoryBuilder.Build(snapshot, id);
+            var detail = channel?.Value is null || channel.Availability == Availability.NotAvailable ? "Catálogo indisponível."
+                : history.State == ReleaseHistoryState.Unavailable ? "Não foi possível consultar as versões publicadas."
+                : history.Releases.FirstOrDefault() is { } last
+                    ? $"Versão publicada: {last.Release.Tag}" + (last.Release.Prerelease ? " (pré-lançamento)." : ".")
+                    : "Nenhuma versão encontrada no canal consultado.";
+            if (channel?.Value is not null && (channel.Availability == Availability.Stale || history.State == ReleaseHistoryState.Stale))
+                detail += " Mostrando o último estado conhecido.";
+            return new ScreenLine(product.Name.Value ?? id, detail, id);
+        }).ToList();
+
+        return new HubScreen(snapshot.Stale ? StaleBanner : null, [new ScreenSection("Biblioteca", lines)]);
+    }
+
     static ScreenSection Products(HubSnapshot s)
     {
         if (s.Products.Count == 0)

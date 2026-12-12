@@ -63,14 +63,25 @@ public sealed partial class MainActivity : Activity
         root.AddView(_status);
 
         var content = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        content.AddView(productsContent);
+        AddDownloads(content);
+
+        var local = new LinearLayout(this) { Orientation = Orientation.Vertical, Visibility = ViewStates.Gone };
+        var localToggle = new Button(this) { Text = "Mostrar ferramentas locais" };
+        localToggle.Click += (_, _) =>
+        {
+            bool show = local.Visibility == ViewStates.Gone;
+            local.Visibility = show ? ViewStates.Visible : ViewStates.Gone;
+            localToggle.Text = show ? "Ocultar ferramentas locais" : "Mostrar ferramentas locais";
+        };
         _tools = new LocalToolsDialog(this);
         var tools = new Button(this) { Text = "Analisar texto" };
         tools.Click += (_, _) => _tools.Show();
-        content.AddView(tools);
-        AddIpcControls(content);
-        AddDownloads(content);
-        var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        content.AddView(productsContent);
+        local.AddView(tools);
+        AddIpcControls(local);
+        content.AddView(localToggle);
+        content.AddView(local);
         var scroll = new ScrollView(this);
         scroll.AddView(content);
         root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
@@ -82,7 +93,7 @@ public sealed partial class MainActivity : Activity
         // Mostra já o último estado conhecido (marcado como tal) e só então tenta a leitura atual.
         var cached = SnapshotPolicy.Choose(null, ReadCache());
         _snapshot = cached.Show;
-        _renderer.Render(HubScreenBuilder.Build(cached.Show));
+        _renderer.Render(HubScreenBuilder.BuildLibrary(cached.Show));
         ShowDownloadChoices(cached.Show);
         Refresh();
     }
@@ -173,13 +184,14 @@ public sealed partial class MainActivity : Activity
         try
         {
             _refreshing = true;
+            _approvedPackages.Clear(); // nenhuma confiança da consulta anterior enquanto revalidamos
             _refresh!.Enabled = false;
             UpdateDownloadControls();
             _status!.Text = "Atualizando…";
             _releaseNotes?.Refresh(_snapshot, true);
 
             HubSnapshot? fresh = null;
-            try { fresh = await Task.Run(() => new HubLoader(Http, Options).LoadAsync(ct), ct); }
+            try { fresh = await Task.Run(() => new HubLoader(Http, Options).LoadLibraryAsync(ct), ct); }
             catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception) { /* rede/catálogo falhou; política usa último estado bom */ }
 
@@ -188,12 +200,17 @@ public sealed partial class MainActivity : Activity
             var choice = SnapshotPolicy.Choose(fresh, ReadCache());
             if (choice.ToCache is { } json) WriteCache(json);
             _snapshot = choice.Show;
-            _renderer!.Render(HubScreenBuilder.Build(choice.Show));
+            _renderer!.Render(HubScreenBuilder.BuildLibrary(choice.Show));
             _releaseNotes?.Refresh(_snapshot, false);
             ShowDownloadChoices(choice.Show);
             _status.Text = choice.Show is null ? "Nada para mostrar."
                 : choice.Show.Stale ? "Último estado conhecido — a leitura atual falhou."
                 : $"Atualizado às {DateTime.Now:HH:mm}.";
+
+            // Publicação e download não aguardam a consulta separada de confiança.
+            // Instalar/abrir ainda exige a política original e dados atuais.
+            _refreshing = false;
+            UpdateDownloadControls();
 
             try { await RefreshInstallationTrust(ct); }
             catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }

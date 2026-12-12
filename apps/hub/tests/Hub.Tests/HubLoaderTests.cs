@@ -138,6 +138,108 @@ public class HubLoaderTests
     }
 
     [Fact]
+    public async Task LibraryUsesOnlyPublicCatalogSourcesAndKeepsExistingApkRules()
+    {
+        var eco = Eco.Replace("\"name\": \"Alpha\"", "\"publicUrl\":\"https://github.com/acme/hubrepo/releases\",\"name\": \"Alpha\"");
+        var profile = Profile.Replace("source.repository", "publicUrl");
+        var digest = new string('a', 64);
+        var (loader, fake) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok(eco),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok(profile),
+            "/repos/acme/hubrepo/releases" => Ok($$"""
+                [
+                  { "tag_name": "alpha-v2.0.0", "draft": true },
+                  { "tag_name": "alpha-v1.0.0", "assets": [
+                    { "name": "alpha.apk", "browser_download_url": "https://github.com/acme/hubrepo/releases/download/alpha-v1.0.0/alpha.apk",
+                      "size": 128, "digest": "sha256:{{digest}}" }
+                  ]},
+                  { "tag_name": "beta-v9.0.0" }
+                ]
+                """),
+            _ => Status(HttpStatusCode.ServiceUnavailable),
+        });
+
+        var snapshot = await loader.LoadLibraryAsync(T);
+        Assert.Equal("alpha-v1.0.0", Assert.Single(snapshot.ProductReleases["alpha"].Value!).Tag);
+        Assert.Equal(Availability.NotAvailable, snapshot.ProductReleases["beta"].Availability);
+        var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
+        Assert.Equal(digest, choice.Asset.Sha256);
+        Assert.Null(ArtifactDownloader.Ineligible(choice));
+        Assert.False(choice.Stale);
+        Assert.Empty(snapshot.Timeline.Notes);
+        Assert.Equal(3, fake.Urls.Count);
+        Assert.All(fake.Urls, url => Assert.False(url.Contains("governance") || url.Contains("ROADMAP")));
+    }
+
+    [Fact]
+    public async Task LibraryUsesCacheOnlyAsLastKnownWhenCurrentReleasesCannotBeRead()
+    {
+        var known = await Make().Item1.LoadLibraryAsync(T);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith("alpha-origin/releases")
+            ? Status(HttpStatusCode.ServiceUnavailable) : Route(r)).Item1.LoadLibraryAsync(T);
+        var choice = SnapshotPolicy.Choose(current, SnapshotCache.Serialize(known));
+
+        Assert.Equal(Availability.Stale, choice.Show!.ProductReleases["alpha"].Availability);
+        var library = HubScreenBuilder.BuildLibrary(choice.Show);
+        var section = Assert.Single(library.Sections);
+        Assert.Equal("Biblioteca", section.Title);
+        var alpha = Assert.Single(section.Lines, l => l.ProductId == "alpha");
+        Assert.Contains("v1.2.3", alpha.Detail);
+        Assert.Contains("último estado conhecido", alpha.Detail);
+        var beta = Assert.Single(section.Lines, l => l.ProductId == "beta");
+        Assert.Equal("Catálogo indisponível.", beta.Detail);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CurrentProfileReadFailureLeavesTheLastGoodCacheIntactWithoutAssumingAChannel(bool malformed)
+    {
+        var known = await Make().Item1.LoadLibraryAsync(T);
+        var cached = SnapshotCache.Serialize(known);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith(DistributionReader.ProfilePath)
+            ? malformed ? Ok("{") : Status(HttpStatusCode.ServiceUnavailable) : Route(r)).Item1.LoadLibraryAsync(T);
+        var choice = SnapshotPolicy.Choose(current, cached);
+
+        Assert.Null(choice.ToCache);
+        Assert.NotNull(choice.Show);
+        Assert.False(choice.Show.Stale);
+        Assert.Equal(Availability.NotAvailable, choice.Show.ProductReleases["alpha"].Availability);
+        Assert.Empty(ArtifactCatalog.Choices(choice.Show));
+        var alpha = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(choice.Show).Sections).Lines, l => l.ProductId == "alpha");
+        Assert.Equal("Catálogo indisponível.", alpha.Detail);
+        Assert.Equal("v1.2.3", Assert.Single(SnapshotCache.Load(cached)!.ProductReleases["alpha"].Value!).Tag);
+    }
+
+    [Fact]
+    public async Task ValidCurrentProfileWithNoChannelReplacesOldCatalogWithoutReusingIt()
+    {
+        var previous = await Make().Item1.LoadLibraryAsync(T);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith(DistributionReader.ProfilePath)
+            ? Ok("""{"status":"current","entries":[]}""") : Route(r)).Item1.LoadLibraryAsync(T);
+        var decision = SnapshotPolicy.Choose(current, SnapshotCache.Serialize(previous));
+
+        Assert.NotNull(decision.ToCache);
+        Assert.Null(SnapshotCache.Load(decision.ToCache)!.ReleaseChannels!["alpha"].Value);
+        Assert.Empty(ArtifactCatalog.Choices(decision.Show));
+    }
+
+    [Fact]
+    public async Task LibraryNeverExposesDevelopmentTimelineOrSourceVersionEvenFromOldCache()
+    {
+        var old = await Make().Item1.LoadAsync(T);
+        Assert.NotEmpty(old.Timeline.Now);
+        var cached = SnapshotCache.Load(SnapshotCache.Serialize(old));
+        var library = HubScreenBuilder.BuildLibrary(cached);
+        var section = Assert.Single(library.Sections);
+        Assert.Equal("Biblioteca", section.Title);
+        Assert.All(section.Lines, line => Assert.DoesNotContain("active", line.Text));
+        Assert.DoesNotContain(section.Lines, line => line.Text.Contains("4.5.6"));
+        Assert.NotNull(library.Banner);
+    }
+
+    [Fact]
     public async Task ReadsOnlyJsonFilesOfTheHandoffsFolderAndNeverWrites()
     {
         var (loader, fake) = Make();
