@@ -332,6 +332,9 @@ public class RecoveryTests
         Assert.Equal("editado depois", t.Do("files.read", new() { ["path"] = "nota.txt" }, a)!["content"]!.ToString());
         var log = (JsonArray)t.Exec(e)["log"]!;
         Assert.Contains(log, l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate" && l["data"]?["tool"]?.ToString() == "files.write");
+        var events = (JsonArray)t.Do("events.list", new())!;
+        Assert.Single(events, ev => ev!["type"]!.ToString() == "execution.reconcile_required" && ev["subject_id"]?.ToString() == e && ev["payload"]?["tool"]?.ToString() == "files.write");
+        // Boundary (D-05-03, owner decision pending): the run is not paused for a decision; it completes after reporting.
         Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
     }
 
