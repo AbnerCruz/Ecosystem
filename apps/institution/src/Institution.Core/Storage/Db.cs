@@ -96,7 +96,7 @@ public sealed class Db
 
 public static class Migrations
 {
-    public const int Current = 4;
+    public const int Current = 5;
 
     public static void Apply(SqliteConnection c)
     {
@@ -131,6 +131,17 @@ public static class Migrations
             // The set of notes a job must deliver: a job is done only when the ledger confirms all of them (the model's "final" is not evidence).
             Db.Exec(c, tx, "ALTER TABLE numa_jobs ADD COLUMN expected_paths TEXT NOT NULL DEFAULT '[]'");
             Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (4)");
+            tx.Commit();
+        }
+        if (v < 5)
+        {
+            using var tx = c.BeginTransaction();
+            Db.Exec(c, tx, """
+                ALTER TABLE messages ADD COLUMN client_request_id TEXT;
+                CREATE UNIQUE INDEX ux_messages_client_request ON messages(conversation_id, sender_id, client_request_id)
+                  WHERE client_request_id IS NOT NULL;
+                """);
+            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (5)");
             tx.Commit();
         }
     }

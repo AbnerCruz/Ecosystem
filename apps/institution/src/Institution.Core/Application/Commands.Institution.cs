@@ -364,10 +364,16 @@ public sealed partial class Platform
                 return new JsonObject { ["ok"] = true };
             }));
         Add(new("messages.send", "Send a message as yourself to a conversation (or directly to a principal via to_principal_id). Authorship is the authenticated caller.",
-            Sch.Obj(["body"], ("conversation_id", Sch.Str()), ("to_principal_id", Sch.Str()), ("body", Sch.Str(max: 100000)), ("refs", Sch.Arr(Sch.Str(), "artifact/mission/knowledge ids"))),
+            Sch.Obj(["body"], ("conversation_id", Sch.Str()), ("to_principal_id", Sch.Str()), ("body", Sch.Str(max: 100000)), ("refs", Sch.Arr(Sch.Str(), "artifact/mission/knowledge ids")),
+                ("client_request_id", Sch.Str("Stable retry id for an existing conversation, scoped to its sender; optional.", max: 100))),
             Mode.Mutate, Auth.Self, (x, a) =>
             {
                 var conv = J.Opt(a, "conversation_id");
+                var requestId = a["client_request_id"]?.GetValue<string>();
+                if (requestId is not null &&
+                    (conv is null || a["to_principal_id"] is not null || requestId.Length == 0 ||
+                     requestId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.'))))
+                    throw new DomainException("invalid_argument", "client_request_id requires only conversation_id and a nonempty retry id");
                 if (conv == null)
                 {
                     var to = J.Opt(a, "to_principal_id") ?? throw new DomainException("invalid_argument", "conversation_id or to_principal_id is required");
@@ -383,7 +389,7 @@ public sealed partial class Platform
                         Db.Exec(x.C, x.Tx, "INSERT INTO participants VALUES($c,$p)", ("$c", conv), ("$p", to));
                     }
                 }
-                return SendMessage(x, conv, J.Req(a, "body"), (a["refs"] as JsonArray) ?? new JsonArray());
+                return SendMessage(x, conv, J.Req(a, "body"), (a["refs"] as JsonArray) ?? new JsonArray(), requestId);
             }));
         Add(new("messages.list", "Paginated history. Pass after_seq for newer messages or before_seq for older ones.",
             Sch.Obj(["conversation_id"], ("conversation_id", Sch.Str()), ("after_seq", Sch.Int()), ("before_seq", Sch.Int()), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
@@ -391,7 +397,7 @@ public sealed partial class Platform
                 var conv = J.Req(a, "conversation_id"); RequireParticipant(x, conv);
                 var limit = Math.Clamp(J.Int(a, "limit", 50), 1, 200);
                 var before = a["before_seq"] != null;
-                var rows = Db.Rows(x.C, null, $"SELECT m.*, p.name AS sender_name, p.kind AS sender_kind FROM messages m JOIN principals p ON p.id=m.sender_id WHERE conversation_id=$c AND seq > $after AND seq < $before ORDER BY seq {(before ? "DESC" : "ASC")} LIMIT $l",
+                var rows = Db.Rows(x.C, null, $"SELECT m.id, m.conversation_id, m.seq, m.sender_id, m.body, m.refs, m.correlation_id, m.created_at, p.name AS sender_name, p.kind AS sender_kind FROM messages m JOIN principals p ON p.id=m.sender_id WHERE conversation_id=$c AND seq > $after AND seq < $before ORDER BY seq {(before ? "DESC" : "ASC")} LIMIT $l",
                     ("$c", conv), ("$after", J.Int(a, "after_seq", 0)), ("$before", J.Int(a, "before_seq", int.MaxValue)), ("$l", limit + 1));
                 var items = rows.Select(r => J.RowToJson(r, "refs")).ToList();
                 var more = items.Count > limit; if (more) items = items.Take(limit).ToList();
@@ -416,14 +422,26 @@ public sealed partial class Platform
             throw new DomainException("forbidden", "Not a participant of this conversation", 403);
     }
 
-    private JsonObject SendMessage(Ctx x, string conv, string body, JsonArray refs)
+    private JsonObject SendMessage(Ctx x, string conv, string body, JsonArray refs, string? requestId)
     {
         RequireParticipant(x, conv);
+        var refsJson = J.S(refs);
+        // A retry is checked inside the same mutation transaction as initial delivery and wake-up.
+        if (requestId is not null && Db.Row(x.C, x.Tx, """
+                SELECT id, seq, body, refs FROM messages
+                WHERE conversation_id=$c AND sender_id=$s AND client_request_id=$r
+                """, ("$c", conv), ("$s", x.Actor.PrincipalId), ("$r", requestId)) is { } prior)
+        {
+            if (!string.Equals(body, (string)prior["body"]!, StringComparison.Ordinal) ||
+                !string.Equals(refsJson, (string)prior["refs"]!, StringComparison.Ordinal))
+                throw new DomainException("idempotency_conflict", "Retry id already used for a different message", 409);
+            return new JsonObject { ["id"] = (string)prior["id"]!, ["conversation_id"] = conv, ["seq"] = (long)prior["seq"]! };
+        }
         if (x.Actor.IsOwner) Db.Exec(x.C, x.Tx, "INSERT OR IGNORE INTO participants VALUES($c,$p)", ("$c", conv), ("$p", x.Actor.PrincipalId));
         var seq = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "UPDATE conversations SET last_seq=last_seq+1 WHERE id=$c RETURNING last_seq", ("$c", conv)));
         var id = Ids.New("msg");
-        Db.Exec(x.C, x.Tx, "INSERT INTO messages(id,conversation_id,seq,sender_id,body,refs,correlation_id,created_at) VALUES($i,$c,$s,$p,$b,$r,$co,$t)",
-            ("$i", id), ("$c", conv), ("$s", seq), ("$p", x.Actor.PrincipalId), ("$b", body), ("$r", J.S(refs)), ("$co", x.Actor.CorrelationId), ("$t", x.Now));
+        Db.Exec(x.C, x.Tx, "INSERT INTO messages(id,conversation_id,seq,sender_id,body,refs,correlation_id,created_at,client_request_id) VALUES($i,$c,$s,$p,$b,$r,$co,$t,$rq)",
+            ("$i", id), ("$c", conv), ("$s", seq), ("$p", x.Actor.PrincipalId), ("$b", body), ("$r", refsJson), ("$co", x.Actor.CorrelationId), ("$t", x.Now), ("$rq", requestId));
         x.Event("message.created", id, Db.Scalar(x.C, x.Tx, "SELECT organization_id FROM conversations WHERE id=$c", ("$c", conv)) as string,
             new JsonObject { ["conversation_id"] = conv, ["seq"] = seq, ["sender_id"] = x.Actor.PrincipalId });
         // Message trigger: wake each agent participant (not the sender) whose policy allows it. No broadcast of the whole conversation.

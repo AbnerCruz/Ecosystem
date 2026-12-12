@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-p30-recibo-mensagem",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T16:59:10Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-recibo-mensagem-20261212",
+  "base_commit": "2fcb4f1b127ea341e6ed92f5a80a4200c2dd9a86",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Storage/Db.cs",
+    "apps/institution/tests/Institution.Tests/ConversationReceiptTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-p30-recibo-mensagem.json"
+  ],
+  "work_completed": [
+    "Recorte P30 de laboratório usa a conversa, os participantes e a tabela de mensagens já existentes. Não cria histórico, runtime, serviço ou autoridade de produção.",
+    "Um cliente pode enviar client_request_id estável para conversation_id existente. O reenvio igual, pelo mesmo remetente, devolve id e sequência originais sem criar mensagem, evento ou job adicionais. Conteúdo ou referências diferentes retornam conflito. O identificador não é incluído no histórico público da conversa.",
+    "Mudança aditiva SQLite v4→v5; mensagens anteriores não mudam. As verificações e o envio usam a transação já existente."
+  ],
+  "verification": [
+    {
+      "check": "Vermelho e verde para recibo, reenvio e conflito",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2/2 falhavam antes; passaram após implementação. Dois clientes no core autenticado, serviço reaberto na mesma base SQLite, seis reenvios concorrentes; uma mensagem, uma ativação, autoria original."
+    },
+    {
+      "check": "Migração e suíte Institution.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "62 descobertos: 57 passaram, 5 pulados por falta de bubblewrap. .NET 10.0.16/Linux, build 0 erros, aviso preexistente xUnit2013."
+    }
+  ],
+  "known_issues": [
+    "Só core/sintético: confirma gravação local na autoridade simulada em laboratório, não entrega remota nem leitura, aplicativo, login Eco, provedor real ou produção. A forma final de Mensagens continua pendente em ECO-DP-02."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão cruzada e cliente de laboratório por HTTP com dois participantes; provar retomada e distinguir recebido pelo serviço de entregue ao destinatário. Não habilitar em produção nem exigir Mai instalada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Recibo vem da existência da mensagem no mesmo histórico, sem estado inventado de entrega."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Resultados distinguem validação no core, execução de aplicativos, integração e produção."
+    }
+  ]
+}
