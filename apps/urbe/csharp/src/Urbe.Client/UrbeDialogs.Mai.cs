@@ -89,9 +89,15 @@ public sealed partial class UrbeDialogs
             close.Click += (_, _) => finish(MaiNext.Close);
             var message = MaiText("", TextStyleKind.Footnote, UrbeTheme.Danger, 8);
             message.IsVisible = false;
+            AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
             var jobs = new StackPanel { Spacing = 10, Margin = new Thickness(0, 14, 0, 0) };
 
-            void Say(string? problem) { message.Text = problem ?? ""; message.IsVisible = problem is not null; }
+            void Say(string? problem, string? confirmation = null)
+            {
+                message.Foreground = UrbeTheme.Brush(problem is null ? UrbeTheme.Text2 : UrbeTheme.Danger);
+                message.Text = problem ?? confirmation ?? "";
+                message.IsVisible = problem is not null || confirmation is not null;
+            }
 
             Control JobCard(MaiJob job)
             {
@@ -111,8 +117,13 @@ public sealed partial class UrbeDialogs
                     var ok = new Ui.UrbeButton("Aprovar", Ui.ButtonKind.Primary) { HorizontalAlignment = HorizontalAlignment.Stretch };
                     var no = new Ui.UrbeButton("Recusar", Ui.ButtonKind.Secondary) { HorizontalAlignment = HorizontalAlignment.Stretch };
                     AutomationProperties.SetName(ok, "Aprovar " + (approval.Path ?? "a ação"));
+                    AutomationProperties.SetName(no, "Recusar " + (approval.Path ?? "a ação"));
                     ok.Click += async (_, _) => Say(await host.DecideAsync(approval.Id, true));
-                    no.Click += async (_, _) => Say(await host.DecideAsync(approval.Id, false));
+                    no.Click += async (_, _) =>
+                    {
+                        Say(null);
+                        Say(await host.DecideAsync(approval.Id, false), "Recusa registrada para esta ação.");
+                    };
                     card.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), Children = { ok, new Border { [Grid.ColumnProperty] = 2, Child = no } } });
                 }
                 if (delivered.Count > 0)
