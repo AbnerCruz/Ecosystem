@@ -69,9 +69,12 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   laboratório, **não ligadas ao executável** até fechar a revisão P10 e a prova P11 (#1113): `OidcAccessTokenResolver`
   (P10: emissor, audiência exata, `typ` de token de acesso RFC 9068, validade e assinatura assimétrica; principal = `sub`
   estável; revogação obrigatória) e `SqliteAuthorization` (P12: permissões por espaço e revogações de sessão, token e conta
-  num arquivo próprio, separado do histórico, valendo na requisição seguinte; só o primeiro dono provisiona um espaço).
-  Comandos de operador no arquivo de laboratório: `Ecosystem.Sync.Server authz provision|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
-  (`ECO_SYNC_AUTHZ_DB`). IdP, banco e hospedagem são decisão aberta (DEC-0074).
+  num arquivo próprio, separado do histórico, valendo na requisição seguinte; titularidade do espaço em registro próprio,
+  distinta das permissões: só o primeiro dono de um espaço **novo** o provisiona, histórico preexistente sem dono só ganha
+  dono por associação explícita do operador, e um dono nunca é substituído). Comandos de operador no arquivo de laboratório:
+  `Ecosystem.Sync.Server authz provision|assign-owner|owner|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
+  (`ECO_SYNC_AUTHZ_DB`). O modo de desenvolvimento **recusa iniciar** fora de loopback ou com qualquer `ECO_SYNC_OIDC_*`
+  presente. IdP, banco e hospedagem são decisão aberta (DEC-0074).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.

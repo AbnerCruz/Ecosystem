@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Ecosystem.Sync.Server;
 
 /// <summary>
-/// P12 (#1113), CANDIDATE: durable domain authorization for the OIDC resolver. Grants (subject → space, access) and
+/// P12 (#1113), LABORATORY: durable domain authorization for the OIDC resolver. Grants (subject → space, access) and
 /// revocations (session, token, subject) live in their own SQLite file, apart from the sync history: the history never
 /// decides who may read it. Every call reads the file (no cache), so a grant or revocation written by the operator tool in
 /// another process takes effect on the next request of the running server. No HTTP surface: provisioning is an operator
@@ -15,6 +15,9 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         CREATE TABLE IF NOT EXISTS grants(
             subject TEXT NOT NULL, space TEXT NOT NULL, access TEXT NOT NULL CHECK(access IN ('r','rw')),
             granted_by TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(subject, space));
+        CREATE TABLE IF NOT EXISTS owners(
+            space TEXT NOT NULL PRIMARY KEY, owner TEXT NOT NULL, how TEXT NOT NULL CHECK(how IN ('created','assigned')),
+            assigned_by TEXT NOT NULL, at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS revocations(
             kind TEXT NOT NULL CHECK(kind IN ('session','token','subject')), value TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(kind, value));
         """;
@@ -65,31 +68,44 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     }
 
     /// <summary>
-    /// Creates a space for its first owner: grants read-write only if nobody holds any grant on that space yet. Answers false
-    /// when the space already has someone, so a second account can never take over an existing space by provisioning it.
+    /// Ownership is its own durable record, apart from the current grants: removing or changing grants never removes the owner,
+    /// and the owner always has read-write. A space has at most one owner, and nothing here ever replaces one.
+    /// Creates a new space for <paramref name="owner"/>. Refused when the space already has an owner, and also when the sync
+    /// history already holds data for that space with no recognised owner: such history is never given to whoever asks first,
+    /// it waits for an explicit <see cref="AssignOwner"/> by the operator.
     /// </summary>
-    public bool Provision(string owner, string space)
+    public ProvisionResult Provision(string owner, string space, ISpaceHistory history)
     {
         RequireToken(owner, nameof(owner));
         if (!Validation.Token(space, 64)) throw new ArgumentException("espaço inválido", nameof(space));
+        ArgumentNullException.ThrowIfNull(history);
+        if (OwnerOf(space) is not null) return ProvisionResult.AlreadyOwned;
+        if (history.HasHistory(space)) return ProvisionResult.HistoryWithoutOwner;
+        return InsertOwner(owner, space, "created", owner) ? ProvisionResult.Created : ProvisionResult.AlreadyOwned;
+    }
+
+    /// <summary>Explicit operator association of an owner to a space that has none (for example, preexisting history). Never replaces an owner.</summary>
+    public bool AssignOwner(string owner, string space, string by)
+    {
+        RequireToken(owner, nameof(owner)); RequireToken(by, nameof(by));
+        if (!Validation.Token(space, 64)) throw new ArgumentException("espaço inválido", nameof(space));
+        return InsertOwner(owner, space, "assigned", by);
+    }
+
+    private bool InsertOwner(string owner, string space, string how, string by)
+    {
         using var c = Open();
-        using var tx = c.BeginTransaction(deferred: false);
-        using (var cmd = c.CreateCommand())
-        {
-            cmd.Transaction = tx;
-            cmd.CommandText = "SELECT 1 FROM grants WHERE space=$p LIMIT 1";
-            cmd.Parameters.AddWithValue("$p", space);
-            if (cmd.ExecuteScalar() is not null) return false;
-        }
-        using (var cmd = c.CreateCommand())
-        {
-            cmd.Transaction = tx;
-            cmd.CommandText = "INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,'rw',$s,$n)";
-            cmd.Parameters.AddWithValue("$s", owner); cmd.Parameters.AddWithValue("$p", space); cmd.Parameters.AddWithValue("$n", Now());
-            cmd.ExecuteNonQuery();
-        }
-        tx.Commit();
-        return true;
+        return Exec(c, "INSERT OR IGNORE INTO owners(space,owner,how,assigned_by,at) VALUES($p,$o,$h,$b,$n)",
+            ("$p", space), ("$o", owner), ("$h", how), ("$b", by), ("$n", Now())) == 1;
+    }
+
+    public string? OwnerOf(string space)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT owner FROM owners WHERE space=$p";
+        cmd.Parameters.AddWithValue("$p", space);
+        return cmd.ExecuteScalar() as string;
     }
 
     public bool Revoke(string subject, string space)
@@ -103,10 +119,15 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         var result = new Dictionary<string, SpaceAccess>(StringComparer.Ordinal);
         using var c = Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT space, access FROM grants WHERE subject=$s";
+        cmd.CommandText = "SELECT space, access FROM grants WHERE subject=$s UNION ALL SELECT space, 'rw' FROM owners WHERE owner=$s";
         cmd.Parameters.AddWithValue("$s", subject);
         using var rd = cmd.ExecuteReader();
-        while (rd.Read()) result[rd.GetString(0)] = rd.GetString(1) == "rw" ? SpaceAccess.ReadWrite : SpaceAccess.Read;
+        while (rd.Read())
+        {
+            var space = rd.GetString(0);
+            var access = rd.GetString(1) == "rw" ? SpaceAccess.ReadWrite : SpaceAccess.Read;
+            if (access == SpaceAccess.ReadWrite || !result.ContainsKey(space)) result[space] = access;   // ownership wins over a read grant
+        }
         return result;
     }
 
@@ -129,6 +150,31 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         cmd.Parameters.AddWithValue("$s", subject);
         cmd.Parameters.AddWithValue("$i", (object?)sessionId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$t", (object?)tokenId ?? DBNull.Value);
+        return cmd.ExecuteScalar() is not null;
+    }
+}
+
+public enum ProvisionResult { Created, AlreadyOwned, HistoryWithoutOwner }
+
+/// <summary>Whether the sync history already holds anything for a space.</summary>
+public interface ISpaceHistory
+{
+    bool HasHistory(string space);
+}
+
+/// <summary>Reads the sync database (read-only) to tell whether a space already has history. A missing file means none.</summary>
+public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
+{
+    public bool HasHistory(string space)
+    {
+        if (!File.Exists(syncDatabasePath)) return false;
+        using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = syncDatabasePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = SyncStore.BusySeconds }.ToString());
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='log'";
+        if (cmd.ExecuteScalar() is null) return false;
+        cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p LIMIT 1";
+        cmd.Parameters.AddWithValue("$p", space);
         return cmd.ExecuteScalar() is not null;
     }
 }
