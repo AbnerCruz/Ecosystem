@@ -277,7 +277,7 @@ public static partial class AppDocs
         ordenar por total desc
         ```
 
-        - `fonte:` é o caminho no vault. Para a tabela de uma nota, `fonte: Livros.md`, ou `fonte: Livros.md#Lidos` para a tabela sob o título **Lidos**.
+        - `fonte:` é o caminho no vault. Para a tabela de uma nota, `fonte: Livros.md`, ou `fonte: Livros.md#Lidos` para a tabela sob o título **Lidos**. Para uma tabela do seu banco de dados (**Tabela de dados**), `fonte: tabela:Estoque`: a nota guarda só o nome e os passos, e mudar um campo da tabela muda a nota aberta na hora.
         - Passos: `filtrar` (= != > < >= <=, `contém`, `começa com`, com `e` e `ou`), `colunas a, b`, `ordenar por coluna desc`, `agrupar por coluna: soma(x), media(x), min(x), max(x), mediana(x), contar`, `calcular nova = preco * qtd`, `limitar 10`, `distintos coluna` e `resumo`.
         - Coluna com espaço vai entre aspas: `"valor total" > 10`. Números brasileiros (1.234,56; R$ 10) e datas (05/11/2026) são reconhecidos.
         - Um erro num passo aparece no lugar da tabela, dizendo o que corrigir. Tabelas grandes mostram as primeiras 300 linhas e o total.
