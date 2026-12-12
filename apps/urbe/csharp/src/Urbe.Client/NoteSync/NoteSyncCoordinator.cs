@@ -139,6 +139,7 @@ public sealed class NoteSyncCoordinator
     private string? _error, _deferred;
     private DateTimeOffset? _lastSyncedAt;
     private int _failures;
+    private Exception? _lastException;   // the last failure said in the status, whole (read by the emulator laboratory's log)
     private volatile NoteSyncStatus _status = NoteSyncStatus.Off;
 
     /// <param name="host">The vault's sync host, built with <see cref="Vault"/> as its engine vault and <paramref name="net"/> as its authority.</param>
@@ -276,7 +277,7 @@ public sealed class NoteSyncCoordinator
                 {
                     // the worker outlives a failure of one command: it is said in the status, and the journal is as it was
                     _syncing = false;
-                    _error = Readable(e);
+                    _lastException = e; _error = Readable(e);
                     Publish();
                 }
                 work.Done?.TrySetResult(_status);
@@ -305,7 +306,7 @@ public sealed class NoteSyncCoordinator
         try { return action(); }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or SyncJournalCorruptException or SyncJournalVersionException)
         {
-            _error = Readable(e);
+            _lastException = e; _error = Readable(e);
             return 0;
         }
     }
@@ -360,7 +361,7 @@ public sealed class NoteSyncCoordinator
         }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or SyncJournalCorruptException or SyncJournalVersionException)
         {
-            _error = Readable(e);
+            _lastException = e; _error = Readable(e);
             retry = e is IOException or InvalidDataException;
         }
         catch (Exception e) when (e is not (NotSupportedException or ObjectDisposedException or OperationCanceledException))
@@ -368,7 +369,7 @@ public sealed class NoteSyncCoordinator
             // a failure this client does not know by type, like the network exception of Android's own HTTP handler ("unexpected end of
             // stream" when the server is down): it is said, and the sync is tried again later like any lost connection, so what waits goes
             // out by itself when the server is back (before, the worker said it and stood still until the next change)
-            _error = Readable(e);
+            _lastException = e; _error = Readable(e);
             retry = true;
         }
         finally
