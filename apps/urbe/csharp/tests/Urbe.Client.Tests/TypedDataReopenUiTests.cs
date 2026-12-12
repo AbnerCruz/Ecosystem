@@ -207,12 +207,15 @@ public sealed partial class HeadlessUiTests
     }, CancellationToken.None));
 
     /// <summary>
-    /// Found on the Android emulator (#1109): with the server down, Android's own HTTP handler fails with its own exception type ("unexpected
-    /// end of stream"), not an IOException. The worker said "A sincronização parou" and never tried again, so a row saved offline stayed
-    /// waiting after the server came back, until the person touched the table. Now an unknown failure is retried like a lost connection.
+    /// Found on the Android emulator (#1109): with the server down, Android's own HTTP handler fails with a WebException ("unexpected end
+    /// of stream"), which is an InvalidOperationException. The worker said "A sincronização parou" and never tried again, so a row saved
+    /// offline stayed waiting after the server came back, until the person touched the table. Now it is a lost connection: offline, retried.
+    /// A failure of a type the client does not know at all is retried too.
     /// </summary>
-    [Fact]
-    public async Task TypedData_ARowSavedWhileTheHttpHandlerFailsInItsOwnWay_GoesByItself_WhenTheServerIsBack() => Assert.True(await Session.Dispatch<bool>(async () =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TypedData_ARowSavedWhileTheHttpHandlerFailsInItsOwnWay_GoesByItself_WhenTheServerIsBack(bool webException) => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var previousRoot = MainView.TypedDataFolder;
         var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedunknown-" + Guid.NewGuid().ToString("N"));
@@ -232,12 +235,16 @@ public sealed partial class HeadlessUiTests
             var panel = rig.View.TypedDataPanel!;
             Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
 
-            rig.Remote.OfflineFailure = () => new PlatformHttpFailure("unexpected end of stream");
+            rig.Remote.OfflineFailure = webException
+                ? () => new System.Net.WebException("unexpected end of stream", new IOException("unexpected end of stream"))
+                : () => new PlatformHttpFailure("unexpected end of stream");
             rig.Remote.Offline = true;
             FieldNamed(panel, "Novo Item").Text = "Borracha";
             ClickButtonWithText(panel, "Adicionar linha");
             Assert.Null(panel.Table.Error);
-            Assert.True(await SyncWait(() => rig.View.SyncStatus.Phase == NoteSyncPhase.Error, 3000), rig.View.SyncStatus.ToString());
+            // the connection is said lost (WebException) or the failure is said (unknown), and the worker keeps trying on its own
+            Assert.True(await SyncWait(() => webException ? rig.View.SyncStatus.Offline : rig.View.SyncStatus.Phase == NoteSyncPhase.Error, 3000), rig.View.SyncStatus.ToString());
+            if (webException) Assert.NotEqual(NoteSyncPhase.Error, rig.View.SyncStatus.Phase);
             Assert.Equal(1, rig.Remote.RecordsOf(TxType));
             Assert.Equal("1 alteração esperando para ir aos outros aparelhos.", panel.SyncText);
 
