@@ -159,10 +159,11 @@ public sealed partial class HeadlessUiTests
         fake.Jobs.Add(FakeMai.Job("c", MaiJobState.Blocked, [.. e], written: 2, wait: "budget_insufficient", at: "2026-12-10T10:03:00Z", cost: "0.0198"));
         fake.Jobs.Add(FakeMai.Job("d", MaiJobState.Failed, [.. e], written: 0, error: "artifacts_unconfirmed: Mai/Curso Fotossíntese/03 As duas etapas.md", at: "2026-12-10T10:02:00Z"));
         fake.Jobs.Add(FakeMai.Job("e", MaiJobState.Done, [.. e], written: 4, at: "2026-12-10T10:01:00Z", cost: "0.0314"));
+        fake.Jobs.Add(FakeMai.Job("f", MaiJobState.Failed, [.. e], error: "A tarefa foi interrompida.", at: "2026-12-10T10:00:00Z"));
         await Pump(400);
         var texts = MaiTexts(rig.View.Dialogs);
         foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Entrega não confirmada", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
-Assert.Contains("2 de 4 notas entregues", texts);
+        Assert.Contains("2 de 4 notas entregues", texts);
         Assert.Contains("A Mai não confirmou a entrega das notas deste pedido.", texts);
         Assert.DoesNotContain(texts, t => t?.Contains("artifacts_unconfirmed") == true);
         Assert.DoesNotContain("Recusa registrada para esta ação.", texts);

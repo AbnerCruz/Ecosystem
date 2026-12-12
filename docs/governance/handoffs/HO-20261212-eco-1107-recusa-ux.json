@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261212-eco-1107-recusa-ux",
   "category": "HANDOFF",
-  "timestamp": "2026-12-12T08:04:27.086Z",
+  "timestamp": "2026-12-12T08:09:59.017Z",
   "agent": {
     "id": "mai-recusa-ux",
     "kind": "ai-agent"
@@ -26,7 +26,8 @@
   "work_completed": [
     "Prova B / achado A-1 do checkpoint 36. Implementação candidata somente no cliente Numa: ausência de recibo mostra Entrega não confirmada, sem código interno. O domínio mantém failed; falhas de outras causas continuam Falhou.",
     "O clique Recusar só confirma a ação se approvals.decide reconhecer explicitamente rejected. A confirmação é um status da ação, não a conclusão do pedido nem um estado persistido. Em conexão incerta não promete que nada foi enviado.",
-    "Testes RED/GREEN escritos antes da correção: payload do checkpoint, recusa confirmada e recusas do comando (sem falso positivo). O executor e o contrato compartilhado não mudaram."
+    "Testes RED/GREEN escritos antes da correção: payload do checkpoint, recusa confirmada e recusas do comando (sem falso positivo). O executor e o contrato compartilhado não mudaram.",
+    "Confronto de UX: WCAG 2.2 §4.1.3, https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html (referência externa, não norma do repositório): comunica o resultado sem mover foco, por anúncio cortês e texto além da cor."
   ],
   "verification": [
     {
@@ -63,8 +64,7 @@
     "MANIFEST.md",
     "apps/urbe/AGENTS.md",
     "docs/governance/protocolo-estudo-desenvolvimento.md",
-    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md",
-    "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html"
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md"
   ],
   "invariants": [
     {
