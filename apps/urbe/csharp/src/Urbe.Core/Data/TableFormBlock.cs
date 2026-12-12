@@ -62,6 +62,8 @@ public static partial class TableFormBlock
         foreach (var f in def.Fields.Where(f => f.Required && f.Kind != FieldKind.Derived && !values.ContainsKey(f.Name) && !errors.ContainsKey(f.Name)))
             errors[f.Name] = "Preencha este campo.";
         if (errors.Count > 0) return new(false, null, errors, "Corrija os campos marcados; nada foi salvo.");
+        // a filling makes a row; pressing Salvar again with nothing new typed makes nothing (an empty row is never what the person meant)
+        if (values.Count == 0) return new(false, null, errors, "Preencha algum campo antes de salvar; nada foi salvo.");
         try
         {
             var id = Guid.NewGuid().ToString("N");

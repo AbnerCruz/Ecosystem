@@ -106,4 +106,107 @@ public sealed partial class HeadlessUiTests
                 try { Directory.Delete(dir, true); } catch (IOException) { }
             }
         }, CancellationToken.None));
+
+    /// <summary>QA único (#1113, 7657210690): the Salvar BUTTON, tapped twice with one filling, makes one row, not an empty second one.</summary>
+    [Fact]
+    public async Task TableForm_TheSalvarButtonTappedTwice_MakesOneRow_AndANewFillingMakesTheSecond() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-p23c-" + Guid.NewGuid().ToString("N"));
+            var vault = Path.Combine(dir, "vault");
+            Directory.CreateDirectory(vault);
+            File.WriteAllText(Path.Combine(vault, "Livre.md"), "# Livre\n\n```formulario\ndestino: tabela:Livre\n```\n");
+            var previousState = UrbeApp.LocalStatePath;
+            var previousRoot = MainView.TypedDataFolder;
+            UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
+            MainView.TypedDataFolder = Path.Combine(dir, "app", "typed");
+            try
+            {
+                var (view, window) = await OpenSemanticVaultAsync(dir, vault);
+                view.ShowTypedData();
+                var table = view.TypedDataPanel!.Table;
+                Assert.True(table.CreateTable("Livre", "Anotacao:texto, Qtd:número"), table.Error);   // nothing required
+                var store = (ITypedDataStore)typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(view)!;
+                view.OpenNoteByPath("Livre.md");
+                view.Editor.ReadOnly = true;
+                Dispatcher.UIThread.RunJobs();
+                TableFormBlockView? form = null;
+                await UiWait.UntilAsync(() => (form = view.Editor.Surface.GetVisualDescendants().OfType<TableFormBlockView>().FirstOrDefault()) is { Available: true }, "o formulario aparece", 5000, () => Dispatcher.UIThread.RunJobs());
+                var save = form!.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Salvar uma linha");
+                void Tap() { save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs(); }
+
+                Tap();                                   // nothing filled: no row, and it says why
+                Assert.Empty(store.List("Livre"));
+                Assert.Contains("Preencha", form!.Message);
+
+                form.SetField("Anotacao", "primeira");
+                Tap();                                   // one filling, one row
+                Assert.Single(store.List("Livre"));
+                Tap();                                   // again with no new filling: nothing
+                Tap();
+                Assert.Single(store.List("Livre"));
+
+                form.SetField("Anotacao", "segunda");    // a new filling: a second valid row
+                Tap();
+                Assert.Equal(["primeira", "segunda"], store.List("Livre").Select(r => r.Values["Anotacao"]!.GetValue<string>()).OrderBy(x => x, StringComparer.Ordinal));
+                window.Close();
+                return true;
+            }
+            finally
+            {
+                UrbeApp.LocalStatePath = previousState;
+                MainView.TypedDataFolder = previousRoot;
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }, CancellationToken.None));
+
+    /// <summary>Entry ergonomics: Enter walks the fields and saves from the last one; a mistake puts the cursor on the first wrong field. Headless key events; not DEVICE.</summary>
+    [Fact]
+    public async Task TableForm_EnterWalksTheFieldsAndSavesFromTheLast_AndAMistakeFocusesTheWrongField() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-p23d-" + Guid.NewGuid().ToString("N"));
+            var vault = Path.Combine(dir, "vault");
+            Directory.CreateDirectory(vault);
+            File.WriteAllText(Path.Combine(vault, "Livre.md"), "# Livre\n\n```formulario\ndestino: tabela:Livre\n```\n");
+            var previousState = UrbeApp.LocalStatePath;
+            var previousRoot = MainView.TypedDataFolder;
+            UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
+            MainView.TypedDataFolder = Path.Combine(dir, "app", "typed");
+            try
+            {
+                var (view, window) = await OpenSemanticVaultAsync(dir, vault);
+                view.ShowTypedData();
+                var table = view.TypedDataPanel!.Table;
+                Assert.True(table.CreateTable("Livre", "Anotacao:texto, Qtd:número"), table.Error);
+                var store = (ITypedDataStore)typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(view)!;
+                view.OpenNoteByPath("Livre.md");
+                view.Editor.ReadOnly = true;
+                Dispatcher.UIThread.RunJobs();
+                TableFormBlockView? form = null;
+                await UiWait.UntilAsync(() => (form = view.Editor.Surface.GetVisualDescendants().OfType<TableFormBlockView>().FirstOrDefault()) is { Available: true }, "o formulario aparece", 5000, () => Dispatcher.UIThread.RunJobs());
+                var boxes = form!.GetVisualDescendants().OfType<TextBox>().ToList();
+                Assert.Equal(2, boxes.Count);
+                void Enter(TextBox box) { box.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter }); Dispatcher.UIThread.RunJobs(); }
+
+                boxes[0].Text = "primeira"; boxes[1].Text = "muitos";
+                Enter(boxes[0]);                          // not the last: goes on, saves nothing
+                Assert.Empty(store.List("Livre"));
+                Enter(boxes[1]);                          // the last: saves — and "muitos" is not a number
+                Assert.Empty(store.List("Livre"));
+                Assert.NotNull(form!.ErrorOf("Qtd"));
+
+                boxes[1].Text = "3";
+                Enter(boxes[1]);
+                Assert.Single(store.List("Livre"));
+                window.Close();
+                return true;
+            }
+            finally
+            {
+                UrbeApp.LocalStatePath = previousState;
+                MainView.TypedDataFolder = previousRoot;
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }, CancellationToken.None));
 }

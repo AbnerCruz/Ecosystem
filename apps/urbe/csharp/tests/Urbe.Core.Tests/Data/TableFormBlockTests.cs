@@ -94,4 +94,17 @@ public sealed class TableFormBlockTests : IDisposable
         Assert.Contains("Fantasma", result.Errors.Keys);
         Assert.Empty(db.List("Estoque"));
     }
+
+    [Fact]
+    public void AllFieldsEmpty_IsNotARow_EvenWhenNothingIsRequired()
+    {
+        using var db = FileTypedDataStore.Open(_dir);
+        db.Commit([DataOp.CreateType(new TypeDef("Livre", 1, [new("A", FieldKind.Text), new("N", FieldKind.Number)]))]);
+
+        var result = TableFormBlock.Submit(db, "Livre", new Dictionary<string, string> { ["A"] = "", ["N"] = "   " });
+
+        Assert.False(result.Saved);
+        Assert.Contains("Preencha", result.Message);
+        Assert.Empty(db.List("Livre"));
+    }
 }

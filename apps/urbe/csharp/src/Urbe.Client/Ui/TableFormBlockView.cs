@@ -54,6 +54,16 @@ public sealed class TableFormBlockView : Border
                     var box = new TextBox { PlaceholderText = Hint(f), MinHeight = 40 };
                     Avalonia.Automation.AutomationProperties.SetName(box, f.Name);
                     _boxes[f.Name] = box;
+                    // entry ergonomics: Enter goes to the next field, and from the last one it saves (the same Salvar, never anything else)
+                    box.KeyDown += (_, e) =>
+                    {
+                        if (e.Key != Avalonia.Input.Key.Enter) return;
+                        e.Handled = true;
+                        var order = _boxes.Values.ToList();
+                        var at = order.IndexOf(box);
+                        if (at >= 0 && at < order.Count - 1) order[at + 1].Focus();
+                        else Save();
+                    };
                     var error = new TextBlock { IsVisible = false, FontSize = size * .85, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Danger) };
                     _errors[f.Name] = error;
                     panel.Children.Add(new TextBlock { Text = f.Name + (f.Required ? " *" : ""), FontSize = size * .9, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) });
@@ -94,8 +104,13 @@ public sealed class TableFormBlockView : Border
         {
             foreach (var box in _boxes.Values) box.Text = "";
             Say("Linha salva em " + _table + ".", danger: false);
+            _boxes.Values.FirstOrDefault()?.Focus();   // ready for the next row
         }
-        else Say(result.Message ?? "Não foi possível salvar.", danger: true);
+        else
+        {
+            Say(result.Message ?? "Não foi possível salvar.", danger: true);
+            if (result.Errors.Keys.FirstOrDefault(k => _boxes.ContainsKey(k)) is { } first) _boxes[first].Focus();   // the first mistake is where the cursor goes
+        }
         return result.Saved;
     }
 
