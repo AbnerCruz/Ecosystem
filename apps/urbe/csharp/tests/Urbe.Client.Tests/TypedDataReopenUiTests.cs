@@ -264,6 +264,44 @@ public sealed partial class HeadlessUiTests
     /// <summary>Stands for a platform HTTP handler's own network exception: not an IOException, not an HttpRequestException.</summary>
     private sealed class PlatformHttpFailure(string message) : Exception(message);
 
+    [Fact]
+    public async Task TypedData_ATableOnlyOpenedBefore_NeverSynced_WaitsToBeOpened_AndThenGoes() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousRoot = MainView.TypedDataFolder;
+        var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedunbound-" + Guid.NewGuid().ToString("N"));
+        MainView.TypedDataFolder = typedRoot;
+        var storeField = typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            using var rig = await OpenSyncRigAsync();
+            var tableDir = (string)typeof(MainView).GetMethod("TypedDataDirectory", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.View, null)!;
+            // opened before sync was set up: the folder exists and a row waits, but the store was never bound to a space
+            using (var opened = SyncedTypedDataStore.Open(Path.Combine(tableDir, "sync")))
+                opened.Commit([DataOp.CreateType(new TypeDef("Compras", 1, [new FieldDef("Item", FieldKind.Text, Required: true)])),
+                               DataOp.Insert("Compras", new Dictionary<string, object?> { ["Item"] = "Caneta" }, id: "r1")]);
+            Assert.False(SyncedTypedDataStore.HasBoundSpace(Path.Combine(tableDir, "sync")));
+
+            Assert.Null(Enable(rig));
+            Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate), rig.Status.ToString());
+            await Pump(150);
+            Assert.Null(storeField.GetValue(rig.View));                           // the folder alone opens nothing
+            Assert.Equal(0, rig.Remote.RecordsOf(TxType));
+            Assert.False(SyncedTypedDataStore.HasBoundSpace(Path.Combine(tableDir, "sync")));
+
+            rig.View.ShowTypedData();                                              // opening it is what syncs it
+            Dispatcher.UIThread.RunJobs();
+            var panel = rig.View.TypedDataPanel!;
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
+            Assert.True(SyncedTypedDataStore.HasBoundSpace(Path.Combine(tableDir, "sync")));
+            return true;
+        }
+        finally
+        {
+            MainView.TypedDataFolder = previousRoot;
+            try { Directory.Delete(typedRoot, true); } catch (IOException) { }
+        }
+    }, CancellationToken.None));
+
     /// <summary>
     /// The addendum to ADR-0055 left a known limit (#1109): a table synced only after "Tabela de dados" was opened in that run of the
     /// app, so a row saved with no connection stayed on the device after the app was opened again, and what other devices changed did

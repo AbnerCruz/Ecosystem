@@ -71,6 +71,22 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         catch { confirmed.Dispose(); throw; }
     }
 
+    /// <summary>
+    /// The store in <paramref name="directory"/> has synced before: its journal on disk is bound to a sync space. Reads only, creates
+    /// nothing; a missing or unreadable journal is not bound. A store that was only opened (offline, or before sync was set up) is not.
+    /// </summary>
+    public static bool HasBoundSpace(string directory)
+    {
+        var path = Path.Combine(directory, JournalName);
+        try
+        {
+            if (!File.Exists(path)) return false;
+            return JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8)) is JsonObject o
+                && o["space"] is JsonValue v && v.TryGetValue<string>(out var space) && !string.IsNullOrEmpty(space);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { return false; }
+    }
+
     /// <summary>A local transaction was journaled and applied (raised after the store's lock is released), so a host can schedule a sync.</summary>
     public event Action? Committed;
 

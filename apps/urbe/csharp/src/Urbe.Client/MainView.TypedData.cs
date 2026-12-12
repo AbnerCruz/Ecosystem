@@ -84,7 +84,7 @@ public sealed partial class MainView
     {
         if (_store is null || _typedStore is not null) return;
         var dir = TypedDataDirectory();
-        if (!Directory.Exists(Path.Combine(dir, "sync"))) return;
+        if (!SyncedTypedDataStore.HasBoundSpace(Path.Combine(dir, "sync"))) return;   // synced here before: opened only, it waits to be opened
         try { OpenTypedStore(dir); }
         catch (Exception ex) when (ex is DataStoreException or IOException or UnauthorizedAccessException) { ReleaseTypedData(); return; }
         coordinator.NotifyTypedDataChanged();
