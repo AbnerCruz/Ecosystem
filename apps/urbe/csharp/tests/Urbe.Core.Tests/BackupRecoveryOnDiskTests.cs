@@ -231,6 +231,34 @@ public sealed class BackupRecoveryOnDiskTests : IDisposable
         foreach (var (k, v) in before) Assert.True(after.TryGetValue(k, out var h) && h == v, "difere: " + k);
     }
 
+    [Fact]
+    public async Task ALargeAttachment_SurvivesExportAndRestoreByteForByte()
+    {
+        var source = Dir("origem");
+        var big = new byte[12 * 1024 * 1024]; new Random(1212).NextBytes(big);
+        File.WriteAllBytes(Path.Combine(source, "grande.bin"), big);
+        File.WriteAllText(Path.Combine(source, "Nota.md"), "![[grande.bin]]\n");
+        var clean = Dir("limpo");
+        await Restore(clean, Backup(source));
+        Assert.Equal(Sha(big), Sha(File.ReadAllBytes(Path.Combine(clean, "grande.bin"))));
+    }
+
+    [Fact]
+    public async Task NamesThatDifferOnlyByCase_AreNeverMergedSilently()
+    {
+        var source = Dir("origem");
+        File.WriteAllText(Path.Combine(source, "Nota.md"), "maiuscula\n");
+        var lower = Path.Combine(source, "nota.md");
+        File.WriteAllText(lower, "minuscula\n");
+        if (Directory.GetFiles(source).Length < 2) return;   // a case-insensitive disk cannot hold both: nothing to prove here
+        var before = Tree(source);
+        var clean = Dir("limpo");
+        try { await Restore(clean, Backup(source)); }
+        catch (InvalidDataException) { return; }   // refusing is safe: it is not silent
+        var after = Tree(clean).Where(e => !e.Key.StartsWith(".urbe/backup/", StringComparison.Ordinal)).ToDictionary(e => e.Key, e => e.Value);
+        Assert.Equal(before.Values.Order().ToArray(), after.Values.Order().ToArray());   // both texts present, under whatever names
+    }
+
     /// <summary>The archive again with some payloads changed (the manifest is copied as it was) or an entry dropped.</summary>
     private static byte[] Rewrite(byte[] zip, Func<string, Func<string, ReadOnlyMemory<byte>, byte[]?>?> change, string? drop = null)
     {
