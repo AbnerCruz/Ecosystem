@@ -1,0 +1,61 @@
+using System.Text.Json.Nodes;
+using Ecosystem.Sync.Server;
+using Urbe.Core.Mai;
+
+namespace Ecosystem.Sync.Tests;
+
+/// <summary>
+/// Laboratório da Prova B pelo aplicativo (opt-in): sobe, em loopback e com dados de laboratório, o eco-sync real, o servidor real da Mai
+/// e o modelo HTTP roteirizado (o mesmo dos testes), e fica de pé até o arquivo <c>stop</c> aparecer. Quem dirige é uma pessoa/driver X11
+/// no aplicativo Urbe.Desktop: este código NÃO escreve notas, NÃO fala com o cliente do Numa e NÃO contorna a interface. Sem a variável
+/// <c>ECO_PROVAB_DIR</c> o teste não faz nada. O modelo é simulado (nunca IA real); tokens são de desenvolvimento em loopback.
+/// </summary>
+[Collection("mai-process")]
+public sealed class ProvaBHarness
+{
+    [Fact]
+    public async Task Lab_ServicesForTheRealApp_UntilStopFile()
+    {
+        var dir = Environment.GetEnvironmentVariable("ECO_PROVAB_DIR");
+        if (string.IsNullOrEmpty(dir)) return;
+        Directory.CreateDirectory(dir);
+        var ct = TestContext.Current.CancellationToken;
+        await using var sync = await TestHost.StartAsync();
+        const string maiSyncToken = "mai-writer-token";
+        sync.Tokens.Add(maiSyncToken, "mai-writer", ("space-a", SpaceAccess.ReadWrite));
+        await using var model = new CourseEndToEndTests.ScriptedProvider();
+        await using var mai = new CourseEndToEndTests.MaiProcess(Path.Combine(dir, "mai-data"));
+        await mai.StartAsync(ct);
+        var org = await mai.Id("organizations.create", new() { ["name"] = "Casa" });
+        await mai.Cmd("secrets.set", new() { ["name"] = "numa-sync-token", ["value"] = maiSyncToken });
+        await mai.Cmd("settings.set", new() { ["key"] = "runs.default_max_tokens", ["value"] = "100" });
+        var provider = await mai.Id("providers.create", new() { ["name"] = "simulado", ["base_url"] = $"http://127.0.0.1:{model.Port}/v1", ["default_model"] = "scripted-1", ["cost_policy"] = "declared_free" });
+        var agent = await mai.Id("agents.create", new() { ["name"] = "Escriba", ["home_org_id"] = org, ["provider_id"] = provider, ["tools"] = new JsonArray("numa.notes.write") });
+        await mai.Cmd("grants.create", new() { ["subject_id"] = agent, ["action"] = "numa.notes.write", ["scope"] = "org:" + org, ["requires_approval"] = false });
+        var link = await mai.Id("numa.links.create", new() { ["organization_id"] = org, ["base_url"] = sync.BaseAddress.ToString(), ["space"] = "space-a", ["secret_ref"] = "numa-sync-token" });
+
+        // the same outline the person types in the form; the model writes one note per topic, in the paths the contract expects
+        var topics = new[] { "A luz", "Cloroplastos", "As duas etapas", "Revisão" };
+        var paths = new MaiCourseRequest("Fotossíntese", "Iniciante", topics, null, null, "lab").ExpectedPaths("Mai/").ToArray();
+        string Body(int i) => $"# {Path.GetFileNameWithoutExtension(paths[i])}\n\n> SIMULADO: texto de um modelo roteirizado nos testes, não de IA real.\n\nConteúdo da aula {i + 1}.\n";
+        model.Reply = n => n < paths.Length ? CourseEndToEndTests.ScriptedProvider.Write_(link, paths[n], Body(n)) : CourseEndToEndTests.ScriptedProvider.Text("Escrevi as notas do curso.");
+        var gate = model.GateAt(2);                                                           // held before the third note until the file "open-gate" appears
+
+        File.WriteAllText(Path.Combine(dir, "info.json"), new JsonObject
+        {
+            ["sync_url"] = sync.BaseAddress.ToString(), ["sync_space"] = "space-a", ["sync_token"] = TestHost.TokenA,
+            ["mai_url"] = mai.BaseAddress.ToString(), ["mai_token"] = mai.OwnerToken, ["mai_link"] = link, ["mai_agent"] = agent,
+            ["paths"] = new JsonArray(paths.Select(p => (JsonNode)p).ToArray()),
+        }.ToJsonString(new() { WriteIndented = true }));
+        File.WriteAllText(Path.Combine(dir, "ready"), "1");
+
+        var until = DateTime.UtcNow.AddMinutes(45);
+        var hitLogged = false;
+        while (!File.Exists(Path.Combine(dir, "stop")) && DateTime.UtcNow < until && !ct.IsCancellationRequested)
+        {
+            if (!hitLogged && gate.IsCompleted) { File.WriteAllText(Path.Combine(dir, "gate-hit"), "1"); hitLogged = true; }
+            if (File.Exists(Path.Combine(dir, "open-gate"))) model.Open();
+            await Task.Delay(300, CancellationToken.None);
+        }
+    }
+}
