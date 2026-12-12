@@ -121,7 +121,7 @@ public sealed class InterfaceStudioView : UserControl
         area.Children.Add(_work);
         area.Children.Add(spacer);
         root.Children.Add(new Panel { Children = { area, bottom } });
-        root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.4, 200, 380);
+        root.SizeChanged += (_, e) => _sheet.Fit(e.NewSize.Height, Math.Clamp(e.NewSize.Height * 0.4, 200, 380));
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
 
