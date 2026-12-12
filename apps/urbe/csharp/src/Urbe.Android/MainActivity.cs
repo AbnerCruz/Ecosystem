@@ -163,7 +163,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <summary>
-    /// CI emulator only (the tables laboratory, #1107): <c>--es urbe.sync "url|espaço|token"</c> turns sync on as Sincronização would, for a
+    /// CI emulator only (the tables laboratory, #1107): <c>--es urbe.sync "url,espaço,token"</c> turns sync on as Sincronização would, for a
     /// disposable eco-sync reached through <c>adb reverse</c> (loopback); <c>--ez urbe.table true</c> opens "Tabela de dados". What happens is
     /// logged under urbe-e2e; rows are created and read on the screen.
     /// </summary>
@@ -178,7 +178,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (UrbeApp.ActiveView is not { } view) { Android.Util.Log.Info("urbe-e2e", "tabelas: sem tela ativa"); return; }
-            if (sync is { Length: > 0 } && sync.Split('|') is [var url, var space, var token])
+            if (sync is { Length: > 0 } && sync.Split(',') is [var url, var space, var token])
                 Android.Util.Log.Info("urbe-e2e", "sincronização: " + (view.ApplySyncSettings(true, url, space, token) ?? "ligada"));
             if (table)
             {
