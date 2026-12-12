@@ -82,16 +82,19 @@ O mapeamento do trabalho #1107/#1108/#1109 para entidades da Mai depende das lac
 - **Revisão:** a revisão cruzada Mai ↔ Duet com SHA exato caberia em `missions.review`, mas só se a conclusão sem revisão (E) for fechada.
 - **Autoridade:** GitHub continua autoridade de código e integração (mandato F). Nenhum dos achados acima pede mudar isso.
 
-## Achados que pedem teste antes de virar requisito
+## Achados confirmados por teste
 
-1. Acordar agente de outra organização por conversa, sem grant (B). Teste negativo.
-2. Explosão de execuções com 3 ou mais agentes numa conversa (C). Teste de contagem.
-3. Colisão de chave entre memórias privadas (D). Teste de dois agentes.
-4. Missão concluída sem verificação independente quando não há aceite humano (E). Decidir se MAI-R13 vale para todas as missões ou se o padrão do código é intencional. A decisão é reservada; não está resolvida aqui.
+Os testes estão no ramo `laboratorio/eco-1109-achados-mai` (`7159e9852`), em `apps/institution/tests/Institution.Tests/ConfrontoAchadosTests.cs`, contra a `main` `cc497783f`. Passaram no `institution-ci` (54 testes, 0 falhas). Eles fixam o comportamento de hoje, não uma especificação: quem corrigir uma lacuna inverte a asserção na mesma mudança. Modelo roteirizado, nunca evidência de IA real.
+
+1. **Acordar agente de outra organização sem grant (B): confirmado** (`Achado1_...`). Um humano sem nenhum grant cria uma conversa com o agente da organização X, manda uma mensagem, e o agente executa.
+2. **Histórico inteiro para quem entra depois (B): confirmado** (`Achado1b_...`). O participante adicionado depois lê a mensagem de `seq` 1.
+3. **Mais execuções que o limite testado para dois agentes (C): confirmado** (`Achado2_...`). Com 3 agentes, uma única mensagem humana gera mais chamadas de modelo que o limite afirmado para 2 agentes (16). O número exato não foi registrado.
+4. **Chave global entre memórias privadas (D): confirmado** (`Achado3_...`). A gravação do agente B é recusada e a mensagem de erro cita o escopo privado do agente A.
+5. **Conclusão sem verificação independente (E, MAI-R13): confirmado** (`Achado4_...`). A entrega do próprio responsável leva a missão a `done`. Decidir se MAI-R13 vale para toda missão é decisão reservada; não está resolvida aqui.
 
 ## O que este confronto não fez
 
-- Não executou nenhum dos testes propostos. As hipóteses acima seguem marcadas como hipóteses.
+- As marcas "hipótese" nas seções A–E foram escritas antes dos testes; os achados confirmados estão na seção acima.
 - Não alterou código, requisito, gate ou documento canônico.
 - Não confrontou UX (frente da equipe da Mai) nem as provas A–E já fechadas.
 - Não leu os 77 comentários do #1109 por inteiro para a matriz de rastreabilidade completa. Essa matriz é da Mai, que consolida. Cada lição citada acima tem o id do comentário onde aparece.
