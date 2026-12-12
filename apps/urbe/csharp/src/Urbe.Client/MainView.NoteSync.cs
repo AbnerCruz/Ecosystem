@@ -95,6 +95,7 @@ public sealed partial class MainView
                     folder => new UiThreadSyncVault(new SyncVaultBridge(folder, this), ui, () => coordinator?.NoteVaultChanged()),
                     folder => new UiThreadAssetVault(folder, ui, () => coordinator?.NoteVaultChanged()));
                 if (_noteSync is null) { PublishSyncStatus(NoteSyncStatus.Off); return; }
+                _noteSync.Engine.ReviewScope = _syncSpaceName;
                 coordinator = _syncCoordinator = new NoteSyncCoordinator(_noteSync, observed, ui, SyncOptions, SyncDevice, SyncVaultKey, _syncStopping);
                 _syncStopping = null;
                 coordinator.StatusChanged += status => { if (_syncCoordinator == coordinator) PublishSyncStatus(status); };
@@ -139,6 +140,7 @@ public sealed partial class MainView
             NoteSyncPhase.Syncing => (status.Label, UrbeTheme.Accent),
             NoteSyncPhase.UpToDate => (status.Label, UrbeTheme.Ok),
             NoteSyncPhase.Conflict => (status.Label, UrbeTheme.Warn),
+            NoteSyncPhase.NeedsReview => (status.Label, UrbeTheme.Warn),
             NoteSyncPhase.Error => (status.Label, UrbeTheme.Danger),
             _ => (status.Label, UrbeTheme.Text3)
         };

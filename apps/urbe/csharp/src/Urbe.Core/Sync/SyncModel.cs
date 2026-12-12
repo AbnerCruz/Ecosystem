@@ -127,7 +127,21 @@ public interface ISyncVault
 
 public sealed record SyncPushSummary(int Accepted, int Conflicts, int Rejected, int Remaining, bool Interrupted, string? Error);
 
-public sealed record SyncPullSummary(int Applied, int Pages, bool Interrupted, string? Error);
+/// <param name="NeedsReview">The journal is in review (see <see cref="SyncReview"/>): nothing was asked of the server and nothing was changed.</param>
+public sealed record SyncPullSummary(int Applied, int Pages, bool Interrupted, string? Error, bool NeedsReview = false);
+
+/// <summary>
+/// The server refused the cursor this replica sent: a 400 on a pull that carried a cursor, whose error names the cursor. It does not say
+/// why (a restore of the server from an older backup is one cause), only that the history the cursor came from is not the one answering.
+/// </summary>
+public sealed class SyncCursorRejectedException(string message) : InvalidOperationException(message);
+
+/// <summary>
+/// "This vault's sync needs a person's review": recorded durably when the server rejects the cursor, and kept until the person points the
+/// vault at another server or space. While it stands nothing is pulled, pushed, deleted or rewritten; local edits are still recorded.
+/// <paramref name="Scope"/> is the server and space it was seen against; <paramref name="Cursor"/> is the cursor that was refused.
+/// </summary>
+public sealed record SyncReview(string? Scope, string? Cursor, string Reason, DateTimeOffset At);
 
 /// <summary>The journal file cannot be read as a journal. A copy of it was kept; the file itself was not touched.</summary>
 public sealed class SyncJournalCorruptException(string backup, string reason)

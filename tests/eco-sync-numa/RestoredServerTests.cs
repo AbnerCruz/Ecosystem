@@ -15,10 +15,9 @@ namespace Ecosystem.Sync.Tests;
 /// lab token, no new reset or semantics: this records what the shipped client does today.
 ///
 /// Verified (no loss, nothing silently overwritten): the local text, the pending queue and a conflict copy are kept and shown.
-/// Gaps (named, pinned by the Gap_* tests so a future change must update them on purpose; the wire contract says a client of a restored server
-/// "restarts without a cursor", and Numa has no such step): a pull refused with 400 is shown as "server trouble", a note synced only inside
-/// the lost window is never sent again, and once the server's head catches up with the old cursor the client says "Tudo sincronizado" while
-/// diverged and skips whatever sits below that cursor.
+/// Contained (#41; the local containment only, no reconciliation): a pull refused with the 400 that names the cursor puts the vault in "Sincronização
+/// precisa de revisão" and nothing more is pulled or sent, even after the server's head catches up. Still a gap (pinned by Gap_*): when the head
+/// is already past the old cursor before the client ever asks, there is no refusal to see, and the client says "Tudo sincronizado" while diverged and skips whatever sits below that cursor.
 /// </summary>
 public sealed class RestoredServerTests : IAsyncDisposable
 {
@@ -108,62 +107,60 @@ public sealed class RestoredServerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task LocalNotesAndThePendingQueueSurvive_AConflictIsShown_AndTheServerIsNeverOverwrittenSilently()
+    public async Task LocalNotesAndThePendingQueueSurvive_TheReviewIsShown_AndNothingIsSentToTheRestoredServer()
     {
         var (host, a) = await BackedUpThenSyncedMoreThenRestoredAsync();
         await a.WriteAsync("Estudo.md", "v3 local depois da restauracao", false);   // based on a revision only the lost history had
         await a.WriteAsync("Nova.md", "nova, pendente", true);
         a.Host.Reconcile();   // the host records the two saves as pending operations (the worker does it before each cycle)
         Assert.Equal(2, a.Host.Engine.Operations.Count(o => o.Status == SyncOperationStatus.Pending));
+        var before = await ServerNotes(host);
 
         var status = await a.SyncNowAsync();
 
-        // nothing local was lost and the failure is visible, not an "all synced"
-        Assert.Equal(NoteSyncPhase.Conflict, status.Phase);
-        Assert.Equal(1, status.Conflicts);
+        // the cursor is refused before anything is sent: the person is told it needs a review, never an "all synced", and nothing is lost
+        Assert.Equal(NoteSyncPhase.NeedsReview, status.Phase);
+        Assert.Equal(2, status.Pending);                                    // the queue is intact, waiting
         Assert.Equal("v3 local depois da restauracao", a.Disk("Estudo.md"));
         Assert.Equal("nova, pendente", a.Disk("Nova.md"));
         Assert.Equal("so existe no servidor perdido e aqui", a.Disk("Terceira.md"));
-        var copy = Assert.Single(a.Notes(), n => n.StartsWith("Estudo (conflito ", StringComparison.Ordinal));
-        Assert.Equal("v3 local depois da restauracao", a.Disk(copy));
+        Assert.DoesNotContain(a.Notes(), n => n.Contains("(conflito ", StringComparison.Ordinal));   // no automatic reconciliation either
 
-        // the server: the pending new note arrived, the conflicting text arrived only as the conflict copy, the canonical note was not overwritten
-        var server = await ServerNotes(host);
-        Assert.Contains(server, n => n.Key == "Nova.md" && n.Body == "nova, pendente");
-        Assert.Contains(server, n => n.Key == copy && n.Body == "v3 local depois da restauracao");
-        Assert.Contains(server, n => n.Key == "Estudo.md" && n.Body == "v1");
-        Assert.DoesNotContain(server, n => n.Body == "v3 local depois da restauracao" && n.Key == "Estudo.md");
-        var conflict = Assert.Single(a.Host.Engine.Operations, o => o.Status == SyncOperationStatus.Conflict);
-        Assert.Contains("conflito", conflict.Outcome);
+        // the server was not written to: not the pending note, not a conflict copy, the canonical note untouched
+        Assert.Equal(before, await ServerNotes(host));
+        Assert.Contains(before, n => n.Key == "Estudo.md" && n.Body == "v1");
+        Assert.DoesNotContain(before, n => n.Key == "Nova.md");
     }
 
     [Fact]
-    public async Task Gap_APullRefusedWithA400_IsShownAsServerTroubleAndRetried_NotAsARestore_AndNothingIsLost()
+    public async Task APullRefusedByTheRestoredServer_PutsTheVaultInReview_NotServerTrouble_AndNothingIsLostOrSent()
     {
-        var (_, a) = await BackedUpThenSyncedMoreThenRestoredAsync();
+        var (host, a) = await BackedUpThenSyncedMoreThenRestoredAsync();
         var cursor = a.Host.Engine.Cursor;
+        var before = await ServerNotes(host);
 
         var first = await a.SyncNowAsync();
         var second = await a.SyncNowAsync();
 
-        // visible but misdiagnosed: the person is told it is connection/server trouble (400), forever, and the cursor never moves
+        // the 400 names the cursor: the client says the sync needs a review (not "server trouble (400)"), stops retrying, and keeps everything
         foreach (var s in new[] { first, second })
         {
-            Assert.Equal(NoteSyncPhase.Pending, s.Phase);
-            Assert.True(s.Offline);
-            Assert.Contains("(400)", s.Detail);
+            Assert.Equal(NoteSyncPhase.NeedsReview, s.Phase);
+            Assert.Contains("nada foi apagado", s.Detail);
+            Assert.DoesNotContain("(400)", s.Detail);
         }
-        Assert.Equal(cursor, a.Host.Engine.Cursor);
-        // and nothing was lost or changed locally
+        Assert.True(a.Host.Engine.NeedsReview);
+        Assert.Equal(cursor, a.Host.Engine.Cursor);                         // not reset
         Assert.Equal(["Estudo.md", "Outra.md", "Terceira.md"], a.Notes());
         Assert.Equal("v2 (depois do backup)", a.Disk("Estudo.md"));
+        Assert.Equal(before, await ServerNotes(host));                      // and nothing was written to the server either
     }
 
     [Fact]
-    public async Task Gap_ANoteSyncedOnlyInTheLostWindow_IsNeverSentAgain_AndOnceTheHeadCatchesUpTheStatusSaysEverythingIsSynced()
+    public async Task AfterTheRefusal_OnceTheHeadCatchesUp_TheStatusStaysInReview_NeverSynced()
     {
         var (host, a) = await BackedUpThenSyncedMoreThenRestoredAsync();
-        await a.SyncNowAsync();                                            // refused (400): server trouble
+        await a.SyncNowAsync();                                            // refused (400 naming the cursor): in review
         // the server head grows past the client's old cursor (c1.4) through another writer: 3 more operations
         for (var i = 0; i < 3; i++)
         {
@@ -173,14 +170,13 @@ public sealed class RestoredServerTests : IAsyncDisposable
 
         var status = await a.SyncNowAsync();
 
-        // the 400 is gone and the client reports a clean state although it differs from the server
-        Assert.Equal(NoteSyncPhase.UpToDate, status.Phase);
-        Assert.Equal(0, status.Pending);
+        // the pull would now answer cleanly (it was the false "Tudo sincronizado" of the lab); the client does not even ask
+        Assert.Equal(NoteSyncPhase.NeedsReview, status.Phase);
         var server = await ServerNotes(host);
-        Assert.DoesNotContain(server, n => n.Key == "Terceira.md");        // synced before the restore, lost with it, never sent again
-        Assert.Contains(server, n => n.Key == "Estudo.md" && n.Body == "v1");   // the server holds v1...
-        Assert.Equal("v2 (depois do backup)", a.Disk("Estudo.md"));        // ...the device holds v2 and calls it synced
-        Assert.Equal("so existe no servidor perdido e aqui", a.Disk("Terceira.md"));   // still only here: nothing local was lost
+        Assert.DoesNotContain(server, n => n.Key == "Terceira.md");        // still not on the server: and the client does not claim it is
+        Assert.Contains(server, n => n.Key == "Estudo.md" && n.Body == "v1");
+        Assert.Equal("v2 (depois do backup)", a.Disk("Estudo.md"));
+        Assert.Equal("so existe no servidor perdido e aqui", a.Disk("Terceira.md"));   // nothing local was lost
     }
 
     [Fact]

@@ -396,6 +396,78 @@ public sealed partial class HeadlessUiTests
         return true;
     }, CancellationToken.None));
 
+    /// <summary>The real authority until told to refuse the cursor; then it answers pulls with an empty page (the restored server that caught up).</summary>
+    private sealed class CursorAuthority(ISyncAuthority inner) : ISyncAuthority
+    {
+        public volatile bool Reject, Empty;
+        public int Pushes, Pulls;
+        public SyncPushResult Push(SyncPushRequest request) { Interlocked.Increment(ref Pushes); return inner.Push(request); }
+        public SyncPullPage Pull(string? cursor, int limit)
+        {
+            Interlocked.Increment(ref Pulls);
+            if (Reject) throw new SyncCursorRejectedException("cursor além da cabeça do espaço (emitido por outra história ou por um backup mais novo); recomece sem cursor");
+            return Empty ? new SyncPullPage([], cursor, false) : inner.Pull(cursor, limit);
+        }
+    }
+
+    /// <summary>#41: after the server rejects the cursor the status says "precisa de revisão", keeps the notes and the queue, and an empty answer afterwards (or reopening the vault) never turns it into "Tudo sincronizado".</summary>
+    [Fact]
+    public async Task NoteSyncUi_ARejectedCursor_StaysInReview_EvenAfterAnEmptyAnswerAndAReopening_KeepingTheNotesAndTheQueue() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        CursorAuthority? net = null;
+        using var rig = await OpenSyncRigAsync(inner => net ??= new CursorAuthority(inner));
+        Assert.Null(Enable(rig));
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
+        var cursor = rig.View.NoteSync!.Engine.Cursor;
+        Assert.NotNull(cursor);
+
+        net!.Reject = true;
+        await EditAsync(rig, "Alfa.md", "# Alfa\n\nEscrita enquanto o servidor recusava o cursor.\n");
+        Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.NeedsReview));
+        Assert.Equal("Sincronização precisa de revisão", rig.Status.Label);
+        Assert.Contains("nada foi apagado", rig.Status.Detail);
+        Assert.DoesNotContain("problema agora", rig.Status.Detail);          // not the generic "server problem (400)"
+        Assert.Equal("Sincronização precisa de revisão", rig.View.Explorer.SyncLine);
+        Assert.Equal(cursor, rig.View.NoteSync!.Engine.Cursor);               // the cursor was not reset
+        Assert.Contains("recusava o cursor", rig.Disk("Alfa.md"));            // the vault is intact
+        Assert.NotEqual("Edição", rig.Remote.Content("x"));                   // (the server never saw it: checked below by the push counter)
+
+        // the server "recovers" with empty answers: the review must not turn into success, and nothing is asked or sent
+        net.Reject = false; net.Empty = true;
+        int pushes = net.Pushes, pulls = net.Pulls;
+        rig.Phases.Clear();
+        await rig.View.SyncCoordinator!.SyncNowAsync();
+        await Pump(300);
+        Assert.Equal(NoteSyncPhase.NeedsReview, rig.Status.Phase);
+        Assert.DoesNotContain(NoteSyncPhase.UpToDate, rig.Phases);
+        Assert.Equal(pushes, net.Pushes);
+        Assert.Equal(pulls, net.Pulls);
+        Assert.Contains(rig.View.NoteSync!.Engine.Operations, o => o.Status == SyncOperationStatus.Pending);   // the queue is intact
+
+        // the dialog says it and does not offer "Sincronizar agora"
+        var open = rig.View.ShowSyncSettingsAsync();
+        await Pump(200);
+        var texts = rig.View.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Sincronização precisa de revisão", texts);
+        Assert.Contains(texts, t => t?.Contains("nada foi apagado", StringComparison.Ordinal) == true);
+        var syncNow = rig.View.Dialogs.GetLogicalDescendants().OfType<Button>().First(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Sincronizar agora"));
+        Assert.False(syncNow.IsEnabled);
+        Snapshot(rig.Window, "native-sync-needs-review-phone.png");
+        ClickButtonWithText(rig.View.Dialogs, "Fechar");
+        await open;
+
+        // reopening the vault (a new worker over the same journal): still in review, never "Tudo sincronizado"
+        Assert.Null(Enable(rig));
+        await Pump(400);
+        Assert.Equal(NoteSyncPhase.NeedsReview, rig.Status.Phase);
+        Assert.Equal(pushes, net.Pushes);
+
+        // another space is another history: the review of the old one does not hold it
+        Assert.Null(rig.View.ApplySyncSettings(true, "http://127.0.0.1:5077", "outro-espaco", SyncToken));
+        Assert.True(await SyncWait(() => rig.Status.Phase != NoteSyncPhase.NeedsReview));
+        return true;
+    }, CancellationToken.None));
+
     [Fact]
     public async Task NoteSyncUi_ANoteOpenInTheEditorIsNotReplacedByTheServer_UntilItIsClosed() => Assert.True(await Session.Dispatch<bool>(async () =>
     {

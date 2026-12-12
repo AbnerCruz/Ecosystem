@@ -30,6 +30,28 @@ public sealed class SyncEngine
     public IReadOnlyList<SyncOperation> Operations => _journal.State.Ops.ToList();
     /// <summary>The ids of the notes this replica knows at the authority and that were not deleted there.</summary>
     public IReadOnlyCollection<string> KnownLiveNoteIds => _journal.State.Notes.Where(n => !n.Value.Deleted).Select(n => n.Key).ToList();
+    /// <summary>The server and space this engine talks to; a review recorded against another one does not hold this one.</summary>
+    public string? ReviewScope { get; set; }
+
+    /// <summary>The journal says the server rejected the cursor and nobody has reviewed it: nothing is pulled or pushed (recording local edits still works).</summary>
+    public bool NeedsReview => Review is not null;
+
+    /// <summary>What was recorded when the cursor was rejected, for this server and space; null when none applies.</summary>
+    public SyncReview? Review
+    {
+        get
+        {
+            var review = _journal.State.Review;
+            if (review is null) return null;
+            if (review.Scope == ReviewScope) return review;
+            // recorded against another server or space: another history, so it does not hold this one (and is not kept to hold it again later)
+            var draft = _journal.State.Clone();
+            draft.Review = null;
+            _journal.Commit(draft);
+            return null;
+        }
+    }
+
     public NoteSyncState? Known(string noteId) => _journal.State.Notes.GetValueOrDefault(noteId);
 
     // ---- recording local changes (offline, durable before returning)
@@ -88,6 +110,7 @@ public sealed class SyncEngine
 
     public SyncPushSummary PushPending()
     {
+        if (NeedsReview) return new SyncPushSummary(0, 0, 0, Pending(), false, null);   // in review: the queue waits, untouched
         int accepted = 0, conflicts = 0, rejected = 0;
         while (_journal.State.Ops.FirstOrDefault(o => o.Status == SyncOperationStatus.Pending) is { } op)
         {
@@ -161,6 +184,7 @@ public sealed class SyncEngine
     public SyncPullSummary Pull(int pageSize = 100)
     {
         if (pageSize < 1) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        if (NeedsReview) return new SyncPullSummary(0, 0, false, null, NeedsReview: true);   // in review: the server is not asked, an empty answer is never trusted
         int applied = 0, pages = 0;
         while (true)
         {
@@ -168,6 +192,14 @@ public sealed class SyncEngine
             SyncPullPage page;
             try { page = _authority.Pull(cursor, pageSize) ?? throw new SyncProtocolException("Página ausente."); }
             catch (Exception e) when (IsTransport(e)) { return new SyncPullSummary(applied, pages, true, e.Message); }
+            catch (SyncCursorRejectedException e)
+            {
+                // the one unambiguous sign: keep everything (vault, queue, cursor) and only record that this needs a person's review
+                var held = _journal.State.Clone();
+                held.Review = new SyncReview(ReviewScope, cursor, e.Message, DateTimeOffset.UtcNow);
+                _journal.Commit(held);
+                return new SyncPullSummary(applied, pages, false, e.Message, NeedsReview: true);
+            }
             Check(page, cursor, pageSize);
             // all of the page lands in a draft: the vault is written first, the journal (cursor included) commits last,
             // so a failure anywhere leaves the old cursor and the page is replayed (every step is idempotent)
@@ -188,6 +220,10 @@ public sealed class SyncEngine
     /// <summary>Push, then pull.</summary>
     public (SyncPushSummary Push, SyncPullSummary? Pull) Sync(int pageSize = 100)
     {
+        // the server answers about the cursor on a pull, so with a cursor the cycle asks first: a rejected cursor stops it before anything queued is sent
+        if (_journal.State.Cursor is not null && Review is null && Pull(pageSize) is { NeedsReview: true } held)
+            return (new SyncPushSummary(0, 0, 0, Pending(), false, null), held);
+        if (NeedsReview) return (new SyncPushSummary(0, 0, 0, Pending(), false, null), new SyncPullSummary(0, 0, false, null, NeedsReview: true));
         var push = PushPending();
         return push.Interrupted ? (push, null) : (push, Pull(pageSize));
     }

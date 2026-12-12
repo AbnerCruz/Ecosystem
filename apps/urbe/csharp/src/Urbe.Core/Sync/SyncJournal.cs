@@ -14,6 +14,9 @@ public sealed class SyncJournalState
     public Dictionary<string, NoteSyncState> Notes { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, IncomingDelta> Incoming { get; set; } = new(StringComparer.Ordinal);
     public List<SyncOperation> Ops { get; set; } = [];
+    /// <summary>Set when the server rejected the cursor; null (and absent from the file) otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SyncReview? Review { get; set; }
 
     public SyncJournalState Clone() => SyncJournal.Parse(SyncJournal.Serialize(this));
 

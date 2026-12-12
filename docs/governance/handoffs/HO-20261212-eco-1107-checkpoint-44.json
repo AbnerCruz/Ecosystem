@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-44",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T11:12:26Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/sync-pos-backup-41-1797073194",
+  "base_commit": "de6f6adbc",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncEngine.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/NoteSyncStatus.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NoteSync/NoteSyncCoordinator.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.NoteSync.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.Sync.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Sync/SyncCursorReviewTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NoteSyncUiTests.cs",
+    "tests/eco-sync-numa/RestoredServerTests.cs",
+    "tests/eco-sync-numa/RestoreDetectionProofTests.cs",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-CONTENCAO-LOCAL.md"
+  ],
+  "work_completed": [
+    "#41 contencao local: quando o servidor recusa o cursor (400 num pull com cursor cujo erro cita o cursor), o cliente grava no diario um estado persistente de revisao, mostra 'Sincronizacao precisa de revisao', nao puxa nem envia, preserva cofre, fila e cursor, e uma resposta vazia posterior nao vira 'Tudo sincronizado'. Sem inferir restauracao de qualquer 400, sem zerar cursor, sem reconciliar, sem mudar wire/contrato, sem DEC pendente. Nao resolve o caso em que a cabeca ja passou o cursor antes de o cliente perguntar."
+  ],
+  "verification": [
+    {"check": "Core Urbe.Core.Tests completo (inclui SyncCursorReviewTests; mutacao derruba o teste)", "kind": "automated", "result": "passed", "tested_commit": "de6f6adbc", "evidence": "2195 testes, 0 falhas (working tree sobre de6f6adbc)"},
+    {"check": "Client Urbe.Client.Tests completo (inclui NoteSyncUi_ARejectedCursor)", "kind": "automated", "result": "passed", "tested_commit": "de6f6adbc", "evidence": "826/826, headless; nao e aparelho"},
+    {"check": "tests/eco-sync-numa com servidor eco-sync real (RestoredServerTests atualizados)", "kind": "automated", "result": "passed", "tested_commit": "de6f6adbc", "evidence": "124/124; docs/proposals/numa-1107-lab/RECUPERACAO-CONTENCAO-LOCAL.md"}
+  ],
+  "known_issues": [
+    "Caso nao contido: cabeca do servidor ja ultrapassou o cursor antes de o cliente perguntar (Gap_OperationsOfAnotherDeviceBelowTheOldCursor segue fixado); exige contrato de geracao de historico (decisao do proprietario).",
+    "Saida da revisao so por trocar servidor/espaco; reconciliacao segura do mesmo servidor depende de decisao do proprietario.",
+    "Testes antigos RestoredServerTests/RestoreDetectionProofTests mudaram de proposito (comportamento antigo era o defeito); revisao independente por QA necessaria.",
+    "Somente Linux/headless; nada testado em aparelho."
+  ],
+  "next_actions": ["Passar para QA (equipe independente da Mai); proxima implementacao autorizada em arquivo separado."],
+  "blockers": [],
+  "decisions_required": ["DEC-0074", "DEC-0075"],
+  "normative_sources": [
+    "docs/proposals/numa-1107-lab/RECUPERACAO-DETECCAO-RESTAURACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {"id": "NN-001", "evidence": "Cursor/diario seguem com uma autoridade so (.urbe/sync/journal.json); review e campo opcional do mesmo arquivo."},
+    {"id": "NN-011", "evidence": "Sem mudanca de wire, contrato ou modelo de dados publico; campo opcional ignorado por versoes antigas."},
+    {"id": "NN-017", "evidence": "Headless/Linux; nenhum DEVICE alegado."},
+    {"id": "NN-018", "evidence": "Testes vermelhos antes/verdes depois, mutacao, suites completas e servidor real."}
+  ]
+}

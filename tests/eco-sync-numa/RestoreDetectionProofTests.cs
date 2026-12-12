@@ -98,6 +98,7 @@ public sealed class RestoreDetectionProofTests : IAsyncDisposable
     private static bool DetectsByCursorError(Client c)
     {
         try { c.Authority.Pull(c.Engine.Cursor, 1); return false; }
+        catch (SyncCursorRejectedException) { return true; }          // the typed form of that 400 (it carried a cursor and names it)
         catch (HttpRequestException e) { return e.StatusCode == HttpStatusCode.BadRequest; }
     }
 

@@ -99,6 +99,10 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
         if (cursor is not null) url += "&cursor=" + Uri.EscapeDataString(cursor);
         using var message = new HttpRequestMessage(HttpMethod.Get, url);
         using var response = Send(message);
+        // a 400 on a pull that carried a cursor and whose error names the cursor is the server refusing that cursor; any other failure stays what it was
+        if (cursor is not null && response.StatusCode == HttpStatusCode.BadRequest
+            && ErrorMessage(response) is var refusal && refusal.Contains("cursor", StringComparison.OrdinalIgnoreCase))
+            throw new SyncCursorRejectedException(refusal);
         Require200(response);
         var json = ReadJson(response);
         if (json["deltas"] is not JsonArray array) throw new SyncProtocolException("Página sem deltas.");

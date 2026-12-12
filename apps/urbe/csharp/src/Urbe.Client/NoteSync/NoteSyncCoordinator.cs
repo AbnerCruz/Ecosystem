@@ -33,6 +33,9 @@ public sealed class InlineSyncUiThread : ISyncUiThread
 /// <summary>A change from the server cannot be applied right now (the note is open in the editor); it is tried again, not an error.</summary>
 public sealed class NoteSyncDeferredException(string message) : IOException(message);
 
+/// <summary>The journal is in review: the cycle stops quietly (no retry), and the status says so.</summary>
+internal sealed class ReviewHeldException : Exception;
+
 /// <summary>
 /// The vault as the engine sees it when the engine runs off the UI thread: every call is done on the UI thread, one call at a time,
 /// so the library, the store and the editor keep their single owner. <paramref name="changed"/> runs on the UI thread after a note
@@ -320,8 +323,10 @@ public sealed class NoteSyncCoordinator
         bool retry = false;
         try
         {
-            ReconcileNow();
+            ReconcileNow();   // recording local edits is local and durable, so it also runs in review
+            if (_host.Engine.NeedsReview) throw new ReviewHeldException();
             var (push, pull) = _host.Engine.Sync(_options.PageSize);
+            if (pull is { NeedsReview: true } || _host.Engine.NeedsReview) throw new ReviewHeldException();
             // folders and attachments follow the notes (a renamed folder's notes have moved by then); a note failure stops the cycle first
             (AssetPushSummary Push, AssetPullSummary? Pull)? assetResult = null;
             if (!push.Interrupted && pull is not { Interrupted: true } && _host.Assets is { } assets) assetResult = assets.Sync(_options.AssetPageSize);
@@ -347,6 +352,10 @@ public sealed class NoteSyncCoordinator
                 _lastSyncedAt = _now();
             }
         }
+        catch (ReviewHeldException)
+        {
+            Held();
+        }
         catch (NoteSyncDeferredException e)
         {
             _deferred = e.Message;
@@ -370,6 +379,14 @@ public sealed class NoteSyncCoordinator
         if (retry) { var delay = _options.RetryDelays[Math.Min(_failures, _options.RetryDelays.Count - 1)]; _failures++; _timer.Change(delay, Timeout.InfiniteTimeSpan); }
         Publish();
         if (Interlocked.Exchange(ref _vaultChanges, 0) > 0) _ui.Post(() => VaultChanged?.Invoke());
+    }
+
+    /// <summary>In review: no timer, no retry, no success. What was recorded stays in the queue until the person reviews it.</summary>
+    private void Held()
+    {
+        _offline = false;
+        _deferred = null;
+        _failures = 0;
     }
 
     /// <summary>Reads why the server call failed. True when trying again later makes sense.</summary>
@@ -443,6 +460,7 @@ public sealed class NoteSyncCoordinator
         // "Tudo sincronizado" is a claim about the server: it needs one cycle that completed, and no recorded-but-unread change waiting in the queue
         NoteSyncStatus status;
         if (_syncing) status = new NoteSyncStatus(NoteSyncPhase.Syncing, pending, conflicts, null, _lastSyncedAt);
+        else if (_host.Engine.NeedsReview) status = new NoteSyncStatus(NoteSyncPhase.NeedsReview, pending, conflicts, ReviewExplanation, _lastSyncedAt);
         else if (_error is not null) status = new NoteSyncStatus(NoteSyncPhase.Error, pending, conflicts, _error, _lastSyncedAt, _offline);
         else if (conflicts > 0)
             status = new NoteSyncStatus(NoteSyncPhase.Conflict, pending, conflicts,
@@ -455,6 +473,11 @@ public sealed class NoteSyncCoordinator
         _status = status;
         _ui.Post(() => StatusChanged?.Invoke(status));
     }
+
+    private const string ReviewExplanation =
+        "O servidor recusou o ponto em que este aparelho estava na sincronização (por exemplo, se o servidor foi restaurado de um backup). "
+        + "Suas notas e alterações continuam guardadas aqui: nada foi apagado, enviado nem reescrito, e o Numa não vai sincronizar até isso ser revisto. "
+        + "Para recomeçar com outro servidor ou espaço, mude em Conexão.";
 
     private static string Readable(Exception e) => e switch
     {

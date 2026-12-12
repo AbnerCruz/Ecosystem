@@ -84,6 +84,7 @@ public sealed partial class UrbeDialogs
                         NoteSyncPhase.Syncing => (UrbeTheme.Accent, s.Label),
                         NoteSyncPhase.UpToDate => (UrbeTheme.Ok, s.Label),
                         NoteSyncPhase.Conflict => (UrbeTheme.Warn, s.Label),
+                        NoteSyncPhase.NeedsReview => (UrbeTheme.Warn, s.Label),
                         NoteSyncPhase.Error => (UrbeTheme.Danger, s.Label),
                         _ => (UrbeTheme.Text3, s.Label)
                     };
@@ -92,7 +93,7 @@ public sealed partial class UrbeDialogs
                     var detail = host.Enabled ? s.Explanation : null;
                     statusDetail.Text = detail ?? "";
                     statusDetail.IsVisible = !string.IsNullOrEmpty(detail);
-                    syncNow.IsEnabled = host.Enabled && s.Phase != NoteSyncPhase.Syncing && host.Connection is not null;
+                    syncNow.IsEnabled = host.Enabled && s.Phase is not (NoteSyncPhase.Syncing or NoteSyncPhase.NeedsReview) && host.Connection is not null;
                     seen.IsVisible = s.Phase == NoteSyncPhase.Conflict;
                     forget.IsVisible = host.Connection is not null;
                     AutomationProperties.SetName(card, "Estado da sincronização: " + label + (string.IsNullOrEmpty(detail) ? "" : ". " + detail));
