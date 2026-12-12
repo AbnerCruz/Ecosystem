@@ -27,8 +27,8 @@ public sealed partial class HeadlessUiTests
     private static SyncedTypedDataStore OpenTypedStoreOf(MainView view) =>
         (SyncedTypedDataStore)typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(view)!;
 
-    private static string[] ReopenNames(TypedDataPanel panel) =>
-        Enumerable.Range(1, ReopenRows).Select(i => FieldNamed(panel, $"Nome, linha {i}").Text ?? "").Order(StringComparer.Ordinal).ToArray();
+    private static string[] ReopenNames(TypedDataPanel panel, int rows) =>
+        Enumerable.Range(1, rows).Select(i => FieldNamed(panel, $"Nome, linha {i}").Text ?? "").Order(StringComparer.Ordinal).ToArray();
 
     private static string WithoutSeq(ITypedDataStore s)
     {
@@ -38,7 +38,18 @@ public sealed partial class HeadlessUiTests
     }
 
     [Fact]
-    public async Task TypedData_AnAdoptionCutAfterItsFirstPart_SurvivesClosingTheApp_AndGoesOnce_WhenTheConnectionIsBack() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public Task TypedData_AnAdoptionCutAfterItsFirstPart_SurvivesClosingTheApp_AndGoesOnce_WhenTheConnectionIsBack() => CutReopenAndResume(addRowMidCut: false);
+
+    /// <summary>
+    /// The same cut, with a row added on the table while the adoption is half sent: the row stays on this device across the reopening,
+    /// goes after every adoption part it depends on, reaches the second device once, and the table kept only on this device is untouched.
+    /// </summary>
+    [Fact]
+    public Task TypedData_ARowAddedWhileTheAdoptionIsCut_StaysAfterReopening_AndGoesAfterTheAdoption_Once() => CutReopenAndResume(addRowMidCut: true);
+
+    private const string MidCutName = "Pessoa nova no corte";
+
+    private async Task CutReopenAndResume(bool addRowMidCut) => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var previousRoot = MainView.TypedDataFolder;
         var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedreopen-" + Guid.NewGuid().ToString("N"));
@@ -67,12 +78,25 @@ public sealed partial class HeadlessUiTests
             rig.View.ShowTypedData();
             Dispatcher.UIThread.RunJobs();
             var panel = rig.View.TypedDataPanel!;
-            Assert.Equal(expected, ReopenNames(panel));
+            Assert.Equal(expected, ReopenNames(panel, ReopenRows));
             var before = OpenTypedStoreOf(rig.View);
             Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && before.PendingCount > 1 && rig.Remote.RecordPushCalls > rig.Remote.RecordLog.Count() + 1),
                 $"no servidor {rig.Remote.RecordsOf(TxType)}, esperando {before.PendingCount}");
             await Pump(150);
             Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+            if (addRowMidCut)
+            {
+                // a row added on the table while the rest of the adoption waits
+                FieldNamed(panel, "Novo Nome").Text = MidCutName;
+                FieldNamed(panel, "Novo Nota").Text = "feita sem conexão";
+                ClickButtonWithText(panel, "Adicionar linha");
+                Assert.Null(panel.Table.Error);
+                expected = [.. expected, MidCutName];
+                Array.Sort(expected, StringComparer.Ordinal);
+                Assert.Equal(expected, ReopenNames(panel, expected.Length));
+                await Pump(150);
+                Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+            }
 
             // the app is closed and opened again, the connection still down
             var oldWorker = rig.View.SyncCoordinator!;
@@ -95,7 +119,7 @@ public sealed partial class HeadlessUiTests
                 view.ShowTypedData();
                 Dispatcher.UIThread.RunJobs();
                 var again = view.TypedDataPanel!;
-                Assert.Equal(expected, ReopenNames(again));                     // every row is still on this device
+                Assert.Equal(expected, ReopenNames(again, expected.Length));                     // every row is still on this device
                 var store = OpenTypedStoreOf(view);
                 var waiting = store.PendingCount;
                 Assert.True(waiting >= 2, $"esperando {waiting} depois de reabrir");   // every part, the first one too: it went, but its echo never came back
@@ -110,6 +134,13 @@ public sealed partial class HeadlessUiTests
                 await Pump(300);
                 Assert.Equal(waiting, rig.Remote.RecordsOf(TxType));   // the first part is not sent again
                 Assert.Empty(store.Notices);
+                if (addRowMidCut)
+                {
+                    // the row went after every part of the adoption, and only once
+                    var sent = rig.Remote.RecordLog.Where(d => d.RecordType == TxType).OrderBy(d => d.Seq).ToList();
+                    Assert.Single(sent, d => d.Body!.Contains(MidCutName));
+                    Assert.Contains(MidCutName, sent[^1].Body);
+                }
 
                 // another device reads the same table
                 using var other = SyncedTypedDataStore.Open(otherDevice);
