@@ -278,7 +278,7 @@ public static partial class AppDocs
         ```
 
         - `fonte:` é o caminho no vault. Para a tabela de uma nota, `fonte: Livros.md`, ou `fonte: Livros.md#Lidos` para a tabela sob o título **Lidos**. Para uma tabela do seu banco de dados (**Tabela de dados**), `fonte: tabela:Estoque`: a nota guarda só o nome e os passos, e mudar um campo da tabela muda a nota aberta na hora. Nos passos, uma variável declarada (`@Limite = 10`) vale pelo valor: `filtrar valor > @Limite`; mudar a variável refaz o bloco.
-        - **Formulário**: um bloco ```` ```formulario ```` com `destino: tabela:Estoque` mostra os campos dessa tabela e, ao tocar **Salvar**, acrescenta uma linha (só ao tocar, só nessa tabela; erro por campo, nada é salvo se algo estiver errado). A nota guarda só o destino.
+        - **Formulário**: um bloco ```` ```formulario ```` com `destino: tabela:Estoque` mostra os campos dessa tabela e, ao tocar **Salvar**, acrescenta uma linha (só ao tocar, só nessa tabela; erro por campo, nada é salvo se algo estiver errado). Campo de referência é uma lista das linhas da outra tabela (nomes iguais ganham um código para distinguir; nada é escolhido sozinho). A nota guarda só o destino.
         - Passos: `filtrar` (= != > < >= <=, `contém`, `começa com`, com `e` e `ou`), `colunas a, b`, `ordenar por coluna desc`, `agrupar por coluna: soma(x), media(x), min(x), max(x), mediana(x), contar`, `calcular nova = preco * qtd`, `limitar 10`, `distintos coluna` e `resumo`.
         - Coluna com espaço vai entre aspas: `"valor total" > 10`. Números brasileiros (1.234,56; R$ 10) e datas (05/11/2026) são reconhecidos.
         - Um erro num passo aparece no lugar da tabela, dizendo o que corrigir. Tabelas grandes mostram as primeiras 300 linhas e o total.
