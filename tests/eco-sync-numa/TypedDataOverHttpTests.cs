@@ -674,6 +674,52 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Empty(b.Notices);
     }
 
+    [Fact]
+    public async Task TypesThatPointAtEachOther_MadeByAMigration_AreAdoptedInParts_WithEveryReference_AfterReopening()
+    {
+        var host = await HostAsync(maxBody: 8192);
+        var oldDir = Path.Combine(_dir, "local-only");
+        using (var local = FileTypedDataStore.Open(oldDir))
+        {
+            // Equipe -> Pessoa exists first; Pessoa -> Equipe comes later by a migration, closing a cycle between the two types
+            local.Commit([DataOp.CreateType(new TypeDef("Pessoa", 1, [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("bio", FieldKind.Text)]))]);
+            local.Commit([DataOp.CreateType(new TypeDef("Equipe", 1,
+                [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("lider", FieldKind.Reference, RefType: "Pessoa"), new FieldDef("cor", FieldKind.Text)]))]);
+            local.Commit([DataOp.Migrate("Pessoa", 1, [new MigrationStep(MigrationKind.AddField, new FieldDef("equipe", FieldKind.Reference, RefType: "Equipe"))])]);
+            local.Commit([DataOp.Insert("Equipe", V(("nome", "azul"), ("cor", "#00f")), id: "e1")]);
+            for (var i = 0; i < 40; i++)
+                local.Commit([DataOp.Insert("Pessoa", V(("nome", "p" + i), ("bio", new string('x', 300)), ("equipe", "e1")), id: "p" + i.ToString("D2"))]);
+            local.Commit([DataOp.Update("Equipe", "e1", 1, V(("lider", "p07")))]);                 // records in a cycle too: e1 -> p07 -> e1
+        }
+        var dir = Path.Combine(_dir, "A");
+        using (var a = SyncedTypedDataStore.Open(dir))
+        using (var local = FileTypedDataStore.Open(oldDir))
+            Assert.Equal(41, a.Adopt(local));                                                  // before this change: the adoption failed
+
+        static void Check(ITypedDataStore s)
+        {
+            Assert.Equal("p07", s.Get("Equipe", "e1")!.Values["lider"]!.GetValue<string>());
+            Assert.Equal("#00f", s.Get("Equipe", "e1")!.Values["cor"]!.GetValue<string>());
+            Assert.Equal(40, s.List("Pessoa").Count);
+            Assert.All(s.List("Pessoa"), p => Assert.Equal("e1", p.Values["equipe"]!.GetValue<string>()));
+            // every field comes back; a field added after the cycle was closed goes to the end of its type
+            Assert.Equal(["nome", "cor", "lider"], s.Types.Single(t => t.Name == "Equipe").Fields.Select(f => f.Name));
+            Assert.Equal(["nome", "bio", "equipe"], s.Types.Single(t => t.Name == "Pessoa").Fields.Select(f => f.Name));
+        }
+        var reopened = Open("A");
+        Check(reopened);
+        var r = reopened.Sync(Online(host), SpaceA);
+        Assert.False(r.Interrupted, r.Error);
+        Assert.Equal(0, r.Pending);
+        Assert.True(r.Pushed > 1, "the adoption should have gone in parts under the 8 KiB limit");
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));
+        Check(b);
+        Assert.Equal(Canon(reopened), Canon(b));
+        Assert.Empty(b.Notices);
+        Assert.Empty(reopened.Notices);
+    }
+
     private (SyncedTypedDataStore A, SyncedTypedDataStore B) TwoWithOneRow(TestHost host)
     {
         var a = Open("A");

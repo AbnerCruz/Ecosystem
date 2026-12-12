@@ -146,17 +146,33 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         lock (_gate)
         {
             if (_working.Types.Count > 0 || _journal.Pending.Count > 0 || _journal.Cursor is not null || local.Types.Count == 0) return 0;
-            // a type that others point to comes first, so references find their record inside the same transaction
+            // a type that others point to comes first, so references find their record inside the same transaction. Types that point
+            // at each other (a cycle made by a migration) cannot all come first: the one taken out of the cycle is created without its
+            // references to types not created yet, and those fields are added by a migration once every type exists, before any record.
             var order = new List<TypeDef>();
+            var deferred = new List<(string Type, List<FieldDef> Fields)>();
             var left = local.Types.ToList();
             while (left.Count > 0)
             {
-                var next = left.FirstOrDefault(t => t.Fields.All(f => f.Kind != FieldKind.Reference || f.RefType == t.Name || !left.Any(l => l.Name == f.RefType))) ?? left[0];
+                bool Pending(FieldDef f, TypeDef of) => f.Kind == FieldKind.Reference && f.RefType != of.Name && left.Any(l => l.Name == f.RefType);
+                var next = left.FirstOrDefault(c => !c.Fields.Any(f => Pending(f, c)));
+                if (next is null)
+                {
+                    var cut = left[0];
+                    var back = cut.Fields.Where(f => Pending(f, cut)).ToList();
+                    deferred.Add((cut.Name, back));
+                    next = cut with { Fields = cut.Fields.Where(f => !back.Contains(f)).ToList() };
+                    left.RemoveAt(0);
+                }
+                else left.Remove(next);
                 order.Add(next);
-                left.Remove(next);
             }
             ops = [];
             foreach (var t in order) ops.Add(DataOp.CreateType(t with { Version = 1 }, "adopt:" + ReplicaId + ":type:" + t.Name));
+            foreach (var (type, fields) in deferred)
+                ops.Add(DataOp.Migrate(type, 1, fields.Select(f => new MigrationStep(MigrationKind.AddField, f)).ToList(),
+                    "adopt:" + ReplicaId + ":type:" + type + ":refs"));
+            order = order.Select(t => local.Types.First(l => l.Name == t.Name)).ToList();   // records are placed with the whole shape
 
             // records in dependency order (depth first: what a record points to goes in before it)
             var types = order.ToDictionary(t => t.Name);
