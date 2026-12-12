@@ -20,6 +20,8 @@ public sealed partial class HeadlessUiTests
         public List<(string Id, bool Approve)> Decisions { get; } = [];
         public List<string> Cancelled { get; } = [];
         public Exception? Fail;
+        public TaskCompletionSource<bool>? DecisionReply;
+        public Func<string, Task>? CancelReply;
         public Task<MaiJob> SubmitAsync(MaiCourseRequest r, CancellationToken ct = default)
         {
             if (Fail is not null) throw Fail;
@@ -30,8 +32,12 @@ public sealed partial class HeadlessUiTests
         }
         public Task<IReadOnlyList<MaiJob>> ListAsync(CancellationToken ct = default) => Fail is not null ? throw Fail : Task.FromResult<IReadOnlyList<MaiJob>>(Jobs.ToList());
         public Task<MaiJob> GetAsync(string id, CancellationToken ct = default) => Task.FromResult(Jobs.First(j => j.Id == id));
-        public Task ApproveAsync(string id, bool approve, CancellationToken ct = default) { Decisions.Add((id, approve)); return Task.CompletedTask; }
-        public Task CancelAsync(string executionId, CancellationToken ct = default) { Cancelled.Add(executionId); return Task.CompletedTask; }
+        public Task ApproveAsync(string id, bool approve, CancellationToken ct = default)
+        {
+            Decisions.Add((id, approve));
+            return DecisionReply is { } reply ? reply.Task : Task.CompletedTask;
+        }
+        public Task CancelAsync(string executionId, CancellationToken ct = default) { Cancelled.Add(executionId); return CancelReply?.Invoke(executionId) ?? Task.CompletedTask; }
         public Task<MaiProbe> ProbeAsync(CancellationToken ct = default) => Fail is not null ? throw Fail : Task.FromResult(new MaiProbe("Mai/", "vault", 1));
 
         public static MaiJob Job(string id, MaiJobState state, List<string> expected, int written = 0, string? wait = null, string? error = null, List<MaiApproval>? approvals = null, string? cost = null, string at = "2026-12-10T10:00:00Z")
@@ -116,21 +122,26 @@ public sealed partial class HeadlessUiTests
         return true;
     }, CancellationToken.None));
 
-    [Fact]
-    public async Task Mai_AFinishedJob_NeverOffersApproveOrRefuse_EvenIfTheExecutorStillListsAPendingApproval() => Assert.True(await Session.Dispatch<bool>(async () =>
+    [Theory]
+    [InlineData(MaiJobState.Cancelled, "Cancelado")]
+    [InlineData(MaiJobState.Failed, "Falhou")]
+    [InlineData(MaiJobState.Done, "Pronto")]
+    public async Task Mai_AFinishedJob_NeverOffersApproveOrRefuse_EvenIfTheExecutorStillListsAPendingApproval(MaiJobState state, string chip) => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var (rig, fake) = await OpenMaiRigAsync(configured: true, seeded: 0);
         using var _r = rig;
         string[] e = [.. CoursePaths];
         fake.Jobs.Clear();
-        fake.Jobs.Add(FakeMai.Job("x", MaiJobState.Cancelled, [.. e], written: 0, approvals: [new MaiApproval("apr_x", "numa.notes.write", e[0])]));
+        fake.Jobs.Add(FakeMai.Job("x", state, [.. e], written: 0, approvals: [new MaiApproval("apr_x", "numa.notes.write", e[0])]));
         fake.Jobs.Add(FakeMai.Job("w", MaiJobState.WaitingApproval, [.. e], written: 0, approvals: [new MaiApproval("apr_w", "numa.notes.write", e[1])]));
         await OpenMaiAsync(rig);
         await Pump(300);
         bool Has(string name) => rig.View.Dialogs.GetLogicalDescendants().OfType<Button>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
-        Assert.Contains("Cancelado", MaiTexts(rig.View.Dialogs));
-        Assert.False(Has("Aprovar " + e[0]), "pedido cancelado não pode oferecer Aprovar");   // the stale decision of a finished job
-        Assert.True(Has("Aprovar " + e[1]), "pedido que aguarda a pessoa segue oferecendo Aprovar");
+        Assert.Contains(chip, MaiTexts(rig.View.Dialogs));
+        Assert.False(Has("Aprovar " + e[0]));
+        Assert.False(Has("Recusar " + e[0]));
+        Assert.True(Has("Aprovar " + e[1]));
+        Assert.True(Has("Recusar " + e[1]));
         return true;
     }, CancellationToken.None));
 
@@ -172,10 +183,14 @@ public sealed partial class HeadlessUiTests
         fake.Jobs.Add(FakeMai.Job("c", MaiJobState.Blocked, [.. e], written: 2, wait: "budget_insufficient", at: "2026-12-10T10:03:00Z", cost: "0.0198"));
         fake.Jobs.Add(FakeMai.Job("d", MaiJobState.Failed, [.. e], written: 0, error: "artifacts_unconfirmed: Mai/Curso Fotossíntese/03 As duas etapas.md", at: "2026-12-10T10:02:00Z"));
         fake.Jobs.Add(FakeMai.Job("e", MaiJobState.Done, [.. e], written: 4, at: "2026-12-10T10:01:00Z", cost: "0.0314"));
+        fake.Jobs.Add(FakeMai.Job("f", MaiJobState.Failed, [.. e], error: "A tarefa foi interrompida.", at: "2026-12-10T10:00:00Z"));
         await Pump(400);
         var texts = MaiTexts(rig.View.Dialogs);
-        foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
+        foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Entrega não confirmada", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
         Assert.Contains("2 de 4 notas entregues", texts);
+        Assert.Contains("A Mai não confirmou a entrega das notas deste pedido.", texts);
+        Assert.DoesNotContain(texts, t => t?.Contains("artifacts_unconfirmed") == true);
+        Assert.DoesNotContain("Recusa registrada para esta ação.", texts);
         Assert.Contains(texts, t => t is not null && t.StartsWith("Parou no limite de custo"));
         Snapshot(rig.Window, "mai-lista-states-phone.png");
 
@@ -209,6 +224,73 @@ public sealed partial class HeadlessUiTests
         ClickButtonWithText(rig.View.Dialogs, "Fechar"); await Pump(100);
         await rig.View.CreateNoteAsync(null, "SemMai.md", open: false);
         Assert.True(File.Exists(Path.Combine(rig.Vault, "SemMai.md")));
+        return true;
+    }, CancellationToken.None));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Mai_RejectAction_OnlyConfirmsWhenTheExecutorAcknowledges(bool acknowledged) => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var (rig, fake) = await OpenMaiRigAsync(configured: true);
+        using var _ = rig;
+        var path = CoursePaths[0];
+        fake.Jobs.Add(FakeMai.Job("a", MaiJobState.WaitingApproval, [path], approvals: [new MaiApproval("apr_1", "numa.notes.write", path)]));
+        var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fake.DecisionReply = reply;
+        await OpenMaiAsync(rig);
+        ClickButtonWithText(rig.View.Dialogs, "Recusar " + path);
+        Assert.Equal([("apr_1", false)], fake.Decisions);
+        Assert.DoesNotContain("Recusa registrada para esta ação.", MaiTexts(rig.View.Dialogs));
+
+        if (acknowledged)
+        {
+            fake.Jobs.Clear();
+            fake.Jobs.Add(FakeMai.Job("a", MaiJobState.Failed, [path], error: "artifacts_unconfirmed: " + path));
+            reply.SetResult(true);
+        }
+        else reply.SetException(new MaiRefusedException("not_pending", "A ação já não aguarda resposta.", 409));
+        await Pump(200);
+
+        var texts = MaiTexts(rig.View.Dialogs);
+        if (acknowledged)
+        {
+            Assert.Contains("Recusa registrada para esta ação.", texts);
+            Assert.Contains("0 de 1 notas entregues", texts);
+            Assert.Contains("Entrega não confirmada", texts); // refusing one action is not an execution outcome
+            Assert.DoesNotContain(texts, text => text?.Contains("artifacts_unconfirmed") == true);
+        }
+        else
+        {
+            Assert.Contains("A ação já não aguarda resposta.", texts);
+            Assert.DoesNotContain("Recusa registrada para esta ação.", texts);
+        }
+        return true;
+    }, CancellationToken.None));
+
+    [Fact]
+    public async Task Mai_CancelWithLostReply_UsesExecutorStateInsteadOfClaimingNotSent() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var (rig, fake) = await OpenMaiRigAsync(configured: true);
+        using var _ = rig;
+        var path = CoursePaths[0];
+        fake.Jobs.Add(FakeMai.Job("a", MaiJobState.WaitingApproval, [path], approvals: [new MaiApproval("apr_1", "numa.notes.write", path)]));
+        fake.CancelReply = _ =>
+        {
+            // The executor applied the cancellation, but its reply did not reach the Numa.
+            fake.Jobs[0] = FakeMai.Job("a", MaiJobState.Cancelled, [path]);
+            return Task.FromException(new MaiUnreachableException("A resposta se perdeu."));
+        };
+        await OpenMaiAsync(rig);
+        ClickButtonWithText(rig.View.Dialogs, "Cancelar pedido");
+        await Pump(250);
+
+        var texts = MaiTexts(rig.View.Dialogs);
+        Assert.Equal(["exe_a"], fake.Cancelled);
+        Assert.Contains("Cancelado", texts);
+        Assert.Contains("Não deu para confirmar o cancelamento. Confira o estado do pedido antes de tentar novamente.", texts);
+        Assert.DoesNotContain(texts, text => text?.Contains("Nada foi enviado", StringComparison.Ordinal) == true);
+        Assert.False(File.Exists(Path.Combine(rig.Vault, path)));
         return true;
     }, CancellationToken.None));
 

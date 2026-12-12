@@ -44,8 +44,13 @@ public sealed record MaiJob(
     public IReadOnlyList<string> DeliveredPaths => Artifacts.Where(a => a.Written).Select(a => a.Path).Order(StringComparer.Ordinal).ToList();
 
     /// <summary>The first line of what is wrong, in the person's words, or null when nothing is.</summary>
+    public bool IsDeliveryUnconfirmed => State == MaiJobState.Failed &&
+        Error?.StartsWith("artifacts_unconfirmed:", StringComparison.Ordinal) == true;
+
     public string? Problem => State switch
     {
+        MaiJobState.Failed when IsDeliveryUnconfirmed
+            => "A Mai não confirmou a entrega das notas deste pedido.",
         MaiJobState.Failed => Error ?? "A Mai não conseguiu terminar este pedido.",
         MaiJobState.Blocked when IsBudgetStop => "Parou no limite de custo do pedido. Quem administra a Mai pode aumentá-lo.",
         MaiJobState.Blocked => "Parado: " + (WaitReason ?? "a Mai está esperando algo"),
@@ -93,6 +98,7 @@ public static class MaiJobWords
         MaiJobState.Blocked when job.IsBudgetStop => "Parou no limite",
         MaiJobState.Blocked => "Parado",
         MaiJobState.Done => "Pronto",
+        MaiJobState.Failed when job.IsDeliveryUnconfirmed => "Entrega não confirmada",
         MaiJobState.Failed => "Falhou",
         MaiJobState.Cancelled => "Cancelado",
         _ => "Desconhecido"
