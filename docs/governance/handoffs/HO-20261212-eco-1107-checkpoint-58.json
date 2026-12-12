@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-58",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T17:27:13Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "9c652e533",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableEditReopenUiTests.cs"
+  ],
+  "work_completed": [
+    "Auditoria das provas de backup/restauracao do Numa (VaultArchive, ImportPipeline, ImportTransaction) e do Eco Sync; lacuna fechada: caminho completo em pastas reais com sha256 de cada arquivo, restauracao idempotente e recusa de backup alterado/incompleto/truncado sem tocar o vault existente (7 testes, so teste, sem codigo de produto). Mutacao temporaria da verificacao do manifesto quebrou os casos de alteracao e de arquivo faltando."
+  ],
+  "verification": [
+    {
+      "check": "TypedTable_AFieldEditedOnTheScreen_ShowsInTheNote_AndSurvivesReopeningWithTheSameRowIdentity",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9c652e533",
+      "evidence": "1/1 headless (app real, tela de tabelas EditCell, reabertura)"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada em aparelho; fecha a janela normalmente (nao e morte de processo). O Inspetor semantico (variaveis) so le: a edicao de dado e pela tela de tabelas, nao pelo Inspetor. Interacao de toque/teclado na celula nao exercitada aqui (ha teste proprio de foco)."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

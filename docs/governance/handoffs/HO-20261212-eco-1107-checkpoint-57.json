@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-57",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T17:26:12Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "cb1c7dda4",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableReceivedInNoteUiTests.cs"
+  ],
+  "work_completed": [
+    "Auditoria das provas de backup/restauracao do Numa (VaultArchive, ImportPipeline, ImportTransaction) e do Eco Sync; lacuna fechada: caminho completo em pastas reais com sha256 de cada arquivo, restauracao idempotente e recusa de backup alterado/incompleto/truncado sem tocar o vault existente (7 testes, so teste, sem codigo de produto). Mutacao temporaria da verificacao do manifesto quebrou os casos de alteracao e de arquivo faltando."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Client.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cb1c7dda4",
+      "evidence": "835/835; novo TypedTableBlock_ShowsAnEditReceivedFromAnotherProfile_InTheNoteThatIsAlreadyOpen falha sem a chamada (Timed out) e passa com ela"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada em aparelho. O teste chama OnTypedDataReceived depois de um Sync real de dois armazens sobre servidor em memoria; a ligacao do evento do coordenador ao metodo e uma linha, nao exercitada com o worker real de sync por HTTP. Nao cobre o Inspetor editando tabela e reabrindo (proximo)."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

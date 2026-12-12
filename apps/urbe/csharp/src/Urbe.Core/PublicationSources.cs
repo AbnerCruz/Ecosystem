@@ -96,7 +96,13 @@ public sealed class PublicationSourceCatalog : IDisposable
         // semantic references (ADR-0055): the publication reads the values, the note keeps its references. A part of a note
         // (a fragment) looks its names up in the whole note's scope.
         if (Semantics.SemanticSyntax.MayContain(text))
-            text = Semantics.SemanticText.Render(_semantics.Current, document.Id, text, wholeNote: string.IsNullOrEmpty(source.Fragment)).Text;
+        {
+            var whole = string.IsNullOrEmpty(source.Fragment);
+            text = Semantics.SemanticText.Render(_semantics.Current, document.Id, text, wholeNote: whole).Text;
+            // P21: a variable inside the steps of a ```dados block is code to the reader, so it is read here, block by block
+        }
+        if (text.Contains('@') && text.Contains("```", StringComparison.Ordinal))
+            text = Data.DataBlock.MapBlocks(text, code => Semantics.SemanticText.Render(_semantics.Current, document.Id, code, wholeNote: false).Text);
         return new PublicationSourceView(document.Id, document.Path, document.Revision, text, source.Fragment);
     }
 

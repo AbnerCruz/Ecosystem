@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-54",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T16:12:47Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "51fd1dfcb",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/TypedTableSource.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/DataBlock.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Data.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Docs/AppDocs.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TypedTableInNoteTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableInNoteUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticValueJourneyUiTests.cs"
+  ],
+  "work_completed": [
+    "Auditoria das provas de backup/restauracao do Numa (VaultArchive, ImportPipeline, ImportTransaction) e do Eco Sync; lacuna fechada: caminho completo em pastas reais com sha256 de cada arquivo, restauracao idempotente e recusa de backup alterado/incompleto/truncado sem tocar o vault existente (7 testes, so teste, sem codigo de produto). Mutacao temporaria da verificacao do manifesto quebrou os casos de alteracao e de arquivo faltando."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "51fd1dfcb",
+      "evidence": "2198 total, 0 falhas, 1 ignorado conhecido (inclui 4 novos TypedTableInNoteTests)"
+    },
+    {
+      "check": "Urbe.Client.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "51fd1dfcb",
+      "evidence": "833/833 (inclui SemanticValueJourney e TypedTableBlock_Follows, headless)"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada em aparelho. P20 provado por teste de UI headless, nao por bancada com app instalado. Referencia de campo ou entidade inline em texto (fora de bloco dados) e campo derivado entre tabelas continuam fora deste recorte (P21/P22 restante). Publicacoes leem tabela: via a mesma fonte, mas sem teste de exportacao dedicado. A atualizacao da nota aberta usa o evento Committed do armazem; edicao vinda de sync de outro aparelho passa pelo mesmo evento (nao testado)."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
