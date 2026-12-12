@@ -192,14 +192,7 @@ public sealed class SyncEngine
             SyncPullPage page;
             try { page = _authority.Pull(cursor, pageSize) ?? throw new SyncProtocolException("Página ausente."); }
             catch (Exception e) when (IsTransport(e)) { return new SyncPullSummary(applied, pages, true, e.Message); }
-            catch (SyncCursorRejectedException e)
-            {
-                // the one unambiguous sign: keep everything (vault, queue, cursor) and only record that this needs a person's review
-                var held = _journal.State.Clone();
-                held.Review = new SyncReview(ReviewScope, cursor, e.Message, DateTimeOffset.UtcNow);
-                _journal.Commit(held);
-                return new SyncPullSummary(applied, pages, false, e.Message, NeedsReview: true);
-            }
+            catch (SyncCursorRejectedException e) { return Hold(cursor, e, applied, pages); }
             Check(page, cursor, pageSize);
             // all of the page lands in a draft: the vault is written first, the journal (cursor included) commits last,
             // so a failure anywhere leaves the old cursor and the page is replayed (every step is idempotent)
@@ -220,12 +213,32 @@ public sealed class SyncEngine
     /// <summary>Push, then pull.</summary>
     public (SyncPushSummary Push, SyncPullSummary? Pull) Sync(int pageSize = 100)
     {
-        // the server answers about the cursor on a pull, so with a cursor the cycle asks first: a rejected cursor stops it before anything queued is sent
-        if (_journal.State.Cursor is not null && Review is null && Pull(pageSize) is { NeedsReview: true } held)
-            return (new SyncPushSummary(0, 0, 0, Pending(), false, null), held);
         if (NeedsReview) return (new SyncPushSummary(0, 0, 0, Pending(), false, null), new SyncPullSummary(0, 0, false, null, NeedsReview: true));
+        // with a cursor, the cycle first checks it with a one-item read (nothing of it is applied; the real pull stays where it was, after the push):
+        // a refusal stops the cycle before the queue is sent, and a failure to check is not a reason to send either (fail closed)
+        if (CheckCursor() is { } stop) return (new SyncPushSummary(0, 0, 0, Pending(), stop.Interrupted, stop.Error), stop);
         var push = PushPending();
         return push.Interrupted ? (push, null) : (push, Pull(pageSize));
+    }
+
+    /// <summary>Null when there is no cursor yet or the server accepts it; otherwise the summary that ends the cycle (review, or interrupted because the check failed).</summary>
+    private SyncPullSummary? CheckCursor()
+    {
+        var cursor = _journal.State.Cursor;
+        if (cursor is null) return null;
+        try { _ = _authority.Pull(cursor, 1) ?? throw new SyncProtocolException("Página ausente."); }
+        catch (Exception e) when (IsTransport(e)) { return new SyncPullSummary(0, 0, true, e.Message); }
+        catch (SyncCursorRejectedException e) { return Hold(cursor, e, 0, 0); }
+        return null;
+    }
+
+    /// <summary>The one unambiguous sign: keep everything (vault, queue, cursor) and only record that this needs a person's review.</summary>
+    private SyncPullSummary Hold(string? cursor, SyncCursorRejectedException e, int applied, int pages)
+    {
+        var held = _journal.State.Clone();
+        held.Review = new SyncReview(ReviewScope, cursor, e.Message, DateTimeOffset.UtcNow);
+        _journal.Commit(held);
+        return new SyncPullSummary(applied, pages, false, e.Message, NeedsReview: true);
     }
 
     private static void Check(SyncPullPage page, string? cursor, int limit)

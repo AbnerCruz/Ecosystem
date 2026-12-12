@@ -258,6 +258,7 @@ public sealed partial class HeadlessUiTests
         Assert.Null(Enable(rig));
         Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate));
         rig.Remote.Offline = true;
+        var pushesBefore = rig.Remote.PushCalls;
         var noticesBefore = rig.View.Notices.Count;
         await EditAsync(rig, "Beta.md", "# Beta\n\nEscrita sem rede.\n");
         await EditAsync(rig, "Alfa.md", "# Alfa\n\nTambem sem rede.\n");
@@ -266,7 +267,9 @@ public sealed partial class HeadlessUiTests
         // several automatic retries later: still pending, still no notice, no error
         // (a retry in flight reads "Syncing" for an instant, so the state is awaited, not sampled at an arbitrary tick)
         await Pump(500);
-        Assert.True(rig.Remote.PushCalls > 3);
+        // the retries ask the server about the cursor first and, with no answer, send nothing (fail closed): the queue waits, no push is attempted
+        Assert.True(rig.Remote.PullCalls > 3, "pulls=" + rig.Remote.PullCalls);
+        Assert.Equal(pushesBefore, rig.Remote.PushCalls);
         Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Offline: true, Pending: 2 }));
         Assert.DoesNotContain(NoteSyncPhase.Error, rig.Phases);
         Assert.Equal(noticesBefore, rig.View.Notices.Count);

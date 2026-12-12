@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-46",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T12:11:39Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/sync-pos-backup-41-1797073194",
+  "base_commit": "551d8537b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncEngine.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Sync/SyncCursorReviewTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Sync/SyncDoubles.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NoteSyncUiTests.cs",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-CONTENCAO-LOCAL.md"
+  ],
+  "work_completed": [
+    "Correcao da revisao da Mai no candidato 551d8537b: a verificacao pre-envio do cursor agora e uma leitura de 1 item sem aplicar nada (CheckCursor); recusa mantem a contencao persistente; falha transitoria da verificacao falha fechada (nada enviado nem confirmado, ciclo interrompido, fila e Attempts intactos); verificacao aceita mantem a ordem normal push/pull com uma unica leitura real e aplicacao unica. Sem contrato novo, sem DEC-0074/0075, sem tocar portal/integrador."
+  ],
+  "verification": [
+    {"check": "Core completo (2197, inclui os dois testes novos; o de falha fechada ficou vermelho antes da correcao)", "kind": "automated", "result": "passed", "tested_commit": "551d8537b", "evidence": "working tree sobre 551d8537b; SyncCursorReviewTests 9/9"},
+    {"check": "Client completo (826) e tests/eco-sync-numa com servidor real (124)", "kind": "automated", "result": "passed", "tested_commit": "551d8537b", "evidence": "headless/Linux; nao e aparelho"}
+  ],
+  "known_issues": [
+    "Cada ciclo com cursor faz uma leitura extra de 1 item antes do envio (custo aceito para falhar fechado sem mudar a ordem push/pull).",
+    "NoteSyncUi_Offline_* mudou de proposito: offline agora repete a verificacao e nao tenta enviar (antes contava envios); QA deve revisar.",
+    "Segue sem cobrir a cabeca do servidor que ja passou do cursor antes de o cliente perguntar (exige contrato de geracao de historico; decisao do proprietario).",
+    "Somente Linux/headless; nada em aparelho."
+  ],
+  "next_actions": ["QA unico revisa o commit desta correcao sobre 551d8537b."],
+  "blockers": [],
+  "decisions_required": ["DEC-0074", "DEC-0075"],
+  "normative_sources": [
+    "docs/proposals/numa-1107-lab/RECUPERACAO-CONTENCAO-LOCAL.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {"id": "NN-011", "evidence": "Sem mudanca de wire, contrato ou modelo publico; apenas ordem interna de verificacao."},
+    {"id": "NN-017", "evidence": "Headless/Linux; nenhum DEVICE alegado."},
+    {"id": "NN-018", "evidence": "Teste vermelho antes, suites completas e servidor real depois."}
+  ]
+}

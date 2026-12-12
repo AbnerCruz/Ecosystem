@@ -46,12 +46,15 @@ public sealed class SyncCursorReviewTests
     /// <summary>Delegates to the real in-memory authority until told to reject the cursor; after that it answers pulls with an empty page, like a restored server that caught up.</summary>
     private sealed class MovableAuthority(InMemorySyncAuthority inner) : ISyncAuthority
     {
-        public bool RejectCursor, EmptyPages;
+        public bool RejectCursor, EmptyPages, FailPull;
         public int Pushes, Pulls;
+        public List<int> Limits { get; } = [];
         public SyncPushResult Push(SyncPushRequest request) { Pushes++; return inner.Push(request); }
         public SyncPullPage Pull(string? cursor, int limit)
         {
             Pulls++;
+            Limits.Add(limit);
+            if (FailPull) throw new IOException("sem conexão");
             if (RejectCursor) throw new SyncCursorRejectedException("cursor além da cabeça do espaço");
             if (EmptyPages) return new SyncPullPage([], cursor, false);
             return inner.Pull(cursor, limit);
@@ -160,6 +163,50 @@ public sealed class SyncCursorReviewTests
         var text = rig.Storage.Read(SyncJournal.FileName)!;
         Assert.DoesNotContain("\"review\"", text);                         // nothing is written until there is something to say
         rig.Reopen();
+        Assert.False(rig.Engine.NeedsReview);
+    }
+
+    [Fact]
+    public void ATransientFailureOfTheFirstPull_FailsClosed_NothingIsSentAndNothingIsConfirmed()
+    {
+        var rig = SyncedWithOneNote();
+        rig.Edit("doc_1", "Nota.md", "v2 na fila");
+        var op = Assert.Single(rig.Engine.Operations, o => o.Status == SyncOperationStatus.Pending);
+        rig.Net.FailPull = true;
+        int pushes = rig.Net.Pushes;
+
+        var (push, pull) = rig.Engine.Sync();
+
+        Assert.Equal(pushes, rig.Net.Pushes);                              // the cursor could not be checked: nothing authorizes the push
+        Assert.True(push.Interrupted);                                      // the cycle is interrupted, so the host never says "synced"
+        Assert.True(pull is { Interrupted: true });
+        Assert.False(rig.Engine.NeedsReview);                               // a connection failure is not a review
+        Assert.Equal(1, push.Remaining);
+        Assert.Equal(op, Assert.Single(rig.Engine.Operations, o => o.Status == SyncOperationStatus.Pending));   // same op, same Attempts: it was never "possibly sent"
+        Assert.Equal("v2 na fila", rig.Vault.Find("doc_1")!.Content);
+
+        rig.Net.FailPull = false;                                           // the connection is back: the normal cycle sends it
+        var (again, _) = rig.Engine.Sync();
+        Assert.Equal(1, again.Accepted);
+        Assert.False(rig.Engine.NeedsReview);
+    }
+
+    [Fact]
+    public void AHealthyCycle_KeepsTheNormalOrder_ChecksTheCursorWithOneItem_AndAppliesWhatArrivesOnce()
+    {
+        var rig = SyncedWithOneNote();
+        // another replica wrote a note meanwhile; this one has an edit queued
+        rig.Server.Push(new SyncPushRequest("outra-replica", Guid.NewGuid(), "doc_9", SyncOperationKind.Edit, null, "Outra.md", SyncRevision.HashContent("de fora"), "de fora"));
+        rig.Edit("doc_1", "Nota.md", "v2 local");
+        rig.Net.Limits.Clear();
+
+        var (push, pull) = rig.Engine.Sync(50);
+
+        Assert.Equal(1, push.Accepted);                                     // push before pull, as always
+        Assert.Equal(1, pull!.Applied);                                     // the arriving note applied exactly once
+        Assert.Equal("de fora", rig.Vault.Find("doc_9")!.Content);
+        Assert.Equal(new[] { 1, 50 }, rig.Net.Limits.Take(2));              // one-item cursor check, then the one real pull: no second full read
+        Assert.Equal(2, rig.Net.Limits.Count);
         Assert.False(rig.Engine.NeedsReview);
     }
 }

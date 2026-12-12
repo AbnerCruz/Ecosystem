@@ -8,7 +8,7 @@
 
 ## Comportamento
 1. O diário (`.urbe/sync/journal.json`) ganha o campo opcional `review` (`scope`, `cursor`, `reason`, `at`), gravado só quando há recusa. Diário antigo abre normal; sem `review` nada muda no arquivo.
-2. Em revisão, **nada é puxado nem enviado**: o ciclo pergunta primeiro ao servidor (com cursor) e, havendo recusa, para antes de enviar a fila; depois disso nem pergunta mais. Cofre, fila de pendentes e cursor ficam como estão (nada apagado, nada reescrito, cursor não zerado, sem cópia de conflito automática). Edições locais continuam sendo **registradas** na fila.
+2. Em revisão, **nada é puxado nem enviado**. Com cursor, o ciclo faz antes do envio uma **verificação de cursor de 1 item** (nada dela é aplicado; o pull real continua depois do envio, na ordem normal push→pull, sem segunda leitura completa). **Recusa** → revisão persistente, fila preservada. **Falha ao verificar** (rede/timeout/5xx) → **falha fechada**: nada é enviado nem confirmado, o ciclo fica interrompido (nunca "Tudo sincronizado"), a fila fica intacta e sem tentativa registrada; volta ao normal quando a verificação passar. Verificação aceita → ciclo normal. Depois da recusa nem pergunta mais. Cofre, fila de pendentes e cursor ficam como estão (nada apagado, nada reescrito, cursor não zerado, sem cópia de conflito automática). Edições locais continuam sendo **registradas** na fila.
 3. Estado visível e persistente: fase `NeedsReview`, "Sincronização precisa de revisão", com explicação acionável (não é mais "problema do servidor (400)"). Sobrevive a fechar/reabrir o app. "Sincronizar agora" fica desabilitado. Uma resposta vazia/limpa posterior **não** vira "Tudo sincronizado".
 4. A revisão vale para o servidor+espaço em que foi vista (`scope`). Mudar servidor ou espaço em Conexão a descarta (outra história); se o novo também recusar o cursor, marca de novo.
 
@@ -26,3 +26,7 @@
 - **Saída da revisão:** só trocar servidor/espaço. Voltar a sincronizar o mesmo servidor com segurança exige a política de reconciliação (decisão do proprietário). Trocar para um espaço novo mantém o cursor antigo e pode recusar de novo (comportamento já existente do cursor global).
 - **Tabelas tipadas (Duet) e anexos** têm cursores próprios e não foram alterados.
 - Só Linux/headless; Android/iOS/Windows/macOS reais não testados.
+
+
+## Revisão da Mai no 551d8537b (corrigida no commit seguinte)
+Apontado: a verificação inicial chamava `Pull(pageSize)` inteiro e só olhava `NeedsReview`; com `Interrupted` o ciclo caía no envio, e um ciclo saudável lia o histórico duas vezes. Correção mínima (sem contrato novo): `CheckCursor()` = leitura de 1 item sem aplicar nada; recusa → revisão; falha transitória → ciclo interrompido sem envio. Testes: `ATransientFailureOfTheFirstPull_FailsClosed_…` (vermelho antes) e `AHealthyCycle_KeepsTheNormalOrder_ChecksTheCursorWithOneItem_AndAppliesWhatArrivesOnce` (limites de leitura 1 e depois a página real; aplicação única). O teste de cliente `NoteSyncUi_Offline_…` passou a afirmar a nova semântica (ao ficar sem rede, repete a verificação e não tenta enviar), em vez de contar envios.

@@ -16,6 +16,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     public bool LoseNextAck { get; set; }
     public bool Offline { get; set; }
     public int PushCalls { get; private set; }
+    public int PullCalls { get; private set; }
     public int Revisions => _log.Count;
     public int LiveNotes => _notes.Values.Count(n => !n.Deleted);
     public string? Content(string noteId) => _notes.GetValueOrDefault(noteId)?.Content;
@@ -150,6 +151,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     {
         lock (_lock)
         {
+            PullCalls++;
             if (Offline) throw new IOException("offline");
             var after = cursor is null ? 0 : long.Parse(cursor);
             var deltas = _log.Where(d => d.Seq > after).Take(limit).ToList();
