@@ -1,0 +1,308 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261207-eco1103-checkpoint",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-07T04:17:27Z",
+  "agent": {
+    "id": "mai-coordenacao",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1103",
+  "component": "ecosystem",
+  "state": "working",
+  "branch": "docs/eco-1103-fundacao-tecnica",
+  "base_commit": "6e90b2c7e260f1df00495561da2aa617fcd7a668",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1104",
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261207-eco1103-checkpoint.json",
+    "docs/proposals/eco-technical-foundation/01-Auditoria.md",
+    "docs/proposals/eco-technical-foundation/02-Arquitetura-candidata.md",
+    "docs/proposals/eco-technical-foundation/03-Clientes-distribuicao.md",
+    "docs/proposals/eco-technical-foundation/04-Provas-e-plano.md",
+    "docs/proposals/eco-technical-foundation/05-Execucao-memoria.md",
+    "docs/proposals/eco-technical-foundation/06-Contratos-de-ensaio.md",
+    "docs/proposals/eco-technical-foundation/07-Revisao-independente.md",
+    "docs/proposals/eco-technical-foundation/08-Prova-vertical.md",
+    "docs/proposals/eco-technical-foundation/09-Rastreabilidade.md",
+    "docs/proposals/eco-technical-foundation/10-Recibo-cruzado.md",
+    "docs/proposals/eco-technical-foundation/11-Armazenamento-e-restore.md",
+    "docs/proposals/eco-technical-foundation/12-Identidade-e-revogacao.md",
+    "docs/proposals/eco-technical-foundation/13-Decisoes-e-dependencias.md",
+    "docs/proposals/eco-technical-foundation/14-Recuperacao-de-identidade.md",
+    "docs/proposals/eco-technical-foundation/15-Autorizacao-e-entrega.md",
+    "docs/proposals/eco-technical-foundation/16-Isolamento-de-workers.md",
+    "docs/proposals/eco-technical-foundation/17-Plano-executavel.md",
+    "docs/proposals/eco-technical-foundation/README.md",
+    "docs/proposals/eco-technical-foundation/lab/README.md",
+    "docs/proposals/eco-technical-foundation/lab/hub/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/hub/README.md",
+    "docs/proposals/eco-technical-foundation/lab/hub/Verify.csproj",
+    "docs/proposals/eco-technical-foundation/lab/hub/baseline.txt",
+    "docs/proposals/eco-technical-foundation/lab/hub/evidencia.txt",
+    "docs/proposals/eco-technical-foundation/lab/l01_recovery.py",
+    "docs/proposals/eco-technical-foundation/lab/l05-realm.json",
+    "docs/proposals/eco-technical-foundation/lab/l05_oidc.py",
+    "docs/proposals/eco-technical-foundation/lab/l06-postgres.mjs",
+    "docs/proposals/eco-technical-foundation/lab/l07-native-pg.mjs",
+    "docs/proposals/eco-technical-foundation/lab/l08-live-backup.py",
+    "docs/proposals/eco-technical-foundation/lab/l11-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l11-pg-cursor.py",
+    "docs/proposals/eco-technical-foundation/lab/l13-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l14-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l14-run.sh",
+    "docs/proposals/eco-technical-foundation/lab/l14_oidc_revocation.py",
+    "docs/proposals/eco-technical-foundation/lab/l15-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l15_recovery.py",
+    "docs/proposals/eco-technical-foundation/lab/l16-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l17-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l17_wasi.py",
+    "docs/proposals/eco-technical-foundation/lab/l18-observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/l18-run.sh",
+    "docs/proposals/eco-technical-foundation/lab/l18_receipt.py",
+    "docs/proposals/eco-technical-foundation/lab/mai/BudgetLab.cs",
+    "docs/proposals/eco-technical-foundation/lab/mai/CrashLab.cs",
+    "docs/proposals/eco-technical-foundation/lab/mai/README.md",
+    "docs/proposals/eco-technical-foundation/lab/mai/evidencia.txt",
+    "docs/proposals/eco-technical-foundation/lab/mai/reproduzir.sh",
+    "docs/proposals/eco-technical-foundation/lab/numa/NumaLab.csproj",
+    "docs/proposals/eco-technical-foundation/lab/numa/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/numa/README.md",
+    "docs/proposals/eco-technical-foundation/lab/numa/observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/sync/README.md",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/README.md",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/compare.mjs",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/comparison.txt",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/package-lock.json",
+    "docs/proposals/eco-technical-foundation/lab/sync/contrast/package.json",
+    "docs/proposals/eco-technical-foundation/lab/sync/observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/sync/sync_two_clients.py",
+    "docs/proposals/eco-technical-foundation/lab/transport/Program.cs",
+    "docs/proposals/eco-technical-foundation/lab/transport/README.md",
+    "docs/proposals/eco-technical-foundation/lab/transport/Transport.csproj",
+    "docs/proposals/eco-technical-foundation/lab/transport/check.mjs",
+    "docs/proposals/eco-technical-foundation/lab/transport/observed.txt",
+    "docs/proposals/eco-technical-foundation/lab/transport/run.sh"
+  ],
+  "work_completed": [
+    "E0 registrado na Issue #1103; auditorias de quatro frentes e revisão independente realmente executadas.",
+    "L01–L06 de controle: SQLite, retomada e orçamento da Mai, integridade e política Hub, OIDC/PKCE em IdP real e RLS em PostgreSQL embutido. Candidata, não ADR.",
+    "Prova negativa L03: reserva parcial de 2.389 tokens quando a segunda conta não podia reservar; zero chamadas de modelo. Nenhum saldo real.",
+    "L07: PostgreSQL nativo por TCP, dois claims concorrentes e fencing.",
+    "L08–L10: restore lógico sob oito commits concorrentes com blobs; sync offline/conflito e contraprova Automerge; SSE/SignalR em processos Kestrel com reinício.",
+    "L11: reproduzida omissão no delta com commits fora da ordem de alocação; contador transacional por stream passou, inclusive rollback e stream independente.",
+    "Plano de prova vertical com controles de revogação e matriz de rastreabilidade individual E-01–20. Sem execução do fluxo.",
+    "L12: código real do armazenamento de pasta Numa/Urbe gravou, editou e reabriu Markdown com revisão SHA-256; autoria e origem são texto da fixture.",
+    "Auditada separação entre journals e efeitos locais; falta caminho autorizado de escrita do domínio Numa e consulta de recibo pelo domínio Mai após queda.",
+    "L13: restauração por pacote selado após remover origem sintética; proteção controlada de duas referências aposentadas e recusa de pacote incompleto.",
+    "Confronto filesystem e serviços S3 por integridade, custo/operabilidade, ciclo de vida e recuperação; critérios para ensaiar recibo da autoridade Numa.",
+    "L14: Keycloak 26.8.0 cessou refresh e introspecção confirmou inatividade; bearer ainda passou no verificador local antes da expiração. Sem grants reais.",
+    "Reconstruídas as oito ECO-DP com alternativas candidatas, evidência, responsabilidade e dependências; nenhuma em G2.",
+    "L15: novo login sintético após restauração do Keycloak em outro cluster PostgreSQL, com quarentena de autoridade de grants desatualizada. Revisado por leitura independente; não testou reutilização/revogação de sessão restaurada.",
+    "L16: 47 testes Hub e 3 Mai passaram; P6-4 local passou. Numa ainda sem capability registrada de escrita cross-product e recibo; oráculos por fatia mapeados.",
+    "L17: seis controles WASI em três rodadas; revisão de leitura independente. Worker Linux nativo continua sem executor de laboratório com controles completos.",
+    "Plano consolidado F0–F5 em 17, com candidatos, superfícies, custo, rollback e critérios por fatia. Auditoria independente prévia apontou circularidade de G2 e provas agregadas desatualizadas; 04/05 corrigidos.",
+    "A reconstrução independente por agentes está em 07, com uma leitura só das fontes canônicas. Não registrar no handoff como revisão humana: o schema de verificação não tem tipo para revisão manual por IA.",
+    "L18: três rodadas sintéticas PostgreSQL/SQLite com rollback, queda após commit, recibo no solicitante novo, conflito e revogação antes do efeito ou da primeira devolução; sem construir provider do Numa/Mai."
+  ],
+  "verification": [
+    {
+      "check": "Checker local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks; histórico raso e sem snapshot de issues não são G3."
+    },
+    {
+      "check": "Baselines dos produtos",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Hub 280; Urbe.Core 1.904; Mai 41 mais 5 skips, todos em laboratório e sem dispositivo. Tentativas Lunet/Fantasy não chegaram às suítes."
+    },
+    {
+      "check": "Oráculos L01–L06",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Provas estreitas registradas em docs/proposals/eco-technical-foundation/lab/README.md; L03 reproduziu defeito real, não passou."
+    },
+    {
+      "check": "L08–L10 em laboratório",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "L08 foi repetido por revisor independente; L09 e L10 mantêm logs e reproduções locais."
+    },
+    {
+      "check": "L03 oráculo revisado",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "42, nenhuma chamada, reserva parcial de 2.389 tokens."
+    },
+    {
+      "check": "L11 em PostgreSQL nativo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Contraprova esperada e candidato verificados em três rodadas idênticas; revisor repetiu e obteve saída idêntica."
+    },
+    {
+      "check": "Consistência oficial c4ac303",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47727168171, inclui o piloto P6-4 test-only como baseline, não E2E Eco."
+    },
+    {
+      "check": "L12 em três processos .NET",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build completo de Urbe.Client e Core no 29098a4; arquivo salvo, editado e reaberto; hash antigo/duplicata recusados. Revisor repetiu o binário em vault distinto com saída idêntica."
+    },
+    {
+      "check": "Consistência oficial 29098a4",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47729642037; não é G3."
+    },
+    {
+      "check": "L13 restauração após remoção de origem sintética",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PostgreSQL 17.12, 8 referências e bytes conferidos; repetição independente idêntica, tandem L08 rerodado. Não prova perda do host."
+    },
+    {
+      "check": "Consistência oficial c8d76ea",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47732190399; não é G3."
+    },
+    {
+      "check": "Consistência oficial 5b3b511",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47735748791 e 47735744367; integrate 47735746347 startup_failure, sem causa atribuída."
+    },
+    {
+      "check": "L14 sessão e token em processos reais locais",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Três rodadas; nenhuma jornada nativa ou revogação de domínio."
+    },
+    {
+      "check": "Consistência oficial fb67a90",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47740440121. integrate 47740437701: startup_failure sem jobs; não é G3."
+    },
+    {
+      "check": "L15 recuperação sintética de identidade e barreira de domínio",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Clusters independentes no mesmo host; ID estável, snapshot atrasado negado, revogação preservada na fixture após reinício."
+    },
+    {
+      "check": "Consistência oficial 91e11c1",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47741751798 e 47741744620; integrador 47741746554 com startup_failure, não G3."
+    },
+    {
+      "check": "L16 baseline de grants e retorno em componentes existentes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Hub 47, Mai 3 e P6-4 local; não autoriza nem prova entrega remota."
+    },
+    {
+      "check": "Consistência oficial 73bd7b5",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 47743551821; integrador 47743553944 com startup_failure, não G3."
+    },
+    {
+      "check": "L17 Wasmtime/Python x64 51.0.0",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Diretório explícito, read-only, memória linear e fuel; sem sandbox de processo nativo nem teste em Qnax."
+    },
+    {
+      "check": "Consistência oficial f15ae21",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47744810706 e 47744806870; integrate 47744808536 não abriu jobs."
+    },
+    {
+      "check": "L18 recibo e autorização local real",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PostgreSQL 17.12 / SQLite 3.53.1, seis linhas de oráculo em cada uma de três rodadas em bases novas; sem hosts remotos e sem modelo."
+    },
+    {
+      "check": "Consistência oficial 7785f4b",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Runs 47746307957 e 47746300280; integrate 47746302809 startup_failure, zero jobs."
+    }
+  ],
+  "known_issues": [
+    "Impedimentos e limitações da base registrados; E-13/E-14 não comprovados, G1 global/T3/G2 não encerrados.",
+    "Host atual não fornece bwrap isolado; não atribuir a Qnax. TLS, identidade nativa, PITR, GC durante snapshot, PSP e sandbox real não provados.",
+    "Não declarar release, ARM64 ou aparelho físico a partir de CI ou comandos headless."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar oráculo isolado de ordenação entre revogação, efeito, recibo e entrega com duas autoridades de bancada; não construir API de produto nem usar produção.",
+    "Tratar retenção/GC concorrente, isolamento seguro, recorte de recibo da autoridade e lacunas por produto sem produção.",
+    "Reconstituir e rever oito decisões candidatas, riscos e gates por fatia antes de entrega pelo integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ecosystem.json",
+    "ROADMAP.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/multi-agent.md",
+    "docs/adr/0033-unificacao-incremental-da-ia.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/17-Contratos.md",
+    "docs/eco/18-Transicao.md",
+    "docs/proposals/eco-foundation/10-Validacao.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A candidata e a trilha de aceitação identificam autoridade por domínio, sessao de identidade, mensagens, catálogo e execução."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Nenhuma dependência direta entre Produtos ou código produtivo introduzido."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Essencial offline continua sem Hub/Mai; jornadas reais ainda pendem."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Issue #1103, PR #1104, autoria, agentes, testes, revisão e limitações rastreáveis."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Oito decisões candidatas, nenhuma decisão normativa forjada."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Autorização separada de identidade, memória, divulgação ao provedor e grants por recurso."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Sem evidência DEVICE; laboratório não é uso real nem passagem G3."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso por adapters e comparação com dois consumidores, sem terceiro runtime."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Distribuição por produto não depende de Hub."
+    }
+  ]
+}

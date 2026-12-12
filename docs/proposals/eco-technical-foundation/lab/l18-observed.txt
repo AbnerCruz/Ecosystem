@@ -1,0 +1,23 @@
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+SQLite 3.53.1
+run first
+PASS rollback discarded both edit and receipt
+PASS kill after COMMIT before ACK; fresh SQLite caller kept one effect / receipt
+PASS changed fingerprint conflicts; new ID with stale revision refused
+PASS revoke after commit before initial delivery: lookup/replay denied, effect retained
+PASS revoke before effect: zero effects and receipts
+PASS authorized control; lookup without receipt returns outcomeUnknown
+run second
+PASS rollback discarded both edit and receipt
+PASS kill after COMMIT before ACK; fresh SQLite caller kept one effect / receipt
+PASS changed fingerprint conflicts; new ID with stale revision refused
+PASS revoke after commit before initial delivery: lookup/replay denied, effect retained
+PASS revoke before effect: zero effects and receipts
+PASS authorized control; lookup without receipt returns outcomeUnknown
+run third
+PASS rollback discarded both edit and receipt
+PASS kill after COMMIT before ACK; fresh SQLite caller kept one effect / receipt
+PASS changed fingerprint conflicts; new ID with stale revision refused
+PASS revoke after commit before initial delivery: lookup/replay denied, effect retained
+PASS revoke before effect: zero effects and receipts
+PASS authorized control; lookup without receipt returns outcomeUnknown

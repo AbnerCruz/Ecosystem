@@ -1,0 +1,3 @@
+create: draft=7c7672fb7445aaf038612a1c119fb64422ef4f141f2162741d757b4a8e070c62; duplicate refused; source=61be241faddf1cc11e6e5d9c0acfb6c7d32d2d23926171480556a20222a83a1e
+edit: draft=2c47e62d666f513dd9852673476215faea67c03b2f8b06af3d57b9ad857eb134; stale hash refused; source unchanged
+reopen: editable Markdown bytes, declared author and source still present; verified source hash

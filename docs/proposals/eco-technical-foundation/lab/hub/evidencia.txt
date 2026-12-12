@@ -1,0 +1,6 @@
+PASS: copiar APK publicado aceitou 22145518 bytes e preservou hash
+PASS: um byte modificado em cópia do APK foi rejeitado na conferência final
+PASS: decisão de primeira instalação permitida com metadados sintéticos coerentes
+PASS: consentimento negado não autoriza instalação
+PASS: certificado divergente não autoriza instalação
+PASS: downgrade recusado

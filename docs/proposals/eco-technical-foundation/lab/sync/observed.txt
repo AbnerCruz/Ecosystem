@@ -1,0 +1,7 @@
+Python sqlite3 runtime=3.53.1; WAL/FULL; two clients + one authority
+PASS seed: two clients obtain same native contents and cursor=2
+PASS offline: committed local pending payload/base survive close/reopen
+PASS retry: lost ACK after durable commit, 1 revision only; changed payload under same key rejected
+PASS conflict: canonical rev2 unchanged, local alternative and receipt preserved
+PASS pull: failure rolled back projection+cursor, paged replay converged, original conflict receipt remained stable after rev3/reopen
+PASS tombstone: stale and head-based ordinary writes rejected, no resurrection or extra event

@@ -1,0 +1,4 @@
+postgres 17.12 (Debian 17.12-0+deb13u1)
+negative control: cursor=2; late commit at 1 missed by > cursor
+stream counter: A/B visible at 1/2; independent stream committed while same-stream writer was blocked
+rollback: neither row nor cursor increment leaked

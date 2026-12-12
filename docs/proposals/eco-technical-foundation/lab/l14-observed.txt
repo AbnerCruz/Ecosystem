@@ -1,0 +1,12 @@
+run 1
+PASS logout: refresh denied; online active=false; offline bearer still accepted before exp
+PASS refresh-revoke: refresh denied; online active=false; offline bearer still accepted before exp
+PASS same signed bearer denied locally after exp
+run 2
+PASS logout: refresh denied; online active=false; offline bearer still accepted before exp
+PASS refresh-revoke: refresh denied; online active=false; offline bearer still accepted before exp
+PASS same signed bearer denied locally after exp
+run 3
+PASS logout: refresh denied; online active=false; offline bearer still accepted before exp
+PASS refresh-revoke: refresh denied; online active=false; offline bearer still accepted before exp
+PASS same signed bearer denied locally after exp

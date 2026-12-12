@@ -1,0 +1,32 @@
+# Contratos de ensaio T2 · v0-lab
+
+Sem publicação de API, schemas canônicos ou extração de library. As operações a seguir refinam [ECO-X01..12 e os contratos lógicos](../../eco/17-Contratos.md) somente para desenhar os oráculos do laboratório. Os campos são para pactos de contrato da candidata, não para modificar uma implementação vigente.
+
+| Operação e fonte da verdade | Pedido, efeito e resposta | Restrições e falha |
+|---|---|---|
+| Identity / IdP | Code + PKCE, redirect específico; API valida emissor, key, audience e tempos; resolve vínculo imutável issuer+sub → conta. | Sem SID/chave/token compartilhado entre apps. Sessão expirada → authenticate; realm indisponível → offline essencial, não criar conta. Login não retorna grant de dados. |
+| Resource resolve / domínio | `type, id, revision?, mode, selector?`; devolve referência autorizada e digest ou projeção, datada. | Revalidar revision, classificação, audience e autorização a cada busca. Não expor existência indevida. Referência é identificador, não credencial; seguir as seis modalidades do Eco 17. |
+| Capability invoke/cancel / provider autorizado | `capabilityId, version, resourceRef, expectedRevision, correlationId, idempotencyKey, args`; resposta com operação/revisão/evidência, ou status explícito. Compat N–1: negociar versões; ignorar campos opcionais novos para leitura quando seguro, negar versão sem semântica comum. | Descoberta filtrada não concede execução; mutuabilidade pede key e payload fingerprint. Mesmo key/corpo repetido devolve somente resultado que ainda pode ser divulgado. Mesmo key/corpo distinto é conflito. Cancelamento indica solicitado/confirmado/não cancelável; não chamar done só porque caiu conexão. |
+| Membership/grant / emissor do direito | `principalRef, parent?, resourceRef, actions, audience, expiresAt, limits, purpose`; emitir/revogar e registrar revisão/audience. | Delegação não amplia pai; grant de conversa, recurso e divulgação externa independentes. Uso em andamento revalida antes de efeito e entrega; invalidar projeções pela nova época. Recusar destino final não declarado. |
+| Message append/sync / Mensagens ou domínio privado | Outbox local → append autenticado (`threadId, clientMessageId, payload, attachmentRefs`) → recibo durável; cursor opaco de stream autorizado; sync traz revisão e pode retornar `cursorExpired` com alçada de novo snapshot. | Timestamp do cliente não ordena commits. Envio, ACK de provedor, entrega e leitura são eventos distintos. Ao trocar audiência, não reutilizar cache nem cursor anterior; manter rascunho. |
+| Blob / storage + dono | `reserve(expectedBytes,digest,scope)` → upload limitado → validação → `commit(ref,expectedRev)`; só domínio publica. | Limite de endpoint não concede leitura. Hash diferente, falta de bytes, revogação ou disco cheio nunca cria referência publicada. Restore valida todas as referências; staging órfão sob retenção mensurável. |
+| Job/receipt / domínio do job | Enqueue idem; worker recebe `jobId, attempt, fencingToken, leaseUntil, inputRef, grantRef`; commita efeito próprio uma vez e checkpoint; efeito externo guarda intenção+idempotency/receipt. | Lease vencido não permite atualização por worker antigo. Se destino sem dedupe/prova e ACK incerto, estado `outcomeUnknown`; exigir reconciliação, não repetir. Custo registrado por tentativa sem assumir total. |
+| evidence.attach / dono da revisão | `target, targetRevision, evidenceRef, idempotencyKey, correlationId`; registrar hash, direitos e relação com revisão exata. | Revisão nova → histórico stale ou conflito, não reanexar; grant revogado → forbidden; integridade inválida → erro, manter histórico. Não implica publicar. |
+| Catálogo / projeção de releases; entitlement / emissor | Feed assinado declara produto/plataforma/versão/pacote/digest; direito comercial é identificado pelo emissor. | Metadados não substituem verificação de bytes/assinante e consentimento. PSP notifica transação, não concede sozinho. Repetição de callback deve reconciliar sem duplicar entitlement; direitos e grants distintos. |
+
+### Máquina de estados mínima por autoridade
+
+- (API) erro de autenticação → nova sessão, não outra identidade; erro de grant → parar operação, nunca fallback. `unavailable` pode ser retomável sem entregar dados; `conflict` exige versão e resolução, não “última gravação vence”.
+- (Execução) queued → leased → running → checkpointed → completed; failed/cancelled/outcomeUnknown são estados auditáveis, não sinônimos. Fencing impede completion de lease vencido. Débito liquidado, reserva, estimativa, uso parcial e pendência não são a mesma métrica.
+- (Divulgação) risco/aviso/consentimento avaliados → tentativa auditável → confirmado só com ACK real ou desconhecido; transporte sem ACK não vira uso autorizado. Objeto local privado não é colocado no thread/feed por pertencer ao mesmo usuário.
+- (Dados) documento local sobrevive a perda da sessão; backup pode ficar consistente com referência anterior sem equivaler aos últimos dados. Restore não reativa grants antigos e não dispara jobs antes de reconciliação. Dívidas de retenção precisam de tabela por domínio e classe antes de G2.
+
+### Mapa entre provas e fonte de produto
+
+- **Hub** ([Eco 12](../../eco/12-Hub.md) e [dossiê](../../product-plans/hub/00-Indice.md)): E-01/E-07 identidade/independência; E-09/E-10/E-15/E-18 catálogo, indisponibilidade, atualização e distribuição.
+- **Numa** ([Eco 13](../../eco/13-Numa.md)): NUM-E01/E02 → E-02–04/09/11/12; NUM-E03–07 → ECO-X02/X03 e E-06/07/13/14/18/20 por referências, ação, privacidade e autorização.
+- **Lunet** ([Eco 14](../../eco/14-Lunet.md)): LUN-E01–08 cobrem IDE, lojas, launcher e integração: E-04/09/10/11/13/14/15/18/19. Lacuna de prova: projetos e arquivos grandes reais num host/editor compatível.
+- **Mai** ([Eco 15](../../eco/15-Mai.md)): MAI-E01–08 → E-06/07/08/09/13/14/20; uso de ferramentas externas, revisão e orçamento permanecem critérios separados.
+- **Fantasy** ([Eco 16](../../eco/16-Fantasy.md)): FAN-E01–08 → E-09/11/13/14/15/16/17/18/20; preservar audiência, licença e validação de regras e permitir modo local.
+
+Este mapa por produto organiza sequenciamento; cada requisito desdobrado ainda precisa de precondições, erros, oráculo de cliente/API/DB, fonte exata, revisão e registrador único no dossiê de aprovação da fatia. Não congelar thresholds de operação com execução única ou medição headless.
