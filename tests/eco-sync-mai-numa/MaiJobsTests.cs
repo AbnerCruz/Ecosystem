@@ -280,10 +280,24 @@ public sealed class MaiJobsTests : IAsyncDisposable
             cp["pending"] = new JsonArray(new JsonObject { ["id"] = call["id"]!.ToString(), ["fn"] = "numa__notes__write", ["args"] = w.Write("Mai/Nota.md", "texto").ToJsonString(), ["key"] = $"{e}:0:0", ["state"] = "started" });
             Institution.Core.Storage.Db.Exec(c, tx, "UPDATE executions SET checkpoint=$c, state='running' WHERE id=$i", ("$c", J.S(cp)), ("$i", e));
             Institution.Core.Storage.Db.Exec(c, tx, "DELETE FROM numa_job_artifacts");
+            // the local idempotency row is written in the same transaction as the record, so the crash loses it too;
+            // the eco-sync server keeps its own receipt of the accepted push
+            Assert.Equal(1, Institution.Core.Storage.Db.Exec(c, tx, "DELETE FROM idempotency WHERE key=$k", ("$k", $"{e}:0:0")));
             Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", e));
             return 0;
         });
+        Assert.Empty(w.Job(id)["artifacts"]!.AsArray());
         return (id, e);
+    }
+
+    /// <summary>The delivery ledger holds one written row, confirmed by the server's receipt of the original push.</summary>
+    private static void AssertDurablyConfirmed(World w, string id)
+    {
+        var a = w.Job(id)["artifacts"]!.AsArray().Single()!;
+        Assert.Equal("Mai/Nota.md", a["path"]!.ToString());
+        Assert.Equal("written", a["outcome"]!.ToString());
+        Assert.Contains("duplicate", a["detail"]!.ToString());
+        Assert.NotNull(a["seq"]);
     }
 
     [Fact] // MAI-R03 x Numa: the note reached the server, the process died before the ledger row; resuming confirms it, never "indeterminate"
@@ -295,7 +309,7 @@ public sealed class MaiJobsTests : IAsyncDisposable
         t.Model.Then(m => { Assert.Equal("already_written", LastToolResult(m)["outcome"]!.ToString()); return Text("feito"); });
         await t.Drain();
         Assert.Equal("done", w.State(id));
-        Assert.Equal("written", w.Job(id)["artifacts"]!.AsArray().Single()!["outcome"]!.ToString());
+        AssertDurablyConfirmed(w, id);
         var (_, page) = await W.Pull(w.Host.Http, TestHost.TokenA, "space-a", "?limit=500&type=numa.note");
         Assert.Single(page!["deltas"]!.AsArray());                                            // one revision, not two
         var log = (JsonObject)t.Do("executions.log", new() { ["id"] = e })!;
@@ -323,6 +337,7 @@ public sealed class MaiJobsTests : IAsyncDisposable
         numa.Sync();
         Assert.Equal("editado pela pessoa", numa.Disk("Mai/Nota.md"));
         Assert.Equal("done", w.State(id));
+        AssertDurablyConfirmed(w, id);
         var log = (JsonObject)t.Do("executions.log", new() { ["id"] = e })!;
         Assert.DoesNotContain(log["log"]!.AsArray(), l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate");
     }
