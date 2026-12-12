@@ -40,6 +40,17 @@ public sealed class InstallationPolicyTests
             Assert.True(File.Exists(Path.Combine(root.FullName, t.IdentitySource)));
         }
     }
+    [Fact] public void Library_local_status_requires_current_trust_and_actual_package_evidence()
+    {
+        Assert.Equal(new(InstalledObservationState.Unverified), InstallationPolicy.ObserveInstalled(null, Package()));
+        Assert.Equal(new(InstalledObservationState.NotFoundOrHidden), InstallationPolicy.ObserveInstalled(Trust, null));
+        Assert.Equal(new(InstalledObservationState.Untrusted),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { CurrentSigners = [] }));
+        Assert.Equal(new(InstalledObservationState.Verified, "2.0", 20), InstallationPolicy.ObserveInstalled(Trust, Package()));
+        Assert.Equal(new(InstalledObservationState.Verified, null, 20),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { VersionName = null }));
+    }
+
     [Fact] public void Exact_current_canonical_approval_is_required()
     {
         Assert.Equal(Trust, InstallationPolicy.Approved(Trust, Datum<string>.From(Decisions(), "decisions")));

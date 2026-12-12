@@ -10,6 +10,8 @@ public sealed record AndroidProductTrust(string ProductId, string PackageId, str
 public sealed record AndroidPackageEvidence(string PackageId, long VersionCode, string? VersionName,
     IReadOnlyList<string> CurrentSigners);
 public sealed record InstallVerdict(bool Allowed, string Message);
+public enum InstalledObservationState { Unverified, NotFoundOrHidden, Untrusted, Verified }
+public sealed record InstalledObservation(InstalledObservationState State, string? VersionName = null, long? VersionCode = null);
 
 public static class InstallationPolicy
 {
@@ -52,6 +54,13 @@ public static class InstallationPolicy
         package.PackageId == trust.PackageId && package.VersionCode > 0 &&
         package.CurrentSigners is { Count: 1 } &&
         NormalizeFingerprint(package.CurrentSigners[0]) == NormalizeFingerprint(trust.CertificateSha256);
+
+    /// <summary>Observação local para a Biblioteca; por si só não permite iniciar nem atualizar o pacote.</summary>
+    public static InstalledObservation ObserveInstalled(AndroidProductTrust? trust, AndroidPackageEvidence? package) =>
+        trust is null ? new(InstalledObservationState.Unverified)
+        : package is null ? new(InstalledObservationState.NotFoundOrHidden)
+        : !TrustedPackage(trust, package) ? new(InstalledObservationState.Untrusted)
+        : new(InstalledObservationState.Verified, package.VersionName, package.VersionCode);
 
     public static InstallVerdict Evaluate(AndroidProductTrust? trust, ArtifactChoice choice,
         AndroidPackageEvidence? candidate, AndroidPackageEvidence? installed, bool explicitConsent)

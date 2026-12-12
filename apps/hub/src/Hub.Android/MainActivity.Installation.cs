@@ -79,6 +79,18 @@ public sealed partial class MainActivity
         _approvedPackages.Clear();
         foreach (var (productId, approved) in approvals) _approvedPackages[productId] = approved;
         UpdateInstallationControls();
+        RenderLibrary();
+    }
+
+    InstalledObservation ObserveLibraryInstallation(string productId)
+    {
+        // Usa apenas a visibilidade e os vínculos que o instalador já aprovou;
+        // catálogo, checksum e download nunca são evidência de instalação.
+        if (!_approvedPackages.TryGetValue(productId, out var trust))
+            return new(InstalledObservationState.Unverified);
+        try { return InstallationPolicy.ObserveInstalled(trust, HubInstaller.Installed(this, trust.PackageId)); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        { return new(InstalledObservationState.Unverified); }
     }
 
     void UpdateInstallationControls()
@@ -171,5 +183,10 @@ public sealed partial class MainActivity
         finally { _checkingInstall = false; if (!_destroyed) UpdateInstallationControls(); }
     }
 
-    void InstallationChanged() => RunOnUiThread(() => { if (!_destroyed && !_startupFailed) { UpdateInstallationControls(); UpdateDownloadControls(); } });
+    void InstallationChanged() => RunOnUiThread(() =>
+    {
+        if (_destroyed || _startupFailed) return;
+        UpdateDownloadControls(); // também atualiza os controles de instalação
+        RenderLibrary();
+    });
 }

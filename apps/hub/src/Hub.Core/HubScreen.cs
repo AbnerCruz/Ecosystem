@@ -34,7 +34,7 @@ public static class HubScreenBuilder
     }
 
     /// <summary>Projeção de uso diário; não inclui dados de desenvolvimento, nem com cache antigo.</summary>
-    public static HubScreen BuildLibrary(HubSnapshot? snapshot)
+    public static HubScreen BuildLibrary(HubSnapshot? snapshot, Func<string, InstalledObservation>? installed = null)
     {
         if (snapshot is null || snapshot.Products.Count == 0)
             return new HubScreen("Biblioteca indisponível. Tente atualizar.", []);
@@ -51,6 +51,16 @@ public static class HubScreenBuilder
                     : "Nenhuma versão encontrada no canal consultado.";
             if (channel?.Value is not null && (channel.Availability == Availability.Stale || history.State == ReleaseHistoryState.Stale))
                 detail += " Mostrando o último estado conhecido.";
+            if (installed?.Invoke(id) is { } local)
+                detail += "\n" + (local.State switch
+                {
+                    InstalledObservationState.Verified when !string.IsNullOrWhiteSpace(local.VersionName)
+                        => $"Instalado: {local.VersionName}.",
+                    InstalledObservationState.Verified => "Instalado. Versão não informada.",
+                    InstalledObservationState.NotFoundOrHidden => "Não encontrado ou não visível no Android.",
+                    InstalledObservationState.Untrusted => "Pacote encontrado; identidade não confirmada.",
+                    _ => "Instalação não verificada.",
+                });
             return new ScreenLine(product.Name.Value ?? id, detail, id);
         }).ToList();
 

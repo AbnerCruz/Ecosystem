@@ -93,10 +93,12 @@ public sealed partial class MainActivity : Activity
         // Mostra já o último estado conhecido (marcado como tal) e só então tenta a leitura atual.
         var cached = SnapshotPolicy.Choose(null, ReadCache());
         _snapshot = cached.Show;
-        _renderer.Render(HubScreenBuilder.BuildLibrary(cached.Show));
+        RenderLibrary();
         ShowDownloadChoices(cached.Show);
         Refresh();
     }
+
+    void RenderLibrary() => _renderer?.Render(HubScreenBuilder.BuildLibrary(_snapshot, ObserveLibraryInstallation));
 
     private void HandleStartupFailure(Exception error)
     {
@@ -158,6 +160,7 @@ public sealed partial class MainActivity : Activity
             ObserveDownloads();
             HubInstaller.Recover(this);
             UpdateInstallationControls();
+            RenderLibrary();
             PromptPendingIpcPairing();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -185,6 +188,7 @@ public sealed partial class MainActivity : Activity
         {
             _refreshing = true;
             _approvedPackages.Clear(); // nenhuma confiança da consulta anterior enquanto revalidamos
+            RenderLibrary();
             _refresh!.Enabled = false;
             UpdateDownloadControls();
             _status!.Text = "Atualizando…";
@@ -200,7 +204,7 @@ public sealed partial class MainActivity : Activity
             var choice = SnapshotPolicy.Choose(fresh, ReadCache());
             if (choice.ToCache is { } json) WriteCache(json);
             _snapshot = choice.Show;
-            _renderer!.Render(HubScreenBuilder.BuildLibrary(choice.Show));
+            RenderLibrary();
             _releaseNotes?.Refresh(_snapshot, false);
             ShowDownloadChoices(choice.Show);
             _status.Text = choice.Show is null ? "Nada para mostrar."

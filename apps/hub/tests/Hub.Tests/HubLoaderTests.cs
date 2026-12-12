@@ -240,6 +240,25 @@ public class HubLoaderTests
     }
 
     [Fact]
+    public async Task CachedReleaseAndCurrentLocalInstallationAreReportedSeparately()
+    {
+        var live = await Make().Item1.LoadLibraryAsync(T);
+        var cached = SnapshotCache.Load(SnapshotCache.Serialize(live));
+        var screen = HubScreenBuilder.BuildLibrary(cached, id => id == "alpha"
+            ? new InstalledObservation(InstalledObservationState.Verified, "0.9", 9)
+            : new InstalledObservation(InstalledObservationState.NotFoundOrHidden));
+        Assert.Equal(HubScreenBuilder.StaleBanner, screen.Banner);
+        var lines = Assert.Single(screen.Sections).Lines;
+        var alpha = Assert.Single(lines, x => x.ProductId == "alpha");
+        Assert.Contains("v1.2.3", alpha.Detail);
+        Assert.Contains("último estado conhecido", alpha.Detail);
+        Assert.Contains("Instalado: 0.9", alpha.Detail);
+        var beta = Assert.Single(lines, x => x.ProductId == "beta");
+        Assert.Contains("Não encontrado ou não visível no Android", beta.Detail);
+        Assert.DoesNotContain("Instalado:", beta.Detail);
+    }
+
+    [Fact]
     public async Task ReadsOnlyJsonFilesOfTheHandoffsFolderAndNeverWrites()
     {
         var (loader, fake) = Make();
