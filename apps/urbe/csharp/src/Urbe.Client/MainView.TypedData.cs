@@ -46,7 +46,14 @@ public sealed partial class MainView
                 ReleaseTypedData();
                 _typedStore = OpenSyncedTypedData(dir);
                 _typedStoreDir = dir;
-                _typedStore.Committed += () => _syncCoordinator?.NotifyTypedDataChanged();
+                var store = _typedStore;
+                _typedStore.Committed += () =>
+                {
+                    _syncCoordinator?.NotifyTypedDataChanged();
+                    // a change made on this device waits to be sent: the caption says so now, not only after a sync that may not come (no connection)
+                    if (_typedStore == store && TypedDataPanel is { } shown)
+                        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (TypedDataPanel == shown && _typedStore == store) shown.ShowWaiting(store.PendingCount, store.Notices, store.BoundToOtherSpace); });
+                };
                 TypedDataPanel = new TypedDataPanel(_typedStore) { ZIndex = 3 };
                 _stage.Children.Add(TypedDataPanel);
                 TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices, _typedStore.BoundToOtherSpace);
