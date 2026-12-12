@@ -56,6 +56,35 @@ public sealed class MaiContractTests
         await Assert.ThrowsAsync<MaiUnreachableException>(() => dead.GetAsync("x"));
     }
 
+    [Fact]
+    public void AFailedJobWithoutReceiptsDoesNotAssumeARefusal()
+    {
+        var job = MaiJob.Parse(JsonNode.Parse("""{"id":"njb_1","execution_id":"exe_1","state":"failed","error":"artifacts_unconfirmed: Mai/C/01 A.md","missing_artifacts":["Mai/C/01 A.md"],"artifacts":[],"pending_approvals":[]}""")!.AsObject());
+        Assert.Equal(MaiJobState.Failed, job.State);
+        Assert.Equal("Entrega não confirmada", MaiJobWords.Chip(job));
+        Assert.Equal("A Mai não confirmou a entrega das notas deste pedido.", job.Problem);
+        Assert.Empty(job.DeliveredPaths);
+        Assert.Equal(["Mai/C/01 A.md"], job.MissingPaths);
+    }
+
+    [Fact]
+    public async Task RejectUsesTheExistingCommandAndRequiresTheMatchingReceipt()
+    {
+        var good = new Stub(_ => (HttpStatusCode.OK, """{"data":{"state":"rejected"}}"""));
+        await Client(good).ApproveAsync("apr_1", false);
+        var (url, _, body) = Assert.Single(good.Seen);
+        Assert.Equal("/api/v1/commands/approvals.decide", url);
+        Assert.Equal("apr_1", body["id"]!.ToString());
+        Assert.Equal("rejected", body["decision"]!.ToString());
+
+        var wrong = new Stub(_ => (HttpStatusCode.OK, """{"data":{"state":"approved"}}"""));
+        var error = await Assert.ThrowsAsync<MaiRefusedException>(() => Client(wrong).ApproveAsync("apr_1", false));
+        Assert.Equal("invalid_response", error.Code);
+
+        var empty = new Stub(_ => (HttpStatusCode.OK, """{"data":{}}"""));
+        await Assert.ThrowsAsync<MaiRefusedException>(() => Client(empty).ApproveAsync("apr_1", false));
+    }
+
     private sealed class ThrowingHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => throw new HttpRequestException("recusada");

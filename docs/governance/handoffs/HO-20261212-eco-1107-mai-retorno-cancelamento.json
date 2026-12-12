@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-mai-retorno-cancelamento",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T14:00:48Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/eco-1107-mai-retorno-cancelamento",
+  "base_commit": "d98979dd78491f6e2ffd5854280d5814631af264",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Mai.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.Mai.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiClient.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiContract.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MaiUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Mai/MaiContractTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-mai-retorno-cancelamento.json"
+  ],
+  "work_completed": [
+    "Prova B, A-1 e C-1: preservado no candidato atual o recorte de aprovação/recusa de d165b258, sem alterar arquivos de tabelas, regra de autorização, endpoints ou dados persistidos.",
+    "Ao perder a resposta do executor durante cancelamento, o cliente pede que se confira o estado antes de repetir, em vez de dizer que nada foi enviado. O estado confirmado continua sendo o da Mai; não há reenvio automático.",
+    "O caso de regressão modela uma Mai que cancelou de fato mas perdeu a resposta. O cartão lê novamente o estado Cancelado; o banner não afirma não envio e nenhuma nota é criada."
+  ],
+  "verification": [
+    {
+      "check": "Contraprova red antes da correção",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Cliente compilou sem erros; 1/1 regressão falhou como esperado: cartão Cancelado mas aviso honesto ausente."
+    },
+    {
+      "check": "Regressões Mai do cliente após correção",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build sem erros/warnings; 11/11 Mai_* no xUnit headless, Linux .NET 10.0.16; serviço roteirizado."
+    },
+    {
+      "check": "Contrato do cliente da Mai",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build sem erros/warnings; 6/6 MaiContractTests no Linux .NET 10.0.16."
+    }
+  ],
+  "known_issues": [
+    "Prova complementar do cliente: não substitui UI real com serviços; sem validação integral, integração ou publicação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão cruzada do diff e confirmação pelo QA único no candidato; encaminhar o SHA ao responsável da #1108 pelo fluxo oficial sem mexer na main ou no integrador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-CANCELAR-APP-LINUX.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A Mai continua autoridade do estado canonical e da confirmação da ação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem modificação de contratos compartilhados, executor, regra de acesso ou credenciais."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Sem alegação de prova em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Candidato e testes distinguem revisão estática, execução e integração."
+    }
+  ]
+}

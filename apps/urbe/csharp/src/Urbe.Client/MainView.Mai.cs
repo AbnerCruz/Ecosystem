@@ -126,11 +126,11 @@ public sealed partial class MainView
             Raise();
         }
 
-        private async Task<string?> Guard(Func<IMaiClient, Task> action)
+        private async Task<string?> Guard(Func<IMaiClient, Task> action, string? unconfirmedMessage = null)
         {
             if (!Usable(out var client)) return "A Mai está desligada neste vault.";
             try { await action(client).ConfigureAwait(true); }
-            catch (MaiUnreachableException e) { _state = MaiLinkState.Unreachable; _message = e.Message; Raise(); return "Sem resposta da Mai agora. Nada foi enviado; tente de novo quando ela voltar. (" + e.Message + ")"; }
+            catch (MaiUnreachableException e) { _state = MaiLinkState.Unreachable; _message = e.Message; Raise(); return unconfirmedMessage ?? ("Sem resposta da Mai agora. Nada foi enviado; tente de novo quando ela voltar. (" + e.Message + ")"); }
             catch (MaiRefusedException e) { return e.Message; }
             await RefreshAsync().ConfigureAwait(true);
             return null;
@@ -138,8 +138,10 @@ public sealed partial class MainView
 
         public Task<string?> SubmitAsync(MaiCourseRequest request)
             => request.Problem() is { } p ? Task.FromResult<string?>(p) : Guard(c => c.SubmitAsync(request));
-        public Task<string?> DecideAsync(string approvalId, bool approve) => Guard(c => c.ApproveAsync(approvalId, approve));
-        public Task<string?> CancelAsync(MaiJob job) => Guard(c => c.CancelAsync(job.ExecutionId));
+        public Task<string?> DecideAsync(string approvalId, bool approve)
+            => Guard(c => c.ApproveAsync(approvalId, approve), "Não deu para confirmar sua decisão. Atualize a lista para ver se a ação ainda está pendente.");
+        public Task<string?> CancelAsync(MaiJob job)
+            => Guard(c => c.CancelAsync(job.ExecutionId), "Não deu para confirmar o cancelamento. Confira o estado do pedido antes de tentar novamente.");
 
         public string? Apply(bool enabled, string url, string token, string linkId, string agentId, string folder)
         {
