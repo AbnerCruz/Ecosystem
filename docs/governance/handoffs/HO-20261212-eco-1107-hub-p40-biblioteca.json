@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-hub-p40-biblioteca",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T16:46:05.194Z",
+  "agent": {
+    "id": "mai-hub-p40",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/p40-hub-biblioteca-20261212",
+  "base_commit": "51fd1dfcb60e62325c2f6f6dde177df8a5451ee7",
+  "commit": "1cebb471aab8e9fb61ce4b741016d784dea33168",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/ReleaseNotesDialogs.cs",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-hub-p40-biblioteca.json"
+  ],
+  "work_completed": [
+    "P40 de #1113, fatia 1: a tela Android carrega a Biblioteca com a identidade declarada, perfil de distribuição atual e versões publicadas. Roadmap, handoffs, PRs, branches, issues e CI não fazem parte desse carregamento nem da primeira tela; ferramentas locais continuam acessíveis separadamente.",
+    "Reutilizados catálogo, filtros de canal, cache, escolha de APK, verificações de hash e instalador. O Android não espera a verificação de confiança para desenhar o catálogo, mas instalar/abrir continuam exigindo verificação atual. Nenhum arquivo de identidade, autorização, assinatura ou distribuição mudou.",
+    "Rede e perfil de distribuição: dados de release cacheados são marcados como último estado apenas para canal atual confirmado. Sem perfil atual legível, a tela indica catálogo indisponível, não assume canal nem APK e não apaga um último cache completo. Um perfil válido que remove o canal não preserva a oferta antiga."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests (Linux .NET 10.0.16; sem paralelismo)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1cebb471aab8e9fb61ce4b741016d784dea33168",
+      "evidence": "286/286. Seis casos novos: saída de endpoints técnicos, origem e checks do APK, cache sinalizado, perfil atual 503/malformado, remoção legítima de canal e não exposição do painel técnico pelo cache legado. Árvore do commit igual à compilada localmente: 961c9fb18441e29a0a531bcb1f711b9480ad067e."
+    }
+  ],
+  "known_issues": [
+    "Não houve execução da tela Android em emulador/aparelho nesta rodada; compilação do APK aguardava JDK completo no ambiente local. CI e revisão cruzada não verificados neste checkpoint.",
+    "Não conclui todo P40: os nomes/prefixos ainda vêm do catálogo atual, sem novo mapa público, e não há nova detecção de instalação, nem estado de conta/dispositivos. P41/P42 continuam separados; esta rodada não instala Numa nem publica release."
+  ],
+  "next_actions": [
+    "Revisar a fatia cruzadamente e conferir hub-ci e consistency nesse SHA antes de promover; seguir laboratório Android com JDK completo.",
+    "Avançar a próxima lacuna de P40 que não dependa de IdP nem de artefato ainda não autorizado: mapa de distribuição e estados de instalação por evidência, conforme dossiê."
+  ],
+  "blockers": [],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/eco/12-Hub.md",
+    "docs/product-plans/hub/08-Requisitos-testes-e-evidencias.md",
+    "ARCHITECTURE.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mesmo perfil e autoridade de releases; cache explicitamente derivado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Nenhuma dependência de Hub adicionada em outro produto."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Portões de confiança, APK, consentimento e assinatura não foram flexibilizados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova automatizada do Core, não validação visual, emulador ou aparelho."
+    }
+  ]
+}
