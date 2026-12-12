@@ -105,7 +105,7 @@ public sealed partial class UrbeDialogs
                 if (total > 0) card.Children.Add(MaiText(delivered.Count + " de " + total + " notas entregues", TextStyleKind.Footnote, UrbeTheme.Text2));
                 if (job.Problem is { } problem) card.Children.Add(MaiText(problem, TextStyleKind.Footnote, job.State == MaiJobState.Failed ? UrbeTheme.Danger : UrbeTheme.Warn));
                 if (job.CostLine is { } cost) card.Children.Add(MaiText("Custo até agora: " + cost, TextStyleKind.Footnote, UrbeTheme.Text3));
-                foreach (var approval in job.PendingApprovals)
+                foreach (var approval in job.IsFinished ? [] : job.PendingApprovals)   // a finished job (cancelled, failed, done) has nothing left to decide
                 {
                     card.Children.Add(MaiText("Aguarda sua aprovação" + (approval.Path is null ? "" : " para escrever “" + System.IO.Path.GetFileNameWithoutExtension(approval.Path) + "”"), TextStyleKind.Footnote, UrbeTheme.Text));
                     var ok = new Ui.UrbeButton("Aprovar", Ui.ButtonKind.Primary) { HorizontalAlignment = HorizontalAlignment.Stretch };
