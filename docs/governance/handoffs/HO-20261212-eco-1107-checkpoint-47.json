@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-47",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T12:14:20Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/decisoes-pendentes-1107-1797077618",
+  "base_commit": "cc497783f",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261212-eco-1107-checkpoint-47.json"
+  ],
+  "work_completed": [
+    "Registro de tres decisoes PENDENTES na main, a pedido do proprietario (via sessao do usuario), para que o portal as apresente e ele escolha la: DEC-0074 (Eco Sync: IdP, banco e hospedagem), DEC-0075 (Numa: alvos Web e iOS) e DEC-0076 (nova: recuperacao apos restauracao do servidor, opcoes A, B1, B2, C incluindo a politica de exclusao). Nenhuma escolha foi registrada por agente; todas permanecem pending."
+  ],
+  "verification": [
+    {"check": "dotnet run tests/consistency/Check.cs sobre origin/main + este conjunto de mudancas", "kind": "automated", "result": "passed", "tested_commit": "cc497783f", "evidence": "22/22; decisions.json so com adicoes (93 linhas, 0 remocoes)"}
+  ],
+  "known_issues": [
+    "Os documentos citados no contexto (ADR-0053, RECUPERACAO-*.md, platforms/README.md) entram na main com o PR #1108; por isso 'related' aponta so para arquivos que ja existem na main e o componente e 'urbe' (o componente eco-sync so existe em ecosystem.json depois do #1108)."
+  ],
+  "next_actions": ["O proprietario escolhe no portal; depois aplicar as consequencias da resposta registrada."],
+  "blockers": [],
+  "decisions_required": ["DEC-0074", "DEC-0075", "DEC-0076"],
+  "normative_sources": [
+    "docs/governance/decisions.json",
+    "docs/governance/communication.md",
+    "docs/adr/0007-resposta-a-decisoes-pelo-portal.md"
+  ],
+  "invariants": [
+    {"id": "NN-009", "evidence": "Decisoes pendentes persistidas em fonte canonica antes de qualquer implementacao."},
+    {"id": "NN-011", "evidence": "Nenhuma mudanca de protocolo, contrato ou modelo de dados; apenas registro de decisoes pendentes."}
+  ]
+}
