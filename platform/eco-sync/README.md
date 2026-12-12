@@ -76,7 +76,11 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   como desconhecido, nunca como vazio; `orphans` lista os espaços com histórico e sem dono, por exemplo após uma restauração). Comandos de operador no arquivo de laboratório:
   `Ecosystem.Sync.Server authz provision|assign-owner|owner|orphans|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
   (`ECO_SYNC_AUTHZ_DB`). O modo de desenvolvimento **recusa iniciar** fora de loopback ou com qualquer `ECO_SYNC_OIDC_*`
-  presente. IdP, banco e hospedagem são decisão aberta (DEC-0074).
+  presente. P11 (laboratório): `src/Ecosystem.Identity.Client` é o adaptador de cliente da sessão de conta (código de
+  autorização + PKCE S256, renovação com rotação do refresh, revogação RFC 7009, armazenamento do refresh fornecido pela
+  plataforma), sem dependências além da biblioteca base; `tests/.../Support/LabIssuer.cs` é um emissor **só de teste**, em
+  memória e sem senha, para provar a jornada (dois clientes, mesma conta, encerrar uma sessão fecha só ela no servidor).
+  Não é candidato a IdP. IdP, banco e hospedagem são decisão aberta (DEC-0074).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.

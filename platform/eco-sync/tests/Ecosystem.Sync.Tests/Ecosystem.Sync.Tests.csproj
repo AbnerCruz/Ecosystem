@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
     <ProjectReference Include="..\Ecosystem.Sync.MiniClient\Ecosystem.Sync.MiniClient.csproj" />
+    <ProjectReference Include="..\..\src\Ecosystem.Identity.Client\Ecosystem.Identity.Client.csproj" />
   </ItemGroup>
 </Project>
