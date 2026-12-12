@@ -76,8 +76,9 @@ ACTIVITY=$(adb shell cmd package resolve-activity --brief -c android.intent.cate
 intent() { adb shell am start --activity-single-top -n "$ACTIVITY" "$@" > /dev/null; }
 
 # 2. sync on (disposable server through loopback), the table arrives from the Linux client
-intent --es urbe.sync "http://127.0.0.1:$PORT|space-a|dev-token-a"
-sleep 6
+intent --es urbe.sync "http://127.0.0.1:$PORT,space-a,dev-token-a"
+sleep 8
+adb logcat -d -s urbe-e2e | tail -3
 intent --ez urbe.table true
 sleep 4
 expect "Pessoa" 02-tabela 15
