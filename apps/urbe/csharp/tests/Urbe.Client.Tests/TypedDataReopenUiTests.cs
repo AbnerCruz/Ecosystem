@@ -98,7 +98,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(expected, ReopenNames(again));                     // every row is still on this device
                 var store = OpenTypedStoreOf(view);
                 var waiting = store.PendingCount;
-                Assert.True(waiting >= 1, "nada esperando depois de reabrir");
+                Assert.True(waiting >= 2, $"esperando {waiting} depois de reabrir");   // every part, the first one too: it went, but its echo never came back
                 Assert.Contains("esperando para ir aos outros aparelhos", again.SyncText);   // and the table says it is waiting
                 await Pump(200);
                 Assert.Equal(1, rig.Remote.RecordsOf(TxType));                   // reopening did not adopt again nor resend the first part
@@ -106,9 +106,9 @@ public sealed partial class HeadlessUiTests
                 // the connection is back: the rest goes by itself, once
                 rig.Remote.DropRecordPushAfter = null;
                 Assert.True(await SyncWait(() => store.PendingCount == 0, 10000), $"ainda esperando {store.PendingCount}");
-                Assert.Equal(1 + waiting, rig.Remote.RecordsOf(TxType));
+                Assert.Equal(waiting, rig.Remote.RecordsOf(TxType));   // the first part is not sent again
                 await Pump(300);
-                Assert.Equal(1 + waiting, rig.Remote.RecordsOf(TxType));
+                Assert.Equal(waiting, rig.Remote.RecordsOf(TxType));   // the first part is not sent again
                 Assert.Empty(store.Notices);
 
                 // another device reads the same table
