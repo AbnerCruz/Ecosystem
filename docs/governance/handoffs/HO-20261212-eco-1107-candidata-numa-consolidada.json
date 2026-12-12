@@ -22,11 +22,11 @@
   ],
   "verification": [
     {
-      "check": "Pré-voo da regra da main (--integration-gates, base origin/main@98e73557)",
+      "check": "Pré-voo local da regra da main (--integration-gates, base origin/main 98e73557, 2 handoffs no diff, ambos review)",
       "kind": "automated",
-      "result": "passed",
-      "tested_commit": "66372dda5",
-      "evidence": "ver comentário no #1113; este registro cobre o estado dos handoffs, não valida o conteúdo dos checkpoints"
+      "result": "failed",
+      "tested_commit": "bf2dce72c",
+      "evidence": "estado working eliminado do diff; gate=blocked por NN-011 (mudança estrutural exige ADR aceito em normative_sources); criticality=critical, classes control-plane, user-data, distribution, architecture"
     }
   ],
   "known_issues": [
@@ -40,7 +40,7 @@
     "Observar o CI do head publicado."
   ],
   "blockers": [
-    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+    "NN-011: ADR-0053/0054/0055/0056 estão Propostos; aceitá-los é decisão do proprietário, não do agente."
   ],
   "decisions_required": [
     "DEC-0074",
