@@ -18,7 +18,8 @@
     "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
     "apps/institution/src/Institution.Core/Storage/Db.cs",
     "apps/institution/tests/Institution.Tests/ConversationReceiptTests.cs",
-    "docs/governance/handoffs/HO-20261212-eco-1107-p30-recibo-mensagem.json"
+    "docs/governance/handoffs/HO-20261212-eco-1107-p30-recibo-mensagem.json",
+    "tests/eco-sync-mai-numa/ConversationHttpTests.cs"
   ],
   "work_completed": [
     "Recorte P30 de laboratório usa a conversa, os participantes e a tabela de mensagens já existentes. Não cria histórico, runtime, serviço ou autoridade de produção.",
@@ -37,14 +38,20 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "62 descobertos: 57 passaram, 5 pulados por falta de bubblewrap. .NET 10.0.16/Linux, build 0 erros, aviso preexistente xUnit2013."
+    },
+    {
+      "check": "Dois clientes HTTP após interrupção do processo real",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1, servidor institution serve iniciou em loopback, recebeu envio, foi interrompido e reiniciado sobre o mesmo SQLite. Dois tokens sintéticos distintos, recibo e autoria mantidos, sem cópia; novo corpo com o mesmo identificador recebeu HTTP 409. Não usou IA."
     }
   ],
   "known_issues": [
-    "Só core/sintético: confirma gravação local na autoridade simulada em laboratório, não entrega remota nem leitura, aplicativo, login Eco, provedor real ou produção. A forma final de Mensagens continua pendente em ECO-DP-02."
+    "Prova de HTTP loopback com identidades de teste. O recibo confirma gravação, não entrega remota ou leitura, login Eco, aplicativo, provedor real ou produção. A forma final de Mensagens continua pendente em ECO-DP-02."
   ],
   "blockers": [],
   "next_actions": [
-    "Revisão cruzada e cliente de laboratório por HTTP com dois participantes; provar retomada e distinguir recebido pelo serviço de entregue ao destinatário. Não habilitar em produção nem exigir Mai instalada."
+    "Revisão cruzada, adoção da confirmação pela superfície nativa e classificação de estados; conservar confirmação do serviço separada de entrega/recebimento pelo destinatário."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -64,4 +71,4 @@
       "evidence": "Resultados distinguem validação no core, execução de aplicativos, integração e produção."
     }
   ]
-}
+}\n
