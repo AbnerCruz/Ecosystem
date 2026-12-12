@@ -303,6 +303,38 @@ public class RecoveryTests
         Assert.Contains(((JsonArray)t.Exec(e)["log"]!), l => l!["kind"]!.ToString() == "recovered");
     }
 
+    [Fact] // MAI-R03: a built-in external effect cut between effect and record is marked indeterminate, never re-run
+    public async Task Crash_after_builtin_external_effect_is_not_repeated_on_resume()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("W", null, "files.*");
+        var a = t.As(ag);
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "nota.txt", ["content"] = "v1" })));
+        var w = new Worker(t.P, "wrk_r03"); var lease = w.TryClaim()!;
+        await new AgentRunner(t.P).RunStepAsync(lease, default);
+        Assert.Equal("v1", t.Do("files.read", new() { ["path"] = "nota.txt" }, a)!["content"]!.ToString());
+        // Emulate the crash window: the write happened, the result was never recorded.
+        t.P.Db.Write((c, tx) =>
+        {
+            var cp = J.O(Institution.Core.Storage.Db.Scalar(c, tx, "SELECT checkpoint FROM executions WHERE id=$i", ("$i", e)) as string);
+            var msgs = (JsonArray)cp["messages"]!; var toolMsg = msgs.Last()!; msgs.Remove(toolMsg);
+            var call = ((JsonObject)msgs.Last()!["tool_calls"]![0]!);
+            cp["pending"] = new JsonArray(new JsonObject { ["id"] = call["id"]!.ToString(), ["fn"] = "files__write", ["args"] = "{\"path\":\"nota.txt\",\"content\":\"v1\"}", ["key"] = $"{e}:0:0", ["state"] = "started" });
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE executions SET checkpoint=$c, state='running' WHERE id=$i", ("$c", J.S(cp)), ("$i", e));
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", e));
+            return 0;
+        });
+        // Someone changes the file in the meantime: a silent repeat would overwrite it back to "v1".
+        t.Do("files.write", new() { ["path"] = "nota.txt", ["content"] = "editado depois" }, a);
+        t.Model.Then(Text("done"));
+        await t.Drain();
+        Assert.Equal("editado depois", t.Do("files.read", new() { ["path"] = "nota.txt" }, a)!["content"]!.ToString());
+        var log = (JsonArray)t.Exec(e)["log"]!;
+        Assert.Contains(log, l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate" && l["data"]?["tool"]?.ToString() == "files.write");
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+    }
+
     [Fact] // A18: server restart keeps history and resumes queued work
     public async Task Restart_preserves_state_and_resumes()
     {
