@@ -13,6 +13,8 @@ public sealed partial class MainView
     /// </summary>
     public async Task<string?> ReadDataSourceAsync(string path)
     {
+        // P22: "tabela:Nome" is a table of the user's own database (read again on every render, never copied into the note)
+        if (Urbe.Core.Data.TypedTableSource.NameOf(path) is not null) return ReadTypedTableSource(path);
         var clean = path.Replace('\\', '/').Trim().TrimStart('/');
         if (clean.Length == 0 || clean.Split('/').Any(p => p == "..")) return null;
         // a note is read as the editor has it; a data file from its bytes (the text store may hold it decoded as UTF-8)
@@ -26,6 +28,26 @@ public sealed partial class MainView
             return Decode(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
+    }
+
+    private string? ReadTypedTableSource(string source)
+    {
+        try
+        {
+            // the store of this vault, when the person ever made a table here; nothing is created by reading
+            if (_typedStore is null && _store is not null && Directory.Exists(TypedDataDirectory())) OpenTypedStore(TypedDataDirectory());
+            return _typedStore is { } store ? Urbe.Core.Data.TypedTableSource.TryRead(store, source) : null;
+        }
+        catch (Exception ex) when (ex is Urbe.Core.Data.Typed.DataStoreException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>A table of the database changed: the open note's reading is drawn again when a ```dados block of it reads a table (an edit of a field shows in the note at once).</summary>
+    private void RefreshOpenNoteTableBlocks()
+    {
+        if (Editor.Current is not { } note || !Editor.IsVisible) return;
+        var text = _store?.Get(note.Path)?.Content ?? note.Content;
+        if (!Urbe.Core.Data.DataBlock.Sources(text).Any(p => Urbe.Core.Data.TypedTableSource.NameOf(p) is not null)) return;
+        Editor.Surface.RefreshSemanticReading();
     }
 
     /// <summary>The ```dados sources of a publication's notes, read before an export (the export itself is synchronous).</summary>

@@ -68,6 +68,7 @@ public sealed partial class MainView
         _typedStore.Committed += () =>
         {
             _syncCoordinator?.NotifyTypedDataChanged();
+            Avalonia.Threading.Dispatcher.UIThread.Post(RefreshOpenNoteTableBlocks);
             // a change made on this device waits to be sent: the caption says so now, not only after a sync that may not come (no connection)
             if (_typedStore == store && TypedDataPanel is { } shown)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (TypedDataPanel == shown && _typedStore == store) shown.ShowWaiting(store.PendingCount, store.Notices, store.BoundToOtherSpace); });
