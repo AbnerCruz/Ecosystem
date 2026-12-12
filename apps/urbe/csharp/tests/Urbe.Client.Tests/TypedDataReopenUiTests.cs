@@ -1,0 +1,132 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Urbe.Client;
+using Urbe.Client.Ui;
+using Urbe.Core.Assistant;
+using Urbe.Core.Data.Typed;
+using Urbe.Core.Sync;
+using Urbe.Core.Tests.Sync;
+
+namespace Urbe.Client.Tests;
+
+/// <summary>
+/// Reopening and persistence of typed tables through the app (#1109, the gap left after the bench evidence): a table kept only on this
+/// device is too big for one record, so its adoption goes in parts; the connection drops after the first part, the app is closed and
+/// opened again with the connection still down, and the table is all there, says what is still waiting, and nothing is sent twice.
+/// When the connection is back the rest goes by itself, once, and another device reads the same table. Headless; not DEVICE, and not
+/// a process death (the window is closed normally).
+/// </summary>
+public sealed partial class HeadlessUiTests
+{
+    private const int ReopenRows = 30;
+
+    private static NoteSyncOptions ReopenSyncOptions() => new() { Debounce = TimeSpan.FromMilliseconds(40), MaxWait = TimeSpan.FromSeconds(2), RetryDelays = [TimeSpan.FromMilliseconds(80)], DeferredRetry = TimeSpan.FromMilliseconds(80) };
+
+    private static SyncedTypedDataStore OpenTypedStoreOf(MainView view) =>
+        (SyncedTypedDataStore)typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(view)!;
+
+    private static string[] ReopenNames(TypedDataPanel panel) =>
+        Enumerable.Range(1, ReopenRows).Select(i => FieldNamed(panel, $"Nome, linha {i}").Text ?? "").Order(StringComparer.Ordinal).ToArray();
+
+    private static string WithoutSeq(ITypedDataStore s)
+    {
+        var o = JsonNode.Parse(s.ExportCanonical())!.AsObject();
+        o.Remove("seq");   // the local position of each device, not the data
+        return o.ToJsonString();
+    }
+
+    [Fact]
+    public async Task TypedData_AnAdoptionCutAfterItsFirstPart_SurvivesClosingTheApp_AndGoesOnce_WhenTheConnectionIsBack() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousRoot = MainView.TypedDataFolder;
+        var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedreopen-" + Guid.NewGuid().ToString("N"));
+        var otherDevice = Path.Combine(Path.GetTempPath(), "urbe-typedreopen-b-" + Guid.NewGuid().ToString("N"));
+        MainView.TypedDataFolder = typedRoot;
+        try
+        {
+            using var rig = await OpenSyncRigAsync();
+            rig.Remote.MaxBody = 4096;   // a small server limit: the adopted table cannot go as one record
+            var tableDir = (string)typeof(MainView).GetMethod("TypedDataDirectory", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.View, null)!;
+            var expected = Enumerable.Range(1, ReopenRows).Select(i => $"Pessoa {i:00}").ToArray();
+            using (var legacy = FileTypedDataStore.Open(tableDir))
+            {
+                legacy.Commit([DataOp.CreateType(new TypeDef("Contatos", 1, [new FieldDef("Nome", FieldKind.Text, Required: true), new FieldDef("Nota", FieldKind.Text)]))]);
+                for (int i = 1; i <= ReopenRows; i++)
+                    legacy.Commit([DataOp.Insert("Contatos", new Dictionary<string, object?> { ["Nome"] = expected[i - 1], ["Nota"] = new string('n', 280) + " " + i }, id: $"r{i:00}")]);
+            }
+            var original = File.ReadAllText(Path.Combine(tableDir, "data.log"));
+
+            Assert.Null(Enable(rig));
+            Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate), rig.Status.ToString());
+            await Pump(150);
+            Assert.Equal(0, rig.Remote.RecordsOf(TxType));
+            rig.Remote.DropRecordPushAfter = rig.Remote.RecordLog.Count() + 1;   // the first part of the table goes, then the connection drops
+
+            rig.View.ShowTypedData();
+            Dispatcher.UIThread.RunJobs();
+            var panel = rig.View.TypedDataPanel!;
+            Assert.Equal(expected, ReopenNames(panel));
+            var before = OpenTypedStoreOf(rig.View);
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && before.PendingCount > 1 && rig.Remote.RecordPushCalls > rig.Remote.RecordLog.Count() + 1),
+                $"no servidor {rig.Remote.RecordsOf(TxType)}, esperando {before.PendingCount}");
+            await Pump(150);
+            Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+
+            // the app is closed and opened again, the connection still down
+            var oldWorker = rig.View.SyncCoordinator!;
+            rig.Window.Close();
+            await oldWorker.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+            await Pump(60);
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(rig.Vault), Path.Combine(rig.Dir, "app", "sel.json")))
+            {
+                SyncDeviceStorage = new FolderAssistantStorage(rig.DeviceFolder),
+                SyncAuthorityFactory = _ => rig.Remote,
+                SyncOptions = ReopenSyncOptions()
+            };
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            window.Show();
+            try
+            {
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                Assert.True(await SyncWait(() => view.SyncCoordinator is not null), view.SyncStatus.Label);
+                view.ShowTypedData();
+                Dispatcher.UIThread.RunJobs();
+                var again = view.TypedDataPanel!;
+                Assert.Equal(expected, ReopenNames(again));                     // every row is still on this device
+                var store = OpenTypedStoreOf(view);
+                var waiting = store.PendingCount;
+                Assert.True(waiting >= 1, "nada esperando depois de reabrir");
+                Assert.Contains("esperando para ir aos outros aparelhos", again.SyncText);   // and the table says it is waiting
+                await Pump(200);
+                Assert.Equal(1, rig.Remote.RecordsOf(TxType));                   // reopening did not adopt again nor resend the first part
+
+                // the connection is back: the rest goes by itself, once
+                rig.Remote.DropRecordPushAfter = null;
+                Assert.True(await SyncWait(() => store.PendingCount == 0, 10000), $"ainda esperando {store.PendingCount}");
+                Assert.Equal(1 + waiting, rig.Remote.RecordsOf(TxType));
+                await Pump(300);
+                Assert.Equal(1 + waiting, rig.Remote.RecordsOf(TxType));
+                Assert.Empty(store.Notices);
+
+                // another device reads the same table
+                using var other = SyncedTypedDataStore.Open(otherDevice);
+                var read = other.Sync(rig.Remote, "vault-de-teste");
+                Assert.Null(read.Error);
+                Assert.Equal(WithoutSeq(store), WithoutSeq(other));
+                Assert.Equal(expected, other.List("Contatos").Select(e => e.Values["Nome"]!.GetValue<string>()).Order(StringComparer.Ordinal).ToArray());
+            }
+            finally { window.Close(); await Pump(30); }
+            Assert.Equal(original, File.ReadAllText(Path.Combine(tableDir, "data.log")));   // the table kept only on this device is untouched
+            return true;
+        }
+        finally
+        {
+            MainView.TypedDataFolder = previousRoot;
+            try { Directory.Delete(typedRoot, true); } catch (IOException) { }
+            try { Directory.Delete(otherDevice, true); } catch (IOException) { }
+        }
+    }, CancellationToken.None));
+}
