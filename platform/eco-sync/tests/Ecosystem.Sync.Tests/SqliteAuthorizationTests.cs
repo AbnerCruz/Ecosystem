@@ -1,8 +1,7 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
 using Ecosystem.Sync.Server;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -11,7 +10,7 @@ namespace Ecosystem.Sync.Tests;
 
 /// <summary>
 /// P12 (#1113): space grants and revocations survive a restart, the first owner provisions a space and nobody else can take it
-/// over, and the real server executable runs with OIDC + the durable authorization file. Synthetic keys only (DEC-0074 open).
+/// over, and the OIDC resolver composed with the durable store keeps working across a restart (library level, not wired in the executable). Synthetic keys only (DEC-0074 open).
 /// </summary>
 public sealed class SqliteAuthorizationTests
 {
@@ -105,120 +104,73 @@ public sealed class SqliteAuthorizationTests
         Assert.Equal(1, Run("grant", "conta-b", "espaço inválido", "r", "conta-a"));
     }
 
-    // ---------- the real executable, OIDC mode ----------
-
-    private static string Jwks(RsaSecurityKey key)
-    {
-        var p = key.Rsa.ExportParameters(false);
-        return new JsonObject
-        {
-            ["keys"] = new JsonArray(new JsonObject
-            {
-                ["kty"] = "RSA", ["use"] = "sig", ["alg"] = "RS256", ["kid"] = key.KeyId,
-                ["n"] = Base64UrlEncoder.Encode(p.Modulus), ["e"] = Base64UrlEncoder.Encode(p.Exponent),
-            }),
-        }.ToJsonString();
-    }
+    // ---------- the laboratory composition: OIDC resolver + durable grants, over HTTP, across a restart ----------
+    // Library-level only: the executable does not wire OIDC until the P10 review and the P11 proof close.
 
     private static string Token(RsaSecurityKey key, string sub, string sid)
     {
         var now = DateTime.UtcNow;
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = Issuer, Audience = Audience, IssuedAt = now, NotBefore = now.AddMinutes(-1), Expires = now.AddMinutes(5),
+            Issuer = Issuer, Audience = Audience, TokenType = "at+jwt", IssuedAt = now, NotBefore = now.AddMinutes(-1), Expires = now.AddMinutes(5),
             Claims = new Dictionary<string, object> { ["sub"] = sub, ["sid"] = sid, ["jti"] = Guid.NewGuid().ToString("N") },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
         });
     }
 
-    private sealed class OidcServer(string dir) : IDisposable
+    private static async Task<WebApplication> StartAsync(string dir, int port, RsaSecurityKey key)
     {
-        private Process? _p;
-        public int Port { get; } = FreePort();
-        public string Errors { get; private set; } = "";
-        private static int FreePort() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); var p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
-
-        public Process Launch(IDictionary<string, string> env)
-        {
-            var exe = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Ecosystem.Sync.Server.exe" : "Ecosystem.Sync.Server");
-            var psi = new ProcessStartInfo(exe) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
-            psi.Environment.Remove("ECO_SYNC_DEV_TOKENS");
-            psi.Environment["ECO_SYNC_DB"] = Path.Combine(dir, "eco-sync.db");
-            psi.Environment["ECO_SYNC_AUTHZ_DB"] = Path.Combine(dir, "authz.db");
-            psi.Environment["ECO_SYNC_URL"] = $"http://127.0.0.1:{Port}";
-            foreach (var (k, v) in env) psi.Environment[k] = v;
-            _p = Process.Start(psi)!;
-            _p.OutputDataReceived += (_, _) => { };
-            _p.ErrorDataReceived += (_, e) => { if (e.Data is not null) Errors += e.Data + "\n"; };
-            _p.BeginOutputReadLine(); _p.BeginErrorReadLine();
-            return _p;
-        }
-
-        public async Task UpAsync()
-        {
-            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{Port}/"), Timeout = TimeSpan.FromSeconds(2) };
-            for (var i = 0; i < 200; i++)
-            {
-                if (_p!.HasExited) throw new InvalidOperationException($"servidor terminou ({_p.ExitCode}): {Errors}");
-                try { if ((await http.GetAsync("eco-sync/v1/info", Ct)).IsSuccessStatusCode) return; } catch (HttpRequestException) { } catch (TaskCanceledException) { }
-                await Task.Delay(50, Ct);
-            }
-            throw new TimeoutException("servidor não subiu");
-        }
-
-        public void Kill() { if (_p is { HasExited: false }) { _p.Kill(entireProcessTree: true); _p.WaitForExit(); } _p = null; }
-        public void Dispose() => Kill();
+        var authz = new SqliteAuthorization(Path.Combine(dir, "authz.db"));
+        var publicOnly = new RsaSecurityKey(key.Rsa.ExportParameters(false)) { KeyId = key.KeyId };
+        var resolver = new OidcAccessTokenResolver(new OidcResolverOptions { Issuer = Issuer, Audience = Audience, SigningKeys = [publicOnly] }, authz, authz);
+        var app = EcoSyncServer.Create(new EcoSyncOptions { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = $"http://127.0.0.1:{port}" }, resolver);
+        await app.StartAsync(Ct);
+        return app;
     }
 
-    [Fact]
-    public async Task TheExecutable_RefusesHalfAnOidcConfiguration()
-    {
-        var dir = Directory.CreateTempSubdirectory("eco-sync-authz-").FullName;
-        using var s = new OidcServer(dir);
-        var p = s.Launch(new Dictionary<string, string> { ["ECO_SYNC_OIDC_ISSUER"] = Issuer });
-        await p.WaitForExitAsync(Ct);
-        Assert.Equal(2, p.ExitCode);
-    }
+    private static async Task StopAsync(WebApplication app) { await app.StopAsync(Ct); await app.DisposeAsync(); }
 
     [Fact]
-    public async Task TheExecutable_WithOidc_UsesTheDurableGrants_AcrossARestart()
+    public async Task OidcWithDurableGrants_SurvivesARestart_AndOperatorChangesApplyLive()
     {
         var dir = Directory.CreateTempSubdirectory("eco-sync-authz-").FullName;
         var key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "k1" };
-        var jwks = Path.Combine(dir, "jwks.json");
-        await File.WriteAllTextAsync(jwks, Jwks(key), Ct);
-        var env = new Dictionary<string, string> { ["ECO_SYNC_OIDC_ISSUER"] = Issuer, ["ECO_SYNC_OIDC_AUDIENCE"] = Audience, ["ECO_SYNC_OIDC_JWKS_FILE"] = jwks };
-
+        var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); var port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
         var operatorTool = new SqliteAuthorization(Path.Combine(dir, "authz.db"));
         Assert.Equal(0, AuthzCommand.Run(operatorTool, ["provision", "conta-a", "space-a"], TextWriter.Null, TextWriter.Null));
-
-        using var s = new OidcServer(dir);
-        s.Launch(env);
-        await s.UpAsync();
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{s.Port}/"), Timeout = TimeSpan.FromSeconds(30) };
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(30) };
         var a = Token(key, "conta-a", "s-a");
         var b = Token(key, "conta-b", "s-b");
 
-        var (st, j) = await W.Push(http, a, "space-a", W.Put("op1", "n1", "da conta A", null));
-        Assert.Equal(HttpStatusCode.OK, st);
-        Assert.Equal("conta-a", (string)j!["receipt"]!["author"]!);
-        Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);
+        var app = await StartAsync(dir, port, key);
+        try
+        {
+            var (st, j) = await W.Push(http, a, "space-a", W.Put("op1", "n1", "da conta A", null));
+            Assert.Equal(HttpStatusCode.OK, st);
+            Assert.Equal("conta-a", (string)j!["receipt"]!["author"]!);
+            Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);
+            operatorTool.Grant("conta-b", "space-a", SpaceAccess.Read, "conta-a");      // another instance of the store, live
+            Assert.Equal(HttpStatusCode.OK, (await W.Pull(http, b, "space-a")).Status);
+            Assert.Equal(HttpStatusCode.Forbidden, (await W.Push(http, b, "space-a", W.Put("op2", "n2", "da conta B", null))).Status);
+        }
+        finally { await StopAsync(app); }
 
-        operatorTool.Grant("conta-b", "space-a", SpaceAccess.Read, "conta-a");          // from another process, live
-        Assert.Equal(HttpStatusCode.OK, (await W.Pull(http, b, "space-a")).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await W.Push(http, b, "space-a", W.Put("op2", "n2", "da conta B", null))).Status);
-
-        s.Kill();                                                                         // restart: nothing lives only in memory
-        s.Launch(env);
-        await s.UpAsync();
-        var (sp, page) = await W.Pull(http, b, "space-a");
-        Assert.Equal(HttpStatusCode.OK, sp);
-        Assert.Single(page!["deltas"]!.AsArray());
-
-        operatorTool.RevokeSession("s-a");
-        Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, a, "space-a")).Status);
-        Assert.Equal(HttpStatusCode.OK, (await W.Pull(http, Token(key, "conta-a", "s-a2"), "space-a")).Status);   // other session still fine
-        Assert.True(operatorTool.Revoke("conta-b", "space-a"));
-        Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);
+        app = await StartAsync(dir, port, key);                                           // restart: nothing lived only in memory
+        try
+        {
+            var (sp, page) = await W.Pull(http, b, "space-a");
+            Assert.Equal(HttpStatusCode.OK, sp);
+            Assert.Single(page!["deltas"]!.AsArray());
+            operatorTool.RevokeSession("s-a");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, a, "space-a")).Status);
+            Assert.Equal(HttpStatusCode.OK, (await W.Pull(http, Token(key, "conta-a", "s-a2"), "space-a")).Status);   // other session of A
+            Assert.True(operatorTool.Revoke("conta-b", "space-a"));
+            Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);
+        }
+        finally
+        {
+            await StopAsync(app);
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
     }
 }

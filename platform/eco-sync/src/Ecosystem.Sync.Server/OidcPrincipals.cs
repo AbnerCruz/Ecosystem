@@ -21,6 +21,8 @@ public sealed record OidcResolverOptions
     /// <summary>Asymmetric algorithms only: a shared-secret (HS*) token or an unsigned one is never accepted.</summary>
     public IReadOnlyList<string> Algorithms { get; init; } = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256];
     public int MaxTokenLength { get; init; } = 16 * 1024;
+    /// <summary>JOSE <c>typ</c> of a JWT access token (RFC 9068 §4): an ID token or any other JWT from the same issuer is refused.</summary>
+    public IReadOnlyList<string> AccessTokenTypes { get; init; } = ["at+jwt", "application/at+jwt"];
 
     public static IReadOnlyList<SecurityKey> KeysFromJwks(string jwksJson) => new JsonWebKeySet(jwksJson).GetSigningKeys().ToList();
 }
@@ -84,12 +86,15 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
     private readonly TokenValidationParameters _parameters;
     private readonly OidcResolverOptions _options;
     private readonly ISpaceGrants _grants;
-    private readonly ISessionRevocations? _revocations;
+    private readonly ISessionRevocations _revocations;
 
-    public OidcAccessTokenResolver(OidcResolverOptions options, ISpaceGrants grants, ISessionRevocations? revocations = null)
+    /// <summary>Revocation is required, never silently off: a store with nothing revoked is the explicit "none yet".</summary>
+    public OidcAccessTokenResolver(OidcResolverOptions options, ISpaceGrants grants, ISessionRevocations revocations)
     {
-        if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) || options.SigningKeys.Count == 0)
-            throw new ArgumentException("issuer, audience and at least one signing key are required", nameof(options));
+        ArgumentNullException.ThrowIfNull(grants);
+        ArgumentNullException.ThrowIfNull(revocations);
+        if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) || options.SigningKeys.Count == 0 || options.AccessTokenTypes.Count == 0)
+            throw new ArgumentException("issuer, audience, access token types and at least one signing key are required", nameof(options));
         _options = options;
         _grants = grants;
         _revocations = revocations;
@@ -99,6 +104,8 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
             ValidAudience = options.Audience,
             IssuerSigningKeys = options.SigningKeys,
             ValidAlgorithms = options.Algorithms,
+            ValidTypes = options.AccessTokenTypes,
+            IgnoreTrailingSlashWhenValidatingAudience = false,   // the audience is matched exactly
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = true,
@@ -120,7 +127,7 @@ public sealed class OidcAccessTokenResolver : IPrincipalResolver
         if (string.IsNullOrEmpty(subject)) return null;
         var sessionId = jwt.TryGetPayloadValue<string>("sid", out var sid) && !string.IsNullOrEmpty(sid) ? sid : null;
         var tokenId = string.IsNullOrEmpty(jwt.Id) ? null : jwt.Id;
-        if (_revocations?.IsRevoked(subject, sessionId, tokenId) == true) return null;
+        if (_revocations.IsRevoked(subject, sessionId, tokenId)) return null;
         return new Principal(subject, _grants.For(subject));
     }
 }

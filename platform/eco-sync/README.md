@@ -64,15 +64,14 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 
 ## Limites (leia antes de usar)
 
-- **Identidade OIDC é candidata, sem IdP escolhido.** `OidcAccessTokenResolver` (P10, #1113) valida localmente emissor,
-  audiência, validade e assinatura assimétrica; o principal é o `sub` estável e a autorização vem das permissões por
-  espaço, não do token. Permissões e revogações (sessão, token, conta) ficam em `ECO_SYNC_AUTHZ_DB` (P12), separadas do
-  histórico, e valem na requisição seguinte. Ligar: `ECO_SYNC_OIDC_ISSUER`, `ECO_SYNC_OIDC_AUDIENCE` e
-  `ECO_SYNC_OIDC_JWKS_FILE` juntos (incompleto = recusa iniciar). Operar: `Ecosystem.Sync.Server authz provision <dono> <espaço>`
-  (só o primeiro dono), `grant`, `revoke`, `revoke-session`, `revoke-token`, `revoke-subject`, `show`. Testado só com chaves
-  sintéticas; o JWKS é lido uma vez (rotação exige reinício). O IdP, o banco e a hospedagem são decisão aberta (DEC-0074).
-  `DevStaticTokenResolver` (tokens estáticos, `ECO_SYNC_DEV_TOKENS`) segue **somente para desenvolvimento e teste**; sem
-  nenhuma das duas configurações o servidor se recusa a iniciar.
+- **Sem provedor de identidade real na rota.** O executável só usa `DevStaticTokenResolver` (tokens estáticos,
+  `ECO_SYNC_DEV_TOKENS`), **somente desenvolvimento e teste**, e se recusa a iniciar sem ele. Existem como biblioteca de
+  laboratório, **não ligadas ao executável** até fechar a revisão P10 e a prova P11 (#1113): `OidcAccessTokenResolver`
+  (P10: emissor, audiência exata, `typ` de token de acesso RFC 9068, validade e assinatura assimétrica; principal = `sub`
+  estável; revogação obrigatória) e `SqliteAuthorization` (P12: permissões por espaço e revogações de sessão, token e conta
+  num arquivo próprio, separado do histórico, valendo na requisição seguinte; só o primeiro dono provisiona um espaço).
+  Comandos de operador no arquivo de laboratório: `Ecosystem.Sync.Server authz provision|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
+  (`ECO_SYNC_AUTHZ_DB`). IdP, banco e hospedagem são decisão aberta (DEC-0074).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.

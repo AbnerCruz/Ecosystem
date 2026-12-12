@@ -33,7 +33,7 @@ public sealed class OidcPrincipalTests
         }
 
         public string Token(string sub, string? sid = "s1", string? jti = null, string issuer = Issuer, string audience = Audience,
-            TimeSpan? expiresIn = null, TimeSpan? notBeforeIn = null, SecurityKey? key = null, string alg = SecurityAlgorithms.RsaSha256, string client = "numa-android")
+            TimeSpan? expiresIn = null, TimeSpan? notBeforeIn = null, SecurityKey? key = null, string alg = SecurityAlgorithms.RsaSha256, string client = "numa-android", string? typ = "at+jwt")
         {
             var now = DateTime.UtcNow;
             var claims = new Dictionary<string, object> { ["sub"] = sub, ["azp"] = client, ["jti"] = jti ?? Guid.NewGuid().ToString("N") };
@@ -42,7 +42,7 @@ public sealed class OidcPrincipalTests
             var expires = now + (expiresIn ?? TimeSpan.FromMinutes(5));
             return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
             {
-                Issuer = issuer, Audience = audience, Claims = claims,
+                Issuer = issuer, Audience = audience, Claims = claims, TokenType = typ,
                 IssuedAt = notBefore < expires ? notBefore : expires.AddMinutes(-1), NotBefore = notBefore < expires ? notBefore : expires.AddMinutes(-1), Expires = expires,
                 SigningCredentials = new SigningCredentials(key ?? Key, alg),
             });
@@ -112,6 +112,28 @@ public sealed class OidcPrincipalTests
     }
 
     [Fact]
+    public async Task OnlyTheAccessTokenProfile_AndTheExactAudience_Pass()
+    {
+        var i = new Issuing();
+        i.Grants.Grant("conta-a", "space-a", SpaceAccess.ReadWrite);
+        Assert.NotNull(await i.Resolve(i.Token("conta-a", typ: "at+jwt")));
+        Assert.NotNull(await i.Resolve(i.Token("conta-a", typ: "application/at+jwt")));
+        Assert.Null(await i.Resolve(i.Token("conta-a", typ: "JWT")));                 // a generic JWT (e.g. an ID token) from the same issuer
+        Assert.Null(await i.Resolve(i.Token("conta-a", typ: null)));
+        Assert.Null(await i.Resolve(i.Token("conta-a", audience: Audience + "/")));    // near-miss audience
+        Assert.Null(await i.Resolve(i.Token("conta-a", audience: "ECO-SYNC")));
+    }
+
+    [Fact]
+    public void RevocationCannotBeLeftOut()
+    {
+        var key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "k1" };
+        var o = new OidcResolverOptions { Issuer = Issuer, Audience = Audience, SigningKeys = [key] };
+        Assert.Throws<ArgumentNullException>(() => new OidcAccessTokenResolver(o, new InMemorySpaceGrants(), null!));
+        Assert.Throws<ArgumentException>(() => new OidcAccessTokenResolver(o with { AccessTokenTypes = [] }, new InMemorySpaceGrants(), new InMemorySessionRevocations()));
+    }
+
+    [Fact]
     public async Task ATokenWithoutSubject_IsRefused()
     {
         var i = new Issuing();
@@ -119,7 +141,7 @@ public sealed class OidcPrincipalTests
         var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer, Audience = Audience, IssuedAt = now.AddMinutes(-1), NotBefore = now.AddMinutes(-1), Expires = now.AddMinutes(5),
-            Claims = new Dictionary<string, object> { ["azp"] = "numa-android" }, SigningCredentials = new SigningCredentials(i.Key, SecurityAlgorithms.RsaSha256),
+            TokenType = "at+jwt", Claims = new Dictionary<string, object> { ["azp"] = "numa-android" }, SigningCredentials = new SigningCredentials(i.Key, SecurityAlgorithms.RsaSha256),
         });
         Assert.Null(await i.Resolve(token));
     }
