@@ -146,6 +146,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static void HandleTestIntent(Intent? intent)
     {
 #if URBE_EMULATOR
+        HandleTablesTestIntent(intent);
         if (intent?.GetStringExtra("urbe.open") is not { Length: > 0 } path) return;
         bool play = intent.GetBooleanExtra("urbe.play", false);
         Android.Util.Log.Info("urbe-e2e", "abrir " + path + (play ? " e tocar" : ""));
@@ -157,6 +158,33 @@ public sealed class MainActivity : AvaloniaMainActivity
             if (!play) return;
             await Task.Delay(1500);
             view.PlayVideoPreview();
+        }, Avalonia.Threading.DispatcherPriority.Background);
+#endif
+    }
+
+    /// <summary>
+    /// CI emulator only (the tables laboratory, #1107): <c>--es urbe.sync "url|espaço|token"</c> turns sync on as Sincronização would, for a
+    /// disposable eco-sync reached through <c>adb reverse</c> (loopback); <c>--ez urbe.table true</c> opens "Tabela de dados". What happens is
+    /// logged under urbe-e2e; rows are created and read on the screen.
+    /// </summary>
+    private static void HandleTablesTestIntent(Intent? intent)
+    {
+#if URBE_EMULATOR
+        var sync = intent?.GetStringExtra("urbe.sync");
+        bool table = intent?.GetBooleanExtra("urbe.table", false) ?? false;
+        if (sync is not { Length: > 0 } && !table) return;
+        intent!.RemoveExtra("urbe.sync");
+        intent.RemoveExtra("urbe.table");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (UrbeApp.ActiveView is not { } view) { Android.Util.Log.Info("urbe-e2e", "tabelas: sem tela ativa"); return; }
+            if (sync is { Length: > 0 } && sync.Split('|') is [var url, var space, var token])
+                Android.Util.Log.Info("urbe-e2e", "sincronização: " + (view.ApplySyncSettings(true, url, space, token) ?? "ligada"));
+            if (table)
+            {
+                view.ShowTypedData();
+                Android.Util.Log.Info("urbe-e2e", "tabela aberta: " + (view.TypedDataPanel?.Table.Selected ?? "nenhuma"));
+            }
         }, Avalonia.Threading.DispatcherPriority.Background);
 #endif
     }
