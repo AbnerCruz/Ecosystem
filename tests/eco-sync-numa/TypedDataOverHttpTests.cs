@@ -674,47 +674,101 @@ public sealed class TypedDataOverHttpTests : IAsyncDisposable
         Assert.Empty(b.Notices);
     }
 
+    /// <summary>Two types that point at each other (the second reference added by a migration) and records in a cycle too.</summary>
+    private static void WriteTablesInACycle(string oldDir)
+    {
+        using var local = FileTypedDataStore.Open(oldDir);
+        // Equipe -> Pessoa exists first; Pessoa -> Equipe comes later by a migration, closing a cycle between the two types
+        local.Commit([DataOp.CreateType(new TypeDef("Pessoa", 1, [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("bio", FieldKind.Text)]))]);
+        local.Commit([DataOp.CreateType(new TypeDef("Equipe", 1,
+            [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("lider", FieldKind.Reference, RefType: "Pessoa"), new FieldDef("cor", FieldKind.Text)]))]);
+        local.Commit([DataOp.Migrate("Pessoa", 1, [new MigrationStep(MigrationKind.AddField, new FieldDef("equipe", FieldKind.Reference, RefType: "Equipe"))])]);
+        local.Commit([DataOp.Insert("Equipe", V(("nome", "azul"), ("cor", "#00f")), id: "e1")]);
+        for (var i = 0; i < 40; i++)
+            local.Commit([DataOp.Insert("Pessoa", V(("nome", "p" + i), ("bio", new string('x', 300)), ("equipe", "e1")), id: "p" + i.ToString("D2"))]);
+        local.Commit([DataOp.Update("Equipe", "e1", 1, V(("lider", "p07")))]);                     // records in a cycle too: e1 -> p07 -> e1
+    }
+
+    private static void CheckTablesInACycle(ITypedDataStore s)
+    {
+        Assert.Equal("p07", s.Get("Equipe", "e1")!.Values["lider"]!.GetValue<string>());
+        Assert.Equal("#00f", s.Get("Equipe", "e1")!.Values["cor"]!.GetValue<string>());
+        Assert.Equal(["e1"], s.List("Equipe").Select(e => e.Id));
+        Assert.Equal(Enumerable.Range(0, 40).Select(i => "p" + i.ToString("D2")), s.List("Pessoa").Select(p => p.Id).Order(StringComparer.Ordinal));
+        Assert.All(s.List("Pessoa"), p => Assert.Equal("e1", p.Values["equipe"]!.GetValue<string>()));
+        // every field comes back; a field added after the cycle was closed goes to the end of its type
+        Assert.Equal(["nome", "cor", "lider"], s.Types.Single(t => t.Name == "Equipe").Fields.Select(f => f.Name));
+        Assert.Equal(["nome", "bio", "equipe"], s.Types.Single(t => t.Name == "Pessoa").Fields.Select(f => f.Name));
+    }
+
     [Fact]
     public async Task TypesThatPointAtEachOther_MadeByAMigration_AreAdoptedInParts_WithEveryReference_AfterReopening()
     {
         var host = await HostAsync(maxBody: 8192);
         var oldDir = Path.Combine(_dir, "local-only");
-        using (var local = FileTypedDataStore.Open(oldDir))
-        {
-            // Equipe -> Pessoa exists first; Pessoa -> Equipe comes later by a migration, closing a cycle between the two types
-            local.Commit([DataOp.CreateType(new TypeDef("Pessoa", 1, [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("bio", FieldKind.Text)]))]);
-            local.Commit([DataOp.CreateType(new TypeDef("Equipe", 1,
-                [new FieldDef("nome", FieldKind.Text, Required: true), new FieldDef("lider", FieldKind.Reference, RefType: "Pessoa"), new FieldDef("cor", FieldKind.Text)]))]);
-            local.Commit([DataOp.Migrate("Pessoa", 1, [new MigrationStep(MigrationKind.AddField, new FieldDef("equipe", FieldKind.Reference, RefType: "Equipe"))])]);
-            local.Commit([DataOp.Insert("Equipe", V(("nome", "azul"), ("cor", "#00f")), id: "e1")]);
-            for (var i = 0; i < 40; i++)
-                local.Commit([DataOp.Insert("Pessoa", V(("nome", "p" + i), ("bio", new string('x', 300)), ("equipe", "e1")), id: "p" + i.ToString("D2"))]);
-            local.Commit([DataOp.Update("Equipe", "e1", 1, V(("lider", "p07")))]);                 // records in a cycle too: e1 -> p07 -> e1
-        }
+        WriteTablesInACycle(oldDir);
         var dir = Path.Combine(_dir, "A");
         using (var a = SyncedTypedDataStore.Open(dir))
         using (var local = FileTypedDataStore.Open(oldDir))
             Assert.Equal(41, a.Adopt(local));                                                  // before this change: the adoption failed
 
-        static void Check(ITypedDataStore s)
-        {
-            Assert.Equal("p07", s.Get("Equipe", "e1")!.Values["lider"]!.GetValue<string>());
-            Assert.Equal("#00f", s.Get("Equipe", "e1")!.Values["cor"]!.GetValue<string>());
-            Assert.Equal(40, s.List("Pessoa").Count);
-            Assert.All(s.List("Pessoa"), p => Assert.Equal("e1", p.Values["equipe"]!.GetValue<string>()));
-            // every field comes back; a field added after the cycle was closed goes to the end of its type
-            Assert.Equal(["nome", "cor", "lider"], s.Types.Single(t => t.Name == "Equipe").Fields.Select(f => f.Name));
-            Assert.Equal(["nome", "bio", "equipe"], s.Types.Single(t => t.Name == "Pessoa").Fields.Select(f => f.Name));
-        }
         var reopened = Open("A");
-        Check(reopened);
+        CheckTablesInACycle(reopened);
         var r = reopened.Sync(Online(host), SpaceA);
         Assert.False(r.Interrupted, r.Error);
         Assert.Equal(0, r.Pending);
         Assert.True(r.Pushed > 1, "the adoption should have gone in parts under the 8 KiB limit");
         var b = Open("B");
         Ok(b.Sync(Online(host), SpaceA));
-        Check(b);
+        CheckTablesInACycle(b);
+        Assert.Equal(Canon(reopened), Canon(b));
+        Assert.Empty(b.Notices);
+        Assert.Empty(reopened.Notices);
+    }
+
+    /// <summary>Lets <paramref name="n"/> sends through, then the network fails.</summary>
+    private sealed class NetworkFailsAfter(ISyncRecordAuthority inner, int n) : ISyncRecordAuthority
+    {
+        private int _sent;
+        public long MaxBodyBytes() => inner.MaxBodyBytes();
+        public RecordPushResult PushRecord(RecordPush push) =>
+            ++_sent > n ? throw new HttpRequestException("rede caiu no meio da adoção") : inner.PushRecord(push);
+        public RecordPage PullRecords(string recordType, string? cursor, int limit) => inner.PullRecords(recordType, cursor, limit);
+    }
+
+    [Fact]
+    public async Task AnAdoptionInACycle_CutInTheMiddleOfItsParts_AndReopened_ArrivesWithTheSameIdsAndReferences_Once()
+    {
+        var host = await HostAsync(maxBody: 8192);
+        var oldDir = Path.Combine(_dir, "local-only");
+        WriteTablesInACycle(oldDir);
+        var dir = Path.Combine(_dir, "A");
+        int partsBefore;
+        using (var a = SyncedTypedDataStore.Open(dir))
+        {
+            using (var local = FileTypedDataStore.Open(oldDir)) Assert.Equal(41, a.Adopt(local));
+            var cut = a.Sync(new NetworkFailsAfter(Online(host), 1), SpaceA);
+            Assert.True(cut.Interrupted);
+            Assert.Equal(1, cut.Pushed);
+            Assert.True(cut.Pending > 1, "the adoption should be in parts, with parts still unsent");
+            partsBefore = cut.Pending;
+        }                                                                                         // the app closes in the middle of the adoption
+
+        var b = Open("B");
+        Ok(b.Sync(Online(host), SpaceA));                                                         // the other device sees only the parts that arrived
+        Assert.True(b.List("Pessoa").Count < 40);
+
+        var reopened = Open("A");
+        CheckTablesInACycle(reopened);                                                            // nothing lost or doubled here while waiting
+        Assert.Equal(partsBefore, reopened.PendingCount);
+        using (var again = FileTypedDataStore.Open(oldDir)) Assert.Equal(0, reopened.Adopt(again));   // never adopted twice
+        var r = reopened.Sync(Online(host), SpaceA);
+        Assert.False(r.Interrupted, r.Error);
+        Assert.Equal(partsBefore - 1, r.Pushed);                                                 // only what had not gone yet
+        Assert.Equal(0, r.Pending);
+        Ok(b.Sync(Online(host), SpaceA));
+        CheckTablesInACycle(reopened);
+        CheckTablesInACycle(b);
         Assert.Equal(Canon(reopened), Canon(b));
         Assert.Empty(b.Notices);
         Assert.Empty(reopened.Notices);
