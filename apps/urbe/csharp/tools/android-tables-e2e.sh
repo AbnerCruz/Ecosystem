@@ -12,7 +12,16 @@ ROW=Eduarda
 mkdir -p "$OUT" "$LAB"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml; }
-fail() { echo "::error::$1"; shot "falha"; screen > "$OUT/falha.xml"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; touch "$LAB/stop"; exit 1; }
+# the job log is the evidence that can be read back (artifacts may not be reachable): what the harness said and what the screen shows
+texts() { grep -o '\(text\|content-desc\)="[^"]\+"' "$1" | sort -u | tr '\n' ' ' | cut -c1-3000; echo; }
+fail() {
+  echo "::error::$1"; shot "falha"; screen > "$OUT/falha.xml"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; touch "$LAB/stop"
+  echo "--- tela:"; texts "$OUT/falha.xml"
+  echo "--- urbe-e2e:"; grep "urbe-e2e" "$OUT/logcat.txt" | tail -20
+  echo "--- harness:"; tail -40 "$OUT/harness.log" 2>/dev/null
+  echo "--- check:"; cat "$LAB/check.json" 2>/dev/null; echo
+  exit 1
+}
 expect() {
   local i
   for i in $(seq 1 ${3:-20}); do
@@ -40,7 +49,8 @@ alive() { adb shell pidof "$PKG" > /dev/null || fail "$PKG is not running after:
 # 0. the disposable server and the Linux client (built here; the emulator waits)
 echo "$ROW" > "$LAB/wanted.txt"
 (ECO_TABLES_LAB_DIR=$LAB dotnet test --project tests/eco-sync-numa/Ecosystem.Sync.NumaTests.csproj -c Release --filter-method "*Lab_TablesServerAndLinuxClient*" > "$OUT/harness.log" 2>&1 &)
-for i in $(seq 1 600); do [ -f "$LAB/ready" ] && break; sleep 1; done
+for i in $(seq 1 900); do [ -f "$LAB/ready" ] && break; sleep 1; done
+echo "laboratório pronto em ${i}s"
 [ -f "$LAB/ready" ] || fail "the laboratory server did not start (harness.log)"
 cp "$LAB/info.json" "$OUT/info.json"; cat "$LAB/info.json"; echo
 PORT=$(jq -r .port "$LAB/info.json")
