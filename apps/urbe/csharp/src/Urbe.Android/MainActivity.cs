@@ -187,6 +187,15 @@ public sealed class MainActivity : AvaloniaMainActivity
             }
             var st = view.SyncStatus;   // what Sincronização would say: the laboratory reads it when a row does not leave
             Android.Util.Log.Info("urbe-e2e", "sincronização agora: " + st.Phase + ", pendentes " + st.Pending + ", sem conexão " + st.Offline + (st.Detail is { } d ? ", " + d : ""));
+            const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            if (typeof(Urbe.Client.MainView).GetField("_syncCoordinator", Any)?.GetValue(view) is Urbe.Client.NoteSyncCoordinator c)
+            {
+                var failures = typeof(Urbe.Client.NoteSyncCoordinator).GetField("_failures", Any)?.GetValue(c);
+                var last = typeof(Urbe.Client.NoteSyncCoordinator).GetField("_lastException", Any)?.GetValue(c) as Exception;
+                Android.Util.Log.Info("urbe-e2e", "trabalhador: parado " + c.Stopped.IsCompleted + ", falhas " + failures
+                    + (last is null ? "" : ", última: " + last.ToString().Replace('\n', ' ')[..Math.Min(1500, last.ToString().Length)]));
+            }
+            else Android.Util.Log.Info("urbe-e2e", "trabalhador: nenhum");
         }, Avalonia.Threading.DispatcherPriority.Background);
 #endif
     }
