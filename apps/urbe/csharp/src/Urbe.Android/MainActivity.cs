@@ -185,6 +185,8 @@ public sealed class MainActivity : AvaloniaMainActivity
                 view.ShowTypedData();
                 Android.Util.Log.Info("urbe-e2e", "tabela aberta: " + (view.TypedDataPanel?.Table.Selected ?? "nenhuma"));
             }
+            var st = view.SyncStatus;   // what Sincronização would say: the laboratory reads it when a row does not leave
+            Android.Util.Log.Info("urbe-e2e", "sincronização agora: " + st.Phase + ", pendentes " + st.Pending + ", sem conexão " + st.Offline + (st.Detail is { } d ? ", " + d : ""));
         }, Avalonia.Threading.DispatcherPriority.Background);
 #endif
     }
