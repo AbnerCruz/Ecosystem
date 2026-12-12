@@ -118,9 +118,17 @@ public sealed partial class MainView
         coordinator.TypedDataSpace = () => space;
         coordinator.TypedDataChanged += () =>
         {
-            if (_syncCoordinator != coordinator || _typedStore is not { } store) return;
-            TypedDataPanel?.ShowSync(store.PendingCount, store.Notices, store.BoundToOtherSpace);
+            if (_syncCoordinator != coordinator) return;
+            OnTypedDataReceived();
         };
+    }
+
+    /// <summary>What a sync brought into the table (or refused): the screen says so, and an open note whose ```dados block reads a table (<c>tabela:</c>) shows the new values (P22, #1113).</summary>
+    private void OnTypedDataReceived()
+    {
+        if (_typedStore is not { } store) return;
+        TypedDataPanel?.ShowSync(store.PendingCount, store.Notices, store.BoundToOtherSpace);
+        RefreshOpenNoteTableBlocks();
     }
 
     /// <summary>Closes the screen and the store (another vault, or the view leaving the screen); the files stay.</summary>
