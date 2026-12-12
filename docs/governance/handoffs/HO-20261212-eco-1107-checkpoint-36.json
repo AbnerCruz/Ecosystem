@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-36",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T05:02:00Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "0f326e5fe",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-mai-numa/ProvaBHarness.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-b-aprovacao/"
+  ],
+  "work_completed": [
+    "Prova B, Aprovar/Recusar pelo Numa real no Linux (X11 real) com Mai, eco-sync e modelo roteirizado locais: concessao com aprovacao ja existente; dois pedidos separados; antes da autorizacao nada escrito (servidor e vault); recusa pela interface sem artefato; aprovacao pela interface com recibo written/sha256 igual ao log, autor mai-writer, nota abre e edita no Numa e a edicao sobrevive a kill -9. Achado A-1 (recusa aparece como Falhou com artifacts_unconfirmed cru) registrado, nao corrigido (exige dado de contrato/semantica da Mai)."
+  ],
+  "verification": [
+    {
+      "check": "Prova B Aprovar/Recusar pelo aplicativo (Linux X11 real, capturas)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0f326e5fe",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md e evidence/prova-b-aprovacao; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; modelo simulado, nao IA real; loopback sem TLS.",
+    "A-1: recusa exibida como 'Falhou' com codigo cru; correcao depende de contrato/semantica da Mai (pendente de decisao).",
+    "Aprovacao multi-nota, cancelamento e orcamento pela interface nao provados; recusa com app fechado so em testes HTTP."
+  ],
+  "next_actions": [
+    "Decisao sobre estado/mensagem de recusa (A-1); Mai re-executa Prova B no head; revisao independente."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}

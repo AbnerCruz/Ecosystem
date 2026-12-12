@@ -31,15 +31,23 @@ public sealed class ProvaBHarness
         await mai.Cmd("settings.set", new() { ["key"] = "runs.default_max_tokens", ["value"] = "100" });
         var provider = await mai.Id("providers.create", new() { ["name"] = "simulado", ["base_url"] = $"http://127.0.0.1:{model.Port}/v1", ["default_model"] = "scripted-1", ["cost_policy"] = "declared_free" });
         var agent = await mai.Id("agents.create", new() { ["name"] = "Escriba", ["home_org_id"] = org, ["provider_id"] = provider, ["tools"] = new JsonArray("numa.notes.write") });
-        await mai.Cmd("grants.create", new() { ["subject_id"] = agent, ["action"] = "numa.notes.write", ["scope"] = "org:" + org, ["requires_approval"] = false });
+        await mai.Cmd("grants.create", new() { ["subject_id"] = agent, ["action"] = "numa.notes.write", ["scope"] = "org:" + org, ["requires_approval"] = Environment.GetEnvironmentVariable("ECO_PROVAB_APPROVAL") == "1" });
         var link = await mai.Id("numa.links.create", new() { ["organization_id"] = org, ["base_url"] = sync.BaseAddress.ToString(), ["space"] = "space-a", ["secret_ref"] = "numa-sync-token" });
 
-        // the same outline the person types in the form; the model writes one note per topic, in the paths the contract expects
-        var topics = new[] { "A luz", "Cloroplastos", "As duas etapas", "Revisão" };
-        var paths = new MaiCourseRequest("Fotossíntese", "Iniciante", topics, null, null, "lab").ExpectedPaths("Mai/").ToArray();
-        string Body(int i) => $"# {Path.GetFileNameWithoutExtension(paths[i])}\n\n> SIMULADO: texto de um modelo roteirizado nos testes, não de IA real.\n\nConteúdo da aula {i + 1}.\n";
-        model.Reply = n => n < paths.Length ? CourseEndToEndTests.ScriptedProvider.Write_(link, paths[n], Body(n)) : CourseEndToEndTests.ScriptedProvider.Text("Escrevi as notas do curso.");
-        var gate = model.GateAt(2);                                                           // held before the third note until the file "open-gate" appears
+        // the model writes one note per topic of the course the person asked for. The course is read at every call from lab/course.json
+        // ({"subject":..., "topics":[...]}; the same text the person types in the form), default: the first scenario (4 topics).
+        string[] Paths()
+        {
+            var f = Path.Combine(dir, "course.json");
+            var (subject, topics) = File.Exists(f) && JsonNode.Parse(File.ReadAllText(f)) is JsonObject o
+                ? (o["subject"]!.ToString(), o["topics"]!.AsArray().Select(t => t!.ToString()).ToArray())
+                : ("Fotossíntese", new[] { "A luz", "Cloroplastos", "As duas etapas", "Revisão" });
+            return new MaiCourseRequest(subject, "Iniciante", topics, null, null, "lab").ExpectedPaths("Mai/").ToArray();
+        }
+        string Body(string path, int i) => $"# {Path.GetFileNameWithoutExtension(path)}\n\n> SIMULADO: texto de um modelo roteirizado nos testes, não de IA real.\n\nConteúdo da aula {i + 1}.\n";
+        model.Reply = n => { var ps = Paths(); return n < ps.Length ? CourseEndToEndTests.ScriptedProvider.Write_(link, ps[n], Body(ps[n], n)) : CourseEndToEndTests.ScriptedProvider.Text("Escrevi as notas do curso."); };
+        var paths = Paths();
+        var gate = Environment.GetEnvironmentVariable("ECO_PROVAB_APPROVAL") == "1" ? Task.CompletedTask : model.GateAt(2);   // held before the third note until the file "open-gate" appears
 
         File.WriteAllText(Path.Combine(dir, "info.json"), new JsonObject
         {
@@ -53,7 +61,7 @@ public sealed class ProvaBHarness
         var hitLogged = false;
         while (!File.Exists(Path.Combine(dir, "stop")) && DateTime.UtcNow < until && !ct.IsCancellationRequested)
         {
-            if (!hitLogged && gate.IsCompleted) { File.WriteAllText(Path.Combine(dir, "gate-hit"), "1"); hitLogged = true; }
+            if (!hitLogged && gate.IsCompleted && Environment.GetEnvironmentVariable("ECO_PROVAB_APPROVAL") != "1") { File.WriteAllText(Path.Combine(dir, "gate-hit"), "1"); hitLogged = true; }
             if (File.Exists(Path.Combine(dir, "open-gate"))) model.Open();
             await Task.Delay(300, CancellationToken.None);
         }
