@@ -15,6 +15,9 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     /// <summary>The next push is recorded durably, then its answer is lost (IOException).</summary>
     public bool LoseNextAck { get; set; }
     public bool Offline { get; set; }
+    /// <summary>What an offline call throws; an IOException unless a test needs another kind (like a platform HTTP handler's own).</summary>
+    public Func<Exception>? OfflineFailure { get; set; }
+    private Exception OfflineError() => OfflineFailure?.Invoke() ?? new IOException("offline");
     public int PushCalls { get; private set; }
     public int Revisions => _log.Count;
     public int LiveNotes => _notes.Values.Count(n => !n.Deleted);
@@ -27,7 +30,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
         lock (_lock)
         {
             PushCalls++;
-            if (Offline) throw new IOException("offline");
+            if (Offline) throw OfflineError();
             var result = Decide(request);
             if (LoseNextAck) { LoseNextAck = false; throw new IOException("ack perdido"); }
             return result;
@@ -84,7 +87,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     /// <summary>Changes the body of every chunk served on pull (a corrupted transfer).</summary>
     public bool CorruptChunksOnPull { get; set; }
 
-    public long MaxBodyBytes() { if (Offline) throw new IOException("offline"); return MaxBody; }
+    public long MaxBodyBytes() { if (Offline) throw OfflineError(); return MaxBody; }
     public IEnumerable<RecordDelta> RecordLog => _recLog.ToList();
     public int RecordsOf(string type) => _records.Count(r => r.Key.Type == type && !r.Value.Deleted);
     public IEnumerable<string> LiveKeys(string type) => _records.Where(r => r.Key.Type == type && !r.Value.Deleted).Select(r => r.Value.Key!);
@@ -96,7 +99,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
         lock (_lock)
         {
             RecordPushCalls++;
-            if (Offline) throw new IOException("offline");
+            if (Offline) throw OfflineError();
             if (DropRecordPushAfter is { } n && _recordPushes >= n) throw new IOException("conexão caiu");
             var result = DecideRecord(r);
             if (result is RecordPushResult.Accepted) _recordPushes++;
@@ -137,7 +140,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     {
         lock (_lock)
         {
-            if (Offline) throw new IOException("offline");
+            if (Offline) throw OfflineError();
             var after = cursor is null ? 0 : long.Parse(cursor);
             var all = _recLog.Where(d => d.RecordType == recordType && d.Seq > after).ToList();
             var deltas = all.Take(limit).Select(d => CorruptChunksOnPull && d.Body is not null && d.RecordType.StartsWith("numa.blob:") ? d with { Body = Convert.ToBase64String([1, 2, 3]) } : d).ToList();
@@ -150,7 +153,7 @@ public sealed class InMemorySyncAuthority : ISyncAuthority, ISyncRecordAuthority
     {
         lock (_lock)
         {
-            if (Offline) throw new IOException("offline");
+            if (Offline) throw OfflineError();
             var after = cursor is null ? 0 : long.Parse(cursor);
             var deltas = _log.Where(d => d.Seq > after).Take(limit).ToList();
             var last = deltas.Count == 0 ? after : deltas[^1].Seq;
