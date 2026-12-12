@@ -2616,6 +2616,99 @@
         "docs/eco/README.md"
       ],
       "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0074",
+      "status": "pending",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Eco Sync: provedor de identidade, banco de produção e hospedagem da autoridade de sincronização",
+      "context": "A fatia 3 da fundação (missão #1107) implementou o contrato de fio, o servidor e o isolamento por espaço com um resolvedor de tokens estáticos só de desenvolvimento, SQLite em WAL e nenhum deploy. Três escolhas continuam abertas e nenhuma delas foi tomada por agente. Fonte do detalhe: ADR-0053 e platform/eco-sync/README.md, que entram na main com o PR #1108 (AbnerCruz/Ecosystem#1108). (Registrada no componente urbe porque o componente eco-sync só existe em ecosystem.json depois da integração do PR #1108.)",
+      "question": "Qual provedor de identidade, qual banco em produção e qual hospedagem (incluindo Qnax e TLS) a autoridade de sincronização usa?",
+      "alternatives": [
+        {
+          "option": "A — Decidir as três escolhas em conjunto, antes de qualquer implantação",
+          "consequences": "Uma decisão; o resolvedor de produção, o banco e o ponto de implantação nascem alinhados com a conta Eco."
+        },
+        {
+          "option": "B — Decidir uma de cada vez, na ordem em que a implantação precisar",
+          "consequences": "Menos peso agora; risco de escolhas incompatíveis (por exemplo banco sem o modelo de identidade)."
+        }
+      ],
+      "consequences": "Pendente. Até a resposta, o servidor só roda com o resolvedor de desenvolvimento, em loopback, e não há deploy.",
+      "manifestCompatibility": "NN-003/NN-023: nenhum Product depende do servidor para funcionar. NN-016: acesso por espaço, negado por padrão. NN-022: ver ADR-0053.",
+      "raisedBy": "claude-code-eco-sync",
+      "raisedAt": "2026-12-10",
+      "related": [
+        "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
+        "docs/eco/13-Numa.md"
+      ]
+    },
+    {
+      "id": "DEC-0075",
+      "status": "pending",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Numa: alvos Web e iOS do mandato #1107 frente à retirada do alvo Web/PWA (ADD-0020/ADR-0032)",
+      "context": "O mandato da #1107 pede o Numa em Android, iOS, Windows, Linux, macOS e Web. A matriz de plataformas (docs/proposals/numa-1107-lab/platforms/README.md, que entra na main com o PR #1108) mostra que Web e iOS não têm projeto: o alvo Web/PWA foi retirado do cliente C# por ordem do proprietário em 09/10/2026 (ADD-0020, ADR-0032, AGENTS.md §1.2 'sem WebView/HTML/CSS ou nova distribuição web'). Um probe fora do repositório mostrou que Avalonia.Browser desenha a UI, mas sem armazenamento de vault. iOS e macOS dependem de runner macOS e de conta Apple Developer (despesa recorrente, não autorizada nesta missão).",
+      "question": "O mandato da #1107 substitui a retirada do alvo Web e inclui iOS, e a despesa com Apple Developer Program e runner macOS está autorizada?",
+      "alternatives": [
+        {
+          "option": "A — Sim: Web (head Avalonia.Browser nativo C#, sem reintroduzir o shell Blazor) e iOS entram; autorizar a despesa Apple",
+          "consequences": "Supersede a parte de ADD-0020/AGENTS §1.2 sobre Web; exige novo ADR do head e armazenamento de vault no navegador; iOS só avança com a conta Apple e runner macOS."
+        },
+        {
+          "option": "B — Sim para Web, adiar iOS e macOS assinado até haver conta Apple autorizada",
+          "consequences": "Web e Linux avançam sem despesa; iOS e macOS ficam registrados como bloqueio externo; a definição de conclusão da #1107 não fecha para essas duas plataformas."
+        },
+        {
+          "option": "C — Manter a retirada do alvo Web; entregar Android, Windows, Linux e macOS",
+          "consequences": "Preserva ADD-0020; o mandato de seis plataformas fica reduzido por decisão explícita."
+        }
+      ],
+      "consequences": "Pendente. Até a resposta, nenhum código de head Web/iOS é produzido; Android, Windows e Linux continuam. Nenhuma despesa é feita.",
+      "manifestCompatibility": "NN-011: muda ciclo de vida de produto e decisão consolidada; NN-017: nenhuma plataforma declarada entregue sem evidência.",
+      "raisedBy": "claude-code-opus",
+      "raisedAt": "2026-12-10",
+      "related": [
+        "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+        "docs/adr/0032-urbe-ui-nativa-sem-webview.md"
+      ]
+    },
+    {
+      "id": "DEC-0076",
+      "status": "pending",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Recuperação do Numa depois que o servidor eco-sync é restaurado de um backup: contrato de geração de histórico e política de reconciliação",
+      "context": "Provas B/C da missão #1107 (aplicativo Numa real, servidor eco-sync real) mostraram que, depois de restaurar o servidor de um backup mais antigo, o Numa pode dizer \"Tudo sincronizado\" com cliente e servidor divergentes quando a cabeça do servidor já ultrapassou o cursor antigo. Hoje não existe sinal no contrato para detectar isso. Já está no cliente (candidato do PR #1108) uma contenção local sem contrato novo: quando o servidor recusa o cursor, o cofre e a fila são preservados e a sincronização fica em \"precisa de revisão\"; ela não cobre o caso da cabeça já ultrapassada. Análise, comparação de detectores e protótipo de reconciliação estão em docs/proposals/numa-1107-lab/RECUPERACAO-DETECCAO-RESTAURACAO.md e RECUPERACAO-CONTENCAO-LOCAL.md, que entram na main com o PR #1108. (Registrada no componente urbe porque o componente eco-sync só existe em ecosystem.json depois da integração do PR #1108.)",
+      "question": "Qual contrato de detecção de restauração e qual política de reconciliação do cliente (em especial para exclusões) o eco-sync e o Numa adotam?",
+      "alternatives": [
+        {
+          "option": "A — Sem contrato novo: manter só o erro de cursor e a contenção local",
+          "consequences": "Nenhuma mudança de wire. O falso \"Tudo sincronizado\" continua possível quando a cabeça do servidor já passou do cursor antigo; nada se perde localmente."
+        },
+        {
+          "option": "B1 — Geração de histórico fora do banco (campo aditivo e opcional, trocada no passo de restauração do runbook) + reconciliação; exclusão local reafirmada (a exclusão do usuário vence sobre uma edição de outro aparelho que o cliente nunca viu)",
+          "consequences": "Restauração passa a ser detectável e a mensagem fica correta. Exige ADR do contrato eco-sync-wire.v1 (NN-006, NN-011), campo opcional no diário do Numa e atualização do runbook. Uma edição de outro aparelho pode ficar sob uma exclusão local."
+        },
+        {
+          "option": "B2 — Igual a B1, mas exclusão local diante de uma edição de outro aparelho que o cliente não viu vira cópia de conflito visível (a exclusão não vence)",
+          "consequences": "Mesmas exigências de B1. Nenhum texto de outro aparelho é descartado; o custo é mais cópias de conflito para a pessoa revisar."
+        },
+        {
+          "option": "C — Geração embutida no cursor opaco",
+          "consequences": "Mesma ideia sem campo novo, mas muda o formato do cursor; o cliente já o trata como opaco; não foi provada. A política de exclusão ainda precisaria ser decidida em separado."
+        }
+      ],
+      "consequences": "Pendente. Até a resposta, nenhuma mudança de wire, de contrato ou de política de reconciliação é implementada; vale apenas a contenção local do cliente.",
+      "manifestCompatibility": "NN-006: capability/contrato com compatibilidade explícita. NN-011: muda protocolo e modelo de dados. NN-001: a geração de histórico terá uma única autoridade. NN-017: nada é declarado resolvido sem evidência.",
+      "raisedBy": "claude-code-opus",
+      "raisedAt": "2026-12-12",
+      "related": [
+        "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
+        "docs/eco/13-Numa.md"
+      ]
     }
   ]
 }
