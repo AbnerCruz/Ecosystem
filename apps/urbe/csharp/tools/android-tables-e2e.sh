@@ -136,6 +136,7 @@ step "reaberto: procurar a linha"
 expect 'text="6"' 05-reaberto
 expect "esperando para ir" 05-reaberto-esperando 10
 shot 05-reaberto
+adb logcat -d -s urbe-e2e | tail -3
 # the server is down, so the Linux client cannot have the row yet (the single arrival is counted on the server after it comes back)
 check > "$OUT/check-offline.json"; cat "$OUT/check-offline.json"; echo
 [ "$(jq -r .wanted_found "$OUT/check-offline.json")" = "false" ] || fail "Linux had the row while the server was down?"
@@ -148,6 +149,8 @@ for i in $(seq 1 30); do
   sleep 10
 done
 cat "$OUT/check-online.json"; echo
+intent --ez urbe.table true; sleep 3   # the hook logs what Sincronização says now
+adb logcat -d -s urbe-e2e | tail -6
 shot 06-enviado
 sleep 30
 check > "$OUT/check-final.json"; cat "$OUT/check-final.json"; echo
