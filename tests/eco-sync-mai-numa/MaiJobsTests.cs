@@ -263,17 +263,15 @@ public sealed class MaiJobsTests : IAsyncDisposable
         Assert.Single(w.Job(id)["artifacts"]!.AsArray());
     }
 
-    [Fact] // MAI-R03 x Numa: the note reached the server, the process died before the ledger row; resuming confirms it, never "indeterminate"
-    public async Task CrashAfterThePush_BeforeTheLedger_ResumeConfirmsTheSameNote_AndTheJobIsDone()
+    /// <summary>Runs the first write, then emulates a crash after the push was accepted and before the tool result and the ledger row.</summary>
+    private async Task<(string Id, string Exec)> CrashAfterThePushAsync(World w, string key)
     {
-        var w = await SetupAsync(approval: false);
         var t = w.T;
         t.Model.Then(Calls_(("numa.notes.write", w.Write("Mai/Nota.md", "texto"))));
-        var id = w.Submit("pedido-retomada")["id"]!.ToString();
+        var id = w.Submit(key)["id"]!.ToString();
         var e = w.Job(id)["execution_id"]!.ToString();
         await new AgentRunner(t.P).RunStepAsync(t.W.TryClaim()!, Ct);
         Assert.Single(await ServerNotes(w.Host));
-        // Emulate the crash window: the push was accepted, the tool result and the ledger row were never recorded.
         t.P.Db.Write((c, tx) =>
         {
             var cp = J.O(Institution.Core.Storage.Db.Scalar(c, tx, "SELECT checkpoint FROM executions WHERE id=$i", ("$i", e)) as string);
@@ -285,12 +283,46 @@ public sealed class MaiJobsTests : IAsyncDisposable
             Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", e));
             return 0;
         });
+        return (id, e);
+    }
+
+    [Fact] // MAI-R03 x Numa: the note reached the server, the process died before the ledger row; resuming confirms it, never "indeterminate"
+    public async Task CrashAfterThePush_BeforeTheLedger_ResumeConfirmsTheSameNote_AndTheJobIsDone()
+    {
+        var w = await SetupAsync(approval: false);
+        var t = w.T;
+        var (id, e) = await CrashAfterThePushAsync(w, "pedido-retomada");
         t.Model.Then(m => { Assert.Equal("already_written", LastToolResult(m)["outcome"]!.ToString()); return Text("feito"); });
         await t.Drain();
         Assert.Equal("done", w.State(id));
         Assert.Equal("written", w.Job(id)["artifacts"]!.AsArray().Single()!["outcome"]!.ToString());
         var (_, page) = await W.Pull(w.Host.Http, TestHost.TokenA, "space-a", "?limit=500&type=numa.note");
         Assert.Single(page!["deltas"]!.AsArray());                                            // one revision, not two
+        var log = (JsonObject)t.Do("executions.log", new() { ["id"] = e })!;
+        Assert.DoesNotContain(log["log"]!.AsArray(), l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate");
+    }
+
+    [Fact] // MAI-R03 x Numa: same key and context on resume; a legitimate edit made by the person in the window is kept, never overwritten
+    public async Task CrashAfterThePush_PersonEditsInTheWindow_ResumeKeepsTheEdit_AndWritesNothingNew()
+    {
+        var w = await SetupAsync(approval: false);
+        var t = w.T;
+        var (id, e) = await CrashAfterThePushAsync(w, "pedido-retomada-editada");
+        var numa = await OpenNumaAsync(w.Host);
+        numa.Sync();
+        await numa.EditAsync("Mai/Nota.md", "editado pela pessoa");
+        numa.Sync();
+        var (_, before) = await W.Pull(w.Host.Http, TestHost.TokenA, "space-a", "?limit=500&type=numa.note");
+        var revisionsBefore = before!["deltas"]!.AsArray().Count;
+        t.Model.Then(m => { Assert.Equal("already_written", LastToolResult(m)["outcome"]!.ToString()); return Text("feito"); });
+        await t.Drain();
+        // the resumed call is the same operation (same op id, same base revision): the server answers from its receipt, nothing new is written
+        var (_, after) = await W.Pull(w.Host.Http, TestHost.TokenA, "space-a", "?limit=500&type=numa.note");
+        Assert.Equal(revisionsBefore, after!["deltas"]!.AsArray().Count);
+        Assert.Contains(await ServerNotes(w.Host), n => n.Key == "Mai/Nota.md" && n.Body == "editado pela pessoa");
+        numa.Sync();
+        Assert.Equal("editado pela pessoa", numa.Disk("Mai/Nota.md"));
+        Assert.Equal("done", w.State(id));
         var log = (JsonObject)t.Do("executions.log", new() { ["id"] = e })!;
         Assert.DoesNotContain(log["log"]!.AsArray(), l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate");
     }
