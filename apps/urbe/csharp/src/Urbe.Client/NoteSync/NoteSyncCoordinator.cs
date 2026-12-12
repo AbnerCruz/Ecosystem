@@ -270,6 +270,7 @@ public sealed class NoteSyncCoordinator
                             break;
                         case Kind.TypedChanged:
                             ArmAuto(_options.Debounce);
+                            Publish();   // a row saved in a table is waiting from now on, not from the next cycle
                             break;
                     }
                 }
@@ -447,11 +448,18 @@ public sealed class NoteSyncCoordinator
         return list;
     }
 
+    /// <summary>Table transactions still waiting in the open table's journal (ADR-0055): a cycle can finish with them there, as when the tables belong to another space.</summary>
+    private int TypedPending()
+    {
+        try { return TypedData?.Invoke()?.PendingCount ?? 0; }
+        catch (ObjectDisposedException) { return 0; }
+    }
+
     private void Publish()
     {
         var ops = _host.Engine.Operations;
         var assetOps = _host.Assets?.Operations ?? [];
-        var pending = ops.Count(o => o.Status == SyncOperationStatus.Pending) + assetOps.Count(o => o.Status == AssetOpStatus.Pending);
+        var pending = ops.Count(o => o.Status == SyncOperationStatus.Pending) + assetOps.Count(o => o.Status == AssetOpStatus.Pending) + TypedPending();
         var noteConflicts = ops.Count(o => o.Status is SyncOperationStatus.Conflict or SyncOperationStatus.Rejected && !_acknowledged.Contains(o.OpId));
         var assetAttention = AssetAttention().Where(a => !_acknowledged.Contains(a.Id)).ToList();
         var conflicts = noteConflicts + assetAttention.Count;

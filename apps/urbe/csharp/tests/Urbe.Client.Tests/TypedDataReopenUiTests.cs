@@ -264,6 +264,53 @@ public sealed partial class HeadlessUiTests
     /// <summary>Stands for a platform HTTP handler's own network exception: not an IOException, not an HttpRequestException.</summary>
     private sealed class PlatformHttpFailure(string message) : Exception(message);
 
+    /// <summary>
+    /// "Tudo sincronizado" is a claim about the server: a row that waits in a table keeps the app's sync status from saying it, also
+    /// when the notes finished a cycle and the table's own sync sent nothing (here the tables belong to another space).
+    /// </summary>
+    [Fact]
+    public async Task TypedData_ARowStillWaiting_IsCountedInTheSyncStatus_NeverAllSynced() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousRoot = MainView.TypedDataFolder;
+        var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedwaiting-" + Guid.NewGuid().ToString("N"));
+        MainView.TypedDataFolder = typedRoot;
+        try
+        {
+            using var rig = await OpenSyncRigAsync();
+            var tableDir = (string)typeof(MainView).GetMethod("TypedDataDirectory", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.View, null)!;
+            using (var bound = SyncedTypedDataStore.Open(Path.Combine(tableDir, "sync")))
+            {
+                bound.Commit([DataOp.CreateType(new TypeDef("Compras", 1, [new FieldDef("Item", FieldKind.Text, Required: true)]))]);
+                Assert.Null(bound.Sync(rig.Remote, "outro-espaco").Error);     // synced before, with another server or space
+            }
+            Assert.Null(Enable(rig));
+            rig.View.ShowTypedData();
+            Dispatcher.UIThread.RunJobs();
+            var panel = rig.View.TypedDataPanel!;
+            Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate), rig.Status.ToString());
+
+            var syncedBefore = rig.Status.LastSyncedAt;
+            FieldNamed(panel, "Novo Item").Text = "Borracha";
+            ClickButtonWithText(panel, "Adicionar linha");
+            Assert.Null(panel.Table.Error);
+            Assert.True(await SyncWait(() => rig.Status is { Phase: NoteSyncPhase.Pending, Pending: 1 }, 3000), rig.Status.ToString());
+            var store = OpenTypedStoreOf(rig.View);
+            // the cycle that the row started finished, and sent nothing
+            Assert.True(await SyncWait(() => rig.Status.LastSyncedAt > syncedBefore && rig.Status.Phase != NoteSyncPhase.Syncing, 10000), rig.Status.ToString());
+            Assert.True(store.BoundToOtherSpace);
+            Assert.Equal(1, store.PendingCount);
+            Assert.Equal(NoteSyncPhase.Pending, rig.Status.Phase);
+            Assert.Equal(1, rig.Status.Pending);
+            Assert.Equal("1 alteração para enviar", rig.Status.Label);
+            return true;
+        }
+        finally
+        {
+            MainView.TypedDataFolder = previousRoot;
+            try { Directory.Delete(typedRoot, true); } catch (IOException) { }
+        }
+    }, CancellationToken.None));
+
     [Fact]
     public async Task TypedData_ATableOnlyOpenedBefore_NeverSynced_WaitsToBeOpened_AndThenGoes() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
