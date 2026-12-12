@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-recusa-ux",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:04:27.086Z",
+  "agent": {
+    "id": "mai-recusa-ux",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/numa-1107-recusa-ux",
+  "base_commit": "9aa208aab4d469ba432202fa911bf94248d012d2",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiClient.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mai/MaiContract.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Mai.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.Mai.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Mai/MaiContractTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MaiUiTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-recusa-ux.json"
+  ],
+  "work_completed": [
+    "Prova B / achado A-1 do checkpoint 36. Implementação candidata somente no cliente Numa: ausência de recibo mostra Entrega não confirmada, sem código interno. O domínio mantém failed; falhas de outras causas continuam Falhou.",
+    "O clique Recusar só confirma a ação se approvals.decide reconhecer explicitamente rejected. A confirmação é um status da ação, não a conclusão do pedido nem um estado persistido. Em conexão incerta não promete que nada foi enviado.",
+    "Testes RED/GREEN escritos antes da correção: payload do checkpoint, recusa confirmada e recusas do comando (sem falso positivo). O executor e o contrato compartilhado não mudaram."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test apps/urbe/csharp/tests/Urbe.Core.Tests/Urbe.Core.Tests.csproj --filter FullyQualifiedName~MaiContractTests",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Não executado: workspace local somente leitura; publicado para verificação independente."
+    },
+    {
+      "check": "dotnet test apps/urbe/csharp/tests/Urbe.Client.Tests/Urbe.Client.Tests.csproj --filter FullyQualifiedName~HeadlessUiTests.Mai_",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Não executado: workspace local somente leitura; publicado para verificação independente."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Não executado: workspace local somente leitura; publicado para verificação independente."
+    }
+  ],
+  "known_issues": [
+    "Sem build, execução visual, leitor de tela, teste em aparelho, CI ou release validados para esta alteração.",
+    "Motivo de recusa persistido e reconstituído em outra sessão/dispositivo não está exposto por numa.jobs.*. Não usa approvals.list global nem tenta inferi-lo."
+  ],
+  "blockers": [
+    "Executor desta frente autoriza somente leitura na bancada local; a suíte precisa de workspace gravável."
+  ],
+  "next_actions": [
+    "Executar comandos da verificação em cópia isolada; repetir checkpoint 36 com este head e capturar os dois estados. Solicitar revisão independente e integrar pelo fluxo oficial em conjunto com a #1108."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APROVACAO-APP-LINUX.md",
+    "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Estado canônico da Mai intacto; mensagem não vira segunda fonte de verdade."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhuma mudança em segredos ou regras de autorização; só comandos e retorno v1 que já existem."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Não há teste executado ou captura declarada para este patch."
+    }
+  ]
+}

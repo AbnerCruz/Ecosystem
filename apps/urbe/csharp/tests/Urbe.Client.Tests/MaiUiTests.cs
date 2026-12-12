@@ -20,6 +20,7 @@ public sealed partial class HeadlessUiTests
         public List<(string Id, bool Approve)> Decisions { get; } = [];
         public List<string> Cancelled { get; } = [];
         public Exception? Fail;
+        public TaskCompletionSource<bool>? DecisionReply;
         public Task<MaiJob> SubmitAsync(MaiCourseRequest r, CancellationToken ct = default)
         {
             if (Fail is not null) throw Fail;
@@ -30,7 +31,11 @@ public sealed partial class HeadlessUiTests
         }
         public Task<IReadOnlyList<MaiJob>> ListAsync(CancellationToken ct = default) => Fail is not null ? throw Fail : Task.FromResult<IReadOnlyList<MaiJob>>(Jobs.ToList());
         public Task<MaiJob> GetAsync(string id, CancellationToken ct = default) => Task.FromResult(Jobs.First(j => j.Id == id));
-        public Task ApproveAsync(string id, bool approve, CancellationToken ct = default) { Decisions.Add((id, approve)); return Task.CompletedTask; }
+        public Task ApproveAsync(string id, bool approve, CancellationToken ct = default)
+        {
+            Decisions.Add((id, approve));
+            return DecisionReply is { } reply ? reply.Task : Task.CompletedTask;
+        }
         public Task CancelAsync(string executionId, CancellationToken ct = default) { Cancelled.Add(executionId); return Task.CompletedTask; }
         public Task<MaiProbe> ProbeAsync(CancellationToken ct = default) => Fail is not null ? throw Fail : Task.FromResult(new MaiProbe("Mai/", "vault", 1));
 
@@ -156,8 +161,11 @@ public sealed partial class HeadlessUiTests
         fake.Jobs.Add(FakeMai.Job("e", MaiJobState.Done, [.. e], written: 4, at: "2026-12-10T10:01:00Z", cost: "0.0314"));
         await Pump(400);
         var texts = MaiTexts(rig.View.Dialogs);
-        foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
-        Assert.Contains("2 de 4 notas entregues", texts);
+        foreach (var chip in new[] { "Em andamento", "Aguarda você", "Parou no limite", "Entrega não confirmada", "Falhou", "Pronto" }) Assert.Contains(chip, texts);
+Assert.Contains("2 de 4 notas entregues", texts);
+        Assert.Contains("A Mai não confirmou a entrega das notas deste pedido.", texts);
+        Assert.DoesNotContain(texts, t => t?.Contains("artifacts_unconfirmed") == true);
+        Assert.DoesNotContain("Recusa registrada para esta ação.", texts);
         Assert.Contains(texts, t => t is not null && t.StartsWith("Parou no limite de custo"));
         Snapshot(rig.Window, "mai-lista-states-phone.png");
 
@@ -191,6 +199,47 @@ public sealed partial class HeadlessUiTests
         ClickButtonWithText(rig.View.Dialogs, "Fechar"); await Pump(100);
         await rig.View.CreateNoteAsync(null, "SemMai.md", open: false);
         Assert.True(File.Exists(Path.Combine(rig.Vault, "SemMai.md")));
+        return true;
+    }, CancellationToken.None));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Mai_RejectAction_OnlyConfirmsWhenTheExecutorAcknowledges(bool acknowledged) => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var (rig, fake) = await OpenMaiRigAsync(configured: true);
+        using var _ = rig;
+        var path = CoursePaths[0];
+        fake.Jobs.Add(FakeMai.Job("a", MaiJobState.WaitingApproval, [path], approvals: [new MaiApproval("apr_1", "numa.notes.write", path)]));
+        var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fake.DecisionReply = reply;
+        await OpenMaiAsync(rig);
+        ClickButtonWithText(rig.View.Dialogs, "Recusar " + path);
+        Assert.Equal([("apr_1", false)], fake.Decisions);
+        Assert.DoesNotContain("Recusa registrada para esta ação.", MaiTexts(rig.View.Dialogs));
+
+        if (acknowledged)
+        {
+            fake.Jobs.Clear();
+            fake.Jobs.Add(FakeMai.Job("a", MaiJobState.Failed, [path], error: "artifacts_unconfirmed: " + path));
+            reply.SetResult(true);
+        }
+        else reply.SetException(new MaiRefusedException("not_pending", "A ação já não aguarda resposta.", 409));
+        await Pump(200);
+
+        var texts = MaiTexts(rig.View.Dialogs);
+        if (acknowledged)
+        {
+            Assert.Contains("Recusa registrada para esta ação.", texts);
+            Assert.Contains("0 de 1 notas entregues", texts);
+            Assert.Contains("Entrega não confirmada", texts); // refusing one action is not an execution outcome
+            Assert.DoesNotContain(texts, text => text?.Contains("artifacts_unconfirmed") == true);
+        }
+        else
+        {
+            Assert.Contains("A ação já não aguarda resposta.", texts);
+            Assert.DoesNotContain("Recusa registrada para esta ação.", texts);
+        }
         return true;
     }, CancellationToken.None));
 
