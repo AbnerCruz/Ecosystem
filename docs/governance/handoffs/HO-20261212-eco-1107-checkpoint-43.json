@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-43",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T10:03:56Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "8c735f980",
+  "commit": null,
+  "pr": null,
+  "files_changed": ["docs/proposals/numa-1107-lab/platforms/win-web-real/"],
+  "work_completed": [
+    "Windows: nao ha bancada Windows real; restricao concreta documentada. Primeira execucao do pacote win-x64 sob Wine 9 (rotulado Wine, nao Windows): abre, edita, grava em disco, fechamento forcado, reabre com a edicao. Web: Chromium real, edicao sobrevive a reload; fechamento a 150 ms antes do debounce perde a edicao (limite ja declarado da sonda)."
+  ],
+  "verification": [
+    {
+      "check": "Numa win-x64 sob Wine (xdotool) e sonda Web em Chromium real, no head do PR",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ae026b778",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/win-web-real/README.md e capturas; Wine nao e Windows; sonda de laboratorio nao e produto; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Windows real continua sem execucao: Wine 9 sobre Linux, render por software, sem WebView2/DPI/fontes/instalador do Windows.",
+    "Web: persistencia e da sonda (IndexedDB), nao do produto; DEC-0075 segue pendente; edicao some se a aba fechar antes de 1 s."
+  ],
+  "next_actions": ["Proxima frente independente; recuperacao #41 segue bloqueadora."],
+  "blockers": ["Validacao em Windows/Android/iOS/macOS reais depende de hardware do proprietario."],
+  "decisions_required": ["DEC-0074", "DEC-0075"],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {"id": "NN-017", "evidence": "Wine e Chromium headless rotulados como tal; nenhum DEVICE alegado."},
+    {"id": "NN-016", "evidence": "Somente laboratorio local, sem credencial nem gasto."}
+  ]
+}
