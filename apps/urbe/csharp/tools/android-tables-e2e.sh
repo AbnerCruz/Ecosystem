@@ -6,8 +6,10 @@
 # there and waiting), the server comes back, and the Linux client checks one single arrival with references and totals.
 set -u
 exec 2>&1
+# fd 3 is the job log even inside a function whose output goes to a file (check > file): failures must reach the log
+exec 3>&1
 # the runner can lose the last lines when the script ends at once: a short pause lets them reach the job log
-trap 'c=$?; echo "fim do roteiro: linha $LINENO, código $c"; sleep 3' EXIT
+trap 'c=$?; echo "fim do roteiro: linha $LINENO, código $c" >&3; sleep 3' EXIT
 step() { echo "== $*"; }
 PKG=app.urbe.nativepreview
 OUT=apps/urbe/csharp/artifacts/android-smoke
@@ -19,6 +21,7 @@ screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-
 # the job log is the evidence that can be read back (artifacts may not be reachable): what the harness said and what the screen shows
 texts() { grep -o '\(text\|content-desc\)="[^"]\+"' "$1" | sort -u | tr '\n' ' ' | cut -c1-3000; echo; }
 fail() {
+  exec 1>&3
   echo "FALHA: $1"; shot "falha"; screen > "$OUT/falha.xml"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; touch "$LAB/stop"
   echo "--- tela:"; texts "$OUT/falha.xml"
   echo "--- urbe-e2e:"; grep "urbe-e2e" "$OUT/logcat.txt" | tail -20
@@ -133,8 +136,9 @@ step "reaberto: procurar a linha"
 expect 'text="6"' 05-reaberto
 expect "esperando para ir" 05-reaberto-esperando 10
 shot 05-reaberto
+# the server is down, so the Linux client cannot have the row yet (the single arrival is counted on the server after it comes back)
 check > "$OUT/check-offline.json"; cat "$OUT/check-offline.json"; echo
-[ "$(jq -r .server_txs_with_wanted "$OUT/check-offline.json")" = "0" ] || fail "the row reached the server while it was down?"
+[ "$(jq -r .wanted_found "$OUT/check-offline.json")" = "false" ] || fail "Linux had the row while the server was down?"
 
 # 5. the server comes back; the app sends by itself (its retry); the Linux client checks one single arrival
 lab server-up

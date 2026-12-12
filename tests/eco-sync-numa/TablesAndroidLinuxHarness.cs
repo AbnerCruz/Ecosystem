@@ -54,7 +54,10 @@ public sealed class TablesAndroidLinuxHarness
             if (Take("check"))
             {
                 var wanted = File.Exists(F("wanted.txt")) ? File.ReadAllText(F("wanted.txt")).Trim() : "";
-                var r = linux.Sync(net, Space);
+                // while the server is down the sync says so in its error and the raw read fails: the check still answers
+                string? syncError = null; int? pulled = null, rejected = null;
+                try { var r = linux.Sync(net, Space); syncError = r.Error; pulled = r.Pulled; rejected = r.Rejected; }
+                catch (Exception e) { syncError = e.GetType().Name; }
                 var pessoas = linux.List("Pessoa");
                 var equipes = linux.List("Equipe").Select(e => e.Id).ToHashSet();
                 int broken = pessoas.Count(p => p.Values.GetValueOrDefault("Equipe") is JsonValue v && v.TryGetValue<string>(out var id) && !equipes.Contains(id));
@@ -62,20 +65,24 @@ public sealed class TablesAndroidLinuxHarness
                 var row = pessoas.FirstOrDefault(p => p.Values.GetValueOrDefault("Nome")?.GetValue<string>() == wanted);
                 string? rowTeam = row?.Values.GetValueOrDefault("Equipe") is JsonValue tv && tv.TryGetValue<string>(out var t) ? t : null;
                 // every transaction on the server, read raw: how many carry the wanted row
-                int txs = 0, withRow = 0; string? cursor = null;
-                while (true)
+                int? txs = 0, withRow = 0; string? cursor = null, serverError = null;
+                try
                 {
-                    var page = net.PullRecords(SyncedTypedDataStore.RecordType, cursor, 200);
-                    foreach (var d in page.Deltas.Where(d => !d.Deleted)) { txs++; if (wanted.Length > 0 && d.Body is { } b && b.Contains(wanted)) withRow++; }
-                    cursor = page.NextCursor;
-                    if (!page.HasMore) break;
+                    while (true)
+                    {
+                        var page = net.PullRecords(SyncedTypedDataStore.RecordType, cursor, 200);
+                        foreach (var d in page.Deltas.Where(d => !d.Deleted)) { txs++; if (wanted.Length > 0 && d.Body is { } b && b.Contains(wanted)) withRow++; }
+                        cursor = page.NextCursor;
+                        if (!page.HasMore) break;
+                    }
                 }
+                catch (Exception e) { txs = null; withRow = null; serverError = e.GetType().Name; }
                 Done("check.json", new JsonObject
                 {
-                    ["error"] = r.Error, ["pulled"] = r.Pulled, ["rejected"] = r.Rejected, ["notices"] = linux.Notices.Count,
+                    ["error"] = syncError, ["pulled"] = pulled, ["rejected"] = rejected, ["notices"] = linux.Notices.Count,
                     ["pessoas"] = pessoas.Count, ["equipes"] = equipes.Count, ["broken_refs"] = broken, ["hours"] = hours,
                     ["wanted"] = wanted, ["wanted_found"] = row is not null, ["wanted_team"] = rowTeam,
-                    ["wanted_hours"] = row?.Values.GetValueOrDefault("Horas")?.DeepClone(), ["server_txs"] = txs, ["server_txs_with_wanted"] = withRow
+                    ["wanted_hours"] = row?.Values.GetValueOrDefault("Horas")?.DeepClone(), ["server_txs"] = txs, ["server_txs_with_wanted"] = withRow, ["server_error"] = serverError
                 }.ToJsonString());
             }
             await Task.Delay(300, CancellationToken.None);
