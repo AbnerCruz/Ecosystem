@@ -338,6 +338,34 @@ public class RecoveryTests
         Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
     }
 
+    [Fact] // MAI-R03: numa.notes.write repeats as the same operation by contract, so a resumed call runs again instead of turning indeterminate
+    public async Task Resumed_numa_note_write_is_run_again_not_marked_indeterminate()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("N", null, "numa.notes.write");
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        var args = new JsonObject { ["link_id"] = "lnk_inexistente", ["path"] = "Mai/a.md", ["body"] = "x" };
+        t.Model.Then(Calls_(("numa.notes.write", args)));
+        var w = new Worker(t.P, "wrk_r03n"); var lease = w.TryClaim()!;
+        await new AgentRunner(t.P).RunStepAsync(lease, default);
+        t.P.Db.Write((c, tx) =>
+        {
+            var cp = J.O(Institution.Core.Storage.Db.Scalar(c, tx, "SELECT checkpoint FROM executions WHERE id=$i", ("$i", e)) as string);
+            var msgs = (JsonArray)cp["messages"]!; msgs.Remove(msgs.Last()!);
+            var call = ((JsonObject)msgs.Last()!["tool_calls"]![0]!);
+            cp["pending"] = new JsonArray(new JsonObject { ["id"] = call["id"]!.ToString(), ["fn"] = "numa__notes__write", ["args"] = args.ToJsonString(), ["key"] = $"{e}:0:0", ["state"] = "started" });
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE executions SET checkpoint=$c, state='running' WHERE id=$i", ("$c", J.S(cp)), ("$i", e));
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", e));
+            return 0;
+        });
+        t.Model.Then(Text("done"));
+        await t.Drain();
+        var results = ((JsonArray)t.Exec(e)["log"]!).Where(l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["tool"]?.ToString() == "numa.notes.write").ToList();
+        Assert.Equal(2, results.Count);                                  // the first attempt and the resumed one both ran
+        Assert.DoesNotContain(results, l => l!["data"]?["status"]?.ToString() == "indeterminate");
+        Assert.DoesNotContain((JsonArray)t.Do("events.list", new())!, ev => ev!["type"]!.ToString() == "execution.reconcile_required");
+    }
+
     [Fact] // A18: server restart keeps history and resumes queued work
     public async Task Restart_preserves_state_and_resumes()
     {

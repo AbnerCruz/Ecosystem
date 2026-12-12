@@ -263,6 +263,38 @@ public sealed class MaiJobsTests : IAsyncDisposable
         Assert.Single(w.Job(id)["artifacts"]!.AsArray());
     }
 
+    [Fact] // MAI-R03 x Numa: the note reached the server, the process died before the ledger row; resuming confirms it, never "indeterminate"
+    public async Task CrashAfterThePush_BeforeTheLedger_ResumeConfirmsTheSameNote_AndTheJobIsDone()
+    {
+        var w = await SetupAsync(approval: false);
+        var t = w.T;
+        t.Model.Then(Calls_(("numa.notes.write", w.Write("Mai/Nota.md", "texto"))));
+        var id = w.Submit("pedido-retomada")["id"]!.ToString();
+        var e = w.Job(id)["execution_id"]!.ToString();
+        await new AgentRunner(t.P).RunStepAsync(t.W.TryClaim()!, Ct);
+        Assert.Single(await ServerNotes(w.Host));
+        // Emulate the crash window: the push was accepted, the tool result and the ledger row were never recorded.
+        t.P.Db.Write((c, tx) =>
+        {
+            var cp = J.O(Institution.Core.Storage.Db.Scalar(c, tx, "SELECT checkpoint FROM executions WHERE id=$i", ("$i", e)) as string);
+            var msgs = (JsonArray)cp["messages"]!; msgs.Remove(msgs.Last()!);
+            var call = (JsonObject)msgs.Last()!["tool_calls"]![0]!;
+            cp["pending"] = new JsonArray(new JsonObject { ["id"] = call["id"]!.ToString(), ["fn"] = "numa__notes__write", ["args"] = w.Write("Mai/Nota.md", "texto").ToJsonString(), ["key"] = $"{e}:0:0", ["state"] = "started" });
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE executions SET checkpoint=$c, state='running' WHERE id=$i", ("$c", J.S(cp)), ("$i", e));
+            Institution.Core.Storage.Db.Exec(c, tx, "DELETE FROM numa_job_artifacts");
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", e));
+            return 0;
+        });
+        t.Model.Then(m => { Assert.Equal("already_written", LastToolResult(m)["outcome"]!.ToString()); return Text("feito"); });
+        await t.Drain();
+        Assert.Equal("done", w.State(id));
+        Assert.Equal("written", w.Job(id)["artifacts"]!.AsArray().Single()!["outcome"]!.ToString());
+        var (_, page) = await W.Pull(w.Host.Http, TestHost.TokenA, "space-a", "?limit=500&type=numa.note");
+        Assert.Single(page!["deltas"]!.AsArray());                                            // one revision, not two
+        var log = (JsonObject)t.Do("executions.log", new() { ["id"] = e })!;
+        Assert.DoesNotContain(log["log"]!.AsArray(), l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate");
+    }
+
     [Fact]
     public async Task JobSurvivesWorkerKill_ResumesAfterRestart_AndAZombieWorkerCannotWrite()
     {

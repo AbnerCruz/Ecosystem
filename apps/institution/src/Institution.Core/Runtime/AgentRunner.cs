@@ -293,12 +293,17 @@ public sealed class AgentRunner(Platform p)
 
     /// <summary>
     /// MAI-R03: an external command whose attempt was "started" but never recorded may already have taken effect.
-    /// Built-in external commands (exec.run, files.write, web.fetch, numa.notes.write, ...) record their idempotency
-    /// key only after the effect, so a resumed call must never re-run them silently. A custom tool keeps its own
-    /// declared kind/effects: only http or "external" tools are treated as effects.
+    /// Built-in external commands (exec.run, files.write, web.fetch, ...) record their idempotency key only after
+    /// the effect, so a resumed call must never re-run them silently. numa.notes.write is the exception: its contract
+    /// makes a repeat the same operation at the server (same op id, answered as a duplicate, never a second revision),
+    /// and re-running it is how a lost record is confirmed. A custom tool keeps its own declared kind/effects: only
+    /// http or "external" tools are treated as effects.
     /// </summary>
+    private static readonly HashSet<string> ReplaySafeExternal = new(StringComparer.Ordinal) { "numa.notes.write" };
+
     private bool IsExternalEffect(string command, JsonObject args)
     {
+        if (ReplaySafeExternal.Contains(command)) return false;
         if (command != "tools.invoke") return true;
         var name = args["name"]?.ToString();
         return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
