@@ -64,9 +64,15 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 
 ## Limites (leia antes de usar)
 
-- **Sem provedor de identidade real.** O único resolvedor é `DevStaticTokenResolver`: tokens estáticos em memória, sem
-  hash, expiração ou rotação, **somente desenvolvimento e teste**. O servidor se recusa a iniciar sem `ECO_SYNC_DEV_TOKENS`.
-  O IdP é decisão aberta (ADR-0053).
+- **Identidade OIDC é candidata, sem IdP escolhido.** `OidcAccessTokenResolver` (P10, #1113) valida localmente emissor,
+  audiência, validade e assinatura assimétrica; o principal é o `sub` estável e a autorização vem das permissões por
+  espaço, não do token. Permissões e revogações (sessão, token, conta) ficam em `ECO_SYNC_AUTHZ_DB` (P12), separadas do
+  histórico, e valem na requisição seguinte. Ligar: `ECO_SYNC_OIDC_ISSUER`, `ECO_SYNC_OIDC_AUDIENCE` e
+  `ECO_SYNC_OIDC_JWKS_FILE` juntos (incompleto = recusa iniciar). Operar: `Ecosystem.Sync.Server authz provision <dono> <espaço>`
+  (só o primeiro dono), `grant`, `revoke`, `revoke-session`, `revoke-token`, `revoke-subject`, `show`. Testado só com chaves
+  sintéticas; o JWKS é lido uma vez (rotação exige reinício). O IdP, o banco e a hospedagem são decisão aberta (DEC-0074).
+  `DevStaticTokenResolver` (tokens estáticos, `ECO_SYNC_DEV_TOKENS`) segue **somente para desenvolvimento e teste**; sem
+  nenhuma das duas configurações o servidor se recusa a iniciar.
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.
