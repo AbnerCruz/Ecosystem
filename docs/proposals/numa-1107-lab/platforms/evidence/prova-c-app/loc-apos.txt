@@ -1,0 +1,4 @@
+ local DeB3.md sha 7707b274be
+ local Estudo.md sha 25bdfb5e6e
+ local Lab.md sha de55ff80ad
+ cursor do diario: c1.6
