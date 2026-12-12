@@ -24,6 +24,9 @@ public sealed class UrbeApp : Application
     /// <summary>UC-24/UC-25: the file of this platform in a release (null: no update check here).</summary>
     public static Func<string, string>? UpdateAsset { get; set; }
 
+    /// <summary>Where <see cref="UpdateAsset"/> is null: the head says that updates here are manual (Configurações shows it), instead of showing nothing.</summary>
+    public static string? ManualUpdateNote { get; set; }
+
     /// <summary>The installed version (e.g. 2.0.0-beta.18), or null when the head does not know it.</summary>
     public static string? InstalledVersion { get; set; }
 

@@ -42,7 +42,7 @@ public sealed partial class HeadlessUiTests
         async Task<List<string?>> Refused(MainView v, Func<Task<bool>> move)
         {
             var task = move();
-            for (int i = 0; i < 100 && !v.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => v.Dialogs.IsOpen, "v.Dialogs.IsOpen");
             Dispatcher.UIThread.RunJobs();
             var texts = v.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
             ClickButtonWithText(v.Dialogs, "Ok");
@@ -74,7 +74,7 @@ public sealed partial class HeadlessUiTests
             Assert.DoesNotContain("Área/Antigas", options);
             ClickButtonWithText(view.Dialogs, "Projetos");
             await Settled();
-            for (int i = 0; i < 100 && File.Exists(Path.Combine(vault, "Área", "foto.png")); i++) await Settled();
+            await UiWait.UntilAsync(() => !(File.Exists(Path.Combine(vault, "Área", "foto.png"))), "!(File.Exists(Path.Combine(vault, \"Área\", \"foto.png\")))");
 
             // every file under it, with the same bytes; the old folders are gone
             Assert.Equal("# Ideias\n", File.ReadAllText(Path.Combine(vault, "Projetos", "Área", "Ideias.md")));
@@ -120,7 +120,7 @@ public sealed partial class HeadlessUiTests
                 await Settled();
             }
             await Drag("Outra", "Projetos");
-            for (int i = 0; i < 100 && !File.Exists(Path.Combine(vault, "Projetos", "Outra", "Área", "z.md")); i++) await Settled();
+            await UiWait.UntilAsync(() => File.Exists(Path.Combine(vault, "Projetos", "Outra", "Área", "z.md")), "File.Exists(Path.Combine(vault, \"Projetos\", \"Outra\", \"Área\", \"z.md\"))");
             Assert.True(File.Exists(Path.Combine(vault, "Projetos", "Outra", "Área", "z.md")));
             Assert.False(Directory.Exists(Path.Combine(vault, "Outra")));
             Assert.Contains("Projetos/Outra/Área", view.Library.Folders);
@@ -138,12 +138,12 @@ public sealed partial class HeadlessUiTests
             await Settled();
             Assert.Contains("Renomear", DialogTexts(view));
             ClickButtonWithText(view.Dialogs, "Visualizar");
-            for (int i = 0; i < 40 && view.FilePreview.Current != "livro.pdf"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.FilePreview.Current == "livro.pdf", "view.FilePreview.Current == \"livro.pdf\"");
             view.FilePreview.Close();
             view.ShowNotes();
             await Settled();
             await Drag("livro.pdf", "Projetos");
-            for (int i = 0; i < 100 && File.Exists(Path.Combine(vault, "livro.pdf")); i++) await Settled();
+            await UiWait.UntilAsync(() => !(File.Exists(Path.Combine(vault, "livro.pdf"))), "!(File.Exists(Path.Combine(vault, \"livro.pdf\")))");
             Assert.Equal(new byte[] { 37, 80, 68, 70 }, File.ReadAllBytes(Path.Combine(vault, "Projetos", "livro.pdf")));
             Assert.False(File.Exists(Path.Combine(vault, "livro.pdf")));
             await UntilNotesSaved(view);
@@ -196,7 +196,7 @@ public sealed partial class HeadlessUiTests
                 await UntilNotesSaved(view);
 
                 var task = view.MoveFolderAsync("Pasta", "Destino");
-                for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 var message = string.Join("\n", view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
                 Assert.Contains("Não foi possível mover a pasta", message);
                 Assert.Contains("“Pasta/ruim.png ” não foi movido", message);

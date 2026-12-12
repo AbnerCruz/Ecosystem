@@ -134,10 +134,10 @@ public sealed partial class HeadlessUiTests
             {
                 Assert.True(view.ActionSheet.IsOpen);   // UC-69: the note's actions rise in a bottom sheet
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-                for (int i = 0; i < 20 && view.ActionSheet.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(view.ActionSheet.IsVisible), "!(view.ActionSheet.IsVisible)");
             }
         }
-        for (int i = 0; i < 20 && view.Editor.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => !(view.Editor.IsVisible), "!(view.Editor.IsVisible)");
         Assert.False(view.Editor.IsVisible);   // Voltar closed the editor
         Assert.True(view.Workspace.IsVisible);  // and the Área de trabalho is under it (DEC-0053)
         window.Close();
@@ -154,11 +154,11 @@ public sealed partial class HeadlessUiTests
         UrbeMotion.Enter(overlay, 0, 12, animate: true);
         Assert.True(overlay.IsVisible);      // shown at once; the fade only paints the way in
         Assert.NotNull(overlay.Transitions);
-        for (int i = 0; i < 60 && overlay.Opacity < 1; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => !(overlay.Opacity < 1), "!(overlay.Opacity < 1)", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         Assert.Equal(1, overlay.Opacity);
         var hide = UrbeMotion.HideAsync(overlay, animate: true);
         Assert.True(overlay.IsVisible);      // leaving: still there while it fades
-        for (int i = 0; i < 50 && !hide.IsCompleted; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => hide.IsCompleted, "hide.IsCompleted", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         await hide;
         Assert.False(overlay.IsVisible);
         Assert.Equal(1, overlay.Opacity);    // ready for the next show
@@ -189,7 +189,7 @@ public sealed partial class HeadlessUiTests
             Assert.False(toast.IsHitTestVisible);
             Assert.Equal("Nota criada.", AutomationProperties.GetName(toast));
             Assert.Contains(HapticKind.Confirm, haptics);
-            for (int i = 0; i < 40 && toast.IsShown; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(toast.IsShown), "!(toast.IsShown)");
             Assert.Null(toast.Text);
             // with an action it is touchable, and the action closes it
             bool undone = false;
@@ -236,7 +236,7 @@ public sealed partial class HeadlessUiTests
         window.MouseUp(start + new Point(0, 260), MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Assert.False(sheet.IsOpen);
-        for (int i = 0; i < 20 && closed == 0; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => !(closed == 0), "!(closed == 0)");
         Assert.Equal(1, closed);
         Assert.False(sheet.IsVisible);
         // the handle is a button too (an alternative to the gesture, P8)

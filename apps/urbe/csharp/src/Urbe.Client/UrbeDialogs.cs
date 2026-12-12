@@ -91,8 +91,12 @@ public sealed partial class UrbeDialogs : Grid
             var stack = new StackPanel();
             if (Bounds.Width < Wide)   // the sheet's grabber
                 stack.Children.Add(new Border { Width = 40, Height = 4, CornerRadius = new CornerRadius(4), Background = UrbeTheme.Brush(UrbeTheme.Line2), Margin = new Thickness(0, 4, 0, 12), HorizontalAlignment = HorizontalAlignment.Center });
-            stack.Children.Add(body);
-            _card.Child = new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+            // a long dialog keeps its actions in view: the footer stays under the scrolling part instead of scrolling away with it
+            var footer = (body as StickyFooterBody)?.Footer;
+            stack.Children.Add(body is StickyFooterBody sticky ? sticky.Content : body);
+            // wide: room on the right so the scroll bar never sits over the fields and buttons
+            var scroller = new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = Bounds.Width < Wide ? new Thickness(0) : new Thickness(0, 0, 14, 0) };
+            _card.Child = footer is null ? scroller : new StickyFooterPanel { Children = { scroller, footer } };
             _cancel = () => Finish(cancelValue);
             _enter = enter;
             Layout(Bounds.Width);
@@ -114,6 +118,38 @@ public sealed partial class UrbeDialogs : Grid
         }
         _queue = After(_queue);
         return done.Task;
+    }
+
+    /// <summary>A dialog body whose <see cref="Footer"/> (the actions and the message about them) stays visible while <see cref="Content"/> scrolls.</summary>
+    private sealed class StickyFooterBody(Control content, Control footer) : Control
+    {
+        public Control Content { get; } = content;
+        public Control Footer { get; } = footer;
+    }
+
+    /// <summary>Content (first child, scrolls when it does not fit) above a footer (second child, always whole): the content gets what the footer leaves.</summary>
+    private sealed class StickyFooterPanel : Panel
+    {
+        protected override Size MeasureOverride(Size available)
+        {
+            var content = Children[0];
+            var footer = Children[1];
+            footer.Measure(new Size(available.Width, double.PositiveInfinity));
+            var left = double.IsInfinity(available.Height) ? double.PositiveInfinity : Math.Max(0, available.Height - footer.DesiredSize.Height);
+            content.Measure(new Size(available.Width, left));
+            return new Size(Math.Max(content.DesiredSize.Width, footer.DesiredSize.Width), content.DesiredSize.Height + footer.DesiredSize.Height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var content = Children[0];
+            var footer = Children[1];
+            var footerHeight = footer.DesiredSize.Height;
+            var contentHeight = Math.Max(0, Math.Min(content.DesiredSize.Height, finalSize.Height - footerHeight));
+            content.Arrange(new Rect(0, 0, finalSize.Width, contentHeight));
+            footer.Arrange(new Rect(0, contentHeight, finalSize.Width, footerHeight));
+            return finalSize;
+        }
     }
 
     // ---------------------------------------------------------------- pieces
@@ -352,7 +388,7 @@ public sealed partial class UrbeDialogs : Grid
         // CST-039: a search that finds nothing says so, instead of an empty list
         var none = new TextBlock
         {
-            IsVisible = false, Margin = new Thickness(4, 12, 4, 4), TextWrapping = TextWrapping.Wrap, FontFamily = UrbeTheme.UiFont, FontSize = 14,
+            IsVisible = false, Margin = new Thickness(12, 12, 12, 4), TextWrapping = TextWrapping.Wrap, FontFamily = UrbeTheme.UiFont, FontSize = 14,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text3)
         };
         search.TextChanged += (_, _) =>

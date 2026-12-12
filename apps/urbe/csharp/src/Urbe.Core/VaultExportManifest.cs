@@ -96,12 +96,47 @@ public sealed class VaultExportVerification
 
 public sealed class VaultExportStateApplyResult
 {
-    internal VaultExportStateApplyResult(IReadOnlyDictionary<string, string> writes)
+    internal VaultExportStateApplyResult(
+        IReadOnlyDictionary<string, string> writes,
+        IReadOnlyList<PluginRestoreIssue>? issues = null,
+        IReadOnlyList<string>? applied = null)
     {
         Writes = writes;
+        PluginIssues = issues ?? [];
+        PluginsApplied = applied ?? [];
     }
 
     public IReadOnlyDictionary<string, string> Writes { get; }
+
+    /// <summary>
+    /// F5: plugin approvals of the backup that were <b>not</b> written because the plugin is not in the restored vault or its code
+    /// is not the one approved. Empty when no vault files were given to <see cref="VaultExportStatePolicy.Apply(IReadOnlyDictionary{string, string}?, VaultExportState?, string, IReadOnlyDictionary{string, string}?)"/>.
+    /// </summary>
+    public IReadOnlyList<PluginRestoreIssue> PluginIssues { get; }
+
+    /// <summary>The plugin paths whose approval was written (the plugin is there and is the approved code).</summary>
+    public IReadOnlyList<string> PluginsApplied { get; }
+}
+
+public enum PluginRestoreIssueKind
+{
+    /// <summary>The backup approved this plugin but the restored vault has no such file.</summary>
+    Missing,
+    /// <summary>The plugin file is there but its code is not the one that was approved (another version): the approval would not hold.</summary>
+    Changed,
+    /// <summary>The approval in the backup could not be read, so it was not applied.</summary>
+    Unreadable
+}
+
+/// <summary>F5: one plugin approval of a backup that restore did not apply, and why.</summary>
+public sealed record PluginRestoreIssue(string Path, PluginRestoreIssueKind Kind)
+{
+    public string Describe() => Kind switch
+    {
+        PluginRestoreIssueKind.Missing => Path + ": o plugin não está neste vault. A aprovação não foi aplicada.",
+        PluginRestoreIssueKind.Changed => Path + ": o código é diferente do que foi aprovado (outra versão). Revise e ligue de novo.",
+        _ => Path + ": a aprovação do backup não pôde ser lida e não foi aplicada."
+    };
 }
 
 public static class VaultExportStatePolicy
@@ -193,12 +228,34 @@ public static class VaultExportStatePolicy
                 : new ReadOnlyDictionary<string, JsonElement>(plugins));
     }
 
+    /// <summary>The code fingerprint an approval holds: <c>"sha256:..."</c> (the 1.8.4) or <c>{"hash": "sha256:..."}</c> (the native app); null when neither.</summary>
+    private static string? ApprovedHash(JsonElement approval) => approval.ValueKind switch
+    {
+        JsonValueKind.String => approval.GetString(),
+        JsonValueKind.Object when approval.TryGetProperty("hash", out var hash) && hash.ValueKind == JsonValueKind.String => hash.GetString(),
+        _ => null
+    };
+
     public static VaultExportStateApplyResult Apply(
         IReadOnlyDictionary<string, string>? storage,
         VaultExportState? state,
-        string vaultName)
+        string vaultName) => Apply(storage, state, vaultName, null);
+
+    /// <summary>
+    /// <paramref name="vaultTexts"/> (path → text of the restored vault) makes the plugin approvals checked (F5): an approval is
+    /// written only when its plugin is there and its code has the approved fingerprint; the others are listed in
+    /// <see cref="VaultExportStateApplyResult.PluginIssues"/> and never written, so a restore cannot authorize code that was not
+    /// the code the person approved. Without it every approval is written, as before.
+    /// </summary>
+    public static VaultExportStateApplyResult Apply(
+        IReadOnlyDictionary<string, string>? storage,
+        VaultExportState? state,
+        string vaultName,
+        IReadOnlyDictionary<string, string>? vaultTexts)
     {
         ArgumentNullException.ThrowIfNull(vaultName);
+        var issues = new List<PluginRestoreIssue>();
+        var applied = new List<string>();
 
         var writes = new Dictionary<string, string>(StringComparer.Ordinal);
         if (state is null)
@@ -229,14 +286,41 @@ public static class VaultExportStatePolicy
                 all = new JsonObject();
             }
 
-            foreach (var pair in state.Plugins)
-                all[vaultName + "::" + pair.Key] = JsonNode.Parse(pair.Value.GetRawText());
+            foreach (var pair in state.Plugins.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                if (vaultTexts is not null)
+                {
+                    if (!vaultTexts.TryGetValue(pair.Key, out var text))
+                    {
+                        issues.Add(new PluginRestoreIssue(pair.Key, PluginRestoreIssueKind.Missing));
+                        continue;
+                    }
 
-            writes[PluginsKey] = all.ToJsonString();
+                    var approved = ApprovedHash(pair.Value);
+                    if (approved is null)
+                    {
+                        issues.Add(new PluginRestoreIssue(pair.Key, PluginRestoreIssueKind.Unreadable));
+                        continue;
+                    }
+
+                    if (!string.Equals(approved, LegacyPlugins.Fingerprint(text), StringComparison.Ordinal))
+                    {
+                        issues.Add(new PluginRestoreIssue(pair.Key, PluginRestoreIssueKind.Changed));
+                        continue;
+                    }
+                }
+
+                all[vaultName + "::" + pair.Key] = JsonNode.Parse(pair.Value.GetRawText());
+                applied.Add(pair.Key);
+            }
+
+            // nothing approved is nothing to write: the destination's own approvals are left exactly as they were
+            if (vaultTexts is null || applied.Count > 0)
+                writes[PluginsKey] = all.ToJsonString();
         }
 
         return new VaultExportStateApplyResult(
-            new ReadOnlyDictionary<string, string>(writes));
+            new ReadOnlyDictionary<string, string>(writes), issues, applied);
     }
 }
 

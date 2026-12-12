@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-16",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T02:14:25Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "82978977b850b262276766d3fe46d726d636e395",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Teste da capa (CI de a9a9c66, job 149629397409, PR #1108 comentário 7605816425): a asserção 'cover' foi mantida; a espera por contagem de iterações virou confirmação de gravação (SavePublicationAsync) e o teste agora confere a capa pelo ID e depois de reabrir o app. O passo novo falhava antes: os ids das notas chegavam a .urbe/notas.json só ~1 s depois, então a capa podia apontar para id que a reabertura não achava. Correção de produto: SavePublicationDraftAsync descarrega o registro de ids depois de gravar a publicação (907bf16c4). 3 execuções dos 33 testes Publication* sob 4 laços de CPU: 33/33 cada.",
+    "Revisão adversarial 1 (897cdf083, b95f26d41, a20e6fe32): 6 defeitos reproduzidos e corrigidos — caminho com barra invertida/letra de unidade/controle burlava a guarda do NoteMutationService (alta), .URBE/ em sistema sem distinção de caixa (sync e perfil Mai), diário de sync mais novo apagado na recuperação, stores de conexão sobrescreviam arquivo ilegível, respostas HTTP sem limite (128 MiB sync, 16 MiB Mai). Servidor eco-sync e apps/institution revisados sem defeito reproduzido.",
+    "Revisão adversarial 2 (82978977b): 5 defeitos reproduzidos e corrigidos — âncora em declaração de valor vazio apagava a declaração (alta, perda de dado), Scan quadrático (20 mil x 20 mil = 15 s), rollback incompleto da renomeação (UnauthorizedAccess; nota corrente já persistida) (altas), falha de compactação após log durável fazia o chamador achar que a transação falhou.",
+    "Anteriores: checkpoints 10-15."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client, eco-sync-numa e Institution.Tests em worktree limpo do HEAD (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "82978977b",
+      "evidence": "22/22; ok; 297 casos; Core 2163/2163 (2 Skip = achados abertos); Client 795/795; eco-sync-numa 89/89; Institution 54 (5 Skip pré-existentes, bwrap)"
+    },
+    {
+      "check": "Publication* do Client sob estresse de CPU (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "907bf16c4",
+      "evidence": "3 execuções x 33 testes, 4 laços de CPU: 33/33 cada. A suíte completa do Client sob estresse NÃO foi concluída por mim (interrompida ao mudar o HEAD)."
+    }
+  ],
+  "known_issues": [
+    "O CI do PR #1108 não foi reexecutado por mim após 907bf16c4: confirmar o job na próxima rodada (Mai cuida do GitHub). Não afirmo que o CI passa.",
+    "Achado aberto (decisão de contrato): delta 'veneno' no SyncEngine.Check — delta aceito pelo servidor e recusado pelo leitor lança a cada pull; o cursor não avança e as notas seguintes nunca chegam. Teste com Skip. Opções: pular e relatar o delta, ou quarentena.",
+    "Achado aberto ADV2-03: texto real com U+E221..U+E27E é decodificado como ASCII pelo MarkdownEngine.Render (só leitura/exportação HTML; o arquivo não muda). Teste com Skip; exige escapar esses caracteres reais.",
+    "Suspeita não reproduzida: AnchorAsync reabre a nota após await e digitação durante a escrita pode ser descartada (exige teste de UI do editor).",
+    "Observações de projeto sem teste: página de pull limitada em registros (500) e não em bytes; recibos legados (autor nulo) servem a qualquer principal do espaço que conheça replicaId+opId; job sem expected_paths que escreve zero notas aparece como done.",
+    "As duas revisões adversárias NÃO são a revisão independente do §10.5 (mesma família de modelo, mesma operação), que continua não feita.",
+    "Commit intermediário b95f26d41 ficou com CHK-ARCH-REFS vermelho; corrigido em a20e6fe32 (HEAD verde).",
+    "Nada validado em aparelho; Web só em Chrome headless/Linux; iOS não construído; modelo da fatia vertical roteirizado."
+  ],
+  "next_actions": [
+    "Mai/proprietário: confirmar o job de CI do PR #1108 no head atual; decidir o contrato do delta veneno; revisor independente §10.5; DEC-0074/0075; keystore.",
+    "Próximas fatias: escapar U+E221..U+E27E reais (ADV2-03); teste de UI do AnchorAsync durante digitação; fixture da abertura via MainView/FolderVaultStorage; medição de custo no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Prova A (ECO-1107): offline continuity phone -> desktop. Headless stand-in for the Android head (no Android SDK here):
+    the real Urbe.Client MainView (Avalonia.Headless + Skia, 412x860 phone viewport) over folder vaults, syncing through the
+    REAL eco-sync server on loopback. Lives outside apps/** and platform/** on purpose (NN-002/NN-007), like tests/eco-sync-numa.
+    NOT device validation (NN-017).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>AndroidJourneyLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.3" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj" />
+    <ProjectReference Include="../../../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" />
+    <Compile Include="../../../../platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/TestHost.cs" Link="Support/TestHost.cs" />
+  </ItemGroup>
+</Project>

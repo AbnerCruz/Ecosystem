@@ -96,7 +96,7 @@ public sealed class Db
 
 public static class Migrations
 {
-    public const int Current = 1;
+    public const int Current = 4;
 
     public static void Apply(SqliteConnection c)
     {
@@ -110,7 +110,41 @@ public static class Migrations
             Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (1)");
             tx.Commit();
         }
+        if (v < 2)
+        {
+            using var tx = c.BeginTransaction();
+            Db.Exec(c, tx, V2);
+            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (2)");
+            tx.Commit();
+        }
+        if (v < 3)
+        {
+            using var tx = c.BeginTransaction();
+            // The write profile a link follows is part of the link: a process restarted with another configuration keeps writing the way the link was made.
+            Db.Exec(c, tx, "ALTER TABLE numa_links ADD COLUMN profile_json TEXT");
+            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (3)");
+            tx.Commit();
+        }
+        if (v < 4)
+        {
+            using var tx = c.BeginTransaction();
+            // The set of notes a job must deliver: a job is done only when the ledger confirms all of them (the model's "final" is not evidence).
+            Db.Exec(c, tx, "ALTER TABLE numa_jobs ADD COLUMN expected_paths TEXT NOT NULL DEFAULT '[]'");
+            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (4)");
+            tx.Commit();
+        }
     }
+
+    // V2 (ADR-0054, proposto): ponte Mai -> espaço do Numa. Vínculo espaço↔organização, pedido durável e livro de artefatos.
+    // O estado do pedido NÃO é guardado aqui: é projetado da execução (uma autoridade só, NN-001).
+    private const string V2 = """
+CREATE TABLE numa_links(id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id), base_url TEXT NOT NULL, space TEXT NOT NULL, secret_ref TEXT NOT NULL,
+  replica_id TEXT NOT NULL, path_prefix TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active', created_by TEXT NOT NULL, created_at TEXT NOT NULL, revoked_at TEXT);
+CREATE TABLE numa_jobs(id TEXT PRIMARY KEY, job_key TEXT NOT NULL, link_id TEXT NOT NULL REFERENCES numa_links(id), execution_id TEXT NOT NULL UNIQUE REFERENCES executions(id),
+  agent_id TEXT NOT NULL, submitted_by TEXT NOT NULL, spec_hash TEXT NOT NULL, brief TEXT NOT NULL, budget TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, UNIQUE(link_id, job_key));
+CREATE TABLE numa_job_artifacts(job_id TEXT NOT NULL REFERENCES numa_jobs(id), path TEXT NOT NULL, record_id TEXT NOT NULL, content_sha256 TEXT NOT NULL, revision TEXT, seq INTEGER,
+  outcome TEXT NOT NULL, detail TEXT, at TEXT NOT NULL, PRIMARY KEY(job_id, path));
+""";
 
     // Typed columns for identity, integrity and authorization; JSON only for extension data.
     private const string V1 = """

@@ -18,7 +18,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         try
         {
             await view.OpenVaultAsync();
@@ -41,7 +41,7 @@ public sealed partial class HeadlessUiTests
             var id = System.Text.RegularExpressions.Regex.Match(note, @"fica aqui\. \^(pub-[0-9a-f]{6})").Groups[1].Value;
             Assert.NotEmpty(id);
             Assert.Contains("Primeiro parágrafo.\n", note);
-            Assert.Contains("\"^" + id + "\"", File.ReadAllText(Path.Combine(vault, "Publicações", "Trecho.publication.json")));
+            Assert.Contains("\"^" + id + "\"", (await ReadSavedAsync(Path.Combine(vault, "Publicações", "Trecho.publication.json"))));
             return true;
         }
         finally { window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
@@ -60,7 +60,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         async Task Type(string text, string confirm)
         {
             await Wait(() => view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any());
@@ -79,7 +79,7 @@ public sealed partial class HeadlessUiTests
             await Type("Fotossíntese", "Criar");
             await run;
             await Settle(window, view);
-            var json = File.ReadAllText(Path.Combine(vault, "Publicações", "Fotossíntese.publication.json"));
+            var json = (await ReadSavedAsync(Path.Combine(vault, "Publicações", "Fotossíntese.publication.json")));
             Assert.Contains(view.Documents!.Get("Folhas.md")!.Id, json);
             Assert.Contains(view.Documents!.Get("Luz.md")!.Id, json);
             Assert.DoesNotContain(view.Documents!.Get("Pedras.md")!.Id, json);
@@ -99,7 +99,7 @@ public sealed partial class HeadlessUiTests
         var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
-        async Task Wait(Func<bool> ready) { for (int i = 0; i < 300 && !ready(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); } }
+        async Task Wait(Func<bool> ready) { await UiWait.UntilAsync(() => ready(), "ready()"); }
         try
         {
             await view.OpenVaultAsync();
@@ -120,7 +120,7 @@ public sealed partial class HeadlessUiTests
             ClickButtonWithText(view.Dialogs, "Acrescentar");
             await open;
             await Settle(window, view);
-            var json = File.ReadAllText(Path.Combine(vault, "Publicações", "Receitas.publication.json"));
+            var json = (await ReadSavedAsync(Path.Combine(vault, "Publicações", "Receitas.publication.json")));
             Assert.Contains(view.Documents!.Get("Pão.md")!.Id, json);
             Assert.Contains("\"kind\": \"tag\"", json);
 

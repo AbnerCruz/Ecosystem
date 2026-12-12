@@ -5,5 +5,5 @@
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
   </ItemGroup>
-  <ItemGroup><InternalsVisibleTo Include="Institution.Tests" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Institution.Tests" /><InternalsVisibleTo Include="Ecosystem.Sync.MaiNumaTests" /></ItemGroup>
 </Project>

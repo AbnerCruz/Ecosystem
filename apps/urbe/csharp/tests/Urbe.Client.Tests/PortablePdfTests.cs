@@ -30,12 +30,12 @@ public sealed partial class HeadlessUiTests
         window.Show();
         try
         {
-            for (int i = 0; i < 100 && reader.Drawn.Count == 0; i++) { window.UpdateLayout(); await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(reader.Drawn.Count == 0), "!(reader.Drawn.Count == 0)", each: () => window.UpdateLayout());
             Assert.InRange(reader.MaterializedPages, 1, 16);
             Assert.NotEmpty(reader.Drawn);
             Assert.False(doc.RenderedOnUiThread);
             reader.GoToPage(800);
-            for (int i = 0; i < 100 && !reader.Drawn.Contains(799); i++) { window.UpdateLayout(); await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => reader.Drawn.Contains(799), "reader.Drawn.Contains(799)", each: () => window.UpdateLayout());
             Assert.Contains(799, reader.Drawn);
             Assert.InRange(reader.MaterializedPages, 1, 16);
             Assert.InRange(doc.SizeReads, 0, 20);
@@ -46,7 +46,7 @@ public sealed partial class HeadlessUiTests
             reader.SetSinglePage(true);reader.GoToPage(900);Assert.Equal(900,reader.CurrentPage);
         }
         finally { window.Close(); }
-        for (int i = 0; i < 100 && !doc.Disposed; i++) await Task.Delay(10);
+        await UiWait.UntilAsync(() => doc.Disposed, "doc.Disposed");
         Assert.True(doc.Disposed);
         return true;
     }, CancellationToken.None));

@@ -48,11 +48,13 @@ public sealed class PublicationSourceChange : EventArgs
 public sealed class PublicationSourceCatalog : IDisposable
 {
     private readonly DocumentStore _documents;
+    private readonly Semantics.SemanticIndexCache _semantics;
     private bool _disposed;
 
     public PublicationSourceCatalog(DocumentStore documents)
     {
         _documents = documents ?? throw new ArgumentNullException(nameof(documents));
+        _semantics = new Semantics.SemanticIndexCache(_documents);
         _documents.Changed += OnDocumentsChanged;
     }
 
@@ -91,6 +93,10 @@ public sealed class PublicationSourceCatalog : IDisposable
             if (part.Error is not null || part.Text is null) return null;
             text = part.Text;
         }
+        // semantic references (ADR-0055): the publication reads the values, the note keeps its references. A part of a note
+        // (a fragment) looks its names up in the whole note's scope.
+        if (Semantics.SemanticSyntax.MayContain(text))
+            text = Semantics.SemanticText.Render(_semantics.Current, document.Id, text, wholeNote: string.IsNullOrEmpty(source.Fragment)).Text;
         return new PublicationSourceView(document.Id, document.Path, document.Revision, text, source.Fragment);
     }
 

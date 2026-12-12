@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-05",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T12:36:11Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "d4bb251",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/",
+    "apps/urbe/csharp/tests/",
+    "apps/urbe/docs/csharp/SYNC.md",
+    "platform/eco-sync/README.md",
+    "tests/eco-sync-numa/",
+    "docs/proposals/numa-1107-lab/screens/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-05.json"
+  ],
+  "work_completed": [
+    "G2 DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "Fatia 4 (46fd84a, f2bc3fe, d4bb251): Configuracoes > Sincronizacao (desligada por padrao, URL https ou loopback, token so no armazenamento privado do app), estados off/pendente/sincronizando/em dia/conflito/erro, Sincronizar agora; worker serializado NoteSyncCoordinator, debounce 3 s, retomada, backoff offline; Android OpenSyncStorage escrito (nao compilado).",
+    "F4 (07bf56c): KnowledgeIndex.Unresolved e secao LINKS QUEBRADOS no painel de conexoes.",
+    "F5 (8265f41): restauracao lista plugins ausentes/alterados; corrigido bug em que aprovacoes de plugin nunca iam no backup (prefixo Urbe vs Numa).",
+    "Capturas headless em docs/proposals/numa-1107-lab/screens/ (11)."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Client.Tests (reexecutado pelo coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d4bb251",
+      "evidence": "764/764"
+    },
+    {
+      "check": "Urbe.Core.Tests (relatado pelo agente)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d4bb251",
+      "evidence": "1978/1978"
+    },
+    {
+      "check": "eco-sync-numa (relatado pelo agente)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d4bb251",
+      "evidence": "10/10, inclui servidor parado e reiniciado"
+    }
+  ],
+  "known_issues": [
+    "Inspecao visual pelo agente coordenador (nao humana) da captura native-sync-settings-on-phone: placeholder do token e dica 'Use https://' truncados; checkbox fora do estilo do produto.",
+    "Android nao compilado aqui; nenhuma validacao em aparelho.",
+    "Pull de nota aberta no editor aguarda fechar; pastas/anexos/identity.json nao sincronizam.",
+    "DEC-0074 pendente (IdP, SGBD, hospedagem)."
+  ],
+  "next_actions": [
+    "Corrigir truncamentos do dialogo de sync.",
+    "Mai: avaliar abrir PR desta branch para o integrador oficial (fatias 1-4, eco-sync, F1-F5).",
+    "Proxima frente: sincronizar pastas/anexos; build Android em CI; Prova A parcial (dois clientes)."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-19",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T03:02:46Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "c724536a45e739a3148c256582bfbfe24b1f405b",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "CI de 82978977b falhou em csharp-portable e csharp-client-native (windows-latest) no teste ScanOfAHugeHostileNoteStaysFast(\"<!--\") (3,7 s contra limite de 3 s). Medição local mostrou defeito real, não só runner lento: <!--.*?--> sem fechamento relia até o fim do texto a cada abertura (quadrático: 120/165/629/2480 ms ao dobrar 15 mil a 120 mil repetições). Corrigido em c724536a4: comentário HTML achado em uma passada linear (HtmlCommentSpans), regex só com tags; teste com 200 mil repetições falhou sem a correção (8,1 s) e passa com ela. Sem aumento de limite nem retentativa. O revisor U havia dado o ADV2-04 por fechado olhando só declarações x usos.",
+    "CI no head c724536a4 (leitura via API): 12 de 12 jobs com sucesso, incluindo csharp-portable, csharp-client-native (windows-latest, windows) e (ubuntu-latest, android), e2e, android-runtime-smoke, eco-sync, Instituição, Numa Dinâmico e Foundation consistency checks. O csharp-portable de c61c5dac9 mostrou 'cancelled' com Core 2166/0 falhas, no minuto do push seguinte (substituído, não falha).",
+    "CI de 907bf16c4 (a correção da capa): 1 check, success. O job 149629397409 do comentário 7605816425 era de a9a9c66.",
+    "Anteriores: checkpoint 18."
+  ],
+  "verification": [
+    {
+      "check": "Core, Client em worktree limpo de c724536a4 (coordenador) e CI do PR no mesmo head (leitura)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c724536a4",
+      "evidence": "Core 2166/2166 (1 Skip: delta veneno); Client 801/801; CI 12/12 success"
+    },
+    {
+      "check": "Check.cs, vault-contract, csharp-parity (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c724536a4",
+      "evidence": "22/22; ok; 297 casos"
+    }
+  ],
+  "known_issues": [
+    "O CI do PR #1108 não foi reexecutado por mim após 907bf16c4: confirmar o job na próxima rodada (Mai cuida do GitHub). Não afirmo que o CI passa.",
+    "Achado aberto (decisão de contrato): delta 'veneno' no SyncEngine.Check — delta aceito pelo servidor e recusado pelo leitor lança a cada pull; o cursor não avança e as notas seguintes nunca chegam. Teste com Skip. Opções: pular e relatar o delta, ou quarentena.",
+    "Observações de projeto sem teste: página de pull limitada em registros (500) e não em bytes; recibos legados (autor nulo) servem a qualquer principal do espaço que conheça replicaId+opId; job sem expected_paths que escreve zero notas aparece como done.",
+    "As duas revisões adversárias NÃO são a revisão independente do §10.5 (mesma família de modelo, mesma operação), que continua não feita.",
+    "Commit intermediário b95f26d41 ficou com CHK-ARCH-REFS vermelho; corrigido em a20e6fe32 (HEAD verde).",
+    "Nada validado em aparelho; Web só em Chrome headless/Linux; iOS não construído; modelo da fatia vertical roteirizado.",
+    "Suspeita do AnchorAsync segue sem defeito reproduzido; só a proteção do OpenDirect está provada por mutação.",
+    "R11 e tabela tipada: só headless em pasta real do Linux, sem Android/SAF; marcas obrigatório/único/referência só valem na criação da tabela (sem migração de colunas na UI); referência por texto, sem seletor.",
+    "Os revisores adversariais podem dar por fechado um defeito de desempenho olhando um caso só: mesmo teste de tempo absoluto em runner compartilhado é frágil; o teste de ADV2-04 agora usa tamanho que o quadrático não esconde. Outros testes com limite de tempo absoluto no repositório não foram auditados por mim."
+  ],
+  "next_actions": [
+    "Mai/proprietário: contrato do delta veneno; revisor independente §10.5; DEC-0074/0075; keystore; integração e releases pelo fluxo oficial.",
+    "Próximas fatias: auditar outros testes com limite de tempo absoluto; migração de colunas na UI de dados; medição no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

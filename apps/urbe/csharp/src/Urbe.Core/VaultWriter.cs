@@ -102,6 +102,7 @@ public static class VaultWriter
         if (snapshot.IsReadOnly) return null;
         var target = NormalizePath(path);
         if (IsSystemPath(target)) throw new InvalidDataException("Documento em caminho de sistema: " + target);
+        snapshot.EnsureNotCaseCollision(target);
         var future = new HashSet<string>(snapshot.FutureFiles, StringComparer.OrdinalIgnoreCase);
         if (future.Contains(target)) return null;
         // the plan keeps the documents read as text and drops the other text files, refusing one that is not UTF-8
@@ -115,7 +116,7 @@ public static class VaultWriter
         if (original is not null)
         {
             var originalBytes = original.Bytes.ToArray();
-            if (string.Equals(Encoding.UTF8.GetString(originalBytes), content, StringComparison.Ordinal)) return originalBytes;
+            if (SameText(originalBytes, content)) return originalBytes;
             if (!IsValidUtf8(originalBytes))
                 throw new InvalidDataException(
                     "O arquivo foi alterado, mas sua codificação original " +
@@ -124,6 +125,15 @@ public static class VaultWriter
         }
         return Encoding.UTF8.GetBytes(content);
     }
+
+    /// <summary>
+    /// True when the file's bytes already are <paramref name="content"/> as the reader shows it: the plain UTF-8 text or
+    /// the text under a BOM (UTF-8, UTF-16). The reader strips the BOM from <see cref="VaultDocument.Text"/>, so comparing
+    /// only with the raw UTF-8 decode rewrote an untouched BOM note without it (NUM-R11).
+    /// </summary>
+    private static bool SameText(byte[] originalBytes, string content) =>
+        string.Equals(Encoding.UTF8.GetString(originalBytes), content, StringComparison.Ordinal) ||
+        string.Equals(VaultReader.TryDecode(originalBytes), content, StringComparison.Ordinal);
 
     public static VaultWriteResult Plan(VaultWriteRequest request)
     {
@@ -195,8 +205,7 @@ public static class VaultWriter
                 // ANSI/Latin-1 Markdown file would otherwise have invalid
                 // bytes converted to UTF-8 replacement characters merely
                 // because a different note was edited.
-                if (string.Equals(Encoding.UTF8.GetString(originalBytes),
-                    document.Content, StringComparison.Ordinal))
+                if (SameText(originalBytes, document.Content))
                 {
                     desired[document.Path] = originalBytes;
                     continue;
@@ -408,7 +417,13 @@ public static class VaultWriter
         foreach (var file in files)
         {
             if (!result.TryAdd(file.Path, new VaultFile(file.Path, file.Bytes.ToArray())))
-                throw new InvalidDataException("Caminho duplicado no vault: " + file.Path);
+            {
+                // a whole-vault plan cannot hold two files of the same name by case: refused, nothing is touched
+                var first = result[file.Path].Path;
+                throw string.Equals(first, file.Path, StringComparison.Ordinal)
+                    ? new InvalidDataException("Caminho duplicado no vault: " + file.Path)
+                    : new VaultCaseCollisionException([first, file.Path]);
+            }
         }
 
         return result;
@@ -460,7 +475,12 @@ public static class VaultWriter
             if (string.IsNullOrWhiteSpace(document.Id))
                 throw new InvalidDataException("Documento sem ID: " + path);
             if (!paths.Add(path))
-                throw new InvalidDataException("Caminho duplicado no estado desejado: " + path);
+            {
+                var other = result.First(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase)).Path;
+                throw string.Equals(other, path, StringComparison.Ordinal)
+                    ? new InvalidDataException("Caminho duplicado no estado desejado: " + path)
+                    : new VaultCaseCollisionException([other, path]);
+            }
             if (!ids.Add(document.Id))
                 throw new InvalidDataException("ID duplicado no estado desejado: " + document.Id);
 

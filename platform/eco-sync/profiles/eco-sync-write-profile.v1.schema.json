@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ecosystem/contracts/eco-sync-write-profile/1",
+  "title": "Eco Sync write profile v1",
+  "description": "Formato (genérico) de um perfil de escrita: o que um escritor externo precisa honrar para que o provedor de um tipo de registro trate o que foi escrito como dado normal. O servidor de sincronização nunca lê perfis (registros opacos); o perfil é um contrato entre o provedor do tipo e seus escritores (NN-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "profile",
+    "version",
+    "wire",
+    "provider",
+    "recordType",
+    "contentHash",
+    "revision",
+    "key",
+    "path",
+    "grant"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+$",
+      "description": "ID estável do perfil (NN-019)."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "wire": {
+      "const": "eco-sync/v1",
+      "description": "Versão do contrato de fio sobre a qual o perfil se apoia."
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Quem define e fiscaliza o tipo de registro (lado leitor)."
+    },
+    "recordType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+    },
+    "contentHash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "encoding",
+        "input"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256"
+        },
+        "encoding": {
+          "const": "hex-lowercase"
+        },
+        "input": {
+          "const": "utf8-body"
+        }
+      }
+    },
+    "revision": {
+      "description": "revision = hex(sha256(utf8(join(separator, [domain, ...parts])))); cada parte é lida do registro.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "encoding",
+        "domain",
+        "separator",
+        "parts"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256"
+        },
+        "encoding": {
+          "const": "hex-lowercase"
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "separator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "path",
+              "contentHash"
+            ]
+          }
+        }
+      }
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "path"
+          ]
+        }
+      }
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxLength",
+        "separator",
+        "requiredSuffix",
+        "reservedPrefixes",
+        "rules",
+        "enforcedByReader"
+      ],
+      "properties": {
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "separator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1
+        },
+        "requiredSuffix": {
+          "type": "string"
+        },
+        "reservedPrefixes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "enforcedByReader": {
+          "description": "Regras que o provedor também verifica ao ler; as demais são só do escritor (cuidado de conformidade).",
+          "type": "array",
+          "items": {
+            "enum": [
+              "length",
+              "relative",
+              "separator",
+              "emptySegments",
+              "dotSegments",
+              "controlCharacters",
+              "paddedSegments",
+              "requiredSuffix",
+              "reservedPrefixes"
+            ]
+          }
+        },
+        "rules": {
+          "description": "Regras que todo escritor honra, na ordem em que o motivo é reportado.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "length",
+              "relative",
+              "separator",
+              "emptySegments",
+              "dotSegments",
+              "controlCharacters",
+              "paddedSegments",
+              "requiredSuffix",
+              "reservedPrefixes"
+            ]
+          }
+        }
+      }
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "access",
+        "pathPrefix"
+      ],
+      "properties": {
+        "scope": {
+          "const": "space",
+          "description": "O escritor recebe um principal de escopo restrito a um espaço."
+        },
+        "access": {
+          "enum": [
+            "read-write"
+          ]
+        },
+        "pathPrefix": {
+          "enum": [
+            "required"
+          ],
+          "description": "O escritor limita o que escreve a uma pasta designada; o prefixo também obedece às regras de caminho."
+        }
+      }
+    }
+  }
+}

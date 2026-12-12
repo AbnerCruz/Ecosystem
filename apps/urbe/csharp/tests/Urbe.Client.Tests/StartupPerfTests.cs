@@ -73,11 +73,7 @@ public sealed partial class HeadlessUiTests
                 var window2 = new Window { Width = 412, Height = 900, Content = again };
                 window2.Show();
                 var init = again.InitializeAsync();
-                for (int i = 0; i < 2000 && !(again.Editor.IsVisible && again.Editor.Current is not null) && !init.IsCompleted; i++)
-                {
-                    await Task.Delay(1);
-                    Dispatcher.UIThread.RunJobs();
-                }
+                await UiWait.UntilAsync(() => !(!(again.Editor.IsVisible && again.Editor.Current is not null) && !init.IsCompleted), "!(!(again.Editor.IsVisible && again.Editor.Current is not null) && !init.IsCompleted)");
                 PerfLog($"PERF {count} reopen: editor shown after {sw.ElapsedMilliseconds} ms (visible={again.Editor.IsVisible})");
                 await init;
                 PerfLog($"PERF {count} reopen: InitializeAsync done {sw.ElapsedMilliseconds} ms");

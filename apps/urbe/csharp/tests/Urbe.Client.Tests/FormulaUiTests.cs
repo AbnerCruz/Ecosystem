@@ -192,7 +192,7 @@ public sealed partial class HeadlessUiTests
             Assert.Equal(editor.Editor.Text!.Length - "\n$$\n".Length, editor.Editor.CaretIndex);
 
             // the autosave writes it
-            for (int i = 0; i < 200 && editor.HasChanges; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(editor.HasChanges), "!(editor.HasChanges)");
             Assert.Contains("$\\frac{a}{b}$Casa", File.ReadAllText(Path.Combine(vault, "Casa.md")));
             window.Close();
             return true;

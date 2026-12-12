@@ -13,6 +13,12 @@ public interface IImportStorage
     ValueTask<ReadOnlyMemory<byte>?> ReadAsync(string path, CancellationToken cancellationToken);
     ValueTask WriteAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken);
     ValueTask RemoveAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes sure the (relative, already validated) folder exists, empty or not: a restored backup brings back its empty
+    /// folders (NUM-R23.11). Idempotent. Hosts that cannot create an empty folder keep this default, which does nothing.
+    /// </summary>
+    ValueTask EnsureFolderAsync(string path, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 }
 
 /// <summary>Durable, binary-safe import transaction and restart recovery shared by future C# hosts.</summary>
@@ -39,7 +45,7 @@ public sealed class ImportTransaction(IImportStorage storage) : IImportTransacti
             current.Add(path, new VaultFile(path, bytes.ToArray()));
         }
         if (Revision(current.Values) != plan.ExpectedRevision) throw new InvalidOperationException("O vault mudou. Confira a importação novamente.");
-        if (plan.Operations.Count == 0) return new(0, 0, plan.Unchanged);
+        if (plan.Operations.Count == 0) { await EnsureFoldersAsync(plan, cancellationToken); return new(0, 0, plan.Unchanged); }
         var root = ".urbe/backup/import-" + Guid.NewGuid().ToString("D");
         var entries = new List<RecoveryEntry>();
         foreach (var operation in plan.Operations)
@@ -76,6 +82,7 @@ public sealed class ImportTransaction(IImportStorage storage) : IImportTransacti
             }
             // Removal is the commit point. Before it, a reopening deterministically rolls back.
             await storage.RemoveAsync(JournalPath, cancellationToken);
+            await EnsureFoldersAsync(plan, cancellationToken);
             return new(written, removed, plan.Unchanged);
         }
         catch
@@ -83,6 +90,20 @@ public sealed class ImportTransaction(IImportStorage storage) : IImportTransacti
             // Cancellation does not cancel rollback. If IO still fails, keep the journal for reopening.
             await RecoverLockedAsync(CancellationToken.None);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The folders of the restored vault, empty ones included. After the commit point: an empty folder is structure, not
+    /// data, so a host that refuses it does not undo the restore (the recorded folder is reported when the vault opens).
+    /// </summary>
+    private async ValueTask EnsureFoldersAsync(ImportPlan plan, CancellationToken token)
+    {
+        foreach (var folder in plan.Inspection.Folders ?? [])
+        {
+            token.ThrowIfCancellationRequested();
+            try { Safe(folder); await storage.EnsureFolderAsync(folder, token); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { }
         }
     }
 

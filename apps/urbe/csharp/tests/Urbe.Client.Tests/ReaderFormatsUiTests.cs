@@ -36,7 +36,7 @@ public sealed partial class HeadlessUiTests
 
     private static async Task WaitFor(Func<bool> condition)
     {
-        for (int i = 0; i < 300 && !condition(); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => condition(), "condition()");
         Assert.True(condition());
     }
 

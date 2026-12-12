@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-03",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T11:32:54Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "52a19b6",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/",
+    "apps/urbe/csharp/tests/",
+    "apps/urbe/docs/csharp/SYNC.md",
+    "apps/urbe/docs/csharp/VAULT-CONTRACT.md",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-03.json"
+  ],
+  "work_completed": [
+    "G2 continua DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "F1 corrigido (ad08970): recuperacao conservadora de identidade em rename+edicao externa; ambiguidade nunca recebe id, gera aviso.",
+    "F2 corrigido (adf778e): pastas vazias no backup/restauracao; pasta registrada ausente gera aviso.",
+    "Laboratorio reexecutado (c67f7ad): 50 PASS, 0 FAIL, 8 PROBE.",
+    "F3 corrigido (d65c9df): vault com Dup.md/dup.md abre com diagnostico; gravacao no par recusada; nada renomeado/apagado.",
+    "Fatia 2 (52a19b6): FolderSyncVault sobre o vault real (ids do NoteLibrary, exclusao remota para lixeira, copia de conflito registrada), NoteSyncHost ligado a MainView.NotesChanged, opt-in desligado por padrao em .urbe/sync/settings.json."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests (reexecutado pelo coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "52a19b6",
+      "evidence": "1953 passed, 0 failed"
+    },
+    {
+      "check": "Urbe.Client.Tests (relatado pelo agente implementador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "52a19b6",
+      "evidence": "751 passed, 0 failed"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "52a19b6",
+      "evidence": "22/22"
+    }
+  ],
+  "known_issues": [
+    "Sem autoridade real (servidor), sem UI de ativacao nem disparo de Sync; threading de push/pull a decidir.",
+    "Android sem OpenSyncStorage e nao compilado aqui; nenhuma validacao em aparelho.",
+    "Pastas, anexos e identity.json nao sincronizam.",
+    "F4 e F5 abertos."
+  ],
+  "next_actions": [
+    "Autoridade de sync real (servidor HTTP + persistencia) como componente da fundacao, com ADR Proposto (NN-011/NN-022) e segundo consumidor independente (Prova D).",
+    "F4 diagnostico de link quebrado; F5 plugins ausentes na restauracao."
+  ],
+  "blockers": [],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

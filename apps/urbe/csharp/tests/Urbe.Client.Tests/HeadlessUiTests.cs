@@ -19,6 +19,7 @@ public static class HeadlessApp
         UrbeTokens.Motion.Reduced = true;
         return AppBuilder.Configure<UrbeApp>()
             .UseSkia()
+            .UseUrbeFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 }
@@ -632,6 +633,6 @@ public sealed partial class HeadlessUiTests : IDisposable
         Assert.NotNull(frame);
         if (string.IsNullOrEmpty(dir)) return;
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, name), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        SnapshotPng.Save(frame!, Path.Combine(dir, name));
     }
 }

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-07",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T17:40:35Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "d57180d",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/docs/v2/discovery/DATA-CATALOG.md",
+    "apps/urbe/docs/csharp/",
+    "platform/eco-sync/",
+    "tests/eco-sync-numa/",
+    "apps/institution/",
+    "docs/adr/",
+    "ecosystem.json",
+    "docs/proposals/eco-identity-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-07.json"
+  ],
+  "work_completed": [
+    "G2 DISPENSADO (nao aprovado) pela decisao do proprietario na #1107.",
+    "#1108 item 1 (1b877f0): DATA-CATALOG restaurado aos bytes congelados (sha a951974e, igual a cfd4773); notas C# em VAULT-CSHARP-EXTENSIONS.md; projecao regenerada; nenhum hash congelado alterado.",
+    "#1108 item 2 (c40f01c, ea574ad): CHK-ARCH-REFS — perfil de escrita numa.note versionado em platform/eco-sync/profiles, Mai o carrega como dado (WriteProfile), fixtures de conformidade verificadas pelo codigo real do Numa e pela Mai, pull real; ADR-0054 Proposto; institution<->eco-sync declarados em ecosystem.json; verificador intacto.",
+    "Revisao #1108 (d57180d): pedido Mai->Numa so conclui com confirmacao persistida do conjunto de artefatos; dedupe escopada por autor; concessao/delegacao validadas antes de enfileirar.",
+    "Autoria autenticada atribuida pelo servidor a partir do principal (6c73e17, aditivo v1); Prova C no Eco Sync (fdcc09c, a392b48).",
+    "Laboratorio de identidade (5b666f5, aaf9417): 53/53; recomendacao para DEC-0074 (nao respondida)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run tests/consistency/Check.cs (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d57180d",
+      "evidence": "22/22"
+    },
+    {
+      "check": "tests/eco-sync-numa (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d57180d",
+      "evidence": "87/87"
+    },
+    {
+      "check": "eco-sync 71, eco-sync-mai-numa 8, Institution.Tests 53 (5 skipped: bwrap) (relatado pelo agente)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d57180d",
+      "evidence": "relatorio do agente A"
+    },
+    {
+      "check": "csharp-parity, vault-contract, e2e app-runtime-parity (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1b877f0",
+      "evidence": "297/297; hash congelado intacto"
+    }
+  ],
+  "known_issues": [
+    "Prova B incompleta: falta transporte do pedido aparelho->Mai e UI do curso no Numa; provedor real de IA nao usado (modelo roteirizado).",
+    "Estado failed por artefato nao confirmado e projecao; execucao segue completed no banco.",
+    "Teste instavel (estado em dia antes da primeira revisao do servidor) em investigacao pelo agente do Eco Sync.",
+    "Android/iOS/macOS/Web sem validacao em aparelho; frentes B (Android) e F (plataformas) em andamento.",
+    "Stash stash@{0} com trabalho nao revisado do agente da fatia 6 preservado.",
+    "DEC-0074 pendente."
+  ],
+  "next_actions": [
+    "Receber relatorios de B, C, F; UI do curso e transporte Mai (Prova B).",
+    "Mai: avaliar PR da branch para o integrador oficial."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

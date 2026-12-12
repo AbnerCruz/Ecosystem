@@ -42,7 +42,7 @@ public sealed partial class HeadlessUiTests
             panel.Conversation.Runs.Add(new AiRunRecord { Stopped = "end" });
             panel.RenderAll();
             Image? Shown() => panel.GetVisualDescendants().OfType<Image>().FirstOrDefault(i => i.Source is Bitmap);
-            for (int i = 0; i < 60 && Shown() is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => Shown() is not null, "Shown() is not null");
             var picture = Shown();
             Assert.NotNull(picture);
 
@@ -62,7 +62,7 @@ public sealed partial class HeadlessUiTests
                     Assert.False(freed, "a freed picture is still shown");
                 }
             Assert.NotNull(window.CaptureRenderedFrame());   // drawing it must not throw
-            for (int i = 0; i < 60 && Shown() is null; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => Shown() is not null, "Shown() is not null");
             Assert.NotNull(Shown());   // and the preview comes back
             return true;
         }

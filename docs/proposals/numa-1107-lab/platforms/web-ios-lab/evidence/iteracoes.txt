@@ -1,0 +1,5 @@
+# Erros observados nas iteracoes (resumo)
+1) publish padrao (trim completo): vault semeado => System.AggregateException: JsonSerializerIsReflectionDisabled (ver smoke-seed-1-*)
+2) + JsonSerializerIsReflectionEnabledByDefault=true: FolderVaultStorage.Selection => NotSupportedException ConstructorContainsNullParameterNames (parametros de construtor aparados pelo trimmer; ver smoke-seed-2-*)
+3) PublishTrimmed=false: o runtime nao inicia: 'function signature mismatch' / 'mono runtime and class libraries are out of sync' (ver abaixo)
+4) TrimMode=partial + reflexao JSON: vault abre (snapshot ok docs=2), editor abre, math renderiza (smoke-seed-3-partialtrim)

@@ -4,6 +4,19 @@ using System.Text.Json;
 
 namespace Urbe.Core;
 
+/// <summary>
+/// A write would touch files that differ only by case (Dup.md and dup.md). Refused, because on a disk that folds case
+/// they are one file and a write could replace the other; the Urbe never renames or deletes them for the person.
+/// An <see cref="InvalidOperationException"/>, like the other refusals of a write ("escrita recusada").
+/// </summary>
+public sealed class VaultCaseCollisionException(IReadOnlyList<string> paths)
+    : InvalidOperationException("Estes arquivos só diferem pela caixa das letras (" + string.Join(", ", paths) +
+        "). O Urbe os mostra para leitura, mas não grava neles para não sobrescrever um com o outro. " +
+        "Renomeie ou apague um deles fora do Urbe e reabra o vault.")
+{
+    public IReadOnlyList<string> Paths { get; } = paths;
+}
+
 public enum VaultFormatState
 {
     Absent,
@@ -68,8 +81,10 @@ public sealed class VaultSnapshot
         int historyCount,
         int trashCount,
         int compositionCount,
+        IReadOnlyList<IReadOnlyList<string>> caseCollisions,
         string? mapJson = null)
     {
+        CaseCollisions = caseCollisions;
         MapJson = mapJson;
         Files = files;
         Documents = documents;
@@ -87,6 +102,26 @@ public sealed class VaultSnapshot
     }
 
     public IReadOnlyDictionary<string, VaultFile> Files { get; }
+
+    /// <summary>
+    /// Groups of files whose paths differ only by case (Dup.md, dup.md): a disk that is case sensitive allows them, many
+    /// others (Windows, Android, macOS) cannot hold both. <see cref="Files"/> lists the ordinal-first of each group;
+    /// <see cref="Documents"/> lists every one of them. Reporting only: the Urbe never renames, merges or deletes them,
+    /// and refuses to write to any file of a group (<see cref="VaultCaseCollisionException"/>).
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> CaseCollisions { get; }
+
+    /// <summary>True when <paramref name="path"/> is (case-insensitively) one of the files of a collision group.</summary>
+    public bool IsCaseCollision(string path) =>
+        CaseCollisions.Any(g => string.Equals(g[0], path, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The refusal for a write that touches a colliding file; no-op for any other path.</summary>
+    public void EnsureNotCaseCollision(string path)
+    {
+        if (CaseCollisions.FirstOrDefault(g => string.Equals(g[0], path, StringComparison.OrdinalIgnoreCase)) is { } group)
+            throw new VaultCaseCollisionException(group);
+    }
+
     public IReadOnlyList<VaultDocument> Documents { get; }
     public IReadOnlyCollection<string> FutureFiles { get; }
     public VaultFormatState FormatState { get; }
@@ -126,13 +161,24 @@ public static class VaultReader
         ArgumentNullException.ThrowIfNull(source);
 
         var files = new Dictionary<string, VaultFile>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in source)
+        // NUM-R21.7 / F3: two files that differ only by case (Dup.md / dup.md, made on a case-sensitive disk or by a sync)
+        // no longer refuse the whole vault. The ordinal-first one is the entry of `files`; the others are kept aside, read
+        // as documents and reported in CaseCollisions. Nothing is renamed, merged or deleted. The same exact path twice
+        // is still an error.
+        var exact = new HashSet<string>(StringComparer.Ordinal);
+        var collided = new List<VaultFile>();
+        foreach (var item in source.Select(i => { ArgumentNullException.ThrowIfNull(i); return i; })
+                     .Select(i => new VaultFile(NormalizePath(i.Path), i.Bytes.ToArray()))
+                     .OrderBy(i => i.Path, StringComparer.Ordinal))
         {
-            ArgumentNullException.ThrowIfNull(item);
-            var path = NormalizePath(item.Path);
-            if (!files.TryAdd(path, new VaultFile(path, item.Bytes.ToArray())))
-                throw new InvalidDataException($"Caminho duplicado no vault: {path}");
+            if (!exact.Add(item.Path))
+                throw new InvalidDataException($"Caminho duplicado no vault: {item.Path}");
+            if (!files.TryAdd(item.Path, item)) collided.Add(item);
         }
+        var collisions = collided.Select(c => c.Path).Concat(collided.Select(c => files[c.Path].Path))
+            .Distinct(StringComparer.Ordinal).GroupBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+        var caseCollisions = collisions.Select(g => (IReadOnlyList<string>)g.Order(StringComparer.Ordinal).ToArray())
+            .OrderBy(g => g[0], StringComparer.Ordinal).ToArray();
 
         var future = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (formatState, vaultVersion) = ReadVaultFormat(files, future);
@@ -165,6 +211,16 @@ public static class VaultReader
         var documents = journal.IsRecovered
             ? BuildJournalDocuments(journal.Documents!, effectiveMap, identity)
             : BuildDiskDocuments(files, effectiveMap, identity);
+        if (!journal.IsRecovered)
+        {
+            // the colliding files are documents too (readable), without the map/identity of the winner: they would share its id
+            foreach (var extra in collided.Where(c => IsEditableText(c.Path)))
+            {
+                var bytes = extra.Bytes.ToArray();
+                documents.Add(new VaultDocument(extra.Path, GenerateDocumentId(extra.Path), true, bytes, TryDecode(bytes), null, null));
+            }
+            documents.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
+        }
 
         var exposedFiles = new ReadOnlyDictionary<string, VaultFile>(files);
         return new VaultSnapshot(
@@ -181,6 +237,7 @@ public static class VaultReader
             history.Count,
             trash.Count,
             compositions.Count,
+            caseCollisions,
             journal.IsRecovered && journal.Metadata is not null
                 ? journal.Metadata.Value.GetRawText()
                 : files.TryGetValue(MapPath, out var mapFile) ? TryDecode(mapFile.Bytes.ToArray()) : null);
@@ -582,7 +639,7 @@ public static class VaultReader
         return VaultTextFiles.IsText(path);
     }
 
-    private static string TryDecode(byte[] bytes)
+    internal static string TryDecode(byte[] bytes)
     {
         // Imported text is stored byte-for-byte, including UTF-16 BOM. Keep the canonical
         // vault reader able to reopen it instead of displaying UTF-16 bytes as corrupt UTF-8.

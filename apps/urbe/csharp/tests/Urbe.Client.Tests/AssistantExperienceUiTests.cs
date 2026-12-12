@@ -27,8 +27,7 @@ public sealed partial class HeadlessUiTests
             const string edited = "  ação = \"á\";\n\t// 😀\n\n";
             code.TextView.Text = edited;
             code.CopyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            for (int i = 0; i < 30 && code.CopyButton.Content as string != "Copiado"; i++)
-            { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => code.CopyButton.Content as string == "Copiado", "code.CopyButton.Content as string == \"Copiado\"");
             Assert.Equal(edited, await window.Clipboard!.TryGetTextAsync());
             Assert.Equal("Copiado", code.CopyButton.Content);
             code.WrapButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

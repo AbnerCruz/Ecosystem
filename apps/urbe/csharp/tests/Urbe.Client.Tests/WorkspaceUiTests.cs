@@ -42,6 +42,35 @@ public sealed partial class HeadlessUiTests
     }
 
     [Fact]
+    public async Task Workspace_ANoteCardShowsItsFormulasAsReadableText() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            // regression (lab #1107, D2): the card showed "$x^2$ é $2x$" raw
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-area-" + Guid.NewGuid().ToString("N"));
+            var vault = WorkspaceVault(dir);
+            File.WriteAllText(Path.Combine(vault, "Cálculo.md"), "# Cálculo\n\n$x^2$ é $2x$ e a razão $\\frac{a}{b}$ vale $\\alpha \\leq 1$.\n");
+            var previous = UrbeApp.LocalStatePath;
+            UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
+            try
+            {
+                var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
+                var window = new Window { Width = 412, Height = 860, Content = view };
+                window.Show();
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                var texts = view.Workspace.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+                Assert.Contains("x² é 2x e a razão a/b vale α ≤ 1.", texts);
+                Assert.DoesNotContain(texts, t => t.Contains("$x^2$", StringComparison.Ordinal));
+                foreach (var sv in view.Workspace.GetLogicalDescendants().OfType<ScrollViewer>()) sv.ScrollToEnd();
+                await Pump(80);
+                Snapshot(window, "native-area-math-snippet-phone.png");
+                window.Close();
+                return true;
+            }
+            finally { UrbeApp.LocalStatePath = previous; try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
+
+    [Fact]
     public async Task Workspace_ProjectsAreGlassBoxesThatOpenIntoTheirFolder() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
         {
@@ -204,19 +233,19 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-area-hold.png");
                 // Favoritar: it joins the favourites
                 ClickButtonWithText(view.Dialogs, "Favoritar");
-                for (int i = 0; i < 40 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
                 Assert.Contains(view.Documents!.Get("Personagens/Herói.md")!.Id, view.ExplorerState.Favorites);
                 // held again: Tirar dos favoritos
                 Named(w, "Herói").RaiseEvent(new ContextRequestedEventArgs());
                 Dispatcher.UIThread.RunJobs();
                 ClickButtonWithText(view.Dialogs, "Tirar dos favoritos");
-                for (int i = 0; i < 40 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
                 Assert.DoesNotContain(view.Documents!.Get("Personagens/Herói.md")!.Id, view.ExplorerState.Favorites);
                 // Abrir opens it
                 Named(w, "Herói").RaiseEvent(new ContextRequestedEventArgs());
                 Dispatcher.UIThread.RunJobs();
                 ClickButtonWithText(view.Dialogs, "Abrir");
-                for (int i = 0; i < 40 && !view.Editor.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.IsVisible, "view.Editor.IsVisible");
                 Assert.Equal("Personagens/Herói.md", view.Editor.Current!.Path);
                 window.Close();
                 return true;
@@ -297,7 +326,8 @@ public sealed partial class HeadlessUiTests
             var previous = UrbeApp.LocalStatePath;
             UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
             var file = Path.Combine(vault, ".urbe", "area.json");
-            async Task Until(Func<bool> done) { for (int i = 0; i < 300 && !done(); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); } }
+            // waits for the real completion (a background write, a dialog); 30 s is only the ceiling of a hang, never a delay, and a timeout fails here instead of letting the next step read stale state
+            async Task Until(Func<bool> done) { await UiWait.UntilAsync(() => done(), "done()"); Assert.True(done(), "timed out waiting for the background work"); }
             // the app may be writing the file right now (an exclusive write): read it when it lets go
             string Read() { try { return File.Exists(file) ? File.ReadAllText(file) : ""; } catch (IOException) { return ""; } }
             try
@@ -437,7 +467,7 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-workspace-drag.png");
                 window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
                 var moved = Path.Combine(vault, "Matemática", "Herói.md");
-                for (int i = 0; i < 300 && !File.Exists(moved); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => File.Exists(moved), "File.Exists(moved)");
                 Assert.True(File.Exists(moved));
                 Assert.False(File.Exists(Path.Combine(vault, "Personagens", "Herói.md")));
                 Assert.False(view.Editor.IsVisible);   // the drop opened nothing
@@ -456,7 +486,7 @@ public sealed partial class HeadlessUiTests
                     Dispatcher.UIThread.RunJobs();
                 }
                 window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
-                for (int i = 0; i < 300 && view.Workspace.ProjectOrder[0] != "Personagens"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Workspace.ProjectOrder[0] == "Personagens", "view.Workspace.ProjectOrder[0] == \"Personagens\"");
                 Assert.Equal(["Personagens", "Matemática"], view.Workspace.ProjectOrder);
                 Assert.Equal("", view.Workspace.Folder);   // the drop opened no box
                 window.Close();
@@ -483,7 +513,7 @@ public sealed partial class HeadlessUiTests
                 await view.OpenVaultAsync();
                 await Settle(window, view);
                 Click(Named(view.Workspace, "Constelação"));
-                for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(!(view.SkyPanel.IsVisible && Read().Length > 0)), "!(!(view.SkyPanel.IsVisible && Read().Length > 0))");
                 Assert.True(view.SkyPanel.IsVisible);
                 var kept = Read();
                 Assert.Contains("única autoridade", kept);
@@ -498,7 +528,7 @@ public sealed partial class HeadlessUiTests
                 // moving the sky makes the stars breathe; they stop a little after
                 sky.ZoomAt(new Point(400, 300), 1.1);
                 Assert.Equal(!UrbeTokens.Motion.Reduced, sky.Breathing);
-                for (int i = 0; i < 80 && sky.Breathing; i++) { await Task.Delay(50); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(sky.Breathing), "!(sky.Breathing)");
                 Assert.False(sky.Breathing);
                 sky.TapAt(sky.PointOf(hero)!.Value);
                 Assert.Equal(hero, sky.FocusedStar);
@@ -517,7 +547,7 @@ public sealed partial class HeadlessUiTests
                 // UC-61: the new screens are commands too (Ctrl+K)
                 Assert.True(view.Search.Has("ui.constellation") && view.Search.Has("ui.workspace") && view.Search.Has("ui.sidebar.toggle"));
                 Assert.True(view.Search.Execute("ui.constellation"));
-                for (int i = 0; i < 100 && !view.SkyPanel.IsVisible; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.SkyPanel.IsVisible, "view.SkyPanel.IsVisible");
                 Assert.True(view.SkyPanel.IsVisible);
                 var collapsed = view.ExplorerState.SidebarCollapsed;
                 Assert.True(view.Search.Execute("ui.sidebar.toggle"));
@@ -586,15 +616,15 @@ public sealed partial class HeadlessUiTests
                 box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 Assert.Null(explorer.Renaming);
                 var renamed = Path.Combine(vault, "Boas-vindas.md");
-                for (int i = 0; i < 300 && (!File.Exists(renamed) || File.Exists(Path.Combine(vault, "Comece.md"))); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !((!File.Exists(renamed) || File.Exists(Path.Combine(vault, "Comece.md")))), "!((!File.Exists(renamed) || File.Exists(Path.Combine(vault, \"Comece.md\"))))");
                 Assert.True(File.Exists(renamed));
                 Assert.False(File.Exists(Path.Combine(vault, "Comece.md")));
 
                 // a folder by its "⋯" → Renomear; Esc leaves it as it was
                 Assert.True(explorer.OpenFolderMenu("Personagens"));
-                for (int i = 0; i < 20 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 ClickButtonWithText(view.Dialogs, "Renomear");
-                for (int i = 0; i < 50 && explorer.Renaming is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => explorer.Renaming is not null, "explorer.Renaming is not null");
                 Assert.Equal(NotesExplorer.FolderPrefix + "Personagens", explorer.Renaming);
                 box = explorer.GetLogicalDescendants().OfType<TextBox>().First(t => AutomationProperties.GetName(t) == "Novo nome");
                 box.Text = "Gente";
@@ -630,10 +660,10 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(0, view.FirstRun.Step);
                 Snapshot(window, "native-first-run.png");
                 Click(Named(view.FirstRun, "Escolher pasta"));
-                for (int i = 0; i < 300 && view.FirstRun.Step != 1; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FirstRun.Step == 1, "view.FirstRun.Step == 1");
                 Assert.Equal(1, view.FirstRun.Step);
                 Click(Named(view.FirstRun, "Tema Sépia"));
-                for (int i = 0; i < 300 && view.FirstRun.Step != 2; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FirstRun.Step == 2, "view.FirstRun.Step == 2");
                 Assert.Contains("sepia", File.ReadAllText(Path.Combine(vault, "Personalização", "tema.json")));
                 Click(Named(view.FirstRun, "Deixar para depois"));
                 Assert.False(view.FirstRun.IsVisible);
@@ -651,7 +681,7 @@ public sealed partial class HeadlessUiTests
                 Dispatcher.UIThread.RunJobs();
                 ClickButtonWithText(again.Dialogs, "Configuração inicial");
                 await settings;
-                for (int i = 0; i < 50 && !again.FirstRun.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => again.FirstRun.IsVisible, "again.FirstRun.IsVisible");
                 Assert.True(again.FirstRun.IsVisible);
                 Assert.Equal(0, again.FirstRun.Step);   // no folder open in this window yet: it starts at the folder
                 window.Close();
@@ -681,14 +711,14 @@ public sealed partial class HeadlessUiTests
                 Assert.Contains("Abrir comandos", texts);
                 ClickButtonWithText(view.Dialogs, "Editar meus atalhos");
                 var file = Path.Combine(vault, "Personalização", "atalhos.json");
-                for (int i = 0; i < 300 && !(File.Exists(file) && view.Editor.IsVisible); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(!(File.Exists(file) && view.Editor.IsVisible)), "!(!(File.Exists(file) && view.Editor.IsVisible))");
                 Assert.Contains("ui.constellation", File.ReadAllText(file));
                 Assert.Equal("Personalização/atalhos.json", view.Editor.Current?.Path);
                 await showing;
 
                 // Ctrl+Shift+K (from the model) opens the Constelação
                 window.KeyPress(Key.K, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.K, "K");
-                for (int i = 0; i < 100 && !view.SkyPanel.IsVisible; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.SkyPanel.IsVisible, "view.SkyPanel.IsVisible");
                 Assert.True(view.SkyPanel.IsVisible);
                 window.Close();
                 return true;

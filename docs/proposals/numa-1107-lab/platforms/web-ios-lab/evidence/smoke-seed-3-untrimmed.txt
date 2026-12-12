@@ -1,0 +1,24 @@
+load_event_s=0.0 canvas_s=None first_change_after_canvas_s=None downloaded_bytes_uncompressed=9394682
+error: Failed to load resource: the server responded with a status of 404 (File not found)
+warning: [MONO] /__w/1/s/src/runtime/src/mono/mono/metadata/icall.c:6989 <disabled>
+log: 
+log: Your mono runtime and class libraries are out of sync.
+log: The out of sync library is: System.Private.CoreLib.dll
+log: 
+log: When you update one from git you need to update, compile and install
+log: the other too.
+log: Do not report this as a bug unless you're sure you have updated correctly:
+log: you probably have a broken mono install.
+log: If you see other errors or faults after this message they are probably related
+log: and you need to fix your mono install first.
+error: MONO_WASM: mono_wasm_load_runtime () failed RuntimeError: function signature mismatch
+error: MONO_WASM: function signature mismatch
+RuntimeError: function signature mismatch
+    at http://127.0.0.1:8771/_framework/dotnet.native.ymb13601ji.wasm:wasm-function[31207]:0x7e6325
+    at http://127.0.0.1:8771/_framework/dotnet.native.ymb13601ji.wasm:wasm-function[2110]:0x1043e3
+    at http://127.0.0.1:8771/_framework/dotnet.native.ymb13601ji.wasm:wasm-function[2098]:0xf79b4
+    at http://127.0.0.
+PAGEERROR: function signature mismatch
+PAGEERROR: function signature mismatch
+PAGEERROR: function signature mismatch
+PAGEERROR: function signature mismatch

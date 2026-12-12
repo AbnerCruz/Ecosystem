@@ -139,7 +139,7 @@ public static class UrbeTheme
     }
 
     // --ui-font: system UI sans-serif (Segoe UI on Windows, Roboto on Android).
-    public static FontFamily UiFont { get; private set; } = new("Segoe UI, Roboto, Inter, Helvetica Neue, Arial, sans-serif");
+    public static FontFamily UiFont { get; private set; } = new(UrbeFonts.UiStack);
     public static FontFamily MonoFont { get; } = new("Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, monospace");
     /// <summary>--ui-editor-font: the font of the notes in the Visual editor.</summary>
     public static FontFamily EditorFont { get; private set; } = UiFont;

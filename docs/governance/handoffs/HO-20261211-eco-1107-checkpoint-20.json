@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-20",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T05:50:24Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "b565678e0e80e23af9ab19dad158e7790873abbc",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Auditoria dos testes com limite de tempo absoluto em Numa/eco-sync (e6c25f5d4): 2 testes frágeis que medem complexidade (AiAuthorship, Constellation) passaram a comparar a escala t(grande)/t(pequeno) com o helper Scaling.AssertNearLinear (linear=8, quadrático=64, limite 34); os demais são seguros por construção ou ficam atrás de URBE_PERF=1 (fora do CI). Tabela em AUDITORIA-TESTES-DE-TEMPO.md.",
+    "Defeito de produto achado pela auditoria e corrigido (f530a33f1): MemoryGraph.Build procurava o alvo de cada relação varrendo todos os registros (super-linear: 6/16/50/190 ms a 2/4/8/16 mil memórias). Dicionário por id, primeiro registro vence como antes. Teste de escala falhava antes (x36,8 contra limite x34; 1,5 s a 16 mil) e passa depois, 3 execuções seguidas.",
+    "Três testes instáveis do Client corrigidos por AA (b565678e0), reproduzidos sob 4 laços de CPU: (1) NoteSyncUi offline amostrava a fase num instante arbitrário (o coordenador tenta a cada 80 ms e cada tentativa lê 'Sincronizando'); agora espera o estado real; antes 1 falha em 30, depois 0 em 30. (2) Workspace_BoxesKeepTheirLookAndOrderInAreaJson: o helper Until desistia em silêncio; agora falha alto, teto de 30 s (causa inferida, não provada isoladamente). (3) Customize_ThemeColorsFontsAndShapeReachTheRunningApp: CORRIDA REAL DE PRODUTO em Customization.SaveAsync (um segundo save durante a gravação de tema.json tentava criar o arquivo de novo -> IOException e reversão do visual); teste novo CustomizationSaveOrderTests falhava antes; SemaphoreSlim serializa as gravações.",
+    "Retificação ADV2-04b: CI de 82978977b falhou (csharp-portable e windows) por defeito real quadrático em <!--; corrigido em c724536a4 (checkpoint 19).",
+    "Anteriores: checkpoints 10-19."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client (2 rodadas) em worktree limpo do HEAD (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b565678e0",
+      "evidence": "22/22; ok; 297 casos; Core 2167/2167 (1 Skip: delta veneno); Client 802/802 e 802/802"
+    },
+    {
+      "check": "CI do PR no head b565678e0 (leitura via API)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b565678e0",
+      "evidence": "12 de 12 jobs com sucesso"
+    },
+    {
+      "check": "Client sob 4 laços de CPU (relatado pelo agente AA, não reexecutado por mim)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b565678e0",
+      "evidence": "3 execuções completas 802/0 segundo AA"
+    }
+  ],
+  "known_issues": [
+    "O CI do PR #1108 não foi reexecutado por mim após 907bf16c4: confirmar o job na próxima rodada (Mai cuida do GitHub). Não afirmo que o CI passa.",
+    "Achado aberto (decisão de contrato): delta 'veneno' no SyncEngine.Check — delta aceito pelo servidor e recusado pelo leitor lança a cada pull; o cursor não avança e as notas seguintes nunca chegam. Teste com Skip. Opções: pular e relatar o delta, ou quarentena.",
+    "Observações de projeto sem teste: página de pull limitada em registros (500) e não em bytes; recibos legados (autor nulo) servem a qualquer principal do espaço que conheça replicaId+opId; job sem expected_paths que escreve zero notas aparece como done.",
+    "As duas revisões adversárias NÃO são a revisão independente do §10.5 (mesma família de modelo, mesma operação), que continua não feita.",
+    "Commit intermediário b95f26d41 ficou com CHK-ARCH-REFS vermelho; corrigido em a20e6fe32 (HEAD verde).",
+    "Nada validado em aparelho; Web só em Chrome headless/Linux; iOS não construído; modelo da fatia vertical roteirizado.",
+    "Suspeita do AnchorAsync segue sem defeito reproduzido; só a proteção do OpenDirect está provada por mutação.",
+    "R11 e tabela tipada: só headless em pasta real do Linux, sem Android/SAF; marcas obrigatório/único/referência só valem na criação da tabela (sem migração de colunas na UI); referência por texto, sem seletor.",
+    "Muitos outros testes do Client usam laços de espera limitados (i < 300, 1,5 a 6 s) que seguem em silêncio ao estourar (HistoryUi, RenameUi, Beta70VaultUi, PublicationImages/Selection/Style...): são a fonte provável do próximo flake. Tratamento (afirmar a conclusão, teto de 30 s) ainda NÃO aplicado a eles.",
+    "Testes de tempo absoluto atrás de URBE_PERF=1 (ActivityExpansion, UxFoundation, AssistantLongChat, MemoryGraphScale) não rodam no CI e foram deixados como orçamentos de desempenho percebido para rodar isolados."
+  ],
+  "next_actions": [
+    "Varrer os laços de espera silenciosos do Client (afirmar conclusão, teto de 30 s) em lotes por arquivo.",
+    "Mai/proprietário: contrato do delta veneno; revisor independente §10.5; DEC-0074/0075; keystore; integração e releases pelo fluxo oficial.",
+    "Medição no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

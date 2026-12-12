@@ -162,6 +162,18 @@ public sealed class VisualSurface : StackPanel
         }
     }
 
+    /// <summary>
+    /// ADR-0056: a declaration this note reads changed; draws the reading again with the new values (the text of the note is the
+    /// same, so the drawings would be reused). Only while reading and not in Fonte: nothing is touched while a block is written.
+    /// </summary>
+    public bool RefreshSemanticReading()
+    {
+        if (!_readOnly || Raw) return false;
+        InvalidateDrawings();
+        Rebuild();
+        return true;
+    }
+
     private bool _hideFrontmatter;
 
     /// <summary>The frontmatter block is not drawn (the properties form shows it); the text keeps it.</summary>
@@ -672,6 +684,7 @@ public sealed class VisualSurface : StackPanel
         };
         // seals drawn where they belong (one per block, after its text), whatever an older version left in the file (UC-51)
         var shown = AiAuthorship.Canonical(source);
+        if (_readOnly && !Raw && SemanticReading is { } reading) shown = reading(shown);
         // Fonte by blocks: each block drawn as its own Markdown, plain, so a long note costs one block per key
         Control drawn;
         if (Raw)
@@ -758,6 +771,9 @@ public sealed class VisualSurface : StackPanel
     }
 
     public Func<string, string?>? ProgressNoteResolver { get; set; }
+
+    /// <summary>Reading only (ADR-0056): a block's text as it reads, the references of the notes shown as their values (null: as written).</summary>
+    public Func<string, string>? SemanticReading { get; set; }
     public Func<string, Task<string?>>? DataReader { get; set; }
     public Func<string, Task<string?>>? AskProgress { get; set; }
 

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-35",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T04:01:00Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "fdb26164f",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-mai-numa/ProvaBHarness.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-b-app/"
+  ],
+  "work_completed": [
+    "Prova B pelo aplicativo real (Urbe.Desktop linux-x64 sob Xvfb, entrada X11 real) contra eco-sync real e servidor real da Mai em loopback com o modelo HTTP roteirizado (SIMULADO): sync e Mai configurados pela interface, curso pedido pela interface, app fechado (kill -9) com o trabalho em andamento, Mai concluiu sozinha, reaberto com 4 notas chegadas pela Sincronizacao, nota editada na interface, novo kill -9 e reabertura com a edicao preservada, pedido 'Pronto 4 de 4'. Sem injetar notas nem contornar a interface; harness opt-in so sobe servicos."
+  ],
+  "verification": [
+    {
+      "check": "Prova B pelo aplicativo (Linux X11 real, capturas)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "fdb26164f",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-B-APP-LINUX.md e evidence/prova-b-app/*.png; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; modelo simulado, nao IA real; loopback sem TLS; so a jornada feliz pela interface (aprovacao, orcamento, revogacao so nos testes HTTP).",
+    "tests/eco-sync-mai-numa continua fora de qualquer workflow de CI; o harness e opt-in por ECO_PROVAB_DIR."
+  ],
+  "next_actions": [
+    "Mai re-executa a Prova B no head; revisao independente; Android/iOS/macOS/Windows e DEC-0074/0075 dependem do proprietario."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}

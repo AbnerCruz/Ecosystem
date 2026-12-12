@@ -66,16 +66,25 @@ public sealed class ConstellationTests
     {
         // UC-72: a big vault — every star placed once, fast; no two stars on top of each other; reopening moves none
         var notes = Enumerable.Range(0, 5000).Select(i => ("id" + i, "Projeto " + (i % 40) + "/Pasta " + (i % 7) + "/Nota " + i + ".md")).ToList();
-        var watch = System.Diagnostics.Stopwatch.StartNew();
         var sky = new Constellation();
         Assert.True(sky.Update(notes));
         var json = sky.Serialize();
         var again = Constellation.Parse(json, out var future);
         Assert.False(again.Update(notes));
-        watch.Stop();
         Assert.False(future);
         Assert.Equal(5000, again.Stars.Count);
-        Assert.True(watch.ElapsedMilliseconds < 2000, watch.ElapsedMilliseconds + " ms");
+        // not a wall-clock limit (a shared runner is several times slower than a laptop): placing, saving and reopening must
+        // grow about linearly with the vault — a quadratic placement would take about 64 times longer on 8 times the notes
+        Scaling.AssertNearLinear(n =>
+        {
+            var many = Enumerable.Range(0, n).Select(i => ("id" + i, "Projeto " + (i % 40) + "/Pasta " + (i % 7) + "/Nota " + i + ".md")).ToList();
+            return () =>
+            {
+                var s = new Constellation();
+                s.Update(many);
+                Constellation.Parse(s.Serialize(), out _);
+            };
+        }, 2500, 20000);
         var grid = again.Stars.GroupBy(st => ((long)Math.Floor(st.X / Constellation.Step), (long)Math.Floor(st.Y / Constellation.Step))).ToDictionary(g => g.Key, g => g.ToList());
         foreach (var star in again.Stars)
         {

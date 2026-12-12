@@ -46,7 +46,7 @@ public sealed partial class HeadlessUiTests
             var html = PublicationHtml.Export(view.PublicationsStudio.Project!, new PublicationSourceCatalog(view.Documents!)).Html;
             Assert.Contains("Resolva.", html);
             Assert.DoesNotContain("Fora.", html);
-            Assert.DoesNotContain("Resolva", File.ReadAllText(System.IO.Path.Combine(vault, "Publicações", "Só exercícios.publication.json")));
+            Assert.DoesNotContain("Resolva", (await ReadSavedAsync(System.IO.Path.Combine(vault, "Publicações", "Só exercícios.publication.json"))));
             view.PublicationsStudio.Close();
 
             // a tag no note has is told, and nothing is created

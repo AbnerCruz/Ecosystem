@@ -1,0 +1,19 @@
+1. conta de desenvolvimento: token estático registrado no servidor eco-sync (sem cadastro real; ADR-0053)
+screenshot 01-phone-sync-off.png [phone] sync-line="" status=Off pending=0
+screenshot 02-phone-sync-settings-dialog.png [phone] sync-line="" status=Off pending=0
+screenshot 03-phone-synced-online.png [phone] sync-line="Tudo sincronizado às 17:41" status=UpToDate pending=0
+2. phone: sync ligado, primeira sincronização OK: Tudo sincronizado às 17:41
+3. servidor PARADO (offline)
+screenshot 04-phone-offline-pending.png [phone] sync-line="4 alterações para enviar · sem conexão" status=Pending+offline pending=4
+3. phone offline: 4 alterações para enviar · sem conexão
+3. notas no disco do phone: Bem-vindo.md, Ideia offline.md, Viagem/Roteiro.md
+screenshot 05-phone-reopened-still-pending.png [phone] sync-line="4 alterações para enviar · sem conexão" status=Pending+offline pending=4
+3b. phone reaberto (nova instância de MainView, mesmas pastas), servidor ainda parado: 4 alterações para enviar · sem conexão
+4. servidor RELIGADO (mesma porta e banco)
+screenshot 06-phone-reconnected-synced.png [phone] sync-line="Tudo sincronizado às 17:41" status=UpToDate pending=0
+4. phone: Tudo sincronizado às 17:41; fases: Off > Pending > Syncing > UpToDate > Pending > Syncing > Pending+offline > Syncing > Pending+offline > Syncing > Pending+offline > Syncing > Pending+offline > Pending > Syncing > Pending+offline > Syncing > Pending+offline > Syncing > UpToDate > Syncing > UpToDate
+screenshot 07-desktop-received.png [desktop] sync-line="Tudo sincronizado às 17:41" status=UpToDate pending=0
+5. ids phone={"Bem-vindo.md":"doc_8894ca67-ac1c-410a-bb5c-548021c978eb","Ideia offline.md":"doc_57d66d6f-fd25-4b39-9cc0-2284747479b3","Viagem/Roteiro.md":"doc_b214d6d1-7fc2-413b-b60a-e20ff2ef2c3e"} desktop={"Bem-vindo.md":"doc_8894ca67-ac1c-410a-bb5c-548021c978eb","Ideia offline.md":"doc_57d66d6f-fd25-4b39-9cc0-2284747479b3","Viagem/Roteiro.md":"doc_b214d6d1-7fc2-413b-b60a-e20ff2ef2c3e"}
+5. desktop recebeu Bem-vindo.md, Ideia offline.md, Viagem/Roteiro.md (bytes idênticos aos do phone, ids iguais)
+screenshot 08-phone-after-desktop-edit.png [phone] sync-line="Tudo sincronizado às 17:41" status=UpToDate pending=0
+6. edição do desktop chegou ao phone

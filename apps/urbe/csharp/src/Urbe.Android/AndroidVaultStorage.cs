@@ -64,6 +64,16 @@ public sealed class AndroidVaultStorage : IUrbeVaultStorage
     public bool IsConnected => _tree is not null && _baseline is not null;
     public string? AtlasVaultSessionKey => _tree?.ToString();
 
+    /// <summary>
+    /// The sync state of this replica (journal, cursor, opt-in), in the app's private files, one folder per vault
+    /// (<c>files/sync/&lt;hash of the tree&gt;</c>): device state, never inside the SAF folder of the person's notes, so the vault the
+    /// guard compares and the backups the app makes never contain it. Created only when written to. Written without the Android workload: NOT
+    /// compiled here and NOT tested on a device.
+    /// </summary>
+    public Urbe.Core.Assistant.IAssistantStorage? OpenSyncStorage() =>
+        _tree is null || UrbeApp.AssistantFolder is not { } assistant ? null
+        : new Urbe.Core.Assistant.FolderAssistantStorage(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(assistant) ?? assistant, "sync", ReaderSessionCatalog.VaultKey(_tree.ToString() ?? "")));
+
     public IImportStorage? ImportStorage => _tree is null ? null : new Importer(this);
 
     /// <summary>The folder for ImportTransaction: every file (attachments and .urbe too), under the host's lock.</summary>
@@ -103,6 +113,13 @@ public sealed class AndroidVaultStorage : IUrbeVaultStorage
         {
             if (FindDocument(Tree, path) is { } uri && !DocumentsContract.DeleteDocument(Resolver, uri))
                 throw new IOException("O provedor recusou excluir " + path);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask EnsureFolderAsync(string path, CancellationToken cancellationToken)
+        {
+            EnsureDirectory(Tree, path);
+            if (FindDocument(Tree, path) is null) throw new IOException("A pasta criada não passou na verificação: " + path);
             return ValueTask.CompletedTask;
         }
     }

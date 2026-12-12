@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-39",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:28:46Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "2bc37fd1a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-MULTINOTA-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-b-multinota/"
+  ],
+  "work_completed": [
+    "Prova B, aprovacao com varias notas pelo Numa real no Linux (X11 real): curso de 3 notas; aprovacao pedida por nota exata (01, depois 02, depois 03); aprovar 01 e 02 escreve so elas (recibos written, autor mai-writer, sha256 em disco = recibo); recusar 03 nao escreve nada e nao afeta as anteriores; pedido termina Falhou com artifacts_unconfirmed (A-1 ja registrado). Sem mudanca de codigo de produto, contrato ou permissao."
+  ],
+  "verification": [
+    {
+      "check": "Prova B aprovacao multi-nota pelo aplicativo (Linux X11 real, capturas e snapshots)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2bc37fd1a",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-B-MULTINOTA-APP-LINUX.md e evidence/prova-b-multinota; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; modelo simulado, nao IA real; loopback sem TLS.",
+    "A-1 (recusa exibida como Falhou) segue com a equipe da Mai.",
+    "Orcamento pela interface nao provado (harness so declared_free); aprovacao com app fechado e queda durante aprovacao nao provadas pela interface."
+  ],
+  "next_actions": [
+    "Orcamento pela interface (provedor priced no harness e limite no formulario); re-execucao pela Mai no head; revisao independente."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}

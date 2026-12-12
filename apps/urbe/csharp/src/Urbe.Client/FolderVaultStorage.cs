@@ -261,7 +261,28 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
             if (File.Exists(full)) File.Delete(full);
             return ValueTask.CompletedTask;
         }
+
+        public ValueTask EnsureFolderAsync(string path, CancellationToken cancellationToken)
+        {
+            var full = Inside(Root, path);
+            // every step must be a real folder: never a file, never a link out of the vault (as CreateDirectoryAsync)
+            var current = Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar);
+            foreach (var segment in Segments(path))
+            {
+                current = Path.Combine(current, segment);
+                if (File.Exists(current)) throw new IOException("Já existe um arquivo com esse nome: " + path);
+                if (Directory.Exists(current) && new DirectoryInfo(current).LinkTarget is not null)
+                    throw new IOException("A pasta é um atalho e não pode ser usada: " + path);
+            }
+            Directory.CreateDirectory(full);
+            if (!Directory.Exists(full)) throw new IOException("A pasta criada não passou na verificação: " + path);
+            return ValueTask.CompletedTask;
+        }
     }
+
+    /// <summary>The sync state of this replica, in <c>.urbe/sync</c> of the folder; created only when written to.</summary>
+    public Urbe.Core.Assistant.IAssistantStorage? OpenSyncStorage() =>
+        _root is null ? null : new Urbe.Core.Assistant.FolderAssistantStorage(Path.Combine(_root, ".urbe", "sync"));
 
     public string? VaultName => _root is null ? null : Path.GetFileName(Path.GetFullPath(_root).TrimEnd(Path.DirectorySeparatorChar));
 
@@ -428,6 +449,18 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         finally { _gate.Release(); }
     }
 
+    public async Task<string?> FileStampAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_root is not { } root || ExistingFile(root, path) is not { } full) return null;
+            var info = new FileInfo(full);
+            return info.Length + ":" + info.LastWriteTimeUtc.Ticks;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<VaultFileRead?> ReadFileAsync(string path, long maxBytes, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -549,6 +582,7 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
             var snapshot = VaultReader.Read(files, UrbeApp.InstalledVersion);
             if (snapshot.IsReadOnly || snapshot.FutureFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Formato futuro de vault ou arquivo protegido: escrita recusada.");
+            snapshot.EnsureNotCaseCollision(path);
             var existing = snapshot.Documents.SingleOrDefault(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase));
             if (!create && existing?.Text is null)
                 throw new InvalidDataException("O arquivo não pôde ser lido como texto seguro.");
@@ -788,6 +822,8 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         foreach (var (entry, path) in Entries(root, token))
         {
             if (entry is not FileInfo file || (!includeAll && !IsIncluded(path))) continue;
+            // this replica's sync state is not vault content: never part of the baseline, an export or a restore
+            if (path.StartsWith(".urbe/sync/", StringComparison.OrdinalIgnoreCase)) continue;
             if (file.Length > InMemoryTextBytes && !includeAll && !IsSupportedNote(path) && !path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase)) continue;
             files.Add(new VaultFile(path, ReadListed(file)));
         }
@@ -841,8 +877,18 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         path.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase) ||
         VaultTextFiles.IsText(path);
 
-    private static IReadOnlyDictionary<string, VaultFile> Snapshot(IEnumerable<VaultFile> files) =>
-        new ReadOnlyDictionary<string, VaultFile>(files.ToDictionary(f => f.Path, f => f, StringComparer.OrdinalIgnoreCase));
+    /// <summary>
+    /// The files by path, case-insensitively. Files that differ only by case (a case-sensitive disk; F3) all stay:
+    /// the ordinal-first has its path as key, the others a key made of their exact path, so the reader still sees every
+    /// file and a change to any of them is still noticed.
+    /// </summary>
+    private static IReadOnlyDictionary<string, VaultFile> Snapshot(IEnumerable<VaultFile> files)
+    {
+        var map = new Dictionary<string, VaultFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files.OrderBy(f => f.Path, StringComparer.Ordinal))
+            if (!map.TryAdd(f.Path, f)) map.Add("\0caixa\0" + Convert.ToHexString(Encoding.UTF8.GetBytes(f.Path)), f);
+        return new ReadOnlyDictionary<string, VaultFile>(map);
+    }
 
     private static void EnsureUnchanged(IReadOnlyDictionary<string, VaultFile> original, IEnumerable<VaultFile> current)
     {

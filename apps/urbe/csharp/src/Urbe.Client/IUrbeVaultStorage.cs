@@ -50,6 +50,13 @@ public interface IUrbeVaultStorage
     Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("Este armazenamento ainda não cria pastas.");
 
+    /// <summary>
+    /// Where this replica keeps its note-sync state for this vault (the opt-in settings, the journal): a storage rooted
+    /// at <c>.urbe/sync</c>, which the vault's own reading never lists (never exported, restored or checked as vault
+    /// content: it belongs to this device). Nothing is created by asking. Null: a host that cannot sync notes.
+    /// </summary>
+    Urbe.Core.Assistant.IAssistantStorage? OpenSyncStorage() => null;
+
     /// <summary>The name of the vault's folder (Disco.cidade in the 1.8.4: the brand shows it), or null.</summary>
     string? VaultName => null;
 
@@ -99,6 +106,12 @@ public interface IUrbeVaultStorage
     /// null when there is no remembered folder, the file is missing, is a link or is not UTF-8 text.
     /// </summary>
     Task<string?> PeekTextAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// A cheap token that changes when the file changes (size and last write), so sync can tell a touched attachment from an untouched
+    /// one without reading it. Null when the host cannot tell (the file is then read when sync looks at it) or the file is not there.
+    /// </summary>
+    Task<string?> FileStampAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
 
     /// <summary>
     /// Renames or moves ONE attachment of the vault (renomearAsset / moverAsset): a file that is not a note or text
@@ -222,6 +235,8 @@ public interface IUrbeVaultStorage
         if (string.Equals(from, to, StringComparison.Ordinal))
             throw new InvalidOperationException("O arquivo já tem esse nome: " + to);
         var snapshot = VaultReader.Read(files);
+        snapshot.EnsureNotCaseCollision(from);
+        snapshot.EnsureNotCaseCollision(to);
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, from, StringComparison.OrdinalIgnoreCase) || string.Equals(f, to, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("Formato futuro de vault, arquivo protegido ou operação interrompida: escrita recusada.");
@@ -256,6 +271,7 @@ public interface IUrbeVaultStorage
         ArgumentNullException.ThrowIfNull(trashJson);
         EnsureWritableTextPath(path);
         var snapshot = VaultReader.Read(files);
+        snapshot.EnsureNotCaseCollision(path);
         var trashPath = files.FirstOrDefault(f => string.Equals(f.Path, LegacyTrash.Path, StringComparison.OrdinalIgnoreCase))?.Path ?? LegacyTrash.Path;
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase) || string.Equals(f, trashPath, StringComparison.OrdinalIgnoreCase)))
@@ -300,6 +316,7 @@ public interface IUrbeVaultStorage
         if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Count) throw new ArgumentException("Um arquivo aparece duas vezes.", nameof(paths));
         foreach (var path in paths) EnsureWritableTextPath(path);
         var snapshot = VaultReader.Read(files);
+        foreach (var path in paths) snapshot.EnsureNotCaseCollision(path);
         var trashPath = files.FirstOrDefault(f => string.Equals(f.Path, LegacyTrash.Path, StringComparison.OrdinalIgnoreCase))?.Path ?? LegacyTrash.Path;
         if (snapshot.IsReadOnly || snapshot.RecoveredFromJournal ||
             snapshot.FutureFiles.Any(f => string.Equals(f, trashPath, StringComparison.OrdinalIgnoreCase) || paths.Contains(f, StringComparer.OrdinalIgnoreCase)))

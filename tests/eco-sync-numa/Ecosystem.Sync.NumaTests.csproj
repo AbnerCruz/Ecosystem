@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Integration of the Numa (Urbe) note sync with the eco-sync server over real HTTP on loopback.
+    Lives outside both components on purpose: Urbe never references platform/eco-sync (it follows the wire schema only),
+    and the server never references Urbe. This project is the only place that knows both (NN-002, NN-007).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\platform\eco-sync\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
+    <ProjectReference Include="..\..\apps\urbe\csharp\src\Urbe.Client\Urbe.Client.csproj" />
+    <ProjectReference Include="..\..\apps\institution\src\Institution.Core\Institution.Core.csproj" />
+    <Content Include="..\..\platform\eco-sync\profiles\**\*.json" Link="profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\TestHost.cs" Link="Support\TestHost.cs" />
+    <Compile Include="..\..\platform\eco-sync\tests\Ecosystem.Sync.Tests\Support\Wire.cs" Link="Support\Wire.cs" />
+    <Compile Include="..\..\apps\institution\tests\Institution.Tests\Harness.cs" Link="Support\MaiHarness.cs" />
+  </ItemGroup>
+</Project>

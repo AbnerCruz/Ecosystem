@@ -402,6 +402,10 @@ public sealed class SearchFeature
         Register("study.newSession", "Nova sessão de estudo", "Estudo", () => _ = view.CreateStudySessionAsync());
         Register("study.sessions", "Abrir sessão de estudo", "Estudo", () => _ = view.ShowStudySessionsAsync());
         Register("study.podcastAudio", "Gerar áudio do podcast", "Estudo", () => { if (view.Editor.Current is { } n) _ = view.SpeakPodcastAsync(n.Path); }, () => view.CanSpeakPodcast(view.Editor.Current?.Path));
+        Register("data.table", "Tabela de dados", "Dados", view.ShowTypedData, () => view.Documents is not null);
+        Register("semantic.rename", "Renomear referência @Nome", "Editor", () => _ = view.RenameSemanticAsync(), () => view.Editor.IsVisible);
+        Register("semantic.inspect", "Inspetor semântico (@Nome)", "Editor", () => view.ShowSemanticInspector(), () => view.Editor.IsVisible);
+        Register("semantic.rename.undo", "Desfazer renomeação de referência", "Editor", () => _ = view.UndoSemanticRenameAsync(), () => view.CanUndoSemanticRename);
         Register("study.infographic", "Gerar infográfico da nota", "Estudo", () => { if (view.Editor.Current is { } n) _ = view.MakeInfographicAsync(n.Path); }, () => view.CanMakeInfographic(view.Editor.Current?.Path));
         Register("publications.fromTag", "Nova publicação de uma tag", "Publicações", () => _ = view.CreatePublicationFromTagAsync());
         Register("publications.fromSearch", "Nova publicação de uma busca", "Publicações", () => _ = view.CreatePublicationFromSearchAsync());
@@ -410,6 +414,8 @@ public sealed class SearchFeature
         Register("workspace.cleanOrphans", "Limpar referências órfãs", "Workspace", () => _ = view.CleanOrphansAsync());
         Register("workspace.diagnostics", "Diagnóstico do workspace", "Workspace", () => _ = view.ShowDiagnosticsAsync());
         Register("workspace.appData", "Dados do aplicativo", "Workspace", () => _ = view.ShowAppDataAsync());
+        Register("workspace.sync", "Sincronização", "Workspace", () => _ = view.ShowSyncSettingsAsync());
+        Register("workspace.mai", "Pedir à Mai", "Workspace", () => _ = view.ShowMaiAsync());
         Register("tutorial.menu", "Tutorial: abrir ou restaurar", "Ajuda", () => _ = view.ShowTutorialMenuAsync());
         Register("ui.settings", "Configurações", "Aplicativo", () => _ = view.ShowSettingsAsync());
         Register("ui.assistant", "Assistente", "Aplicativo", view.ToggleAssistant);

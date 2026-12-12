@@ -44,12 +44,7 @@ public sealed partial class HeadlessUiTests
         Dispatcher.UIThread.RunJobs();
         await next();
         // a restore reopens the vault: frames are ticked until the flow ends
-        for (int i = 0; i < 600 && !menu.IsCompleted; i++)
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+        await UiWait.UntilAsync(() => menu.IsCompleted, "menu.IsCompleted", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         if (!menu.IsCompleted)
             throw new TimeoutException("A ação não terminou. Na tela: " + string.Join(" | ", view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));
         await menu;
@@ -59,12 +54,7 @@ public sealed partial class HeadlessUiTests
     private static async Task UntilDialogSays(MainView view, string text)
     {
         bool Shown() => view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text);
-        for (int i = 0; i < 500 && !Shown(); i++)
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+        await UiWait.UntilAsync(() => Shown(), "Shown()", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         Assert.Contains(text, view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
     }
 
@@ -75,12 +65,7 @@ public sealed partial class HeadlessUiTests
         await Task.Delay(30);
         Dispatcher.UIThread.RunJobs();
         await next();
-        for (int i = 0; i < 1500 && !flow.IsCompleted; i++)
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+        await UiWait.UntilAsync(() => flow.IsCompleted, "flow.IsCompleted", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         await flow;
     }
 
@@ -385,7 +370,7 @@ public sealed partial class HeadlessUiTests
                     ClickButtonWithText(view.Dialogs, "Continuar");
                     await Pump(200);
                     ClickButtonWithText(view.Dialogs, "Restaurar com backup");
-                    for (int i = 0; i < 100 && !view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Preferências do backup"); i++) await Pump(40);
+                    await UiWait.UntilAsync(() => view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Preferências do backup"), "view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == \"Preferências do backup\")");
                     ClickButtonWithText(view.Dialogs, "Aplicar preferências");
                     await Pump(200);
                 });

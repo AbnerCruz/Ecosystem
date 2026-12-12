@@ -30,6 +30,9 @@ public sealed partial class KnowledgeIndex : IDisposable
     // token posting order does not need to be stored as a list.
     private readonly Dictionary<string, HashSet<string>> _tokens =
         new(StringComparer.Ordinal);
+    // F4: every name a link can use (title, path with and without the extension, then properties' aliases) and the notes
+    // that answer to it; more than one is an ambiguous link. The graph above keeps resolving to one, as before.
+    private readonly Dictionary<string, List<string>> _names = new(StringComparer.Ordinal);
     private ProjectTags _projects = ProjectTags.Empty;
 
     public KnowledgeIndex(DocumentStore store)
@@ -57,6 +60,7 @@ public sealed partial class KnowledgeIndex : IDisposable
         _outgoing.Clear();
         _incoming.Clear();
         _tokens.Clear();
+        _names.Clear();
 
         var all = _store.List();
         _projects = ProjectTags.Of(all);
@@ -68,12 +72,18 @@ public sealed partial class KnowledgeIndex : IDisposable
             aliases[Normalize(document.Title)] = document.Id;
             aliases[Normalize(ArtifactModel.WithoutNoteExtension(document.Path))] = document.Id;
             aliases[Normalize(document.Path)] = document.Id;
+            Add(_names, document.Title, document.Id);
+            Add(_names, ArtifactModel.WithoutNoteExtension(document.Path), document.Id);
+            Add(_names, document.Path, document.Id);
         }
 
         // the aliases of the properties (aliases: [a, b]): a link written with one reaches the note, after titles and paths
         foreach (var document in all.Where(document => ArtifactModel.Linkable(document.Path) && document.Content.StartsWith("---", StringComparison.Ordinal)))
             foreach (var alias in NoteProperties.AliasesOf(document.Content))
+            {
                 aliases.TryAdd(Normalize(alias), document.Id);
+                if (!_names.ContainsKey(Normalize(alias))) Add(_names, alias, document.Id);
+            }
 
         foreach (var document in all)
         {
@@ -140,6 +150,36 @@ public sealed partial class KnowledgeIndex : IDisposable
                 .Where(document => document is not null)
                 .Cast<UrbeDocument>()
                 .ToArray());
+    }
+
+    /// <summary>
+    /// F4: the links of a note that do not lead to exactly one note: a wiki link or a Markdown link to a note that is not in
+    /// the vault (<see cref="BrokenLinkReason.Missing"/>), or a wiki link whose name more than one note answers to
+    /// (<see cref="BrokenLinkReason.Ambiguous"/>, with the candidates). Links to other files (an image, a PDF) are not
+    /// judged here: this index knows the notes only. The text of the note is not changed.
+    /// </summary>
+    public IReadOnlyList<BrokenLink> Unresolved(string? idOrPath)
+    {
+        Fresh();
+        if (_store.Get(idOrPath) is not { } document) return [];
+        var broken = new List<BrokenLink>();
+        foreach (var site in DocumentModel.ParseLinkSites(document.Content))
+        {
+            if (BrokenLinks.IsOtherFile(site.Target)) continue;
+            var ids = _names.GetValueOrDefault(Normalize(site.Target));
+            if (ids is null || ids.Count == 0) broken.Add(new BrokenLink(BrokenLinkKind.Wiki, site.Target, BrokenLinkReason.Missing, [], site.Line, site.Embed));
+            else if (ids.Count > 1)
+                broken.Add(new BrokenLink(BrokenLinkKind.Wiki, site.Target, BrokenLinkReason.Ambiguous,
+                    ids.Select(id => _store.Get(id)?.Path).OfType<string>().Order(StringComparer.Ordinal).ToArray(), site.Line, site.Embed));
+        }
+        if (ArtifactModel.IsNote(document.Path))
+            foreach (var target in LinkRename.MarkdownTargets(document.Content, document.Path))
+            {
+                if (!ArtifactModel.IsNote(target.Target)) continue;
+                if (target.Candidates.Any(c => _store.Get(c) is not null)) continue;
+                broken.Add(new BrokenLink(BrokenLinkKind.Markdown, target.Target, BrokenLinkReason.Missing, [], target.Line, false));
+            }
+        return broken;
     }
 
     /// <summary>The folder notes that give tags to what is inside their folders (DEC-0058).</summary>

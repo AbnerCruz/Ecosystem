@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-45",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T11:29:44Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "de6f6adbc",
+  "commit": null,
+  "pr": null,
+  "files_changed": ["docs/governance/handoffs/HO-20261212-eco-1107-checkpoint-45.json"],
+  "work_completed": [
+    "Registro de relato recebido por mensagem entre sessoes (12/12 11:29Z, com Allow do usuario) de tres decisoes atribuidas ao proprietario: (1) recuperacao #41: opcao B, geracao de historico fora do banco trocada na restauracao + reconciliacao, com exclusao local diante de edicao nao vista de outro aparelho virando copia de conflito; (2) DEC-0075: opcao B, Web com head Avalonia.Browser nativo C#, iOS e macOS assinado adiados ate haver conta Apple autorizada, sem despesa; (3) DEC-0074: adiada ate a implantacao do servidor, decidir IdP, banco e hospedagem juntos (opcao A). Isto e um relato, nao o registro da decisao: decisions.json segue com DEC-0074 e DEC-0075 em pending e nenhum ADR foi alterado."
+  ],
+  "verification": [],
+  "known_issues": [
+    "As decisoes relatadas ainda nao constam como respondidas no portal/decisions.json (ADR-0007: o proprietario responde clicando no portal; agente nao responde por ele). Sem esse registro nao inicio implementacao que mude protocolo, contrato ou modelo de dados (NN-009, NN-011): geracao de historico/reconciliacao do #41 e novo head Web."
+  ],
+  "next_actions": [
+    "Quando o registro oficial das tres decisoes existir (resposta no portal), aplicar as consequencias nos documentos dependentes e implementar em branch isolada: #41 opcao B (geracao de historico + reconciliacao com exclusao-vira-copia-de-conflito), head Web Avalonia.Browser; DEC-0074 permanece pendente ate a implantacao do servidor.",
+    "Preparar apenas material de proposta (sem codigo de protocolo) se solicitado."
+  ],
+  "blockers": ["Registro oficial das decisoes relatadas (proprietario, via portal)."],
+  "decisions_required": ["DEC-0074", "DEC-0075"],
+  "normative_sources": [
+    "docs/governance/decisions.json",
+    "docs/governance/communication.md",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-DETECCAO-RESTAURACAO.md"
+  ],
+  "invariants": [
+    {"id": "NN-009", "evidence": "Decisao relatada em conversa e registrada aqui como relato; nao sustenta implementacao ate persistir em fonte canonica."},
+    {"id": "NN-011", "evidence": "Nenhuma mudanca de protocolo, contrato ou modelo de dados feita."}
+  ]
+}

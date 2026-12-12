@@ -23,12 +23,12 @@ public sealed partial class HeadlessUiTests
         async Task Click(string label)
         {
             bool Has() => view.Dialogs.IsOpen && view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label);
-            for (int i = 0; i < 200 && !Has(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => Has(), "Has()");
             ClickButtonWithText(view.Dialogs, label);
         }
         async Task Type(string text, string confirm)
         {
-            for (int i = 0; i < 200 && !view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(), "view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any()");
             view.Dialogs.GetLogicalDescendants().OfType<TextBox>().First().Text = text;
             ClickButtonWithText(view.Dialogs, confirm);
             for (int i = 0; i < 5; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
@@ -65,7 +65,16 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             var mapFile = Path.Combine(vault, "Estudos", "Física.grafo.json");
             var newtonBefore = File.ReadAllText(Path.Combine(vault, "Newton.md"));
-            bool OnMap() => Urbe.Core.GraphDocument.Parse(File.ReadAllText(mapFile)).Nodes.Any(n => n.Label == "Dúvida minha: e a terceira lei?");
+            // the app may still be writing the map when the test looks (CI: "being used by another process", 18:36 run): a read that finds the
+            // file held is made again for a moment; any other failure, and a file that stays held, still fail the test
+            bool OnMap()
+            {
+                for (var attempt = 0; ; attempt++)
+                {
+                    try { return Urbe.Core.GraphDocument.Parse(File.ReadAllText(mapFile)).Nodes.Any(n => n.Label == "Dúvida minha: e a terceira lei?"); }
+                    catch (IOException) when (attempt < 100) { Thread.Sleep(20); }
+                }
+            }
             Assert.True(OnMap());
             var again = view.OpenStudySessionAsync(path!);
             await Click("Mapa da sessão");
@@ -85,7 +94,7 @@ public sealed partial class HeadlessUiTests
             await ((IAssistantApp)view).SaveNoteAsync(view.Documents!.Get("Newton.md")!, "# Newton\n\nF = m·a, a segunda lei.\n");
             await Settle(window, view);
             var changed = view.OpenStudySessionAsync(path!);
-            for (int i = 0; i < 200 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Marcar como revistas"); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Marcar como revistas"), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Marcar como revistas\")");
             var shown = string.Join(" | ", view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
             Assert.True(shown.Contains("Mudaram desde a última vez: Newton.md (texto)"), shown);
             ClickButtonWithText(view.Dialogs, "Marcar como revistas");

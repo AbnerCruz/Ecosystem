@@ -28,7 +28,7 @@ public sealed partial class HeadlessUiTests
                     Source("Viagem/programa.exe", [0x4d, 0x5a])
                 ]);
                 var import = view.ImportSelectionAsync(selection);
-                for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 await Settle(window, view);
                 var texts = view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
                 Assert.Contains(texts, t => t.Contains("1 anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto.", StringComparison.Ordinal));

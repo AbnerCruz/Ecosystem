@@ -11,6 +11,14 @@ public sealed class VaultArchiveExportOptions
     public int? VaultFormatVersion { get; init; }
     public DateTimeOffset Now { get; init; } = DateTimeOffset.UtcNow;
     public VaultExportState? State { get; init; }
+
+    /// <summary>
+    /// The folders of the vault (empty ones included), written as ZIP directory entries ("Pasta/") so an empty folder
+    /// survives the backup (NUM-R23.11). They are not listed in urbe-export.json (the manifest format is unchanged) and
+    /// readers that ignore directory entries, as the earlier ones do, lose nothing but the empty folders. Hidden
+    /// folders (".urbe") and unsafe paths are skipped.
+    /// </summary>
+    public IReadOnlyList<string>? Folders { get; init; }
 }
 
 public sealed class VaultArchiveExportResult
@@ -39,8 +47,10 @@ public sealed class VaultArchiveImportResult
         VaultExportManifestState manifestState,
         VaultExportManifest? manifest,
         VaultExportVerification? verification,
-        string? rootPrefix)
+        string? rootPrefix,
+        IReadOnlyList<string>? folders = null)
     {
+        Folders = folders ?? [];
         Files = files;
         ManifestState = manifestState;
         Manifest = manifest;
@@ -49,6 +59,8 @@ public sealed class VaultArchiveImportResult
     }
 
     public IReadOnlyDictionary<string, VaultFile> Files { get; }
+    /// <summary>The folders the archive lists as directory entries (empty ones included), relative to the vault, sorted.</summary>
+    public IReadOnlyList<string> Folders { get; }
     public VaultExportManifestState ManifestState { get; }
     public VaultExportManifest? Manifest { get; }
     public VaultExportVerification? Verification { get; }
@@ -108,6 +120,9 @@ public static class VaultArchive
                 stream.Write(file.Bytes.Span);
             }
 
+            foreach (var folder in ExportFolders(options.Folders))
+                zip.CreateEntry(folder + "/");
+
             var manifestEntry = zip.CreateEntry(
                 VaultExportManifest.FileName,
                 CompressionLevel.Optimal);
@@ -137,6 +152,13 @@ public static class VaultArchive
                 !string.IsNullOrEmpty(entry.Name) &&
                 !entry.FullName.Contains("__MACOSX", StringComparison.Ordinal))
             .ToArray();
+        // directory entries ("Pasta/"): the empty folders of the vault (NUM-R23.11); old archives have none
+        var directoryNames = zip.Entries
+            .Where(entry => string.IsNullOrEmpty(entry.Name) && entry.FullName.EndsWith('/') &&
+                            !entry.FullName.Contains("__MACOSX", StringComparison.Ordinal))
+            .Select(entry => NormalizeZipEntryName(entry.FullName).TrimEnd('/'))
+            .Where(name => name.Length > 0)
+            .ToArray();
 
         if (entries.Length > limits.FileCount || entries.Sum(e => e.Length) > limits.TotalBytes || entries.Any(e => e.Length > limits.FileBytes))
             throw new InvalidDataException("ZIP excede o limite seguro de importação.");
@@ -152,6 +174,7 @@ public static class VaultArchive
             _ = NormalizeArchivePath(rawName);
 
         var rootPrefix = DetectRootPrefix(rawNames);
+        var folders = ImportFolders(directoryNames, rootPrefix);
         var files = new Dictionary<string, VaultFile>(StringComparer.OrdinalIgnoreCase);
 
         for (var i = 0; i < entries.Length; i++)
@@ -186,7 +209,8 @@ public static class VaultArchive
                 VaultExportManifestState.Absent,
                 null,
                 null,
-                rootPrefix);
+                rootPrefix,
+                folders);
         }
 
         var parse = VaultExportManifestCodec.Parse(manifestFile.Bytes);
@@ -198,7 +222,8 @@ public static class VaultArchive
                 VaultExportManifestState.Corrupt,
                 null,
                 null,
-                rootPrefix);
+                rootPrefix,
+                folders);
         }
 
         if (parse.State == VaultExportManifestState.Future)
@@ -227,7 +252,44 @@ public static class VaultArchive
             VaultExportManifestState.Current,
             manifest,
             verification,
-            rootPrefix);
+            rootPrefix,
+            folders);
+    }
+
+    /// <summary>The folders to write as directory entries: safe, visible, deduplicated, with their parents, sorted.</summary>
+    private static IEnumerable<string> ExportFolders(IReadOnlyList<string>? folders)
+    {
+        var set = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var raw in folders ?? [])
+        {
+            string path;
+            try { path = NormalizeArchivePath(raw.Trim('/')); }
+            catch (InvalidDataException) { continue; }
+            var parts = path.Split('/');
+            if (parts.Any(p => p.StartsWith('.') || p.Contains(':'))) continue;
+            for (var i = 1; i <= parts.Length; i++) set.Add(string.Join('/', parts.Take(i)));
+        }
+        return set;
+    }
+
+    /// <summary>Directory entries of an archive as vault folders: wrapper removed, validated like files, hidden skipped.</summary>
+    private static IReadOnlyList<string> ImportFolders(IEnumerable<string> names, string? rootPrefix)
+    {
+        var set = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            _ = NormalizeArchivePath(name); // traversal and absolute paths are refused, as for files
+            var relative = name;
+            if (rootPrefix is not null)
+            {
+                if (string.Equals(name + "/", rootPrefix, StringComparison.Ordinal)) continue;
+                if (name.StartsWith(rootPrefix, StringComparison.Ordinal)) relative = name[rootPrefix.Length..];
+            }
+            var parts = NormalizeArchivePath(relative).Split('/');
+            if (parts.Any(p => p.StartsWith('.') || p.Contains(':'))) continue;
+            for (var i = 1; i <= parts.Length; i++) set.Add(string.Join('/', parts.Take(i)));
+        }
+        return set.ToList();
     }
 
     private static string? DetectRootPrefix(IReadOnlyList<string> rawNames)

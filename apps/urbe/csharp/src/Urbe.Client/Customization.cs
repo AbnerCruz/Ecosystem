@@ -125,6 +125,7 @@ public sealed partial class Customization
     }
 
     private JsonObject? _previewBase;
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     /// <summary>Drops an uncommitted preview: the saved configuration is applied again.</summary>
     public void EndPreview()
@@ -158,16 +159,22 @@ public sealed partial class Customization
         if (Writer is { } write)
         {
             var text = LegacyCustomize.FileText(n.Config);
-            if (FileContent != text)
+            // one write at a time: a second save while the first is still being written would see no file yet and create it again
+            await _writeGate.WaitAsync();
+            try
             {
-                try { await write(LegacyCustomize.FilePath, text, FileContent is not null); }
-                catch
+                if (FileContent != text)
                 {
-                    Apply(previous);
-                    throw;
+                    try { await write(LegacyCustomize.FilePath, text, FileContent is not null); }
+                    catch
+                    {
+                        Apply(previous);
+                        throw;
+                    }
+                    FileContent = text;
                 }
-                FileContent = text;
             }
+            finally { _writeGate.Release(); }
         }
         return n;
     }
@@ -175,10 +182,18 @@ public sealed partial class Customization
     /// <summary>Arquivo → Aplicar: the typed JSON text becomes tema.json, then recarregar().</summary>
     public async Task WriteFileAsync(string text)
     {
-        if (Writer is { } write && FileContent != text)
+        if (Writer is { } write)
         {
-            await write(LegacyCustomize.FilePath, text, FileContent is not null);
-            FileContent = text;
+            await _writeGate.WaitAsync();
+            try
+            {
+                if (FileContent != text)
+                {
+                    await write(LegacyCustomize.FilePath, text, FileContent is not null);
+                    FileContent = text;
+                }
+            }
+            finally { _writeGate.Release(); }
         }
         var n = LegacyCustomize.Normalize(text, _savedTheme);
         Errors = n.Errors;

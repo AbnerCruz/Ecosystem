@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-33",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T01:57:25Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "e46196b81",
+  "commit": "92c442ea0",
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-numa/RestoredServerTests.cs",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-CLIENTE-NUMA.md"
+  ],
+  "work_completed": [
+    "Prova C, cliente real do Numa contra servidor eco-sync restaurado de backup anterior ao ultimo sync (4 testes, so teste): notas locais, fila pendente e copia de conflito preservadas e visiveis, servidor nunca sobrescrito em silencio; tres lacunas fixadas por testes Gap_*: 400 exibido como problema de servidor para sempre, nota sincronizada so na janela perdida nunca reenviada e exibida como 'Tudo sincronizado' quando a cabeca alcanca o cursor, operacoes de outro aparelho abaixo do cursor antigo puladas em silencio. Recuperacao do lado do cliente nao normatizada para o Numa (o contrato manda recomecar sem cursor; o cliente nao faz). Nenhum reset ou semantica criada; proposta minima registrada, nao implementada. Mutacao temporaria da copia de conflito quebrou o teste."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "92c442ea0",
+      "evidence": "22/22 antes do push"
+    },
+    {
+      "check": "Ecosystem.Sync.NumaTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "92c442ea0",
+      "evidence": "94/94 (90 anteriores + 4 novos); RestoredServerTests 3 rodadas verdes"
+    }
+  ],
+  "known_issues": [
+    "Lacunas 1-3 do cliente (ver RECUPERACAO-CLIENTE-NUMA.md) sao comportamento atual fixado por teste, nao corrigido.",
+    "Um aparelho + um motor sem UI em loopback; so notas; sem Android/TLS; Linux headless.",
+    "Nada em aparelho; CI deste commit nao observado."
+  ],
+  "next_actions": [
+    "Decisao/ADR do proprietario sobre a semantica de recuperacao do cliente (descartar cursor ao receber 400 'cursor alem da cabeca' e reenviar notas ausentes) antes de qualquer correcao (NN-011)."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

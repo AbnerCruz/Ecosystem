@@ -15,11 +15,7 @@ public sealed partial class HeadlessUiTests
     /// <summary>Until the notes' record (.urbe/notas.json) waiting to be written has been written.</summary>
     private static async Task UntilNotesSaved(MainView v)
     {
-        for (int i = 0; i < 300 && (v.NotesSave!.HasPending || v.NotesSave.IsBusy); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+        await UiWait.UntilAsync(() => !((v.NotesSave!.HasPending || v.NotesSave.IsBusy)), "!((v.NotesSave!.HasPending || v.NotesSave.IsBusy))");
         Dispatcher.UIThread.RunJobs();
         Assert.False(v.NotesSave!.HasPending);
         Assert.Equal("saved", v.NotesSave.State);
@@ -37,9 +33,9 @@ public sealed partial class HeadlessUiTests
         var input = view.Dialogs.GetVisualDescendants().OfType<TextBox>().Single();
         input.Text = typed;
         ClickButtonWithText(view.Dialogs, "Renomear");
-        for (int i = 0; i < 100 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
         // the open note is saved first (with its previous versions), then the file moves
-        for (int i = 0; i < 300 && view.Editor.Current?.Path == before; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => !(view.Editor.Current?.Path == before), "!(view.Editor.Current?.Path == before)");
         for (int i = 0; i < 20; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
     }
 

@@ -46,7 +46,7 @@ public sealed partial class HeadlessUiTests
             Assert.Contains("Pasta no dispositivo", menu);
             Snapshot(window, "native-settings-menu.png");
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
-            for (int i = 0; i < 20 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
             Assert.False(view.Dialogs.IsOpen);
             view.OpenNoteByPath("Casa.md");
             Dispatcher.UIThread.RunJobs();
@@ -82,7 +82,7 @@ public sealed partial class HeadlessUiTests
             editor.Surface.FinishEdit();
             Assert.StartsWith("Casa\n", editor.Editor.Text);
             editor.Editor.Text = "# Casa\n\nA casa e a CASA.\n\n[[Outra]]\n";
-            for (int i = 0; i < 200 && editor.HasChanges; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !(editor.HasChanges), "!(editor.HasChanges)");
             editor.Open(new CityNote("Casa.md", editor.Editor.Text));
             Dispatcher.UIThread.RunJobs();
 
@@ -100,7 +100,7 @@ public sealed partial class HeadlessUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("pending", editor.SaveState);
             Assert.Contains(Texts(), t => t.StartsWith("MD · 7 linhas · ", StringComparison.Ordinal) && t.EndsWith(" palavras", StringComparison.Ordinal));
-            for (int i = 0; i < 200 && (editor.HasChanges || editor.SaveState != "saved"); i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => !((editor.HasChanges || editor.SaveState != "saved")), "!((editor.HasChanges || editor.SaveState != \"saved\"))");
             Assert.Equal("saved", editor.SaveState);
             Assert.EndsWith("mais\n", File.ReadAllText(Path.Combine(vault, "Casa.md")));
             editor.IsVisible = false;

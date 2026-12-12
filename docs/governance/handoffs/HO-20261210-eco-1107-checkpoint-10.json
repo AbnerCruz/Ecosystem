@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-10",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T20:54:40Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "b8c5cfd371510a7b29dcf9937d92d8523f9bc2a8",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Fatia 1 do Numa Dinâmico: variáveis e referências semânticas (@Nome = valor) com identidade {noteId}/{marcador}, escopo, diagnósticos, substituição em leitura/exportação (HTML, curso, slides, EPUB, DOCX, ODT, PPTX), destaque no editor Visual, painel Conexões, ADR-0056 e SEMANTICS.md (8effcbdda, bc8f5ffb9, b8c5cfd37).",
+    "Serviço de mutação verificado (8b53d3336, cb2c92e13, 0b57a21ec, e0e892a53) e dados tipados em arquivo (2f2f6c5c5, a4836d067, cc8c1dfcb; ADR-0055 Proposto).",
+    "Auditoria NUM-R revisada (e7b952b8e, 54abb75fa); notas de G2 dispensado em docs (3621318c9); correção do 413 (f89bcaa)."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Urbe.Core.Tests, Urbe.Client.Tests em worktree limpo (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b8c5cfd371510a7b29dcf9937d92d8523f9bc2a8",
+      "evidence": "22/22; ok; 297 casos; Core 2070/2070; Client 784/784"
+    },
+    {
+      "check": "eco-sync-numa 87/87 (relatado pelo agente J, não reexecutado por mim neste commit)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b8c5cfd371510a7b29dcf9937d92d8523f9bc2a8",
+      "evidence": "relatório do agente J"
+    }
+  ],
+  "known_issues": [
+    "Nada validado em aparelho; tudo headless/loopback.",
+    "Referências: sem comando de renomear na UI; marcador não inserido automaticamente; sem destaque no modo Fonte; sem Inspetor semântico; IA por ID não coberta; ODT/PPTX/PDF sem teste próprio; @handle solto passa a ter diagnóstico (usar \\@); pontuação de valor pode vazar a consumidores que ignoram o motor.",
+    "Critérios do dossiê 09 §9: 6 cobertos, 4 parciais, 2 não cobertos.",
+    "Revisão independente (§10.5) não realizada."
+  ],
+  "next_actions": [
+    "Renomear e ancoragem automática pelo caminho de mutação verificado; testes ODT/PPTX/PDF; destaque em Fonte; Inspetor semântico; grafo reativo.",
+    "Fatia vertical Eco/Mai/Hub em laboratório; candidatos técnicos DEC-0074/0075."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

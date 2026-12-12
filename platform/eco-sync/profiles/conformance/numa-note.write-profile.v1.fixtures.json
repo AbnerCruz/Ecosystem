@@ -1,0 +1,238 @@
+{
+  "profile": "numa.note-write",
+  "version": "1.0.0",
+  "description": "Vetores de conformidade do perfil de escrita numa.note-write. Consumidos pelo teste do lado do provedor (código real do Numa) e pelo teste do lado do escritor (Mai). 'violates' é a primeira regra do perfil violada, na ordem de 'path.rules'. Um caso com violates em uma regra fora de 'enforcedByReader' não é rejeitado pelo leitor: só o escritor o recusa.",
+  "revisions": [
+    {
+      "path": "Mai/Nota.md",
+      "body": "# Nota\ncorpo",
+      "contentHash": "b3a6c4b4076fa1b7060449ec118ac4dafa081e6eef62b4a98f3dc7a548952d89",
+      "revision": "17cdd0278d425467eac0d77199131352a1363e768a66e13c77af4ba95422ae3a"
+    },
+    {
+      "path": "Mai/Pasta/Acentuação ç.md",
+      "body": "olá, mundo",
+      "contentHash": "7c989b58c1f54d7c1dbc81ef80cb8d068d6a660809f8872afce53c1265168ce8",
+      "revision": "eab7eceeb2cf237fe6b6d7b24065f0dfcd16b594f1c66b657186468527a14ccb"
+    },
+    {
+      "path": "a.md",
+      "body": "",
+      "contentHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "revision": "998be1fee8f6038c8a55a3fdc8ce292303d5835a0d3092910e1364c9da32348d"
+    },
+    {
+      "path": "Mai/emoji 🙂.md",
+      "body": "linha 1\r\nlinha 2\n",
+      "contentHash": "668074fa347439548092833f0d34ac1129fb58e02fe9e2d7b836eb50aa525778",
+      "revision": "be4a31568cb79fe1a043d7168e9a5de521a2d7cf5c279d8bef7e4ca7e6636bf8"
+    }
+  ],
+  "paths": [
+    {
+      "id": "simple",
+      "path": "Nota.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "nested",
+      "path": "Mai/Pasta/Nota.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "spaces-inside",
+      "path": "Mai/Minha nota.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "unicode",
+      "path": "Mai/Acentuação ç.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "dot-inside-name",
+      "path": "Mai/v1.2.notes.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "urbe-like-but-not-reserved",
+      "path": "urbe/Nota.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "reserved-name-not-prefix",
+      "path": "Mai/.urbe/Nota.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "hidden-file-ok",
+      "path": ".oculta.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "max-length-ok",
+      "path": "Mai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md",
+      "valid": true,
+      "violates": null
+    },
+    {
+      "id": "empty",
+      "path": "",
+      "valid": false,
+      "violates": "length"
+    },
+    {
+      "id": "too-long",
+      "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md",
+      "valid": false,
+      "violates": "length"
+    },
+    {
+      "id": "absolute",
+      "path": "/Nota.md",
+      "valid": false,
+      "violates": "relative"
+    },
+    {
+      "id": "trailing-slash",
+      "path": "Mai/Nota.md/",
+      "valid": false,
+      "violates": "relative"
+    },
+    {
+      "id": "backslash",
+      "path": "Mai\\Nota.md",
+      "valid": false,
+      "violates": "separator"
+    },
+    {
+      "id": "empty-segment",
+      "path": "Mai//Nota.md",
+      "valid": false,
+      "violates": "emptySegments"
+    },
+    {
+      "id": "dot-segment",
+      "path": "Mai/./Nota.md",
+      "valid": false,
+      "violates": "dotSegments"
+    },
+    {
+      "id": "dotdot-segment",
+      "path": "Mai/../Nota.md",
+      "valid": false,
+      "violates": "dotSegments"
+    },
+    {
+      "id": "leading-dotdot",
+      "path": "../Nota.md",
+      "valid": false,
+      "violates": "dotSegments"
+    },
+    {
+      "id": "control-newline",
+      "path": "Mai/No\nta.md",
+      "valid": false,
+      "violates": "controlCharacters"
+    },
+    {
+      "id": "control-tab",
+      "path": "Mai/No\tta.md",
+      "valid": false,
+      "violates": "controlCharacters"
+    },
+    {
+      "id": "control-nul",
+      "path": "Mai/No\u0000ta.md",
+      "valid": false,
+      "violates": "controlCharacters"
+    },
+    {
+      "id": "padded-segment",
+      "path": "Mai/ Nota .md",
+      "valid": false,
+      "violates": "paddedSegments"
+    },
+    {
+      "id": "padded-folder",
+      "path": "Mai /Nota.md",
+      "valid": false,
+      "violates": "paddedSegments"
+    },
+    {
+      "id": "not-markdown",
+      "path": "Mai/Nota.txt",
+      "valid": false,
+      "violates": "requiredSuffix"
+    },
+    {
+      "id": "no-extension",
+      "path": "Mai/Nota",
+      "valid": false,
+      "violates": "requiredSuffix"
+    },
+    {
+      "id": "upper-suffix",
+      "path": "Mai/Nota.MD",
+      "valid": false,
+      "violates": "requiredSuffix"
+    },
+    {
+      "id": "reserved-folder-md",
+      "path": ".urbe/Nota.md",
+      "valid": false,
+      "violates": "reservedPrefixes"
+    },
+    {
+      "id": "reserved-nested-config",
+      "path": ".urbe/sync/Nota.md",
+      "valid": false,
+      "violates": "reservedPrefixes"
+    }
+  ],
+  "prefixes": [
+    {
+      "id": "default",
+      "prefix": "Mai/",
+      "valid": true
+    },
+    {
+      "id": "nested",
+      "prefix": "Mai/Entregas/",
+      "valid": true
+    },
+    {
+      "id": "no-trailing-slash",
+      "prefix": "Mai",
+      "valid": false
+    },
+    {
+      "id": "absolute",
+      "prefix": "/Mai/",
+      "valid": false
+    },
+    {
+      "id": "reserved",
+      "prefix": ".urbe/",
+      "valid": false
+    },
+    {
+      "id": "dotdot",
+      "prefix": "../",
+      "valid": false
+    },
+    {
+      "id": "empty",
+      "prefix": "",
+      "valid": false
+    }
+  ]
+}

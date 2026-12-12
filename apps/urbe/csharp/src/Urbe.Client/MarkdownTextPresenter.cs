@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Urbe.Core;
+using Urbe.Core.Semantics;
 
 namespace Urbe.Client;
 
@@ -21,8 +22,14 @@ public sealed class MarkdownTextPresenter : TextPresenter
 {
     private Size _constraint;
 
+    /// <summary>The note's semantic references (ADR-0056): what a name leads to, asked while the block is drawn (null: not drawn as references).</summary>
+    public static Func<ISemanticLookup?>? Semantic { get; set; }
+
     /// <summary>Draws the text formatted (false: as plain text, as a code block is).</summary>
     public bool Formatted { get; set; } = true;
+
+    /// <summary>The Fonte view: the Markdown stays as plain source and only the semantic references are drawn (ADR-0056).</summary>
+    public bool SemanticOnly { get; set; }
 
     protected override Type StyleKeyOverride => typeof(TextPresenter);
 
@@ -47,8 +54,8 @@ public sealed class MarkdownTextPresenter : TextPresenter
     {
         var text = Text;
         // the keyboard's word being composed keeps the platform's underline (the base draws it)
-        if (!Formatted || string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(PreeditText) || PasswordChar != default) return base.CreateTextLayout();
-        var spans = MarkdownSyntax.Spans(text);
+        if (!Formatted && !SemanticOnly || string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(PreeditText) || PasswordChar != default) return base.CreateTextLayout();
+        var spans = SemanticOnly ? MarkdownSyntax.SemanticSpans(text, Semantic?.Invoke()) : MarkdownSyntax.Spans(text, Semantic?.Invoke());
         if (spans.Count == 0) return base.CreateTextLayout();
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         var overrides = new List<Avalonia.Utilities.ValueSpan<TextRunProperties>>(spans.Count);
@@ -61,12 +68,14 @@ public sealed class MarkdownTextPresenter : TextPresenter
 
     private TextRunProperties Properties(MarkdownSyntax.Style style, Typeface basis)
     {
-        var weight = style.HasFlag(MarkdownSyntax.Style.Bold) ? FontWeight.Bold : basis.Weight;
+        var weight = style.HasFlag(MarkdownSyntax.Style.Bold) || style.HasFlag(MarkdownSyntax.Style.Declaration) ? FontWeight.Bold : basis.Weight;
         var slant = style.HasFlag(MarkdownSyntax.Style.Italic) || style.HasFlag(MarkdownSyntax.Style.Comment) ? FontStyle.Italic : basis.Style;
         var family = style.HasFlag(MarkdownSyntax.Style.Code) ? UrbeTheme.MonoFont : basis.FontFamily;
         var typeface = new Typeface(family, slant, weight, basis.Stretch);
         IBrush? ink = Foreground;
         if (style.HasFlag(MarkdownSyntax.Style.Link) || style.HasFlag(MarkdownSyntax.Style.Tag) || style.HasFlag(MarkdownSyntax.Style.Bullet)) ink = UrbeTheme.Brush(UrbeTheme.Accent);
+        if (style.HasFlag(MarkdownSyntax.Style.Reference) || style.HasFlag(MarkdownSyntax.Style.Declaration)) ink = UrbeTheme.Brush(UrbeTheme.Accent);
+        if (style.HasFlag(MarkdownSyntax.Style.Unresolved)) ink = UrbeTheme.Brush(UrbeTheme.Warn);
         if (style.HasFlag(MarkdownSyntax.Style.Math)) ink = UrbeTheme.Brush(UrbeTheme.Accent, .85);
         if (style.HasFlag(MarkdownSyntax.Style.Comment)) ink = UrbeTheme.Brush(UrbeTheme.Text3);
         if (style.HasFlag(MarkdownSyntax.Style.Mark)) ink = UrbeTheme.Brush(UrbeTheme.Text3, .8);
@@ -75,6 +84,7 @@ public sealed class MarkdownTextPresenter : TextPresenter
         TextDecorationCollection? deco = null;
         if (style.HasFlag(MarkdownSyntax.Style.Strike) && !style.HasFlag(MarkdownSyntax.Style.Mark)) deco = TextDecorations.Strikethrough;
         else if (style.HasFlag(MarkdownSyntax.Style.Link) && !style.HasFlag(MarkdownSyntax.Style.Mark)) deco = TextDecorations.Underline;
+        else if (style.HasFlag(MarkdownSyntax.Style.Unresolved)) deco = TextDecorations.Underline;
         var size = style.HasFlag(MarkdownSyntax.Style.Code) ? FontSize * .92 : FontSize;
         return new GenericTextRunProperties(typeface, size, deco, ink, back, fontFeatures: FontFeatures);
     }
@@ -83,9 +93,9 @@ public sealed class MarkdownTextPresenter : TextPresenter
     /// A text box that draws its text with a <see cref="MarkdownTextPresenter"/>: the same parts as Fluent's (a scroll
     /// viewer around the presenter, both named as TextBox asks), bound to the box the same way.
     /// </summary>
-    public static FuncControlTemplate<TextBox> Template(Func<bool> formatted) => new((box, scope) =>
+    public static FuncControlTemplate<TextBox> Template(Func<bool> formatted, bool semanticOnly = false) => new((box, scope) =>
     {
-        var presenter = new MarkdownTextPresenter { Name = "PART_TextPresenter", Formatted = formatted() };
+        var presenter = new MarkdownTextPresenter { Name = "PART_TextPresenter", Formatted = formatted(), SemanticOnly = semanticOnly };
         presenter[!!TextPresenter.TextProperty] = box[!!TextBox.TextProperty];
         presenter[!TextPresenter.CaretIndexProperty] = box[!TextBox.CaretIndexProperty];
         presenter[!TextPresenter.SelectionStartProperty] = box[!TextBox.SelectionStartProperty];

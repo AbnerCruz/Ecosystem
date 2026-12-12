@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-18",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T02:49:43Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "d9f1a08875fdbbc978a9b73c37a02b52f667ac3a",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "R11 fechado no nível headless (ca6da73e8, d9f1a0887): a fixture sintética da beta 70 agora abre por MainView+FolderVaultStorage, descarrega o registro real, reabre duas vezes idêntico (mapa.json e mundo.json com hash inalterado; só notas.json e identity.json novos) e prova as guardas reais do registro de notas: registro de versão mais nova nunca sobrescrito, vault somente leitura e recuperado do diário não gravam. Mutação de _notesReadOnly verificada (o teste falha sem ela). 4 testes no Client; nenhum defeito de produto novo.",
+    "Tabela de dados tipados (48cf161e8): colunas obrigatórias (Nome*), únicas (Código!) e de referência (Cliente>Clientes) sobre as restrições que o ITypedDataStore já tinha; violações em palavras sem gravar; revisão velha recarrega; exclusão de linha referenciada recusada; persistência na reabertura. Sem mudança no store.",
+    "Anteriores: checkpoint 17."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client em worktree limpo do HEAD (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d9f1a0887",
+      "evidence": "22/22; ok; 297 casos; Core 2166/2166 (1 Skip: delta veneno); Client 801/801"
+    }
+  ],
+  "known_issues": [
+    "O CI do PR #1108 não foi reexecutado por mim após 907bf16c4: confirmar o job na próxima rodada (Mai cuida do GitHub). Não afirmo que o CI passa.",
+    "Achado aberto (decisão de contrato): delta 'veneno' no SyncEngine.Check — delta aceito pelo servidor e recusado pelo leitor lança a cada pull; o cursor não avança e as notas seguintes nunca chegam. Teste com Skip. Opções: pular e relatar o delta, ou quarentena.",
+    "Observações de projeto sem teste: página de pull limitada em registros (500) e não em bytes; recibos legados (autor nulo) servem a qualquer principal do espaço que conheça replicaId+opId; job sem expected_paths que escreve zero notas aparece como done.",
+    "As duas revisões adversárias NÃO são a revisão independente do §10.5 (mesma família de modelo, mesma operação), que continua não feita.",
+    "Commit intermediário b95f26d41 ficou com CHK-ARCH-REFS vermelho; corrigido em a20e6fe32 (HEAD verde).",
+    "Nada validado em aparelho; Web só em Chrome headless/Linux; iOS não construído; modelo da fatia vertical roteirizado.",
+    "Suspeita do AnchorAsync segue sem defeito reproduzido; só a proteção do OpenDirect está provada por mutação.",
+    "CI do PR #1108 não reexecutado por mim após 907bf16c4; o resultado do job no head atual deve ser confirmado por Mai (não afirmo que passa). Suíte completa do Client sob estresse de CPU não concluída por mim.",
+    "R11 e tabela tipada: só headless em pasta real do Linux, sem Android/SAF; marcas obrigatório/único/referência só valem na criação da tabela (sem migração de colunas na UI); referência por texto, sem seletor."
+  ],
+  "next_actions": [
+    "Mai/proprietário: confirmar CI do #1108 no head atual; contrato do delta veneno; revisor independente §10.5; DEC-0074/0075; keystore.",
+    "Próximas fatias do Numa: migração de colunas na UI de dados; consumo de dados tipados por referências semânticas (exige ADR); medição no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

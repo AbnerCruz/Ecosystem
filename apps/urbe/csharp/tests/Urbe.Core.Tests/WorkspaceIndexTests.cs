@@ -89,6 +89,19 @@ public sealed class WorkspaceIndexTests
     }
 
     [Fact]
+    public void TheSnippetShowsMathAsReadableTextNotAsRawTex()
+    {
+        // regression (lab #1107, D2): the card showed "$x^2$ é $2x$"
+        Assert.Equal("x² é 2x", WorkspaceIndex.Snippet("$x^2$ é $2x$"));
+        Assert.Equal("A área é π · r² e a razão a/b", WorkspaceIndex.Snippet(@"A área é $\pi \cdot r^{2}$ e a razão $\frac{a}{b}$"));
+        Assert.Equal("√x ≤ α₁ e x_(i+1)", WorkspaceIndex.Snippet(@"$\sqrt{x} \leq \alpha_1$ e $x_{i+1}$"));
+        Assert.Equal("Custa $5 e $6", WorkspaceIndex.Snippet("Custa $5 e $6"));   // money is not math
+        Assert.Equal("Depois", WorkspaceIndex.Snippet("$$\n\\int_0^1 x\\,dx\n$$\n\nDepois"));
+        Assert.DoesNotContain("$", WorkspaceIndex.Snippet("Valor $\\text{total}$ final"));
+        Assert.DoesNotContain("\\", WorkspaceIndex.Snippet(@"$\mathbb{R} \to \mathbf{v}$"));
+    }
+
+    [Fact]
     public void AHeldNoteTellsWhereWhenHowLongAndHowLinked()
     {
         var store = new DocumentStore();

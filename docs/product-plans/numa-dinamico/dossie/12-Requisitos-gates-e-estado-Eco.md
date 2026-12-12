@@ -129,6 +129,8 @@ Autoridade do roadmap: o **ROADMAP do produto** (a ser criado no próprio Produc
 | **G3 integração** | O gate aplica o DoD e a CI oficial ao artefato de cada frente; para esta missão documental, a integração segue o processo oficial do integrador. Requisitos técnicos de código/aplicativo só são avaliáveis em trabalho posterior autorizado. | Review independente, checks oficiais, DoD e integração pelo integrador; evidência técnica somente em trabalho futuro autorizado |
 | **G4 lançamento** | Fora de alcance | Estágio **do proprietário** (DP-NUM-01); artefato, distribuição, migração e recuperação (NUM-R11, NUM-R18); aparelho tratado como `known_issues` (DP-NUM-02), nunca inventado |
 
+**Nota de 10/12/2026 — dispensa de G2 na Operação Fundação (#1107).** Por decisão do proprietário ([comentário](https://github.com/AbnerCruz/Ecosystem/issues/1107#issuecomment-7583537691)), G2 deixou de ser pré-requisito para **iniciar implementação e testes em branches da #1107**. Isto **não** declara G2 aprovado, não altera o protocolo nem checks, não substitui integração pelo fluxo oficial e não autoriza deploy, release, produção, despesa nem decisões reservadas. Onde este documento diz "sem G2", leia: sem G2 aprovado, a implementação segue por fatias reversíveis; G3/G4 continuam exigindo evidência.
+
 Mapa dos nove itens de 10 §7: 10:114 → G2/G3; 115-116 → G3 (provas A/B); 117 → G3; **118 → G4 + `known_issues` (DP-NUM-02)**; 119 → G3/G4; 120 → G4; **121 → G4 + decisão do proprietário (DP-NUM-01)**; 122 → G4.
 
 Frentes independentes enquanto decisões aguardam (AGENTS.md §1: avançar o independente): fechar lacunas de documentação (G-03/G-04), preparar desenhos de prova T2 sem executar, e levar DP-NUM-* à governança.

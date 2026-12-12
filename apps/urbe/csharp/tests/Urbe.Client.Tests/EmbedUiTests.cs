@@ -55,11 +55,7 @@ public sealed partial class HeadlessUiTests
                 await view.FilePreview.OpenAsync("pagina.html");
                 Assert.False(pg.IsVisible);
                 ClickButtonWithText(view.FilePreview, "Fonte");
-                for (int i = 0; i < 30 && view.FilePreview.Shown != "text"; i++)
-                {
-                    await Task.Delay(10);
-                    Dispatcher.UIThread.RunJobs();
-                }
+                await UiWait.UntilAsync(() => view.FilePreview.Shown == "text", "view.FilePreview.Shown == \"text\"");
                 Assert.Equal("<h1>Olá página</h1>", view.FilePreview.ShownText);
                 Assert.False(pg.IsVisible);
                 view.FilePreview.Close();

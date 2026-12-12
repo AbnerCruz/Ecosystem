@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-38",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:15:18Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "9ddde7b4a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.Mai.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MaiUiTests.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-B-CANCELAR-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-b-cancelar/"
+  ],
+  "work_completed": [
+    "Prova B, cancelar com autorizacao pendente pelo Numa real no Linux (X11 real): pedido aguardando aprovacao, Cancelar pela interface, Cancelado, kill -9 e reabertura com estado preservado, zero artefatos na Mai/servidor/vault; controle: Aprovar no cancelado nao escreve nada. Achado C-1 (cartao Cancelado ainda oferecia Aprovar/Recusar) corrigido localmente no Numa (so desenha aprovacoes de pedido nao encerrado), com teste e contraprova (vermelho antes, verde depois), suite do cliente 822/822 e confirmacao no app real. Sem mudanca de contrato/permissao."
+  ],
+  "verification": [
+    {
+      "check": "Prova B cancelar com autorizacao pendente pelo aplicativo (Linux X11 real, capturas e snapshots)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9ddde7b4a",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-B-CANCELAR-APP-LINUX.md e evidence/prova-b-cancelar; nao e validacao em aparelho"
+    },
+    {
+      "check": "Urbe.Client.Tests (inclui teste novo de pedido encerrado)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9ddde7b4a",
+      "evidence": "822/822 com a correcao no working tree; vermelho antes da correcao"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; modelo simulado, nao IA real; loopback sem TLS.",
+    "A-1 (recusa exibida como Falhou) segue com a equipe da Mai.",
+    "Cancelar com app fechado, queda durante aprovacao pendente e falha do eco-sync nao provadas pela interface."
+  ],
+  "next_actions": [
+    "Re-execucao da Prova B pela Mai no head; revisao independente; proximos recortes: aprovacao multi-nota e orcamento pela interface."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}

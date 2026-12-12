@@ -58,6 +58,10 @@ public sealed partial class HeadlessUiTests
             panel.Providers = new AssistantProviders(model, (_, _) => Task.CompletedTask);
             panel.Send("Primeira");
             var run = panel.CurrentRun!;
+            // the stop must land while the first answer is really in flight: the run begins on another thread, so on a busy
+            // machine a stop issued right after Send could still beat the request and abort before the model was ever called
+            await UiWait.UntilAsync(() => !(Volatile.Read(ref model.Started) < 1), "!(Volatile.Read(ref model.Started) < 1)");
+            Assert.Equal(1, Volatile.Read(ref model.Started));
             Queue(panel, "Segunda");
             panel.StopCompact();
             Assert.Same(run, await Task.WhenAny(run, Task.Delay(3000)));

@@ -1,0 +1,3 @@
+load_event_s=0.0 canvas_s=3.0 first_change_after_canvas_s=4.2 downloaded_bytes_uncompressed=12004800
+error: Failed to load resource: the server responded with a status of 404 (File not found)
+log: PROBE-RESTORE: snapshot=ok docs=2

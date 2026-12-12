@@ -102,7 +102,7 @@ public sealed partial class HeadlessUiTests
             var project = view.PublicationsStudio.Project!;
             Assert.Equal(new[] { "Bairro/Sub/Dois.md", "Bairro/Um.md" },
                 project.Sources.Select(s => view.Documents!.Get(s.DocumentId)!.Path));
-            Assert.DoesNotContain("Fonte aninhada", File.ReadAllText(Path.Combine(vault, "Publicações", "Do bairro.publication.json")));
+            Assert.DoesNotContain("Fonte aninhada", (await ReadSavedAsync(Path.Combine(vault, "Publicações", "Do bairro.publication.json"))));
             view.PublicationsStudio.Close();
 
             // Existing shortcut ID stays valid but cannot resurrect the retired editor.
@@ -168,7 +168,7 @@ public sealed partial class HeadlessUiTests
             await Pump();
             Assert.Equal(2, studio.Project!.Sections.Count);
             Assert.Contains(appendix.Id, studio.Project.Sources.Select(s => s.DocumentId));
-            for (int j = 0; j < 80 && !File.ReadAllText(target).Contains(appendix.Id); j++) await Pump();
+            await UiWait.UntilAsync(() => File.ReadAllText(target).Contains(appendix.Id), "File.ReadAllText(target).Contains(appendix.Id)");
             Assert.Contains(appendix.Id, File.ReadAllText(target));
 
             (string Name, string Text)? export = null;
@@ -180,7 +180,7 @@ public sealed partial class HeadlessUiTests
             var exportButton = studio.GetLogicalDescendants().OfType<Button>()
                 .Single(b => AutomationProperties.GetName(b) == "Exportar HTML");
             exportButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            for (int j = 0; j < 60 && export is null; j++) await Pump();
+            await UiWait.UntilAsync(() => export is not null, "export is not null");
             Assert.NotNull(export);
             Assert.Equal("Livro vivo.html", export.Value.Name);
             Assert.Contains("Texto ORIGINAL", export.Value.Text);
@@ -204,7 +204,7 @@ public sealed partial class HeadlessUiTests
             Assert.DoesNotContain("Texto REVISADO", File.ReadAllText(target));
             export = null;
             exportButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            for (int j = 0; j < 60 && export is null; j++) await Pump();
+            await UiWait.UntilAsync(() => export is not null, "export is not null");
             Assert.NotNull(export);
             Assert.Contains("Texto REVISADO", export.Value.Text);
             Assert.DoesNotContain("Texto ORIGINAL", export.Value.Text);
@@ -240,13 +240,13 @@ public sealed partial class HeadlessUiTests
             (string Name, byte[] Bytes)? declined = null;
             view.SavePageFile = (name, bytes) => { declined = (name, bytes); return Task.FromResult<bool?>(true); };
             var asking = view.ExportPublicationOfficeAsync("docx");
-            for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Ligações [[entre notas]] viram texto") == true);
             ClickButtonWithText(view.Dialogs, "Voltar");
             await asking;
             Assert.Null(declined);
             asking = view.ExportPublicationOfficeAsync("docx");   // asked again (it was not accepted); this time saved
-            for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             ClickButtonWithText(view.Dialogs, "Salvar assim");
             await asking;
             Assert.NotNull(declined);

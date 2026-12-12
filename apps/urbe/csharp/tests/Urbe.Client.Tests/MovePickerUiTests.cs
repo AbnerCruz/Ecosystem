@@ -19,7 +19,7 @@ public sealed partial class HeadlessUiTests
             ("Ação/A.md", "a\n"), ("Bairro/B.md", "b\n"), ("Cozinha/C.md", "c\n"), ("Diário/D.md", "d\n"), ("Estudos/E.md", "e\n"), ("Finanças/F.md", "f\n"), ("Galeria/G.md", "g\n"), ("Hábitos/H.md", "h\n"));
         var view = vault.View;
         var moving = view.MoveFolderAsync("Projetos");
-        for (int i = 0; i < 300 && !view.Dialogs.IsOpen; i++) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen", each: () => Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick());
         Assert.True(view.Dialogs.IsOpen);
         List<string> Shown() => [.. view.Dialogs.GetLogicalDescendants().OfType<Button>().Where(b => b.IsVisible && b.Tag is string)
             .SelectMany(b => b.GetLogicalDescendants().OfType<TextBlock>().Take(1)).Select(t => t.Text ?? "")];
@@ -37,11 +37,17 @@ public sealed partial class HeadlessUiTests
         Dispatcher.UIThread.RunJobs();
         Assert.Empty(Shown());
         Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text == "Nada com “zzz”.");
+        // regression (lab #1107, D1): the line sat in a list with negative side margins and lost its first letter at the scroll's left edge
+        await Pump(80);
+        var none = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.IsVisible && t.Text == "Nada com “zzz”.");
+        var scroller = view.Dialogs.GetLogicalDescendants().OfType<ScrollViewer>().First(s => s.GetLogicalDescendants().Contains(none));
+        Snapshot(vault.Window, "native-choose-empty-search-desktop.png");
+        Assert.True(Avalonia.VisualExtensions.TranslatePoint(none, new Avalonia.Point(0, 0), scroller) is { X: >= 0 }, "the first letter is inside the scroll area");
 
         search.Text = "acao";
         Dispatcher.UIThread.RunJobs();
         ClickButtonWithText(view.Dialogs, "Ação");
-        for (int i = 0; i < 300 && !moving.IsCompleted; i++) { Dispatcher.UIThread.RunJobs(); if (view.Dialogs.IsOpen) ClickButtonWithText(view.Dialogs, "Ok"); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => moving.IsCompleted, "moving.IsCompleted", each: () => { if (view.Dialogs.IsOpen) ClickButtonWithText(view.Dialogs, "Ok"); });
         Assert.True(await moving);
         Assert.Equal("ideia\n", vault.Read("Ação/Projetos/Sub/Ideia.md"));
         Assert.Equal("plano\n", vault.Read("Ação/Projetos/Plano.md"));

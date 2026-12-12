@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-26",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T15:30:00Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "5cb789ced",
+  "commit": "41e1f340d",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Numa.cs",
+    "tests/eco-sync-numa/MaiJobHardeningTests.cs"
+  ],
+  "work_completed": [
+    "Recibo da Prova B (comentario 7622647394): NumaJobJson nao apresenta mais 'done' quando nao ha expected_paths e nenhuma gravacao confirmada; vira failed com artifacts_unconfirmed. Teste de regressao AJobWithoutADeclaredSetAndWithoutAnyConfirmedWrite_IsNotDone (falha sem a correcao, verificado por mutacao); testes de entrega parcial e reabertura preservados."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs e suites afetadas",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "41e1f340d",
+      "evidence": "Check 22/22; Ecosystem.Sync.NumaTests 90/90; Ecosystem.Sync.MaiNumaTests 13/13; Institution.Tests 49 passou, 0 falhou, 5 ignorados (preexistentes)"
+    }
+  ],
+  "known_issues": [
+    "Mudanca de comportamento: um job que apenas responde, sem gravar nada, passa a aparecer como failed; o contrato eco-job.numa-artifacts.v1 e de artefatos. Mai/Duet devem confirmar.",
+    "Modelo roteirizado prova o contrato no laboratorio, nao a jornada com provedor real.",
+    "Nada validado em aparelho; CI deste commit ainda nao observado."
+  ],
+  "next_actions": [
+    "Mai repetir a Prova B e a Prova E no head com os checkpoints 25 e 26."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

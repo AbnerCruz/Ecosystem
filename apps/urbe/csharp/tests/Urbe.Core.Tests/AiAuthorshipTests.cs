@@ -239,16 +239,22 @@ public sealed class AiAuthorshipTests
     [Fact]
     public void AttributingALargeNoteStaysFast()
     {
-        var lines = Enumerable.Range(0, 6000).Select(i => i % 3 == 0 ? "Linha " + i + " escrita pela IA. " + S("m") : "Linha humana número " + i + ".");
-        var before = string.Join("\n\n", lines) + "\n";
-        var plain = AiAuthorship.Strip(before);
-        var proposed = plain.Replace("Linha humana número 3001.", "Linha humana número 3001, agora com uma frase nova gerada pela IA.");
-        AiAuthorship.Attribute(before, proposed, "m"); // warm-up
-        var clock = Stopwatch.StartNew();
+        var (before, proposed, plain) = LargeNote(6000);
         var result = AiAuthorship.Attribute(before, proposed, "m");
-        clock.Stop();
         Assert.Contains("gerada pela IA. " + S("m"), result);
         Assert.Equal(before.Length + proposed.Length - plain.Length + S("m").Length + 1, result.Length);
-        Assert.True(clock.ElapsedMilliseconds < 400, "Attribute took " + clock.ElapsedMilliseconds + " ms");
+        // not a wall-clock limit (a shared runner is several times slower than a laptop): the cost must grow about linearly
+        // with the note — a quadratic diff would take about 64 times longer on 8 times the lines
+        Scaling.AssertNearLinear(n => { var (b, p, _) = LargeNote(n); return () => AiAuthorship.Attribute(b, p, "m"); }, 2000, 16000);
+    }
+
+    private static (string Before, string Proposed, string Plain) LargeNote(int lineCount)
+    {
+        var lines = Enumerable.Range(0, lineCount).Select(i => i % 3 == 0 ? "Linha " + i + " escrita pela IA. " + S("m") : "Linha humana número " + i + ".");
+        var before = string.Join("\n\n", lines) + "\n";
+        var plain = AiAuthorship.Strip(before);
+        var edited = lineCount / 2 / 3 * 3 + 1;   // a human line in the middle of the note (3001 of 6000)
+        var proposed = plain.Replace("Linha humana número " + edited + ".", "Linha humana número " + edited + ", agora com uma frase nova gerada pela IA.");
+        return (before, proposed, plain);
     }
 }

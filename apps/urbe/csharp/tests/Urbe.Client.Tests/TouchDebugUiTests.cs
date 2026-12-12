@@ -24,10 +24,10 @@ public sealed partial class HeadlessUiTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.Contains("Registrar foco, rolagem, IME e toques; desligado por padrão", view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
                 ClickButtonWithText(view.Dialogs, "Diagnóstico de teclado e toques");
-                for (int i = 0; i < 40 && !view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Diagnóstico ligado"); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Diagnóstico ligado"), "view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == \"Diagnóstico ligado\")");
                 Assert.True(view.TouchDebugOn);
                 ClickButtonWithText(view.Dialogs, "Ok");
-                for (int i = 0; i < 40 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(view.Dialogs.IsOpen), "!(view.Dialogs.IsOpen)");
 
                 // a touch on a button below the panel (the panel sits on top, as the 1.8.4's): the click reaches it
                 var target = view.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && ToolTip.GetTip(b) is string && !view.TouchDebug.IsLogicalAncestorOf(b))
@@ -37,11 +37,7 @@ public sealed partial class HeadlessUiTests
                 var at = target.At;
                 window.MouseDown(at, MouseButton.Left);
                 window.MouseUp(at, MouseButton.Left);
-                for (int i = 0; i < 100 && !view.TouchDebug.Lines.Any(l => l.StartsWith("✓ Button “" + (tip.Length > 24 ? tip[..24] : tip) + "”", StringComparison.Ordinal)); i++)
-                {
-                    await Task.Delay(10);
-                    Dispatcher.UIThread.RunJobs();
-                }
+                await UiWait.UntilAsync(() => view.TouchDebug.Lines.Any(l => l.StartsWith("✓ Button “" + (tip.Length > 24 ? tip[..24] : tip) + "”", StringComparison.Ordinal)), "view.TouchDebug.Lines.Any(l => l.StartsWith(\"✓ Button “\" + (tip.Length > 24 ? tip[..24] : tip) + \"”\", StringComparison.Ordinal))");
                 var line = Assert.Single(view.TouchDebug.Lines, l => l.StartsWith("✓ Button “" + (tip.Length > 24 ? tip[..24] : tip) + "”", StringComparison.Ordinal));
                 Assert.StartsWith("✓ Button “" + (tip.Length > 24 ? tip[..24] : tip) + "”", line);
                 for (int i = 0; i < 5 && view.Dialogs.IsOpen; i++) window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);

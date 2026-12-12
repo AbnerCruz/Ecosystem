@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-25",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T14:30:00Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "1e51b3174",
+  "commit": "d399a3273",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-E-LINUX-FONTES.md"
+  ],
+  "work_completed": [
+    "Prova E Linux: o Inter embutido (Avalonia.Fonts.Inter) vira familia padrao e substitui o Inter do host na pilha da interface; pacote linux-x64 abre sem ajuste de fontes em 5 perfis Fontconfig, inclusive sem nenhuma fonte (antes: exit 134). Regressao HostFontIndependenceUiTests (pesos 400-700). Relatorio PROVA-E-LINUX-FONTES.md."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, Client completo e abertura real do pacote",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d399a3273",
+      "evidence": "Check 22/22; Client 818/818; abertura do pacote publicado em Xvfb sob 5 perfis Fontconfig"
+    }
+  ],
+  "known_issues": [
+    "A excecao exata da Mai (glyphTypeface DemiBold, perfil com OpenAI Sans) nao reproduziu aqui; reproduzi so a falha de mesma classe (sem fontes). Causa dela nao identificada.",
+    "Teste headless nao passa pelo Fontconfig: nao detecta a remocao da familia padrao (mutacao sobrevive); a prova e a abertura real.",
+    "So abertura sob perfis hostis, sem editar/reabrir; Debian 13 limpo, Wayland, host mais antigo e Android nao testados; nada em aparelho.",
+    "Falha de recibo da Prova B (comentario 7622647394) nao tratada neste checkpoint."
+  ],
+  "next_actions": [
+    "Mai repetir verify-linux-distribution.sh no host dela com este commit.",
+    "Recibo da Prova B sem expected_paths e sem escritas."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

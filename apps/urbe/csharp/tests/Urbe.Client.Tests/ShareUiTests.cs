@@ -20,9 +20,9 @@ public sealed partial class HeadlessUiTests
 
         // a file: from its actions
         _ = view.ShowItemSheetAsync("relatorio.pdf");
-        for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
         ClickButtonWithText(view.Dialogs, "Compartilhar");
-        for (int i = 0; i < 100 && vault.Storage.Shared.Count == 0; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => !(vault.Storage.Shared.Count == 0), "!(vault.Storage.Shared.Count == 0)");
         Assert.Equal(["relatorio.pdf"], vault.Storage.Shared);
 
         // a note with text not yet saved: saved, then shared
@@ -34,7 +34,7 @@ public sealed partial class HeadlessUiTests
         more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         ClickButtonWithText(view.ActionSheet, "Compartilhar");
-        for (int i = 0; i < 200 && vault.Storage.Shared.Count < 2; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        await UiWait.UntilAsync(() => !(vault.Storage.Shared.Count < 2), "!(vault.Storage.Shared.Count < 2)");
         Assert.Equal("Aula.md", vault.Storage.Shared[^1]);
         Assert.Equal("texto\n\nmais uma linha\n", vault.Read("Aula.md"));
         return true;

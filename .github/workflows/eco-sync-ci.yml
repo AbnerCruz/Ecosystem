@@ -1,0 +1,34 @@
+name: eco-sync-ci
+
+on:
+  push:
+    paths:
+      - 'platform/eco-sync/**'
+      - 'tests/eco-sync-numa/**'
+      - 'apps/urbe/csharp/src/Urbe.Core/Sync/**'
+      - '.github/workflows/eco-sync-ci.yml'
+  pull_request:
+    paths:
+      - 'platform/eco-sync/**'
+      - 'tests/eco-sync-numa/**'
+      - 'apps/urbe/csharp/src/Urbe.Core/Sync/**'
+      - '.github/workflows/eco-sync-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Sem deploy, sem segredos, sem publicação: só testes (ADR-0053, proposto).
+jobs:
+  tests:
+    name: eco-sync — servidor, Prova D e Numa sobre HTTP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Servidor, contrato e cliente independente
+        run: cd platform/eco-sync && dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj
+      - name: Numa contra o servidor real (loopback)
+        run: cd tests/eco-sync-numa && dotnet test --project Ecosystem.Sync.NumaTests.csproj

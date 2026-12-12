@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-21",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T06:49:47Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "381c01081",
+  "commit": "ca76181a9",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Varredura de 178 laços de espera silenciosos em 73 arquivos de teste do Client convertidos para UiWait.UntilAsync (3f4d2ab79..381c01081).",
+    "Verificação em worktree limpo de 381c01081: Check 22/22; Client 802/0 limpo; 2 rodadas adicionais sob 4 laços de CPU: 802/0 e 802/0."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs 22/22; Client 802/0 limpo e 2x sob estresse; CI de 381c01081 com csharp-portable exit 139 (nativo), nao reproduzido",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "381c01081",
+      "evidence": "Check 22/22; Client 802/0 limpo; 2 rodadas sob 4 laços de CPU 802/0; 1 rodada anterior sob estresse teve 1 falha sem nome capturado (não reproduzida); CI csharp-portable exit 139 (crash nativo do host, 0 falhas de asserção, 499/802)"
+    }
+  ],
+  "known_issues": [
+    "O CI do PR #1108 não foi reexecutado por mim após 907bf16c4: confirmar o job na próxima rodada (Mai cuida do GitHub). Não afirmo que o CI passa.",
+    "Achado aberto (decisão de contrato): delta 'veneno' no SyncEngine.Check — delta aceito pelo servidor e recusado pelo leitor lança a cada pull; o cursor não avança e as notas seguintes nunca chegam. Teste com Skip. Opções: pular e relatar o delta, ou quarentena.",
+    "Observações de projeto sem teste: página de pull limitada em registros (500) e não em bytes; recibos legados (autor nulo) servem a qualquer principal do espaço que conheça replicaId+opId; job sem expected_paths que escreve zero notas aparece como done.",
+    "As duas revisões adversárias NÃO são a revisão independente do §10.5 (mesma família de modelo, mesma operação), que continua não feita.",
+    "Commit intermediário b95f26d41 ficou com CHK-ARCH-REFS vermelho; corrigido em a20e6fe32 (HEAD verde).",
+    "Nada validado em aparelho; Web só em Chrome headless/Linux; iOS não construído; modelo da fatia vertical roteirizado.",
+    "Suspeita do AnchorAsync segue sem defeito reproduzido; só a proteção do OpenDirect está provada por mutação.",
+    "R11 e tabela tipada: só headless em pasta real do Linux, sem Android/SAF; marcas obrigatório/único/referência só valem na criação da tabela (sem migração de colunas na UI); referência por texto, sem seletor.",
+    "Muitos outros testes do Client usam laços de espera limitados (i < 300, 1,5 a 6 s) que seguem em silêncio ao estourar (HistoryUi, RenameUi, Beta70VaultUi, PublicationImages/Selection/Style...): são a fonte provável do próximo flake. Tratamento (afirmar a conclusão, teto de 30 s) ainda NÃO aplicado a eles.",
+    "Testes de tempo absoluto atrás de URBE_PERF=1 (ActivityExpansion, UxFoundation, AssistantLongChat, MemoryGraphScale) não rodam no CI e foram deixados como orçamentos de desempenho percebido para rodar isolados.",
+    "CI de 381c01081: job csharp-portable terminou com exit 139 (falha nativa do host de teste do Client em 499/802 testes, 0 falhas de asserção); não reproduzido localmente; causa não identificada, sem validação em aparelho.",
+    "Falha única sob estresse (nome não capturado) em 381c01081 não reproduzida em 2 repetições."
+  ],
+  "next_actions": [
+    "Se o exit 139 reaparecer no CI, capturar dump/log do host de teste e investigar a causa nativa (Avalonia headless/Skia) antes de qualquer retry.",
+    "Varrer os laços de espera silenciosos do Client (afirmar conclusão, teto de 30 s) em lotes por arquivo.",
+    "Mai/proprietário: contrato do delta veneno; revisor independente §10.5; DEC-0074/0075; keystore; integração e releases pelo fluxo oficial.",
+    "Medição no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

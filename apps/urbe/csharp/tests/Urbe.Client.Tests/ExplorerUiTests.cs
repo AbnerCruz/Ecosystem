@@ -66,7 +66,7 @@ public sealed partial class HeadlessUiTests
 
             // a file that is not a note opens its preview (openFilePreview): a PDF offers Abrir in another app
             Assert.True(e.TryOpenFile("livro.pdf"));
-            for (int i = 0; i < 40 && view.FilePreview.Current != "livro.pdf"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+            await UiWait.UntilAsync(() => view.FilePreview.Current == "livro.pdf", "view.FilePreview.Current == \"livro.pdf\"");
             await Settled();
             Assert.True(view.FilePreview.IsVisible);
             Assert.Equal("livro.pdf", view.FilePreview.Current);

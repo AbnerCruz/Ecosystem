@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261210-eco-1107-checkpoint-13",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-10T22:25:05Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "6e90b2c",
+  "commit": "0b39412a9cc17bcefd328c7e4249f0750774ad89",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/",
+    "docs/proposals/numa-1107-lab/",
+    "docs/governance/handoffs/HO-20261210-eco-1107-checkpoint-09.json"
+  ],
+  "work_completed": [
+    "Numa consome SemanticGraph.Between: ao mudar o valor de uma declaração, só leitura, Conexões e Inspetor do que depende dela são redesenhados; nota não relacionada não é tocada; sem novo caminho de escrita (0b39412a9).",
+    "Comando 'Tabela de dados' liga a tabela tipada à navegação; armazenamento privado por vault fora da pasta do vault (ADR-0055); reabertura preserva tabela e linha.",
+    "Anteriores: checkpoints 10-12 (referências, rename/âncora/Fonte, lab vertical loopback, Inspetor, tabela tipada)."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, vault-contract, csharp-parity, Core, Client (2 rodadas) em worktree limpo (coordenador)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0b39412a9",
+      "evidence": "22/22; ok; 297 casos; Core 2098/2098; Client 794/794 e 794/794"
+    }
+  ],
+  "known_issues": [
+    "Nada validado em aparelho; tudo headless/loopback; modelo da fatia vertical roteirizado.",
+    "Teste do Client falhou 1 vez em ~794 em duas execuções de agentes (M e O) com builds concorrentes; teste não identificado; não reproduzido em 3 execuções limpas minhas. Investigar se reaparecer.",
+    "Reatividade só para as partes visíveis da nota aberta; abas em segundo plano e destaque em modo escrita não atualizam; Between é conservador; sem cancelamento.",
+    "Cabeça Android não define TypedDataFolder (usa pasta local padrão); SAF/Android não testado.",
+    "numa.data.op exige extensão do esquema de perfil (ADR); Inspetor só leitura.",
+    "Revisão independente (§10.5) não realizada."
+  ],
+  "next_actions": [
+    "Fixture de abertura da beta 70 (R11); smoke Linux/CI e release via Mai; keystore e revisor independente via Mai/proprietário.",
+    "Caçar o flake do Client com repetição e nome do teste; medição de custo no Android quando houver aparelho."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

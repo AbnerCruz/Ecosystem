@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-42",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T09:57:57Z",
+  "agent": {"id": "claude-code-opus", "kind": "ai-agent"},
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "ae026b778",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/proposals/numa-1107-lab/platforms/PROVA-E-LINUX-CANDIDATO-ae026b7.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-e-ae026b7/"
+  ],
+  "work_completed": [
+    "Prova E Linux no candidato #1108 ae026b7784d9fcb9be31d0b9e7f3d777577fe161: pacote linux-x64 self-contained extraido como usuario comum, Fontconfig padrao, abre, edita, encerra (SIGTERM), reabre, edita, kill -9, reabre, edita, reabre em display isolado; texto preservado em todas. Sem defeito de produto neste SHA."
+  ],
+  "verification": [
+    {
+      "check": "Prova E Linux (Xvfb, usuario nao root, Fontconfig padrao, entrada X11 real) no head do PR",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ae026b778",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-E-LINUX-CANDIDATO-ae026b7.md e evidence/prova-e-ae026b7; nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "Linux/Xvfb, nao aparelho; sem Wayland nem Debian 13 limpo; artefato e publish de teste, nao formato final de distribuicao.",
+    "Nao exercita Fontconfig sem Inter neste SHA (coberto no SHA anterior)."
+  ],
+  "next_actions": ["Resultado do subagente Windows/Web; depois proxima frente independente."],
+  "blockers": ["Validacao em aparelho Android/iOS/macOS/Windows depende de hardware do proprietario."],
+  "decisions_required": ["DEC-0074", "DEC-0075"],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {"id": "NN-017", "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."},
+    {"id": "NN-018", "evidence": "SHA, sha256 do artefato e capturas registrados."},
+    {"id": "NN-016", "evidence": "Somente laboratorio local, sem credencial nem gasto."}
+  ]
+}

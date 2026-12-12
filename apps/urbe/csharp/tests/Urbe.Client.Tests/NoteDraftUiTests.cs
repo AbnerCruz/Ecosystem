@@ -44,7 +44,8 @@ public sealed partial class HeadlessUiTests
             await Pump(400);                       // the draft is written after a short pause…
             await view.DraftWrites;
             // …in the background: a busy machine may take longer than the pause
-            for (int i = 0; i < 500 && (!Directory.Exists(drafts) || Directory.GetFiles(drafts, "*.json").Length == 0); i++) { await Pump(10); await view.DraftWrites; }
+            await UiWait.UntilAsync(() => Directory.Exists(drafts) && Directory.GetFiles(drafts, "*.json").Length > 0, "a draft .json written in the drafts folder");
+            await view.DraftWrites;
             Assert.NotEmpty(Directory.GetFiles(drafts, "*.json"));
             // …and the app is killed before its save: the vault keeps the old text, the draft stays
             var kept = Directory.GetFiles(drafts, "*.json").ToDictionary(f => f, File.ReadAllText);
@@ -54,24 +55,21 @@ public sealed partial class HeadlessUiTests
             // "crash" state is put back, or a late clear deletes it (seen when the whole suite runs and the machine is busy)
             // the note may be being written right now: a busy file counts as "not saved yet"
             static string? Saved(string path) { try { return File.ReadAllText(path); } catch (IOException) { return null; } }
-            for (int i = 0; i < 500 && (Saved(file) != typed || Directory.GetFiles(drafts, "*.json").Length > 0); i++)
-            {
-                await Pump(10);
-                await view.DraftWrites;
-            }
+            await UiWait.UntilAsync(() => Saved(file) == typed && Directory.GetFiles(drafts, "*.json").Length == 0, "the note saved and its draft cleared");
+            await view.DraftWrites;
             File.WriteAllText(file, saved);
             foreach (var (path, text) in kept) File.WriteAllText(path, text);
 
             (view, window) = await Open();
             view.OpenNoteByPath("Plano.md");
             // the recovery dialog comes after the vault opens; under a loaded test run that can take a few seconds
-            for (int i = 0; i < 500 && !view.Dialogs.IsOpen; i++) await Pump(10);
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("não chegou a ser salvo") == true);
             ClickButtonWithText(view.Dialogs, "Recuperar");
             await Pump(50);
             Assert.Equal(typed, view.Editor.Editor.Text);
             await view.Editor.FlushAsync();
-            for (int i = 0; i < 100 && File.ReadAllText(file) != typed; i++) await Pump(20);
+            await UiWait.UntilAsync(() => File.ReadAllText(file) == typed, "File.ReadAllText(file) == typed");
             Assert.Equal(typed, File.ReadAllText(file));
             await Pump(100);
             await view.DraftWrites;

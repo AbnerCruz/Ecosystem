@@ -16,7 +16,8 @@ public sealed record ImportSelection(IReadOnlyList<ImportSource> Sources, bool I
 public sealed record ImportConflict(string Path);
 public sealed record ImportSourceConflict(string Path, IReadOnlyList<VaultFile> Candidates);
 public sealed record ImportInspection(ImportKind Kind, IReadOnlyDictionary<string, VaultFile> Files,
-    VaultSnapshot Snapshot, int DocumentCount, int AssetCount, VaultExportManifest? Manifest, IReadOnlyList<string>? AbsentPaths = null, IReadOnlyList<ImportSourceConflict>? SourceConflicts = null);
+    VaultSnapshot Snapshot, int DocumentCount, int AssetCount, VaultExportManifest? Manifest, IReadOnlyList<string>? AbsentPaths = null, IReadOnlyList<ImportSourceConflict>? SourceConflicts = null,
+    IReadOnlyList<string>? Folders = null);
 public sealed record ImportPlan(ImportInspection Inspection, ImportMode Mode,
     IReadOnlyList<VaultOperation> Operations, IReadOnlyList<ImportConflict> Conflicts, string ExpectedRevision, int Unchanged);
 public sealed record ImportResult(int Written, int Removed, int Unchanged);
@@ -49,6 +50,7 @@ public static class ImportPipeline
         long total = 0;
         var sourceConflicts = new Dictionary<string, List<VaultFile>>(StringComparer.OrdinalIgnoreCase);
         VaultExportManifest? manifest = null;
+        var archiveFolders = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var source in selection.Sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -77,6 +79,7 @@ public static class ImportPipeline
                     throw new InvalidDataException("O backup não confere com seu manifesto.");
                 manifest = archive.Manifest;
                 foreach (var file in archive.Files.Values) Add(file);
+                archiveFolders.UnionWith(archive.Folders);
             }
             else
             {
@@ -129,8 +132,17 @@ public static class ImportPipeline
             : manifest is not null ? ImportKind.Export : ImportKind.Documents;
         if (kind != ImportKind.Documents && sourceConflicts.Count > 0) throw new InvalidDataException("A seleção contém versões diferentes de um vault. Selecione uma única cópia para restaurar.");
         var documents = files.Keys.Count(p => !p.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase) && IsText(p));
+        // NUM-R23.11: the empty folders of the source (directory entries of the archive, folders recorded in its notas.json)
+        // come back with the restore. Only for a whole vault, never for loose documents or a backup of replaced files.
+        var folders = new SortedSet<string>(archiveFolders, StringComparer.Ordinal);
+        if (kind is ImportKind.Export or ImportKind.CurrentVault or ImportKind.HistoricalVault)
+        {
+            if (files.TryGetValue(NoteLibrary.Path, out var record)) folders.UnionWith(NoteLibrary.RecordedFolders(StrictUtf8.GetString(record.Bytes.Span)));
+        }
+        else folders.Clear();
         return new ImportInspection(kind, new ReadOnlyDictionary<string, VaultFile>(files), snapshot,
-            documents, files.Keys.Count(p => !p.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase) && !IsText(p)), manifest, absent, sourceConflicts.Select(c => new ImportSourceConflict(c.Key, c.Value.AsReadOnly())).ToArray());
+            documents, files.Keys.Count(p => !p.StartsWith(".urbe/", StringComparison.OrdinalIgnoreCase) && !IsText(p)), manifest, absent, sourceConflicts.Select(c => new ImportSourceConflict(c.Key, c.Value.AsReadOnly())).ToArray(),
+            folders.ToList());
 
         void Add(VaultFile file)
         {

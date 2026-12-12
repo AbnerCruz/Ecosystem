@@ -38,11 +38,11 @@ public sealed partial class HeadlessUiTests
                 await view.Editor.NavigateAsync(new CityNote("Plano.md", File.ReadAllText(Path.Combine(vault, "Plano.md"))));
                 Assert.Equal("Plano.md", view.Editor.Current!.Path);
                 Assert.True(view.Search.Execute("editor.back"));
-                for (int i = 0; i < 20 && view.Editor.Current!.Path != "Comece.md"; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Current!.Path == "Comece.md", "view.Editor.Current!.Path == \"Comece.md\"");
                 Assert.Equal("Comece.md", view.Editor.Current!.Path);
                 Assert.True(view.Editor.CanForward);
                 Assert.True(view.Search.Execute("editor.forward"));
-                for (int i = 0; i < 20 && view.Editor.Current!.Path != "Plano.md"; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Current!.Path == "Plano.md", "view.Editor.Current!.Path == \"Plano.md\"");
                 Assert.Equal("Plano.md", view.Editor.Current!.Path);
 
                 // the session: closed editor, Restaurar sessão reopens the tabs and the active note
@@ -57,7 +57,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("Plano.md", view.Editor.Current!.Path);
                 Assert.Equal(["Plano.md", "Comece.md"], view.Editor.Tabs);
                 Assert.True(view.Search.Execute("editor.closeTab"));
-                for (int i = 0; i < 20 && view.Editor.Tabs.Count != 1; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Tabs.Count == 1, "view.Editor.Tabs.Count == 1");
                 Assert.Equal(["Comece.md"], view.Editor.Tabs);
 
                 // the first-use tip when back in a city with notes and no link; Entendi keeps it away
@@ -79,7 +79,7 @@ public sealed partial class HeadlessUiTests
 
                 // Abrir tema.json: written, then in the editor
                 Assert.True(view.Search.Execute("customize.edit-file"));
-                for (int i = 0; i < 50 && view.Editor.Current?.Path != "Personalização/tema.json"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Current?.Path == "Personalização/tema.json", "view.Editor.Current?.Path == \"Personalização/tema.json\"");
                 Assert.Equal("Personalização/tema.json", view.Editor.Current?.Path);
                 Assert.True(File.Exists(Path.Combine(vault, "Personalização", "tema.json")));
                 return true;

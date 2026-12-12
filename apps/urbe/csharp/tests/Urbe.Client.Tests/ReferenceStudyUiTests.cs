@@ -37,11 +37,9 @@ public sealed partial class HeadlessUiTests
                 view.Editor.Editor.SelectionEnd = original.Length;
                 await view.FilePreview.OpenAsync("study.pdf");
                 ClickButtonWithText(view.FilePreview, "Texto selecionável");
-                for (int i = 0; i < 100 && !view.FilePreview.GetLogicalDescendants().OfType<PdfStudyView>().Any(); i++)
-                { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.FilePreview.GetLogicalDescendants().OfType<PdfStudyView>().Any(), "view.FilePreview.GetLogicalDescendants().OfType<PdfStudyView>().Any()");
                 var reader = view.FilePreview.GetLogicalDescendants().OfType<PdfStudyView>().Single();
-                for (int i = 0; i < 100 && !reader.ShownText.Contains("First chapter", StringComparison.Ordinal); i++)
-                { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => reader.ShownText.Contains("First chapter", StringComparison.Ordinal), "reader.ShownText.Contains(\"First chapter\", StringComparison.Ordinal)");
                 Assert.Contains("First chapter", reader.ShownText);
                 await reader.SearchAsync("Exact quotation");
                 Assert.Contains(reader.GetLogicalDescendants().OfType<TextBlock>(), t => (t.Text ?? t.Inlines?.Text ?? "").StartsWith("p. 2", StringComparison.Ordinal));
@@ -56,10 +54,9 @@ public sealed partial class HeadlessUiTests
                 var text = reader.GetLogicalDescendants().OfType<TextBox>().Single(t => t.IsReadOnly);
                 text.SelectionStart = 0; text.SelectionEnd = text.Text!.Length;
                 ClickButtonWithText(reader, "Adicionar seleção à nota");
-                for (int i = 0; i < 40 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 ClickButtonWithText(view.Dialogs, "Adicionar em Comece.md");
-                for (int i = 0; i < 100 && !view.Notices.Any(n => n.StartsWith("Citação salva em ", StringComparison.Ordinal)); i++)
-                { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Notices.Any(n => n.StartsWith("Citação salva em ", StringComparison.Ordinal)), "view.Notices.Any(n => n.StartsWith(\"Citação salva em \", StringComparison.Ordinal))");
                 Assert.Contains(view.Notices, n => n.StartsWith("Citação salva em ", StringComparison.Ordinal));
                 var saved = File.ReadAllText(Path.Combine(vault, "Comece.md"));
                 Assert.Contains("> Exact quotation from page two.", saved);
@@ -112,7 +109,7 @@ public sealed partial class HeadlessUiTests
                 await view.OpenVaultAsync();
                 view.OpenNoteByPath("Comece.md");
                 Assert.True(view.OpenSplit("desconhecido.xyz"));
-                for (int i = 0; i < 50 && view.Editor.Split.Preview.Current != "desconhecido.xyz"; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => view.Editor.Split.Preview.Current == "desconhecido.xyz", "view.Editor.Split.Preview.Current == \"desconhecido.xyz\"");
                 Assert.Equal("desconhecido.xyz", view.Editor.Split.Path);
                 view.CloseSplit();
                 await panel.OpenFileAsync("drawing.png");

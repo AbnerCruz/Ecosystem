@@ -23,7 +23,7 @@ public sealed partial class HeadlessUiTests
             async Task Pick(string label)
             {
                 bool Has() => view.Dialogs.IsOpen && Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(view.Dialogs).OfType<TextBlock>().Any(t => t.Text == label);
-                for (int i = 0; i < 100 && !Has(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => Has(), "Has()");
                 ClickButtonWithText(view.Dialogs, label);
                 for (int i = 0; i < 5; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
             }

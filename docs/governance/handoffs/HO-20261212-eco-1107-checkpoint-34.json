@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-34",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T02:58:34Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "b0dfd62df",
+  "commit": "95b6b8416",
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-numa/RestoreDetectionProofTests.cs",
+    "tests/eco-sync-numa/RestoreReconcilePrototypeTests.cs",
+    "docs/proposals/numa-1107-lab/RECUPERACAO-DETECCAO-RESTAURACAO.md"
+  ],
+  "work_completed": [
+    "Prova C, falso 'Tudo sincronizado' apos restauracao: prova isolada (so teste, sem mudanca de contrato, servidor ou producao) comparando erro de cursor atual com geracao de historico explicita fora do banco em 7 cenarios (historico valido, reabertura do mesmo banco, restaurado com cabeca abaixo/alcancando o cursor, operador esqueceu a troca, geracao dentro do backup, arquivo da geracao perdido); prototipo de reconciliacao sobre a API publica do diario (so diferencas, pendencias e conflitos preservados, sem ressuscitar exclusoes, idempotente) com contraprovas (so zerar o cursor nao basta; mutacao quebrou o teste); proposta curta, opcao recomendada B, compatibilidade e decisao normativa que falta. Correcao produtiva pendente; nenhum ADR aprovado."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "95b6b8416",
+      "evidence": "22/22 antes do push"
+    },
+    {
+      "check": "Ecosystem.Sync.NumaTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "95b6b8416",
+      "evidence": "103/103 em 2 rodadas (94 anteriores + 7 cenarios de deteccao + 2 de reconciliacao); mutacao temporaria do prototipo quebrou o teste"
+    }
+  ],
+  "known_issues": [
+    "A geracao e SIMULADA por proxy de teste; nao e comportamento do produto nem do servidor.",
+    "Protocolo nao provado: auto-troca da geracao na partida do servidor pela regra da cabeca; geracao embutida no cursor (opcao C).",
+    "O prototipo de reconciliacao edita o diario pela API publica no teste; nao e comportamento do produto. Politica de exclusao (a do usuario vence sobre edicao nao vista?) nao decidida.",
+    "Linux headless, um aparelho + motor sem UI, so notas, sem TLS/Android; nada em aparelho; CI deste commit nao observado.",
+    "O falso 'Tudo sincronizado' do cliente atual continua existindo (fixado pelos testes Gap_*)."
+  ],
+  "next_actions": [
+    "Decisao do dono do contrato eco-sync e do Numa: (1) ADR aditivo de geracao de historico; (2) politica de reconciliacao do cliente (exclusao reafirmada vs conflito); (3) passo do runbook e mensagem ao usuario. Ate la, correcao produtiva pendente; nao marcar ADR como aprovado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

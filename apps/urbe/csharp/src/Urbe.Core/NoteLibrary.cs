@@ -39,6 +39,16 @@ public sealed class NoteLibrary
     public IReadOnlyCollection<string> Folders => _folders;
 
     /// <summary>
+    /// Folders recorded in .urbe/notas.json that the host did not find on disk and that hold nothing: they are not in
+    /// <see cref="Folders"/> and the next <see cref="Serialize"/> forgets them. The opening reports them instead of
+    /// dropping them silently (NUM-R23.11). Empty unless the host lists folders.
+    /// </summary>
+    public IReadOnlyList<string> DroppedFolders { get; private set; } = [];
+
+    /// <summary>The folders recorded in a .urbe/notas.json text (empty ones included); none when it is not a record.</summary>
+    public static IReadOnlyList<string> RecordedFolders(string? notasJson) => ParseRecord(notasJson, out _)?.Folders ?? [];
+
+    /// <summary>
     /// The notes of a vault. <paramref name="notes"/> are its text documents with the id each one has after the opening
     /// (<see cref="Ids"/>). Dates and folders come from .urbe/notas.json when there is one (<paramref name="notasJson"/>),
     /// otherwise from the 1.8.4 map (<paramref name="legacyMapJson"/>, read only). <paramref name="otherFiles"/> are the
@@ -63,6 +73,9 @@ public sealed class NoteLibrary
         foreach (var f in diskFolders ?? record?.Folders ?? legacy?.Folders ?? []) library.AddFolder(f);
         foreach (var d in store.List()) library.AddFolderOf(d.Path);
         foreach (var f in otherFiles ?? []) library.AddFolderOf(f);
+        if (diskFolders is not null && record is not null)
+            library.DroppedFolders = record.Folders.Where(f => SafeFolder(f) is { } safe && !library._folders.Contains(safe))
+                .Select(f => SafeFolder(f)!).Distinct(StringComparer.Ordinal).OrderBy(f => f, StringComparer.Ordinal).ToList();
         return library;
     }
 

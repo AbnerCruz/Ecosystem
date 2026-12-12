@@ -1,12 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
+  <!-- Diagnostico do exit 139 intermitente do host de teste no CI: so grava um dump quando o host cai; vai para a pasta que o CI ja envia como artefato. -->
+  <PropertyGroup><TestingPlatformCommandLineArguments>--crashdump --crashdump-type Mini --results-directory $(MSBuildThisFileDirectory)../../artifacts/native-snapshots/crash</TestingPlatformCommandLineArguments></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CrashDump" Version="2.4.0" />
     <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../../src/Urbe.Client/Urbe.Client.csproj" /></ItemGroup>
-  <ItemGroup><Compile Include="../Urbe.Core.Tests/PptxFixture.cs" Link="Fixtures/PptxFixture.cs" /><Compile Include="../Urbe.Core.Tests/BookFixture.cs" Link="Fixtures/BookFixture.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../Urbe.Core.Tests/Sync/SyncDoubles.cs" Link="Fixtures/SyncDoubles.cs" /><Compile Include="../Urbe.Core.Tests/PptxFixture.cs" Link="Fixtures/PptxFixture.cs" /><Compile Include="../Urbe.Core.Tests/BookFixture.cs" Link="Fixtures/BookFixture.cs" /></ItemGroup>
   <ItemGroup><None Include="../fixtures/readers/*" Exclude="../fixtures/readers/*.py" Link="fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

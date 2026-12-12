@@ -56,7 +56,7 @@ public sealed partial class HeadlessUiTests
             await Pump();
             var running = Assert.IsType<Urbe.Client.Plugins.VaultPluginAdapter>(view.RunningPlugin("vault:Revisor"));
             var ask = running.Runtime!.RunAsync((JsonArray)running.Runtime.Spec.Commands[0]!["acoes"]!);
-            for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) await Pump(2);
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             Assert.Contains(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Pode trabalhar em: Projetos/Plano.md") == true);
             ClickButtonWithText(view.Dialogs, "Pedir");
             await ask;   // CST-146: the plugin's action waits for the agent's answer

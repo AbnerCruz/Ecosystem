@@ -51,6 +51,7 @@ public sealed partial class MainView
     /// </summary>
     public async Task ReturnFromBackgroundAsync()
     {
+        ResumeNoteSync();   // sync on and a server set: what waited offline goes out and what others did comes in
         if (Assistant.Running || ProductionSession.Continues(Customization.LastActive, SessionClock(), Customization.SessionPause))
         {
             Touch(force: true);

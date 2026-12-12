@@ -24,7 +24,7 @@ public sealed partial class HeadlessUiTests
         var window = new Window { Width = 412, Height = 860, Content = view };
         window.Show();
         var editing = view.EditVideoCodeAsync(studio, studio.Project!.Video!.Scenes[0], element);
-        for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+        await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
         var box = view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Single();
         Assert.True(box.AcceptsReturn);
         box.Text = "function draw( {";

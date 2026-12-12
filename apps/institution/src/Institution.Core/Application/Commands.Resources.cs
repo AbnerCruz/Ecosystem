@@ -135,6 +135,12 @@ public sealed partial class Platform
         yield return "instance";
     }
 
+    /// <summary>Per-job budget scope (ADR-0054): a Numa job's execution also draws from its own 'job:&lt;id&gt;' accounts.</summary>
+    internal static IEnumerable<string> JobScopes(SqliteConnection c, SqliteTransaction tx, string execId)
+    {
+        if (Db.Scalar(c, tx, "SELECT id FROM numa_jobs WHERE execution_id=$e", ("$e", execId)) is string job) yield return "job:" + job;
+    }
+
     /// <summary>Atomically reserves the plausible maximum of this step on every applicable account; null + reason if insufficient.</summary>
     internal (List<Hold>? holds, string? reason) Reserve(SqliteConnection c, SqliteTransaction tx, string execId, string agentId, Dictionary<string, object?> provider, int estIn, int maxOut)
     {
@@ -143,7 +149,7 @@ public sealed partial class Platform
         if (policy == "unknown") return (null, "cost_unknown: provider price is not declared; set cost_policy 'priced' or 'declared_free'");
         if (policy == "priced") amounts[(string)provider["currency"]!] = Cost(provider, estIn, maxOut);
         var holds = new List<Hold>();
-        foreach (var scope in BudgetScopes(c, tx, agentId))
+        foreach (var scope in BudgetScopes(c, tx, agentId).Concat(JobScopes(c, tx, execId)))
             foreach (var (unit, amt) in amounts)
             {
                 var acc = Db.Row(c, tx, "SELECT * FROM resource_accounts WHERE scope=$s AND unit=$u", ("$s", scope), ("$u", unit));

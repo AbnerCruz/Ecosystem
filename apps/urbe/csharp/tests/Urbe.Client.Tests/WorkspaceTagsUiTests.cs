@@ -30,9 +30,9 @@ public sealed partial class HeadlessUiTests
             w.Open("Personagens");
             Assert.DoesNotContain(w.GetLogicalDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "#t8");
             Click(Named(w, "+2 tags"));
-            for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
             ClickButtonWithText(view.Dialogs, "#t8");
-            for (int i = 0; i < 100 && w.TagFilter is null; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            await UiWait.UntilAsync(() => w.TagFilter is not null, "w.TagFilter is not null");
             Assert.Equal("t8", w.TagFilter);
             // the chosen tag shows as a chip while it filters, and taps off like the others
             Click(Named(w, "#t8"));

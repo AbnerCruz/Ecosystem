@@ -157,7 +157,7 @@ public static partial class AppDocs
 
         ## Mais opções
 
-        O botão **⋯** do Explorer: **Buscar notas e comandos**, **Recentes**, **Favoritos**, **Importar arquivos**, **Exportar tudo (.zip)**, **Lixeira** e **Pasta do Numa no dispositivo**.
+        O botão **⋯** do Explorer: **Buscar notas**, **Comandos**, **Recentes**, **Favoritos**, **Importar arquivos**, **Exportar tudo (.zip)**, **Lixeira** e **Pasta do Numa no dispositivo**.
 
         ## Lixeira
 

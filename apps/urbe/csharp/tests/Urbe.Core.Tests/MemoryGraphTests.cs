@@ -24,4 +24,25 @@ public sealed class MemoryGraphTests
         Assert.Contains(graph.Nodes, n => n.Kind == GraphNodeKind.Note && n.Target == "Receitas.md");
         Assert.DoesNotContain(graph.Nodes, n => n.Label.Contains("chá", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// Building the graph must grow about linearly with the memories (relations and sources look their target up by id,
+    /// not by scanning every record again). The ratio is a property of the algorithm, not of the machine.
+    /// </summary>
+    [Fact]
+    public void BuildingTheGraphGrowsNearLinearlyWithTheMemories()
+    {
+        Func<int, Action> prepare = n =>
+        {
+            var records = new List<AiMemoryRecord>();
+            for (var i = 0; i < n; i++)
+                records.Add(new AiMemoryRecord
+                {
+                    Id = "m" + i, Kind = i % 3 == 0 ? "fact" : i % 3 == 1 ? "preference" : "decision", Text = "memória " + i,
+                    UpdatedAt = i, RelatedMemoryIds = i > 0 ? ["m" + (i - 1), "m" + (i / 2)] : [], RelatedPaths = ["Nota " + (i % 50) + ".md"],
+                });
+            return () => MemoryGraph.Build("Memória", records, []);
+        };
+        Scaling.AssertNearLinear(prepare, 2_000, 16_000);
+    }
 }

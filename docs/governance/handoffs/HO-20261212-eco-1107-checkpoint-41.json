@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-41",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T08:58:00Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "c2d525df8",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-mai-numa/ProvaCHarness.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-C-RESTAURACAO-APP-LINUX.md",
+    "docs/proposals/numa-1107-lab/platforms/evidence/prova-c-app/"
+  ],
+  "work_completed": [
+    "Prova C pelo aplicativo real (Linux X11, eco-sync descartavel, dados sinteticos): controle de queda/volta do mesmo banco (painel honesto, termina em dia de fato com hashes iguais) x restauracao de snapshot antigo (painel mostra problema 400 sem dizer que foi restaurado; locais preservados; apos outro perfil elevar a cabeca do servidor, FALSO 'Tudo sincronizado' reproduzido com local e servidor divergentes e notas do outro perfil ausentes). Criterio discriminante registrado (sha256 por nota e cursor x cabeca). Nenhum contrato, detector ou reconciliacao adotado; correcao pendente de decisao do proprietario."
+  ],
+  "verification": [
+    {
+      "check": "Prova C queda normal x restauracao pelo aplicativo (Linux X11 real, capturas e hashes)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c2d525df8",
+      "evidence": "docs/proposals/numa-1107-lab/platforms/PROVA-C-RESTAURACAO-APP-LINUX.md e evidence/prova-c-app; reproduz o defeito (falso em dia); nao e validacao em aparelho"
+    }
+  ],
+  "known_issues": [
+    "O falso 'Tudo sincronizado' apos restauracao CONTINUA no produto (reproduzido no app real); correcao exige decisao de contrato do proprietario.",
+    "Linux/Xvfb, nao aparelho; outro perfil e motor Core, nao segunda janela; loopback sem TLS.",
+    "Estagio com cabeca abaixo do cursor mostra 'problema do servidor (400)' em vez de restauracao."
+  ],
+  "next_actions": [
+    "Decisao do proprietario sobre geracao de historico/reconciliacao (checkpoint 34); depois implementar e provar no app com este bancada. Enquanto isso, proximo recorte independente novo da matriz."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Linux/Xvfb com entrada X11 real; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Capturas e conferencias em disco/servidor registradas; commit testado em verification."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente laboratorio local, tokens de desenvolvimento, sem credencial real nem gasto."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync e Mai opt-in; o Numa essencial nao depende deles."
+    }
+  ]
+}

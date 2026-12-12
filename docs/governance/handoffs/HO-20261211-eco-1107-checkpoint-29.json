@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-eco-1107-checkpoint-29",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T21:03:15Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "7a3f271d6",
+  "commit": "87aea8372",
+  "pr": null,
+  "files_changed": [
+    "tests/eco-sync-mai-numa/IndependentJobClient.cs",
+    "tests/eco-sync-mai-numa/IndependentJobConsumerTests.cs",
+    "tests/eco-sync-mai-numa/CourseEndToEndTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/MiniClient.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDLocalPersistenceTests.cs",
+    "docs/proposals/numa-1107-lab/PROVA-D-SEGUNDO-CONSUMIDOR.md"
+  ],
+  "work_completed": [
+    "Prova D fatia 3: consumidor independente do contrato de jobs (sem classe do Numa/Mai, guardado por teste) contra o servidor real da Mai e o eco-sync, com modelo roteirizado em endpoint HTTP local; ciclo submissao-execucao-recebimento-verificacao com 6 testes, concessao estreita, idempotencia e o caso sem expected_paths (falha sem a correcao do recibo: mutacao no processo real). Integracao de bancada, nao IA real.",
+    "Prova D fatia 4: persistencia local do MiniClient so em codigo de teste (ExportState/ImportState): retomar do cursor, reenvio apos kill = duplicate, arquivo sem token; mutacao do cursor quebra o teste."
+  ],
+  "verification": [
+    {
+      "check": "Check.cs, eco-sync e Mai-Numa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "87aea8372",
+      "evidence": "Check 22/22; Ecosystem.Sync.Tests 82/82 (3 rodadas verdes seguidas; uma rodada isolada anterior mostrou 1 falha de teste nao identificado, nao reproduzida); Ecosystem.Sync.MaiNumaTests 20/20 local"
+    }
+  ],
+  "known_issues": [
+    "Integracao de bancada: modelo roteirizado, token de laboratorio, loopback; NAO e IA real, provedor real, credencial ou rede real.",
+    "tests/eco-sync-mai-numa nao roda em nenhum workflow de CI (eco-sync-ci cobre so eco-sync-numa); workflows nao alterados por mim: precisa de decisao de quem cuida dos workflows.",
+    "Uma falha isolada de 1 teste do eco-sync (nome nao capturado) logo apos uma mutacao; 3 rodadas seguintes 82/82.",
+    "Persistencia do MiniClient e apoio de teste, nao prova armazenamento de produto.",
+    "Nada em aparelho; CI deste commit nao observado."
+  ],
+  "next_actions": [
+    "Quem mantem eco-sync-ci decide incluir tests/eco-sync-mai-numa no workflow.",
+    "Provar IA real so com provedor e credencial autorizados."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

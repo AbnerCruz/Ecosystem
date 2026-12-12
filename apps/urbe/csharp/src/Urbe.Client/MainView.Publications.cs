@@ -614,6 +614,14 @@ public sealed partial class MainView
             var project = draft.Project;
             var json = PublicationProjectCodec.Serialize(project);
             if (file.Content != json) await ((IAssistantApp)this).SaveNoteAsync(file, json);
+            // The publication names its notes by id; those ids reach .urbe/notas.json on a timer (about a second). Written now, so a
+            // cover or a piece never points at an id that a crash or a quick reopen would not find. A failure here is shown by the
+            // notes record's own state; it does not turn the saved publication into an unsaved one.
+            if (_notesSave is { } notesRecord)
+            {
+                try { await notesRecord.FlushAsync(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+            }
             draft.Baseline = json;
             draft.Dirty = !ReferenceEquals(project, draft.Project);
             draft.Error = null;

@@ -1,0 +1,6 @@
+head 6
+ seq 2 Lab.md sha 7681437041 
+ seq 3 Estudo.md sha dfc99b8031 
+ seq 4 DeB1.md sha cff469af43 
+ seq 5 DeB2.md sha b974c14dd7 
+ seq 6 DeB3.md sha 7707b274be 

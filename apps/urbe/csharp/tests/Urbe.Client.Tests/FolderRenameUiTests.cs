@@ -30,7 +30,7 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-folder-rename.png");
                 box.Text = "Centro";
                 box.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
-                for (int i = 0; i < 200 && Directory.Exists(Path.Combine(vault, "Bairro")); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => !(Directory.Exists(Path.Combine(vault, "Bairro"))), "!(Directory.Exists(Path.Combine(vault, \"Bairro\")))");
 
                 // the folder renamed on disk, the note inside it and its document following, with its id
                 Assert.False(Directory.Exists(Path.Combine(vault, "Bairro")));

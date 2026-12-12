@@ -41,7 +41,7 @@ public sealed partial class HeadlessUiTests
                 ClickButtonWithText(panel, "Configurar");
                 await Pump();
                 ClickButtonWithText(panel, "Alterar permissões");
-                for (int i = 0; i < 50 && !view.Dialogs.IsOpen; i++) await Pump();
+                await UiWait.UntilAsync(() => view.Dialogs.IsOpen, "view.Dialogs.IsOpen");
                 ClickButtonWithText(view.Dialogs, "Somente leitura");
                 await Pump();
                 Assert.Equal("read", panel.Config.ToolScopeFor(AssistantAgent.AgentById("geral")));
@@ -67,7 +67,7 @@ public sealed partial class HeadlessUiTests
                     """{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"""));
                 model.Chats.Enqueue(Sse("""{"choices":[{"delta":{"content":"Não posso editar."}}]}"""));
                 panel.Send("Troque velho por novo em Um");
-                for (int i = 0; i < 200 && panel.CurrentRun is null; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+                await UiWait.UntilAsync(() => panel.CurrentRun is not null, "panel.CurrentRun is not null");
                 await panel.CurrentRun!;
                 await Pump();
                 var catalog = System.Text.Json.Nodes.JsonNode.Parse(model.Sent[0])!["tools"]!.AsArray().Select(t => (string)t!["function"]!["name"]!).ToList();

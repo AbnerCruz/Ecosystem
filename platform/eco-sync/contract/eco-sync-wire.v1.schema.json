@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "eco-sync-wire.v1.schema.json",
+  "title": "eco-sync wire contract v1.0",
+  "description": "JSON over HTTP. Base path /eco-sync/v1. Every call except GET /info carries 'Authorization: Bearer <token>'. POST /spaces/{space}/push takes #/$defs/pushRequest and answers #/$defs/pushResponse (HTTP 200 for all four outcomes). GET /spaces/{space}/pull?cursor=&limit=&type= answers #/$defs/pullResponse. Errors: #/$defs/errorResponse with HTTP 400 invalid_input, 401 unauthenticated (token missing, unknown or revoked), 403 forbidden (read-only grant on push), 404 not_found (space not granted to the principal or non-existent: same answer), 413 payload_too_large. Unknown members are refused (400). A change that is not backward compatible changes the version in the path.",
+  "$defs": {
+    "token": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9._:-]+$" },
+    "sha256hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "pushRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicaId", "opId", "recordType", "recordId", "kind", "revision"],
+      "properties": {
+        "replicaId": { "$ref": "#/$defs/token", "description": "One installation/device. Receipts are keyed (space, replicaId, opId)." },
+        "opId": { "$ref": "#/$defs/token", "description": "Idempotency key. Repeating it never makes a second revision; same key with different content is rejected keyMismatch." },
+        "recordType": { "$ref": "#/$defs/token", "description": "Namespace of the record schema, e.g. 'numa.note'. Opaque to the server." },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Stable id of the record. No control characters." },
+        "kind": { "enum": ["put", "rekey", "delete"] },
+        "expectedRevision": { "type": ["string", "null"], "maxLength": 128, "description": "The revision the change was made on; null means a new record. Different from the canonical one: outcome 'conflict'." },
+        "revision": { "type": "string", "minLength": 1, "maxLength": 128, "description": "The revision this operation produces. Opaque to the server." },
+        "key": { "type": ["string", "null"], "maxLength": 1024, "description": "Optional key unique among the live records of the same type in the space, compared ignoring case. Collision: rejected keyCollision. A tombstone releases it." },
+        "body": { "type": ["string", "null"], "description": "UTF-8 text, at most info.maxBodyBytes. Required for put, forbidden otherwise." },
+        "bodyHash": { "oneOf": [{ "$ref": "#/$defs/sha256hex" }, { "type": "null" }], "description": "SHA-256 of the UTF-8 body. put: must match body. rekey: must match the stored body. delete: forbidden." }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opId", "recordId", "revision", "seq"],
+      "properties": {
+        "opId": { "type": "string" },
+        "recordId": { "type": "string" },
+        "revision": { "type": "string" },
+        "seq": { "type": "integer", "minimum": 0, "description": "Position in the ordered stream of the space (per space, increasing)." },
+        "author": { "type": "string", "description": "Additive, optional (1.x). The authenticated principal that wrote this revision, assigned by the server from the bearer token only: never read from the request (pushRequest refuses an 'author' member) and never derived from replicaId. Absent on rows written before authorship existed and on conflict receipts." }
+      }
+    },
+    "pushResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome"],
+      "properties": {
+        "outcome": { "enum": ["accepted", "duplicate", "conflict", "rejected"], "description": "duplicate: the original receipt of an accepted op that was repeated. conflict: receipt + canonicalRevision. rejected: reason + message." },
+        "receipt": { "$ref": "#/$defs/receipt" },
+        "canonicalRevision": { "type": "string" },
+        "reason": { "enum": ["keyMismatch", "tombstoned", "keyCollision", "invalid"] },
+        "message": { "type": "string" }
+      }
+    },
+    "delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "recordType", "recordId", "revision", "deleted"],
+      "properties": {
+        "seq": { "type": "integer" },
+        "recordType": { "type": "string" },
+        "recordId": { "type": "string" },
+        "revision": { "type": "string" },
+        "key": { "type": ["string", "null"] },
+        "deleted": { "type": "boolean", "description": "Tombstone: body is absent and the record never comes back." },
+        "body": { "type": ["string", "null"] },
+        "author": { "type": "string", "description": "Additive, optional (1.x). The authenticated principal that wrote this revision, assigned by the server from the bearer token only: never read from the request (pushRequest refuses an 'author' member) and never derived from replicaId. Absent on rows written before authorship existed." }
+      }
+    },
+    "pullResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deltas", "hasMore"],
+      "properties": {
+        "deltas": { "type": "array", "items": { "$ref": "#/$defs/delta" }, "description": "Ordered by seq, at most 'limit' (default 100, max info.maxPullLimit)." },
+        "nextCursor": { "type": "string", "description": "Opaque. Pass it back as ?cursor= to continue; null/absent cursor starts from the beginning." },
+        "hasMore": { "type": "boolean" }
+      }
+    },
+    "errorResponse": {
+      "type": "object",
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "enum": ["invalid_input", "unauthenticated", "forbidden", "not_found", "payload_too_large"] },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    },
+    "infoResponse": {
+      "type": "object",
+      "required": ["contract", "version", "maxBodyBytes", "maxPullLimit"],
+      "properties": {
+        "contract": { "const": "eco-sync" },
+        "version": { "type": "string" },
+        "maxBodyBytes": { "type": "integer" },
+        "maxPullLimit": { "type": "integer" }
+      }
+    }
+  }
+}
