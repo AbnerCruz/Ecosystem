@@ -101,6 +101,7 @@ public sealed partial class MainView
             ShowSemanticInspector(name);
             await going;
         };
+        Editor.Surface.FormStore = OpenTypedStoreForNotes;
         Editor.Surface.DataCode = code => CurrentSemantics() is { } s ? SemanticText.Render(s.Index, s.NoteId, code, wholeNote: false).Text : code;
         Editor.Surface.SemanticReading = block => CurrentSemantics() is { } s ? SemanticText.Render(s.Index, s.NoteId, block, wholeNote: false).Text : block;
     }

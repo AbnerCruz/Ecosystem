@@ -109,6 +109,8 @@ public sealed partial class MarkdownReader
     public Func<string, Task<string?>>? DataReader { get; set; }
     /// <summary>P21: the steps of a ```dados block with the declared variables (<c>@Limite</c>) replaced by their values; null leaves the block as written.</summary>
     public Func<string, string>? DataCode { get; set; }
+    /// <summary>P23-a: the typed-table store of this vault for a ```formulario block (null when the person has no tables here).</summary>
+    public Func<Urbe.Core.Data.Typed.ITypedDataStore?>? FormStore { get; set; }
     public Action<string>? ProgressEditRequested { get; set; }
     /// <summary>CST-227: a numeric goal's − / + was tapped (by how much).</summary>
     public Action<decimal>? ProgressStepRequested { get; set; }
@@ -577,6 +579,9 @@ public sealed partial class MarkdownReader
         // CST-174: a ```quiz block is answered by touch
         if (QuizBlock.IsLanguage(pre.Attr("data-lang")))
             return new Ui.QuizBlockView(code, Size) { Margin = new Thickness(0, Size * .6) };
+        // P23-a: a ```formulario block adds a row to a typed table when the person taps Salvar
+        if (Urbe.Core.Data.TableFormBlock.IsLanguage(pre.Attr("data-lang")))
+            return new Ui.TableFormBlockView(code, Size, FormStore ?? (() => null)) { Margin = new Thickness(0, Size * .6) };
         // CST-207: a ```dados block shows its source after its steps
         if (Urbe.Core.Data.DataBlock.IsLanguage(pre.Attr("data-lang")))
             return new Ui.DataBlockView(DataCode is { } withValues ? withValues(code) : code, Size, DataReader ?? (_ => Task.FromResult<string?>(null))) { Margin = new Thickness(0, Size * .6) };

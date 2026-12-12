@@ -30,13 +30,16 @@ public sealed partial class MainView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
     }
 
-    private string? ReadTypedTableSource(string source)
+    private string? ReadTypedTableSource(string source) =>
+        OpenTypedStoreForNotes() is { } store ? Urbe.Core.Data.TypedTableSource.TryRead(store, source) : null;
+
+    /// <summary>The typed-table store of this vault for what a note reads or writes (data blocks, forms): open when the person ever made a table here; reading creates nothing.</summary>
+    private Urbe.Core.Data.Typed.ITypedDataStore? OpenTypedStoreForNotes()
     {
         try
         {
-            // the store of this vault, when the person ever made a table here; nothing is created by reading
             if (_typedStore is null && _store is not null && Directory.Exists(TypedDataDirectory())) OpenTypedStore(TypedDataDirectory());
-            return _typedStore is { } store ? Urbe.Core.Data.TypedTableSource.TryRead(store, source) : null;
+            return _typedStore;
         }
         catch (Exception ex) when (ex is Urbe.Core.Data.Typed.DataStoreException or IOException or UnauthorizedAccessException) { return null; }
     }

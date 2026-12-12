@@ -668,6 +668,7 @@ public sealed class VisualSurface : StackPanel
             ProgressNoteResolver = ProgressNoteResolver,
             DataReader = DataReader,
             DataCode = DataCode,
+            FormStore = FormStore,
             ProgressEditRequested = _readOnly || AskProgress is null ? null : body => _ = EditProgressAsync(r.Block, body),
             ProgressStepRequested = _readOnly ? null : delta => StepProgress(r.Block, delta),
             ProgressPendingRequested = ProgressPending,
@@ -778,6 +779,7 @@ public sealed class VisualSurface : StackPanel
     public Func<string, Task<string?>>? DataReader { get; set; }
     /// <summary>P21: variables replaced by their values inside a ```dados block (reading only).</summary>
     public Func<string, string>? DataCode { get; set; }
+    public Func<Urbe.Core.Data.Typed.ITypedDataStore?>? FormStore { get; set; }
     public Func<string, Task<string?>>? AskProgress { get; set; }
 
     /// <summary>CST-228: the pending tasks a checklist summary counted (their lines in the note).</summary>

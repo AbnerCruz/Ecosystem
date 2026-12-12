@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-60",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T17:37:44Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "49a061f72",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/TableFormBlock.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TableFormBlockView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MarkdownReader.cs",
+    "apps/urbe/csharp/src/Urbe.Client/VisualSurface.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Semantics.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Data.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Docs/AppDocs.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TableFormBlockTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TableFormBlockUiTests.cs"
+  ],
+  "work_completed": [
+    "Auditoria das provas de backup/restauracao do Numa (VaultArchive, ImportPipeline, ImportTransaction) e do Eco Sync; lacuna fechada: caminho completo em pastas reais com sha256 de cada arquivo, restauracao idempotente e recusa de backup alterado/incompleto/truncado sem tocar o vault existente (7 testes, so teste, sem codigo de produto). Mutacao temporaria da verificacao do manifesto quebrou os casos de alteracao e de arquivo faltando."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "49a061f72",
+      "evidence": "2212 total, 0 falhas, 1 ignorado conhecido (11 novos TableFormBlockTests)"
+    },
+    {
+      "check": "Urbe.Client.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "49a061f72",
+      "evidence": "838/838 (2 novos TableForm_*, headless)"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada em aparelho, nem toque/teclado/leitor de tela real. Testes e implementacao escritos juntos (nao red-first estrito). Recorte minimo: so inserir uma linha; campo de referencia ainda nao e aceito no formulario (dito na tela); editar/excluir por formulario, acoes programaveis e sandbox ficam fora (P23 exige isolamento comprovado). O formulario so existe na leitura da nota (modo leitura), como os outros blocos interativos."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
