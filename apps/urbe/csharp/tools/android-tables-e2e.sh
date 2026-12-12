@@ -6,7 +6,8 @@
 # there and waiting), the server comes back, and the Linux client checks one single arrival with references and totals.
 set -u
 exec 2>&1
-trap 'echo "fim do roteiro: linha $LINENO, código $?"' EXIT
+# the runner can lose the last lines when the script ends at once: a short pause lets them reach the job log
+trap 'c=$?; echo "fim do roteiro: linha $LINENO, código $c"; sleep 3' EXIT
 step() { echo "== $*"; }
 PKG=app.urbe.nativepreview
 OUT=apps/urbe/csharp/artifacts/android-smoke
@@ -18,11 +19,12 @@ screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-
 # the job log is the evidence that can be read back (artifacts may not be reachable): what the harness said and what the screen shows
 texts() { grep -o '\(text\|content-desc\)="[^"]\+"' "$1" | sort -u | tr '\n' ' ' | cut -c1-3000; echo; }
 fail() {
-  echo "::error::$1"; shot "falha"; screen > "$OUT/falha.xml"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; touch "$LAB/stop"
+  echo "FALHA: $1"; shot "falha"; screen > "$OUT/falha.xml"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; touch "$LAB/stop"
   echo "--- tela:"; texts "$OUT/falha.xml"
   echo "--- urbe-e2e:"; grep "urbe-e2e" "$OUT/logcat.txt" | tail -20
   echo "--- harness:"; tail -40 "$OUT/harness.log" 2>/dev/null
   echo "--- check:"; cat "$LAB/check.json" 2>/dev/null; echo
+  echo "::error::$1"
   exit 1
 }
 expect() {
@@ -124,6 +126,9 @@ intent --ez urbe.table true
 sleep 4
 screen > "$OUT/05a.xml"; echo "--- reaberto:"; texts "$OUT/05a.xml"
 tap_named "Pessoa"; sleep 2
+intent --ez urbe.table true   # as in step 2: the table chosen on screen is shown again by the intent
+sleep 4
+screen > "$OUT/05b.xml"; echo "--- reaberto, Pessoa:"; texts "$OUT/05b.xml"
 step "reaberto: procurar a linha"
 expect 'text="6"' 05-reaberto
 expect "esperando para ir" 05-reaberto-esperando 10
