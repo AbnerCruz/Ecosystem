@@ -118,7 +118,7 @@ public sealed class NoteSyncOptions
 /// </summary>
 public sealed class NoteSyncCoordinator
 {
-    private enum Kind { Reconcile, Sync, Acknowledge }
+    private enum Kind { Reconcile, Sync, Acknowledge, TypedChanged }
     private sealed record Work(Kind Kind, TaskCompletionSource<NoteSyncStatus>? Done = null);
 
     private readonly NoteSyncHost _host;
@@ -169,6 +169,15 @@ public sealed class NoteSyncCoordinator
     /// <summary>A sync wrote or removed notes in the vault, so the host shows them. Raised on the UI thread, after the cycle.</summary>
     public event Action? VaultChanged;
 
+    /// <summary>The typed tables to sync after notes, folders and attachments (null: none open). Read on the worker thread.</summary>
+    public Func<SyncedTypedDataStore?>? TypedData { get; set; }
+
+    /// <summary>The server and space that this coordinator's authority talks to; the typed tables belong to one (null: they do not sync).</summary>
+    public Func<string?>? TypedDataSpace { get; set; }
+
+    /// <summary>A sync brought typed data from another device, or refused some. Raised on the UI thread, after the cycle.</summary>
+    public event Action? TypedDataChanged;
+
     /// <summary>The worker finished (stopped).</summary>
     public Task Stopped => _loop;
 
@@ -180,6 +189,13 @@ public sealed class NoteSyncCoordinator
     {
         if (_stopped == 1) return;
         if (Interlocked.Exchange(ref _reconcileQueued, 1) == 0) _work.Writer.TryWrite(new Work(Kind.Reconcile));
+    }
+
+    /// <summary>A typed table changed or was opened: a sync follows after the debounce, as for a note (notes need no reconcile for it).</summary>
+    public void NotifyTypedDataChanged()
+    {
+        if (_stopped == 1) return;
+        _work.Writer.TryWrite(new Work(Kind.TypedChanged));
     }
 
     /// <summary>The app came back to the foreground: sync now (what waited offline goes out, what others did comes in).</summary>
@@ -251,6 +267,9 @@ public sealed class NoteSyncCoordinator
                         case Kind.Acknowledge:
                             Acknowledge();
                             break;
+                        case Kind.TypedChanged:
+                            ArmAuto(_options.Debounce);
+                            break;
                     }
                 }
                 catch (Exception e)
@@ -306,7 +325,17 @@ public sealed class NoteSyncCoordinator
             // folders and attachments follow the notes (a renamed folder's notes have moved by then); a note failure stops the cycle first
             (AssetPushSummary Push, AssetPullSummary? Pull)? assetResult = null;
             if (!push.Interrupted && pull is not { Interrupted: true } && _host.Assets is { } assets) assetResult = assets.Sync(_options.AssetPageSize);
-            if (push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true })
+            var interrupted = push.Interrupted || pull is { Interrupted: true } || assetResult is { Push.Interrupted: true } || assetResult is { Pull.Interrupted: true };
+            // typed tables (ADR-0055) last: their transactions are independent of notes and folders
+            if (!interrupted && _net.CarriesRecords && TypedData?.Invoke() is { } typed && TypedDataSpace?.Invoke() is { } space)
+            {
+                TypedSyncSummary? typedResult = null;
+                try { typedResult = typed.Sync(_net, space, _options.AssetPageSize); }
+                catch (ObjectDisposedException) { }   // the table was closed meanwhile; its journal keeps everything for the next opening
+                if (typedResult is { Pulled: > 0 } or { Rejected: > 0 } or { OtherSpace: true }) _ui.Post(() => TypedDataChanged?.Invoke());
+                interrupted = typedResult is { Interrupted: true };
+            }
+            if (interrupted)
             {
                 retry = Classify(_net.LastFailure);
             }

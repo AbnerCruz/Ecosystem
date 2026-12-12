@@ -50,14 +50,19 @@ public sealed partial class MainView
 
     private string? SyncVaultKey => _vault?.AtlasVaultSessionKey is { } identity ? ReaderSessionCatalog.VaultKey(identity) : null;
 
+    /// <summary>The server and space of the running sync, which the typed tables are bound to (they never sync to another).</summary>
+    private string? _syncSpaceName;
+
     private ISyncAuthority? ResolveSyncAuthority()
     {
-        if (SyncAuthority is { } injected) return injected;
+        _syncSpaceName = null;
+        if (SyncAuthority is { } injected) { _syncSpaceName = "injected"; return injected; }
         if (SyncVaultKey is not { } key) return null;
         NoteSyncConnection? connection;
         try { connection = SyncDevice.Load(key); }
         catch (IOException) { return null; }
         if (connection is null) return null;
+        _syncSpaceName = connection.BaseAddress + "|" + connection.Space;
         if (SyncAuthorityFactory is { } factory) return factory(connection);
         var http = new HttpClient { BaseAddress = connection.BaseAddress, Timeout = TimeSpan.FromSeconds(30) };
         return new HttpSyncAuthority(http, connection.Space, () => connection.Token);
@@ -94,6 +99,7 @@ public sealed partial class MainView
                 _syncStopping = null;
                 coordinator.StatusChanged += status => { if (_syncCoordinator == coordinator) PublishSyncStatus(status); };
                 coordinator.VaultChanged += () => { if (_syncCoordinator == coordinator) AfterSyncChangedNotes(); };
+                AttachTypedDataSync(coordinator);
                 PublishSyncStatus(new NoteSyncStatus(NoteSyncPhase.Pending));
                 return;
             }
