@@ -57,7 +57,7 @@ case "$*" in
     sha="${4##*/}"; desc="$(arg description "$@")"; st="$(arg state "$@")"
     jq -nc --arg d "$desc" --arg s "$st" --arg t "$(tick)" '{state:$s, description:$d, created_at:$t, creator:{login:"github-actions[bot]"}}' >> "$S/statuses/$sha.jsonl" ;;
   "api repos/"*"/pulls/"*"/reviews"*) n="$(cut -d/ -f5 <<<"$2")"; cat "$S/reviews-$n.jsonl" 2>/dev/null || true ;;
-  "api repos/"*"/pulls/"*) n="${2##*/}"; cat "$S/prs/$n.json" ;;
+  "api repos/"*"/pulls/"*) [ "${FAIL_PR_API:-false}" != true ] || exit 1; n="${2##*/}"; cat "$S/prs/$n.json" ;;
   "api repos/"*"/issues/"*"/events"*) n="$(cut -d/ -f5 <<<"$2")"; cat "$S/events/$n.jsonl" 2>/dev/null || true ;;
   "api repos/"*"/commits/"*"/statuses"*) sha="$(cut -d/ -f5 <<<"$2")"; jq -c '{description, created_at, creator}' "$S/statuses/$sha.jsonl" 2>/dev/null || true ;;
   "api repos/"*"/issues/"*"/comments"*) ;;
@@ -323,6 +323,35 @@ check "Product tocado com CI skipped não passa por verde" 'main_is "$AF_MAIN" &
 finish_eval 55 "$AF" skipped skipped success
 check "Atlas Forge: CI verde permite integração rotineira do estado testado" 'in_main "$AF" && last_status "$AF" | grep -q "^integrado"'
 check "Atlas Forge: só cria intenção nova para o próprio Product (retries antigos são permitidos)" '! git --git-dir="$T/origin.git" diff --name-only "$AF_MAIN" main -- docs/distribution/release-queue | grep -v "^docs/distribution/release-queue/atlas-forge/" | grep -q .'
+
+# Ref do PR velha no GitHub (refs/pull/N/head parada num commit antigo, como no PR #1089): o head real (API) é avaliado e integra;
+# antes a fila escolhia e abortava o mesmo PR em toda execução, sem nunca chegar aos outros.
+SA="$(branch ref-velha 'mkdir -p docs/notes && echo "versão antiga" > docs/notes/ref-velha.md')"; open_pr 56 "$SA"
+git checkout -q ref-velha; echo "versão nova" >> docs/notes/ref-velha.md; G commit -qam "head novo"; SB="$(git rev-parse HEAD)"
+git push -q -f origin "$SB:refs/heads/ref-velha"; printf '{"state":"open","draft":false,"head":"%s"}\n' "$SB" > "$T/gh/prs/56.json"
+check "ref do PR velha: refs/pull/56/head continua no commit antigo (cenário montado)" '[ "$(git --git-dir="$T/origin.git" rev-parse refs/pull/56/head)" = "$SA" ]'
+prep 56 "$SB"; CS="$(out combined)"
+check "ref do PR velha: o head real é avaliado (não 'mudou durante o planejamento')" '[ "$(out action)" = evaluate ] && last_status "$SB" | grep -q "^testando main=.* combined=$CS"'
+finish_eval 56 "$SB"
+check "ref do PR velha: o head real testado entra na main" 'main_is "$CS" && in_main "$SB"'
+# Head que o GitHub não serve: falha fechada, mas registrada no head, para a fila seguir para o próximo PR em vez de travar.
+NX=0123456789abcdef0123456789abcdef01234567; printf '{"state":"open","draft":false,"head":"%s"}\n' "$NX" > "$T/gh/prs/57.json"; touch "$T/gh/labels/57"
+MX="$(git --git-dir="$T/origin.git" rev-parse main)"; prep 57 "$NX"
+check "head inacessível: bloqueado com status no head (a fila não repete o PR) e a main não muda" '[ "$(out action)" = blocked ] && last_status "$NX" | grep -q "^bloqueado" && main_is "$MX"'
+plan 57
+check "head inacessível: a fila não escolhe de novo o mesmo head contra a mesma main" '[ "$PLAN_ACTION" = none ]'
+# Com dois PRs elegíveis, a fila real passa para o próximo em vez de repetir o bloqueado.
+Q="$(branch proximo 'mkdir -p docs/notes && echo "próximo da fila" > docs/notes/proximo.md')"; open_pr 58 "$Q"
+jq -n --arg m "$MX" --arg nx "$NX" --arg q "$Q" --arg d "$(last_status "$NX")" \
+  '{main:$m, prs:[{number:57, draft:false, crossRepository:false, headRef:"agente", headSha:$nx, labels:[], status:{state:"failure", description:$d}},
+                  {number:58, draft:false, crossRepository:false, headRef:"agente", headSha:$q, labels:[], status:null}]}' > "$T/in2.json"
+dotnet run tests/consistency/Check.cs -- --integration-plan --input "$T/in2.json" --policy docs/governance/integration-policy.json | grep -E '^[a-z_]+=' > "$T/plan2.txt"
+check "head inacessível: com outro PR elegível, a fila escolhe o próximo (#58)" 'grep -qx "action=evaluate" "$T/plan2.txt" && grep -qx "pr=58" "$T/plan2.txt"'
+# Falha da API ao ler o head não vira "o PR mudou" silencioso: a execução falha visível, sem status nem mudança na main, e tenta de novo depois.
+: > "$O"
+check "API do PR indisponível: prepare falha visível, sem status no head e sem tocar a main" '! env FAIL_PR_API=true GITHUB_OUTPUT="$O" PR=58 HEAD_SHA="$Q" MAIN="$MX" bash .github/integrator/integrate.sh prepare >/dev/null 2>&1 && ! grep -q "^action=" "$O" && [ -z "$(last_status "$Q")" ] && main_is "$MX"'
+prep 58 "$Q"
+check "API de volta: o mesmo PR é avaliado na execução seguinte, sem commit novo" '[ "$(out action)" = evaluate ]'
 
 check "a main só avançou por fast-forward (nenhum force)" '( for x in "$MAIN" "$CA" "$CU" "$CC" "$CB" "$M2" "$CR" "$CH" "$C14" "$C16"; do in_main "$x" || exit 1; done )'
 
