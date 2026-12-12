@@ -10,5 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.*" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.*" />
+    <!-- transitive via IdentityModel; pinned to the patched 10.0 line (the version it pulls in has a high-severity advisory) -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.*" />
   </ItemGroup>
 </Project>
