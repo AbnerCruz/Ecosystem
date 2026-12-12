@@ -35,6 +35,30 @@ public static partial class DataBlock
         return DataQuery.Run(table, lines.Where(l => !ReferenceEquals(l, sourceLine)));
     }
 
+    /// <summary>The note with the body of every <c>```dados</c> block passed through <paramref name="map"/> (the variables of a block's steps become their values); the fences and everything else are untouched.</summary>
+    public static string MapBlocks(string markdown, Func<string, string> map)
+    {
+        var lines = markdown.Split('\n');
+        var output = new List<string>(lines.Length);
+        var body = new List<string>();
+        bool inBlock = false;
+        foreach (var raw in lines)
+        {
+            var trimmed = raw.Trim();
+            if (!inBlock && trimmed.StartsWith("```", StringComparison.Ordinal) && IsLanguage(trimmed[3..])) { inBlock = true; body.Clear(); output.Add(raw); continue; }
+            if (inBlock && trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                output.Add(map(string.Join("\n", body)));
+                inBlock = false;
+                output.Add(raw);
+                continue;
+            }
+            if (inBlock) body.Add(raw); else output.Add(raw);
+        }
+        if (inBlock) { output.AddRange(body); }   // an unclosed block is left as it was
+        return string.Join("\n", output);
+    }
+
     /// <summary>The sources the <c>```dados</c> blocks of a note read (to load them before an export).</summary>
     public static IReadOnlyList<string> Sources(string markdown)
     {
