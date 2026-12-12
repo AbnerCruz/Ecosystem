@@ -40,23 +40,12 @@ public sealed partial class MainView
         if (_store is null) return;
         try
         {
-            var dir = TypedDataDirectory();
-            if (TypedDataPanel is null || _typedStoreDir != dir)
+            OpenTypedStore(TypedDataDirectory());
+            if (TypedDataPanel is null)
             {
-                ReleaseTypedData();
-                _typedStore = OpenSyncedTypedData(dir);
-                _typedStoreDir = dir;
-                var store = _typedStore;
-                _typedStore.Committed += () =>
-                {
-                    _syncCoordinator?.NotifyTypedDataChanged();
-                    // a change made on this device waits to be sent: the caption says so now, not only after a sync that may not come (no connection)
-                    if (_typedStore == store && TypedDataPanel is { } shown)
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (TypedDataPanel == shown && _typedStore == store) shown.ShowWaiting(store.PendingCount, store.Notices, store.BoundToOtherSpace); });
-                };
-                TypedDataPanel = new TypedDataPanel(_typedStore) { ZIndex = 3 };
+                TypedDataPanel = new TypedDataPanel(_typedStore!) { ZIndex = 3 };
                 _stage.Children.Add(TypedDataPanel);
-                TypedDataPanel.ShowSync(_typedStore.PendingCount, _typedStore.Notices, _typedStore.BoundToOtherSpace);
+                TypedDataPanel.ShowSync(_typedStore!.PendingCount, _typedStore.Notices, _typedStore.BoundToOtherSpace);
             }
             TypedDataPanel.IsVisible = true;
             _syncCoordinator?.NotifyTypedDataChanged();   // opening the table also brings what other devices changed
@@ -66,6 +55,39 @@ public sealed partial class MainView
             ReleaseTypedData();
             ShowLifeNotice("Não foi possível abrir a tabela de dados: " + ex.Message, Ui.ToastKind.Warning);
         }
+    }
+
+    /// <summary>The store of <paramref name="dir"/>, open (another one open before is closed first); the screen is not touched.</summary>
+    private void OpenTypedStore(string dir)
+    {
+        if (_typedStore is not null && _typedStoreDir == dir) return;
+        ReleaseTypedData();
+        _typedStore = OpenSyncedTypedData(dir);
+        _typedStoreDir = dir;
+        var store = _typedStore;
+        _typedStore.Committed += () =>
+        {
+            _syncCoordinator?.NotifyTypedDataChanged();
+            // a change made on this device waits to be sent: the caption says so now, not only after a sync that may not come (no connection)
+            if (_typedStore == store && TypedDataPanel is { } shown)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (TypedDataPanel == shown && _typedStore == store) shown.ShowWaiting(store.PendingCount, store.Notices, store.BoundToOtherSpace); });
+        };
+    }
+
+    /// <summary>
+    /// A table already used on this device syncs from the moment sync starts, not only after "Tabela de dados" is opened again in this
+    /// run of the app (the addendum to ADR-0055 kept that as a known limit, #1109): what waited when the app was closed goes out by
+    /// itself, and what other devices changed comes in. A vault whose table was never synced here opens nothing and creates nothing.
+    /// A store that cannot be opened stays closed here; opening the table says why.
+    /// </summary>
+    private void OpenTypedDataForSync(NoteSyncCoordinator coordinator)
+    {
+        if (_store is null || _typedStore is not null) return;
+        var dir = TypedDataDirectory();
+        if (!Directory.Exists(Path.Combine(dir, "sync"))) return;
+        try { OpenTypedStore(dir); }
+        catch (Exception ex) when (ex is DataStoreException or IOException or UnauthorizedAccessException) { ReleaseTypedData(); return; }
+        coordinator.NotifyTypedDataChanged();
     }
 
     /// <summary>

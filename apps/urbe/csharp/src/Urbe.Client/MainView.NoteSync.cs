@@ -100,6 +100,7 @@ public sealed partial class MainView
                 coordinator.StatusChanged += status => { if (_syncCoordinator == coordinator) PublishSyncStatus(status); };
                 coordinator.VaultChanged += () => { if (_syncCoordinator == coordinator) AfterSyncChangedNotes(); };
                 AttachTypedDataSync(coordinator);
+                OpenTypedDataForSync(coordinator);   // a table used here before syncs without being opened again
                 PublishSyncStatus(new NoteSyncStatus(NoteSyncPhase.Pending));
                 return;
             }

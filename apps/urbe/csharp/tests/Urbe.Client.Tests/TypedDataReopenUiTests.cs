@@ -263,4 +263,102 @@ public sealed partial class HeadlessUiTests
 
     /// <summary>Stands for a platform HTTP handler's own network exception: not an IOException, not an HttpRequestException.</summary>
     private sealed class PlatformHttpFailure(string message) : Exception(message);
+
+    /// <summary>
+    /// The addendum to ADR-0055 left a known limit (#1109): a table synced only after "Tabela de dados" was opened in that run of the
+    /// app, so a row saved with no connection stayed on the device after the app was opened again, and what other devices changed did
+    /// not come in, until the person opened the table. Now a table already used on this device syncs as soon as sync starts; a vault
+    /// whose table was never synced here opens and creates nothing.
+    /// </summary>
+    [Fact]
+    public async Task TypedData_WhatWaitedWhenTheAppClosed_GoesAndOthersChangesComeIn_WithoutOpeningTheTable() => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousRoot = MainView.TypedDataFolder;
+        var typedRoot = Path.Combine(Path.GetTempPath(), "urbe-typedclosed-" + Guid.NewGuid().ToString("N"));
+        var otherDevice = Path.Combine(Path.GetTempPath(), "urbe-typedclosed-b-" + Guid.NewGuid().ToString("N"));
+        MainView.TypedDataFolder = typedRoot;
+        var storeField = typeof(MainView).GetField("_typedStore", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            using var rig = await OpenSyncRigAsync();
+            var tableDir = (string)typeof(MainView).GetMethod("TypedDataDirectory", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.View, null)!;
+            using (var legacy = FileTypedDataStore.Open(tableDir))
+            {
+                legacy.Commit([DataOp.CreateType(new TypeDef("Compras", 1, [new FieldDef("Item", FieldKind.Text, Required: true)]))]);
+                legacy.Commit([DataOp.Insert("Compras", new Dictionary<string, object?> { ["Item"] = "Caneta" }, id: "r1")]);
+            }
+            Assert.Null(Enable(rig));
+            Assert.True(await SyncWaitPhase(rig, NoteSyncPhase.UpToDate), rig.Status.ToString());
+            await Pump(150);
+            Assert.Null(storeField.GetValue(rig.View));                           // never synced here: sync opens nothing…
+            Assert.False(Directory.Exists(Path.Combine(tableDir, "sync")));      // …and creates nothing
+            Assert.Equal(0, rig.Remote.RecordsOf(TxType));
+
+            rig.View.ShowTypedData();
+            Dispatcher.UIThread.RunJobs();
+            var panel = rig.View.TypedDataPanel!;
+            Assert.True(await SyncWait(() => rig.Remote.RecordsOf(TxType) == 1 && panel.SyncText == TypedDataPanel.LocalText), panel.SyncText);
+
+            // a row saved with no connection, then the app is closed
+            rig.Remote.Offline = true;
+            FieldNamed(panel, "Novo Item").Text = "Borracha";
+            ClickButtonWithText(panel, "Adicionar linha");
+            Assert.Null(panel.Table.Error);
+            Assert.True(await SyncWait(() => panel.SyncText == "1 alteração esperando para ir aos outros aparelhos.", 2000), panel.SyncText);
+            var oldWorker = rig.View.SyncCoordinator!;
+            rig.Window.Close();
+            await oldWorker.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+            await Pump(60);
+            Assert.Equal(1, rig.Remote.RecordsOf(TxType));
+
+            // the connection is back, and another device adds a row meanwhile
+            rig.Remote.Offline = false;
+            using (var other = SyncedTypedDataStore.Open(otherDevice))
+            {
+                Assert.Null(other.Sync(rig.Remote, "vault-de-teste").Error);
+                other.Commit([DataOp.Insert("Compras", new Dictionary<string, object?> { ["Item"] = "Lápis" }, id: "r-lapis")]);
+                Assert.Null(other.Sync(rig.Remote, "vault-de-teste").Error);
+            }
+            Assert.Equal(2, rig.Remote.RecordsOf(TxType));
+
+            // the app is opened again; nobody opens "Tabela de dados"
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(rig.Vault), Path.Combine(rig.Dir, "app", "sel.json")))
+            {
+                SyncDeviceStorage = new FolderAssistantStorage(rig.DeviceFolder),
+                SyncAuthorityFactory = _ => rig.Remote,
+                SyncOptions = ReopenSyncOptions()
+            };
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            window.Show();
+            try
+            {
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                Assert.True(await SyncWait(() => storeField.GetValue(view) is not null), view.SyncStatus.Label);
+                var store = (SyncedTypedDataStore)storeField.GetValue(view)!;
+                Assert.True(await SyncWait(() => store.PendingCount == 0 && rig.Remote.RecordsOf(TxType) == 3 && store.List("Compras").Count == 3, 10000),
+                    $"esperando {store.PendingCount}, no servidor {rig.Remote.RecordsOf(TxType)}, linhas {store.List("Compras").Count}");
+                Assert.Null(view.TypedDataPanel);                                 // the table was never opened
+                Assert.Single(rig.Remote.RecordLog.Where(d => d.RecordType == TxType), d => d.Body!.Contains("Borracha"));   // the waiting row went once
+                Assert.Equal(["Borracha", "Caneta", "Lápis"], store.List("Compras").Select(e => e.Values["Item"]!.GetValue<string>()).Order(StringComparer.Ordinal).ToArray());
+                Assert.Empty(store.Notices);
+
+                // opening the table now shows what came in, nothing waiting
+                view.ShowTypedData();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Same(store, OpenTypedStoreOf(view));
+                Assert.Equal(TypedDataPanel.LocalText, view.TypedDataPanel!.SyncText);
+                await Pump(200);
+                Assert.Equal(3, rig.Remote.RecordsOf(TxType));
+            }
+            finally { window.Close(); await Pump(30); }
+            return true;
+        }
+        finally
+        {
+            MainView.TypedDataFolder = previousRoot;
+            try { Directory.Delete(typedRoot, true); } catch (IOException) { }
+            try { Directory.Delete(otherDevice, true); } catch (IOException) { }
+        }
+    }, CancellationToken.None));
 }
