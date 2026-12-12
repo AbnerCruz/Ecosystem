@@ -201,6 +201,36 @@ public sealed class BackupRecoveryOnDiskTests : IDisposable
         Assert.Contains(kept, b => Encoding.UTF8.GetString(b).Contains("só existe aqui"));
     }
 
+    [Fact]
+    public async Task TrickyFiles_SurviveExportAndRestoreByteForByte()
+    {
+        var source = Dir("origem");
+        var files = new Dictionary<string, byte[]>
+        {
+            ["Vazio.md"] = [],
+            ["Com BOM.md"] = [0xEF, 0xBB, 0xBF, .. "# bom\n"u8.ToArray()],
+            ["sem-quebra-final.md"] = "termina sem quebra"u8.ToArray(),
+            ["Mistura\\CRLF.md"] = "a\r\nb\nc\r\n"u8.ToArray(),
+            ["Acentos/Cafe\u0301 (NFD).md"] = "nfd\n"u8.ToArray(),
+            ["Acentos/Café (NFC).md"] = "nfc\n"u8.ToArray(),
+            ["Pasta com espaços/ç ã õ/日本語.md"] = "unicode\n"u8.ToArray(),
+            ["Anexos/zero.bin"] = [],
+            ["Anexos/tudo.bin"] = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray(),
+        };
+        foreach (var (path, bytes) in files)
+        {
+            var full = Path.Combine(source, path.Replace('\\', '_'));
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllBytes(full, bytes);
+        }
+        var before = Tree(source);
+        var clean = Dir("limpo");
+        await Restore(clean, Backup(source));
+        var after = Tree(clean).Where(e => !e.Key.StartsWith(".urbe/backup/", StringComparison.Ordinal)).ToDictionary(e => e.Key, e => e.Value);   // the import record is the only addition
+        Assert.Equal(before.Keys.Order().ToArray(), after.Keys.Order().ToArray());
+        foreach (var (k, v) in before) Assert.True(after.TryGetValue(k, out var h) && h == v, "difere: " + k);
+    }
+
     /// <summary>The archive again with some payloads changed (the manifest is copied as it was) or an entry dropped.</summary>
     private static byte[] Rewrite(byte[] zip, Func<string, Func<string, ReadOnlyMemory<byte>, byte[]?>?> change, string? drop = null)
     {
