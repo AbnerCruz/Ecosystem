@@ -53,7 +53,7 @@ public static partial class TableFormBlock
                     FieldKind.Number => DataTable.ParseNumber(text) ?? throw new FormatException("espera um número (por exemplo 12,5)."),
                     FieldKind.Boolean => DataTable.ParseBool(text) ?? throw new FormatException("espera sim ou não."),
                     FieldKind.Date => DataTable.ParseDate(text)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? throw new FormatException("espera uma data (aaaa-mm-dd ou dd/mm/aaaa)."),
-                    FieldKind.Reference => throw new FormatException("campo de referência ainda não é aceito neste formulário; use a tela de tabelas."),
+                    FieldKind.Reference => Resolve(store, field, text),
                     _ => text
                 };
             }
@@ -72,6 +72,24 @@ public static partial class TableFormBlock
         }
         catch (DataStoreException e) { return new(false, null, errors, e.Message); }
     }
+
+    /// <summary>The row a reference field points to, named by what the person sees (the first text column of the referenced table) or by its id.</summary>
+    private static string Resolve(ITypedDataStore store, FieldDef field, string text)
+    {
+        var target = field.RefType!;
+        var rows = store.List(target);
+        if (rows.Any(r => r.Id == text)) return text;
+        var shown = store.GetType(target)?.Fields.FirstOrDefault(f => f.Kind == FieldKind.Text);
+        var hits = shown is null ? [] : rows.Where(r => string.Equals(Fold(Plain(r.Values.GetValueOrDefault(shown.Name))), Fold(text), StringComparison.Ordinal)).ToList();
+        if (hits.Count == 1) return hits[0].Id;
+        if (hits.Count > 1) throw new FormatException("há mais de uma linha “" + text + "” em " + target + "; escreva o código (id) da linha para dizer qual.");
+        throw new FormatException("não achei “" + text + "” em " + target + ". Crie essa linha primeiro.");
+    }
+
+    private static string Plain(System.Text.Json.Nodes.JsonNode? v) => v is System.Text.Json.Nodes.JsonValue j && j.TryGetValue<string>(out var s) ? s : v?.ToString() ?? "";
+
+    private static string Fold(string s) => new string(s.Normalize(System.Text.NormalizationForm.FormD)
+        .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray()).Trim().ToLowerInvariant();
 
     [GeneratedRegex(@"^(?:destino|destination|para|to)\s*:\s*(.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex DestinationRe();

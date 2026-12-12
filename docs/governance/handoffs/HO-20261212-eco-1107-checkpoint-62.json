@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-eco-1107-checkpoint-62",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T18:27:14Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "working",
+  "branch": "claude/festive-keller-whkoy0",
+  "base_commit": "028f05a20",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/TableFormBlock.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TableFormBlockTests.cs",
+    "docs/governance/handoffs/HO-20261212-eco-1107-checkpoint-62.json"
+  ],
+  "work_completed": [
+    "P23: campo de referência no formulário (nome ou id da linha): Formulário de tabela aceita campo de referência: o nome (primeira coluna de texto) ou o id da linha; nome inexistente ou repetido é dito no campo e nada é gravado."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests + TableForm do Client",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "028f05a20",
+      "evidence": "Core 2217 total, 0 falhas; Client TableForm_ 4 passaram; working tree com a mudança ainda nao commitada no momento do teste"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada testado em aparelho.",
+    "Testes escritos junto com a implementação (não red-first).",
+    "Suíte completa do Client não reexecutada neste checkpoint; só os testes TableForm (a mudança é só em Urbe.Core).",
+    "Referência por nome usa a primeira coluna de texto; ambiguidade exige o id. Gramática inline @Entidade.Campo segue aberta no dossiê."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [
+    "Assinatura/publicacao e contas Apple dependem do proprietario (classe extreme/despesa)."
+  ],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/eco/18-Transicao.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

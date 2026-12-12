@@ -107,4 +107,45 @@ public sealed class TableFormBlockTests : IDisposable
         Assert.Contains("Preencha", result.Message);
         Assert.Empty(db.List("Livre"));
     }
+
+    FileTypedDataStore WithClients()
+    {
+        var s = FileTypedDataStore.Open(_dir);
+        s.Commit([DataOp.CreateType(new TypeDef("Clientes", 1, [new("Nome", FieldKind.Text, Required: true)])),
+            DataOp.CreateType(new TypeDef("Pedidos", 1, [new("Cliente", FieldKind.Reference, Required: true, RefType: "Clientes"), new("Valor", FieldKind.Number)])),
+            DataOp.Insert("Clientes", new Dictionary<string, object?> { ["Nome"] = "Ana" }, id: "c1"),
+            DataOp.Insert("Clientes", new Dictionary<string, object?> { ["Nome"] = "Bia" }, id: "c2"),
+            DataOp.Insert("Clientes", new Dictionary<string, object?> { ["Nome"] = "Bia" }, id: "c3")]);
+        return s;
+    }
+
+    [Fact]
+    public void AReferenceFieldIsFilledWithTheNameOfTheRowItPointsTo()
+    {
+        using var db = WithClients();
+        var result = TableFormBlock.Submit(db, "Pedidos", new Dictionary<string, string> { ["Cliente"] = " ana ", ["Valor"] = "10" });
+
+        Assert.True(result.Saved, result.Message);
+        Assert.Equal("c1", Assert.Single(db.List("Pedidos")).Values["Cliente"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("Zeca", "Zeca")]       // none
+    [InlineData("Bia", "mais de uma")]  // two rows with that name: the person must say which
+    public void ANameThatPointsToNoRowOrToTwo_IsSaidOnTheField_AndNothingIsWritten(string name, string said)
+    {
+        using var db = WithClients();
+        var result = TableFormBlock.Submit(db, "Pedidos", new Dictionary<string, string> { ["Cliente"] = name });
+
+        Assert.False(result.Saved);
+        Assert.Contains(said, result.Errors["Cliente"]);
+        Assert.Empty(db.List("Pedidos"));
+    }
+
+    [Fact]
+    public void TheIdOfARowIsAlsoAccepted_ForTheTwoWithTheSameName()
+    {
+        using var db = WithClients();
+        Assert.True(TableFormBlock.Submit(db, "Pedidos", new Dictionary<string, string> { ["Cliente"] = "c3" }).Saved);
+    }
 }
