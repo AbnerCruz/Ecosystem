@@ -129,6 +129,30 @@ public sealed class AccountSessionJourneyTests
     }
 
     [Fact]
+    public async Task SessionSurvivesAnAppRestart_ThroughTheSealedFileStore_AndKeepsRotating()
+    {
+        await using var lab = await Lab.StartAsync();
+        var path = Path.Combine(lab.Dir, "cliente", "refresh.token");
+        var protector = new TestProtector();
+        var before = await lab.SignInAsync("conta-a", new FileRefreshTokenStore(path, protector));
+        Assert.Equal(ProvisionResult.Created, lab.Authz.Provision("conta-a", "space-a", lab.History));
+        Assert.Equal(HttpStatusCode.OK, (await W.Pull(lab.Http, await before.GetAccessTokenAsync(Ct), "space-a")).Status);
+        var stored = new FileRefreshTokenStore(path, protector).Load();
+        Assert.NotNull(stored);
+
+        var after = lab.NewSession(new FileRefreshTokenStore(path, protector));          // the app starts again: no access token in memory
+        Assert.Equal(SessionState.SignedIn, after.State);
+        var token = await after.GetAccessTokenAsync(Ct);
+        Assert.NotNull(token);
+        Assert.Equal(HttpStatusCode.OK, (await W.Pull(lab.Http, token, "space-a")).Status);
+        Assert.NotEqual(stored, new FileRefreshTokenStore(path, protector).Load());       // the renewal rotated the token on disk
+
+        await after.SignOutAsync(Ct);
+        Assert.False(File.Exists(path));
+        Assert.Equal(SessionState.SignedOut, lab.NewSession(new FileRefreshTokenStore(path, protector)).State);
+    }
+
+    [Fact]
     public async Task ConcurrentCallers_ShareOneRenewal()
     {
         await using var lab = await Lab.StartAsync();
