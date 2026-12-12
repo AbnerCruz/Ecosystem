@@ -72,7 +72,8 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     /// and the owner always has read-write. A space has at most one owner, and nothing here ever replaces one.
     /// Creates a new space for <paramref name="owner"/>. Refused when the space already has an owner, and also when the sync
     /// history already holds data for that space with no recognised owner: such history is never given to whoever asks first,
-    /// it waits for an explicit <see cref="AssignOwner"/> by the operator.
+    /// it waits for an explicit <see cref="AssignOwner"/> by the operator. When the history cannot be read (missing or foreign
+    /// database), the answer is <see cref="ProvisionResult.HistoryUnknown"/>, never "no history".
     /// </summary>
     public ProvisionResult Provision(string owner, string space, ISpaceHistory history)
     {
@@ -80,7 +81,11 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         if (!Validation.Token(space, 64)) throw new ArgumentException("espaço inválido", nameof(space));
         ArgumentNullException.ThrowIfNull(history);
         if (OwnerOf(space) is not null) return ProvisionResult.AlreadyOwned;
-        if (history.HasHistory(space)) return ProvisionResult.HistoryWithoutOwner;
+        switch (history.HasHistory(space))
+        {
+            case null: return ProvisionResult.HistoryUnknown;          // unknown is never read as "empty"
+            case true: return ProvisionResult.HistoryWithoutOwner;
+        }
         return InsertOwner(owner, space, "created", owner) ? ProvisionResult.Created : ProvisionResult.AlreadyOwned;
     }
 
@@ -97,6 +102,25 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         using var c = Open();
         return Exec(c, "INSERT OR IGNORE INTO owners(space,owner,how,assigned_by,at) VALUES($p,$o,$h,$b,$n)",
             ("$p", space), ("$o", owner), ("$h", how), ("$b", by), ("$n", Now())) == 1;
+    }
+
+    /// <summary>
+    /// Spaces that have history but no owner, after a restore for example: they stay closed to everyone until an operator
+    /// assigns them. Null when the history cannot be read (unknown, not "none").
+    /// </summary>
+    public IReadOnlyList<string>? Unowned(ISpaceHistory history)
+    {
+        var spaces = history.Spaces();
+        if (spaces is null) return null;
+        using var c = Open();
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT space FROM owners";
+            using var rd = cmd.ExecuteReader();
+            while (rd.Read()) owned.Add(rd.GetString(0));
+        }
+        return spaces.Where(sp => !owned.Contains(sp)).ToList();
     }
 
     public string? OwnerOf(string space)
@@ -154,27 +178,57 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     }
 }
 
-public enum ProvisionResult { Created, AlreadyOwned, HistoryWithoutOwner }
+public enum ProvisionResult { Created, AlreadyOwned, HistoryWithoutOwner, HistoryUnknown }
 
-/// <summary>Whether the sync history already holds anything for a space.</summary>
+/// <summary>What the sync history holds. <c>null</c> means it could not be established, which callers must treat as unknown, not empty.</summary>
 public interface ISpaceHistory
 {
-    bool HasHistory(string space);
+    bool? HasHistory(string space);
+    /// <summary>Every space with any history, or null when the history cannot be read.</summary>
+    IReadOnlyList<string>? Spaces();
 }
 
-/// <summary>Reads the sync database (read-only) to tell whether a space already has history. A missing file means none.</summary>
+/// <summary>
+/// Reads the sync database read-only. A missing file, or one without the sync schema, is UNKNOWN (null): a mistyped path or a
+/// restore that has not happened yet must not look like an empty history.
+/// </summary>
 public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
 {
-    public bool HasHistory(string space)
+    private SqliteConnection? OpenKnown()
     {
-        if (!File.Exists(syncDatabasePath)) return false;
-        using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = syncDatabasePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = SyncStore.BusySeconds }.ToString());
-        c.Open();
+        if (!File.Exists(syncDatabasePath)) return null;
+        var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = syncDatabasePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = SyncStore.BusySeconds }.ToString());
+        try
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('spaces','records','log')";
+            if (Convert.ToInt64(cmd.ExecuteScalar()) == 3) return c;
+        }
+        catch (SqliteException) { }
+        c.Dispose();
+        return null;
+    }
+
+    public bool? HasHistory(string space)
+    {
+        using var c = OpenKnown();
+        if (c is null) return null;
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='log'";
-        if (cmd.ExecuteScalar() is null) return false;
-        cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p LIMIT 1";
+        cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p UNION ALL SELECT 1 FROM spaces WHERE space=$p AND head_seq > 0 LIMIT 1";
         cmd.Parameters.AddWithValue("$p", space);
         return cmd.ExecuteScalar() is not null;
+    }
+
+    public IReadOnlyList<string>? Spaces()
+    {
+        using var c = OpenKnown();
+        if (c is null) return null;
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT space FROM log UNION SELECT space FROM records UNION SELECT space FROM spaces WHERE head_seq > 0 ORDER BY 1";
+        using var rd = cmd.ExecuteReader();
+        var list = new List<string>();
+        while (rd.Read()) list.Add(rd.GetString(0));
+        return list;
     }
 }

@@ -72,8 +72,9 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   reinício, com atualização ruim ignorada e a última boa mantida) e `SqliteAuthorization` (P12: permissões por espaço e revogações de sessão, token e conta
   num arquivo próprio, separado do histórico, valendo na requisição seguinte; titularidade do espaço em registro próprio,
   distinta das permissões: só o primeiro dono de um espaço **novo** o provisiona, histórico preexistente sem dono só ganha
-  dono por associação explícita do operador, e um dono nunca é substituído). Comandos de operador no arquivo de laboratório:
-  `Ecosystem.Sync.Server authz provision|assign-owner|owner|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
+  dono por associação explícita do operador, um dono nunca é substituído, e histórico ilegível ou ausente é tratado
+  como desconhecido, nunca como vazio; `orphans` lista os espaços com histórico e sem dono, por exemplo após uma restauração). Comandos de operador no arquivo de laboratório:
+  `Ecosystem.Sync.Server authz provision|assign-owner|owner|orphans|grant|revoke|revoke-session|revoke-token|revoke-subject|show`
   (`ECO_SYNC_AUTHZ_DB`). O modo de desenvolvimento **recusa iniciar** fora de loopback ou com qualquer `ECO_SYNC_OIDC_*`
   presente. IdP, banco e hospedagem são decisão aberta (DEC-0074).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).

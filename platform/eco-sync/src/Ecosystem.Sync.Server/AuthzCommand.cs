@@ -3,7 +3,7 @@ namespace Ecosystem.Sync.Server;
 /// <summary>P12 (#1113), LABORATORY: operator commands on the authorization file. Exit 0 ok, 1 refused, 64 usage.</summary>
 public static class AuthzCommand
 {
-    public const string Usage = "uso: authz provision <dono> <espaço> | assign-owner <dono> <espaço> <por> | owner <espaço> | grant <conta> <espaço> r|rw <por> | revoke <conta> <espaço> | revoke-session <sid> | revoke-token <jti> | revoke-subject <conta> | show <conta>";
+    public const string Usage = "uso: authz provision <dono> <espaço> | assign-owner <dono> <espaço> <por> | owner <espaço> | orphans | grant <conta> <espaço> r|rw <por> | revoke <conta> <espaço> | revoke-session <sid> | revoke-token <jti> | revoke-subject <conta> | show <conta>";
 
     public static int Run(SqliteAuthorization a, ISpaceHistory history, string[] args, TextWriter output, TextWriter error)
     {
@@ -16,11 +16,16 @@ public static class AuthzCommand
                     {
                         case ProvisionResult.Created: output.WriteLine($"{space}: dono {owner}"); return 0;
                         case ProvisionResult.AlreadyOwned: error.WriteLine($"{space} já tem dono."); return 1;
-                        default: error.WriteLine($"{space} já tem histórico sem dono reconhecido; associe explicitamente com assign-owner."); return 1;
+                        case ProvisionResult.HistoryWithoutOwner: error.WriteLine($"{space} já tem histórico sem dono reconhecido; associe explicitamente com assign-owner."); return 1;
+                        default: error.WriteLine("histórico de sincronização ilegível ou ausente (ECO_SYNC_DB): estado desconhecido não é tratado como vazio."); return 1;
                     }
                 case ["assign-owner", var owner, var space, var by]:
                     if (a.AssignOwner(owner, space, by)) { output.WriteLine($"{space}: dono {owner}"); return 0; }
                     error.WriteLine($"{space} já tem dono; não é substituído."); return 1;
+                case ["orphans"]:
+                    if (a.Unowned(history) is not { } orphans) { error.WriteLine("histórico de sincronização ilegível ou ausente: não dá para listar."); return 1; }
+                    foreach (var sp in orphans) output.WriteLine(sp);
+                    return 0;
                 case ["owner", var space]:
                     output.WriteLine(a.OwnerOf(space) ?? "(sem dono)"); return 0;
                 case ["grant", var subject, var space, "r" or "rw", var by]:

@@ -58,7 +58,14 @@ public sealed class SqliteAuthorizationTests
 
     private sealed class History(params string[] spacesWithData) : ISpaceHistory
     {
-        public bool HasHistory(string space) => spacesWithData.Contains(space);
+        public bool? HasHistory(string space) => spacesWithData.Contains(space);
+        public IReadOnlyList<string>? Spaces() => spacesWithData;
+    }
+
+    private sealed class UnreadableHistory : ISpaceHistory
+    {
+        public bool? HasHistory(string space) => null;
+        public IReadOnlyList<string>? Spaces() => null;
     }
 
     private static readonly ISpaceHistory NoHistory = new History();
@@ -116,7 +123,8 @@ public sealed class SqliteAuthorizationTests
     {
         var dir = Directory.CreateTempSubdirectory("eco-sync-authz-").FullName;
         var syncDb = Path.Combine(dir, "eco-sync.db");
-        Assert.False(new SyncDatabaseHistory(syncDb).HasHistory("space-a"));          // no file yet
+        Assert.Null(new SyncDatabaseHistory(syncDb).HasHistory("space-a"));           // no file: unknown, not empty
+        Assert.Null(new SyncDatabaseHistory(syncDb).Spaces());
         var key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "k1" };
         var authz = new SqliteAuthorization(Path.Combine(dir, "authz.db"));
         authz.Grant("conta-x", "space-a", SpaceAccess.ReadWrite, "laboratorio");       // history written before any owner existed
@@ -132,8 +140,27 @@ public sealed class SqliteAuthorizationTests
         Assert.True(probe.HasHistory("space-a"));
         Assert.False(probe.HasHistory("space-b"));
         Assert.Equal(ProvisionResult.HistoryWithoutOwner, authz.Provision("conta-y", "space-a", probe));
+        Assert.Equal(new[] { "space-a" }, authz.Unowned(probe));                                 // after a restore: listed, closed to all
         Assert.Equal(ProvisionResult.Created, authz.Provision("conta-y", "space-b", probe));
+        Assert.True(authz.AssignOwner("conta-x", "space-a", "operador"));
+        Assert.Empty(authz.Unowned(probe)!);
+        var foreign = Path.Combine(dir, "outro.db");                                     // a SQLite file without the sync schema
+        using (var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + foreign)) { c.Open(); using var cmd = c.CreateCommand(); cmd.CommandText = "CREATE TABLE x(a)"; cmd.ExecuteNonQuery(); }
+        Assert.Null(new SyncDatabaseHistory(foreign).HasHistory("space-c"));
+        Assert.Equal(ProvisionResult.HistoryUnknown, authz.Provision("conta-y", "space-c", new SyncDatabaseHistory(foreign)));
         try { Directory.Delete(dir, true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void UnknownHistory_IsNeverReadAsEmpty()
+    {
+        var a = new SqliteAuthorization(TempDb("authz.db"));
+        Assert.Equal(ProvisionResult.HistoryUnknown, a.Provision("conta-a", "space-a", new UnreadableHistory()));
+        Assert.Null(a.OwnerOf("space-a"));
+        Assert.Empty(a.For("conta-a"));
+        Assert.Null(a.Unowned(new UnreadableHistory()));
+        Assert.Equal(1, AuthzCommand.Run(a, new UnreadableHistory(), ["provision", "conta-a", "space-a"], TextWriter.Null, TextWriter.Null));
+        Assert.Equal(1, AuthzCommand.Run(a, new UnreadableHistory(), ["orphans"], TextWriter.Null, TextWriter.Null));
     }
 
     [Fact]
@@ -244,7 +271,8 @@ public sealed class SqliteAuthorizationTests
         var key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "k1" };
         var port = FreePort();
         var operatorTool = new SqliteAuthorization(Path.Combine(dir, "authz.db"));
-        Assert.Equal(0, AuthzCommand.Run(operatorTool, new SyncDatabaseHistory(Path.Combine(dir, "eco-sync.db")), ["provision", "conta-a", "space-a"], TextWriter.Null, TextWriter.Null));
+        var history = new SyncDatabaseHistory(Path.Combine(dir, "eco-sync.db"));
+        Assert.Equal(1, AuthzCommand.Run(operatorTool, history, ["provision", "conta-a", "space-a"], TextWriter.Null, TextWriter.Null));   // sync history not there yet: unknown
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(30) };
         var a = Token(key, "conta-a", "s-a");
         var b = Token(key, "conta-b", "s-b");
@@ -252,6 +280,7 @@ public sealed class SqliteAuthorizationTests
         var app = await StartAsync(dir, port, key);
         try
         {
+            Assert.Equal(0, AuthzCommand.Run(operatorTool, history, ["provision", "conta-a", "space-a"], TextWriter.Null, TextWriter.Null));
             var (st, j) = await W.Push(http, a, "space-a", W.Put("op1", "n1", "da conta A", null));
             Assert.Equal(HttpStatusCode.OK, st);
             Assert.Equal("conta-a", (string)j!["receipt"]!["author"]!);
