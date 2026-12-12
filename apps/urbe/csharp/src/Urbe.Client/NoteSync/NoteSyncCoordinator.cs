@@ -363,6 +363,14 @@ public sealed class NoteSyncCoordinator
             _error = Readable(e);
             retry = e is IOException or InvalidDataException;
         }
+        catch (Exception e) when (e is not (NotSupportedException or ObjectDisposedException or OperationCanceledException))
+        {
+            // a failure this client does not know by type, like the network exception of Android's own HTTP handler ("unexpected end of
+            // stream" when the server is down): it is said, and the sync is tried again later like any lost connection, so what waits goes
+            // out by itself when the server is back (before, the worker said it and stood still until the next change)
+            _error = Readable(e);
+            retry = true;
+        }
         finally
         {
             _syncing = false;

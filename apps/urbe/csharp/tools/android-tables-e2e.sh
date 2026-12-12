@@ -149,8 +149,12 @@ for i in $(seq 1 30); do
   sleep 10
 done
 cat "$OUT/check-online.json"; echo
+# the row must have left by itself (the app's own retry): nothing on the screen was touched since the server came back
+BYITSELF=$(jq -r .wanted_found "$OUT/check-online.json")
+echo "chegou sozinha, sem tocar no app: $BYITSELF (depois de ${i}0 s no máximo)"
 intent --ez urbe.table true; sleep 3   # the hook logs what Sincronização says now
 adb logcat -d -s urbe-e2e | tail -6
+[ "$BYITSELF" = "true" ] || fail "the row did not leave by itself after the server came back"
 shot 06-enviado
 sleep 30
 check > "$OUT/check-final.json"; cat "$OUT/check-final.json"; echo
