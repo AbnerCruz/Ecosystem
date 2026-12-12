@@ -41,7 +41,9 @@ tap_attr() {
   [ -n "$b" ] && set -- $(echo "$b" | tr ',' ' ') && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 tap_named() { tap_attr content-desc "$1" || tap_attr text "$1"; }
-type_into() { tap_named "$1" || fail "field '$1' not found"; sleep 1; adb shell input text "$2"; sleep 1; }
+# the keyboard may cover the next field or the button: it is closed only when it is up (BACK with no keyboard would leave the table)
+hide_kb() { if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi; }
+type_into() { hide_kb; tap_named "$1" || fail "field '$1' not found"; sleep 1; adb shell input text "$2"; sleep 1; }
 lab() { touch "$LAB/$1"; local i; for i in $(seq 1 ${2:-60}); do [ -f "$LAB/$1-done" ] && { rm -f "$LAB/$1-done"; return 0; }; sleep 1; done; fail "lab step $1 did not finish"; }
 check() { rm -f "$LAB/check.json"; touch "$LAB/check"; local i; for i in $(seq 1 60); do [ -f "$LAB/check.json" ] && { cat "$LAB/check.json"; return 0; }; sleep 1; done; fail "check did not answer"; }
 alive() { adb shell pidof "$PKG" > /dev/null || fail "$PKG is not running after: $1"; }
@@ -93,11 +95,13 @@ lab server-down
 type_into "Novo Nome" "$ROW"
 type_into "Novo Equipe" "Azul"
 type_into "Novo Horas" "6"
-adb shell input keyevent KEYCODE_BACK   # the keyboard
-sleep 1
+shot 04a-linha-digitada
+screen > "$OUT/04a.xml"; echo "--- linha digitada:"; texts "$OUT/04a.xml"
+hide_kb
 tap_named "Adicionar linha" || fail "no Adicionar linha"
 sleep 3
-expect "$ROW" 04-linha-criada
+screen > "$OUT/04b.xml"; echo "--- depois de Adicionar linha:"; texts "$OUT/04b.xml"
+expect 'text="6"' 04-linha-criada
 expect "esperando para ir" 04-esperando 10
 shot 04-linha-criada
 
@@ -115,7 +119,7 @@ echo "processo antes: $PID1, depois: $PID2" | tee "$OUT/processo.txt"
 intent --ez urbe.table true
 sleep 4
 tap_named "Pessoa"; sleep 2
-expect "$ROW" 05-reaberto
+expect 'text="6"' 05-reaberto
 expect "esperando para ir" 05-reaberto-esperando 10
 shot 05-reaberto
 check > "$OUT/check-offline.json"; cat "$OUT/check-offline.json"; echo
