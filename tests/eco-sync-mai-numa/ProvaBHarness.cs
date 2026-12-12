@@ -63,6 +63,8 @@ public sealed class ProvaBHarness
         {
             if (!hitLogged && gate.IsCompleted && Environment.GetEnvironmentVariable("ECO_PROVAB_APPROVAL") != "1") { File.WriteAllText(Path.Combine(dir, "gate-hit"), "1"); hitLogged = true; }
             if (File.Exists(Path.Combine(dir, "open-gate"))) model.Open();
+            if (File.Exists(Path.Combine(dir, "kill-mai"))) { File.Delete(Path.Combine(dir, "kill-mai")); mai.Kill(); File.WriteAllText(Path.Combine(dir, "mai-killed"), "1"); }      // kill -9 of the Mai process (server and worker)
+            if (File.Exists(Path.Combine(dir, "restart-mai"))) { File.Delete(Path.Combine(dir, "restart-mai")); await mai.StartAsync(ct); File.WriteAllText(Path.Combine(dir, "mai-restarted"), "1"); }   // same data directory, same port
             await Task.Delay(300, CancellationToken.None);
         }
     }
