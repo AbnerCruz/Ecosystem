@@ -7,6 +7,24 @@ public static class DistributionReader
 {
     public const string ProfilePath = "docs/distribution/current.profile.json";
 
+    internal static bool IsCurrentProfile(Datum<string> profile)
+    {
+        if (profile.Availability != Availability.Derived || profile.Value is null) return false;
+        try
+        {
+            using var d = JsonDocument.Parse(profile.Value);
+            return TryReadCurrentEntries(d.RootElement, out _);
+        }
+        catch (JsonException) { return false; }
+    }
+
+    static bool TryReadCurrentEntries(JsonElement root, out JsonElement entries)
+    {
+        entries = default;
+        return root.ValueKind == JsonValueKind.Object && Str(root, "status") == "current"
+            && root.TryGetProperty("entries", out entries) && entries.ValueKind == JsonValueKind.Array;
+    }
+
     public static Datum<ReleaseChannel> ReleaseChannelFor(ProductSummary product, Datum<string> profile, RepositoryRef ecosystem)
     {
         var source = $"{profile.Source}#entries.{product.Id}.channels";
@@ -14,9 +32,7 @@ public static class DistributionReader
         try
         {
             using var d = JsonDocument.Parse(profile.Value);
-            var root = d.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Str(root, "status") != "current"
-                || !root.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+            if (!TryReadCurrentEntries(d.RootElement, out var entries))
                 return Datum<ReleaseChannel>.Missing(source, "perfil de distribuição não operacional ou inválido");
             var matches = entries.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object && Str(e, "component") == product.Id).ToList();
             if (matches.Count != 1) return Datum<ReleaseChannel>.Missing(source, matches.Count == 0 ? "distribuição não declarada" : "distribuição ambígua");

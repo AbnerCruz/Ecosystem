@@ -40,6 +40,36 @@ public sealed class InstallationPolicyTests
             Assert.True(File.Exists(Path.Combine(root.FullName, t.IdentitySource)));
         }
     }
+    [Fact] public void Library_local_status_requires_current_trust_and_actual_package_evidence()
+    {
+        Assert.Equal(new(InstalledObservationState.Unverified), InstallationPolicy.ObserveInstalled(null, Package()));
+        Assert.Equal(new(InstalledObservationState.NotFoundOrHidden), InstallationPolicy.ObserveInstalled(Trust, null));
+        Assert.Equal(new(InstalledObservationState.Untrusted),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { CurrentSigners = [] }));
+        Assert.Equal(new(InstalledObservationState.Verified, "2.0", 20), InstallationPolicy.ObserveInstalled(Trust, Package()));
+        Assert.Equal(new(InstalledObservationState.Verified, null, 20),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { VersionName = null }));
+    }
+
+    [Fact] public void InstallerAndHistoryDoNotConfirmAnUntrustedPackageOrItsVersion()
+    {
+        var differentSigner = Package() with { CurrentSigners = [], VersionName = "não-confirmada" };
+        var current = InstallationPolicy.ObserveInstalled(Trust, differentSigner);
+        var historyVersion = current.AsHistoryVersion();
+
+        Assert.Equal("Conferir pacote", current.ActionText);
+        Assert.Equal("Pacote encontrado; identidade não confirmada.", current.StatusText);
+        Assert.Equal(current.StatusText, historyVersion.Note);
+        Assert.Equal(Availability.NotAvailable, historyVersion.Availability);
+        Assert.Null(historyVersion.Value);
+        Assert.DoesNotContain("não-confirmada", historyVersion.Note);
+
+        var unnamed = InstallationPolicy.ObserveInstalled(Trust, Package() with { VersionName = null });
+        Assert.Equal("Atualizar", unnamed.ActionText);
+        Assert.Equal("Instalado. Versão não informada.", unnamed.AsHistoryVersion().Note);
+        Assert.Null(unnamed.AsHistoryVersion().Value);
+    }
+
     [Fact] public void Exact_current_canonical_approval_is_required()
     {
         Assert.Equal(Trust, InstallationPolicy.Approved(Trust, Datum<string>.From(Decisions(), "decisions")));

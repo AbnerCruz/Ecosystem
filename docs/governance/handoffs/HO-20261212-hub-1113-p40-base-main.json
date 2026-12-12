@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261212-hub-1113-p40-base-main",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-12T17:18:35Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1113",
+  "component": "hub",
+  "state": "verifying",
+  "branch": "mai/p00-hub-p40-base-main-20261212",
+  "base_commit": "98e73557c8a258c0ed6322eabb101698d835f26d",
+  "commit": "5177aff36eff8bfa2da08f641c721156430d7950",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/ReleaseNotesDialogs.cs",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
+    "docs/governance/handoffs/HO-20261212-hub-1113-p40-base-main.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Biblioteca abre sem consultar roadmap, PRs, handoffs ou CI; fonte e cache são distintos, e um perfil ilegível não ativa canal antigo.",
+    "FATO OBSERVADO: Biblioteca, instalador e Histórico exibem a mesma observação do pacote. Versão instalada só é exibida quando a identidade já autorizada é confirmada. Não muda confiança, seleção, consentimento nem instalação.",
+    "FATO OBSERVADO: Os onze arquivos Hub foram ancorados em main sem código Numa, Mai ou Eco Sync; a árvore publicada coincide com a árvore exercitada."
+  ],
+  "verification": [
+    {
+      "check": "Suíte Hub na árvore exata b57d79d70aceb2806fe9f830e791926777ade10b",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "5177aff36eff8bfa2da08f641c721156430d7950",
+      "evidence": "290/290, 0 falhas/pulados, incluindo ausência de versão para identidade não confirmada e atualização do Histórico; registro #1113 comentário 7656313095."
+    },
+    {
+      "check": "Compilação Android Debug x86_64 na árvore exata",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "5177aff36eff8bfa2da08f641c721156430d7950",
+      "evidence": "0 erros/40 avisos. APK SHA-256 76e9c1ef256db23f72ade67cff4003574d061e3d006ea4ec3244b42850c0f87d. Sem instalação/execução."
+    }
+  ],
+  "known_issues": [
+    "Sem opção de APK elegível, a identidade local pode permanecer desconhecida ainda que exista um pacote. Isso não prova ausência. Cache de releases nunca autoriza acesso ou instalação.",
+    "Sem execução desta árvore no emulador/aparelho; só compilação Android Debug. Conta, dispositivos e instalação real do Numa não foram validados.",
+    "Não há PR, merge, distribuição pública ou mudança da infraestrutura."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar de forma independente o delta contra main, incluindo projeção compartilhada e preservação da confiança, antes de abrir PR.",
+    "Exercitar Biblioteca, instalador e Histórico em Android com uma identidade já aprovada e com pacote não confirmado; registrar separado da compilação.",
+    "Em recorte separado, estudar como observar vinculações aprovadas independentemente da seleção de APK e sem aceitar cache como autorização."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/distribution/current.profile.json",
+    "docs/architecture/hub-android-products.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch isolado, commit publicado, testes e limites registrados em #1113; main e PRs preservados."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes consultadas diretamente: governança, perfil atual e vinculações Android; nenhum novo contrato nem autoridade de release."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Compilação separada de instalação/execução e de publicação Android."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "hub-library-installed-observation",
+      "status": "product-specific",
+      "rationale": "Projeção da Biblioteca e diálogos Hub sobre o gerenciador de pacotes Android; não muda o contrato da política, não há consumidor externo concreto."
+    }
+  ]
+}
