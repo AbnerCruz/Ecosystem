@@ -80,6 +80,8 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   autorização + PKCE S256, renovação com rotação do refresh, revogação RFC 7009, armazenamento do refresh fornecido pela
   plataforma), sem dependências além da biblioteca base; `tests/.../Support/LabIssuer.cs` é um emissor **só de teste**, em
   memória e sem senha, para provar a jornada (dois clientes, mesma conta, encerrar uma sessão fecha só ela no servidor).
+  Descoberta OIDC (`OidcDiscovery`, emissor exato, https salvo loopback, PKCE S256 exigido) e `HttpJwksKeySource` no
+  servidor (rebusca periódica, falha mantém as últimas chaves boas, primeira busca falha fechada).
   Não é candidato a IdP. IdP, banco e hospedagem são decisão aberta (DEC-0074).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.

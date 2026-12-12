@@ -174,4 +174,42 @@ public sealed class AccountSessionJourneyTests
         using var response = await lab.Browser.GetAsync(r4.Url, Ct);                         // no subject: the issuer answers with an error
         Assert.Equal("login_required", (await Assert.ThrowsAsync<SessionException>(() => s4.CompleteLoginAsync(r4, response.Headers.Location!, Ct))).Code);
     }
+
+    [Fact]
+    public async Task Discovery_GivesTheClientItsEndpoints_AndTheServerItsKeys_WhichRotateWithoutRestart()
+    {
+        await using var lab = await Lab.StartAsync();
+        var doc = await OidcDiscovery.FetchAsync(lab.IssuerHttp, new Uri(lab.Issuer.Url), Ct);
+        var keys = await HttpJwksKeySource.CreateAsync(lab.IssuerHttp, doc.JwksUri, TimeSpan.FromHours(1), Ct);
+        var resolver = new OidcAccessTokenResolver(new OidcResolverOptions { Issuer = lab.Issuer.Url, Audience = LabIssuer.Audience, KeySource = keys }, lab.Authz, lab.Authz);
+
+        var s = new AccountSession(lab.IssuerHttp, doc.ToEndpoints(LabIssuer.ClientId, LabIssuer.RedirectUri), new MemoryRefreshTokenStore());
+        var request = s.BeginLogin();
+        await s.CompleteLoginAsync(request, await lab.BrowseAsync(request, "conta-a"), Ct);
+        var before = await s.GetAccessTokenAsync(Ct);
+        Assert.Equal("conta-a", (await resolver.ResolveAsync(before!, Ct))!.Id);
+
+        lab.Issuer.RotateKey(retireOld: true);
+        s.Invalidate();
+        var after = await s.GetAccessTokenAsync(Ct);                                         // signed with the new key
+        Assert.Null(await resolver.ResolveAsync(after!, Ct));                                // not yet known to the server
+        Assert.True(await keys.RefreshNowAsync(Ct));
+        Assert.NotNull(await resolver.ResolveAsync(after!, Ct));
+        Assert.Null(await resolver.ResolveAsync(before!, Ct));                               // the retired key no longer verifies
+
+        lab.Issuer.JwksUnavailable = true;                                                   // issuer's JWKS down: refresh fails, keys stay
+        Assert.False(await keys.RefreshNowAsync(Ct));
+        Assert.NotNull(keys.LastError);
+        Assert.NotNull(await resolver.ResolveAsync(after!, Ct));
+    }
+
+    [Fact]
+    public async Task Discovery_IsRefused_ForAnotherIssuer_OrAnInsecureAddress()
+    {
+        await using var lab = await Lab.StartAsync();
+        lab.Issuer.AdvertisedIssuer = "https://id.outro.invalid";
+        Assert.Equal("discovery_issuer_mismatch", (await Assert.ThrowsAsync<SessionException>(() => OidcDiscovery.FetchAsync(lab.IssuerHttp, new Uri(lab.Issuer.Url), Ct))).Code);
+        Assert.Equal("insecure_issuer", (await Assert.ThrowsAsync<SessionException>(() => OidcDiscovery.FetchAsync(lab.IssuerHttp, new Uri("http://id.lab.invalid/realms/eco"), Ct))).Code);
+        await Assert.ThrowsAsync<ArgumentException>(() => HttpJwksKeySource.CreateAsync(lab.IssuerHttp, new Uri("http://id.lab.invalid/jwks"), null, Ct));
+    }
 }

@@ -221,3 +221,66 @@ public sealed class JwksFileKeySource : ISigningKeySource
         }
     }
 }
+
+/// <summary>
+/// The issuer's JWKS fetched over HTTPS (http only on loopback, laboratory). Refetched at most every <c>refreshEvery</c>, in the
+/// background of a request: a failed or keyless fetch keeps the last good keys (<see cref="LastError"/> says why). The first
+/// fetch must succeed (<see cref="CreateAsync"/> fails closed). The address comes from the operator's configuration (or a
+/// discovery document checked against the configured issuer), never from a token.
+/// </summary>
+public sealed class HttpJwksKeySource : ISigningKeySource
+{
+    private readonly HttpClient _http;
+    private readonly Uri _jwksUri;
+    private readonly TimeSpan _refreshEvery;
+    private IReadOnlyList<SecurityKey> _keys;
+    private DateTime _fetchedAt;
+    private int _refreshing;
+
+    public string? LastError { get; private set; }
+
+    private HttpJwksKeySource(HttpClient http, Uri jwksUri, TimeSpan refreshEvery, IReadOnlyList<SecurityKey> keys)
+    {
+        _http = http; _jwksUri = jwksUri; _refreshEvery = refreshEvery; _keys = keys; _fetchedAt = DateTime.UtcNow;
+    }
+
+    public static async Task<HttpJwksKeySource> CreateAsync(HttpClient http, Uri jwksUri, TimeSpan? refreshEvery, CancellationToken ct)
+    {
+        if (!(jwksUri.Scheme == Uri.UriSchemeHttps || (jwksUri.Scheme == Uri.UriSchemeHttp && jwksUri.IsLoopback)))
+            throw new ArgumentException("JWKS só por https (http apenas em loopback)", nameof(jwksUri));
+        var keys = await FetchAsync(http, jwksUri, ct) ?? throw new ArgumentException("JWKS sem chave de assinatura utilizável", nameof(jwksUri));
+        return new HttpJwksKeySource(http, jwksUri, refreshEvery ?? TimeSpan.FromMinutes(5), keys);
+    }
+
+    private static async Task<IReadOnlyList<SecurityKey>?> FetchAsync(HttpClient http, Uri uri, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.GetAsync(uri, ct);
+            if (!response.IsSuccessStatusCode) return null;
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (text.Length > 256 * 1024) return null;
+            var keys = OidcResolverOptions.KeysFromJwks(text).Where(k => k is not SymmetricSecurityKey && k is not JsonWebKey { Kty: "oct" }).ToList();
+            return keys.Count == 0 ? null : keys;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { return null; }
+    }
+
+    /// <summary>Waits for a refetch now (tests, or an operator signal after a rotation). True when new keys were applied.</summary>
+    public async Task<bool> RefreshNowAsync(CancellationToken ct)
+    {
+        var keys = await FetchAsync(_http, _jwksUri, ct);
+        _fetchedAt = DateTime.UtcNow;
+        if (keys is null) { LastError = "JWKS indisponível ou sem chave; mantidas as chaves anteriores"; return false; }
+        _keys = keys;
+        LastError = null;
+        return true;
+    }
+
+    public IReadOnlyList<SecurityKey> Current()
+    {
+        if (DateTime.UtcNow - _fetchedAt >= _refreshEvery && Interlocked.CompareExchange(ref _refreshing, 1, 0) == 0)
+            _ = Task.Run(async () => { try { await RefreshNowAsync(CancellationToken.None); } finally { Volatile.Write(ref _refreshing, 0); } });
+        return _keys;
+    }
+}

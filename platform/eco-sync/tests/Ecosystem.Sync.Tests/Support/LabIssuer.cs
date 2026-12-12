@@ -26,7 +26,9 @@ public sealed class LabIssuer : IAsyncDisposable
     public static readonly Uri RedirectUri = new("http://127.0.0.1/callback");
 
     private readonly WebApplication _app;
-    private readonly RsaSecurityKey _key = new(RSA.Create(2048)) { KeyId = "lab-1" };
+    private readonly List<RsaSecurityKey> _keys = [new(RSA.Create(2048)) { KeyId = "lab-1" }];   // the last one signs
+    private int _keyCount = 1;
+    private RsaSecurityKey SigningKey { get { lock (_keys) return _keys[^1]; } }
     private readonly ConcurrentDictionary<string, Code> _codes = new();
     private readonly ConcurrentDictionary<string, Refresh> _refresh = new();
     private readonly ConcurrentDictionary<string, bool> _sessions = new();   // sid -> active
@@ -37,7 +39,10 @@ public sealed class LabIssuer : IAsyncDisposable
     public string Url { get; }
     public TimeSpan AccessLifetime { get; init; } = TimeSpan.FromMinutes(5);
     public Action<string>? SessionEnded { get; set; }
-    public RsaSecurityKey PublicKey => new(_key.Rsa.ExportParameters(false)) { KeyId = _key.KeyId };
+    /// <summary>What discovery says the issuer is (tests set a wrong value to prove the client refuses it).</summary>
+    public string? AdvertisedIssuer { get; set; }
+    public bool JwksUnavailable { get; set; }
+    public RsaSecurityKey PublicKey => new(SigningKey.Rsa.ExportParameters(false)) { KeyId = SigningKey.KeyId };
 
     public Ecosystem.Identity.Client.IssuerEndpoints Endpoints => new(new Uri(Url + "/authorize"), new Uri(Url + "/token"), new Uri(Url + "/revoke"), ClientId, RedirectUri);
 
@@ -51,6 +56,25 @@ public sealed class LabIssuer : IAsyncDisposable
         _app.MapGet("/authorize", Authorize);
         _app.MapPost("/token", Token);
         _app.MapPost("/revoke", Revoke);
+        _app.MapGet("/.well-known/openid-configuration", () => Results.Json(new Dictionary<string, object>
+        {
+            ["issuer"] = AdvertisedIssuer ?? Url, ["authorization_endpoint"] = Url + "/authorize", ["token_endpoint"] = Url + "/token",
+            ["revocation_endpoint"] = Url + "/revoke", ["jwks_uri"] = Url + "/jwks", ["code_challenge_methods_supported"] = new[] { "S256" },
+            ["response_types_supported"] = new[] { "code" }, ["grant_types_supported"] = new[] { "authorization_code", "refresh_token" },
+        }));
+        _app.MapGet("/jwks", () =>
+        {
+            if (JwksUnavailable) return Results.StatusCode(503);
+            lock (_keys)
+                return Results.Json(new Dictionary<string, object>
+                {
+                    ["keys"] = _keys.Select(k =>
+                    {
+                        var p = k.Rsa.ExportParameters(false);
+                        return new Dictionary<string, string> { ["kty"] = "RSA", ["use"] = "sig", ["alg"] = "RS256", ["kid"] = k.KeyId, ["n"] = Base64UrlEncoder.Encode(p.Modulus), ["e"] = Base64UrlEncoder.Encode(p.Exponent) };
+                    }).ToArray(),
+                });
+        });
     }
 
     public static async Task<LabIssuer> StartAsync(CancellationToken ct)
@@ -62,6 +86,17 @@ public sealed class LabIssuer : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() { await _app.StopAsync(CancellationToken.None); await _app.DisposeAsync(); }
+
+    /// <summary>Starts signing with a new key; with <paramref name="retireOld"/> the old keys leave the JWKS.</summary>
+    public void RotateKey(bool retireOld)
+    {
+        lock (_keys)
+        {
+            var next = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "lab-" + (++_keyCount) };
+            if (retireOld) _keys.Clear();
+            _keys.Add(next);
+        }
+    }
 
     public bool IsActive(string sid) => _sessions.TryGetValue(sid, out var a) && a;
 
@@ -128,7 +163,7 @@ public sealed class LabIssuer : IAsyncDisposable
         {
             Issuer = Url, Audience = Audience, TokenType = "at+jwt", IssuedAt = now, NotBefore = now, Expires = now + AccessLifetime,
             Claims = new Dictionary<string, object> { ["sub"] = subject, ["client_id"] = ClientId, ["sid"] = sid, ["jti"] = Random() },
-            SigningCredentials = new SigningCredentials(_key, SecurityAlgorithms.RsaSha256),
+            SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.RsaSha256),
         });
         var refresh = Random();
         _refresh[refresh] = new Refresh(subject, sid);
