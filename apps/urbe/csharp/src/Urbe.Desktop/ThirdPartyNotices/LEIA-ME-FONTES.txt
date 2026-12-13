@@ -1,0 +1,15 @@
+Fontes distribuídas com o Numa (Urbe), head desktop
+===================================================
+
+1. Fontes Inter 3.019 (commit 0a5106e0b do projeto Inter)
+   Copyright (c) 2016-2020 The Inter Project Authors. "Inter" é marca de Rasmus Andersson.
+   Licença: SIL Open Font License 1.1. Texto integral, idêntico ao LICENSE.txt do commit 0a5106e0b
+   (https://github.com/rsms/inter/blob/0a5106e0b/LICENSE.txt): Inter-OFL-1.1.txt, nesta pasta.
+
+2. Pacote Avalonia.Fonts.Inter (o invólucro .NET que embute as fontes acima)
+   Licença MIT, separada da licença das fontes: texto integral e copyright "AvaloniaUI OÜ" exatamente como no
+   arquivo licence.md do commit 8eeda4f6 do Avalonia (https://github.com/AvaloniaUI/Avalonia): Avalonia-MIT.txt, nesta pasta.
+   O .nuspec do pacote 12.1.3 declara MIT.
+
+Escopo: estes arquivos e o pacote existem só no head desktop (Linux, Windows, macOS publicam a pasta; a Inter
+embutida só é ativada no Linux). O Android não referencia o pacote e não distribui estas fontes.

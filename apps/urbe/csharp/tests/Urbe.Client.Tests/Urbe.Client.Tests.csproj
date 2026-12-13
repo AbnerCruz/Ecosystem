@@ -4,6 +4,7 @@
     <PackageReference Include="xunit.v3" Version="4.0.1" />
     <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../../src/Urbe.Client/Urbe.Client.csproj" /></ItemGroup>

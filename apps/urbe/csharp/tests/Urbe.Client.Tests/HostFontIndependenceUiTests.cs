@@ -12,6 +12,14 @@ namespace Urbe.Client.Tests;
 /// </summary>
 public sealed class HostFontIndependenceUiTests
 {
+    // the test head does what the desktop head does (the Inter package lives in the desktop head and in these tests only)
+    internal static AppBuilder UseDesktopFonts(AppBuilder builder)
+    {
+        if (!OperatingSystem.IsLinux()) return builder;
+        UrbeFonts.Enable();
+        return builder.WithInterFont().With(new FontManagerOptions { DefaultFamilyName = UrbeFonts.Embedded });
+    }
+
     [Fact]
     public async Task TheEmbeddedInterIsTheDefaultFamilyAndHasEveryWeightTheUiUses() => Assert.True(await HeadlessUiTests.Session.Dispatch<bool>(() =>
     {
@@ -26,12 +34,15 @@ public sealed class HostFontIndependenceUiTests
     }, CancellationToken.None));
 
     [Fact]
-    public void TheUiFontCarriesTheEmbeddedInterInPlaceOfTheHostInter()
+    public async Task TheUiFontStack_CarriesTheEmbeddedInterInPlaceOfTheHostInter() => Assert.True(await HeadlessUiTests.Session.Dispatch<bool>(() =>
     {
+        // dispatched through the session so the head (which turns the embedded Inter on) has been built; reads the stack, not the mutable global font
+        if (!OperatingSystem.IsLinux()) return Task.FromResult(true);
+        Assert.True(UrbeFonts.IsEnabled);
         Assert.Contains(UrbeFonts.Embedded, UrbeFonts.UiStack);
         Assert.DoesNotContain(", Inter,", UrbeFonts.UiStack); // a bare "Inter" is the host's file, the one that aborted Linux
-        Assert.Equal(new FontFamily(UrbeFonts.UiStack).ToString(), UrbeTheme.UiFont.ToString());
-    }
+        return Task.FromResult(true);
+    }, CancellationToken.None));
 
     private static readonly string SystemCss = Urbe.Core.LegacyCustomizeTheme.FontData.First(f => f.Id == "sistema").Css;
 
@@ -44,6 +55,7 @@ public sealed class HostFontIndependenceUiTests
         Directory.CreateDirectory(vault);
         File.WriteAllText(Path.Combine(vault, "Nota.md"), "# Nota\n\nOlá, açaí.\n");
         var previousState = UrbeApp.LocalStatePath;
+        var (previousUi, previousEditor, previousNames) = (UrbeTheme.UiFont, UrbeTheme.EditorFont, UrbeAppearance.UiFontNames);
         UrbeApp.LocalStatePath = Path.Combine(dir, "app", "notes-state.json");
         try
         {
@@ -65,6 +77,8 @@ public sealed class HostFontIndependenceUiTests
         finally
         {
             UrbeApp.LocalStatePath = previousState;
+            UrbeTheme.SetFonts(previousUi, previousEditor);               // the vault opening changed the global fonts: other tests see what they saw
+            UrbeAppearance.RestoreUiFontNames(previousNames);
             try { Directory.Delete(dir, true); } catch (IOException) { }
         }
     }, CancellationToken.None));

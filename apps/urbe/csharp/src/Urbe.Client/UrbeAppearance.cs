@@ -61,7 +61,7 @@ public static class UrbeAppearance
 
         // text: the base size and font are inherited by every control that does not set its own
         var ui = ToFamily(Var("--ui-font"));
-        UiFontNames = FamilyList(Var("--ui-font"), OperatingSystem.IsLinux());
+        UiFontNames = FamilyList(Var("--ui-font"), UrbeFonts.IsEnabled);
         UrbeTheme.SetFonts(ui, ToFamily(Var("--ui-editor-font")));
         TextElement.SetFontFamily(view, ui);
         TextElement.SetFontSize(view, Px(Var("--ui-font-size")));
@@ -84,7 +84,7 @@ public static class UrbeAppearance
     private static double Px(string css) => double.Parse(css.Replace("px", ""), System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>--ui-font (a CSS list) as an Avalonia font family: named families only, in order.</summary>
-    public static FontFamily ToFamily(string css) => ToFamily(css, OperatingSystem.IsLinux());
+    public static FontFamily ToFamily(string css) => ToFamily(css, UrbeFonts.IsEnabled);
 
     private static readonly string SystemStack = LegacyCustomizeTheme.FontData.First(f => f.Id == "sistema").Css;
 
@@ -114,6 +114,9 @@ public static class UrbeAppearance
 
     /// <summary>The families of the interface font as last applied (see <see cref="Apply"/>); for diagnostics and tests.</summary>
     public static IReadOnlyList<string> UiFontNames { get; private set; } = [];
+
+    /// <summary>Puts <see cref="UiFontNames"/> back (tests that open a vault restore what they changed).</summary>
+    public static void RestoreUiFontNames(IReadOnlyList<string> names) => UiFontNames = names;
 
     /// <summary>The corner radius index (--ui-r-s..xl) and the UI font are remembered per control, so changing the theme later maps them again.</summary>
     private static void Restyle(Control c)

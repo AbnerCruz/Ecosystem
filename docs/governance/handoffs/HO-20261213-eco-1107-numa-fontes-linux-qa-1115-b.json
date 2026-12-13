@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261213-eco-1107-numa-fontes-linux-qa-1115-b",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-13T04:01:35Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/numa-fontes-linux-sobre-main-1797120000",
+  "base_commit": "a45eb6310",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/UrbeFonts.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeAppearance.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Desktop/Urbe.Desktop.csproj",
+    "apps/urbe/csharp/src/Urbe.Desktop/DesktopFonts.cs",
+    "apps/urbe/csharp/src/Urbe.Desktop/ThirdPartyNotices/Avalonia-MIT.txt",
+    "apps/urbe/csharp/src/Urbe.Desktop/ThirdPartyNotices/Inter-OFL-1.1.txt",
+    "apps/urbe/csharp/src/Urbe.Desktop/ThirdPartyNotices/LEIA-ME-FONTES.txt",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/Urbe.Client.Tests.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HostFontIndependenceUiTests.cs",
+    "docs/governance/handoffs/HO-20261213-eco-1107-numa-fontes-linux-qa-1115-b.json"
+  ],
+  "work_completed": [
+    "Contraprova da Mai (#1115, 7665521838): (1) teste do cofre restaura UiFont/EditorFont/UiFontNames em finally e a prova estatica le UrbeFonts.UiStack (nao o global mutavel), via sessao headless; 3 execucoes seguidas 4/4. (2) MIT upstream exato (licence.md do commit 8eeda4f6 do Avalonia, SHA-256 213814d3...9b769b) ao lado do OFL, no publish. (3) Pacote Avalonia.Fonts.Inter e avisos movidos do Urbe.Client para o Urbe.Desktop e para Urbe.Client.Tests; UrbeFonts.Enable() so no head desktop Linux; Android sem o pacote (project.assets.json do Android e do Client sem a referencia; Desktop com ela). Fora do Linux ou sem o head, a pilha segue como estava."
+  ],
+  "verification": [
+    {
+      "check": "HostFontIndependenceUiTests (focal, 4 testes, 3 execucoes seguidas)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a45eb6310",
+      "evidence": "4/4 nas tres; working tree com as mudancas"
+    },
+    {
+      "check": "dotnet publish linux-x64 self-contained (Urbe.Desktop) e grafo de restore do Android",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a45eb6310",
+      "evidence": "publish contem Avalonia.Fonts.Inter.dll e ThirdPartyNotices/{Avalonia-MIT 213814d3, Inter-OFL-1.1 4d7d9c95, LEIA-ME}; dotnet restore do Urbe.Android: 0 ocorrencias de Avalonia.Fonts.Inter em obj/project.assets.json (Urbe.Client tambem 0; Urbe.Desktop 13)"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; sem janela/instalacao real, sem APK (o ILLink do Android parou antes do APK no ambiente da Mai; nada foi presumido).",
+    "Android: ausencia do pacote provada pelo grafo de restore, nao por inspecao de APK.",
+    "Publish verificado so em linux-x64; win-x64/osx publicam a pasta pelo mesmo mecanismo mas a Inter so e ativada no Linux.",
+    "Sem PR novo, merge, release, assinatura ou gasto."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
