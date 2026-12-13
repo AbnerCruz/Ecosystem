@@ -2,7 +2,7 @@
 # Android UI journey on the CI emulator (urbe-checks.yml → android-runtime-smoke), run from the repository root.
 # The emulator build (URBE_EMULATOR) opens the example vault copied (run-as) into the app's private files and accepts
 # "--es urbe.open <file> --ez urbe.play true". It leaves screenshots, a screen recording and the logcat in $OUT.
-# Emulator evidence is not DEVICE validation (NN-017): the moto g32 test stays with the owner.
+# Emulator evidence does not imply execution on a physical device.
 set -u
 PKG=app.urbe.nativepreview
 OUT=apps/urbe/csharp/artifacts/android-smoke
@@ -138,6 +138,15 @@ wait_ime() {
   done
   return 1
 }
+# Wait for the system state AND an idle accessibility snapshot before pixels.
+# The input service can report shown before the keyboard frame is composited.
+capture_ime() {
+  local visible="$1" name="$2"
+  wait_ime "$visible" &&
+    screen > "$OUT/$name.xml" &&
+    shot "$name" &&
+    wait_ime "$visible"
+}
 note='Roteiro/Abertura.md'
 body='O Urbe transforma notas em vídeos de motion graphics editáveis.'
 marker='EcoImeProbe731'
@@ -147,15 +156,32 @@ point=$(note_point "$OUT/07-nota-original.xml" "Abertura.md" "$body") || ime_fai
 # Safe split: note_point emits exactly two integer coordinates.
 read -r x y <<< "$point"
 adb shell input tap "$x" "$y" || ime_failure "toque no editor falhou"
-wait_ime true || ime_failure "teclado real não ficou visível"
-shot 07-ime-aberto
-screen > "$OUT/07-ime-aberto.xml"
+capture_ime true 07-ime-aberto || ime_failure "captura do teclado aberto não confirmada"
 adb shell input keyevent KEYCODE_MOVE_END || ime_failure "não posicionou o cursor"
 adb shell input text "$marker" || ime_failure "digitação de teste falhou"
 adb shell input keyevent KEYCODE_BACK || ime_failure "não conseguiu fechar teclado"
-wait_ime false || ime_failure "teclado não fechou"
-shot 08-ime-fechado
-screen > "$OUT/08-ime-fechado.xml"
+capture_ime false 08-ime-fechado || ime_failure "captura do teclado fechado não confirmada"
+python3 - "$OUT/07-ime-aberto.xml" "$OUT/08-ime-fechado.xml" > "$OUT/08-toolbar-bounds.txt" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+def finish_button_bottom(path):
+    buttons = [n for n in ET.parse(path).iter("node")
+               if n.get("content-desc") == "Concluir edição"]
+    if len(buttons) != 1:
+        sys.exit("Botão Concluir edição ausente ou ambíguo")
+    numbers = [int(v) for v in re.findall(r"-?\d+", buttons[0].get("bounds", ""))]
+    if len(numbers) != 4 or numbers[3] <= numbers[1]:
+        sys.exit("Geometria inválida da barra de edição")
+    return numbers[3]
+
+opened, closed = map(finish_button_bottom, sys.argv[1:])
+print(f"bottom_open={opened}\nbottom_closed={closed}")
+if not 0 < opened < closed:
+    sys.exit("A barra de edição não subiu ao abrir o teclado")
+PY
+[ "$?" -eq 0 ] || ime_failure "posição da barra de edição não confirmada"
 for i in $(seq 1 12); do
   adb shell run-as "$PKG" cat "files/e2e-vault/$note" > "$OUT/09-nota-editada.md"
   grep -Fq "$marker" "$OUT/09-nota-editada.md" && break

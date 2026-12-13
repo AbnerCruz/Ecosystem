@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261213-eco-1107-numa-android-area-segura",
   "category": "HANDOFF",
-  "timestamp": "2026-12-13T22:09:29Z",
+  "timestamp": "2026-12-13T22:54:00Z",
   "agent": {
     "id": "mai",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "mai/numa-android-safe-area-20261213",
   "base_commit": "4d66473b7fa93b143d4a035dfa9cac8e9921f61f",
-  "commit": "b860b9a2d3fac40c2764239bbdce6346d4212e9c",
+  "commit": "b2ead908cdc8615fc5c980d9423fe54095703cc4",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1117",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
@@ -26,7 +26,8 @@
     "Operação Fundação 2026, Prova E para Numa Android: a raiz da atividade agora é um Decorator que consome o padding da área segura atribuído pelo Avalonia. A mesma MainView é criada, sem mudança de desktop, dados, permissões, versão, assinatura, canal ou workflow.",
     "FitKeyboard só desconta a parte ainda coberta quando a raiz Android realmente usa a área segura; não altera o comportamento desktop nem adjustResize.",
     "O smoke existente ganhou uma rodada no editor real: toque em texto da nota sintética, visibilidade do IME Android, digitação, fechamento, verificação de arquivo e reaparição do texto após reinício. Mantidos os passos de vídeo já existentes; nenhum workflow/portão foi modificado.",
-    "O teste exige XML novo e PID novo; seleciona o corpo da nota apenas depois do título do editor para não tocar no cartão da biblioteca por baixo."
+    "O teste exige XML novo e PID novo; seleciona o corpo da nota apenas depois do título do editor para não tocar no cartão da biblioteca por baixo.",
+    "A captura do IME agora ocorre depois do XML estabilizado, com visibilidade confirmada antes/depois. O roteiro compara a posição da barra de edição com o teclado aberto e fechado."
   ],
   "verification": [
     {
@@ -44,16 +45,22 @@
     {
       "check": "Jornada Android IME no smoke existente",
       "kind": "automated",
+      "result": "passed",
+      "evidence": "Run 49170601726, job 151260271306, combinado 03d2600, Pixel 6/API 35 x86_64: IME LatinIME ligado ao editor Avalonia, confirmou aberto/fechado; texto persistiu no mesmo arquivo e reapareceu no editor após PID 3588→4940. ZIP 16700067683 sha256 1e8a673119bc79646604255cf06d4ed5c0a9955bb0c087273e582ac88629d950 conferido por QA. Isso não valida a captura do teclado."
+    },
+    {
+      "check": "Captura visual e posição da barra com o teclado Android",
+      "kind": "automated",
       "result": "pending",
-      "evidence": "Na primeira execução, run 49168904287 job 151254834324, XML mostrou o mesmo texto no cartão da biblioteca e no editor. O roteiro tocou apenas o primeiro (300,1560), e o teclado permaneceu fechado. No XML real, o seletor atualizado aponta para o corpo no editor (301,780); contraprovas rejeitam marcador no cartão e XML antigo após dump falho; bash -n passou. Aguardando novo emulador."
+      "evidence": "Na rodada verde o PNG precedeu o frame composto, sem teclado visível; XML posterior mostrou barra erguida (y=1506 contra 2326 depois de fechar). Roteiro passa bash -n e contraprovas com XMLs reais: configuração correta aceita, mesmas coordenadas e ordem invertida rejeitadas. Novo emulador deve produzir PNG visualmente válido."
     }
   ],
   "known_issues": [
-    "Antes/depois das barras foi validado no Pixel 6 API 35 emulado para d80a3ff, sem teste do teclado. O novo head precisa de CI, QA, e cenário de digitação IME real. Não é APK público nem execução no aparelho."
+    "Android validado em emulador, não em aparelho físico; esta candidata não é release. O screenshot anterior à composição não comprova um frame com o teclado aberto."
   ],
   "blockers": [],
   "next_actions": [
-    "Rodar o CI, inspecionar 07-ime-aberto e 08-ime-fechado, confirmar barra de formatação e 09-nota-reaberta. Manter rascunho até QA independente e integrador oficial."
+    "Inspecionar 07-ime-aberto e 08-ime-fechado do novo combinado e comparar a barra com o teclado renderizado. Depois encaminhar à integração oficial se todos os checks passarem."
   ],
   "decisions_required": [],
   "normative_sources": [
