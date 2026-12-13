@@ -13,7 +13,7 @@
   "branch": "mai/p00-hub-p40-base-main-20261212",
   "base_commit": "98e73557c8a258c0ed6322eabb101698d835f26d",
   "commit": "31dd48ae02a67a34ee2b77f2cd277f5fca9810b9",
-  "pr": 1114,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1114",
   "files_changed": [
     "apps/hub/README.md",
     "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
