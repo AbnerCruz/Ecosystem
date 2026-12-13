@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261213-eco-1107-numa-android-area-segura",
   "category": "HANDOFF",
-  "timestamp": "2026-12-13T22:54:00Z",
+  "timestamp": "2026-12-13T23:55:00Z",
   "agent": {
     "id": "mai",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "mai/numa-android-safe-area-20261213",
   "base_commit": "4d66473b7fa93b143d4a035dfa9cac8e9921f61f",
-  "commit": "b2ead908cdc8615fc5c980d9423fe54095703cc4",
+  "commit": "5ad2a4bf739cd918864e46e71f0c1459d7c7b2a1",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1117",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
@@ -20,14 +20,18 @@
     "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/KeyboardFitTests.cs",
     "apps/urbe/csharp/tools/android-e2e.sh",
-    "docs/governance/handoffs/HO-20261213-eco-1107-numa-android-area-segura.json"
+    "docs/governance/handoffs/HO-20261213-eco-1107-numa-android-area-segura.json",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj"
   ],
   "work_completed": [
     "Operação Fundação 2026, Prova E para Numa Android: a raiz da atividade agora é um Decorator que consome o padding da área segura atribuído pelo Avalonia. A mesma MainView é criada, sem mudança de desktop, dados, permissões, versão, assinatura, canal ou workflow.",
     "FitKeyboard só desconta a parte ainda coberta quando a raiz Android realmente usa a área segura; não altera o comportamento desktop nem adjustResize.",
     "O smoke existente ganhou uma rodada no editor real: toque em texto da nota sintética, visibilidade do IME Android, digitação, fechamento, verificação de arquivo e reaparição do texto após reinício. Mantidos os passos de vídeo já existentes; nenhum workflow/portão foi modificado.",
     "O teste exige XML novo e PID novo; seleciona o corpo da nota apenas depois do título do editor para não tocar no cartão da biblioteca por baixo.",
-    "A captura do IME agora ocorre depois do XML estabilizado, com visibilidade confirmada antes/depois. O roteiro compara a posição da barra de edição com o teclado aberto e fechado."
+    "A captura do IME agora ocorre depois do XML estabilizado, com visibilidade confirmada antes/depois. O roteiro compara a posição da barra de edição com o teclado aberto e fechado.",
+    "Preparação incremental beta.72 e notas coerentes com o número de versão, sem trocar estágio, certificado, workflow ou portão."
   ],
   "verification": [
     {
@@ -51,16 +55,16 @@
     {
       "check": "Captura visual e posição da barra com o teclado Android",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Na rodada verde o PNG precedeu o frame composto, sem teclado visível; XML posterior mostrou barra erguida (y=1506 contra 2326 depois de fechar). Roteiro passa bash -n e contraprovas com XMLs reais: configuração correta aceita, mesmas coordenadas e ordem invertida rejeitadas. Novo emulador deve produzir PNG visualmente válido."
+      "result": "passed",
+      "evidence": "Run 49175302502 / job 151275313674, combinado 4c3fb5de1c04ff93a26d79725bf542b7675233e2, Pixel 6 API 35 emulado. ZIP 16701813675 sha256 388af0fe2548e0a1ec95c4f61cc3e0a89f3afa9e79d7394a8ea658fcca6ea005. PNG mostra IME renderizado sem sobrepor a barra; y=1506 aberto contra 2326 fechado, texto salvo no mesmo arquivo e preservado após PID 3489→5007. Seis jobs do Numa e consistency verdes antes do incremento de metadados."
     }
   ],
   "known_issues": [
-    "Android validado em emulador, não em aparelho físico; esta candidata não é release. O screenshot anterior à composição não comprova um frame com o teclado aberto."
+    "Android validado em emulador API 35, não em aparelho físico. Não cobre todos os teclados nem sincronização de dados. A candidata ainda não foi publicada."
   ],
   "blockers": [],
   "next_actions": [
-    "Inspecionar 07-ime-aberto e 08-ime-fechado do novo combinado e comparar a barra com o teclado renderizado. Depois encaminhar à integração oficial se todos os checks passarem."
+    "Rodar o CI da beta.72 preparada, tornar o PR pronto somente com os checks verdes e verificar o integrador oficial; publicar exclusivamente pelo workflow canônico."
   ],
   "decisions_required": [],
   "normative_sources": [
