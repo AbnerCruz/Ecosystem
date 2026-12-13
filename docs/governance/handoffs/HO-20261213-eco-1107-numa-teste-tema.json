@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261213-eco-1107-numa-teste-tema",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-13T06:49:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/numa-fiabiliza-teste-tema-20261213",
+  "base_commit": "98e73557c8a258c0ed6322eabb101698d835f26d",
+  "commit": "703d19aa9cdce931273dcc99b522ebc4aff8cad2",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.Customize.cs",
+    "docs/governance/handoffs/HO-20261213-eco-1107-numa-teste-tema.json"
+  ],
+  "work_completed": [
+    "Mantido o clique real, as asserções de mudança visual e a conferência do arquivo físico. O teste agora aguarda o marcador FileContent depois do await do gravador antes de tentar ler tema.json. Nenhuma mudança no runtime."
+  ],
+  "verification": [
+    {
+      "check": "Caso focal e suíte Client via CI",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Falha intermitente do código original: CI do #1115, job 150923551548. Repetição verde e QA local 8/8 no original não eliminam a corrida."
+    }
+  ],
+  "known_issues": [
+    "Sem execução do candidato neste checkpoint; não é correção de produto nem prova de distribuição."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar o SHA do candidato em QA/CI, verificar o estado efetivo da main e usar somente o integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0015-integrador-automatico.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "PR rascunho até estado combinado elegível; nenhum merge direto."
+    }
+  ]
+}

@@ -53,12 +53,18 @@ public sealed partial class HeadlessUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Contains("Todas as cores (14)", Texts(view.Customize));
             ClickButtonWithText(view.Customize, "Oceano");
-            // the theme is written to tema.json and then applied: wait for it (a fixed 50 ms was flaky in CI)
-            for (int i = 0; i < 100 && UrbeTheme.Current(UrbeTheme.Bg) != "#081317"; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+            // The color is applied before the async write. Wait for the persisted-content acknowledgement before reading the file.
+            const string savedOceanTheme = "\"tema\": \"oceano\"";
+            for (int i = 0; i < 100 && view.Customization.FileContent?.Contains(savedOceanTheme, StringComparison.Ordinal) != true; i++)
+            {
+                await Task.Delay(20);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Contains(savedOceanTheme, view.Customization.FileContent ?? string.Empty);
             // the shared token brush (used by every control that already exists) changed colour
             Assert.Equal(Avalonia.Media.Color.Parse("#081317"), bg.Color);
             Assert.Equal("#081317", UrbeTheme.Current(UrbeTheme.Bg));
-            Assert.Contains("\"tema\": \"oceano\"", File.ReadAllText(Path.Combine(vault, "Personalização", "tema.json")));
+            Assert.Contains(savedOceanTheme, File.ReadAllText(Path.Combine(vault, "Personalização", "tema.json")));
 
             // a light theme flips the Fluent variant; an own accent colour feeds the accent token
             await view.Customization.SetAsync(new JsonObject { ["tema"] = "claro", ["cores"] = new JsonObject { ["destaque"] = "#ffd400" } });
