@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261213-eco-1107-numa-android-area-segura",
   "category": "HANDOFF",
-  "timestamp": "2026-12-13T20:53:54Z",
+  "timestamp": "2026-12-13T21:53:31Z",
   "agent": {
     "id": "mai",
     "kind": "ai-agent"
@@ -12,18 +12,20 @@
   "state": "review",
   "branch": "mai/numa-android-safe-area-20261213",
   "base_commit": "4d66473b7fa93b143d4a035dfa9cac8e9921f61f",
-  "commit": "d80a3ff378a95290c29986a0637b5a190352276b",
+  "commit": "2f2e6f9c6c63e6c2ce75a2c8b32166f735ffb841",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1117",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ActivitySafeAreaTests.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/KeyboardFitTests.cs",
+    "apps/urbe/csharp/tools/android-e2e.sh",
     "docs/governance/handoffs/HO-20261213-eco-1107-numa-android-area-segura.json"
   ],
   "work_completed": [
     "Operação Fundação 2026, Prova E para Numa Android: a raiz da atividade agora é um Decorator que consome o padding da área segura atribuído pelo Avalonia. A mesma MainView é criada, sem mudança de desktop, dados, permissões, versão, assinatura, canal ou workflow.",
-    "FitKeyboard só desconta a parte ainda coberta quando a raiz Android realmente usa a área segura; não altera o comportamento desktop nem adjustResize."
+    "FitKeyboard só desconta a parte ainda coberta quando a raiz Android realmente usa a área segura; não altera o comportamento desktop nem adjustResize.",
+    "O smoke existente ganhou uma rodada no editor real: toque em texto da nota sintética, visibilidade do IME Android, digitação, fechamento, verificação de arquivo e reaparição do texto após reinício. Mantidos os passos de vídeo já existentes; nenhum workflow/portão foi modificado."
   ],
   "verification": [
     {
@@ -37,6 +39,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "RED 300 em vez de 276 para altura 800, topo 500 e barra de 24; GREEN 5/5 (reserva, raiz sem reserva, empate, teclado fechado, adjustResize). Build cliente sem erros/avisos. Ainda não é prova Android de teclado aberto."
+    },
+    {
+      "check": "Jornada Android IME no smoke existente",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "bash -n passou. A nova jornada e as capturas precisam do emulador oficial API 35; ainda não rodei nem observei o teclado."
     }
   ],
   "known_issues": [
@@ -44,7 +52,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Executar validação Android com o teclado real no editor aberto e fechado; verificar barra de formatação, digitação e retorno. Manter rascunho até QA; seguir o integrador oficial."
+    "Rodar o CI, inspecionar 07-ime-aberto e 08-ime-fechado, confirmar barra de formatação e 09-nota-reaberta. Manter rascunho até QA independente e integrador oficial."
   ],
   "decisions_required": [],
   "normative_sources": [
