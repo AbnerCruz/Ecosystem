@@ -108,7 +108,7 @@ public sealed partial class MainActivity : Activity
         // controles parcialmente construídos. OnDestroy também é idempotente.
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
-        _approvedPackages.Clear();
+        ClearInstallationTrust();
         _refreshing = false;
         if (_refresh is not null) _refresh.Enabled = false;
 
@@ -188,7 +188,7 @@ public sealed partial class MainActivity : Activity
         try
         {
             _refreshing = true;
-            _approvedPackages.Clear(); // nenhuma confiança da consulta anterior enquanto revalidamos
+            ClearInstallationTrust(); // nenhuma confiança da consulta anterior enquanto revalidamos
             RenderLibrary();
             _refresh!.Enabled = false;
             UpdateDownloadControls();
@@ -217,14 +217,14 @@ public sealed partial class MainActivity : Activity
             _refreshing = false;
             UpdateDownloadControls();
 
-            try { await RefreshInstallationTrust(ct); }
+            try { await RefreshInstallationTrust(fresh, ct); }
             catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception)
             {
                 // Falha de rede/parsing da aprovação não pode virar exceção solta
                 // de async void nem autorização antiga para instalar/abrir.
                 if (ct.IsCancellationRequested || _destroyed || _startupFailed || !ReferenceEquals(_load, request)) return;
-                _approvedPackages.Clear();
+                ClearInstallationTrust();
                 _status.Text += " Confiança de instalação indisponível; instalação bloqueada.";
                 UpdateInstallationControls();
             }
@@ -235,7 +235,7 @@ public sealed partial class MainActivity : Activity
             // Nunca inferir sucesso; manter apenas a última projeção já exibida.
             if (!_destroyed && !_startupFailed && !ct.IsCancellationRequested && ReferenceEquals(_load, request))
             {
-                _approvedPackages.Clear();
+                ClearInstallationTrust();
                 _status!.Text = "Falha ao atualizar o Hub. Tente novamente; instalações bloqueadas.";
                 UpdateInstallationControls();
             }
