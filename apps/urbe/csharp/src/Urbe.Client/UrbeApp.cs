@@ -60,7 +60,7 @@ public sealed class UrbeApp : Application
                 DesktopWindowReady?.Invoke(window);
                 break;
             case IActivityApplicationLifetime activity:
-                activity.MainViewFactory = CreateMainView;
+                activity.MainViewFactory = () => CreateActivityRoot(CreateMainView());
                 break;
             case ISingleViewApplicationLifetime single:
                 single.MainView = CreateMainView();
@@ -99,6 +99,9 @@ public sealed class UrbeApp : Application
 
     /// <summary>The view of the running app (the Android head flushes its pending saves on pause).</summary>
     public static MainView? ActiveView { get; private set; }
+
+    /// <summary>Hosts Android content in a container that consumes Avalonia's platform safe-area padding.</summary>
+    public static Control CreateActivityRoot(Control content) => new Decorator { Child = content };
 
     public static MainView CreateMainView()
     {
