@@ -61,6 +61,7 @@ public static class UrbeAppearance
 
         // text: the base size and font are inherited by every control that does not set its own
         var ui = ToFamily(Var("--ui-font"));
+        UiFontNames = FamilyList(Var("--ui-font"), UrbeFonts.IsEnabled);
         UrbeTheme.SetFonts(ui, ToFamily(Var("--ui-editor-font")));
         TextElement.SetFontFamily(view, ui);
         TextElement.SetFontSize(view, Px(Var("--ui-font-size")));
@@ -83,15 +84,39 @@ public static class UrbeAppearance
     private static double Px(string css) => double.Parse(css.Replace("px", ""), System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>--ui-font (a CSS list) as an Avalonia font family: named families only, in order.</summary>
-    public static FontFamily ToFamily(string css)
+    public static FontFamily ToFamily(string css) => ToFamily(css, UrbeFonts.IsEnabled);
+
+    private static readonly string SystemStack = LegacyCustomizeTheme.FontData.First(f => f.Id == "sistema").Css;
+
+    /// <summary>
+    /// On Linux a bare <c>Inter</c> is the host's file (the one that aborted the app in Prova E), so in the canonical "Do sistema" stack —
+    /// and only there — that single token resolves to the Inter that ships with the app. Every other stack (a chosen font, "Outra fonte"
+    /// named Inter, the saved/exported CSS) keeps exactly what the person chose; other hosts keep the stack as it is.
+    /// </summary>
+    public static FontFamily ToFamily(string css, bool embeddedInterForSystemStack)
+    {
+        var names = FamilyList(css, embeddedInterForSystemStack);
+        return names.Count == 0 ? DefaultUi : new FontFamily(string.Join(", ", names));
+    }
+
+    /// <summary>The named families of a CSS font list, in order, with the Linux swap of <see cref="ToFamily(string, bool)"/> applied.</summary>
+    public static IReadOnlyList<string> FamilyList(string css, bool embeddedInterForSystemStack)
     {
         var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "ui-rounded", "ui-monospace", "ui-serif", "ui-sans-serif", "system-ui", "-apple-system", "blinkmacsystemfont", "sans-serif", "serif", "monospace", "cursive", "sf pro text", "sf pro rounded", "sf mono", "sfmono-regular"
         };
-        var names = css.Split(',').Select(n => n.Trim().Trim('"', '\'').Trim()).Where(n => n.Length > 0 && !skip.Contains(n)).ToList();
-        return names.Count == 0 ? DefaultUi : new FontFamily(string.Join(", ", names));
+        var swap = embeddedInterForSystemStack && css.Trim() == SystemStack;
+        var names = css.Split(',').Select(n => n.Trim().Trim('"', '\'').Trim()).Where(n => n.Length > 0 && !skip.Contains(n))
+            .Select(n => swap && n.Equals("Inter", StringComparison.OrdinalIgnoreCase) ? UrbeFonts.Embedded : n).ToList();
+        return names;
     }
+
+    /// <summary>The families of the interface font as last applied (see <see cref="Apply"/>); for diagnostics and tests.</summary>
+    public static IReadOnlyList<string> UiFontNames { get; private set; } = [];
+
+    /// <summary>Puts <see cref="UiFontNames"/> back (tests that open a vault restore what they changed).</summary>
+    public static void RestoreUiFontNames(IReadOnlyList<string> names) => UiFontNames = names;
 
     /// <summary>The corner radius index (--ui-r-s..xl) and the UI font are remembered per control, so changing the theme later maps them again.</summary>
     private static void Restyle(Control c)

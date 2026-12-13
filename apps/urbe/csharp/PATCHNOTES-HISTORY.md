@@ -2,6 +2,12 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.70 — versão preparada anterior
+- A ação **Nova publicação** reúne Artigo, Livro, Apresentação, Curso, Vídeo e Podcast.
+- Podcast usa o projeto editável, o Estúdio e fontes Markdown; roteiros `.podcast.md` novos e legados são compatíveis, com edição e narração.
+- Vídeo inicia com um projeto de cenas sincronizado. O Assistente pode criar podcasts pelo contrato editorial de publicação.
+- Testes de interface e persistência cobrem criação e reabertura; não substituem o uso de voz real em aparelho.
+
 ## 2.0.0-beta.69 — 21/11/2026
 - IA: corrigidos crashes em JSON de planos duplicado, reabertura do painel de etapas e ciclo de vida da WebView no Android.
 - Renderização incremental de chats grandes e prévias de publicações, redução de reconstruções quando o Assistente está oculto; testes de regressão adicionados.

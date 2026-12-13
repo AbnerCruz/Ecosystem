@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261213-eco-1107-numa-fontes-linux-sobre-main",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-13T01:55:02Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/numa-fontes-linux-sobre-main-1797120000",
+  "base_commit": "98e73557c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeFonts.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeTheme.cs",
+    "apps/urbe/csharp/src/Urbe.Desktop/Program.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HostFontIndependenceUiTests.cs",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-E-LINUX-FONTES.md",
+    "docs/governance/handoffs/HO-20261213-eco-1107-numa-fontes-linux-sobre-main.json"
+  ],
+  "work_completed": [
+    "Cherry-pick estrito (-x) de d399a3273 sobre a main 98e73557c: Inter embutida (Avalonia.Fonts.Inter, já usada pelo Lunet na mesma versão do Avalonia) como família padrão no Linux, para o app não abortar no primeiro layout quando o host não tem fonte sans-serif utilizável (Prova E). 7 arquivos, sem Eco Sync, Mai, dados tipados, gramática ou distribuição."
+  ],
+  "verification": [
+    {
+      "check": "HostFontIndependenceUiTests (focal, 2 testes)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "98e73557c",
+      "evidence": "2 total, 0 falhas, Linux headless, no cherry-pick sobre a main; suítes completas não rodadas"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; nada em aparelho nem em distribuição Linux real.",
+    "Adiciona a dependência Avalonia.Fonts.Inter ao Urbe.Client (mesmo pacote e versão que o Lunet já usa); sem lock file no projeto.",
+    "Rascunho: sem promoção, merge, release ou assinatura."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}
