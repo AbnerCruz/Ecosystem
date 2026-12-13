@@ -9,11 +9,11 @@
   },
   "task_id": "ECO-1113",
   "component": "hub",
-  "state": "verifying",
+  "state": "review",
   "branch": "mai/p00-hub-p40-base-main-20261212",
   "base_commit": "98e73557c8a258c0ed6322eabb101698d835f26d",
-  "commit": "5177aff36eff8bfa2da08f641c721156430d7950",
-  "pr": null,
+  "commit": "31dd48ae02a67a34ee2b77f2cd277f5fca9810b9",
+  "pr": 1114,
   "files_changed": [
     "apps/hub/README.md",
     "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
@@ -23,6 +23,7 @@
     "apps/hub/src/Hub.Core/HubLoader.cs",
     "apps/hub/src/Hub.Core/HubScreen.cs",
     "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/src/Hub.Core/LibraryInstallationBinding.cs",
     "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
     "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
     "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
@@ -30,8 +31,9 @@
   ],
   "work_completed": [
     "FATO OBSERVADO: Biblioteca abre sem consultar roadmap, PRs, handoffs ou CI; fonte e cache são distintos, e um perfil ilegível não ativa canal antigo.",
-    "FATO OBSERVADO: Biblioteca, instalador e Histórico exibem a mesma observação do pacote. Versão instalada só é exibida quando a identidade já autorizada é confirmada. Não muda confiança, seleção, consentimento nem instalação.",
-    "FATO OBSERVADO: Os onze arquivos Hub foram ancorados em main sem código Numa, Mai ou Eco Sync; a árvore publicada coincide com a árvore exercitada."
+    "A Biblioteca usa uma comprovação somente de leitura da identidade local, mesmo sem APK elegível, com visibilidade e identidade aprovadas nas fontes atuais. Instalar, atualizar e abrir continuam limitados pelo fluxo anterior; não há nova ação, confiança, autorização ou canal.",
+    "FATO OBSERVADO: Os onze arquivos Hub foram ancorados em main sem código Numa, Mai ou Eco Sync; a árvore publicada coincide com a árvore exercitada.",
+    "Composto o delta de cinco arquivos de 7602a91e sobre 8be629ef após checar blobs iguais ao ancestral comum. QA independente verificou fronteiras estaticamente; o CI precisa exercitar o commit composto."
   ],
   "verification": [
     {
@@ -47,18 +49,23 @@
       "result": "passed",
       "tested_commit": "5177aff36eff8bfa2da08f641c721156430d7950",
       "evidence": "0 erros/40 avisos. APK SHA-256 76e9c1ef256db23f72ade67cff4003574d061e3d006ea4ec3244b42850c0f87d. Sem instalação/execução."
+    },
+    {
+      "check": "Suíte Hub e CI no candidato composto",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O teste do SHA anterior não é o CI do estado composto. O delta de 7602a91 já foi revisado estaticamente, sem mudanças nas ações Android."
     }
   ],
   "known_issues": [
-    "Sem opção de APK elegível, a identidade local pode permanecer desconhecida ainda que exista um pacote. Isso não prova ausência. Cache de releases nunca autoriza acesso ou instalação.",
+    "A observação depende da aprovação vigente, do pacote visível e da identidade confirmada pelo SO; cache ou Play Store indisponível não vira confirmação.",
     "Sem execução desta árvore no emulador/aparelho; só compilação Android Debug. Conta, dispositivos e instalação real do Numa não foram validados.",
-    "Não há PR, merge, distribuição pública ou mudança da infraestrutura."
+    "PR #1114 em rascunho; sem merge, distribuição pública ou mudança da infraestrutura."
   ],
   "blockers": [],
   "next_actions": [
-    "Revisar de forma independente o delta contra main, incluindo projeção compartilhada e preservação da confiança, antes de abrir PR.",
-    "Exercitar Biblioteca, instalador e Histórico em Android com uma identidade já aprovada e com pacote não confirmado; registrar separado da compilação.",
-    "Em recorte separado, estudar como observar vinculações aprovadas independentemente da seleção de APK e sem aceitar cache como autorização."
+    "Validar pelo CI o novo SHA e conferir a observação read-only contra as provas independentes antes de retirá-lo de rascunho.",
+    "Uma rodada futura em Android real deve distinguir Biblioteca de ações de instalar/atualizar; a compilação não comprova GUI."
   ],
   "decisions_required": [],
   "normative_sources": [
