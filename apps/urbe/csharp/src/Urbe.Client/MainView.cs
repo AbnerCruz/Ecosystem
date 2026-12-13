@@ -2039,17 +2039,25 @@ public sealed partial class MainView : Grid
     /// The space the keyboard covers at the bottom of the window, from the window's height and the keyboard's top taken
     /// at the same moment. A window the system shrinks for the keyboard (Android up to 14: adjustResize, the app not
     /// edge-to-edge) is never covered: adding the keyboard's height there pushed the app up and left the window's black
-    /// background between it and the keys (16/10 and 22/10/2026). Only an edge-to-edge window (Android 15+) is covered.
+    /// background between it and the keys (16/10 and 22/10/2026). An edge-to-edge host can already reserve part of
+    /// the cover for the system navigation bar; subtract only that overlap, not the whole keyboard a second time.
     /// </summary>
-    public static double KeyboardCover(double windowHeight, double keyboardTop, bool windowShrinks = false) =>
-        windowShrinks || double.IsNaN(keyboardTop) ? 0 : Math.Max(0, windowHeight - keyboardTop);
+    public static double KeyboardCover(double windowHeight, double keyboardTop, bool windowShrinks = false, double reservedBottom = 0) =>
+        windowShrinks || double.IsNaN(keyboardTop) ? 0 : Math.Max(0, windowHeight - keyboardTop - Math.Max(0, reservedBottom));
 
     private void FitKeyboard()
     {
         var height = _keyboardTop?.ClientSize.Height ?? 0;
         // the keyboard's place now, not the one announced when it started to open (the window may have changed since)
         var top = _keyboardOpen && _inputPane is { } pane && pane.OccludedRect.Height > 0 ? pane.OccludedRect.Top : double.NaN;
-        var covered = height <= 0 ? 0 : KeyboardCover(height, top, windowShrinks: _insets is { DisplaysEdgeToEdge: false });
+        // Android's OccludedRect.Top already subtracts SafeAreaPadding.Bottom. When the Android activity root
+        // consumes that padding, only the remaining cover belongs in MainView's margin. Read the live insets so
+        // notification order between TopLevel and this child cannot leave us using the previous root padding.
+        var reservedBottom = OperatingSystem.IsAndroid() && _keyboardTop?.Content is Decorator { Child: var child } root
+            && ReferenceEquals(child, this) && TopLevel.GetAutoSafeAreaPadding(root)
+            ? _insets?.SafeAreaPadding.Bottom ?? 0 : 0;
+        var covered = height <= 0 ? 0 : KeyboardCover(height, top,
+            windowShrinks: _insets is { DisplaysEdgeToEdge: false }, reservedBottom: reservedBottom);
         if (Math.Abs(Margin.Bottom - covered) > .5)
         {
             if (_touchDebug?.IsVisible == true) _touchDebug.RecordExternal("viewport: janela=" + Math.Round(height) +

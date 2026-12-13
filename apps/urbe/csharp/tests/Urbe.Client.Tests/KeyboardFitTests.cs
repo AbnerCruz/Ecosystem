@@ -21,4 +21,14 @@ public sealed class KeyboardFitTests
     [Fact]
     public void AClosedKeyboardCoversNothing() =>
         Assert.Equal(0, MainView.KeyboardCover(2000, double.NaN));
+
+    [Fact]
+    public void EdgeToEdgeKeyboardConsumesOnlyTheCoverNotReservedByTheHost()
+    {
+        Assert.Equal(276, MainView.KeyboardCover(800, 500, reservedBottom: 24));
+        Assert.Equal(300, MainView.KeyboardCover(800, 500));
+        Assert.Equal(0, MainView.KeyboardCover(800, 776, reservedBottom: 24));
+        Assert.Equal(0, MainView.KeyboardCover(800, double.NaN, reservedBottom: 24));
+        Assert.Equal(0, MainView.KeyboardCover(800, 500, windowShrinks: true, reservedBottom: 24));
+    }
 }

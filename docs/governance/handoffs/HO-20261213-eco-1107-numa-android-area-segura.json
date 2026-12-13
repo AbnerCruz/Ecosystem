@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261213-eco-1107-numa-android-area-segura",
   "category": "HANDOFF",
-  "timestamp": "2026-12-13T19:55:36Z",
+  "timestamp": "2026-12-13T20:53:54Z",
   "agent": {
     "id": "mai",
     "kind": "ai-agent"
@@ -12,30 +12,39 @@
   "state": "review",
   "branch": "mai/numa-android-safe-area-20261213",
   "base_commit": "4d66473b7fa93b143d4a035dfa9cac8e9921f61f",
-  "commit": null,
-  "pr": null,
+  "commit": "d80a3ff378a95290c29986a0637b5a190352276b",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1117",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ActivitySafeAreaTests.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/KeyboardFitTests.cs",
     "docs/governance/handoffs/HO-20261213-eco-1107-numa-android-area-segura.json"
   ],
   "work_completed": [
-    "Operação Fundação 2026, Prova E para Numa Android: a raiz da atividade agora é um Decorator que consome o padding da área segura atribuído pelo Avalonia. A mesma MainView é criada, sem mudança de desktop, dados, permissões, versão, assinatura, canal ou workflow."
+    "Operação Fundação 2026, Prova E para Numa Android: a raiz da atividade agora é um Decorator que consome o padding da área segura atribuído pelo Avalonia. A mesma MainView é criada, sem mudança de desktop, dados, permissões, versão, assinatura, canal ou workflow.",
+    "FitKeyboard só desconta a parte ainda coberta quando a raiz Android realmente usa a área segura; não altera o comportamento desktop nem adjustResize."
   ],
   "verification": [
     {
       "check": "Regressão focal de layout (.NET 10.0.405/Avalonia 12.1.3, sonda sem emulador)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "RED: raiz Grid ignorou a margem (0,0,400,800 em vez de 0,28,400,748). GREEN: três casos passaram com Decorator (barras superior/inferior, recorte lateral, sem margem); compilação do cliente sem warnings/erros. O teste xUnit versionado e o emulador ainda dependem do CI."
+      "evidence": "RED: raiz Grid ignorou a margem (0,0,400,800 em vez de 0,28,400,748). GREEN: três casos passaram com Decorator (barras superior/inferior, recorte lateral, sem margem); compilação do cliente sem warnings/erros. CI/QA de d80a3ff confirmou Biblioteca e Estúdio sem sobreposição no emulador (run 49156315199)."
+    },
+    {
+      "check": "Margem residual de teclado (sonda .NET no cliente real, coordenadas sintéticas)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "RED 300 em vez de 276 para altura 800, topo 500 e barra de 24; GREEN 5/5 (reserva, raiz sem reserva, empate, teclado fechado, adjustResize). Build cliente sem erros/avisos. Ainda não é prova Android de teclado aberto."
     }
   ],
   "known_issues": [
-    "Contexto visual de partida: Android API 35 emulado, run 49089664335/job 151003454586. Ainda não há imagem corrigida no emulador, prova no aparelho, integração ou release."
+    "Antes/depois das barras foi validado no Pixel 6 API 35 emulado para d80a3ff, sem teste do teclado. O novo head precisa de CI, QA, e cenário de digitação IME real. Não é APK público nem execução no aparelho."
   ],
   "blockers": [],
   "next_actions": [
-    "Rodar o CI e pedir QA independente único. Conferir biblioteca e estúdio com barras visíveis no Android emulado, ver atalhos e teclado. Manter o PR em rascunho até evidência; seguir o integrador oficial."
+    "Executar validação Android com o teclado real no editor aberto e fechado; verificar barra de formatação, digitação e retorno. Manter rascunho até QA; seguir o integrador oficial."
   ],
   "decisions_required": [],
   "normative_sources": [
