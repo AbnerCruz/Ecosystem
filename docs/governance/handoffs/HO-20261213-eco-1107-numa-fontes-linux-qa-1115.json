@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261213-eco-1107-numa-fontes-linux-qa-1115",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-13T03:04:13Z",
+  "agent": {
+    "id": "claude-code-opus",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "claude/numa-fontes-linux-sobre-main-1797120000",
+  "base_commit": "29254f286",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/UrbeAppearance.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/ThirdPartyNotices/Inter-OFL-1.1.txt",
+    "apps/urbe/csharp/src/Urbe.Client/ThirdPartyNotices/LEIA-ME-FONTES.txt",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HostFontIndependenceUiTests.cs",
+    "docs/governance/handoffs/HO-20261213-eco-1107-numa-fontes-linux-qa-1115.json"
+  ],
+  "work_completed": [
+    "QA da Mai no #1115 (7664743008): (1) em Linux, o \"Do sistema\" não traz mais o Inter do host ao abrir o cofre — ToFamily troca só o token Inter da pilha canônica \"sistema\" pela Inter embutida; fonte escolhida, \"Outra fonte\" Inter e CSS salvo/exportado não mudam; outros hosts mantêm a pilha. (2) OFL integral (idêntico ao LICENSE.txt do commit 0a5106e0b do Inter 3.019) e copyright, mais o MIT do invólucro Avalonia.Fonts.Inter, em ThirdPartyNotices/, copiados para a saída/publish."
+  ],
+  "verification": [
+    {
+      "check": "HostFontIndependenceUiTests (focal, 4 testes; o do cofre ficou vermelho com a troca desligada)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "29254f286",
+      "evidence": "4 total, 0 falhas, Linux headless; working tree com a correção"
+    },
+    {
+      "check": "dotnet publish -c Release -r linux-x64 --self-contained (Urbe.Desktop)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "29254f286",
+      "evidence": "saída contém Avalonia.Fonts.Inter.dll e ThirdPartyNotices/{Inter-OFL-1.1.txt,LEIA-ME-FONTES.txt}; SHA-256 do OFL 4d7d9c95e7d7f2f0ebf76d5e0b344826b74e903a34028ee18ab54bb639e45906, igual ao arquivo do commit 0a5106e0b"
+    }
+  ],
+  "known_issues": [
+    "Linux headless; sem janela/instalação real, Android ou outros desktops.",
+    "A troca da pilha é só Linux (OperatingSystem.IsLinux); Windows, macOS e Android mantêm a pilha como estava.",
+    "Os avisos de licença entram na saída/publish dos heads desktop pelo Urbe.Client; no Android não foram verificados como asset do APK (fronteira).",
+    "Publish verificado só em linux-x64; win-x64 usa o mesmo mecanismo, não executado.",
+    "Sem PR novo, merge, release, assinatura ou gasto."
+  ],
+  "next_actions": [
+    "Observar o CI do head publicado."
+  ],
+  "blockers": [],
+  "decisions_required": [
+    "DEC-0074",
+    "DEC-0075"
+  ],
+  "normative_sources": [],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Baseline declarada como headless nivel A; nenhum DEVICE alegado."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e commit testado registrados em verification."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisao arquitetural tomada; G2 nao contornado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sync opt-in, sem rede/Hub no caminho essencial; CHK-ARCH-REFS passa."
+    }
+  ]
+}

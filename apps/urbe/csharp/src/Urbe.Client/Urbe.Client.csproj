@@ -8,6 +8,8 @@
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <!-- Avisos de licença das fontes (OFL das fontes + MIT do pacote): vão para a saída e para o publish dos heads desktop. -->
+    <None Include="ThirdPartyNotices/*.txt" Link="ThirdPartyNotices/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="SkiaSharp" Version="$(SkiaSharpVersion)" />
     <PackageReference Include="PdfPig.Rendering.Skia" Version="0.1.16.6" />
   </ItemGroup>
