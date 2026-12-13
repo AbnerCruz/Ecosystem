@@ -9,7 +9,11 @@ OUT=apps/urbe/csharp/artifacts/android-smoke
 mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # the screen as the accessibility tree sees it (Avalonia exposes its texts and names)
-screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml; }
+screen() {
+  adb shell rm -f /sdcard/ui.xml &&
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 &&
+    adb exec-out cat /sdcard/ui.xml
+}
 # the emulator's own launcher sometimes stops answering right after boot and its system dialog covers the app (the app
 # logs no error). The check retries for a while; a dialog about another app is closed ("Close app" closes that app, the
 # launcher, never the Urbe), one about the Urbe is a real failure.
@@ -95,16 +99,21 @@ ime_failure() {
   adb logcat -d -v threadtime > "$OUT/logcat.txt"
   exit 1
 }
-tap_note_block() {
-  local coordinates
-  coordinates=$(python3 - "$1" "$2" <<'PY'
+note_point() {
+  python3 - "$1" "$2" "$3" <<'PY'
 import re
 import sys
 import xml.etree.ElementTree as ET
 
-path, needle = sys.argv[1:]
+path, title, needle = sys.argv[1:]
+in_editor = False
 for node in ET.parse(path).iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))
+    if values[0] == title and node.get("class") == "TextBlock":
+        in_editor = True
+        continue
+    if not in_editor:
+        continue
     if not any(needle in value for value in values):
         continue
     numbers = [int(v) for v in re.findall(r"-?\d+", node.get("bounds", ""))]
@@ -112,15 +121,11 @@ for node in ET.parse(path).iter("node"):
         continue
     left, top, right, bottom = numbers
     if left >= 0 and top >= 0 and right > left and bottom > top:
-        print((left + right) // 2, (top + bottom) // 2)
+        print(left + (right - left) // 4, top + (bottom - top) // 4)
         break
 else:
     sys.exit(1)
 PY
-  ) || return 1
-  # Safe split: the XML parser emits exactly two integer coordinates.
-  set -- $coordinates
-  adb shell input tap "$1" "$2"
 }
 wait_ime() {
   local visible="$1" i
@@ -137,8 +142,11 @@ note='Roteiro/Abertura.md'
 body='O Urbe transforma notas em vídeos de motion graphics editáveis.'
 marker='EcoImeProbe731'
 adb shell am start --activity-single-top -n "$ACTIVITY" -a app.urbe.e2e.OPEN --es urbe.open "$note" >/dev/null || ime_failure "não abriu a nota"
-expect "$body" 07-nota-original
-tap_note_block "$OUT/07-nota-original.xml" "$body" || ime_failure "bloco não encontrado para toque"
+expect "Toque para renomear" 07-nota-original
+point=$(note_point "$OUT/07-nota-original.xml" "Abertura.md" "$body") || ime_failure "bloco não encontrado no editor"
+# Safe split: note_point emits exactly two integer coordinates.
+read -r x y <<< "$point"
+adb shell input tap "$x" "$y" || ime_failure "toque no editor falhou"
 wait_ime true || ime_failure "teclado real não ficou visível"
 shot 07-ime-aberto
 screen > "$OUT/07-ime-aberto.xml"
@@ -154,11 +162,35 @@ for i in $(seq 1 12); do
   sleep 1
 done
 grep -Fq "$marker" "$OUT/09-nota-editada.md" || ime_failure "texto não persistiu no arquivo"
-adb shell am force-stop "$PKG"
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-alive "reinício após teclado"
+pid() { adb shell pidof "$PKG" | tr -d '\r'; }
+old_pid=$(pid)
+[ -n "$old_pid" ] || ime_failure "não identificou o processo original"
+adb shell am force-stop "$PKG" || ime_failure "force-stop falhou"
+for i in $(seq 1 10); do
+  [ -z "$(pid)" ] && break
+  sleep 1
+done
+[ -z "$(pid)" ] || ime_failure "o processo anterior não encerrou"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null || ime_failure "reinício falhou"
+new_pid=
+for i in $(seq 1 10); do
+  new_pid=$(pid)
+  [ -n "$new_pid" ] && [ "$new_pid" != "$old_pid" ] && break
+  sleep 1
+done
+[ -n "$new_pid" ] && [ "$new_pid" != "$old_pid" ] || ime_failure "o processo não mudou no reinício"
+printf '%s\n%s\n' "$old_pid" "$new_pid" > "$OUT/09-pids.txt"
 adb shell am start --activity-single-top -n "$ACTIVITY" -a app.urbe.e2e.OPEN --es urbe.open "$note" >/dev/null || ime_failure "reabertura falhou"
-expect "$marker" 09-nota-reaberta
+reopened=false
+for i in $(seq 1 12); do
+  if screen > "$OUT/09-nota-reaberta.xml" &&
+    note_point "$OUT/09-nota-reaberta.xml" "Abertura.md" "$marker" >/dev/null; then
+    reopened=true
+    break
+  fi
+  sleep 1
+done
+[ "$reopened" = true ] || ime_failure "marcador não apareceu no editor reaberto"
 shot 09-nota-reaberta
 
 adb logcat -d -v threadtime > "$OUT/logcat.txt"
