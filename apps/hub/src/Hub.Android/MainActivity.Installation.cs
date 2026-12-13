@@ -16,6 +16,14 @@ public sealed partial class MainActivity
     bool _checkingInstall;
     AlertDialog? _installConfirmation;
     readonly Dictionary<string, AndroidProductTrust> _approvedPackages = new();
+    IReadOnlyDictionary<string, LibraryInstallationBinding> _libraryInstallations = new Dictionary<string, LibraryInstallationBinding>();
+
+    void ClearInstallationTrust()
+    {
+        _approvedPackages.Clear();
+        _libraryInstallations = new Dictionary<string, LibraryInstallationBinding>();
+    }
+
     // Scope of Android queries, not trust: the metadata/approval remains external and must match.
     static readonly HashSet<string> VisiblePackages = ["io.lunet.studio"];
 
@@ -55,8 +63,9 @@ public sealed partial class MainActivity
             ? InstallationPolicy.Approved(candidate, decisionTask.Result) : null;
     }
 
-    async Task RefreshInstallationTrust(CancellationToken ct)
+    async Task RefreshInstallationTrust(HubSnapshot? fresh, CancellationToken ct)
     {
+        var choices = _choices;
         // Consulta isolada: um refresh cancelado não pode publicar aprovações
         // parciais nem sobrescrever o resultado de uma requisição posterior.
         var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
@@ -67,28 +76,45 @@ public sealed partial class MainActivity
         var approvals = new Dictionary<string, AndroidProductTrust>();
         // Metadata alone never expands Android visibility. Fetch decisions/current channel only for eligible products.
         var ids = candidates.Where(x => VisiblePackages.Contains(x.PackageId)).Select(x => x.ProductId).ToHashSet();
-        foreach (var choice in _choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
+        foreach (var choice in choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
         {
             ct.ThrowIfCancellationRequested();
             try { if (await LoadTrust(choice, ct) is { } approved) approvals[choice.ProductId] = approved; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception) { /* no permission fallback or cached approval */ }
         }
+        IReadOnlyDictionary<string, LibraryInstallationBinding> library = new Dictionary<string, LibraryInstallationBinding>();
+        if (fresh is { Stale: false, DistributionProfileUnavailable: false }
+            && ids.Any(id => !LibraryInstallationBinding.HasEligibleArtifact(id, choices)))
+        {
+            try
+            {
+                var decisions = await source.ReadTextAsync("docs/governance/decisions.json", ct);
+                library = LibraryInstallationBinding.Resolve(fresh, catalog, decisions, VisiblePackages, choices);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) when (e is not OutOfMemoryException) { /* não prejudica as aprovações das ações */ }
+        }
         ct.ThrowIfCancellationRequested();
         if (_destroyed) return;
-        _approvedPackages.Clear();
+        ClearInstallationTrust();
         foreach (var (productId, approved) in approvals) _approvedPackages[productId] = approved;
+        _libraryInstallations = library;
         UpdateInstallationControls();
         RenderLibrary();
     }
 
     InstalledObservation ObserveLibraryInstallation(string productId)
     {
-        // Usa apenas a visibilidade e os vínculos que o instalador já aprovou;
-        // catálogo, checksum e download nunca são evidência de instalação.
-        if (!_approvedPackages.TryGetValue(productId, out var trust))
-            return new(InstalledObservationState.Unverified);
-        try { return InstallationPolicy.ObserveInstalled(trust, HubInstaller.Installed(this, trust.PackageId)); }
+        // A projeção de leitura não entra em nenhum controle/ação do instalador.
+        try
+        {
+            if (_libraryInstallations.TryGetValue(productId, out var readOnly))
+                return readOnly.Observe(package => HubInstaller.Installed(this, package));
+            return _approvedPackages.TryGetValue(productId, out var trust)
+                ? InstallationPolicy.ObserveInstalled(trust, HubInstaller.Installed(this, trust.PackageId))
+                : new(InstalledObservationState.Unverified);
+        }
         catch (Exception e) when (e is not OutOfMemoryException)
         { return new(InstalledObservationState.Unverified); }
     }
