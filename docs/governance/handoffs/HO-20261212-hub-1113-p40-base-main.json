@@ -32,7 +32,7 @@
   "work_completed": [
     "FATO OBSERVADO: Biblioteca abre sem consultar roadmap, PRs, handoffs ou CI; fonte e cache são distintos, e um perfil ilegível não ativa canal antigo.",
     "A Biblioteca usa uma comprovação somente de leitura da identidade local, mesmo sem APK elegível, com visibilidade e identidade aprovadas nas fontes atuais. Instalar, atualizar e abrir continuam limitados pelo fluxo anterior; não há nova ação, confiança, autorização ou canal.",
-    "FATO OBSERVADO: Os onze arquivos Hub foram ancorados em main sem código Numa, Mai ou Eco Sync; a árvore publicada coincide com a árvore exercitada.",
+    "O candidato está ancorado na main, sem incluir código do Numa, da Mai ou do Eco Sync. Builds e testes anteriores valem para os respectivos SHAs registrados, não para o commit composto.",
     "Composto o delta de cinco arquivos de 7602a91e sobre 8be629ef após checar blobs iguais ao ancestral comum. QA independente verificou fronteiras estaticamente; o CI precisa exercitar o commit composto."
   ],
   "verification": [
