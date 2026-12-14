@@ -34,6 +34,13 @@ Todas as provas automatizadas existentes usam `ScriptedModel`, um modelo roteiri
 | [08-Matriz-de-capacidades-e-validacao.md](08-Matriz-de-capacidades-e-validacao.md) | Matriz MAI-E × MAI-R × estado × prova; missões de prova PV-01..14 pela própria Mai; falha como dado | candidata |
 | [09-Confronto-roadmap-e-mandato.md](09-Confronto-roadmap-e-mandato.md) | Contradições C1–C14, decisões pendentes propostas, roadmap proposto F0–F6 (autoridade: `apps/institution/ROADMAP.md`), mandato e gates | candidata |
 
+### Pesquisa organizacional — laboratório #1109
+
+- [Organização dinâmica do trabalho humano–agente](../../../apps/institution/docs/research/organizacao-dinamica-de-agentes.md): estudo exploratório, dados de comunicação, análise de falhas e colaboração, composição agnóstica, continuidade, autoridade, hipóteses e provas propostas. Não é organograma predefinido nem alteração normativa.
+- [Plano de retomada do Eco](../../proposals/eco-retomada-20261214/PLANO.md): aplicação contextual à #1107, sem ampliar a implementação integral da Mai nesta missão.
+
+Revisar o dossiê e o diretório do produto confrontando o estudo com código, requisitos existentes e novas evidências; não presumir reescrita nem promover proposta a decisão. A pesquisa não bloqueia a entrega prioritária do Eco.
+
 ### Mapa de IDs de requisito
 
 MAI-R01..R15 em 02 §3 · MAI-R16..R24 e R57..R58 em 05 §8 · MAI-R40..R47 em 06 · MAI-R48..R56 em 07. A faixa R25..R39 não é usada. Matriz única em 08 §3. Decisões pendentes propostas aparecem em 04, 05 e 09, mas **nenhuma está registrada em `decisions.json`**: cabe ao proprietário decidir.
