@@ -101,11 +101,22 @@ public sealed partial class MainView
             return;
         }
 
-        var plan = ImportDocuments.Plan(inspection, _contents, folder is { Length: > 0 } ? folder : null, _attachments);
+        var currentBinaries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        if (_vault is not null)
+        {
+            var target = folder is { Length: > 0 } ? folder : null;
+            foreach (var file in inspection.Files.Values)
+            {
+                var path = target is null ? file.Path : target + "/" + file.Path;
+                if (!IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)) || !_attachments.Contains(path)) continue;
+                if (await _vault.ReadFileAsync(path, 32L * 1024 * 1024) is { Bytes: { } bytes }) currentBinaries[path] = bytes;
+            }
+        }
+        var plan = ImportDocuments.Plan(inspection, _contents, folder is { Length: > 0 } ? folder : null, _attachments, currentBinaries);
         var description = $"{inspection.DocumentCount} documento(s) e {inspection.AssetCount} arquivo(s). Os documentos serão incorporados ao vault atual, mantendo suas pastas e referências."
             + (plan.Attachments.Count > 0 ? $" {plan.Attachments.Count} anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto." : "")
             + (plan.Skipped.Count > 0 ? $" {plan.Skipped.Count} arquivo(s) de tipos que o Numa não grava (ou metadados) ficam de fora." : "")
-            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com outro texto: o atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome." : "");
+            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com outro conteúdo: o atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome." : "");
         if (await Dialogs.ChooseAsync("Documentos para incorporar", [new DialogItem("Continuar")], description) is null)
         {
             ShowLifeNotice("Importação cancelada.");
@@ -346,18 +357,18 @@ public sealed record ImportDocumentsPlan(IReadOnlyList<(string Path, string Cont
 public static class ImportDocuments
 {
     /// <summary>The selection's text documents (under the target folder when one is chosen) against the
-    /// vault's: new ones are written, identical ones are left alone, and a different text is kept beside the
-    /// current note as “nome (importado).md” so neither copy is dropped. Attachments the app writes (pictures,
-    /// PDFs, audio, video) are created when new and kept when a file is already there; other files and hidden
-    /// metadata are skipped.</summary>
+    /// vault's: new ones are written, identical ones are left alone, and a different text or attachment is kept
+    /// beside the current file as “nome (importado).ext” so neither copy is dropped. An attachment whose bytes
+    /// match the vault, when those bytes are supplied, is left alone. Other files and hidden metadata are skipped.</summary>
     public static ImportDocumentsPlan Plan(ImportInspection inspection, IReadOnlyDictionary<string, string> current, string? targetFolder,
-        IReadOnlySet<string>? attachments = null)
+        IReadOnlySet<string>? attachments = null, IReadOnlyDictionary<string, byte[]>? currentBinaries = null)
     {
         var files = new HashSet<string>(attachments ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
         var made = new List<(string, byte[])>();
         var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in current) existing[pair.Key] = pair.Value;
         var taken = new HashSet<string>(existing.Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var path in files) taken.Add(path);
         var added = new List<(string, string)>();
         var kept = new List<string>();
         var skipped = new List<string>();
@@ -368,9 +379,22 @@ public static class ImportDocuments
             if (path.Split('/').Any(s => s.StartsWith('.'))) { skipped.Add(path); continue; }
             if (IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)))
             {
-                if (files.Contains(path) || existing.ContainsKey(path)) kept.Add(path);
-                else if (file.Bytes.Length > 32L * 1024 * 1024) skipped.Add(path);
-                else { made.Add((path, file.Bytes.ToArray())); files.Add(path); }
+                var incoming = file.Bytes.ToArray();
+                if (files.Contains(path) || existing.ContainsKey(path))
+                {
+                    if (currentBinaries is not null && currentBinaries.TryGetValue(path, out var previous) && previous.AsSpan().SequenceEqual(incoming))
+                        unchanged++;
+                    else if (incoming.Length > 32L * 1024 * 1024) skipped.Add(path);
+                    else
+                    {
+                        kept.Add(path);
+                        var copy = FreeImportName(path, taken);
+                        taken.Add(copy);
+                        made.Add((copy, incoming));
+                    }
+                }
+                else if (incoming.Length > 32L * 1024 * 1024) skipped.Add(path);
+                else { made.Add((path, incoming)); files.Add(path); taken.Add(path); }
                 continue;
             }
             if (!IUrbeVaultStorage.WritableExtensions.Contains(System.IO.Path.GetExtension(path)))

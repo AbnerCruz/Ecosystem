@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Urbe.Core.Calculus;
 
@@ -38,8 +39,10 @@ public static class MathParser
                 '≠' => "!=",
                 _ => c.ToString()
             });
-        return sb.ToString().Trim();
+        return PorCento.Replace(sb.ToString(), "%").Trim();
     }
+
+    private static readonly Regex PorCento = new(@"\bpor cento\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private sealed class Reader(string s, IReadOnlySet<string> userFunctions)
     {
