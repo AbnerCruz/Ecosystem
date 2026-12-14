@@ -38,7 +38,8 @@
       "check": "Testes novos de matemática, importação e plugin (vermelho e depois verde)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Antes do código: MathPercentOfTests 3 falhas (Não entendi a partir de de 150; Falta fechar um parêntese); ImportKeepBothTests 2 falhas (coleção vazia); Plugin_RewriteKeepsThePreviousTextUnderThePluginName falhou (a plugin rewrite did not keep a previous version). Depois: MathPercentOfTests 4/4, CalculatorTests no mesmo filtro, ImportKeepBothTests 3/3 e o teste de plugin 1/1. Lote de evidência da matriz: 222 testes de Core nas classes citadas no relatório, 0 falhas. .NET 10.0.405. Headless não é aparelho. O SHA testado entra quando o commit existir."
+      "evidence": "Antes do código: MathPercentOfTests 3 falhas (Não entendi a partir de de 150; Falta fechar um parêntese); ImportKeepBothTests 2 falhas (coleção vazia); Plugin_RewriteKeepsThePreviousTextUnderThePluginName falhou (a plugin rewrite did not keep a previous version). Depois: MathPercentOfTests 4/4, CalculatorTests no mesmo filtro, ImportKeepBothTests 3/3 e o teste de plugin 1/1. Lote de evidência da matriz: 222 testes de Core nas classes citadas no relatório, 0 falhas. .NET 10.0.405. Headless não é aparelho.",
+      "tested_commit": "f0156dbfd6d819f3f416d62f16eecc728fc03423"
     },
     {
       "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
