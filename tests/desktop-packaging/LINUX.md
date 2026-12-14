@@ -14,6 +14,10 @@ bash tests/desktop-packaging/package-linux.sh /caminho/novo/de/saida
 
 A saída é um diretório novo com `Numa-Linux-x64.tar.gz` e `SHA256SUMS.txt`. `BUILD-INFO.txt` dentro do arquivo registra o commit, o SDK, `rid=linux-x64` e `channel=local-unsigned`. O script não assina, não instala, não publica release e não altera canal.
 
+**FATO:** a fonte do publish é o checkout Git que contém este script. `BUILD-INFO` grava o SHA desse checkout. Integrado na main, o comando acima empacota a main. Não empacota uma candidata do Numa Dinâmico que não esteja nesse checkout. Para outra árvore, use um checkout separado dela, com o script dentro. Este script não tem `--checkout`. O ZIP Windows do #1130 é que pede o checkout explícito da candidata.
+
+**DECISÃO (resposta à revisão no #1131):** o contrato recuperado de `b18e202b5` permanece. A nota deixa o escopo inequívoco. Sem mudança de script e sem release.
+
 ## Prova deste repositório
 
 ```bash

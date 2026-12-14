@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f3-numa-pacote-linux",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:20:21Z",
+  "timestamp": "2026-12-14T19:30:21Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -24,7 +24,8 @@
     "FATO: o script e o teste da Mai em b18e202b57bf13c90144003162fb249980c8cdc0 (branch mai/p60-numa-linux-package-20261212, 179 linhas em apps/urbe/csharp/tools/) foram trazidos para tests/desktop-packaging/. O crédito está no commit e no cabeçalho dos arquivos. A autoria Git daquele commit é Abner Cruz; esta recuperação não reescreve esse autor.",
     "DECISÃO do coordenador: os dois scripts ficam em tests/, não em apps/urbe/csharp/tools/. FATO: lifecycle.affected() na main devolve [] para estes caminhos e ['urbe'] para apps/urbe/csharp/tools/package-linux.sh. O publish continua a partir de apps/urbe/csharp, resolvido pela raiz do git.",
     "FATO: a nota de uso é tests/desktop-packaging/LINUX.md. A branch mai/m1-pacote-windows-20261214 (9cfc49af) já ocupa o mesmo diretório com package-windows.py e test-package-windows.py, sem README.md. O nome LINUX.md evita disputar um README comum.",
-    "O script gera, num diretório novo, Numa-Linux-x64.tar.gz e SHA256SUMS.txt, com BUILD-INFO channel=local-unsigned. Não assina, não instala, não anexa a release e não muda canal. Nenhum workflow foi editado."
+    "O script gera, num diretório novo, Numa-Linux-x64.tar.gz e SHA256SUMS.txt, com BUILD-INFO channel=local-unsigned. Não assina, não instala, não anexa a release e não muda canal. Nenhum workflow foi editado.",
+    "FATO: a revisão no #1131 observa que a fonte é o Git root do script. DECISÃO: o contrato de b18e202b5 permanece, sem --checkout. LINUX.md diz que, na main, o pacote é a main, e que outra árvore exige um checkout separado. O script não mudou."
   ],
   "verification": [
     {
