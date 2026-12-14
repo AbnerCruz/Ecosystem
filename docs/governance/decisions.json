@@ -2619,7 +2619,7 @@
     },
     {
       "id": "DEC-0074",
-      "status": "pending",
+      "status": "decided",
       "component": "urbe",
       "blocking": false,
       "title": "Eco Sync: provedor de identidade, banco de produção e hospedagem da autoridade de sincronização",
@@ -2642,7 +2642,11 @@
       "related": [
         "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
         "docs/eco/13-Numa.md"
-      ]
+      ],
+      "decision": "Alternativa A — A — Decidir as três escolhas em conjunto, antes de qualquer implantação (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1119).",
+      "decidedAt": "2026-12-14",
+      "record": "docs/governance/responses/DEC-0074.md",
+      "consequencesApplied": false
     },
     {
       "id": "DEC-0075",
