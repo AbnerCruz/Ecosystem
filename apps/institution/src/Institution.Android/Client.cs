@@ -62,6 +62,10 @@ public sealed class Api(string baseUrl, string? token)
     public Task<JsonNode?> Cmd(string name, JsonObject? args = null, CancellationToken ct = default)
         => Send(Req(HttpMethod.Post, "/api/v1/commands/" + name, args ?? new JsonObject(), IsMutation(name) ? Guid.NewGuid().ToString("N") : null), ct);
 
+    // P30 uses the message store's receipt, not a second Idempotency-Key header.
+    internal Task<JsonNode?> SendConversationMessage(ConversationSendAttempt attempt, CancellationToken ct = default)
+        => Send(Req(HttpMethod.Post, "/api/v1/commands/messages.send", attempt.Arguments()), ct);
+
     private static bool IsMutation(string n) => !(n.EndsWith(".list") || n.EndsWith(".get") || n.EndsWith(".log") || n.EndsWith(".read") || n.EndsWith(".search") || n.EndsWith(".status") || n.EndsWith(".usage"));
 
     public async Task<JsonObject> Ready(CancellationToken ct = default)

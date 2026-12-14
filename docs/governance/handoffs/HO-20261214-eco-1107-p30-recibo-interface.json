@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-1107-p30-recibo-interface",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T00:16:44Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-recibo-interface-20261214",
+  "base_commit": "0fe6ec1008273bb7a598cf4e717bd658b056b233",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Android/Client.cs",
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/src/Institution.Android/ConversationComposer.cs",
+    "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
+    "apps/institution/tests/Institution.Tests/ConversationComposerTests.cs",
+    "docs/governance/handoffs/HO-20261214-eco-1107-p30-recibo-interface.json"
+  ],
+  "work_completed": [
+    "Cliente Android adota o recibo P30 no envio em uma conversa existente, sem combinar client_request_id com Idempotency-Key.",
+    "O compositor mantém o identificador ao repetir o mesmo texto não confirmado, bloqueia toques concorrentes e só limpa o campo após recibo válido da mesma conversa. A interface distingue salvar no servidor de entrega ao destinatário.",
+    "Não altera serviço, permissões, vínculo, canais, credenciais, modelo, execução dos agentes ou conexão entre produtos. Mantém a chamada legada de contato por to_principal_id."
+  ],
+  "verification": [
+    {
+      "check": "Sonda compilada com a classe de composição real",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "7 asserções do .NET 10.0.405: chave estável, rejeição de outra conversa e sequência malformada, retenção sem recibo, descarte de resposta antiga, identificador no JSON e nova chave para envio intencional após confirmação. Não foi um teste Android."
+    },
+    {
+      "check": "App e suíte versionada Institution.Tests",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Compilação Android local parou na restauração NU1101 (Microsoft.NET.ILLink.Tasks ausente no cache disponível); CI/QA deve compilar e executar o teste do app. Dois testes versionados cobrem reenvio, troca de texto e recibo."
+    }
+  ],
+  "known_issues": [
+    "Identificador de reenvio só dura enquanto este compositor está aberto; não implementa fila persistente nem confirma leitura/entrega. Jornada real de perda da resposta no app ainda pendente.",
+    "PR empilhado sobre o P30 de laboratório, cuja base diverge amplamente da main. Não retargetar nem integrar contra main sem separar o recorte. ECO-DP-02 e integração com a aba do Numa permanecem pendentes."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar CI no delta empilhado e QA em emulador conectado ao servidor P30: enviar, perder resposta, repetir e abrir histórico com uma única mensagem. Não usar um produto, conta ou servidor real."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A confirmação é a gravação do serviço, sem novo serviço nem alegação de entrega."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Compilação focal não substitui CI nem execução Android."
+    }
+  ]
+}
