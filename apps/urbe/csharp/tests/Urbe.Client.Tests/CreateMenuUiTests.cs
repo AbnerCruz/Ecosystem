@@ -178,11 +178,12 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("# Novo\n", File.ReadAllText(Path.Combine(vault, "Novo.md")));
                 Assert.Equal("# Dentro\n", File.ReadAllText(Path.Combine(vault, "Pacote", "Dentro.md")));
                 Assert.Equal("# Comece\n\n[[Um]]\n", File.ReadAllText(Path.Combine(vault, "Comece.md")));   // different content: kept
+                Assert.Equal("# OUTRO\n", File.ReadAllText(Path.Combine(vault, "Comece (importado).md")));
                 Assert.False(File.Exists(Path.Combine(vault, "foto.bin")));
                 Assert.False(Directory.Exists(Path.Combine(vault, ".obsidian")));
-                Assert.Equal(notes + 2, view.Documents.List().Count);
+                Assert.Equal(notes + 3, view.Documents.List().Count);
                 Assert.Contains("Pacote", view.Library!.Folders);
-                Assert.StartsWith("Importação concluída. 2 arquivo(s) gravado(s); 1 preservado(s)", view.NoticeText);
+                Assert.StartsWith("Importação concluída. 3 arquivo(s) gravado(s); 1 preservado(s)", view.NoticeText);
                 window.Close();
                 return true;
             }
