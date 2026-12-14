@@ -2685,7 +2685,7 @@
     },
     {
       "id": "DEC-0076",
-      "status": "pending",
+      "status": "decided",
       "component": "urbe",
       "blocking": false,
       "title": "Recuperação do Numa depois que o servidor eco-sync é restaurado de um backup: contrato de geração de histórico e política de reconciliação",
@@ -2716,7 +2716,11 @@
       "related": [
         "docs/proposals/eco-foundation/06-Plataforma-dados-sync.md",
         "docs/eco/13-Numa.md"
-      ]
+      ],
+      "decision": "Alternativa C — B2 — Igual a B1, mas exclusão local diante de uma edição de outro aparelho que o cliente não viu vira cópia de conflito visível (a exclusão não vence) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1121).",
+      "decidedAt": "2026-12-14",
+      "record": "docs/governance/responses/DEC-0076.md",
+      "consequencesApplied": false
     }
   ]
 }
