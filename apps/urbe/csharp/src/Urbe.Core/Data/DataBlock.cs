@@ -21,6 +21,12 @@ public static partial class DataBlock
         string? section = null;
         var hash = source.IndexOf('#');
         if (hash > 0) { section = source[(hash + 1)..].Trim(); source = source[..hash].Trim(); }
+        if (TypedTableSource.NameOf(source) is { } wanted)
+        {
+            var csv = readText(TypedTableSource.Prefix + wanted)
+                ?? throw new InvalidDataException("Tabela não encontrada no banco: " + wanted);
+            return DataQuery.Run(DataReaders.Csv(TypedTableSource.Prefix + wanted, csv), lines.Where(l => !ReferenceEquals(l, sourceLine)));
+        }
         var text = readText(source) ?? readText(source + ".md")
             ?? throw new InvalidDataException("Fonte não encontrada no vault: " + source);
         var table = section is not null || source.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || !Path.HasExtension(source)
