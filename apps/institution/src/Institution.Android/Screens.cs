@@ -339,36 +339,126 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     public override string Title => title;
     private LinearLayout _list = null!; private ScrollView _scroll = null!; private TextView _working = null!;
     private long _first = long.MaxValue, _last;
+    private View? _conversationView;
+    private Task<bool>? _initialLoad;
+    private bool _refreshing;
     public override View Build()
     {
+        // MainActivity detaches and reattaches this same screen when changing tabs.
+        // Keep its draft, pending request key and send guard with the view until it is popped.
+        if (_conversationView is { } existing)
+        {
+            _ = RefreshOnReturn();
+            return existing;
+        }
+
         var root = Col(A);
+        _conversationView = root;
         _scroll = new ScrollView(A); _list = Col(A); _list.SetPadding(Dp(A, 10), Dp(A, 6), Dp(A, 10), Dp(A, 6)); _scroll.AddView(_list);
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _working = Text(A, "", 12, muted: true); _working.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2)); root.AddView(_working);
         var bar = Row(A); bar.SetPadding(Dp(A, 8), Dp(A, 4), Dp(A, 8), Dp(A, 8)); bar.SetGravity(GravityFlags.CenterVertical);
+        var api = A.Api;
+        var drafts = new ConversationComposer(conv);
+        var sending = false;
         var input = Field(A, "Mensagem (Markdown)", multi: true);
         bar.AddView(input, Weight());
+        var receipt = Text(A, "", 12, muted: true);
+        receipt.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2));
+        receipt.Visibility = ViewStates.Gone;
+        root.AddView(receipt, Wide());
+        void Status(string label)
+        {
+            receipt.Text = label;
+            receipt.Visibility = ViewStates.Visible;
+        }
+        const string unconfirmed = "O servidor não confirmou. Para tentar de novo, envie o mesmo texto.";
         bar.AddView(Action(A, "Enviar", async () =>
         {
-            var body = input.Text?.Trim(); if (string.IsNullOrEmpty(body)) return;
+            var body = input.Text?.Trim();
+            if (sending || string.IsNullOrEmpty(body)) return;
+            if (!A.HasScreen(this) || !ReferenceEquals(api, A.Api)) return;
+
+            sending = true;
             input.Enabled = false;
-            var r = await A.Do("messages.send", new() { ["conversation_id"] = conv, ["body"] = body });
-            input.Enabled = true;
-            if (r != null) { input.Text = ""; await LoadNewer(); } // only cleared after the server confirmed
+            try
+            {
+                var attempt = drafts.Prepare(body);
+                Status("Enviando…");
+                var response = await api.SendConversationMessage(attempt);
+                if (!A.HasScreen(this) || !ReferenceEquals(api, A.Api)) return;
+                if (!drafts.TryConfirm(attempt, response)) { Status(unconfirmed); return; }
+
+                input.Text = "";
+                Status("Salva no servidor.");
+                await LoadNewer();
+            }
+            catch (ApiException ex)
+            {
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api) && !string.IsNullOrEmpty(input.Text))
+                    Status(ex.Offline || ex.Status >= 500 ? unconfirmed : ex.Human);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+            {
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api) && !string.IsNullOrEmpty(input.Text)) Status(unconfirmed);
+            }
+            finally
+            {
+                sending = false;
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api)) input.Enabled = true;
+            }
         }, primary: true));
         root.AddView(bar, Wide());
-        _ = Initial();
+        _initialLoad = Initial();
         return root;
     }
-    private async Task Initial()
+    private async Task RefreshOnReturn()
     {
-        var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = int.MaxValue, ["limit"] = 40 }) as JsonObject;
-        _list.RemoveAllViews();
-        if (page == null) return;
-        if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()));
-        foreach (var m in (JsonArray)page["items"]!) Append(m!);
-        await Working();
-        _scroll.Post(() => _scroll.FullScroll(FocusSearchDirection.Down));
+        if (_refreshing || !A.HasScreen(this)) return;
+        _refreshing = true;
+        try
+        {
+            var loaded = _initialLoad is { } initial && await initial;
+            if (!A.HasScreen(this)) return;
+            if (!loaded)
+            {
+                _initialLoad = Initial();
+                await _initialLoad;
+                return;
+            }
+            await LoadNewer();
+            if (A.HasScreen(this)) await Working();
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (A.HasScreen(this)) A.Toast("Não foi possível atualizar a conversa. Tente voltar à aba.");
+        }
+        finally { _refreshing = false; }
+    }
+    private static bool IsConversationReadFailure(Exception ex) =>
+        ex is ApiException or HttpRequestException or IOException or OperationCanceledException
+            or InvalidOperationException or System.Text.Json.JsonException;
+
+    private async Task<bool> Initial()
+    {
+        try
+        {
+            var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = int.MaxValue, ["limit"] = 40 }) as JsonObject;
+            if (!A.HasScreen(this) || page?["items"] is not JsonArray items) return false;
+            _list.RemoveAllViews();
+            _first = long.MaxValue; _last = 0;
+            if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()));
+            foreach (var m in items) Append(m!);
+            _scroll.Post(() => _scroll.FullScroll(FocusSearchDirection.Down));
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (A.HasScreen(this)) A.Toast("Não foi possível carregar a conversa. Tente voltar à aba.");
+            return false;
+        }
+        try { if (A.HasScreen(this)) await Working(); }
+        catch (Exception ex) when (IsConversationReadFailure(ex)) { /* History loaded; agent status can retry later. */ }
+        return true;
     }
     private async Task LoadOlder()
     {

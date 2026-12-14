@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-1107-p30-recibo-android-main",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T02:50:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-recibo-android-main-20261214",
+  "base_commit": "c944e2d1aa153c2bba0c3ac1ea635f53a7e390ff",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Android/Client.cs",
+    "apps/institution/src/Institution.Android/ConversationComposer.cs",
+    "apps/institution/src/Institution.Android/MainActivity.cs",
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/tests/Institution.Tests/ConversationComposerTests.cs",
+    "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
+    "docs/governance/handoffs/HO-20261214-eco-1107-p30-recibo-android-main.json"
+  ],
+  "work_completed": [
+    "Adapta a interface Android ao contrato de recibo legado integrado no #1123: usa apenas o cabeçalho Idempotency-Key, sem campo novo no JSON.",
+    "O envio não confirmado conserva o texto e a chave enquanto a tela estiver aberta. Recibo válido da própria conversa limpa o campo. Gravação no servidor não é entrega ao destinatário.",
+    "Nenhuma alteração em schema, servidor, permissões, distribuição, Numa ou integração entre produtos.",
+    "A mesma conversa na pilha Android reutiliza sua view ao trocar de aba; mantém texto, chave de reenvio e bloqueio de toque enquanto houver requisição.",
+    "Uma resposta tardia não limpa, reabilita nem altera a conversa removida da pilha após voltar ou encerrar a sessão."
+  ],
+  "verification": [
+    {
+      "check": "CI, revisão e prova de resposta perdida",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Dois testes de composição no projeto de testes. Validação Android e validação independente deste head ainda não executadas."
+    }
+  ],
+  "known_issues": [
+    "A chave fica em memória enquanto a conversa estiver na pilha da sessão Android, inclusive ao retornar de outra aba; sair da conversa ou matar o processo descarta o rascunho. Não é fila persistente, recibo de leitura nem prova de entrega.",
+    "Não conecta a interface de mensagens do Numa. O PR de laboratório #1122 continua separado."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar a suíte e o APK no CI; comparar com o servidor #1123 e testar uma única mensagem após perda de resposta em ambiente isolado.",
+    "Repetir no emulador: enviar, trocar ou tocar novamente a aba durante/depois da perda da resposta, voltar, confirmar retenção da mensagem e obter um único registro do servidor."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A confirmação é a gravação do serviço, sem novo serviço nem alegação de entrega."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Compilação focal não substitui CI nem execução Android."
+    }
+  ]
+}

@@ -129,6 +129,8 @@ public class MainActivity : Activity
 
     public Screen? CurrentScreen => _stacks.TryGetValue(_tab, out var s) && s.Count > 0 ? s.Peek() : null;
 
+    internal bool HasScreen(Screen screen) => _stacks.Values.Any(stack => stack.Contains(screen));
+
     public void Push(Screen s) { CurrentScreen?.OnHidden(); _stacks[_tab].Push(s); Render(); }
     public void GoBack()
     {
