@@ -340,7 +340,8 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     private LinearLayout _list = null!; private ScrollView _scroll = null!; private TextView _working = null!;
     private long _first = long.MaxValue, _last;
     private View? _conversationView;
-    private Task? _initialLoad;
+    private Task<bool>? _initialLoad;
+    private bool _refreshing;
     public override View Build()
     {
         // MainActivity detaches and reattaches this same screen when changing tabs.
@@ -413,20 +414,51 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     }
     private async Task RefreshOnReturn()
     {
-        if (_initialLoad is { } initial) await initial;
-        if (!A.HasScreen(this)) return;
-        await LoadNewer();
-        if (A.HasScreen(this)) await Working();
+        if (_refreshing || !A.HasScreen(this)) return;
+        _refreshing = true;
+        try
+        {
+            var loaded = _initialLoad is { } initial && await initial;
+            if (!A.HasScreen(this)) return;
+            if (!loaded)
+            {
+                _initialLoad = Initial();
+                await _initialLoad;
+                return;
+            }
+            await LoadNewer();
+            if (A.HasScreen(this)) await Working();
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (A.HasScreen(this)) A.Toast("Não foi possível atualizar a conversa. Tente voltar à aba.");
+        }
+        finally { _refreshing = false; }
     }
-    private async Task Initial()
+    private static bool IsConversationReadFailure(Exception ex) =>
+        ex is ApiException or HttpRequestException or IOException or OperationCanceledException
+            or InvalidOperationException or System.Text.Json.JsonException;
+
+    private async Task<bool> Initial()
     {
-        var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = int.MaxValue, ["limit"] = 40 }) as JsonObject;
-        _list.RemoveAllViews();
-        if (page == null) return;
-        if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()));
-        foreach (var m in (JsonArray)page["items"]!) Append(m!);
-        await Working();
-        _scroll.Post(() => _scroll.FullScroll(FocusSearchDirection.Down));
+        try
+        {
+            var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = int.MaxValue, ["limit"] = 40 }) as JsonObject;
+            if (!A.HasScreen(this) || page?["items"] is not JsonArray items) return false;
+            _list.RemoveAllViews();
+            _first = long.MaxValue; _last = 0;
+            if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()));
+            foreach (var m in items) Append(m!);
+            _scroll.Post(() => _scroll.FullScroll(FocusSearchDirection.Down));
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (A.HasScreen(this)) A.Toast("Não foi possível carregar a conversa. Tente voltar à aba.");
+            return false;
+        }
+        try { if (A.HasScreen(this)) await Working(); }
+        catch (Exception ex) when (IsConversationReadFailure(ex)) { /* History loaded; agent status can retry later. */ }
+        return true;
     }
     private async Task LoadOlder()
     {
