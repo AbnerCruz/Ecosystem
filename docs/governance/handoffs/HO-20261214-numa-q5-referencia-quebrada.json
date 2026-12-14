@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-numa-q5-referencia-quebrada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:37:10Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "doug/q5-numa-referencia-quebrada-20261214",
+  "base_commit": "98b59f92e7072252e89ac8454b93791c6d96d4ab",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/ConnectionsPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Core/BrokenLinks.cs",
+    "apps/urbe/csharp/src/Urbe.Core/DocumentModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/KnowledgeIndex.cs",
+    "apps/urbe/csharp/src/Urbe.Core/LinkRename.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/BrokenLinksUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/BrokenLinksTests.cs",
+    "docs/governance/handoffs/HO-20261214-numa-q5-referencia-quebrada.json"
+  ],
+  "work_completed": [
+    "FATO: fatia de links quebrados de 66372dda5 (commit 07bf56ce2) empilhada sobre a F1 98b59f92e. Wiki [[alvo]] e destino Markdown que não levam a uma nota, ou wiki cujo nome responde a mais de uma, entram em Conexões com o motivo. A leitura continua mostrando o nome escrito; não vira vazio.",
+    "Jornada headless: com [[Alvo]] resolvido o painel não lista quebra; apagar Alvo mantém 'Alvo' na leitura e cria o item; restaurar tira o item. A nota que cita o alvo não é reescrita pelo diagnóstico.",
+    "FATO: não há painel separado na candidata. O painel é Conexões, seção Links quebrados. WikiTargets.cs e LinkGraph.cs não mudaram entre a base da candidata e 66372dda5.",
+    "UrbeBetaVersion não foi alterado. PATCHNOTES.md não foi reescrito; a descrição está no corpo do PR."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests BrokenLinks e suíte completa, Release, .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "BrokenLinks: 6/6. Suíte completa: 2017 testes, 0 falhas.",
+      "tested_commit": "8e4ddea20330e3553f79e6e2b2f6bedfc19be43e"
+    },
+    {
+      "check": "Client headless BrokenLink e SemanticReferences",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "3 testes, 0 falhas: lista de ausente/ambíguo, jornada apagar/restaurar, e a leitura semântica da F1 no mesmo painel. Avalonia headless no Linux. Não é aparelho.",
+      "tested_commit": "8e4ddea20330e3553f79e6e2b2f6bedfc19be43e"
+    },
+    {
+      "check": "CI oficial do head",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "PR rascunho empilhado na F1 até o #1137 integrar. O CI do head ainda não é o estado combinado com a main."
+    }
+  ],
+  "known_issues": [
+    "Headless no Linux não é aparelho, atualização nem release.",
+    "FATO: permissão negada e tipo incompatível não existem nesta fatia. SemanticReferenceStates da F1 declara que permissão, revogação e revisão expirada dependem de grants que não há. Não foram inventados.",
+    "FATO: ciclo de @Nome já é diagnóstico da F1 (inspetor e Conexões). Esta fatia não acrescenta outro ciclo.",
+    "INFERÊNCIA: o sublinhado do editor para @Nome sem destino é o da F1. Link wiki quebrado não ganhou dica flutuante nova; o motivo está na linha do painel.",
+    "O clique numa linha de link quebrado não abre outra nota: o alvo não existe. Notas vizinhas do mesmo painel continuam abrindo ao toque.",
+    "PR empilhado. A base só vira main depois que o #1137 integrar."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Quando o #1137 entrar na main, fazer merge da main neste branch, apontar a base do PR para main e tirá-lo de rascunho. Sem force-push e sem label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
+    "apps/urbe/docs/csharp/SEMANTICS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O diagnóstico é projeção do texto e do índice de notas. Diagnosticar não grava a nota que cita o alvo."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhum ADR novo e nenhum ADR aceito. A fatia reusa o painel Conexões já existente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova automatizada headless. Aparelho fica em known_issues."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens e SHA 8e4ddea20 no verification."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "broken-note-links",
+      "status": "product-specific",
+      "rationale": "O diagnóstico de [[alvo]] e de destino Markdown é do índice de notas do Numa. Sem segundo consumidor neste PR."
+    }
+  ]
+}
