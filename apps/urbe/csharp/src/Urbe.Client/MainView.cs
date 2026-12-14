@@ -553,6 +553,7 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
         if (_store is not null) EnsureSemanticCache();   // the baseline for what a later change reaches
         _contents.Clear();
@@ -1999,6 +2000,7 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
 
