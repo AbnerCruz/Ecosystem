@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-p60-a3-android-atualizacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T15:55:00Z",
+  "timestamp": "2026-12-14T16:55:00Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
   },
   "task_id": "P60-3",
   "component": "urbe",
-  "state": "review",
+  "state": "blocked",
   "branch": "doug/p60-android-atualizacao-20261214",
   "base_commit": "68affece4138fcca32c88be87b39f7c43d161ae3",
   "commit": null,
@@ -23,7 +23,8 @@
     "FATO: apps/urbe/csharp/tools/android-e2e.sh ganhou uma fase de atualização no lugar depois da jornada já existente. Ela faz git fetch --depth=1 da tag urbe-csharp-v2.0.0-beta.72, exige o commit c817e97c3adef9da1fd811fde3016435f9395389, compila essa árvore num worktree com UrbeEmulatorBuild=true e -p:ApplicationDisplayVersion=2.0.0-beta.72-anterior, desinstala, instala essa prévia, copia o vault de exemplo, digita EcoImeProbe731 pelo mesmo fluxo de teclado (abrir, tocar, IME, digitar, fechar, esperar o arquivo), grava hashes de files/ e dumpsys package, e então faz adb install -r do APK do PR sem desinstalar.",
     "FATO: a fase exige firstInstallTime igual e lastUpdateTime diferente, o marcador no arquivo e na nota reaberta, os hashes de files/e2e-vault/ iguais, e logcat sem FATAL EXCEPTION, Fatal signal ou ANR in app.urbe. versionCode igual é registrado e não reprova: os dois lados usam ApplicationVersion 1 do csproj, e -p:ApplicationVersion=2 não foi passado ao APK do PR porque esse APK é o que o workflow já publica. Artefatos vão para apps/urbe/csharp/artifacts/android-smoke, que o job já envia.",
     "FATO: URBE_E2E_UPDATE_UNINSTALL=1 troca o adb install -r por adb uninstall e depois adb install. O script então exige que a checagem de dados devolva status 10. Sem a variável, o CI roda o caminho que preserva e, em seguida, o mesmo roteiro com a variável, e só segue se esse segundo caminho devolver 10. URBE_E2E_PARSE_CHECK=1 exercita só os parsers e essa decisão, e sai antes do adb.",
-    "FATO: entre c817e97c3adef9da1fd811fde3016435f9395389 e a base 68affece4138fcca32c88be87b39f7c43d161ae3, git diff --name-only em apps/urbe/csharp está vazio. O job de pull_request compilou o merge a385cf6 (97ccf46 em main 1af68b89). Nessa main, UrbeBetaVersion é 2.0.0-beta.73 e há diferença de cliente em relação à tag. O dumpsys do preserve registrou versionName 2.0.0-beta.72-anterior para 2.0.0-beta.73-previa, versionCode 1 nos dois, firstInstallTime igual e lastUpdateTime diferente, e o discriminante status 10 com marker_missing_in_file."
+    "FATO: o emulador do pull_request preservou o marcador. O integrador, no run 49338442805, combinou 614a9af com a main 9630602 e o candidato 8b822d2 passou a incluir Urbe.Android.csproj e docs/distribution/release-queue/urbe/2.0.0-beta.74.json. csharp-portable falhou em EmbeddedPatchnotesComeFromCanonicalPreparedVersion porque PATCHNOTES não diz 2.0.0-beta.74. Isso não apaga a retenção observada no emulador.",
+    "FATO: em .github/integrator/lifecycle.py, affected() não trata apps/urbe/csharp/tools/ como teste ou documento. Qualquer diff nesse script faz o prepare incrementar UrbeBetaVersion. A exclusão já prevista é só docs/, tests/, .github/ e arquivos .md/.png/.jpg. O workflow urbe-checks chama bash apps/urbe/csharp/tools/android-e2e.sh; mover a prova para tests/ exigiria editar o workflow. Não houve notas da beta.74, release nem mudança do integrador."
   ],
   "verification": [
     {
@@ -60,9 +61,12 @@
     "O APK 'do PR' neste job é o merge a385cf6 (head 97ccf46 em main 1af68b89), não o head sozinho. A main 1af68b89 muda csproj, MainView.cs, NotesExplorer.cs e AppDocs.cs em relação a c817e97. A prova é essa substituição no emulador de prévia, não o APK arm64 publicado.",
     "shellcheck continua com avisos antigos da jornada (SC2046, SC2181, SC2015, SC2012). Não foram reescritos."
   ],
-  "blockers": [],
+  "blockers": [
+    "Integrar este caminho gera versão do Numa legado: lifecycle.py affected() conta apps/urbe/csharp/tools/android-e2e.sh como app instalado e o prepare grava UrbeBetaVersion e a fila 2.0.0-beta.74. A ordem é não completar essas notas, não disparar release e não alterar o integrador. A prova fica na branch, fora da fila, até haver artefato do Dinâmico."
+  ],
   "next_actions": [
-    "Nenhuma correção de código pendente neste recorte. Quem integra é o integrador, no estado combinado com a main. Não tratar o emulador como aparelho."
+    "Reaplicar o mesmo roteiro de atualização no lugar ao artefato do Dinâmico quando ele existir, sem incrementar o canal legado.",
+    "Não tratar o emulador como aparelho. Não completar PATCHNOTES da beta.74."
   ],
   "decisions_required": [],
   "normative_sources": [
