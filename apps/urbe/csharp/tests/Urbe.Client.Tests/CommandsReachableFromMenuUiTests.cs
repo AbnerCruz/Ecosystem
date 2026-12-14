@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Urbe.Client;
 
@@ -11,32 +13,57 @@ public sealed partial class HeadlessUiTests
     public async Task ExplorerMenu_OpensCommandsWithoutKeyboard_AndKeepsNoteSearchSeparate() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
         {
-            var (view, window, _, dir) = await OpenCreateVault();
+            var (view, window, vault, dir) = await OpenCreateVault();
             try
             {
+                var note = Path.Combine(vault, "Comece.md");
+                var before = File.ReadAllBytes(note);
+                var folder = Path.Combine(vault, ".urbe", "backup", "sintetico");
+                Directory.CreateDirectory(folder);
+                var manifest = Path.Combine(folder, "manifest.json");
+                const string backupManifest = "{\"at\":\"2026-12-14T00:00:00Z\",\"files\":[]}";
+                File.WriteAllText(manifest, backupManifest);
+
+                view.ShowNotes();
+                await Settle(window, view);
+
                 Assert.False(view.Search.Palette.IsOpen);
-                var commandMenu = view.ShowNotesMenuAsync();
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(view.Dialogs.GetVisualDescendants()
-                    .OfType<TextBlock>().Any(t => t.Text == "Comandos"),
-                    "O menu Explorer precisa expor Comandos sem teclado.");
+                // Use the Explorer's actual header button, identified by its accessible name.
+                ClickButtonWithText(view.Explorer, "Mais opções");
+                await UntilDialogSays(view, "Comandos");
                 ClickButtonWithText(view.Dialogs, "Comandos");
-                await commandMenu.WaitAsync(TimeSpan.FromSeconds(5));
+                await Settle(window, view);
                 Assert.True(view.Search.Palette.IsOpen);
                 Assert.False(view.Search.QuickOpen.IsOpen);
                 view.Search.Palette.Input.Text = "Backups do vault";
-                await UiWait.UntilAsync(() => view.Search.Palette.GetVisualDescendants()
-                    .OfType<TextBlock>().Any(t => t.Text == "Backups do vault"),
-                    "a paleta exibe um comando disponível");
-                view.Search.Palette.Close();
+                await Settle(window, view);
 
-                await PickFromNotesMenu(view, "Buscar notas", () => Task.CompletedTask);
+                var command = Assert.Single(view.Search.Palette.GetVisualDescendants().OfType<TextBlock>(),
+                    t => t.Text == "Backups do vault");
+                var at = Centre(command, window);
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                await UntilDialogSays(view, "Backups do vault");
+                await UntilDialogSays(view, "Backup · 0 arquivo(s)");
+                Assert.False(view.Search.Palette.IsOpen);
+                ClickButtonWithText(view.Dialogs, "Fechar");
+                await Settle(window, view);
+                Assert.False(view.Dialogs.IsOpen);
+                Assert.Equal(before, File.ReadAllBytes(note));
+                Assert.Equal(backupManifest, File.ReadAllText(manifest));
+                Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(folder)!));
+
+                ClickButtonWithText(view.Explorer, "Mais opções");
+                await UntilDialogSays(view, "Buscar notas");
+                ClickButtonWithText(view.Dialogs, "Buscar notas");
+                await Settle(window, view);
                 Assert.True(view.Search.QuickOpen.IsOpen);
                 Assert.False(view.Search.Palette.IsOpen);
                 return true;
             }
             finally
             {
+                view.Dialogs.Cancel();
                 window.Close();
                 try { Directory.Delete(dir, true); } catch (IOException) { }
             }
