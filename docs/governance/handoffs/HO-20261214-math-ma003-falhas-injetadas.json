@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-math-ma003-falhas-injetadas",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:30:06Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "MA-003",
+  "component": "math-authoring",
+  "state": "verifying",
+  "branch": "doug/q8-math-ma003-falhas-injetadas-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/math-authoring/ROADMAP.md",
+    "apps/math-authoring/tests/MathAuthoring.Core.Tests/PersistenceTests.cs",
+    "docs/governance/handoffs/HO-20261214-math-ma003-falhas-injetadas.json"
+  ],
+  "work_completed": [
+    "FATO: ProjectPackage e ProjectStorage da Issue #299 / PR #322 já estavam na main (branch chatgpt/math-authoring-ma003-clean). Esta frente não reescreve o formato.",
+    "FATO: PersistenceTests ganhou a prova que faltava no gate automatizado: falha injetada antes da primeira publicação e antes/depois do replace no autosave; reopen de revisão, documento e bytes dos assets; traversal absoluto, aninhado e symlink; limites de asset, de arquivo e de expansão; autosave corrompido diagnosticado sem reescrever o primário; schema 0 reabre só com migração confiável e o backup anterior permanece.",
+    "ROADMAP MA-003 continua [~]. O gate automatizado está descrito; [x] não foi marcado porque não houve DEVICE nem adapter SAF."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/MathAuthoring.Core.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "FATO: no diretório apps/math-authoring, com global.json runner Microsoft.Testing.Platform e SDK 10.0.405, 42 passed, 0 failed, 0 skipped, cerca de 1s. Inclui a suíte original da Issue #299 e os casos novos do gate.",
+      "tested_commit": "ffec066c1439023dc09364d9082214f2507751c8"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "FATO: exit 0, 22/22 PASS, no working tree que já continha este handoff e o commit de teste ffec066c. Notas pré-existentes de DEC sem consequência aplicada e snapshot de Issues ausente; nenhuma falha nova.",
+      "tested_commit": "ffec066c1439023dc09364d9082214f2507751c8"
+    }
+  ],
+  "known_issues": [
+    "Não houve teste em aparelho Android nem adapter SAF. CI e o filesystem local não são DEVICE (ADD-0035).",
+    "FATO: ProjectStorage.Recover não recebe DocumentMigration. Um primário de schema anterior é diagnosticado como inválido; a revisão válida do backup permanece e os bytes do primário não são reescritos.",
+    "FATO já documentado no README: File.Replace vale no filesystem local; não há lock entre processos nem atomicidade SAF. SHA-256 detecta corrupção e não autentica autoria.",
+    "MA-003 permanece [~]. Import/export pela UI e migrations de um formato legado real continuam fora deste slice."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI math-authoring-ci, consistency e ecosystem/integration no head. Sem label integrar.",
+    "Não marcar [x] no ROADMAP enquanto não houver evidência de aparelho/SAF, ou até o gate do Product separar essa parte."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ecosystem.json",
+    "apps/math-authoring/AGENTS.md",
+    "apps/math-authoring/SPEC.md",
+    "apps/math-authoring/ROADMAP.md",
+    "docs/adr/0029-product-de-autoria-matematica-temporal.md",
+    "docs/adr/0030-documento-canonico-de-autoria-matematica.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "ProjectDocument continua a autoridade autoral. O ZIP e os checkpoints são cópias verificáveis; o teste de reopen compara o documento formatado e os bytes."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Nenhuma referência nova a outro Product. Persistence segue apontando só para MathAuthoring.Core."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "O teste e o adapter não conhecem o Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Issue #299, branch, handoff e PR registram o trabalho."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "MANIFEST §0.1, ADR-0029/0030, SPEC, ROADMAP, multi-agent e communication foram lidos, não só o resumo."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de formato, boundary, contrato ou decisão. Só testes e a nota do ROADMAP."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Os testes hostis confirmam rejeição de traversal, symlink, tamanho e conteúdo não declarado. Nada é executado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A verificação é automated. A ausência de aparelho está em known_issues, sem validação humana pendente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "MA-003 permanece [~]. O handoff não declara done."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Nenhuma extração. A persistência continua no Product."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "Não muda formato, migração, backup nem restauração. Reusa o adapter já integrado no PR #322 e só acrescenta testes e a nota do ROADMAP."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "math-project-persistence",
+      "status": "product-specific",
+      "rationale": "A persistência dos projetos de autoria matemática permanece no Product. Não há segundo consumidor real."
+    }
+  ]
+}
