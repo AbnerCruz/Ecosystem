@@ -57,7 +57,9 @@ public sealed partial class MainView
             if (next == text) continue;
             try
             {
-                await SaveNoteAsync(new CityNote(doc.Path, next), expectedUndoContent: null);
+                // the one mutation path (NUM-R16): a version of the note as it was, the guard of the text that was read, the event
+                await Mutations.ApplyAsync(new Urbe.Core.Mutation.NoteMutation(doc.Path, next, Urbe.Core.Mutation.MutationActor.Person,
+                    Urbe.Core.Mutation.MutationMode.Update, Urbe.Core.Mutation.NoteRevision.Of(text)));
                 if (editing) Editor.Open(new CityNote(doc.Path, next));
                 changed++;
             }

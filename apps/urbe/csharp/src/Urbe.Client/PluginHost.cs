@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Urbe.Core;
+using Urbe.Core.Mutation;
 
 namespace Urbe.Client;
 
@@ -168,19 +169,22 @@ public sealed partial class MainView
         public string? ReadNote(string path)
         {
             Need(PluginPermissions.ReadNotes);
-            return host._contents.GetValueOrDefault(path);
+            var text = host._contents.GetValueOrDefault(path);
+            if (text is not null) _seen[path] = text;
+            return text;
         }
+
+        /// <summary>The text of each note as this plugin last read or wrote it: its write is refused when the note is not that any more.</summary>
+        private readonly Dictionary<string, string> _seen = new(StringComparer.Ordinal);
 
         public async Task WriteNoteAsync(string path, string content)
         {
             Need(PluginPermissions.WriteNotes);
-            if (string.IsNullOrWhiteSpace(path) || path.StartsWith(".urbe", StringComparison.OrdinalIgnoreCase) || path.StartsWith(LegacyPlugins.Folder, StringComparison.Ordinal)
-                || path.Split('/').Any(s => s is "" or "." or ".."))
-                throw new InvalidOperationException("Caminho inválido para um plugin: " + path);
-            if (!host.VaultWritable || host._vault is not { } vault) throw new InvalidOperationException(NoVaultMessage);
-            if (host._contents.ContainsKey(path)) await vault.SaveExistingTextFileAsync(path, content);
-            else await vault.CreateTextFileAsync(path, content);
-            host._contents[path] = content;
+            if (!host.VaultWritable || host._vault is null) throw new InvalidOperationException(NoVaultMessage);
+            // NUM-R16: the one mutation path (history under "plugin:<id>", protected authorship, conflict guard, the document)
+            await host.Mutations.ApplyAsync(new NoteMutation(path, content, MutationActor.Plugin(manifest.Id), MutationMode.Upsert,
+                _seen.TryGetValue(path, out var read) ? NoteRevision.Of(read) : null));
+            _seen[path] = content;
             host.RefreshNotes();
         }
 

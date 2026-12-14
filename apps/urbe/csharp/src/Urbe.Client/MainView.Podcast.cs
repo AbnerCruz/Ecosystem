@@ -10,7 +10,7 @@ public sealed partial class MainView
     private async Task CreatePodcastScriptAsync(string sessionPath, StudySession session, IEnumerable<string> sources)
     {
         var path = sessionPath[..^StudySession.Suffix.Length] + Podcast.Suffix;
-        if (!_contents.ContainsKey(path)) await SaveNoteAsync(new CityNote(path, Podcast.Draft(session, sources)));
+        if (!_contents.ContainsKey(path)) await SaveNoteByPersonAsync(new CityNote(path, Podcast.Draft(session, sources)));
         OpenNoteByPath(path);
         if (NoteMarks.AgentCalls(_contents[path]).FirstOrDefault() is { } call) await AskAgentInNoteAsync(call);
     }
