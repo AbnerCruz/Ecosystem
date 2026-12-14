@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-retomada-organizacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T12:24:57.523Z",
+  "agent": {
+    "id": "chatgpt",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "verifying",
+  "branch": "chatgpt/eco-retomada-maturidade-20261214",
+  "base_commit": "eb052bcb874bc156d4622d68d5b6c625c332eada",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/docs/research/organizacao-dinamica-de-agentes.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/institution/README.md",
+    "docs/governance/handoffs/HO-20261214-eco-retomada-organizacao.json"
+  ],
+  "work_completed": [
+    "FATO: artigo exploratório do #1109 com 132 comentários até 7694483044, análise descritiva, evidências rastreáveis, limites, composição agnóstica, hipóteses e confronto com o dossiê Mai.",
+    "PROPOSTA: plano de retomada subordinado à #1107/#1113, estágios S0–S6, critérios de primeira entrega operacional U1, entrega local U0 explicitamente distinta, caminhos críticos e recuperação de candidatas; preserva escopo final, autorizações e política de integração.",
+    "Ordem universal de retomada e referência ao artigo no índice do dossiê Mai. Somente documentação, sem mudanças de código, schemas, ADRs, decisões, portões, estágios de release ou dados."
+  ],
+  "verification": [
+    {
+      "check": "Readback GitHub e comparação de caminhos do diff documental",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d3d711d27a7eae3f1c03c895ed8bb23b9a6d2456",
+      "evidence": "Readback dos quatro arquivos e comparação contra base eb052bcb: 333 linhas adicionadas, zero removidas, apenas os quatro caminhos documentais previstos, 4 commits, 0 atrás da base. Artigo 28140 caracteres, plano 26570, prompt 5451; índice +7 linhas. Não é execução do checker nem teste de produto."
+    },
+    {
+      "check": "Checker de consistência e CI oficial do PR",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar no head final e no estado combinado pelo fluxo oficial. O conector GitHub usado nesta rodada não executa .NET/CI local."
+    }
+  ],
+  "known_issues": [
+    "Estudo observacional sem identidade de agente verificável, custos, sessões privadas ou tempo ativo; não prova causalidade nem capacidade da Mai.",
+    "Auditoria completa de código e diretório Mai, revisão independente e confronto aprofundado com código externo/comunidades ainda não executados; pesquisa separada, não bloqueia retomada.",
+    "Não executamos software, Qnax, builds, aparelho, testes ou deploy. U0/U1 são critérios propostos, não marcos alcançados. Nenhuma autorização de API paga, assinatura de release, produção ou mudança estrutural inferida."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir PR documental e conferir CI/integração oficial; se houver falha do checker, corrigir somente o recorte documental, sem mudar políticas.",
+    "Participantes retomam #1107 ao receber ordem do proprietário, consultando a branch se PR ainda não integrado; reconciliar #1113 e executar primeira tarefa elegível sem esperar a pesquisa Mai.",
+    "Realizar revisão integral da Mai como investigação independente e atualizar fontes canônicas mediante processo aplicável, sem reescrita presumida."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Quadro #1113 e fontes canônicas preservados; documentos são estudo/proposta, não segundo estado de execução."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "U0 e U1 preservam uso local independente do Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com base, branch, evidência, limites e ações; sem segredos."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Nenhuma decisão soberana fabricada; propostas explícitas, decisão existente consultada."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas e código de missões consultados diretamente."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma mudança estrutural aplicada; ADR e autorização exigidos quando pertinentes."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Readback/diff não equiparados a teste de produto; CI pendente, nenhuma validação em aparelho alegada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado verifying, sem declarar done ou main integrada."
+    }
+  ]
+}
