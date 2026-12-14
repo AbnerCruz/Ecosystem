@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-dec-0077-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T15:33:15.876Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "verifying",
+  "branch": "mai/dec-0077-mensagens-eco-20261214",
+  "base_commit": "68affece4138fcca32c88be87b39f7c43d161ae3",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/handoffs/HO-20261214-eco-dec-0077-mensagens.json"
+  ],
+  "work_completed": [
+    "Registrei a resposta direta do proprietário sobre a autoridade do histórico compartilhado e o esclarecimento de conta individual/autoria; não criei resposta pelo portal nem alterei contratos, código ou portões."
+  ],
+  "verification": [
+    {
+      "check": "Consistência oficial do registro no estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O diff é documental; aguardar checker da main e CI do candidato."
+    }
+  ],
+  "known_issues": [
+    "As consequências normativas e técnicas seguem pendentes. Não há teste de produto, aceite de integração U1, deploy ou prova de revogação neste recorte."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir o checker e integrar o registro pelo fluxo oficial.",
+    "Formalizar contrato e ADR em recorte posterior; Doug coordena todo código, QA único valida o candidato."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Histórico único para conversas compartilhadas; nenhum backend paralelo criado."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Resposta direta e esclarecimento persistidos no #1113; nenhum agente respondeu pelo proprietário."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Escopo limitado ao registro; consequências e ADR pendentes."
+    }
+  ]
+}

@@ -2721,6 +2721,38 @@
       "decidedAt": "2026-12-14",
       "record": "docs/governance/responses/DEC-0076.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0077",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Mensagens Eco: autoridade única do histórico compartilhado",
+      "context": "A ECO-DP-02 comparou autoridade por domínio e serviço compartilhado. Em 14/12/2026 o proprietário confirmou diretamente a opção de serviço único para conversas compartilhadas e reforçou que as mensagens permanecem vinculadas a quem as enviou.",
+      "question": "Quem mantém o histórico canônico das conversas compartilhadas do Eco entre aplicativos?",
+      "alternatives": [
+        {
+          "option": "A — Uma autoridade atribuída por domínio da conversa",
+          "consequences": "Exige regra de atribuição e descoberta de autoridade por conversa, preservando história única e acesso por membro."
+        },
+        {
+          "option": "B — Um serviço lógico único de Mensagens Eco, separado do Hub",
+          "consequences": "Oferece o mesmo histórico autorizado entre apps e mantém autoridade e implantação independentes do launcher; não escolhe principal de agente, transporte, tecnologia ou hospedagem."
+        }
+      ],
+      "consequences": "Aplicar via ADR e contrato pelos mecanismos vigentes; provar identidade individual, histórico único e revogação. O registro não implementa integração, não autoriza chat no Hub, migração de conversas privadas antigas da Mai, deploy ou gasto.",
+      "manifestCompatibility": "NN-001/003: histórico canônico único e autonomia local; NN-006/016: sessão por audience e grants separados; NN-009/011: fonte persistida e consequência estrutural em ADR.",
+      "raisedBy": "mai",
+      "raisedAt": "2026-12-14",
+      "decision": "B — Um serviço lógico único de Mensagens Eco, separado do Hub — confirmada diretamente no ChatGPT, para conversas compartilhadas, com contas pessoais e autoria preservada.",
+      "decidedAt": "2026-12-14",
+      "record": "docs/governance/responses/DEC-0077.md",
+      "related": [
+        "docs/eco/17-Contratos.md",
+        "docs/eco/15-Mai.md",
+        "docs/eco/12-Hub.md"
+      ],
+      "consequencesApplied": false
     }
   ]
 }
