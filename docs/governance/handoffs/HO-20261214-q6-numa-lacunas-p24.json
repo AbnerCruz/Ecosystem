@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/q6-numa-lacunas-p24-20261214",
   "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
-  "commit": null,
+  "commit": "062925368d668a02d13ba40d55a4ade78b48851d",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -34,8 +34,8 @@
       "check": "Testes novos de cálculo, importação e publicação (vermelho e depois verde)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Antes: MathPorCentoTests 3 falhas (Não entendi a partir de de 150; resultado 20por·cento). ImportBinaryKeepBothTests falhou com coleção vazia. PublicationMissingImageTests não compilava (MissingImages ausente). Depois: MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, PublicationAssetsTests e CalculatorTests no filtro (76). ImportBinaryKeepBothTests 2/2 e ImportKeepBothTests 3/3. .NET 10.0.405. Headless não é aparelho.",
-      "tested_commit": "5e47b80a5fcb842cda8b2b47eac1c6713f212693"
+      "evidence": "MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, ImportBinaryKeepBothTests 2/2; consistency 22/22; integration-gates ok. Headless não é aparelho. SHA tip da Q6 após rebase na F4 sem beta.75.",
+      "tested_commit": "062925368d668a02d13ba40d55a4ade78b48851d"
     },
     {
       "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
