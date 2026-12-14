@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-p60-a3-android-atualizacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T15:36:00Z",
+  "timestamp": "2026-12-14T15:55:00Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "doug/p60-android-atualizacao-20261214",
   "base_commit": "68affece4138fcca32c88be87b39f7c43d161ae3",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1128",
   "files_changed": [
     "apps/urbe/csharp/tools/android-e2e.sh",
     "docs/governance/handoffs/HO-20261214-p60-a3-android-atualizacao.json"
@@ -23,7 +23,7 @@
     "FATO: apps/urbe/csharp/tools/android-e2e.sh ganhou uma fase de atualização no lugar depois da jornada já existente. Ela faz git fetch --depth=1 da tag urbe-csharp-v2.0.0-beta.72, exige o commit c817e97c3adef9da1fd811fde3016435f9395389, compila essa árvore num worktree com UrbeEmulatorBuild=true e -p:ApplicationDisplayVersion=2.0.0-beta.72-anterior, desinstala, instala essa prévia, copia o vault de exemplo, digita EcoImeProbe731 pelo mesmo fluxo de teclado (abrir, tocar, IME, digitar, fechar, esperar o arquivo), grava hashes de files/ e dumpsys package, e então faz adb install -r do APK do PR sem desinstalar.",
     "FATO: a fase exige firstInstallTime igual e lastUpdateTime diferente, o marcador no arquivo e na nota reaberta, os hashes de files/e2e-vault/ iguais, e logcat sem FATAL EXCEPTION, Fatal signal ou ANR in app.urbe. versionCode igual é registrado e não reprova: os dois lados usam ApplicationVersion 1 do csproj, e -p:ApplicationVersion=2 não foi passado ao APK do PR porque esse APK é o que o workflow já publica. Artefatos vão para apps/urbe/csharp/artifacts/android-smoke, que o job já envia.",
     "FATO: URBE_E2E_UPDATE_UNINSTALL=1 troca o adb install -r por adb uninstall e depois adb install. O script então exige que a checagem de dados devolva status 10. Sem a variável, o CI roda o caminho que preserva e, em seguida, o mesmo roteiro com a variável, e só segue se esse segundo caminho devolver 10. URBE_E2E_PARSE_CHECK=1 exercita só os parsers e essa decisão, e sai antes do adb.",
-    "FATO: entre c817e97c3adef9da1fd811fde3016435f9395389 e a base 68affece4138fcca32c88be87b39f7c43d161ae3, git diff --name-only em apps/urbe/csharp está vazio. Nesta base a troca é de dois builds da mesma fonte, com versionName diferente só se o -p:ApplicationDisplayVersion da prévia anterior chegar ao APK."
+    "FATO: entre c817e97c3adef9da1fd811fde3016435f9395389 e a base 68affece4138fcca32c88be87b39f7c43d161ae3, git diff --name-only em apps/urbe/csharp está vazio. O job de pull_request compilou o merge a385cf6 (97ccf46 em main 1af68b89). Nessa main, UrbeBetaVersion é 2.0.0-beta.73 e há diferença de cliente em relação à tag. O dumpsys do preserve registrou versionName 2.0.0-beta.72-anterior para 2.0.0-beta.73-previa, versionCode 1 nos dois, firstInstallTime igual e lastUpdateTime diferente, e o discriminante status 10 com marker_missing_in_file."
   ],
   "verification": [
     {
@@ -47,22 +47,22 @@
     {
       "check": "android-runtime-smoke: atualização no lugar e teste discriminante no emulador",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Ainda não executado nesta bancada: não há /dev/kvm nem Android SDK, então o emulador x86_64 não foi ligado aqui. O job android-runtime-smoke do PR é quem instala, grava o marcador, faz adb install -r e roda URBE_E2E_UPDATE_UNINSTALL=1. Só o log desse job pode dizer se o caminho que preserva passou e se o discriminante devolveu status 10."
+      "result": "passed",
+      "tested_commit": "97ccf46c39d0d3c45df9b570fad7a17176e72557",
+      "evidence": "FATO: job https://github.com/AbnerCruz/Ecosystem/actions/runs/49325223023/job/151779105068 (run https://github.com/AbnerCruz/Ecosystem/actions/runs/49325223023) concluiu success em 2026-12-14T15:50:12Z. O checkout foi refs/remotes/pull/1128/merge, HEAD a385cf6 (Merge 97ccf46c39d0d3c45df9b570fad7a17176e72557 into 1af68b890559caa14eaf3806b4d0b3a7bc5aa5f9). A prévia anterior saiu do worktree de c817e97 com versionName 2.0.0-beta.72-anterior (SHA-256 3265ac3c15231ddd1e2570999498c992a73945ff0eb10fc82313cef988df8918). O APK do merge é SHA-256 f5db090f511de1ab0d9f85283b98ac5322d08cc2b5c2404dce8a9f98f5d9b7eb. No preserve: versionCode 1 nos dois lados, versionName 2.0.0-beta.72-anterior -> 2.0.0-beta.73-previa, firstInstallTime 2026-12-14 15:48:48 igual, lastUpdateTime 15:48:48 -> 15:49:18, e a linha 'data preserved (preserved)'. No discriminante URBE_E2E_UPDATE_UNINSTALL=1: firstInstallTime 15:49:36 -> 15:50:06, 'data check failed (marker_missing_in_file)', status=10. O script terminou com 'Android in-place update passed'. Emulador x86_64, não aparelho."
     }
   ],
   "known_issues": [
-    "O que este PR prova, quando o CI passar, é emulador x86_64 API 35 (google_apis, pixel_6), pacote app.urbe.nativepreview com UrbeEmulatorBuild=true. Não é aparelho físico, não é o canal beta app.urbe.csharp e não é o APK arm64 publicado.",
+    "A prova do job é emulador x86_64 API 35 (google_apis, pixel_6), pacote app.urbe.nativepreview com UrbeEmulatorBuild=true. Não é aparelho físico, não é o canal beta app.urbe.csharp e não é o APK arm64 publicado.",
     "O seletor de pasta (SAF) do canal beta não entra neste roteiro: o vault de exemplo é copiado com run-as para files/e2e-vault.",
     "versionCode permanece 1 nos dois builds de prévia. A nota da fase explica isso. Não houve edição de csproj nem de workflow.",
-    "Nesta base, apps/urbe/csharp é idêntico a c817e97c3. A fase não exercita migração entre códigos diferentes do app; exercita a troca do pacote com a mesma assinatura de debug e os mesmos bytes de fonte, salvo o versionName pedido na prévia anterior.",
-    "O teste discriminante com uninstall ainda não rodou no emulador. O parser local mostra que a decisão reprova dados ausentes; isso não é o adb uninstall de verdade.",
+    "O versionCode da prévia continua 1 mesmo com a main em 2.0.0-beta.73: o código 2000073 só vale com UrbeChannel=beta. O job registrou versionCode igual e versionName diferente.",
+    "O APK 'do PR' neste job é o merge a385cf6 (head 97ccf46 em main 1af68b89), não o head sozinho. A main 1af68b89 muda csproj, MainView.cs, NotesExplorer.cs e AppDocs.cs em relação a c817e97. A prova é essa substituição no emulador de prévia, não o APK arm64 publicado.",
     "shellcheck continua com avisos antigos da jornada (SC2046, SC2181, SC2015, SC2012). Não foram reescritos."
   ],
   "blockers": [],
   "next_actions": [
-    "Ler o log de android-runtime-smoke no head do PR: versão antes e depois, firstInstallTime igual, lastUpdateTime diferente, marcador no arquivo e na nota reaberta, ausência de FATAL EXCEPTION, e update-discriminator.txt com status 10.",
-    "Se esse job falhar por esta fase, corrigir em doug/p60-android-atualizacao-20261214 e enviar de novo. Não tratar emulador como aparelho."
+    "Nenhuma correção de código pendente neste recorte. Quem integra é o integrador, no estado combinado com a main. Não tratar o emulador como aparelho."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -86,7 +86,7 @@
     },
     {
       "id": "NN-008",
-      "evidence": "Handoff com branch, base_commit, arquivos, o que foi executado e o que continua pendente no CI."
+      "evidence": "Handoff com branch, base_commit, PR, arquivos e o log do job que executou a fase."
     },
     {
       "id": "NN-009",
