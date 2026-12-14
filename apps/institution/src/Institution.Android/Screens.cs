@@ -339,9 +339,20 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     public override string Title => title;
     private LinearLayout _list = null!; private ScrollView _scroll = null!; private TextView _working = null!;
     private long _first = long.MaxValue, _last;
+    private View? _conversationView;
+    private Task? _initialLoad;
     public override View Build()
     {
+        // MainActivity detaches and reattaches this same screen when changing tabs.
+        // Keep its draft, pending request key and send guard with the view until it is popped.
+        if (_conversationView is { } existing)
+        {
+            _ = RefreshOnReturn();
+            return existing;
+        }
+
         var root = Col(A);
+        _conversationView = root;
         _scroll = new ScrollView(A); _list = Col(A); _list.SetPadding(Dp(A, 10), Dp(A, 6), Dp(A, 10), Dp(A, 6)); _scroll.AddView(_list);
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _working = Text(A, "", 12, muted: true); _working.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2)); root.AddView(_working);
@@ -397,8 +408,14 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
             }
         }, primary: true));
         root.AddView(bar, Wide());
-        _ = Initial();
+        _initialLoad = Initial();
         return root;
+    }
+    private async Task RefreshOnReturn()
+    {
+        if (_initialLoad is { } initial) await initial;
+        await LoadNewer();
+        await Working();
     }
     private async Task Initial()
     {

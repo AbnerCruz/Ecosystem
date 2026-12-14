@@ -25,7 +25,8 @@
   "work_completed": [
     "Adapta a interface Android ao contrato de recibo legado integrado no #1123: usa apenas o cabeçalho Idempotency-Key, sem campo novo no JSON.",
     "O envio não confirmado conserva o texto e a chave enquanto a tela estiver aberta. Recibo válido da própria conversa limpa o campo. Gravação no servidor não é entrega ao destinatário.",
-    "Nenhuma alteração em schema, servidor, permissões, distribuição, Numa ou integração entre produtos."
+    "Nenhuma alteração em schema, servidor, permissões, distribuição, Numa ou integração entre produtos.",
+    "A mesma conversa na pilha Android reutiliza sua view ao trocar de aba; mantém texto, chave de reenvio e bloqueio de toque enquanto houver requisição."
   ],
   "verification": [
     {
@@ -36,12 +37,13 @@
     }
   ],
   "known_issues": [
-    "A chave fica em memória enquanto a tela estiver aberta; não é fila persistente, recibo de leitura nem prova de entrega.",
+    "A chave fica em memória enquanto a conversa estiver na pilha da sessão Android, inclusive ao retornar de outra aba; sair da conversa ou matar o processo descarta o rascunho. Não é fila persistente, recibo de leitura nem prova de entrega.",
     "Não conecta a interface de mensagens do Numa. O PR de laboratório #1122 continua separado."
   ],
   "blockers": [],
   "next_actions": [
-    "Validar a suíte e o APK no CI; comparar com o servidor #1123 e testar uma única mensagem após perda de resposta em ambiente isolado."
+    "Validar a suíte e o APK no CI; comparar com o servidor #1123 e testar uma única mensagem após perda de resposta em ambiente isolado.",
+    "Repetir no emulador: enviar, trocar ou tocar novamente a aba durante/depois da perda da resposta, voltar, confirmar retenção da mensagem e obter um único registro do servidor."
   ],
   "decisions_required": [],
   "normative_sources": [
