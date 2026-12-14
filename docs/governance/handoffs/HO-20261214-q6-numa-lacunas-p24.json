@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-q6-numa-lacunas-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:36:41Z",
+  "timestamp": "2026-12-14T20:26:50Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
   },
   "task_id": "ECO-1107",
   "component": "urbe",
-  "state": "verifying",
+  "state": "review",
   "branch": "doug/q6-numa-lacunas-p24-20261214",
-  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
   "commit": null,
   "pr": null,
   "files_changed": [
@@ -26,7 +26,7 @@
     "docs/governance/handoffs/HO-20261214-q6-numa-lacunas-p24.json"
   ],
   "work_completed": [
-    "Q6, empilhada na F4 (#1133, c6bb03d37). Três lacunas da matriz, fora de Semantics, Typed e Sync: 20 por cento de 150 vale 30; imagem, PDF ou áudio que já existe com outros bytes fica ao lado; publicação não exporta quando uma imagem do vault falta.",
+    "Q6, empilhada na F4 (#1133). Três lacunas da matriz, fora de Semantics, Typed e Sync: 20 por cento de 150 vale 30; imagem, PDF ou áudio que já existe com outros bytes fica ao lado; publicação não exporta quando uma imagem do vault falta.",
     "A matriz P24 ganhou essas linhas como coberto com o teste citado. Não há bump de UrbeBetaVersion: o integrador incrementa no candidato."
   ],
   "verification": [
@@ -34,7 +34,8 @@
       "check": "Testes novos de cálculo, importação e publicação (vermelho e depois verde)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Antes: MathPorCentoTests 3 falhas (Não entendi a partir de de 150; resultado 20por·cento). ImportBinaryKeepBothTests falhou com coleção vazia. PublicationMissingImageTests não compilava (MissingImages ausente). Depois: MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, PublicationAssetsTests e CalculatorTests no filtro (76). ImportBinaryKeepBothTests 2/2 e ImportKeepBothTests 3/3. .NET 10.0.405. Headless não é aparelho."
+      "evidence": "Antes: MathPorCentoTests 3 falhas (Não entendi a partir de de 150; resultado 20por·cento). ImportBinaryKeepBothTests falhou com coleção vazia. PublicationMissingImageTests não compilava (MissingImages ausente). Depois: MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, PublicationAssetsTests e CalculatorTests no filtro (76). ImportBinaryKeepBothTests 2/2 e ImportKeepBothTests 3/3. .NET 10.0.405. Headless não é aparelho.",
+      "tested_commit": "5e47b80a5fcb842cda8b2b47eac1c6713f212693"
     },
     {
       "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
@@ -44,10 +45,10 @@
     }
   ],
   "known_issues": [
+    "Sem bump de UrbeBetaVersion nesta frente; rebaseada sobre a F4 após a retirada da beta.75 manual.",
     "Nada foi testado em aparelho físico. O cancelamento da exportação sem imagem é o caminho do estúdio; o teste novo é de Core, não de toque.",
     "Integral com limite infinito e dependência revogada continuam fora.",
     "Sync, Semantics e TypedData não foram tocados.",
-    "Esta branch contém a F4 (#1133), inclusive a beta.75 que a F4 preparou. A Q6 não altera o número. Entra depois do #1133; rebase quando ele integrar.",
     "O diálogo de imagem indisponível não tem teste de interface."
   ],
   "blockers": [],
