@@ -108,7 +108,9 @@ dotnet run --project src/EcosystemAi.Cli -- \
 `--show-run` dispensa `--project`, endpoint, modelo e chave. Reconstitui
 o estado pelo mesmo `RunState.Replay`, exibindo apenas metadados de eventos
 sem payload, argumentos de tools nem respostas; não executa modelo, não
-retoma tarefas e não modifica journals ausentes. O arquivo do journal **não
+retoma tarefas e não modifica journals ausentes. `--show-budget` reaplica
+só o custo já conciliado num ledger em memória, com `--budget-cents`, e
+também dispensa endpoint, modelo e chave. O arquivo do journal **não
 é criptografado**; dados enviados/retornados durante execuções podem ser
 sensíveis. Veja [docs-r4-run-journal.md](docs-r4-run-journal.md).
 
