@@ -550,6 +550,7 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
         _contents.Clear();
         foreach (var n in notes) _contents[n.Path] = n.Content;
@@ -1999,6 +2000,7 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
 

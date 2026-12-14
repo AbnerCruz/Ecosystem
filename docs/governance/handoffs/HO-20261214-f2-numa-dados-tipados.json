@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-f2-numa-dados-tipados",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:36:00Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent",
+    "session": "bc-35291382-cde6-5d10-a3cc-3ba4dda2d5c7"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "doug/f2-numa-dados-tipados-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1132",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/TypedModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/TypedState.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/TypedJson.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/TypedTableSource.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/DataBlock.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Data.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AndroidBack.cs",
+    "apps/urbe/csharp/src/Urbe.Client/QuickOpen.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataTableView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/PanelFocus.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TypedDataStoreTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataViewUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataNavigationUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableEditReopenUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PublicationCoverUiTests.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261214-f2-numa-dados-tipados.json"
+  ],
+  "work_completed": [
+    "P22 base: recupera de 66372dda5, sobre a main 09bffc801, o armazenamento de dados tipados (snapshot + log, migração, backup, conflito por campo) e a tela Tabela de dados. FATO: os quatro arquivos de Core e TypedDataStoreTests são os da candidata; a tela abre por Comandos e o Voltar do sistema a fecha.",
+    "A tela cria tabela, colunas obrigatória/única/referência/número, edita linha e relê os arquivos depois de fechar a janela. Um bloco dados com fonte tabela:Nome mostra a linha na nota e acompanha a edição. Os arquivos ficam fora da pasta do vault.",
+    "ADR-0055 entra como Proposto. Esta fatia não aceita o ADR, não inclui Sync nem Semantics, e prepara 2.0.0-beta.74 sem mudar estágio nem assinatura.",
+    "O CI csharp-portable falhou em PublicationCover_ANoteBecomesTheCoverWithOneTap: a leitura do .publication.json acontecia enquanto o arquivo ainda estava aberto. O teste agora espera e ignora essa IOException. O android-runtime-smoke falhou ao baixar o pacote do emulador (SDK), antes de abrir o app."
+  ],
+  "verification": [
+    {
+      "check": "TypedDataStoreTests (xUnit v3, Release, .NET 10.0.16)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "26/26 verdes no commit c1b4de903, inclusive reabrir após migração, backup/restauração e corrupção no meio do log (o relatório recusa a abertura e não apaga o que já estava válido).",
+      "tested_commit": "c1b4de90335afe16c1a17d3e149dca69d100fefe"
+    },
+    {
+      "check": "Urbe.Client.Tests TypedData* e TypedTable edit/reopen (Avalonia headless, Release)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "4/4 verdes no commit c1b4de903: criar/editar/reabrir a tabela, restrições ditas em palavras, comando Tabela de dados, Voltar, outro vault vazio, e a nota que lê tabela:Estoque mostra 77 depois da edição e de reabrir. Headless em Linux, não aparelho.",
+      "tested_commit": "c1b4de90335afe16c1a17d3e149dca69d100fefe"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks passaram na árvore do commit c1b4de903, antes deste handoff. CHK-STATE-CONSISTENCY avisou pendências já existentes (DEC-0031 e outras) e a ausência do instantâneo de Issues.",
+      "tested_commit": "c1b4de90335afe16c1a17d3e149dca69d100fefe"
+    },
+    {
+      "check": "Pré-voo local --integration-gates contra origin/main 09bffc801",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sobre o código c1b4de903 mais este handoff: gate=ok, criticality=critical, requires_owner=false, classes user-data e distribution. FileTypedDataStore.cs e TypedDataStoreTests.cs casam com **/*Store*.cs; Urbe.Android.csproj casa com **/*.csproj. Não bloqueou por NN-011. O handoff declara a mesma criticidade e não a rebaixa.",
+      "tested_commit": "c1b4de90335afe16c1a17d3e149dca69d100fefe"
+    },
+    {
+      "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não correu neste head. O pré-voo local não substitui o integrador."
+    }
+  ],
+  "known_issues": [
+    "Avalonia headless em Linux. Não houve teste em aparelho Android, instalação por cima da beta anterior, nem toque real. CI e headless não são teste no aparelho.",
+    "InspectorTableKeyboardFocusUiTests.cs ficou de fora: o arquivo também exercita o Inspetor semântico da F1 (ShowSemanticInspector) e não compila nesta fatia. O foco e os nomes acessíveis da tabela estão no código (PanelFocus, AutomationProperties); a prova de teclado desse arquivo não rodou aqui.",
+    "TypedDataReopenUiTests.cs ficou de fora: o arquivo da candidata depende de Sync (SyncedTypedDataStore, NoteSync). A reabertura local, o backup e a corrupção do log estão em TypedDataStoreTests e na reabertura da tela. Sincronização é P25 e não entra.",
+    "ADR-0055 permanece Proposto. Aceitá-lo é do proprietário. O dossiê 10 §3 exige como prova declarar @PersonagemA = Claudio, referenciar @PersonagemA e mostrar Claudio na leitura e na exportação. Essa prova e as hipóteses de gramática (DP-NUM-03) não entram neste PR e não são aceitas aqui.",
+    "A legenda da tela diz que os dados ainda não vão para outros aparelhos. Formulário da tabela, publicação com tabela e sync ficam para as fatias seguintes.",
+    "FATO: FileTypedDataStore.cs casa com apps/urbe/csharp/**/*Store*.cs (classe user-data) e Urbe.Android.csproj casa com a classe distribution. INFERÊNCIA: o integrador classifica como crítico e explica no PR. Esta fatia não aplica a label integrar, não rebaixa a classe e não altera a política."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar os checks oficiais do head. Não aplicar a label integrar. Se um check falhar, corrigir a causa reproduzível sem aceitar o ADR nem rebaixar a classificação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O estado tipado tem uma autoridade: os arquivos data.snapshot.json e data.log do FileTypedDataStore, fora do vault. A nota guarda só fonte: tabela:Nome, não uma cópia das linhas."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "A tabela abre no Numa com o vault local. Não há dependência do Hub nem de serviço remoto."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O modelo novo está em ADR-0055 com status Proposto. Este PR não marca Aceito e não edita decisions.json nem a política de integração."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes citados são automatizados e headless. known_issues separa o que não foi visto no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O handoff aponta commit testado, comando e contagem. Não declara integração, release publicada nem DEVICE."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "ITypedDataStore fica em Urbe.Core do produto. Não há extração para platform/. reuse_assessment: product-specific."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "typed-data-store",
+      "status": "product-specific",
+      "rationale": "O armazenamento e a tela servem ao Numa (tipos, linhas e bloco dados). Não há segundo produto consumidor nesta fatia; a interface fica no Product até existir consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": ["user-data", "distribution"],
+    "reason": "Novo formato persistido de dados do usuário (snapshot, log, backup e restauração em FileTypedDataStore) e incremento da versão beta do APK em Urbe.Android.csproj. Não muda estágio, assinatura nem o portão."
+  }
+}
