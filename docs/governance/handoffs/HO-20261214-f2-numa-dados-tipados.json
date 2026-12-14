@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f2-numa-dados-tipados",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:23:20Z",
+  "timestamp": "2026-12-14T19:36:00Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent",
@@ -34,6 +34,7 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataViewUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataNavigationUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableEditReopenUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PublicationCoverUiTests.cs",
     "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/PATCHNOTES.md",
     "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
@@ -44,7 +45,8 @@
   "work_completed": [
     "P22 base: recupera de 66372dda5, sobre a main 09bffc801, o armazenamento de dados tipados (snapshot + log, migração, backup, conflito por campo) e a tela Tabela de dados. FATO: os quatro arquivos de Core e TypedDataStoreTests são os da candidata; a tela abre por Comandos e o Voltar do sistema a fecha.",
     "A tela cria tabela, colunas obrigatória/única/referência/número, edita linha e relê os arquivos depois de fechar a janela. Um bloco dados com fonte tabela:Nome mostra a linha na nota e acompanha a edição. Os arquivos ficam fora da pasta do vault.",
-    "ADR-0055 entra como Proposto. Esta fatia não aceita o ADR, não inclui Sync nem Semantics, e prepara 2.0.0-beta.74 sem mudar estágio nem assinatura."
+    "ADR-0055 entra como Proposto. Esta fatia não aceita o ADR, não inclui Sync nem Semantics, e prepara 2.0.0-beta.74 sem mudar estágio nem assinatura.",
+    "O CI csharp-portable falhou em PublicationCover_ANoteBecomesTheCoverWithOneTap: a leitura do .publication.json acontecia enquanto o arquivo ainda estava aberto. O teste agora espera e ignora essa IOException. O android-runtime-smoke falhou ao baixar o pacote do emulador (SDK), antes de abrir o app."
   ],
   "verification": [
     {
