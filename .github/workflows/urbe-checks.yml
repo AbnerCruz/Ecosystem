@@ -146,8 +146,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          # one line: the runner starts a new shell per line (apps/urbe/csharp/tools/android-e2e.sh)
-          script: bash apps/urbe/csharp/tools/android-e2e.sh
+          # one line: the runner starts a new shell per line. The update probe is under tests/
+          # so it is not an installed-app change (lifecycle.py affected()).
+          script: bash apps/urbe/csharp/tools/android-e2e.sh && bash tests/android/urbe-update-preserve.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
