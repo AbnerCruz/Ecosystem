@@ -346,15 +346,55 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _working = Text(A, "", 12, muted: true); _working.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2)); root.AddView(_working);
         var bar = Row(A); bar.SetPadding(Dp(A, 8), Dp(A, 4), Dp(A, 8), Dp(A, 8)); bar.SetGravity(GravityFlags.CenterVertical);
+        var api = A.Api;
+        var drafts = new ConversationComposer(conv);
+        var sending = false;
         var input = Field(A, "Mensagem (Markdown)", multi: true);
         bar.AddView(input, Weight());
+        var receipt = Text(A, "", 12, muted: true);
+        receipt.SetPadding(Dp(A, 16), Dp(A, 2), Dp(A, 16), Dp(A, 2));
+        receipt.Visibility = ViewStates.Gone;
+        root.AddView(receipt, Wide());
+        void Status(string label)
+        {
+            receipt.Text = label;
+            receipt.Visibility = ViewStates.Visible;
+        }
+        const string unconfirmed = "O servidor não confirmou. Para tentar de novo, envie o mesmo texto.";
         bar.AddView(Action(A, "Enviar", async () =>
         {
-            var body = input.Text?.Trim(); if (string.IsNullOrEmpty(body)) return;
+            var body = input.Text?.Trim();
+            if (sending || string.IsNullOrEmpty(body)) return;
+            if (!ReferenceEquals(api, A.Api)) { Status("A sessão mudou. Reabra a conversa antes de enviar."); return; }
+
+            sending = true;
             input.Enabled = false;
-            var r = await A.Do("messages.send", new() { ["conversation_id"] = conv, ["body"] = body });
-            input.Enabled = true;
-            if (r != null) { input.Text = ""; await LoadNewer(); } // only cleared after the server confirmed
+            try
+            {
+                var attempt = drafts.Prepare(body);
+                Status("Enviando…");
+                var response = await api.SendConversationMessage(attempt);
+                if (!ReferenceEquals(api, A.Api)) { Status("A sessão mudou. Reabra a conversa antes de enviar."); return; }
+                if (!drafts.TryConfirm(attempt, response)) { Status(unconfirmed); return; }
+
+                input.Text = "";
+                Status("Salva no servidor.");
+                await LoadNewer();
+            }
+            catch (ApiException ex)
+            {
+                if (!string.IsNullOrEmpty(input.Text))
+                    Status(ex.Offline || ex.Status >= 500 ? unconfirmed : ex.Human);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+            {
+                if (!string.IsNullOrEmpty(input.Text)) Status(unconfirmed);
+            }
+            finally
+            {
+                input.Enabled = true;
+                sending = false;
+            }
         }, primary: true));
         root.AddView(bar, Wide());
         _ = Initial();
