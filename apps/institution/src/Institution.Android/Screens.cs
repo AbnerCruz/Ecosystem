@@ -376,7 +376,7 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
         {
             var body = input.Text?.Trim();
             if (sending || string.IsNullOrEmpty(body)) return;
-            if (!ReferenceEquals(api, A.Api)) { Status("A sessão mudou. Reabra a conversa antes de enviar."); return; }
+            if (!A.HasScreen(this) || !ReferenceEquals(api, A.Api)) return;
 
             sending = true;
             input.Enabled = false;
@@ -385,7 +385,7 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
                 var attempt = drafts.Prepare(body);
                 Status("Enviando…");
                 var response = await api.SendConversationMessage(attempt);
-                if (!ReferenceEquals(api, A.Api)) { Status("A sessão mudou. Reabra a conversa antes de enviar."); return; }
+                if (!A.HasScreen(this) || !ReferenceEquals(api, A.Api)) return;
                 if (!drafts.TryConfirm(attempt, response)) { Status(unconfirmed); return; }
 
                 input.Text = "";
@@ -394,17 +394,17 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
             }
             catch (ApiException ex)
             {
-                if (!string.IsNullOrEmpty(input.Text))
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api) && !string.IsNullOrEmpty(input.Text))
                     Status(ex.Offline || ex.Status >= 500 ? unconfirmed : ex.Human);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
             {
-                if (!string.IsNullOrEmpty(input.Text)) Status(unconfirmed);
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api) && !string.IsNullOrEmpty(input.Text)) Status(unconfirmed);
             }
             finally
             {
-                input.Enabled = true;
                 sending = false;
+                if (A.HasScreen(this) && ReferenceEquals(api, A.Api)) input.Enabled = true;
             }
         }, primary: true));
         root.AddView(bar, Wide());
@@ -414,8 +414,9 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     private async Task RefreshOnReturn()
     {
         if (_initialLoad is { } initial) await initial;
+        if (!A.HasScreen(this)) return;
         await LoadNewer();
-        await Working();
+        if (A.HasScreen(this)) await Working();
     }
     private async Task Initial()
     {

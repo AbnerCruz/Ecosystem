@@ -17,6 +17,7 @@
   "files_changed": [
     "apps/institution/src/Institution.Android/Client.cs",
     "apps/institution/src/Institution.Android/ConversationComposer.cs",
+    "apps/institution/src/Institution.Android/MainActivity.cs",
     "apps/institution/src/Institution.Android/Screens.cs",
     "apps/institution/tests/Institution.Tests/ConversationComposerTests.cs",
     "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
@@ -26,7 +27,8 @@
     "Adapta a interface Android ao contrato de recibo legado integrado no #1123: usa apenas o cabeçalho Idempotency-Key, sem campo novo no JSON.",
     "O envio não confirmado conserva o texto e a chave enquanto a tela estiver aberta. Recibo válido da própria conversa limpa o campo. Gravação no servidor não é entrega ao destinatário.",
     "Nenhuma alteração em schema, servidor, permissões, distribuição, Numa ou integração entre produtos.",
-    "A mesma conversa na pilha Android reutiliza sua view ao trocar de aba; mantém texto, chave de reenvio e bloqueio de toque enquanto houver requisição."
+    "A mesma conversa na pilha Android reutiliza sua view ao trocar de aba; mantém texto, chave de reenvio e bloqueio de toque enquanto houver requisição.",
+    "Uma resposta tardia não limpa, reabilita nem altera a conversa removida da pilha após voltar ou encerrar a sessão."
   ],
   "verification": [
     {
