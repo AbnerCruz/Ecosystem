@@ -40,6 +40,100 @@ public sealed class InstallationPolicyTests
             Assert.True(File.Exists(Path.Combine(root.FullName, t.IdentitySource)));
         }
     }
+    [Fact] public void Library_local_status_requires_current_trust_and_actual_package_evidence()
+    {
+        Assert.Equal(new(InstalledObservationState.Unverified), InstallationPolicy.ObserveInstalled(null, Package()));
+        Assert.Equal(new(InstalledObservationState.NotFoundOrHidden), InstallationPolicy.ObserveInstalled(Trust, null));
+        Assert.Equal(new(InstalledObservationState.Untrusted),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { CurrentSigners = [] }));
+        Assert.Equal(new(InstalledObservationState.Verified, "2.0", 20), InstallationPolicy.ObserveInstalled(Trust, Package()));
+        Assert.Equal(new(InstalledObservationState.Verified, null, 20),
+            InstallationPolicy.ObserveInstalled(Trust, Package() with { VersionName = null }));
+    }
+
+    [Fact] public void InstallerAndHistoryDoNotConfirmAnUntrustedPackageOrItsVersion()
+    {
+        var differentSigner = Package() with { CurrentSigners = [], VersionName = "não-confirmada" };
+        var current = InstallationPolicy.ObserveInstalled(Trust, differentSigner);
+        var historyVersion = current.AsHistoryVersion();
+
+        Assert.Equal("Conferir pacote", current.ActionText);
+        Assert.Equal("Pacote encontrado; identidade não confirmada.", current.StatusText);
+        Assert.Equal(current.StatusText, historyVersion.Note);
+        Assert.Equal(Availability.NotAvailable, historyVersion.Availability);
+        Assert.Null(historyVersion.Value);
+        Assert.DoesNotContain("não-confirmada", historyVersion.Note);
+
+        var unnamed = InstallationPolicy.ObserveInstalled(Trust, Package() with { VersionName = null });
+        Assert.Equal("Atualizar", unnamed.ActionText);
+        Assert.Equal("Instalado. Versão não informada.", unnamed.AsHistoryVersion().Note);
+        Assert.Null(unnamed.AsHistoryVersion().Value);
+    }
+
+    static readonly IReadOnlySet<string> Visible = new HashSet<string> { "io.alpha.app" };
+    static Datum<string> Catalog(params AndroidProductTrust[] values) => Datum<string>.From(JsonSerializer.Serialize(values), "catalog");
+    static Datum<string> Decision => Datum<string>.From(Decisions(), "decisions");
+
+    static HubSnapshot CurrentLibrary(ReleaseChannel? channel = null)
+    {
+        var missing = Datum<string>.Missing("ecosystem.json");
+        var product = new ProductSummary("alpha", Datum<string>.From("Alpha", "ecosystem.json"),
+            Datum<string>.From("product", "ecosystem.json"), Datum<string>.From("active", "ecosystem.json"),
+            missing, missing, missing);
+        return new HubSnapshot([product], new PastNowNext([], [], []),
+            new Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>> { ["alpha"] = Datum<IReadOnlyList<ReleaseInfo>>.From([], "releases") },
+            Stale: false, new Dictionary<string, Datum<ReleaseChannel>>
+            { ["alpha"] = Datum<ReleaseChannel>.From(channel ?? Choice.Channel, DistributionReader.ProfilePath) });
+    }
+
+    [Fact] public void IndependentlyApprovedPackageIsObservedWithoutAnApkChoice()
+    {
+        var snapshot = CurrentLibrary();
+        var choices = ArtifactCatalog.Choices(snapshot);
+        Assert.Empty(choices);
+        var binding = Assert.Single(LibraryInstallationBinding.Resolve(snapshot, Catalog(Trust), Decision, Visible, choices)).Value;
+        Assert.Equal(new InstalledObservation(InstalledObservationState.Verified, "2.0", 20),
+            binding.Observe(packageId => { Assert.Equal(Trust.PackageId, packageId); return Package(); }));
+        Assert.Equal(InstalledObservationState.NotFoundOrHidden, binding.Observe(_ => null).State);
+        Assert.Equal(InstalledObservationState.Untrusted, binding.Observe(_ => Package() with { CurrentSigners = [] }).State);
+        Assert.Empty(ArtifactCatalog.Choices(snapshot));
+    }
+
+    [Fact] public void UnusableOrStaleApkDoesNotDefineLocalPresence()
+    {
+        var snapshot = CurrentLibrary();
+        Assert.Empty(LibraryInstallationBinding.Resolve(snapshot, Catalog(Trust), Decision, Visible, [Choice]));
+        Assert.Single(LibraryInstallationBinding.Resolve(snapshot, Catalog(Trust), Decision, Visible,
+            [Choice with { Asset = Choice.Asset with { Sha256 = null } }]));
+        Assert.Single(LibraryInstallationBinding.Resolve(snapshot, Catalog(Trust), Decision, Visible, [Choice with { Stale = true }]));
+    }
+
+    [Fact] public void OfflineAmbiguousOrRevokedSourcesNeverPermitAPackageLookup()
+    {
+        var live = CurrentLibrary();
+        var catalog = Catalog(Trust);
+        var staleChannel = live with { ReleaseChannels = live.ReleaseChannels!.ToDictionary(x => x.Key, x => x.Value.AsStale()) };
+        var cached = SnapshotCache.Load(SnapshotCache.Serialize(live));
+        Assert.True(cached!.Stale);
+        Assert.Empty(LibraryInstallationBinding.Resolve(cached, catalog, Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live with { DistributionProfileUnavailable = true }, catalog, Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(staleChannel, catalog, Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, catalog.AsStale(), Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, catalog, Decision.AsStale(), Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, catalog, Datum<string>.Missing("decisions"), Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, catalog, Datum<string>.From(Decisions("pending"), "decisions"), Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, Catalog(Trust, Trust), Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(live, Datum<string>.From("[null,{}]", "catalog"), Decision, Visible, []));
+    }
+
+    [Fact] public void ReadOnlyObservationRequiresExistingVisibilityAndExactCurrentChannelBinding()
+    {
+        Assert.Empty(LibraryInstallationBinding.Resolve(CurrentLibrary(), Catalog(Trust), Decision, new HashSet<string>(), []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(CurrentLibrary(Choice.Channel with { TagPrefix = "beta-v" }), Catalog(Trust), Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(CurrentLibrary(Choice.Channel with { Repository = new("another", "catalog") }), Catalog(Trust), Decision, Visible, []));
+        Assert.Empty(LibraryInstallationBinding.Resolve(CurrentLibrary() with { Products = [] }, Catalog(Trust), Decision, Visible, []));
+    }
+
     [Fact] public void Exact_current_canonical_approval_is_required()
     {
         Assert.Equal(Trust, InstallationPolicy.Approved(Trust, Datum<string>.From(Decisions(), "decisions")));
