@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f2-numa-dados-tipados",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:22:30Z",
+  "timestamp": "2026-12-14T19:23:20Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent",
@@ -14,7 +14,7 @@
   "branch": "doug/f2-numa-dados-tipados-20261214",
   "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1132",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Data/TypedModel.cs",
     "apps/urbe/csharp/src/Urbe.Core/Data/TypedState.cs",
