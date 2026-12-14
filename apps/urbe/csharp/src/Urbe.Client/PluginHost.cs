@@ -178,9 +178,11 @@ public sealed partial class MainView
                 || path.Split('/').Any(s => s is "" or "." or ".."))
                 throw new InvalidOperationException("Caminho inválido para um plugin: " + path);
             if (!host.VaultWritable || host._vault is not { } vault) throw new InvalidOperationException(NoVaultMessage);
-            if (host._contents.ContainsKey(path)) await vault.SaveExistingTextFileAsync(path, content);
+            var previous = host._contents.GetValueOrDefault(path);
+            if (previous is not null) await vault.SaveExistingTextFileAsync(path, content);
             else await vault.CreateTextFileAsync(path, content);
             host._contents[path] = content;
+            if (previous is not null) await host.CapturePluginRewriteAsync(path, previous, content, manifest.Name);
             host.RefreshNotes();
         }
 
