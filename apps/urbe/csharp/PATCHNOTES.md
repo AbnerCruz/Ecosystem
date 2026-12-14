@@ -1,8 +1,7 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.75
 **Canal:** Numa 2.0 nativo, beta
-**Publicação:** pelo workflow oficial depois da integração.
+**Publicação:** pelo workflow oficial depois da integração. A versão canônica é definida pelo integrador no estado combinado.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
 - Um plugin que reescreve uma nota que já existe guarda o texto anterior em **Versões anteriores**, com o nome do plugin.

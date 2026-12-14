@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f4-numa-auditoria-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:26:06Z",
+  "timestamp": "2026-12-14T20:25:20Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -31,7 +31,8 @@
   "work_completed": [
     "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md, com estado coberto, parcial ou ausente e a busca ou o teste que sustentam a linha. Áreas: editor, arquivos, leitura/estudo, matemática, publicações, audiovisual, plugins/temas, histórico/backup/importação/exportação. Variáveis, tabelas e sync ficam registrados e não foram editados.",
     "Três lacunas diárias, cada uma com teste que falhou antes e passou depois: plugin que reescreve nota guarda o texto anterior em Versões anteriores; importar documento com o mesmo caminho e outro texto grava a cópia ao lado sem substituir a nota; 20% de 150 vale 30.",
-    "Versão preparada 2.0.0-beta.75. A beta.74 já está reservada no PR #1132."
+    "Versão preparada 2.0.0-beta.75. A beta.74 já está reservada no PR #1132.",
+    "Retira a preparação manual da beta.75: csproj e PATCHNOTES-HISTORY voltam ao da main; PATCHNOTES descreve a mudança sem número fixo."
   ],
   "verification": [
     {
@@ -49,6 +50,7 @@
     }
   ],
   "known_issues": [
+    "Retirada a reserva manual de UrbeBetaVersion/VersionCode e o número fixo em PATCHNOTES (Mai no #1133; o integrador define a versão no combinado).",
     "Nada foi testado em aparelho físico, nem instalação, atualização ou teclado Android. O teste de plugin é Avalonia headless no Linux.",
     "Importar imagem, PDF ou áudio que já existe continua sem cópia ao lado: o plano não recebe os bytes antigos para saber se diferem.",
     "A frase por cento por extenso não foi acrescentada; só N% de quantidade.",
