@@ -2,6 +2,10 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.72 — 13/12/2026
+- A barra de formatação do Numa no Android fica acima do teclado ao editar uma nota; barras do sistema não cobrem controles.
+- O teste no Android emulado confirmou que o texto permanece na nota após reabrir o app.
+
 ## 2.0.0-beta.71 — 13/12/2026
 - O Numa no Linux inclui uma fonte de interface para abrir mesmo sem uma fonte padrão utilizável no sistema.
 - Preferência de fonte do sistema, fontes personalizadas e nomes exportados preservados. O pacote desktop inclui os avisos de licença; o Android não recebe a nova dependência.

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-1107-p26-comandos-explorer",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T14:16:22Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/eco-1107-p26-comandos-explorer-20261214",
+  "base_commit": "eb052bcb874bc156d4622d68d5b6c625c332eada",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1126",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Docs/AppDocs.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CommandsReachableFromMenuUiTests.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NotesExplorer.cs",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "docs/governance/handoffs/HO-20261214-eco-1107-p26-comandos-explorer.json"
+  ],
+  "work_completed": [
+    "P26/PA-1: recupera sobre a main o recorte independente de 1d79aad3b434cdf038820ee7307fb3b489e4ae15. O Explorer passa a expor Buscar notas e Comandos como duas ações, sem mudar a paleta, o catálogo ou atalhos.",
+    "O botão Mais opções do Explorer recebe o nome acessível e é acionado pelo teste, que percorre Comandos → Backups do vault até a lista real, fecha sem restaurar, verifica a nota e o manifesto intactos, e prova que Buscar notas fica separado.",
+    "A ajuda dentro do aplicativo utiliza os mesmos rótulos do menu. Escopo restrito à UI local e teste; sem schema, sincronização, flags, dependências ou release.",
+    "Prepara a versão incremental beta.73 com notas e histórico conforme o canal beta vigente. Sem alteração de assinatura, canal, workflow ou estágio."
+  ],
+  "verification": [
+    {
+      "check": "Regressão focal da navegação (Avalonia headless/Release, .NET 10.0.16)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Controle eb052bcb + nome acessível + novo teste: build limpo e RED 1/1 por menu sem item Comandos (collection real inclui Buscar notas e comandos). Com as duas alterações de produção e ajuda: build limpo, GREEN 1/1, zero falhas/skips. Aciona o ⋯ e itens pelo Click roteado e a linha Backups do vault por clique nas coordenadas da viewport headless. Lista real em pasta sintética; não restaurou ou alterou nota/manifesto."
+    },
+    {
+      "check": "CI oficial do head com beta.73 e revisão independente",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A prova focal precedeu alteração de metadados da versão. Exigir checks novos de consistência, teste e empacotamento da versão exata."
+    }
+  ],
+  "known_issues": [
+    "Avalonia headless em Linux, não teste de UI Android, aparelho físico, atualização ou release.",
+    "Não integra o #1108 nem conclui U0/P26. Nenhum artefato publicado neste PR."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Concluir RED/GREEN sobre a main de referência, validar o head no CI e com o QA independente único; somente depois encaminhar ao integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "docs/adr/0034-urbe-sem-simulacao-visual.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma alteração estrutural: reaproveita o controle nativo, mantém contratos e regras de persistência intactos."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Distingue leitura estática, teste ainda não concluído, CI e dispositivo; sem alegação de promoção, release ou aparelho."
+    }
+  ]
+}

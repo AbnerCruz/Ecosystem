@@ -95,6 +95,7 @@ public sealed class NotesExplorer : Border
         Ui.UrbeMotion.Pressable(_new);
         _new.Click += (_, _) => NewRequested?.Invoke();
         _more = HeaderButton(UrbeTheme.Icons.MoreUi, "Mais opções");
+        Avalonia.Automation.AutomationProperties.SetName(_more, "Mais opções");
         _more.Click += (_, _) => MoreRequested?.Invoke();
         _close = HeaderButton(UrbeTheme.Icons.CloseUi, "Fechar");
         _close.Click += (_, _) => Closed?.Invoke();

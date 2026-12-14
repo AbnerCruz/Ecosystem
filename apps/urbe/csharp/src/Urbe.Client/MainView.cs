@@ -1538,7 +1538,7 @@ public sealed partial class MainView : Grid
     }
 
     /// <summary>
-    /// mobile-ui.js moreMenu ("Notas") with the items the native app has, in its order: Buscar notas e comandos,
+    /// mobile-ui.js moreMenu ("Notas") with the items the native app has, in its order: Buscar notas, Comandos,
     /// Recentes, Favoritos, Importar arquivos (into the open folder), Exportar tudo (.zip), Lixeira (n item(ns)) and
     /// Pasta do Urbe no dispositivo.
     /// </summary>
@@ -1548,7 +1548,8 @@ public sealed partial class MainView : Grid
         int n = _trash.Items.Count;
         return Dialogs.MenuAsync("Explorer",
         [
-            new DialogItem("Buscar notas e comandos", UrbeTheme.Icons.SearchUi, "No texto das notas, e tudo o que o Numa faz", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+            new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+            new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
             new DialogItem("Favoritos", UrbeTheme.Icons.Star, Run: () => { ShowCollection("favorites"); return Task.CompletedTask; }),
             new DialogItem("Ordenar notas", UrbeTheme.Icons.Layers, ExplorerState.Sort switch { "modificadas" => "Modificadas por último primeiro", "criadas" => "Criadas por último primeiro", _ => "Por nome" },
