@@ -13,7 +13,7 @@
   "branch": "doug/q5-numa-referencia-quebrada-20261214",
   "base_commit": "98b59f92e7072252e89ac8454b93791c6d96d4ab",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1139",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/ConnectionsPanel.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
