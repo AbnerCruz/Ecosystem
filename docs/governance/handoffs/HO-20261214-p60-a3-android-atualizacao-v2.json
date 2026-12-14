@@ -13,7 +13,7 @@
   "branch": "doug/p60-android-atualizacao-v2-20261214",
   "base_commit": "9630602fcf31eea400dd143bf3924efedb3e9081",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1129",
   "files_changed": [
     "tests/android/urbe-update-preserve.sh",
     ".github/workflows/urbe-checks.yml",
