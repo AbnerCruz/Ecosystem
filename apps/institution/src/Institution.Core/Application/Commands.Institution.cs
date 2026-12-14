@@ -415,6 +415,46 @@ public sealed partial class Platform
             throw new DomainException("forbidden", "Not a participant of this conversation", 403);
     }
 
+    private static JsonObject ConfirmLegacyMessageReceipt(Ctx x, JsonObject args, JsonNode? previous)
+    {
+        var conv = previous?["conversation_id"]?.GetValue<string>();
+        var id = previous?["id"]?.GetValue<string>();
+        if (conv is null || id is null) throw MessageRetryConflict();
+        RequireParticipant(x, conv);
+
+        var requested = J.Opt(args, "conversation_id");
+        if (requested is not null)
+        {
+            if (!string.Equals(requested, conv, StringComparison.Ordinal)) throw MessageRetryConflict();
+        }
+        else
+        {
+            var target = J.Opt(args, "to_principal_id");
+            if (target is null || target == x.Actor.PrincipalId || Db.Scalar(x.C, x.Tx, """
+                SELECT 1 FROM conversations c WHERE c.id=$c AND kind='direct'
+                    AND (SELECT COUNT(*) FROM participants WHERE conversation_id=c.id)=2
+                    AND EXISTS(SELECT 1 FROM participants WHERE conversation_id=c.id AND principal_id=$a)
+                    AND EXISTS(SELECT 1 FROM participants WHERE conversation_id=c.id AND principal_id=$b)
+                """, ("$c", conv), ("$a", x.Actor.PrincipalId), ("$b", target)) is null)
+                throw MessageRetryConflict();
+        }
+
+        var stored = Db.Row(x.C, x.Tx, "SELECT id,seq,body,refs FROM messages WHERE id=$i AND conversation_id=$c AND sender_id=$s",
+            ("$i", id), ("$c", conv), ("$s", x.Actor.PrincipalId)) ?? throw MessageRetryConflict();
+        return MessageReceipt(conv, stored, J.Req(args, "body"), J.S(args["refs"] as JsonArray ?? new JsonArray()));
+    }
+
+    private static DomainException MessageRetryConflict() =>
+        new("idempotency_conflict", "Retry id already used for a different message", 409);
+
+    private static JsonObject MessageReceipt(string conv, Dictionary<string, object?> stored, string body, string refsJson)
+    {
+        if (!string.Equals(body, (string)stored["body"]!, StringComparison.Ordinal) ||
+            !string.Equals(refsJson, (string)stored["refs"]!, StringComparison.Ordinal))
+            throw MessageRetryConflict();
+        return new JsonObject { ["id"] = (string)stored["id"]!, ["conversation_id"] = conv, ["seq"] = (long)stored["seq"]! };
+    }
+
     private JsonObject SendMessage(Ctx x, string conv, string body, JsonArray refs)
     {
         RequireParticipant(x, conv);

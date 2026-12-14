@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-eco-1107-p30-recibo-compativel-main",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T00:24:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-recibo-compativel-main-20261214",
+  "base_commit": "bdff4ff941687135bc5fe419bdd3831d1b9114b5",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1123",
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/tests/Institution.Tests/LegacyMessageReceiptTests.cs",
+    "docs/governance/handoffs/HO-20261214-eco-1107-p30-recibo-compativel-main.json"
+  ],
+  "work_completed": [
+    "Subconjunto autônomo do P30: revalida recibo do Idempotency-Key já aceito pelo endpoint de mensagens, dentro da transação e com os participantes existentes. A mesma mensagem mantém o recibo; uma mudança no texto ou nas referências não é confirmada como se fosse o envio antigo.",
+    "Auditoria de envio registra apenas metadados de mensagem; mantém a autoria e a resposta HTTP existentes. A autorização de mensagem e de todos os demais comandos continua regida pelo serviço atual.",
+    "Conferida a incompatibilidade da migração no laboratório (main v1 contra v4→v5 do P30, que carrega migrações Numa/Mai ainda não integradas). Esta fatia não modifica o esquema, flags, workflow ou autoridade. O novo campo de retry de laboratório e a UI empilhada #1122 não entram neste PR.",
+    "O teste da auditoria inspeciona chaves no JSON e verifica has_references, evitando falso positivo quando o texto é escapado pelo encoder."
+  ],
+  "verification": [
+    {
+      "check": "Auditoria de delta sobre main e confronto com a branch de laboratório",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Arquivos de código revisados para reter só revalidação/autoria/auditoria da mensagem; sem Db.cs, dependência de Eco Sync ou arquivos de Numa. As variantes v1 e v5 têm esquemas diferentes, portanto não foram sobrepostas."
+    },
+    {
+      "check": "LegacyMessageReceiptTests no checkout da main com recorte",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Três testes versionados cobrem repetição concorrente após reabertura, conflito com texto/referências diferentes e compatibilidade do envio direto sem conteúdo na auditoria. A conferir no institution-ci; não são testes de UI ou produção."
+    }
+  ],
+  "known_issues": [
+    "Este recibo atesta gravação, não entrega ao destinatário. A UI e o campo alternativo de retry #1122 ainda precisam de adaptação ao contrato canônico para entrar na main; não retargetar a branch de laboratório."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar testes do produto no combinado com main e revisão cruzada; se elegível, encaminhar ao integrador automático. Só então portar a interface para o recibo existente e testar perda de resposta em emulador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Sem nova fonte de verdade: a confirmação consulta o registro de mensagem persistido."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Autorização da conversa é revalidada; nenhum grant é criado ou ampliado."
+    }
+  ]
+}
