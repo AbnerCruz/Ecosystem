@@ -28,7 +28,30 @@ G add -A >/dev/null; G commit -q --allow-empty -m "main com integrador (árvore 
 MAIN="$(git rev-parse HEAD)"
 
 # --- simulador do gh: estado em $T/gh -------------------------------------------------------------------------------------
-mkdir -p "$T/bin" "$T/gh/statuses" "$T/gh/events" "$T/gh/prs" "$T/gh/labels"
+mkdir -p "$T/bin" "$T/gh/statuses" "$T/gh/events" "$T/gh/prs" "$T/gh/labels" "$T/gh/releases"
+# A fila herdada é parte da árvore testada. Nos cenários de seleção normal,
+# simular seus releases completos; intenções novas continuam ausentes por padrão.
+# Isto é estado do gh FICTÍCIO, não consulta ou alteração de releases reais.
+complete_fixture_releases() {
+  python3 - "$1" "$T/gh/releases" <<'PYRELEASE'
+import json, pathlib, subprocess, sys
+revision, output = sys.argv[1], pathlib.Path(sys.argv[2])
+def git(*args):
+    return subprocess.check_output(['git', *args], text=True).strip()
+config = json.loads(git('show', f'{revision}:docs/distribution/automatic-releases.json'))['products']
+paths = git('ls-tree', '-r', '--name-only', revision, '--', 'docs/distribution/release-queue').splitlines()
+for path in paths:
+    if not path.endswith('.json'):
+        continue
+    plan = json.loads(git('show', f'{revision}:{path}'))
+    tag = plan['tag']
+    if pathlib.Path(tag).name != tag or tag in ('', '.', '..'):
+        raise ValueError(f'invalid fixture tag: {tag!r}')
+    assets = [{'name': f'fixture-{i}'} for i in range(config[plan['product']]['minimumAssets'])]
+    (output / (tag + '.json')).write_text(json.dumps({'assets': assets}))
+PYRELEASE
+}
+complete_fixture_releases "$MAIN"
 echo 0 > "$T/gh/clock"
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -36,7 +59,9 @@ S="$GHSTATE"; echo "gh $*" >> "$GHLOG"
 tick() { local n; n=$(( $(cat "$S/clock") + 1 )); echo "$n" > "$S/clock"; date -u -d "@$((1790000000 + n))" +%Y-%m-%dT%H:%M:%SZ; }
 arg() { local k="$1"; shift; while [ $# -gt 0 ]; do case "$1" in "$k="*) echo "${1#*=}"; return ;; esac; shift; done; }
 case "$*" in
-  "release view"*) exit 1 ;;
+  "release view"*)
+    [ -f "$S/releases/$3.json" ] || exit 1
+    cat "$S/releases/$3.json" ;;
   "api repos/"*"/commits/"*"/check-runs"*) echo '{"id":1,"name":"fixture-tests","status":"completed","conclusion":"success"}' ;;
   "api repos/"*"/commits/"*"/statuses?"*) ;;
   "api repos/"*"/actions/runs/"*) echo '{"workflow_id":42,"check_suite_id":10}' ;;
@@ -224,6 +249,33 @@ check "hub-ci vermelho: nenhum dispatch de release" '! logged "workflow run hub-
 prep 51 "$H"; CH="$(out combined)"; finish_eval 51 "$H" skipped success
 check "hub-ci verde: integrada automaticamente (rotina), a main vira o commit testado" 'main_is "$CH" && in_main "$H"'
 check "Hub integrado: dispara release existente na main" 'logged "workflow run hub-release.yml --repo sim/sim --ref main"'
+
+# 13b. Retry de uma intenção existente, distinguido de publicação direta por alteração de Product.
+# Exercitar a intenção criada pelo cenário 13 sobre a história real da main simulada.
+QUEUE_REV="$(git --git-dir="$T/origin.git" rev-parse main)"
+HUB_QUEUE="$(git diff --name-only --diff-filter=A "$M13" "$QUEUE_REV" -- docs/distribution/release-queue/hub/)"
+check "Hub integrado: uma intenção nova e durável" '[ -n "$HUB_QUEUE" ] && [ "$(printf "%s\\n" "$HUB_QUEUE" | wc -l)" -eq 1 ]'
+if [ -n "$HUB_QUEUE" ] && [ "$(printf "%s\n" "$HUB_QUEUE" | wc -l)" -eq 1 ]; then
+  HUB_TAG="$(git show "$QUEUE_REV:$HUB_QUEUE" | jq -er .tag)"
+  HUB_SOURCE="$(git log --first-parent --diff-filter=A --format=%H -1 "$QUEUE_REV" -- "$HUB_QUEUE")"
+  check "origem da intenção Hub = commit integrado" '[ "$HUB_SOURCE" = "$CH" ]'
+  complete_fixture_releases "$QUEUE_REV"
+  git checkout -q -B retry-inherited "$QUEUE_REV"
+  echo "alteração independente" >> README.md
+  G add README.md; G commit -qm "mudança não-Hub para retry de intenção herdada"
+  RETRY_REV="$(git rev-parse HEAD)"
+  # Uma release com um único anexo não é completa para Hub.
+  printf '{"assets":[{"name":"fixture-parcial"}]}\n' > "$T/gh/releases/$HUB_TAG.json"
+  : > "$GHLOG"
+  python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry.log" 2>&1
+  check "retry parcial: exatamente um disparo Hub com SHA de origem, não o commit independente" 'grep -Fxq "gh workflow run hub-release.yml --repo sim/sim --ref main -f source_sha=$HUB_SOURCE" "$GHLOG" && [ "$(grep -c "^gh workflow run " "$GHLOG")" -eq 1 ] && [ "$HUB_SOURCE" != "$RETRY_REV" ]'
+  check "retry não cria intenção nova nem altera árvore" 'git diff --quiet "$QUEUE_REV" "$RETRY_REV" -- docs/distribution/release-queue && [ -z "$(git status --porcelain)" ]'
+  complete_fixture_releases "$QUEUE_REV"
+  : > "$GHLOG"
+  python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry-complete.log" 2>&1
+  check "release herdada completa: nenhum novo dispatch" '! logged "workflow run "'
+fi
+
 
 # 14. Fechamento de handoff de trabalho crítico JÁ integrado (o caso do PR #46): a criticidade é da mudança atual, não do histórico.
 #     O PR só muda estado/PR do handoff antigo (que continua declarando 'critical') → rotina → integra sozinho, sem label; as labels de
