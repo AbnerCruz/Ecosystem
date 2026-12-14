@@ -13,7 +13,7 @@
   "branch": "mai/p30-recibo-compativel-main-20261214",
   "base_commit": "bdff4ff941687135bc5fe419bdd3831d1b9114b5",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1123",
   "files_changed": [
     "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
     "apps/institution/src/Institution.Core/Application/Platform.cs",
@@ -23,7 +23,8 @@
   "work_completed": [
     "Subconjunto autônomo do P30: revalida recibo do Idempotency-Key já aceito pelo endpoint de mensagens, dentro da transação e com os participantes existentes. A mesma mensagem mantém o recibo; uma mudança no texto ou nas referências não é confirmada como se fosse o envio antigo.",
     "Auditoria de envio registra apenas metadados de mensagem; mantém a autoria e a resposta HTTP existentes. A autorização de mensagem e de todos os demais comandos continua regida pelo serviço atual.",
-    "Conferida a incompatibilidade da migração no laboratório (main v1 contra v4→v5 do P30, que carrega migrações Numa/Mai ainda não integradas). Esta fatia não modifica o esquema, flags, workflow ou autoridade. O novo campo de retry de laboratório e a UI empilhada #1122 não entram neste PR."
+    "Conferida a incompatibilidade da migração no laboratório (main v1 contra v4→v5 do P30, que carrega migrações Numa/Mai ainda não integradas). Esta fatia não modifica o esquema, flags, workflow ou autoridade. O novo campo de retry de laboratório e a UI empilhada #1122 não entram neste PR.",
+    "O teste da auditoria inspeciona chaves no JSON e verifica has_references, evitando falso positivo quando o texto é escapado pelo encoder."
   ],
   "verification": [
     {

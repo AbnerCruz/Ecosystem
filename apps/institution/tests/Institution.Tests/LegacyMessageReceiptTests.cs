@@ -51,11 +51,19 @@ public sealed class LegacyMessageReceiptTests
     {
         using var t = new Inst();
         var recipient = t.Id("principals.create_human", new() { ["name"] = "Leitora" });
-        var args = new JsonObject { ["to_principal_id"] = recipient, ["body"] = "Conteúdo privado de teste" };
+        var args = new JsonObject
+        {
+            ["to_principal_id"] = recipient,
+            ["body"] = "Conteúdo privado de teste",
+            ["refs"] = new JsonArray("ref-privada-de-teste"),
+        };
         var first = t.P.Execute(t.Owner, "messages.send", args, "header-3");
         Assert.True(JsonNode.DeepEquals(first, t.P.Execute(t.Owner, "messages.send", args, "header-3")));
         var audit = t.P.Db.Read(c => (string)Db.Scalar(c, null, "SELECT params FROM audit WHERE action='messages.send'")!);
-        Assert.DoesNotContain("Conteúdo privado", audit);
-        Assert.DoesNotContain("header-3", audit);
+        var metadata = Assert.IsType<JsonObject>(JsonNode.Parse(audit));
+        Assert.False(metadata.ContainsKey("body"));
+        Assert.False(metadata.ContainsKey("refs"));
+        Assert.False(metadata.ContainsKey("idempotency_key"));
+        Assert.True(metadata["has_references"]!.GetValue<bool>());
     }
 }
