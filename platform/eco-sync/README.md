@@ -86,6 +86,14 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   plataforma (Keystore, DPAPI, Keychain; a biblioteca não traz nenhum), gravação atômica, só o dono lê no Unix; arquivo
   estranho, adulterado ou de outro aparelho lê como sessão encerrada (`LastProblem` diz o motivo).
   Não é candidato a IdP. IdP, banco e hospedagem são decisão aberta (DEC-0074).
+- **P13 (preparação, sob as escolhas vigentes):** `Ecosystem.Sync.Server backup create|verify|restore` faz um conjunto de
+  backup do histórico **e** do arquivo de autorização juntos (API de backup online do SQLite, um arquivo por banco, sem WAL),
+  com `manifest.json` (hash e tamanho de cada arquivo, esquema, cabeça/log/registros por espaço). `verify` roda em qualquer
+  máquina e recusa cópia alterada, manifesto editado, arquivo faltando, cabeça diferente do log ou esquema mais novo que o
+  programa (o servidor também recusa abrir um histórico de esquema mais novo). `restore` só grava em caminhos vazios (sem
+  `-wal`/`-shm` velhos) e, com `--carry-revocations <authz antigo>`, mantém revogações feitas depois do backup; permissões
+  dadas ou retiradas depois do backup não são refeitas e o comando avisa. PostgreSQL, agendamento, retenção, cifragem e cópia
+  para fora do host continuam com DEC-0074/ADR-0055 e com a implantação (P61).
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.

@@ -33,6 +33,9 @@ public sealed class SyncStore : IDisposable
     /// <summary>How long a request waits for a lock held by someone else (another process) before giving up; the same value for the busy handler and the command timeout.</summary>
     public const int BusySeconds = 5;
 
+    /// <summary>The history format this program writes. A file with a newer one is refused (P13: no rollback onto an unknown format).</summary>
+    public const int SchemaVersion = 1;
+
     private readonly string _connectionString;
     private readonly SqliteConnection _writer;
     private readonly object _writeLock = new();
@@ -46,6 +49,17 @@ public sealed class SyncStore : IDisposable
         _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false, DefaultTimeout = BusySeconds }.ToString();
         _writer = Open();
         Exec(_writer, "PRAGMA journal_mode=WAL");
+        using (var cmd = _writer.CreateCommand())
+        {
+            cmd.CommandText = "SELECT v FROM meta WHERE k='schema'";
+            object? found = null;
+            try { found = cmd.ExecuteScalar(); } catch (SqliteException) { }   // no meta table yet: a new file
+            if (found is string v && (!int.TryParse(v, out var n) || n > SchemaVersion))
+            {
+                _writer.Dispose();
+                throw new InvalidOperationException($"histórico em esquema {v}, mais novo que o deste programa ({SchemaVersion}): recusando abrir");
+            }
+        }
         Exec(_writer, Schema);
         foreach (var table in new[] { "records", "log", "receipts" }) EnsureAuthorColumn(table); // databases created before authorship keep their rows, with author NULL
         Exec(_writer, "INSERT OR IGNORE INTO meta(k,v) VALUES('schema','1')");

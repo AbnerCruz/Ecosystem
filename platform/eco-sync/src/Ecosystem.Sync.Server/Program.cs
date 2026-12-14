@@ -7,10 +7,14 @@ using Ecosystem.Sync.Server;
 // stays off until the P10 review and the P11 laboratory proof close (#1113).
 // Operator commands on the laboratory authorization file ECO_SYNC_AUTHZ_DB (default ./eco-sync-authz.db), no server started:
 //   see AuthzCommand.Usage.
+// Backup sets of both files (P13, preparation): see BackupCommand.Usage.
 var dbPath = Environment.GetEnvironmentVariable("ECO_SYNC_DB") ?? "eco-sync.db";
 if (args.Length > 0 && args[0] == "authz")
     return AuthzCommand.Run(new SqliteAuthorization(Environment.GetEnvironmentVariable("ECO_SYNC_AUTHZ_DB") ?? "eco-sync-authz.db"),
         new SyncDatabaseHistory(dbPath), args[1..], Console.Out, Console.Error);
+
+if (args.Length > 0 && args[0] == "backup")
+    return BackupCommand.Run(dbPath, Environment.GetEnvironmentVariable("ECO_SYNC_AUTHZ_DB") ?? "eco-sync-authz.db", args[1..], Console.Out, Console.Error);
 
 var tokens = Environment.GetEnvironmentVariable("ECO_SYNC_DEV_TOKENS");
 if (string.IsNullOrWhiteSpace(tokens))
