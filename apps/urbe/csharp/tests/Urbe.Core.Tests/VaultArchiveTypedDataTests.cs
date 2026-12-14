@@ -1,0 +1,130 @@
+using System.Text;
+using Urbe.Core;
+using Urbe.Core.Data.Typed;
+
+namespace Urbe.Core.Tests;
+
+public sealed class VaultArchiveTypedDataTests : IDisposable
+{
+    readonly string _root = Path.Combine(Path.GetTempPath(), "urbe-vault-typed-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, true); } catch (IOException) { }
+    }
+
+    string Dir(string name) => Path.Combine(_root, name);
+
+    [Fact]
+    public void EmptyVaultRestoreBringsNotesTablesAndDeclarationsWithoutCopyingTheLiveFile()
+    {
+        var storeDir = Dir("store");
+        byte[] snapshot;
+        using (var store = FileTypedDataStore.Open(storeDir))
+        {
+            store.Commit([
+                DataOp.CreateType(new TypeDef("Estoque", 1, [new FieldDef("Item", FieldKind.Text, Required: true)])),
+                DataOp.Insert("Estoque", new Dictionary<string, object?> { ["Item"] = "Parafuso" }, id: "r1")
+            ]);
+            snapshot = store.ConsistentSnapshot();
+            File.WriteAllBytes(Path.Combine(storeDir, "data.snapshot.json"), Encoding.UTF8.GetBytes("lixo no arquivo ativo"));
+            Assert.Equal(snapshot, store.ConsistentSnapshot());
+        }
+
+        var note = "@PersonagemA = Claudio\n";
+        var declarations = Encoding.UTF8.GetBytes("""{"format":"urbe.semantics/1","name":"PersonagemA","value":"Claudio"}""");
+        var exported = VaultArchive.Export(
+            [new VaultFile("Personagens.md", Encoding.UTF8.GetBytes(note))],
+            new VaultArchiveExportOptions
+            {
+                AppVersion = "2.0.0-test",
+                VaultName = "MeuVault",
+                TypedDataSnapshot = snapshot,
+                SemanticDeclarations = declarations,
+                State = VaultExportStatePolicy.Collect(
+                    new Dictionary<string, string>
+                    {
+                        ["urbe.plugins.v1"] = """{"MeuVault::plugins/sumiu.js":"sha256:aa"}"""
+                    },
+                    "MeuVault")
+            });
+
+        var zipText = Encoding.UTF8.GetString(exported.Bytes.ToArray());
+        Assert.DoesNotContain("lixo no arquivo ativo", zipText);
+
+        var imported = VaultArchive.Import(exported.Bytes);
+        Assert.True(imported.Verification!.Ok);
+        Assert.Equal(note, Encoding.UTF8.GetString(imported.Files["Personagens.md"].Bytes.Span));
+
+        var vault = Dir("vault");
+        var typed = Dir("typed");
+        var report = VaultArchive.RestoreEmpty(imported, vault, typed, "2.0.0-test", new HashSet<string>());
+        Assert.Equal(note, File.ReadAllText(Path.Combine(vault, "Personagens.md")));
+        Assert.Equal(declarations, File.ReadAllBytes(report.SemanticPath!));
+        Assert.Contains(report.Diagnostics, line => line.Contains("sumiu.js", StringComparison.Ordinal));
+
+        Assert.True(File.Exists(Path.Combine(typed, "data.snapshot.json")));
+        Assert.False(File.Exists(Path.Combine(typed, "data.log")));
+        using var restored = FileTypedDataStore.Open(typed);
+        Assert.Equal("Parafuso", restored.Get("Estoque", "r1")!.Values["Item"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void TruncatedLogKeepsTheRowsAndACopyAndTheArchiveRestoresTheSnapshot()
+    {
+        var storeDir = Dir("torn");
+        using (var store = FileTypedDataStore.Open(storeDir))
+            store.Commit([DataOp.CreateType(new TypeDef("Estoque", 1, [new FieldDef("Item", FieldKind.Text)])),
+                DataOp.Insert("Estoque", new Dictionary<string, object?> { ["Item"] = "Porca" }, id: "r1")]);
+
+        File.AppendAllText(Path.Combine(storeDir, "data.log"), "deadbeefdeadbeef {\"seq\":99,\"ops\":[{\"opId\":\"x\"");
+        byte[] snapshot;
+        using (var again = FileTypedDataStore.Open(storeDir))
+        {
+            Assert.Equal("Porca", again.Get("Estoque", "r1")!.Values["Item"]!.GetValue<string>());
+            var preserved = File.ReadAllText(Path.Combine(storeDir, "data.log.preserved"));
+            Assert.Contains("deadbeefdeadbeef", preserved, StringComparison.Ordinal);
+            snapshot = again.ConsistentSnapshot();
+        }
+
+        var exported = VaultArchive.Export(
+            [new VaultFile("Estoque.md", Encoding.UTF8.GetBytes("# Estoque\n"))],
+            new VaultArchiveExportOptions { TypedDataSnapshot = snapshot });
+        var imported = VaultArchive.Import(exported.Bytes);
+        var report = VaultArchive.RestoreEmpty(imported, Dir("vault2"), Dir("typed2"));
+        Assert.Empty(report.Diagnostics);
+        using var restored = FileTypedDataStore.Open(Dir("typed2"));
+        Assert.Equal("Porca", restored.Get("Estoque", "r1")!.Values["Item"]!.GetValue<string>());
+        Assert.Equal("# Estoque\n", File.ReadAllText(Path.Combine(Dir("vault2"), "Estoque.md")));
+    }
+
+    [Fact]
+    public void UnknownFeatureAndUnreadableSnapshotAreListedAndTheNoteStays()
+    {
+        var note = "fica\n";
+        var exported = VaultArchive.Export(
+            [
+                new VaultFile("Extra.md", Encoding.UTF8.GetBytes(note)),
+                new VaultFile(".urbe/compatibility.json", Encoding.UTF8.GetBytes(
+                    """{"schemaVersion":1,"files":[{"path":"Extra.md","minWriterVersion":"2.0.0-beta.1","features":["future.magic.v1"]}]}"""))
+            ],
+            new VaultArchiveExportOptions
+            {
+                TypedDataSnapshot = Encoding.UTF8.GetBytes("nao-e-snapshot"),
+                SemanticDeclarations = Encoding.UTF8.GetBytes("{\"name\":\"X\"}"),
+                SemanticFormat = "urbe.semantics/9"
+            });
+
+        // The companion hash is of these bytes, but the typed format in the manifest is the store format.
+        // Rewrite is unnecessary: Export stamps urbe.typed-data/1 even if the bytes are not a snapshot.
+        var imported = VaultArchive.Import(exported.Bytes);
+        var report = VaultArchive.RestoreEmpty(imported, Dir("vault3"), Dir("typed3"), "9.0.0");
+        Assert.Equal(note, File.ReadAllText(Path.Combine(Dir("vault3"), "Extra.md")));
+        Assert.Contains(report.Diagnostics, line => line.Contains("future.magic.v1", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, line => line.Contains("urbe.semantics/9", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, line => line.Contains("Banco tipado ilegível", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(Dir("typed3"), "typed-data.preserved")));
+        Assert.True(File.Exists(Path.Combine(Dir("vault3"), ".urbe", "semantic-declarations.preserved")));
+        Assert.False(File.Exists(Path.Combine(Dir("typed3"), "data.snapshot.json")));
+    }
+}

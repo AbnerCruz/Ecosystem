@@ -137,7 +137,11 @@ public sealed class FileTypedDataStore : ITypedDataStore
             pos = nl + 1; good = pos;
         }
         if (good < bytes.Length)
+        {
+            // The torn tail is dropped from the live log so later commits can append. The original bytes stay beside it.
+            File.WriteAllBytes(path + ".preserved", bytes);
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) { fs.SetLength(good); fs.Flush(true); }
+        }
     }
 
     // ---------- reads ----------
@@ -156,6 +160,9 @@ public sealed class FileTypedDataStore : ITypedDataStore
                 : [];
     }
     public string ExportCanonical() { lock (_gate) return _state.ToJson().ToJsonString(); }
+
+    /// <summary>The consistent snapshot from memory. The live snapshot and log files are not read or copied (NUM-R12).</summary>
+    public byte[] ConsistentSnapshot() { lock (_gate) return SnapshotBytes(_state); }
     public IReadOnlyList<DataOp>? ReadOps(long afterSeq)
     {
         lock (_gate)
@@ -256,6 +263,21 @@ public sealed class FileTypedDataStore : ITypedDataStore
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
         File.Move(tmp, Path.Combine(freshDirectory, SnapshotName), overwrite: true);
         return info;
+    }
+
+    /// <summary>Restores a consistent snapshot already in memory into a fresh directory. Does not read the live database files.</summary>
+    public static BackupInfo RestoreSnapshot(ReadOnlyMemory<byte> snapshot, string freshDirectory)
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "urbe-typed-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllBytes(tmp, snapshot.ToArray());
+            return Restore(tmp, freshDirectory);
+        }
+        finally
+        {
+            try { File.Delete(tmp); } catch (IOException) { }
+        }
     }
 
     public void Dispose()

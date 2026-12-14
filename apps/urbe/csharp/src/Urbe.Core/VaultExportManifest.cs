@@ -17,6 +17,9 @@ public enum VaultExportManifestState
 
 public sealed record VaultExportFileEntry(string Path, long Size, string Sha256);
 
+/// <summary>A companion carried beside the vault files: typed-data snapshot or semantic declarations. Not a copy of a live database file.</summary>
+public sealed record VaultExportCompanion(string Path, string Sha256, string Format);
+
 public sealed class VaultExportState
 {
     internal VaultExportState(
@@ -50,7 +53,9 @@ public sealed class VaultExportManifest
         string? vaultName,
         int? vaultFormatVersion,
         IReadOnlyList<VaultExportFileEntry> files,
-        VaultExportState state)
+        VaultExportState state,
+        VaultExportCompanion? typedData = null,
+        VaultExportCompanion? semantics = null)
     {
         FormatVersion = formatVersion;
         AppVersion = appVersion;
@@ -59,6 +64,8 @@ public sealed class VaultExportManifest
         VaultFormatVersion = vaultFormatVersion;
         Files = files;
         State = state;
+        TypedData = typedData;
+        Semantics = semantics;
     }
 
     public string Format => FormatName;
@@ -69,6 +76,8 @@ public sealed class VaultExportManifest
     public int? VaultFormatVersion { get; }
     public IReadOnlyList<VaultExportFileEntry> Files { get; }
     public VaultExportState State { get; }
+    public VaultExportCompanion? TypedData { get; }
+    public VaultExportCompanion? Semantics { get; }
 }
 
 public sealed record VaultExportManifestParseResult(
@@ -248,7 +257,9 @@ public static class VaultExportManifestCodec
         DateTimeOffset now,
         string? vaultName,
         int? vaultFormatVersion,
-        VaultExportState? state = null)
+        VaultExportState? state = null,
+        VaultExportCompanion? typedData = null,
+        VaultExportCompanion? semantics = null)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -279,7 +290,9 @@ public static class VaultExportManifestCodec
             vaultName,
             vaultFormatVersion,
             files.AsReadOnly(),
-            state ?? VaultExportState.Empty);
+            state ?? VaultExportState.Empty,
+            typedData,
+            semantics);
     }
 
     public static byte[] Serialize(VaultExportManifest manifest)
@@ -315,6 +328,13 @@ public static class VaultExportManifestCodec
 
         root["files"] = files;
         root["state"] = SerializeState(manifest.State);
+        if (manifest.TypedData is not null || manifest.Semantics is not null)
+        {
+            var companions = new JsonObject();
+            if (manifest.TypedData is { } typed) companions["typedData"] = CompanionJson(typed);
+            if (manifest.Semantics is { } semantics) companions["semantics"] = CompanionJson(semantics);
+            root["companions"] = companions;
+        }
 
         return Encoding.UTF8.GetBytes(
             root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -535,12 +555,40 @@ public static class VaultExportManifestCodec
                 vaultName,
                 vaultFormat,
                 files.AsReadOnly(),
-                ParseState(root));
+                ParseState(root),
+                ReadCompanion(root, "typedData"),
+                ReadCompanion(root, "semantics"));
         }
         catch (InvalidOperationException)
         {
             return null;
         }
+    }
+
+    private static JsonObject CompanionJson(VaultExportCompanion companion) => new()
+    {
+        ["path"] = companion.Path,
+        ["sha256"] = companion.Sha256,
+        ["format"] = companion.Format
+    };
+
+    private static VaultExportCompanion? ReadCompanion(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty("companions", out var companions) || companions.ValueKind != JsonValueKind.Object)
+            return null;
+        if (!companions.TryGetProperty(name, out var item))
+            return null;
+        if (item.ValueKind != JsonValueKind.Object ||
+            !item.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String ||
+            !item.TryGetProperty("sha256", out var hash) || hash.ValueKind != JsonValueKind.String ||
+            !item.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String)
+            throw new InvalidOperationException("Acompanhante do export incompleto.");
+        var pathText = path.GetString();
+        var hashText = hash.GetString();
+        var formatText = format.GetString();
+        if (string.IsNullOrWhiteSpace(pathText) || string.IsNullOrWhiteSpace(hashText) || string.IsNullOrWhiteSpace(formatText))
+            throw new InvalidOperationException("Acompanhante do export incompleto.");
+        return new VaultExportCompanion(pathText, hashText, formatText);
     }
 
     private static VaultExportState ParseState(JsonElement root)
