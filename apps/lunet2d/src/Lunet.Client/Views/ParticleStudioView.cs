@@ -116,7 +116,7 @@ public sealed class ParticleStudioView : UserControl
         root.Children.Add(top);
         // The sheet floats over the bottom of the stage; the effect stays where it is when it opens.
         root.Children.Add(new Panel { Children = { stage, _sheet } });
-        root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.42, 200, 400);
+        root.SizeChanged += (_, e) => _sheet.Fit(e.NewSize.Height, Math.Clamp(e.NewSize.Height * 0.42, 200, 400));
         Content = root;
         Changed(dirty: _dirty);
     }

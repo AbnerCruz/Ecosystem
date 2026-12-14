@@ -101,7 +101,7 @@ public sealed class PhysicsStudioView : UserControl
         // camera's aspect and the scene under the finger stay put).
         var bottom = new StackPanel { Children = { tools, _sheet }, VerticalAlignment = VerticalAlignment.Bottom };
         root.Children.Add(new Panel { Children = { _work, bottom } });
-        root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.38, 180, 360);
+        root.SizeChanged += (_, e) => _sheet.Fit(e.NewSize.Height, Math.Clamp(e.NewSize.Height * 0.38, 180, 360));
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
 

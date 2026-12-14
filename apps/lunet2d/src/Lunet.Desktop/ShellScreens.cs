@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Lunet.Ai;
 using Avalonia.VisualTree;
+using Avalonia.LogicalTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -207,6 +208,15 @@ public static class ShellScreens
                 shell.Back();
                 shell.WorkspaceView.NewSound();
                 Shot(window, output, size, "8e-som", written);
+                shell.Back();
+                // LUNET-550: Geometria with a plane and Faces open — the model must keep most of the view.
+                var geometry = shell.WorkspaceView.NewGeometry();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                foreach (var b in geometry.GetLogicalDescendants().OfType<Avalonia.Controls.Button>().Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Plano").Take(1))
+                    b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                geometry.FaceTab.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                for (int i = 0; i < 50; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+                Shot(window, output, size, "8f-geometria-faces", written);
                 shell.Back();
                 var mind = shell.WorkspaceView.NewMindMap();
                 var enemies = mind.AddChild(mind.Map.Root, "Inimigos");

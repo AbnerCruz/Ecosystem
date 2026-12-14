@@ -107,7 +107,7 @@ public sealed class CompositionStudioView : UserControl
         // camera's aspect and the scene under the finger stay put).
         var bottom = new StackPanel { Children = { tools, _sheet }, VerticalAlignment = VerticalAlignment.Bottom };
         root.Children.Add(new Panel { Children = { viewport, bottom } });
-        root.SizeChanged += (_, e) => _sheet.OpenHeight = Math.Clamp(e.NewSize.Height * 0.4, 200, 380);
+        root.SizeChanged += (_, e) => _sheet.Fit(e.NewSize.Height, Math.Clamp(e.NewSize.Height * 0.4, 200, 380));
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
 
