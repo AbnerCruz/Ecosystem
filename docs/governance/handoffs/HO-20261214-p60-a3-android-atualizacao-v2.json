@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-p60-a3-android-atualizacao-v2",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T17:27:00Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "P60-3",
+  "component": "urbe",
+  "state": "review",
+  "branch": "doug/p60-android-atualizacao-v2-20261214",
+  "base_commit": "9630602fcf31eea400dd143bf3924efedb3e9081",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/android/urbe-update-preserve.sh",
+    ".github/workflows/urbe-checks.yml",
+    "docs/governance/handoffs/HO-20261214-p60-a3-android-atualizacao-v2.json"
+  ],
+  "work_completed": [
+    "Abner autorizou mudança no workflow em 14/12/2026 (chat com Doug).",
+    "FATO: a prova de atualização no lugar saiu de apps/urbe/csharp/tools/android-e2e.sh. Esse arquivo fica byte-idêntico à main. O roteiro está em tests/android/urbe-update-preserve.sh: prévia da tag urbe-csharp-v2.0.0-beta.72 (c817e97c3), marcador EcoImeProbe731, adb install -r, preservação, e URBE_E2E_UPDATE_UNINSTALL=1 que precisa falhar com status 10. URBE_E2E_PARSE_CHECK=1 sai antes do adb.",
+    "FATO: urbe-checks.yml, job android-runtime-smoke, chama o script novo na mesma linha da jornada, depois dela. Não há edição de csproj, fila de release, PATCHNOTES, integrate.yml, consistency.yml nem Check.cs.",
+    "FATO: lifecycle.py affected() na main 9630602 devolve lista vazia para tests/android/urbe-update-preserve.sh, .github/workflows/urbe-checks.yml e este handoff. O mesmo método devolve urbe para apps/urbe/csharp/tools/android-e2e.sh. Por isso o #1128 gerava a beta.74 e este diff não deve."
+  ],
+  "verification": [
+    {
+      "check": "bash -n, shellcheck e URBE_E2E_PARSE_CHECK",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "bash -n tests/android/urbe-update-preserve.sh saiu 0. shellcheck 0.9.0 nesse arquivo saiu 0 depois de ler os bounds sem word splitting. URBE_E2E_PARSE_CHECK=1 saiu 0: versionCode 1, lastUpdateTime igual reprova, uninstall com o mesmo firstInstallTime reprova, vault apagado devolve 10, retention_code(10,0)=10. Isso não fala com adb."
+    },
+    {
+      "check": "android-e2e.sh idêntico à main e affected() sem produto",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cmp do android-e2e.sh com o blob da main 9630602 coincidiu. python lifecycle.affected nos três caminhos deste PR imprimiu []. O caminho tools/android-e2e.sh, que não está no diff, imprimiria ['urbe']."
+    },
+    {
+      "check": "android-runtime-smoke no emulador",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não executado neste head. O job do PR é quem deve mostrar data preserved e o discriminante com status 10. Emulador não é aparelho."
+    }
+  ],
+  "known_issues": [
+    "Quando o job passar, a prova continua sendo emulador x86_64 API 35, pacote app.urbe.nativepreview. Não é aparelho, não é o canal beta app.urbe.csharp, não é o APK arm64 publicado e não exercita o seletor SAF.",
+    "versionCode da prévia pode continuar 1. O script registra isso e não edita csproj.",
+    "O #1128 foi fechado porque o script em csharp/tools gerava a beta.74. Esta branch substitui aquele caminho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar no log de android-runtime-smoke a preservação e o status 10, e no integrador que release_products não inclui urbe.",
+    "Não adicionar a label integrar e não fazer merge. A classe do workflow é control-plane, visível como crítica, e não é extreme: ADD-0035 não pede review do proprietário no head."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Não muda formato de dados, csproj, estágio nem o portão. O workflow só passa a chamar um script em tests/."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "affected() não marca urbe, então esta mudança não prepara release do canal legado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O emulador, quando rodar, fica nomeado como emulador em known_issues."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O parser e o affected() têm evidência. O emulador deste head continua pending até o log do job."
+    }
+  ],
+  "cost": "Um job android-runtime-smoke a mais no CI público. Nenhum serviço pago e nenhuma release.",
+  "reuse_assessment": [
+    {
+      "subject": "android-inplace-update-probe",
+      "status": "product-specific",
+      "rationale": "O roteiro usa o pacote de prévia e o hook URBE_EMULATOR do Urbe. Fica em tests/ para não parecer mudança do app instalado. Não há segundo produto consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": ["control-plane"],
+    "reason": "Abner autorizou mudança no workflow em 14/12/2026 (chat com Doug). urbe-checks.yml está na classe control-plane da política e não está na classe extreme. ADD-0035 deixa essa classe visível e integra quando o estado combinado está verde, sem label integrar."
+  }
+}
