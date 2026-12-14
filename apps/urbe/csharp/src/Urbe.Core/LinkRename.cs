@@ -126,6 +126,45 @@ public static partial class LinkRename
         }
     }
 
+    /// <summary>
+    /// F4: the destinations of the Markdown links of a note (<c>[texto](Nota.md)</c>, <c>![](foto.png)</c>, reference
+    /// definitions) that point into the vault: not addresses (https:, mailto:), not a bare <c>#trecho</c>, not inside code.
+    /// Each is given as written and as the vault path candidates it can mean, in the order the Urbe opens a target (from the
+    /// note's folder, then from the root), with the line (1-based) where it is.
+    /// </summary>
+    public static IReadOnlyList<MarkdownTarget> MarkdownTargets(string content, string notePath)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var result = new List<MarkdownTarget>();
+        if (!content.Contains("](", StringComparison.Ordinal) && !content.Contains("]:", StringComparison.Ordinal)) return result;
+        var code = CodeSpans(content);
+        var folder = Folder(notePath ?? "");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in MarkdownLinkRegex().Matches(content).Concat(ReferenceRegex().Matches(content))
+                     .Select(m => (Whole: m, Href: m.Groups["href"])).OrderBy(t => t.Href.Index))
+        {
+            if (InCode(code, group.Whole.Index, group.Whole.Length)) continue;
+            var href = group.Href.Value;
+            if (href.StartsWith('<') && href.EndsWith('>')) href = href[1..^1];
+            if (href.Length == 0 || href.StartsWith('#') || href.StartsWith("//", StringComparison.Ordinal) || SchemeRegex().IsMatch(href)) continue;
+            int cut = href.IndexOfAny(['#', '?']);
+            var written = cut >= 0 ? href[..cut] : href;
+            if (written.Length == 0) continue;
+            string decoded;
+            try { decoded = written.Contains('%', StringComparison.Ordinal) ? Uri.UnescapeDataString(written) : written; }
+            catch (UriFormatException) { continue; }
+            decoded = decoded.Replace('\\', '/');
+            var candidates = new List<string>();
+            if (!decoded.StartsWith('/') && Join(folder, decoded) is { } fromNote) candidates.Add(fromNote);
+            if (Join("", decoded) is { } fromRoot && !candidates.Contains(fromRoot)) candidates.Add(fromRoot);
+            if (!seen.Add(decoded)) continue;
+            int line = 1;
+            for (int i = 0; i < group.Href.Index; i++) if (content[i] == '\n') line++;
+            result.Add(new MarkdownTarget(decoded, candidates, line));
+        }
+        return result;
+    }
+
     private static bool InCode(List<(int Start, int End)> code, int start, int length)
     {
         foreach (var c in code) if (start < c.End && start + length > c.Start) return true;
@@ -254,3 +293,6 @@ public static partial class LinkRename
 
     private static string Key(string value) => value.Trim().ToLowerInvariant();
 }
+
+/// <summary>A Markdown link destination of a note: as decoded, the vault paths it can mean and its line.</summary>
+public sealed record MarkdownTarget(string Target, IReadOnlyList<string> Candidates, int Line);

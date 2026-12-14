@@ -341,7 +341,7 @@ public sealed partial class MainView : Grid
     {
         if (Editor.Current is not { } note || _store is null) return;
         using var index = new KnowledgeIndex(_store);
-        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, SemanticDiagnosticsOfOpenNote());
+        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, index.Unresolved(note.Path), SemanticDiagnosticsOfOpenNote());
     }
 
     public async Task InitializeAsync()
