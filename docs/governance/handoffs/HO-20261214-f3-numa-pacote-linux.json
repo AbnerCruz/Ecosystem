@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-f3-numa-pacote-linux",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:18:55Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "P60-4",
+  "component": "urbe",
+  "state": "review",
+  "branch": "doug/f3-numa-pacote-linux-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/desktop-packaging/package-linux.sh",
+    "tests/desktop-packaging/test-package-linux.py",
+    "tests/desktop-packaging/LINUX.md",
+    "docs/governance/handoffs/HO-20261214-f3-numa-pacote-linux.json"
+  ],
+  "work_completed": [
+    "FATO: o script e o teste da Mai em b18e202b57bf13c90144003162fb249980c8cdc0 (branch mai/p60-numa-linux-package-20261212, 179 linhas em apps/urbe/csharp/tools/) foram trazidos para tests/desktop-packaging/. O crédito está no commit e no cabeçalho dos arquivos. A autoria Git daquele commit é Abner Cruz; esta recuperação não reescreve esse autor.",
+    "DECISÃO do coordenador: os dois scripts ficam em tests/, não em apps/urbe/csharp/tools/. FATO: lifecycle.affected() na main devolve [] para estes caminhos e ['urbe'] para apps/urbe/csharp/tools/package-linux.sh. O publish continua a partir de apps/urbe/csharp, resolvido pela raiz do git.",
+    "FATO: a nota de uso é tests/desktop-packaging/LINUX.md. A branch mai/m1-pacote-windows-20261214 (9cfc49af) já ocupa o mesmo diretório com package-windows.py e test-package-windows.py, sem README.md. O nome LINUX.md evita disputar um README comum.",
+    "O script gera, num diretório novo, Numa-Linux-x64.tar.gz e SHA256SUMS.txt, com BUILD-INFO channel=local-unsigned. Não assina, não instala, não anexa a release e não muda canal. Nenhum workflow foi editado."
+  ],
+  "verification": [
+    {
+      "check": "bash -n, shellcheck 0.9.0 e python3 tests/desktop-packaging/test-package-linux.py",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "78cd8929b48cd4a5e12f52246ead1c731ba8e30e",
+      "evidence": "No commit 78cd8929b48cd4a5e12f52246ead1c731ba8e30e: bash -n saiu 0, shellcheck 0.9.0 saiu 0, unittest 4/4 OK (arquivo estável, modos 0755/0644, uid/gid 0, mtime do commit, BUILD-INFO, recusa de checkout sujo, publish incompleto e saída existente). O dotnet do teste é falso. Não executa Urbe."
+    },
+    {
+      "check": "lifecycle.affected sem produto",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "78cd8929b48cd4a5e12f52246ead1c731ba8e30e",
+      "evidence": "python import de .github/integrator/lifecycle.py (não editado) na main 09bffc801: affected() dos quatro caminhos deste PR imprimiu []. O caminho apps/urbe/csharp/tools/package-linux.sh, fora do diff, imprimiu ['urbe']."
+    }
+  ],
+  "known_issues": [
+    "O teste não gera o tar.gz real nem abre a interface Avalonia. Não houve instalação, assinatura nem execução do binário Urbe. Linux headless desta sessão não é aparelho e não é o desktop de uso (ADD-0035).",
+    "urbe-checks.yml não ganhou passo. FATO: a autorização do proprietário citada para workflow cobriu só P60-A3. INFERÊNCIA: consistency no CI roda Check.cs e não este python. Incluir o teste no CI do produto pede autorização no #1109.",
+    "Diretório tests/desktop-packaging/ também está na frente Windows (mai/m1-pacote-windows-20261214, 9cfc49af), com arquivos diferentes. Se os dois PRs passarem a editar o mesmo path, a reconciliação é merge semântico."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar no status ecosystem/integration que a classe não é distribution e que release_products não inclui urbe. Não adicionar a label integrar e não fazer merge.",
+    "Não editar .github/workflows sem autorização expressa no #1109."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/ROADMAP.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/adr/0014-fluxo-multiagente-minimo.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base_commit, arquivos, verificações automated e tested_commit do commit dos scripts."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Não muda boundary, contrato, csproj, workflow, política nem formato de dados. Só script de teste, nota de uso e este handoff."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "affected() não marca urbe. Não há bump de versão, PATCHNOTES nem release."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues diz que headless e o dotnet falso não são aparelho nem execução da interface."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "bash -n, shellcheck, unittest e affected() têm comando e resultado neste handoff."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "O empacotador permanece teste do Numa. Não foi extraído para platform/ nem tools/."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "O pacote é local e sem assinatura. Não exige distribuir o Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-linux-portable-package",
+      "status": "product-specific",
+      "rationale": "O publish é o head Urbe.Desktop do Numa, self-contained linux-x64, com metadados locais. Não há segundo consumidor nem contrato compartilhado."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Arquivos em tests/desktop-packaging/ e handoff. Fora das zonas distribution, extreme e de produto. Sem escalada."
+  },
+  "cost": "nenhum gasto de API paga, infraestrutura ou créditos"
+}
