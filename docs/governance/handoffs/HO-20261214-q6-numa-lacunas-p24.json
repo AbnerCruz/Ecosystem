@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-q6-numa-lacunas-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T20:37:24Z",
+  "timestamp": "2026-12-14T20:37:40Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -10,7 +10,7 @@
   "task_id": "ECO-1107",
   "component": "urbe",
   "state": "review",
-  "branch": "doug/q6-numa-lacunas-p24-20261214",
+  "branch": "cursor/q6-numa-lacunas-p24-cb52",
   "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
   "commit": "c097a8477d8eb175ff6f729ab7ffdbf5ad7fbade",
   "pr": null,
