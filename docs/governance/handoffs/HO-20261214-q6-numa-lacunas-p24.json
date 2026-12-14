@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "cursor/q6-numa-lacunas-p24-cb52",
   "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
-  "commit": "c097a8477d8eb175ff6f729ab7ffdbf5ad7fbade",
+  "commit": "f37b5322da20f4646f43c5d7fb32d2af9cf95ea0",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -35,7 +35,7 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, ImportBinaryKeepBothTests 2/2; consistency 22/22; integration-gates ok. Headless não é aparelho. SHA tip da Q6 após rebase na F4 sem beta.75.",
-      "tested_commit": "c097a8477d8eb175ff6f729ab7ffdbf5ad7fbade"
+      "tested_commit": "f37b5322da20f4646f43c5d7fb32d2af9cf95ea0"
     },
     {
       "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
