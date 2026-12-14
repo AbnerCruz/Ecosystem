@@ -13,7 +13,7 @@
   "branch": "doug/q7-numa-migracao-beta70-20261214",
   "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1134",
   "files_changed": [
     "apps/urbe/csharp/tests/Urbe.Core.Tests/Compat/Beta70CompatTests.cs",
     "tests/fixtures/numa-beta70/Casa.md",
