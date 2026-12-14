@@ -2650,7 +2650,7 @@
     },
     {
       "id": "DEC-0075",
-      "status": "pending",
+      "status": "decided",
       "component": "urbe",
       "blocking": false,
       "title": "Numa: alvos Web e iOS do mandato #1107 frente à retirada do alvo Web/PWA (ADD-0020/ADR-0032)",
@@ -2677,7 +2677,11 @@
       "related": [
         "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
         "docs/adr/0032-urbe-ui-nativa-sem-webview.md"
-      ]
+      ],
+      "decision": "Alternativa B — B — Sim para Web, adiar iOS e macOS assinado até haver conta Apple autorizada (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1120).",
+      "decidedAt": "2026-12-14",
+      "record": "docs/governance/responses/DEC-0075.md",
+      "consequencesApplied": false
     },
     {
       "id": "DEC-0076",
