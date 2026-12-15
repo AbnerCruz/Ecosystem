@@ -105,7 +105,7 @@ public sealed partial class MainView
         var description = $"{inspection.DocumentCount} documento(s) e {inspection.AssetCount} arquivo(s). Os documentos serão incorporados ao vault atual, mantendo suas pastas e referências."
             + (plan.Attachments.Count > 0 ? $" {plan.Attachments.Count} anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto." : "")
             + (plan.Skipped.Count > 0 ? $" {plan.Skipped.Count} arquivo(s) de tipos que o Numa não grava (ou metadados) ficam de fora." : "")
-            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com conteúdo diferente e serão mantidos como estão." : "");
+            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com outro texto: o atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome." : "");
         if (await Dialogs.ChooseAsync("Documentos para incorporar", [new DialogItem("Continuar")], description) is null)
         {
             ShowLifeNotice("Importação cancelada.");
@@ -348,9 +348,10 @@ public sealed record ImportDocumentsPlan(IReadOnlyList<(string Path, string Cont
 public static class ImportDocuments
 {
     /// <summary>The selection's text documents (under the target folder when one is chosen) against the
-    /// vault's: new ones are written, identical ones are left alone, different ones are KEPT as they are
-    /// (the native vault has no backup-and-replace yet); attachments the app writes (pictures, PDFs, audio, video) are
-    /// created when new and kept when a file is already there; other files and hidden metadata are skipped.</summary>
+    /// vault's: new ones are written, identical ones are left alone, and a different text is kept beside the
+    /// current note as “nome (importado).md” so neither copy is dropped. Attachments the app writes (pictures,
+    /// PDFs, audio, video) are created when new and kept when a file is already there; other files and hidden
+    /// metadata are skipped.</summary>
     public static ImportDocumentsPlan Plan(ImportInspection inspection, IReadOnlyDictionary<string, string> current, string? targetFolder,
         IReadOnlySet<string>? attachments = null)
     {
@@ -358,6 +359,7 @@ public static class ImportDocuments
         var made = new List<(string, byte[])>();
         var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in current) existing[pair.Key] = pair.Value;
+        var taken = new HashSet<string>(existing.Keys, StringComparer.OrdinalIgnoreCase);
         var added = new List<(string, string)>();
         var kept = new List<string>();
         var skipped = new List<string>();
@@ -381,11 +383,35 @@ public static class ImportDocuments
             var text = new UTF8Encoding(false, true).GetString(file.Bytes.Span);
             if (existing.TryGetValue(path, out var old))
             {
-                if (old == text) unchanged++; else kept.Add(path);
+                if (old == text) unchanged++;
+                else
+                {
+                    kept.Add(path);
+                    var copy = FreeImportName(path, taken);
+                    taken.Add(copy);
+                    added.Add((copy, text));
+                }
             }
-            else added.Add((path, text));
+            else
+            {
+                added.Add((path, text));
+                taken.Add(path);
+            }
         }
         return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made };
+    }
+
+    /// <summary>"Pasta/Nota (importado).md", free among the vault and the copies already planned.</summary>
+    private static string FreeImportName(string path, HashSet<string> taken)
+    {
+        int slash = path.LastIndexOf('/');
+        var folder = slash >= 0 ? path[..(slash + 1)] : "";
+        var file = path[(slash + 1)..];
+        int dot = file.LastIndexOf('.');
+        var (name, extension) = dot > 0 ? (file[..dot], file[dot..]) : (file, "");
+        var candidate = folder + name + " (importado)" + extension;
+        for (int n = 2; taken.Contains(candidate); n++) candidate = folder + name + " (importado " + n + ")" + extension;
+        return candidate;
     }
 
 }
