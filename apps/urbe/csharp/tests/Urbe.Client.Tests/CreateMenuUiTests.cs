@@ -199,11 +199,15 @@ public sealed partial class HeadlessUiTests
         Assert.True(await Session.Dispatch<bool>(async () =>
         {
             var (view, window, vault, dir) = await OpenCreateVault(root =>
-                File.WriteAllText(Path.Combine(root, "foto.png"), "original"));
+            {
+                File.WriteAllText(Path.Combine(root, "foto.png"), "original");
+                if (mixed) File.WriteAllText(Path.Combine(root, "mapa.png"), "mapa original");
+            });
             try
             {
-                view.ImportPicker = folder => Task.FromResult<ImportSelection?>(Files(folder,
-                    ("foto.png", "recebida"), (mixed ? "Comece.md" : "Outra.md", "texto")));
+                view.ImportPicker = folder => Task.FromResult<ImportSelection?>(mixed
+                    ? Files(folder, ("foto.png", "recebida"), ("mapa.png", "recebido"), ("Comece.md", "texto"))
+                    : Files(folder, ("foto.png", "recebida"), ("Outra.md", "texto")));
                 string message = "";
                 await PickFromNotesMenu(view, "Importar arquivos", async () =>
                 {
@@ -212,11 +216,12 @@ public sealed partial class HeadlessUiTests
                     message = string.Join(" ", view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
                     ClickButtonWithText(view.Dialogs, "Continuar");
                 });
-                Assert.Contains("1 anexo já existe", message);
-                Assert.Contains("não será copiado", message);
+                Assert.Contains(mixed ? "2 anexos já existem" : "1 anexo já existe", message);
+                Assert.Contains(mixed ? "não serão copiados" : "não será copiado", message);
                 Assert.Equal(mixed, message.Contains("(importado)"));
                 Assert.Equal("original", File.ReadAllText(Path.Combine(vault, "foto.png")));
-                Assert.Single(Directory.GetFiles(vault, "*.png"));
+                Assert.Equal(mixed ? 2 : 1, Directory.GetFiles(vault, "*.png").Length);
+                if (mixed) Assert.Equal("mapa original", File.ReadAllText(Path.Combine(vault, "mapa.png")));
                 Assert.Equal("texto", File.ReadAllText(Path.Combine(vault, mixed ? "Comece (importado).md" : "Outra.md")));
                 return true;
             }

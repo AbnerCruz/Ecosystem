@@ -71,6 +71,16 @@ public sealed class ImportKeepBothTests
         Assert.Equal("original", Assert.Single(current).Value);
     }
 
+    [Fact]
+    public async Task NoteWithSameNameAsEmptyFolderUsesFreeSiblingInTargetFolder()
+    {
+        var inspection = await Inspect("A.md", "nova");
+        var plan = ImportDocuments.Plan(inspection, new Dictionary<string, string>(), "Notas",
+            folders: ["notas/a.MD", "Notas/A (importado).md"]);
+        Assert.Equal(("Notas/A (importado 2).md", "nova"), Assert.Single(plan.New));
+        Assert.Empty(plan.Attachments);
+    }
+
     private static async Task<ImportInspection> Inspect(string path, string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

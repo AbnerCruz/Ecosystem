@@ -101,11 +101,29 @@ public sealed partial class MainView
             return;
         }
 
-        var plan = ImportDocuments.Plan(inspection, _contents, folder is { Length: > 0 } ? folder : null, _attachments);
+        IEnumerable<string>? folders = _library?.Folders;
+        try
+        {
+            if (_vault is not null && await _vault.ListFolderPathsAsync() is { } currentFolders)
+                folders = currentFolders;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            await Dialogs.AlertAsync("Não foi possível conferir as pastas", StorageProblems.Explain(ex));
+            return;
+        }
+        var plan = ImportDocuments.Plan(inspection, _contents, folder, _attachments, folders);
+        var copies = plan.Kept.Count - plan.SkippedAttachments;
         var description = $"{inspection.DocumentCount} documento(s) e {inspection.AssetCount} arquivo(s). Os documentos serão incorporados ao vault atual, mantendo suas pastas e referências."
             + (plan.Attachments.Count > 0 ? $" {plan.Attachments.Count} anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto." : "")
             + (plan.Skipped.Count > 0 ? $" {plan.Skipped.Count} arquivo(s) de tipos que o Numa não grava (ou metadados) ficam de fora." : "")
-            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com outro texto: o atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome." : "");
+            + (copies > 0 ? $" {copies} nota(s) com nome em uso serão gravadas com “ (importado)” no nome, sem substituir o conteúdo atual." : "")
+            + (plan.SkippedAttachments switch
+            {
+                0 => "",
+                1 => " 1 anexo já existe. O arquivo atual será mantido e o recebido não será copiado.",
+                var count => $" {count} anexos já existem. Os arquivos atuais serão mantidos e os recebidos não serão copiados."
+            });
         if (await Dialogs.ChooseAsync("Documentos para incorporar", [new DialogItem("Continuar")], description) is null)
         {
             ShowLifeNotice("Importação cancelada.");
@@ -341,6 +359,7 @@ public sealed partial class MainView
 public sealed record ImportDocumentsPlan(IReadOnlyList<(string Path, string Content)> New, IReadOnlyList<string> Kept,
     IReadOnlyList<string> Skipped, int Unchanged)
 {
+    public int SkippedAttachments { get; init; }
     /// <summary>UC-63: the new attachments (pictures, PDFs, audio, video) to create beside the documents.</summary>
     public IReadOnlyList<(string Path, byte[] Bytes)> Attachments { get; init; } = [];
 }
@@ -353,7 +372,7 @@ public static class ImportDocuments
     /// PDFs, audio, video) are created when new and kept when a file is already there; other files and hidden
     /// metadata are skipped.</summary>
     public static ImportDocumentsPlan Plan(ImportInspection inspection, IReadOnlyDictionary<string, string> current, string? targetFolder,
-        IReadOnlySet<string>? attachments = null)
+        IReadOnlySet<string>? attachments = null, IEnumerable<string>? folders = null)
     {
         var files = new HashSet<string>(attachments ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
         var made = new List<(string, byte[])>();
@@ -361,8 +380,19 @@ public static class ImportDocuments
         foreach (var pair in current) existing[pair.Key] = pair.Value;
         string Destination(string path) => string.IsNullOrEmpty(targetFolder) ? path : targetFolder + "/" + path;
         var taken = new HashSet<string>(existing.Keys, StringComparer.OrdinalIgnoreCase);
-        // An incoming note may already own a copy name, even if it sorts later.
-        foreach (var incoming in inspection.Files.Values) taken.Add(Destination(incoming.Path));
+        var directories = new HashSet<string>(folders ?? [], StringComparer.OrdinalIgnoreCase);
+        // Reserve parent directories even when their first child sorts after a conflicting note.
+        void ReservePath(string path)
+        {
+            taken.Add(path);
+            for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
+                directories.Add(path[..slash]);
+        }
+        foreach (var path in existing.Keys) ReservePath(path);
+        foreach (var path in files) ReservePath(path);
+        foreach (var incoming in inspection.Files.Values) ReservePath(Destination(incoming.Path));
+        taken.UnionWith(directories);
+        int skippedAttachments = 0;
         var added = new List<(string, string)>();
         var kept = new List<string>();
         var skipped = new List<string>();
@@ -373,7 +403,7 @@ public static class ImportDocuments
             if (path.Split('/').Any(s => s.StartsWith('.'))) { skipped.Add(path); continue; }
             if (IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)))
             {
-                if (files.Contains(path) || existing.ContainsKey(path)) kept.Add(path);
+                if (files.Contains(path) || existing.ContainsKey(path)) { kept.Add(path); skippedAttachments++; }
                 else if (file.Bytes.Length > 32L * 1024 * 1024) skipped.Add(path);
                 else { made.Add((path, file.Bytes.ToArray())); files.Add(path); }
                 continue;
@@ -384,7 +414,7 @@ public static class ImportDocuments
                 continue;
             }
             var text = new UTF8Encoding(false, true).GetString(file.Bytes.Span);
-            if (existing.TryGetValue(path, out var old))
+            if (existing.TryGetValue(path, out var old) || directories.Contains(path))
             {
                 if (old == text) unchanged++;
                 else
@@ -400,7 +430,7 @@ public static class ImportDocuments
                 added.Add((path, text));
             }
         }
-        return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made };
+        return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made, SkippedAttachments = skippedAttachments };
     }
 
     /// <summary>"Pasta/Nota (importado).md", free among the vault and the copies already planned.</summary>
