@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-u0-p23-formulario",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T03:08:52Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/u0-p23-20261215",
+  "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
+  "commit": "e7c27428bdb2e0b8ef658d2288dd3004607f6d17",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1142",
+  "files_changed": [
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/Docs/AppDocs.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Data.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Semantics.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MarkdownReader.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/DataBlockView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TableFormBlockView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataTableView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/VisualSurface.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/TableFormBlock.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TableFormBlockUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedTableInNoteUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TableFormBlockTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Data/TypedTableInNoteTests.cs",
+    "docs/governance/handoffs/HO-20261215-u0-p23-formulario.json"
+  ],
+  "work_completed": [
+    "Núcleo 3430bc7 preservado. Interface e testes de 2f90117dd6dd compostos após #1137. O formulário atualiza a leitura local sem sync e preserva rascunhos. Bloqueia gravação em outro cofre.",
+    "Composição após #1143 em 02faecbf. Preservada a edição pelo Inspetor, histórico das betas .75 e .76, manifesto e notas alinhados à candidata beta.77. Sem Q4 ou P24."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests Linux .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2063/2063 na repetição isolada com tests/fixtures/numa-beta70. Primeira execução concorrente teve 5 falhas por fixture ausente e uma de tempo.",
+      "tested_commit": "c4456cf20b0e54c94093eabde2253132b0de3067"
+    },
+    {
+      "check": "Urbe.Client.Tests Avalonia headless",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "8/8 com filtros HeadlessUiTests.TableForm_*, TypedTableBlock_* e SemanticInspector_*. Verificados rascunho preservado, recusa após troca de banco, validação, clique duplo, referências, leitura e reabertura.",
+      "tested_commit": "c4456cf20b0e54c94093eabde2253132b0de3067"
+    },
+    {
+      "check": "Urbe.Core.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2071/2071 no Linux .NET 10.0.405. Em paralelo a outras compilações, abertura de 2.000 notas em 1044 ms excedeu 800 ms. Reexecução isolada sem alterar o limite.",
+      "tested_commit": "e7c27428bdb2e0b8ef658d2288dd3004607f6d17"
+    },
+    {
+      "check": "Avalonia headless TableForm_*, TypedTableBlock_* e SemanticInspector_*",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "8/8 no Linux .NET 10.0.405.",
+      "tested_commit": "e7c27428bdb2e0b8ef658d2288dd3004607f6d17"
+    },
+    {
+      "check": "Pré-voo local do integrador",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "lifecycle.py prepare e Check.cs --integration-gates da main 02faecbf em cópia local, Urbe beta.77, gate=ok, distribution, requires_owner=false.",
+      "tested_commit": "e7c27428bdb2e0b8ef658d2288dd3004607f6d17"
+    }
+  ],
+  "known_issues": [
+    "Sem prova instalada Android desta candidata. Tabelas locais sem sincronização."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar CI da head, combinação oficial e publicação. Testar o pacote instalado antes de declarar a jornada concluída."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Avalonia headless e suíte de núcleo não comprovam a jornada instalada."
+    }
+  ]
+}

@@ -23,11 +23,23 @@ public sealed class DataBlockView : Border
     public string? Error { get; private set; }
     /// <summary>The chart shown, when the block ends with a “gráfico …” step.</summary>
     public Image? Chart { get; private set; }
-    public Task Reading { get; }
+    public Task Reading { get; private set; }
+    private readonly string _code;
+    private readonly Func<string, Task<string?>> _readText;
+    private int _generation;
+    private bool _readsTable;
+
+    internal void RefreshTableSource()
+    {
+        if (_readsTable)
+            Reading = LoadAsync(_code, _readText);
+    }
 
     public DataBlockView(string code, double size, Func<string, Task<string?>> readText)
     {
         _size = size;
+        _code = code;
+        _readText = readText;
         Child = _panel;
         Padding = new Thickness(12, 10);
         BorderThickness = new Thickness(1);
@@ -39,6 +51,7 @@ public sealed class DataBlockView : Border
 
     private async Task LoadAsync(string code, Func<string, Task<string?>> readText)
     {
+        var generation = ++_generation;
         // the sources the block names are read first (async), then the steps run off the UI thread
         var texts = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var line in code.Replace("\r", "").Split('\n'))
@@ -48,15 +61,25 @@ public sealed class DataBlockView : Border
             if (colon <= 0 || t[..colon].Trim().ToLowerInvariant() is not ("fonte" or "source" or "de" or "from")) continue;
             var path = t[(colon + 1)..].Trim().Trim('"');
             if (path.IndexOf('#') is > 0 and var hash) path = path[..hash].Trim();
+            _readsTable |= TypedTableSource.NameOf(path) is not null;
             texts[path] = await readText(path);
             if (texts[path] is null && !Path.HasExtension(path)) texts[path + ".md"] = await readText(path + ".md");
         }
+        DataResult? result = null;
+        string? error = null;
         try
         {
-            Result = await Task.Run(() => DataBlock.Run(code, p => texts.GetValueOrDefault(p)));
+            result = await Task.Run(() => DataBlock.Run(code, p => texts.GetValueOrDefault(p)));
         }
-        catch (InvalidDataException ex) { Error = ex.Message; }
-        await Dispatcher.UIThread.InvokeAsync(Show);
+        catch (InvalidDataException ex) { error = ex.Message; }
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (generation != _generation) return;
+            Result = result;
+            Error = error;
+            Chart = null;
+            Show();
+        });
     }
 
     private void Show()

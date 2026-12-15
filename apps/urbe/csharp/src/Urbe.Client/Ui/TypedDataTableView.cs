@@ -289,8 +289,13 @@ public sealed class TypedDataTableView : Border
     /// <summary>Shows the store as it is now (another device's changes arrived by sync).</summary>
     public void Refresh()
     {
+        var table = Selected;
+        var draft = _news.ToDictionary(pair => pair.Key, pair => pair.Value.Text);
         if (Selected is null || _store.GetType(Selected) is null) Selected = _store.Types.FirstOrDefault()?.Name;
         Rebuild();
+        if (Selected == table)
+            foreach (var (field, text) in draft)
+                if (_news.TryGetValue(field, out var box)) box.Text = text;
     }
 
     private void Rebuild(string? focus = null)
