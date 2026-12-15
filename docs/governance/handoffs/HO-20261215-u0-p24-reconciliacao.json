@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-u0-p24-reconciliacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T06:06:08Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/u0-p24-reconciliado-20261215",
+  "base_commit": "0b27ff6d9e1a3bbc7e8023f8cde49fd69752fbd3",
+  "commit": "245cb41e3367f39016c0d9e6e58946c9903fe864",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportKeepBothTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "docs/governance/handoffs/HO-20261214-f4-numa-auditoria-p24.json",
+    "docs/governance/handoffs/HO-20261215-u0-p24-reconciliacao.json",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md"
+  ],
+  "work_completed": [
+    "Matriz de 31 requisitos e handoff de #1133 preservados integralmente como evidência histórica de 14/12. #1141 contém a revisão da prova de importação. Nenhum dos PRs originais foi alterado.",
+    "Composição de 93b498e com a main pós-P23. Valem o histórico único de Mutations.ApplyAsync e a identidade plugin:revisor da main. A captura adicional CapturePluginRewriteAsync descrita na auditoria histórica não integra esta candidata.",
+    "Importação reserva nomes recebidos antes de gerar cópias, inclusive sob equivalência de caixa. Cálculo percentual preservado. Revisão Sol 6.2 confirmou seis arquivos de produto e testes sobre a base, sem Q4, versão ou mudança de CI."
+  ],
+  "verification": [
+    {
+      "check": "Importação, histórico e cinco casos de formulário P23",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "245cb41e3367f39016c0d9e6e58946c9903fe864",
+      "evidence": "14/14 no Linux .NET 10. Testes do cliente em Avalonia headless e planejamento em memória. Matemática no Core."
+    },
+    {
+      "check": "MathPercentOfTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "245cb41e3367f39016c0d9e6e58946c9903fe864",
+      "evidence": "4/4 no Linux .NET 10. Testes do cliente em Avalonia headless e planejamento em memória. Matemática no Core."
+    }
+  ],
+  "known_issues": [
+    "A reserva de arquivos não cobre conflito com pasta existente ou necessária para outro arquivo importado.",
+    "O aviso de conflito de texto também aparece para anexos, embora o anexo já existente seja mantido sem criar cópia.",
+    "Sem prova instalada deste recorte."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Manter em rascunho. Reproduzir conflitos com pastas, distinguir a mensagem de anexos e conferir os checks antes de propor promoção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A gravação do plugin conserva o caminho canônico e a captura única de histórico."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A matriz original permanece histórica. As verificações desta composição são listadas separadamente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "plugin-note-history",
+      "status": "product-specific",
+      "rationale": "O histórico de Versões anteriores é do Numa. Nenhum outro produto consome PluginHost."
+    },
+    {
+      "subject": "import-keep-both",
+      "status": "product-specific",
+      "rationale": "A cópia ao lado na incorporação de documentos é do vault do Numa."
+    },
+    {
+      "subject": "percent-of-phrase",
+      "status": "product-specific",
+      "rationale": "A leitura de N% de quantidade está no calculador do Numa. Não há segundo consumidor."
+    }
+  ]
+}
