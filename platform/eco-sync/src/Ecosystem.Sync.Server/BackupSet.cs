@@ -186,6 +186,9 @@ public static class BackupSet
             foreach (var p in new[] { target, target + "-wal", target + "-shm", target + "-journal" })
                 if (File.Exists(p)) throw new BackupException($"já existe {p}: mova o arquivo atual para outro lugar antes de restaurar (nada é sobrescrito)");
 
+        if (carryRevocationsFrom is not null && !File.Exists(carryRevocationsFrom))
+            throw new BackupException($"arquivo de revogações não encontrado: {carryRevocationsFrom}");
+
         var hasAuthz = File.Exists(Path.Combine(directory, AuthzFile));
         Place(Path.Combine(directory, SyncFile), syncDb);
         if (hasAuthz) Place(Path.Combine(directory, AuthzFile), authzDb);
@@ -193,7 +196,6 @@ public static class BackupSet
         var carried = 0;
         if (carryRevocationsFrom is not null)
         {
-            if (!File.Exists(carryRevocationsFrom)) throw new BackupException($"arquivo de revogações não encontrado: {carryRevocationsFrom}");
             _ = new SqliteAuthorization(authzDb);   // creates the schema when the set had no authorization file
             using var src = new SqliteConnection(Cs(carryRevocationsFrom, SqliteOpenMode.ReadOnly));
             using var dst = new SqliteConnection(Cs(authzDb, SqliteOpenMode.ReadWrite));
