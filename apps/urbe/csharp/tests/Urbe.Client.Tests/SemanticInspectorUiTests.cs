@@ -1,11 +1,13 @@
 using Avalonia.Controls;
+using Avalonia.Automation;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Urbe.Client;
 using Urbe.Core.Semantics;
 
 namespace Urbe.Client.Tests;
 
-/// <summary>Numa semantic Inspector (dossier 09 §9 #3): read-only panel over the real vault session (headless; not DEVICE).</summary>
+/// <summary>Numa semantic Inspector (dossier 09 §9 #3): inspection without implicit writes over the real vault session (headless; not DEVICE).</summary>
 public sealed partial class HeadlessUiTests
 {
     [Fact]
@@ -50,7 +52,8 @@ public sealed partial class HeadlessUiTests
                     Assert.Matches(@"^.+/sym-aaaa1111$", i.Identity!);
                     Assert.Equal(["Capitulo.md", "Capitulo2.md"], i.Consumers.Select(c => c.Path).OrderBy(p => p));
                     Assert.Contains(panel.Lines, l => l == "Claudio");
-                    Assert.Contains(panel.Lines, l => l.StartsWith("Somente leitura"));
+                    Assert.Contains(panel.GetLogicalDescendants().OfType<Button>(), b =>
+                        AutomationProperties.GetName(b) == "Editar valor de @PersonagemA" && b.IsEnabled);
                     await Pump(30);
                     Snapshot(window, $"native-semantic-inspector-resolved-{tag}.png");
 
@@ -108,6 +111,8 @@ public sealed partial class HeadlessUiTests
                 view.ShowSemanticInspector("D");
                 Assert.Equal(SemanticInspectionState.Ambiguous, panel.Inspection!.State);
                 Assert.Equal(2, panel.Inspection.Candidates.Count);
+                Assert.DoesNotContain(panel.GetLogicalDescendants().OfType<Button>(), b =>
+                    AutomationProperties.GetName(b)?.StartsWith("Editar valor de @", StringComparison.Ordinal) == true);
                 await Pump(30);
                 Snapshot(window, "native-semantic-inspector-ambiguous-phone.png");
                 window.Close();

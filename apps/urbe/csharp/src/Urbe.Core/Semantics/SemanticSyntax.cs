@@ -145,6 +145,8 @@ public static partial class SemanticSyntax
         {
             var start = lineStarts[i];
             var end = i + 1 < lineStarts.Count ? lineStarts[i + 1] - 1 : source.Length;
+            // LineStarts omits the empty line after a terminal newline.
+            if (end > start && source[end - 1] == '\n') end--;
             if (end > start && source[end - 1] == '\r') end--;
             if (end <= start) continue;
             var line = source.AsSpan(start, end - start);
