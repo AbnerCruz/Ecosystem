@@ -147,7 +147,8 @@ public class HubLoaderTests
         {
             "/acme/hubrepo/main/ecosystem.json" => Ok(eco),
             "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok(profile),
-            "/repos/acme/hubrepo/releases" => Ok($$"""
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-v"}}}"""),
+            "/repos/acme/hubrepo/releases" => Ok($"""
                 [
                   { "tag_name": "alpha-v2.0.0", "draft": true },
                   { "tag_name": "alpha-v1.0.0", "assets": [
@@ -168,8 +169,58 @@ public class HubLoaderTests
         Assert.Null(ArtifactDownloader.Ineligible(choice));
         Assert.False(choice.Stale);
         Assert.Empty(snapshot.Timeline.Notes);
-        Assert.Equal(3, fake.Urls.Count);
+        Assert.Equal(4, fake.Urls.Count);
         Assert.All(fake.Urls, url => Assert.False(url.Contains("governance") || url.Contains("ROADMAP")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(bool catalogAvailable)
+    {
+        var digest = new string('a', 64);
+        var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok("""
+              {"components":{"urbe":{"type":"product","status":"active","name":"Numa"}}}
+              """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok("""
+              {"status":"current","entries":[{"component":"urbe","channels":[
+               {"id":"urbe-ecosystem-release","kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
+              """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => catalogAvailable
+                ? Ok("""{"products":{"urbe":{"tagPrefix":"urbe-csharp-v"}}}""") : Status(HttpStatusCode.ServiceUnavailable),
+            "/repos/acme/hubrepo/releases" => Ok($"""
+              [
+                {"tag_name":"urbe-v1.8.3"},
+                {"tag_name":"urbe-csharp-v2.0.0-beta.75","draft":true},
+                {"tag_name":"lunet2d-v1.0.0"},
+                {"tag_name":"urbe-csharp-v2.0.0-beta.74","prerelease":true,"assets":[
+                  {"name":"Urbe-CSharp-2.0.0-beta.74-Android.apk","size":48256000,"digest":"sha256:{{digest}}",
+                   "browser_download_url":"https://github.com/acme/hubrepo/releases/download/urbe-csharp-v2.0.0-beta.74/Urbe-CSharp-2.0.0-beta.74-Android.apk"}]}
+              ]
+              """),
+            _ => Status(HttpStatusCode.NotFound),
+        });
+        var snapshot = await loader.LoadLibraryAsync(T);
+        var line = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections).Lines);
+        var history = ReleaseHistoryBuilder.Build(snapshot, "urbe");
+        var choices = ArtifactCatalog.Choices(snapshot);
+        if (!catalogAvailable)
+        {
+            Assert.Equal("Catálogo indisponível.", line.Detail);
+            Assert.Equal(ReleaseHistoryState.Unavailable, history.State);
+            Assert.Empty(choices);
+            Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+            return;
+        }
+
+        Assert.Contains("urbe-csharp-v2.0.0-beta.74", line.Detail);
+        Assert.Equal("2.0.0-beta.74", Assert.Single(history.Releases).Version);
+        var choice = Assert.Single(choices);
+        Assert.Equal("urbe-csharp-v2.0.0-beta.74", choice.Tag);
+        Assert.Null(ArtifactDownloader.Ineligible(choice));
+        Assert.False(InstallationPolicy.Evaluate(null, choice, null, null, explicitConsent: true).Allowed);
     }
 
     [Fact]

@@ -6,6 +6,33 @@ namespace Hub.Core;
 public static class DistributionReader
 {
     public const string ProfilePath = "docs/distribution/current.profile.json";
+    internal const string AutomaticReleasesPath = "docs/distribution/automatic-releases.json";
+
+    // Read-only projection of published tag namespaces. This is not package trust.
+    internal static IReadOnlyDictionary<string, string>? ReadAutomaticTagPrefixes(Datum<string> source)
+    {
+        if (source.Availability != Availability.Derived || source.Value is null) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(source.Value);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("products", out var products) ||
+                products.ValueKind != JsonValueKind.Object) return null;
+
+            var prefixes = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var product in products.EnumerateObject())
+            {
+                if (product.Value.ValueKind != JsonValueKind.Object ||
+                    Str(product.Value, "tagPrefix") is not { } prefix ||
+                    !prefix.StartsWith(product.Name + "-", StringComparison.Ordinal) ||
+                    !prefix.EndsWith("-v", StringComparison.Ordinal) ||
+                    !prefix.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-') ||
+                    !prefixes.TryAdd(product.Name, prefix)) return null;
+            }
+            return prefixes;
+        }
+        catch (JsonException) { return null; }
+    }
 
     internal static bool IsCurrentProfile(Datum<string> profile)
     {

@@ -41,14 +41,30 @@ public sealed class HubLoader
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var eco = files.ReadTextAsync("ecosystem.json", ct);
         var profile = files.ReadTextAsync(DistributionReader.ProfilePath, ct);
-        await Task.WhenAll(eco, profile).ConfigureAwait(false);
+        var automatic = files.ReadTextAsync(DistributionReader.AutomaticReleasesPath, ct);
+        await Task.WhenAll(eco, profile, automatic).ConfigureAwait(false);
 
         // Versão no código e versão publicada são informações distintas.
         var products = eco.Result.Value is { } json ? EcosystemReader.ReadProducts(json, _ => null, eco.Result.Source) : [];
         var channels = ReadChannels(products, profile.Result);
+        var prefixes = DistributionReader.ReadAutomaticTagPrefixes(automatic.Result);
+        bool missedDirectPublication = false;
+        foreach (var product in products)
+        {
+            var entry = channels[product.Id];
+            if (entry.Value is not { TagPrefix: not null } direct) continue;
+            if (prefixes is null)
+            {
+                missedDirectPublication = true;
+                channels[product.Id] = Datum<ReleaseChannel>.Missing(entry.Source, "prefixos atuais de publicação indisponíveis");
+            }
+            else if (prefixes.TryGetValue(product.Id, out var prefix))
+                channels[product.Id] = Datum<ReleaseChannel>.From(direct with { TagPrefix = prefix }, entry.Source);
+        }
+
         var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
         return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
-            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profile.Result));
+            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication);
     }
 
     public async Task<HubSnapshot> LoadAsync(CancellationToken ct = default)
