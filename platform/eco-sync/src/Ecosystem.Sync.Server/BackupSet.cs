@@ -178,7 +178,12 @@ public static class BackupSet
     /// Restores a verified set to paths that must not exist. <paramref name="carryRevocationsFrom"/> is the moved-aside authorization
     /// file, when readable: its revocations are added to the restored one (revocations only grow).
     /// </summary>
-    public static RestoreResult Restore(string directory, string syncDb, string authzDb, string? carryRevocationsFrom = null)
+    public static RestoreResult Restore(string directory, string syncDb, string authzDb, string? carryRevocationsFrom = null) =>
+        RestoreCore(directory, syncDb, authzDb, carryRevocationsFrom,
+            static (staged, target) => File.Move(staged, target, overwrite: false));
+
+    internal static RestoreResult RestoreCore(string directory, string syncDb, string authzDb, string? carryRevocationsFrom,
+        Action<string, string> publish)
     {
         var problems = Verify(directory);
         if (problems.Count > 0) throw new BackupException("conjunto recusado: " + string.Join("; ", problems));
@@ -220,12 +225,12 @@ public static class BackupSet
                 if (Path.Exists(stagedAuthz + "-wal") || Path.Exists(stagedAuthz + "-shm") || Path.Exists(stagedAuthz + "-journal"))
                     throw new BackupException("a autorização preparada ainda possui arquivos auxiliares");
                 using (var f = new FileStream(stagedAuthz, FileMode.Open, FileAccess.ReadWrite)) f.Flush(flushToDisk: true);
-                File.Move(stagedAuthz, authzDb, overwrite: false);
+                publish(stagedAuthz, authzDb);
                 authzPublished = true;
             }
             // The operator must keep the service stopped. Publishing history last and rolling back
             // authorization on a handled publication failure is not a crash-atomic two-file move.
-            File.Move(stagedSync, syncDb, overwrite: false);
+            publish(stagedSync, syncDb);
             return new RestoreResult(carried, hasAuthz);
         }
         catch
