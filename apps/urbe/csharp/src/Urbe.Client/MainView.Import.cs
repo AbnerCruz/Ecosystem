@@ -40,11 +40,15 @@ public sealed partial class MainView
         _importBusy = true;
         try
         {
-            var mode = await Dialogs.ChooseAsync("O que deseja importar?",
+            List<DialogItem> options =
             [
                 new DialogItem("Arquivos", UrbeTheme.Icons.Upload, "Selecione um ou vários arquivos. O Numa identifica automaticamente o conteúdo."),
                 new DialogItem("Pasta inteira", UrbeTheme.Icons.Folder, "Selecione um vault ou uma pasta com seus documentos.")
-            ]);
+            ];
+            if (_vault is FolderVaultStorage)
+                options.Add(new DialogItem("Restaurar em nova pasta", UrbeTheme.Icons.Restore,
+                    "Escolha um ZIP do Numa e uma pasta local para criar outro cofre com as notas e tabelas."));
+            var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);
             if (mode is null) return;
             ImportSelection? selection;
             try { selection = await PickImportAsync(mode == 1); }
@@ -54,7 +58,8 @@ public sealed partial class MainView
                 return;
             }
             if (selection is null) return;
-            await ImportSelectionAsync(selection, folder);
+            if (mode == 2) await RestoreLocalCopyAsync(selection);
+            else await ImportSelectionAsync(selection, folder);
         }
         finally { _importBusy = false; }
     }

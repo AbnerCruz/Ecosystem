@@ -44,7 +44,6 @@ public sealed partial class HeadlessUiTests
                 reopened.SaveExport = bytes => { zip = bytes; return Task.FromResult<bool?>(true); };
                 await reopened.ExportAsync();
                 Assert.Null(reopened.TypedDataPanel);
-                exportWindow.Close();
 
                 Assert.NotNull(zip);
                 var selection = new ImportSelection([new ImportSource("backup.zip",
@@ -52,12 +51,52 @@ public sealed partial class HeadlessUiTests
                 var error = await Assert.ThrowsAsync<InvalidDataException>(async () => await ImportPipeline.InspectAsync(selection, cancellationToken: TestContext.Current.CancellationToken));
                 Assert.Contains("Guarde o backup completo", error.Message);
 
-                var restoreVault = Path.Combine(dir, "Destino");
-                var restoreTyped = Path.Combine(dir, "typed-destino");
-                VaultArchive.RestoreEmpty(VaultArchive.Import(zip), restoreVault, restoreTyped);
+                reopened.ImportPicker = _ => Task.FromResult<ImportSelection?>(selection);
+                var restoreVault = Path.Combine(dir, "Numa restaurado");
+                async Task<Task> StartRestore()
+                {
+                    var flow = reopened.ImportAsync();
+                    await UntilDialogSays(reopened, "O que deseja importar?");
+                    ClickButtonWithText(reopened.Dialogs, "Restaurar em nova pasta");
+                    return flow;
+                }
+
+                reopened.RestoreParentPicker = () => Task.FromResult<string?>(vault);
+                var nested = await StartRestore();
+                await UntilDialogSays(reopened, "Não foi possível restaurar");
+                ClickButtonWithText(reopened.Dialogs, "Ok");
+                await nested;
+                Assert.False(Directory.Exists(Path.Combine(vault, "Numa restaurado")));
+
+                reopened.RestoreParentPicker = () => Task.FromResult<string?>(dir);
+                var cancel = await StartRestore();
+                await UntilDialogSays(reopened, "Criar cofre restaurado?");
+                ClickButtonWithText(reopened.Dialogs, "Cancelar");
+                await cancel;
+                Assert.False(Directory.Exists(restoreVault));
+
+                var restore = await StartRestore();
+                await UntilDialogSays(reopened, "Criar cofre restaurado?");
+                ClickButtonWithText(reopened.Dialogs, "Criar cópia");
+                await UntilDialogSays(reopened, "Cópia criada");
+                ClickButtonWithText(reopened.Dialogs, "Ok");
+                await restore;
                 Assert.Equal(note, File.ReadAllText(Path.Combine(restoreVault, "Personagens.md")));
-                using var store = FileTypedDataStore.Open(restoreTyped);
+                Assert.Equal(note, File.ReadAllText(Path.Combine(vault, "Personagens.md")));
+
+                var duplicate = await StartRestore();
+                await UntilDialogSays(reopened, "Não foi possível restaurar");
+                ClickButtonWithText(reopened.Dialogs, "Ok");
+                await duplicate;
+                exportWindow.Close();
+
+                var (copy, copiedWindow) = await OpenSemanticVaultAsync(dir, restoreVault);
+                copy.ShowTypedData();
+                Assert.True(copy.TypedDataPanel!.Table.Select("Estoque"));
+                var store = (ITypedDataStore)typeof(MainView).GetField("_typedStore",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(copy)!;
                 Assert.Equal("Parafuso", Assert.Single(store.List("Estoque")).Values["Item"]!.GetValue<string>());
+                copiedWindow.Close();
                 return true;
             }
             finally
