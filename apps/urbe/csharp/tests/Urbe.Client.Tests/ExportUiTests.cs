@@ -4,6 +4,8 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Urbe.Client;
+using Urbe.Core;
+using Urbe.Core.Data.Typed;
 
 namespace Urbe.Client.Tests;
 
@@ -13,6 +15,58 @@ public sealed partial class HeadlessUiTests
     [Fact]
     public async Task Export_ZipsTheWholeVaultLikeTheOriginal() =>
         Assert.True(await Session.Dispatch(ExportScenario, CancellationToken.None));
+
+    [Fact]
+    public async Task Export_IncludesPersistedTablesWithoutOpeningTheTablePanel() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-backup-" + Guid.NewGuid().ToString("N"));
+            var vault = Path.Combine(dir, "Origem");
+            Directory.CreateDirectory(vault);
+            const string note = "@PersonagemA = Claudio\n";
+            File.WriteAllText(Path.Combine(vault, "Personagens.md"), note);
+            var typedRoot = MainView.TypedDataFolder;
+            var statePath = UrbeApp.LocalStatePath;
+            MainView.TypedDataFolder = Path.Combine(dir, "typed");
+            UrbeApp.LocalStatePath = Path.Combine(dir, "app", "state.json");
+            try
+            {
+                var (view, window) = await OpenSemanticVaultAsync(dir, vault);
+                view.ShowTypedData();
+                var table = view.TypedDataPanel!.Table;
+                Assert.True(table.CreateTable("Estoque", "Item:texto"), table.Error);
+                Assert.True(table.AddRow(new Dictionary<string, string> { ["Item"] = "Parafuso" }), table.Error);
+                window.Close();
+
+                var (reopened, exportWindow) = await OpenSemanticVaultAsync(dir, vault);
+                Assert.Null(reopened.TypedDataPanel);
+                byte[]? zip = null;
+                reopened.SaveExport = bytes => { zip = bytes; return Task.FromResult<bool?>(true); };
+                await reopened.ExportAsync();
+                Assert.Null(reopened.TypedDataPanel);
+                exportWindow.Close();
+
+                Assert.NotNull(zip);
+                var selection = new ImportSelection([new ImportSource("backup.zip",
+                    _ => ValueTask.FromResult<Stream>(new MemoryStream(zip)))]);
+                var error = await Assert.ThrowsAsync<InvalidDataException>(async () => await ImportPipeline.InspectAsync(selection));
+                Assert.Contains("Guarde o backup completo", error.Message);
+
+                var restoreVault = Path.Combine(dir, "Destino");
+                var restoreTyped = Path.Combine(dir, "typed-destino");
+                VaultArchive.RestoreEmpty(VaultArchive.Import(zip), restoreVault, restoreTyped);
+                Assert.Equal(note, File.ReadAllText(Path.Combine(restoreVault, "Personagens.md")));
+                using var store = FileTypedDataStore.Open(restoreTyped);
+                Assert.Equal("Parafuso", Assert.Single(store.List("Estoque")).Values["Item"]!.GetValue<string>());
+                return true;
+            }
+            finally
+            {
+                MainView.TypedDataFolder = typedRoot;
+                UrbeApp.LocalStatePath = statePath;
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }, CancellationToken.None));
 
     private static async Task<bool> ExportScenario()
     {
@@ -48,7 +102,7 @@ public sealed partial class HeadlessUiTests
 
             _ = view.ShowSettingsAsync();
             Dispatcher.UIThread.RunJobs();
-            Assert.Contains("Cópia de segurança de todas as notas", Menu(view));
+            Assert.Contains("Cópia de segurança das notas e tabelas de dados", Menu(view));
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
             for (int i = 0; i < 20 && view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
 
