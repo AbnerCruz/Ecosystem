@@ -237,7 +237,7 @@ public static class BackupSet
         {
             SqliteConnection.ClearAllPools();
             foreach (var path in new[] { stagedSync, stagedAuthz, stagedAuthz + "-wal", stagedAuthz + "-shm", stagedAuthz + "-journal" })
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
         }
     }
 
