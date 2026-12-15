@@ -1,0 +1,73 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261211-integrador-head-pelo-sha",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-11T13:00:00Z",
+  "agent": {
+    "id": "claude-duet",
+    "kind": "ai-agent"
+  },
+  "task_id": "INTEGRADOR-1110",
+  "component": "integrator",
+  "state": "review",
+  "branch": "fix/integrador-head-pelo-sha",
+  "base_commit": "6e90b2c7e260f1df00495561da2aa617fcd7a668",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/integrator/simulate.sh",
+    "docs/governance/handoffs/HO-20261211-integrador-head-pelo-sha.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: desde pelo menos 05/12/2026 toda execução bem-sucedida do integrate.yml escolhia o PR #1089 e terminava em 'O PR #1089 mudou durante o planejamento'. A ref refs/pull/1089/head do GitHub ficou parada em c9a31f7 enquanto o branch e a API do PR apontam para 603bb06; prepare() comparava o head planejado com essa ref, abortava sem gravar status e a próxima execução escolhia o mesmo PR. Nenhum outro PR (ex.: #1092, #1106) era avaliado.",
+    "prepare() passa a conferir o head pela API do PR (a mesma fonte da fila, headRefOid) e busca o commit exato pelo SHA (com a ref do PR só como alternativa). A ref refs/pull/N/head não decide mais nada.",
+    "Falha ao ler o head pela API (3 tentativas) não é tratada como 'PR mudou': a execução falha visível, sem status nem integração, e a seguinte tenta de novo sem exigir commit novo.",
+    "Busca do commit com 3 tentativas. Se ainda assim não vier, o PR recebe status 'bloqueado' no head e a fila segue para o próximo; ele é reavaliado sozinho quando a main avançar ou o PR receber commit novo.",
+    "simulate.sh: cenários de ref velha (head real avaliado e integrado), head inacessível (bloqueado, não repetido contra a mesma main), dois PRs elegíveis (a fila passa para o próximo) e API indisponível (falha visível; o mesmo PR é avaliado quando a API volta).",
+    "Revisão da Mai no canal #1109 (comentário 7620944359) apontou os casos de API e de fetch transitórios; incorporados."
+  ],
+  "verification": [
+    {
+      "check": "bash -n .github/integrator/integrate.sh e simulate.sh",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "sintaxe válida nos dois scripts."
+    },
+    {
+      "check": "git fetch origin <sha> contra o GitHub",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "o head atual do #1089 (603bb06) é obtido pelo SHA e reconhecido como commit, embora refs/pull/1089/head aponte para c9a31f7."
+    }
+  ],
+  "known_issues": [
+    "Limite: se o commit do head não vier depois das 3 tentativas, o PR fica 'bloqueado' naquele head contra aquela main. Se for o único PR elegível e a main não avançar, ele só volta à fila com um commit novo no PR; a recuperação do GitHub sozinha não o recoloca. Nova tentativa com espera fica para revisão própria (apontado pela Mai no #1109).",
+    "Sem .NET no ambiente do agente: simulate.sh e Check.cs rodam no CI deste PR (Foundation consistency checks), não localmente.",
+    "#1089 foi convertido em rascunho pela Mai em 11/12; a execução seguinte do integrador já avaliou outro candidato (#1092), sem esta correção. A correção evita que a mesma situação volte a travar a fila."
+  ],
+  "blockers": [
+    "Classe extreme (muda o próprio integrador): só integra com a review do proprietário no head (ADD-0035)."
+  ],
+  "next_actions": [
+    "Depois de integrar, conferir que a execução seguinte do integrate.yml avalia um PR (status 'testando' ou resultado) em vez de 'mudou durante o planejamento'."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Mudança do integrador registrada neste handoff e no PR."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Pedido do proprietário em conversa em 11/12/2026; integração só com a review dele no head."
+    }
+  ]
+}
