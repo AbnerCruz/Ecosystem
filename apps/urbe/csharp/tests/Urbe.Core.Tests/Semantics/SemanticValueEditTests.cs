@@ -5,10 +5,14 @@ namespace Urbe.Core.Tests.Semantics;
 
 public class SemanticValueEditTests
 {
-    [Fact]
-    public void EditsOnlyTheDeclarationAndPreservesAnchorAndReference()
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r\nTexto seguinte")]
+    public void EditsOnlyTheDeclarationAndPreservesAnchorAndReference(string suffix)
     {
-        var declaration = new SemanticNote("a", "Pessoa.md", "@PersonagemA = Claudio ^sym-abc\r\n");
+        var declaration = new SemanticNote("a", "Pessoa.md", "@PersonagemA = Claudio ^sym-abc" + suffix);
         var consumer = new SemanticNote("b", "História.md", "Olá @PersonagemA\n");
         var index = SemanticIndex.Build([declaration, consumer]);
         var symbol = Assert.Single(index.Symbols);
@@ -16,7 +20,7 @@ public class SemanticValueEditTests
         Assert.True(plan.Ok);
         var edit = Assert.Single(plan.Edits);
         Assert.Equal(declaration.Text, edit.Before);
-        Assert.Equal("@PersonagemA = Helena ^sym-abc\r\n", edit.After);
+        Assert.Equal("@PersonagemA = Helena ^sym-abc" + suffix, edit.After);
         var updated = index.With(declaration with { Text = edit.After });
         Assert.Equal("Helena", updated.ValueOf(Assert.Single(updated.Symbols)).Text);
         Assert.Equal(symbol.Id, Assert.Single(updated.Symbols).Id);
