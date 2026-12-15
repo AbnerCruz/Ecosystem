@@ -1,0 +1,110 @@
+using Urbe.Client;
+using Urbe.Core;
+using Urbe.Core.Data.Typed;
+
+namespace Urbe.Client.Tests;
+
+public sealed class DocumentTreeRestoreTests : IDisposable
+{
+    readonly string root = Path.Combine(Path.GetTempPath(), "q4-tree-" + Guid.NewGuid().ToString("N"));
+    string Database(string identity) => Path.Combine(root, identity);
+    public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+    private sealed class Target : IRestoreParent, INewVaultTree
+    {
+        public string Name => "Nova";
+        public string Identity { get; set; } = "copy";
+        public Dictionary<string, byte[]> Files { get; } = [];
+        public bool Created, Complete;
+        public string? Fault;
+        public Action? OnWrite;
+        public INewVaultTree Create(CancellationToken token) { Created = true; return this; }
+        public void CreateFile(string path, byte[] bytes)
+        {
+            if (path != DocumentTreeRestore.Pending && Fault == "write") throw new IOException("provider");
+            Files.Add(path, bytes.ToArray());
+            if (path != DocumentTreeRestore.Pending) OnWrite?.Invoke();
+        }
+        public byte[] ReadFile(string path) => Fault == "corrupt" && path != DocumentTreeRestore.Pending ? [0] : Files[path];
+        public void Finish()
+        {
+            if (Fault == "finish") throw new IOException("commit");
+            Complete = Files.Remove(DocumentTreeRestore.Pending);
+        }
+        public void Dispose() { }
+    }
+
+    private VaultArchiveImportResult Backup()
+    {
+        using var store = FileTypedDataStore.Open(Database("active"));
+        store.Commit([DataOp.CreateType(new TypeDef("Itens", 1, [new("Nome", FieldKind.Text)])),
+            DataOp.Insert("Itens", new Dictionary<string, object?> { ["Nome"] = "Caneta" }, id: "r1")]);
+        return VaultArchive.Import(VaultArchive.Export([new VaultFile("Pasta/Nota.md", "@A = Claudio"u8.ToArray()),
+            new VaultFile("anexo.bin", new byte[] { 0, 255, 1 })],
+            new VaultArchiveExportOptions { TypedDataSnapshot = store.ConsistentSnapshot() }).Bytes);
+    }
+
+    [Fact]
+    public void VerifiedTreeOpensWithItsOwnDatabase()
+    {
+        var target = new Target();
+        var backup = Backup();
+        Assert.Empty(DocumentTreeRestore.Write(backup, target, "active", Database, null, TestContext.Current.CancellationToken));
+        Assert.True(target.Complete);
+        Assert.Equal(2, target.Files.Count);
+        foreach (var file in backup.Files.Values) Assert.Equal(file.Bytes.ToArray(), target.Files[file.Path]);
+        using var restored = FileTypedDataStore.Open(Database("copy"));
+        Assert.Equal("Caneta", restored.Get("Itens","r1")!.Values["Nome"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("write")]
+    [InlineData("corrupt")]
+    [InlineData("finish")]
+    public void FailureNeverPublishesAnIncompleteTree(string fault)
+    {
+        var target = new Target { Fault = fault };
+        var backup = Backup();
+        var log = Path.Combine(Database("active"), "data.log");
+        var before = File.ReadAllBytes(log);
+        Assert.Throws<IOException>(() => DocumentTreeRestore.Write(backup, target, "active", Database, null, TestContext.Current.CancellationToken));
+        Assert.Equal(before, File.ReadAllBytes(log));
+        Assert.False(target.Complete);
+        Assert.True(target.Files.ContainsKey(DocumentTreeRestore.Pending));
+        Assert.Equal(fault == "finish", Directory.Exists(Database("copy")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CancelBeforeOrDuringWrite(bool during)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var target = new Target { OnWrite = cancellation.Cancel };
+        var backup = Backup();
+        if (!during) cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => DocumentTreeRestore.Write(backup, target, "active", Database, null, cancellation.Token));
+        Assert.Equal(during, target.Created);
+        Assert.False(target.Complete);
+        Assert.False(Directory.Exists(Database("copy")));
+    }
+
+    [Fact]
+    public void RefusesActiveIdentityWithoutWriting()
+    {
+        var target = new Target { Identity = "active" };
+        var backup = Backup();
+        Assert.Throws<IOException>(() => DocumentTreeRestore.Write(backup, target, "active", Database, null, TestContext.Current.CancellationToken));
+        Assert.Empty(target.Files);
+    }
+
+    [Fact]
+    public void RejectsModifiedSnapshotBeforeCreatingFolder()
+    {
+        var target = new Target();
+        var backup = Backup();
+        backup.TypedDataSnapshot![0] ^= 1;
+        Assert.Throws<InvalidDataException>(() => DocumentTreeRestore.Write(backup, target, "active", Database, null, TestContext.Current.CancellationToken));
+        Assert.False(target.Created);
+    }
+}

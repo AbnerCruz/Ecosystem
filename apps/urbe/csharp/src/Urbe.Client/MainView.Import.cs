@@ -45,7 +45,7 @@ public sealed partial class MainView
                 new DialogItem("Arquivos", UrbeTheme.Icons.Upload, "Selecione um ou vários arquivos. O Numa identifica automaticamente o conteúdo."),
                 new DialogItem("Pasta inteira", UrbeTheme.Icons.Folder, "Selecione um vault ou uma pasta com seus documentos.")
             ];
-            if (_vault is FolderVaultStorage)
+            if (_vault is FolderVaultStorage or IRestoreTreeHost)
                 options.Add(new DialogItem("Restaurar em nova pasta", UrbeTheme.Icons.Restore,
                     "Escolha um ZIP do Numa e uma pasta local para criar outro cofre com as notas e tabelas."));
             var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);

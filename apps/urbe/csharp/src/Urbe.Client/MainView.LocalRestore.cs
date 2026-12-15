@@ -60,8 +60,26 @@ public sealed partial class MainView
     {
         try
         {
-            if (_vault is not FolderVaultStorage { Folder: { } active } source) return;
+            var host = _vault;
+            var identity = host?.AtlasVaultSessionKey;
             var archive = await ReadRestoreArchiveAsync(selection);
+            if (host is IRestoreTreeHost provider && identity is not null)
+            {
+                if (await provider.PickRestoreParentAsync() is not { } destination) return;
+                if (!await Dialogs.ConfirmAsync("Criar cofre restaurado?",
+                    $"Criar {destination.Name} com {archive.Files.Count} arquivo(s) na pasta escolhida? O cofre aberto será mantido.",
+                    "Criar cópia")) return;
+                if (!ReferenceEquals(host, _vault) || host.AtlasVaultSessionKey != identity)
+                    throw new InvalidDataException("O cofre mudou. Inicie a restauração novamente.");
+                var installed = InstalledVersion;
+                var warnings = await Task.Run(() => DocumentTreeRestore.Write(archive, destination, identity,
+                    TypedDataDirectoryFor, installed, CancellationToken.None));
+                await Dialogs.AlertAsync(warnings.Count == 0 ? "Cópia criada" : "Cópia criada com avisos",
+                    $"Em Pasta no dispositivo, escolha {destination.Name} para abrir a cópia." +
+                    (warnings.Count == 0 ? "" : "\n" + string.Join("\n", warnings)));
+                return;
+            }
+            if (_vault is not FolderVaultStorage { Folder: { } active } source) return;
             if (await PickRestoreParentAsync() is not { } parent) return;
             var target = Path.Combine(Path.GetFullPath(parent), "Numa restaurado");
             var database = TypedDataDirectoryFor(target);

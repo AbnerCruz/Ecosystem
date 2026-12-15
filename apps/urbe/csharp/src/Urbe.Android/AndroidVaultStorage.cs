@@ -10,7 +10,7 @@ namespace Urbe.AndroidHost;
 
 /// <summary>Native Android SAF host, extracted from the already-tested MAUI AndroidVaultHost.
 /// The authority is the user's physical folder; no hidden app copy of notes.</summary>
-public sealed class AndroidVaultStorage : IUrbeVaultStorage
+public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTreeHost
 {
     private const string PreferenceKey = "urbe.native.android.vault.tree.v1";
     private const string DirectoryMime = "vnd.android.document/directory";
@@ -914,6 +914,8 @@ public sealed class AndroidVaultStorage : IUrbeVaultStorage
             {
                 token.ThrowIfCancellationRequested();
 
+                if (prefix.Length == 0 && entry.Name == DocumentTreeRestore.Pending)
+                    throw new InvalidDataException("Restauração incompleta. Escolha outro cofre ou restaure novamente.");
                 var path = prefix + entry.Name;
                 var uri = DocumentUri(tree, entry.DocumentId);
                 bool hide = hidden || entry.Name.StartsWith('.');
