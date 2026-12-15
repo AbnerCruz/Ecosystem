@@ -82,6 +82,25 @@ public sealed class BackupSetTests
     }
 
     [Fact]
+    public async Task MissingRevocationSource_RefusesBeforePublishingEitherDatabase()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "preflight", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+
+        Assert.Throws<BackupException>(() =>
+            BackupSet.Restore(set, sync, authz, Path.Combine(targetDir, "ausente.db")));
+        Assert.False(File.Exists(sync));
+        Assert.False(File.Exists(authz));
+    }
+
+    [Fact]
     public async Task VerifyRefuses_AnEditedCopy_AnEditedManifest_AMissingFile_AndANewerSchema()
     {
         await using var h = await TestHost.StartAsync();
