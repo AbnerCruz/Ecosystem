@@ -16,6 +16,57 @@ public sealed class VaultArchiveTypedDataTests : IDisposable
 
     string Dir(string name) => Path.Combine(_root, name);
 
+    // Q4 / P25: two local stores and explicit replay only. No service or authentication.
+    [Fact]
+    public void MigratedBackupRetainsOperationIdsAndExposesOfflineConflictAfterRestart()
+    {
+        var source = Dir("source");
+        var copy = Dir("copy");
+        var zip = Dir("backup.zip");
+        string canonical;
+        long checkpoint;
+        using (var first = FileTypedDataStore.Open(source))
+        {
+            first.Commit([DataOp.CreateType(new TypeDef("Estoque", 1, [new("Item", FieldKind.Text)])),
+                DataOp.Insert("Estoque", new Dictionary<string, object?> { ["Item"] = "Caneta" }, id: "r1")]);
+            first.Commit([DataOp.Migrate("Estoque", 1, [
+                new(MigrationKind.AddField, new FieldDef("Status", FieldKind.Text, Required: true, Default: "novo"))])]);
+            checkpoint = first.Seq;
+            canonical = first.ExportCanonical();
+            File.WriteAllBytes(zip, VaultArchive.Export([new VaultFile("Lista.md", "# Lista"u8.ToArray())],
+                new VaultArchiveExportOptions { TypedDataSnapshot = first.ConsistentSnapshot() }).Bytes.ToArray());
+        }
+
+        var original = File.ReadAllBytes(Path.Combine(source, "data.log"));
+        var archive = VaultArchive.Import(File.ReadAllBytes(zip));
+        Assert.Empty(VaultArchive.RestoreEmpty(archive, Dir("notes"), copy).Diagnostics);
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(source, "data.log")));
+        using var a = FileTypedDataStore.Open(source);
+        using (var b = FileTypedDataStore.Open(copy))
+        {
+            Assert.Equal(canonical, b.ExportCanonical());
+            foreach (var op in a.ReadOps(0)!)
+                Assert.Equal(OpOutcome.Duplicate, Assert.Single(b.Commit([op]).Outcomes));
+            Assert.Equal(checkpoint, b.Seq);
+            var row = Assert.Single(b.List("Estoque"));
+            Assert.Equal("novo", row.Values["Status"]!.GetValue<string>());
+            a.Commit([DataOp.Update("Estoque", "r1", row.Revision, new Dictionary<string, object?> { ["Status"] = "A" })]);
+            b.Commit([DataOp.Update("Estoque", "r1", row.Revision, new Dictionary<string, object?> { ["Status"] = "B" })]);
+        }
+
+        using var reopened = FileTypedDataStore.Open(copy);
+        var pending = Assert.Single(a.ReadOps(checkpoint)!);
+        var before = reopened.ExportCanonical();
+        var error = Assert.Throws<DataStoreException>(() => reopened.Commit([pending]));
+        Assert.Equal(DataErrorCode.Conflict, error.Code);
+        var conflict = Assert.Single(error.Conflicts);
+        Assert.Equal("Status", conflict.Field);
+        Assert.Equal("B", conflict.CurrentValue!.GetValue<string>());
+        Assert.Equal("A", conflict.AttemptedValue!.GetValue<string>());
+        Assert.Equal(before, reopened.ExportCanonical());
+        Assert.Equal("A", a.Get("Estoque", "r1")!.Values["Status"]!.GetValue<string>());
+    }
+
     [Fact]
     public void EmptyVaultRestoreBringsNotesTablesAndDeclarationsWithoutCopyingTheLiveFile()
     {
