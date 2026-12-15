@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-p24-reconciliacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T06:06:08Z",
+  "timestamp": "2026-12-15T06:12:16Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "verifying",
   "branch": "mai/u0-p24-reconciliado-20261215",
   "base_commit": "0b27ff6d9e1a3bbc7e8023f8cde49fd69752fbd3",
-  "commit": "245cb41e3367f39016c0d9e6e58946c9903fe864",
-  "pr": null,
+  "commit": "98c2c6abc6ec6c8b3b3ec724ddcee2f2835b2d9c",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1147",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -28,7 +28,8 @@
   "work_completed": [
     "Matriz de 31 requisitos e handoff de #1133 preservados integralmente como evidência histórica de 14/12. #1141 contém a revisão da prova de importação. Nenhum dos PRs originais foi alterado.",
     "Composição de 93b498e com a main pós-P23. Valem o histórico único de Mutations.ApplyAsync e a identidade plugin:revisor da main. A captura adicional CapturePluginRewriteAsync descrita na auditoria histórica não integra esta candidata.",
-    "Importação reserva nomes recebidos antes de gerar cópias, inclusive sob equivalência de caixa. Cálculo percentual preservado. Revisão Sol 6.2 confirmou seis arquivos de produto e testes sobre a base, sem Q4, versão ou mudança de CI."
+    "Importação reserva nomes recebidos antes de gerar cópias, inclusive sob equivalência de caixa. Cálculo percentual preservado. Revisão Sol 6.2 confirmou seis arquivos de produto e testes sobre a base, sem Q4, versão ou mudança de CI.",
+    "Diretórios existentes e caminhos-pai recebidos entram na reserva de nomes sem distinção de caixa. Diálogo distingue cópias de notas e anexos recebidos que ficam de fora. Sol 6.2 revisou o código e os três casos iniciais. Sem alteração na gravação binária."
   ],
   "verification": [
     {
@@ -44,16 +45,22 @@
       "result": "passed",
       "tested_commit": "245cb41e3367f39016c0d9e6e58946c9903fe864",
       "evidence": "4/4 no Linux .NET 10. Testes do cliente em Avalonia headless e planejamento em memória. Matemática no Core."
+    },
+    {
+      "check": "P24 diretórios, aviso de anexos e histórico",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "98c2c6abc6ec6c8b3b3ec724ddcee2f2835b2d9c",
+      "evidence": "Em b957747, 3/3 falharam antes da correção. Depois 13/13 passaram no Linux .NET 10, incluindo Avalonia headless em pastas temporárias. Pastas vazias, ocupadas e recebidas, conflito direto, nomes com caixa diferente, conteúdo da nota original e das cópias, aviso singular e plural, preservação de anexos e histórico único."
     }
   ],
   "known_issues": [
-    "A reserva de arquivos não cobre conflito com pasta existente ou necessária para outro arquivo importado.",
-    "O aviso de conflito de texto também aparece para anexos, embora o anexo já existente seja mantido sem criar cópia.",
-    "Sem prova instalada deste recorte."
+    "Sem prova instalada deste recorte.",
+    "O caso inverso de uma subpasta recebida sob um arquivo existente não foi alterado. A reserva usa a listagem anterior à confirmação, sem impedir mudanças externas posteriores."
   ],
   "blockers": [],
   "next_actions": [
-    "Manter em rascunho. Reproduzir conflitos com pastas, distinguir a mensagem de anexos e conferir os checks antes de propor promoção."
+    "Conferir CI do novo SHA e manter em rascunho até revisão da fila."
   ],
   "decisions_required": [],
   "normative_sources": [
