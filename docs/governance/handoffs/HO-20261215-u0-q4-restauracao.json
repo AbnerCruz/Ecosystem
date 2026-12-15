@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T05:36:26Z",
+  "timestamp": "2026-12-15T05:43:45Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,9 +12,13 @@
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
   "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
-  "commit": "8fd3638c4cb827e1be520fe1846640ea0b0095ac",
+  "commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
   "pr": null,
   "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Restore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
+    "apps/urbe/csharp/src/Urbe.Client/DocumentTreeRestore.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.LocalRestore.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
@@ -25,6 +29,7 @@
     "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/DocumentTreeRestoreTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ExportUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
     "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json",
@@ -34,7 +39,8 @@
     "Q4 isolado de ae32922f e main 39a74a58. Mantido o handoff histórico de #1135. Sem formulários, versão, sync ou publicação.",
     "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória.",
     "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa.",
-    "Importar arquivos → Restaurar em nova pasta no host FolderVaultStorage. Verifica ZIP, pede confirmação, cria Numa restaurado com banco associado à pasta de destino. Recusa aninhamento no cofre atual e destino ocupado. A cópia mantém preferências do usuário e não ativa plugins."
+    "Importar arquivos → Restaurar em nova pasta no host FolderVaultStorage. Verifica ZIP, pede confirmação, cria Numa restaurado com banco associado à pasta de destino. Recusa aninhamento no cofre atual e destino ocupado. A cópia mantém preferências do usuário e não ativa plugins.",
+    "SAF Android local com seleção temporária de pasta pai fora do cofre atual, confirmação e criação exclusiva de subpasta. Confere SHA-256 dos acompanhantes e relê arquivos. O marcador NUMA-RESTAURACAO-INCOMPLETA.txt na raiz bloqueia abertura até publicar o banco privado associado à URI da nova pasta. Sem ativar a cópia."
   ],
   "verification": [
     {
@@ -71,15 +77,44 @@
       "result": "passed",
       "evidence": "22/22. Histórico não verificado no clone raso e confronto ROADMAP × Issues sem instantâneo.",
       "tested_commit": "8fd3638c4cb827e1be520fe1846640ea0b0095ac"
+    },
+    {
+      "check": "DocumentTreeRestoreTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
+      "evidence": "8/8 em Linux com provedor simulado e banco em disco. Cancelamento antes e durante, falha de gravação ou conclusão, leitura divergente, snapshot alterado, identidade ativa e reabertura da tabela na cópia."
+    },
+    {
+      "check": "Avalonia headless Export_* e Import_*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
+      "evidence": "7/7 no Linux com pastas descartáveis."
+    },
+    {
+      "check": "Roslyn com Microsoft.Android.Ref.36 36.1.2",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
+      "evidence": "Compilação isolada de AndroidVaultStorage e métodos do seletor extraídos de MainActivity com Activity base. Aviso CS1701 de Java.Interop. Sem build de APK."
+    },
+    {
+      "check": "Check.cs local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
+      "evidence": "22/22 no clone raso, sem confronto online de Issues."
     }
   ],
   "known_issues": [
-    "Prova Avalonia headless Linux em pastas descartáveis. Sem validação instalada. A restauração local não é oferecida a URIs SAF Android. Importação genérica continua recusando ZIP com acompanhantes.",
-    "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*."
+    "Sem prova instalada ou provedor Android real. Apenas ExternalStorageProvider local. Cancelamento pela UI antes da confirmação. Token durante cópia exercitado apenas nos testes. Nome do marcador reservado na raiz.",
+    "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*.",
+    "No SAF, interrupção pode deixar pasta parcial e banco separado. Não há retomada automática. Repetir em pasta nova, sem apagar a anterior."
   ],
   "blockers": [],
   "next_actions": [
-    "Validar em host desktop instalado. Para SAF, usar transação nativa que recupere notas e banco privado após interrupção. Manter separado de #1142 e preservar #1135."
+    "Em bancada Android autorizada, testar seleção, cancelamento, falha de escrita, encerramento forçado, anexos com nomes exatos e reabertura pelo seletor com tabela e variável. Manter separado de #1142 e preservar #1135."
   ],
   "decisions_required": [],
   "normative_sources": [
