@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia.VisualTree;
 
 namespace Urbe.Client;
 
@@ -33,7 +34,7 @@ public sealed partial class MainView
     private string? ReadTypedTableSource(string source) =>
         OpenTypedStoreForNotes() is { } store ? Urbe.Core.Data.TypedTableSource.TryRead(store, source) : null;
 
-    /// <summary>The typed-table store of this vault for what a note reads: open when the person ever made a table here; reading creates nothing.</summary>
+    /// <summary>The typed-table store of this vault for what a note reads or writes (data blocks, forms): open when the person ever made a table here; reading creates nothing.</summary>
     private Urbe.Core.Data.Typed.ITypedDataStore? OpenTypedStoreForNotes()
     {
         try
@@ -42,6 +43,14 @@ public sealed partial class MainView
             return _typedStore;
         }
         catch (Exception ex) when (ex is Urbe.Core.Data.Typed.DataStoreException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Keep other forms and their unsaved values mounted when a row is added.
+    private void RefreshAfterTableForm()
+    {
+        TypedDataPanel?.Table.Refresh();
+        foreach (var block in Editor.Surface.GetVisualDescendants().OfType<Ui.DataBlockView>().ToArray())
+            block.RefreshTableSource();
     }
 
     /// <summary>A table changed: the open note is drawn again when a ```dados block of it reads a table.</summary>
