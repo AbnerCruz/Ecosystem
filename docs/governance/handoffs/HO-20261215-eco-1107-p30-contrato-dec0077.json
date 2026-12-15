@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-eco-1107-p30-contrato-dec0077",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T10:27:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/p30-contrato-dec0077-20261215",
+  "base_commit": "6493a41a66d33076fc5cf3cb09406ecb0d4aa29a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/eco/17-Contratos.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/handoffs/HO-20261215-eco-1107-p30-contrato-dec0077.json"
+  ],
+  "work_completed": [
+    "Alinha os dois documentos ao escopo já decidido em DEC-0077, mantendo pendente o ADR de aplicação e as provas multi-superfície. Nenhuma nova decisão, adoção de arquitetura concreta ou código."
+  ],
+  "verification": [
+    {
+      "check": "Rastreabilidade documental",
+      "kind": "manual",
+      "result": "passed",
+      "evidence": "Comparação direta com a resposta persistida DEC-0077; CI ainda pendente."
+    }
+  ],
+  "known_issues": [
+    "Não altera consequencesApplied e não autoriza migração, implantação ou gasto."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar no fluxo oficial e manter prova de duas superfícies dependente do ADR de aplicação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Reconhece decisão já registrada, sem selecionar aplicação estrutural."
+    }
+  ]
+}
