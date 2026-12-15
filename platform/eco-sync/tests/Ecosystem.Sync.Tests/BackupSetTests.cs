@@ -100,6 +100,46 @@ public sealed class BackupSetTests
         Assert.False(File.Exists(authz));
     }
 
+    [Theory]
+    [InlineData("mesmo")]
+    [InlineData("diretorio")]
+    [InlineData("pai-arquivo")]
+    [InlineData("sobreposto")]
+    public async Task ConflictingRestorePaths_RefuseBeforePublishingHistory(string collision)
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "paths", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        Directory.CreateDirectory(targetDir);
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+        switch (collision)
+        {
+            case "mesmo":
+                authz = Path.Combine(targetDir, ".", "sync.db");
+                break;
+            case "diretorio":
+                Directory.CreateDirectory(authz);
+                break;
+            case "pai-arquivo":
+                File.WriteAllText(authz, "manter");
+                authz = Path.Combine(authz, "child.db");
+                break;
+            case "sobreposto":
+                authz = Path.Combine(sync, "child.db");
+                break;
+        }
+
+        Assert.Throws<BackupException>(() => BackupSet.Restore(set, sync, authz));
+        Assert.False(Path.Exists(sync));
+        if (collision == "diretorio") Assert.True(Directory.Exists(authz));
+        if (collision == "pai-arquivo") Assert.Equal("manter", File.ReadAllText(Path.GetDirectoryName(authz)!));
+    }
+
     [Fact]
     public async Task VerifyRefuses_AnEditedCopy_AnEditedManifest_AMissingFile_AndANewerSchema()
     {
