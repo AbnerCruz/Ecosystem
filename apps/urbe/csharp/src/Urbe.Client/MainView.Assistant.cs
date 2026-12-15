@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Urbe.Core;
 using Urbe.Core.Assistant;
+using Urbe.Core.Mutation;
 
 namespace Urbe.Client;
 
@@ -451,12 +452,10 @@ public sealed partial class MainView : IAssistantApp
             AfterAssistantWrite(path);
             return _store.Get(path)!;
         }
-        await EnsureFolderAsync(DirOf(path));
-        await _vault!.CreateTextFileAsync(path, content);
-        var doc = _library!.AddNote(path, content, Now, "ai.agent");
-        _contents[path] = content;
+        // the one mutation path (NUM-R16): folder, file, document, event; the engine composed the seals
+        await Mutations.ApplyAsync(new NoteMutation(path, content, MutationActor.Assistant(null), MutationMode.Create, SealsManagedByEngine: true));
         AfterAssistantWrite(path);
-        return doc;
+        return _store.Get(path)!;
     }
 
     Task<UrbeDocument> IAssistantApp.SaveNoteAsync(UrbeDocument doc, string content) => SaveNoteForAssistantAsync(doc, content, null);
@@ -464,26 +463,17 @@ public sealed partial class MainView : IAssistantApp
     Task<UrbeDocument> IAssistantApp.SaveNoteAsync(UrbeDocument doc, string content, string by) => SaveNoteForAssistantAsync(doc, content, by);
 
     /// <summary>
-    /// CST-154: an agent's write keeps the text it replaced in "Versões anteriores", named after the agent (before,
-    /// only typing in the editor was kept: an agent's edit had no version to go back to but the run's Desfazer).
+    /// CST-154: an agent's write keeps the text it replaced in "Versões anteriores", named after the agent. NUM-R16: it
+    /// goes through the one mutation path, so it also carries the expected revision (the text the agent read) and the
+    /// "nota:salva" event.
     /// </summary>
     private async Task<UrbeDocument> SaveNoteForAssistantAsync(UrbeDocument doc, string content, string? by)
-    {
-        if (by is not null && !_historyReadOnly && _store?.Get(doc.Id) is { } before &&
-            _history.Capture(doc.Id, before.Path, before.Content, content, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), by))
-            _historyDirty = true;
-        if (_historyNote == doc.Path) _historyText = content; // the editor's next change starts from the agent's text
-        var saved = await SaveNoteBodyForAssistantAsync(doc, content);
-        await SaveHistoryAsync();
-        return saved;
-    }
-
-    private async Task<UrbeDocument> SaveNoteBodyForAssistantAsync(UrbeDocument doc, string content)
     {
         RequireWritable();
         bool editing = Editor.IsVisible && Editor.Current?.Path == doc.Path;
         if (editing && Editor.HasChanges) throw new InvalidOperationException("A nota " + doc.Path + " está aberta no editor com alterações não salvas. Salve ou descarte antes.");
-        await SaveNoteAsync(new CityNote(doc.Path, content), expectedUndoContent: null, sealsByEngine: true);
+        await Mutations.ApplyAsync(new NoteMutation(doc.Path, content, MutationActor.Assistant(by), MutationMode.Update,
+            NoteRevision.Of(doc.Content), SealsManagedByEngine: true));
         if (editing) Editor.Open(new CityNote(doc.Path, content));
         AfterAssistantWrite(doc.Path);
         return _store!.Get(doc.Id) ?? doc;
@@ -550,7 +540,9 @@ public sealed partial class MainView : IAssistantApp
         // Normal edits cannot pass a prior-version proof.
         if (!string.Equals(doc.Content, before, StringComparison.Ordinal))
         {
-            await SaveNoteAsync(new CityNote(doc.Path, before), expectedUndoContent: expectedAfter);
+            // the guard lets the exact inverse of the recorded AI operation through, nothing else
+            await Mutations.ApplyAsync(new NoteMutation(doc.Path, before, MutationActor.Assistant(null), MutationMode.Update,
+                NoteRevision.Of(expectedAfter), ExpectedUndoContent: expectedAfter));
             if (editing) Editor.Open(new CityNote(doc.Path, before));
             AfterAssistantWrite(doc.Path);
         }
