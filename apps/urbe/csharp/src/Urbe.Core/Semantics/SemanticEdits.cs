@@ -5,7 +5,7 @@ namespace Urbe.Core.Semantics;
 /// <summary>One note's text before and after a semantic change (the caller writes it through the verified path and can undo it).</summary>
 public sealed record SemanticNoteEdit(string NoteId, string Path, string Before, string After);
 
-public enum SemanticRefusal { None, InvalidName, SameName, NameTaken, UnknownSymbol, Cycle }
+public enum SemanticRefusal { None, InvalidName, SameName, NameTaken, UnknownSymbol, Cycle, InvalidValue }
 
 /// <summary>A planned change across notes. Nothing is applied by planning: <see cref="Inverse"/> is the undo.</summary>
 public sealed record SemanticPlan(IReadOnlyList<SemanticNoteEdit> Edits, SemanticRefusal Refusal, string? Message, string? SymbolId)
