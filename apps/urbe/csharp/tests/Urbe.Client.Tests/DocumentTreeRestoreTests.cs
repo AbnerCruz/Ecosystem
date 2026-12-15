@@ -111,6 +111,7 @@ public sealed class DocumentTreeRestoreTests : IDisposable
     [Theory]
     [InlineData("cancel")]
     [InlineData("write")]
+    [InlineData("finish")]
     public void RetryUsesFreshTreeAndPreservesOriginalAndFailedCopy(string fault)
     {
         var archive = Backup();
@@ -123,13 +124,26 @@ public sealed class DocumentTreeRestoreTests : IDisposable
         if (fault == "cancel") Assert.Throws<OperationCanceledException>(Restore);
         else Assert.Throws<IOException>(Restore);
         Assert.Equal(original, File.ReadAllBytes(log));
-        Assert.False(Directory.Exists(Database("copy")));
+        var failedDb = Database(failed.Identity);
+        Assert.Equal(fault == "finish", Directory.Exists(failedDb));
+        var published = fault == "finish"
+            ? Directory.GetFiles(failedDb, "*", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllBytes)
+            : new Dictionary<string, byte[]>();
+        if (fault == "finish") Assert.NotEmpty(published);
         var partial = failed.Files.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
         Assert.True(partial.ContainsKey(DocumentTreeRestore.Pending));
 
         var retry = new Target { Identity = "retry" };
         DocumentTreeRestore.Write(archive, retry, "active", Database, null, TestContext.Current.CancellationToken);
         Assert.True(retry.Complete);
+        Assert.Empty(retry.Files.Keys.Except(archive.Files.Keys));
+        foreach (var file in archive.Files.Values) Assert.Equal(file.Bytes.ToArray(), retry.Files[file.Path]);
+        Assert.Equal(fault == "finish", Directory.Exists(failedDb));
+        if (fault == "finish")
+        {
+            Assert.Equal(published.Count, Directory.GetFiles(failedDb, "*", SearchOption.AllDirectories).Length);
+            foreach (var entry in published) Assert.Equal(entry.Value, File.ReadAllBytes(entry.Key));
+        }
         Assert.Equal(original, File.ReadAllBytes(log));
         Assert.Equal(partial.Count, failed.Files.Count);
         foreach (var item in partial) Assert.Equal(item.Value, failed.Files[item.Key]);
