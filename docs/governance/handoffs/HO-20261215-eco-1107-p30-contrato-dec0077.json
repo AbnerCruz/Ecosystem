@@ -24,10 +24,10 @@
   ],
   "verification": [
     {
-      "check": "Rastreabilidade documental",
-      "kind": "manual",
-      "result": "passed",
-      "evidence": "Comparação direta com a resposta persistida DEC-0077; CI ainda pendente."
+      "check": "Consistência oficial da atualização documental",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A comparação com a resposta DEC-0077 foi factual por leitura. Aguardando CI da candidata; nenhum teste de execução."
     }
   ],
   "known_issues": [
