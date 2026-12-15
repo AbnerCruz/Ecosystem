@@ -14,8 +14,7 @@ namespace Urbe.Client;
 /// <summary>
 /// "Inspetor semântico" of the open note (dossier 09 §9 #3, ADR-0056): for a chosen <c>@Nome</c> it shows identity
 /// (<c>{noteId}/{marcador}</c>), current value, declaring note, what it depends on, its consumers (note, line, block) and
-/// diagnostics (missing, ambiguous, cycle). Read-only: it has no field to edit, no button that writes; changing a value is
-/// still editing the declaration line. Placed like "Conexões": 360 px at the right of the editor, the whole width minus 8 px
+/// diagnostics (missing, ambiguous, cycle). An explicit edit asks the host to verify and update the declaration. Placed like "Conexões": 360 px at the right of the editor, the whole width minus 8 px
 /// on each side up to 600 px.
 /// </summary>
 public sealed class SemanticInspectorPanel : Border
@@ -91,6 +90,8 @@ public sealed class SemanticInspectorPanel : Border
 
     /// <summary>A consumer or the declaring note was chosen: its path.</summary>
     public event Action<string>? NoteChosen;
+    public event Func<SemanticInspection, Task>? EditValueRequested;
+    public Func<SemanticInspection, bool>? CanEditValue { get; set; }
 
     /// <summary>A consumer or the declaring note, as a tap on its row would choose it.</summary>
     public void ChooseNote(string path) => NoteChosen?.Invoke(path);
@@ -182,7 +183,19 @@ public sealed class SemanticInspectorPanel : Border
         if (i.CalcConsumers.Count == 0) _body.Children.Add(Plain("Nenhum bloco ```calculo lê este valor.", UrbeTheme.Text2));
         foreach (var c in i.CalcConsumers)
             _body.Children.Add(NoteRow(c.Path, "bloco de cálculo " + c.Block + " · linha " + c.Line, "Bloco de cálculo " + c.Block + " em " + c.Path + ", linha " + c.Line, c.Path, c.Excerpt));
-        _body.Children.Add(Plain("Somente leitura. Para mudar o valor, edite a linha da declaração.", UrbeTheme.Text3));
+        if (CanEditValue?.Invoke(i) == true)
+        {
+            var edit = Ui.UrbeMotion.Pressable(new Button { Content = "Editar valor", MinHeight = 44 });
+            AutomationProperties.SetName(edit, "Editar valor de @" + i.Name);
+            edit.Click += async (_, _) =>
+            {
+                if (EditValueRequested is not { } handler) return;
+                edit.IsEnabled = false;
+                try { await handler(i); }
+                finally { edit.IsEnabled = true; }
+            };
+            _body.Children.Add(edit);
+        }
     }
 
     private TextBlock Plain(string text, string color) => UrbeTokens.Type.Footnote.Apply(new TextBlock

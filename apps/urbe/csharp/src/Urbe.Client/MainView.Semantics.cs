@@ -94,6 +94,8 @@ public sealed partial class MainView
     private void WireSemantics()
     {
         MarkdownTextPresenter.Semantic = () => CurrentSemantics() is { } s ? s.Index.LookupFor(s.NoteId) : null;
+        Editor.SemanticInspector.CanEditValue = inspection => InspectorEditTarget(inspection) is not null;
+        Editor.SemanticInspector.EditValueRequested += EditInspectorValueAsync;
         Editor.SemanticInspector.NoteChosen += async path =>
         {
             var name = Editor.SemanticInspector.Inspection?.Name;
@@ -133,7 +135,7 @@ public sealed partial class MainView
     }
 
     /// <summary>
-    /// "Inspetor semântico": opens the read-only panel for <paramref name="name"/> as written in the open note (default: the first
+    /// "Inspetor semântico": opens the panel for <paramref name="name"/> as written in the open note (default: the first
     /// name that does not resolve, else the first). Nothing is written.
     /// </summary>
     public void ShowSemanticInspector(string? name = null)
@@ -141,6 +143,51 @@ public sealed partial class MainView
         if (CurrentSemantics() is not { } s) return;
         Editor.SemanticInspector.Context = SemanticReferenceContextNow();
         Editor.SemanticInspector.Show(s.Index, s.NoteId, name);
+    }
+
+
+    private (string OpenId, SemanticSymbol Symbol, string Text)? InspectorEditTarget(SemanticInspection inspection)
+    {
+        if (_store is null || !VaultWritable || Editor.HasChanges || Editor.Current is not { } open ||
+            inspection.Identity is null || _store.Get(open.Path) is not { } source) return null;
+        var index = EnsureSemanticCache().Current;
+        var symbol = index.Resolve(source.Id, inspection.Name).Symbol;
+        if (symbol is null || index.Named(inspection.Name).Count != 1 ||
+            symbol.Id != inspection.Identity || symbol.NoteId != inspection.DeclaringNoteId ||
+            symbol.Path != inspection.DeclaringPath || index.Note(symbol.NoteId) is not { } note ||
+            _store.Get(symbol.Path)?.Id != symbol.NoteId ||
+            !string.Equals(AiAuthorship.Strip(note.Text), note.Text, StringComparison.Ordinal) ||
+            !string.Equals(PersistedOf(symbol.Path), note.Text, StringComparison.Ordinal)) return null;
+        return (source.Id, symbol, note.Text);
+    }
+
+    private async Task EditInspectorValueAsync(SemanticInspection inspection)
+    {
+        if (InspectorEditTarget(inspection) is not { } before) return;
+        var originalStore = _store;
+        var input = await Dialogs.PromptAsync(new PromptOptions("Editar @" + inspection.Name, "Novo valor",
+            before.Symbol.Declaration.Value, Confirm: "Salvar",
+            Hint: "Altera somente a declaração em “" + before.Symbol.Path + "”."));
+        if (input is null) return;
+        if (!ReferenceEquals(originalStore, _store) ||
+            InspectorEditTarget(inspection) is not { } now ||
+            now.OpenId != before.OpenId || now.Symbol != before.Symbol || now.Text != before.Text)
+        {
+            ShowLifeNotice("A declaração ou a nota mudou. Abra o Inspetor e tente novamente.", Ui.ToastKind.Warning);
+            return;
+        }
+
+        var plan = SemanticValueEdit.Plan(EnsureSemanticCache().Current, before.Symbol.Id, input);
+        if (plan.Ok && plan.Edits.Count == 0) return;
+        var result = await SemanticMutations.ApplyAsync(Mutations, plan, MutationActor.Person, PersistedOf);
+        if (!result.Ok)
+        {
+            ShowLifeNotice(result.Message ?? "Não foi possível alterar o valor.", Ui.ToastKind.Warning);
+            return;
+        }
+        AfterSemanticWrite(result.Written);
+        ShowSemanticInspector(inspection.Name);
+        ShowLifeNotice("Valor de @" + inspection.Name + " atualizado.");
     }
 
     // ---------------------------------------------------------------- rename and anchoring (verified writes, ADR-0056)
