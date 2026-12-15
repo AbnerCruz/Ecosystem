@@ -33,12 +33,12 @@ public sealed partial class MainView
             if (bytes.Length + count > limits.TotalBytes) throw new InvalidDataException("O ZIP excede o limite de importação.");
             bytes.Write(chunk, 0, count);
         }
-        var archive = await Task.Run(() => VaultArchive.Import(bytes.GetBuffer().AsMemory(0, (int)bytes.Length), limits));
-        if (archive.Manifest is not { } manifest || archive.Verification is not { Ok: true } ||
-            (manifest.TypedData is not null && archive.TypedDataSnapshot is null) ||
-            (manifest.Semantics is not null && archive.SemanticDeclarations is null))
-            throw new InvalidDataException("O ZIP está incompleto ou não confere com o manifesto do Numa.");
-        return archive;
+        return await Task.Run(() =>
+        {
+            var archive = VaultArchive.Import(bytes.GetBuffer().AsMemory(0, (int)bytes.Length), limits);
+            DocumentTreeRestore.ValidateArchive(archive);
+            return archive;
+        });
     }
 
     private static void CheckNewDestination(string target, string active, string database)

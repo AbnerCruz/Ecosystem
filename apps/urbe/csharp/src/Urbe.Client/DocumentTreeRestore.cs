@@ -26,17 +26,23 @@ public interface INewVaultTree : IDisposable
 public static class DocumentTreeRestore
 {
     public const string Pending = "NUMA-RESTAURACAO-INCOMPLETA.txt";
+    internal static void ValidateArchive(VaultArchiveImportResult archive)
+    {
+        static bool Matches(byte[]? bytes, string? hash) => bytes is null ? hash is null :
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase);
+        if (archive.Manifest is not { } manifest || archive.Verification is not { Ok: true } ||
+            !Matches(archive.TypedDataSnapshot, manifest.TypedData?.Sha256) ||
+            !Matches(archive.SemanticDeclarations, manifest.Semantics?.Sha256))
+            throw new InvalidDataException("O backup está incompleto ou não confere com o manifesto.");
+    }
+
     public static IReadOnlyList<string> Write(VaultArchiveImportResult archive, IRestoreParent parent,
         string activeIdentity, Func<string, string> databaseFor, string? version, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        static bool Matches(byte[]? bytes, string? hash) => bytes is null ? hash is null :
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase);
-        if (archive.Manifest is not { } manifest || archive.Verification is not { Ok: true } ||
-            archive.Files.ContainsKey(Pending) ||
-            !Matches(archive.TypedDataSnapshot, manifest.TypedData?.Sha256) ||
-            !Matches(archive.SemanticDeclarations, manifest.Semantics?.Sha256))
-            throw new InvalidDataException("O backup não está completo ou contém um nome reservado.");
+        ValidateArchive(archive);
+        if (archive.Files.ContainsKey(Pending))
+            throw new InvalidDataException("O backup contém um nome reservado para restauração Android.");
         var currentDb = databaseFor(activeIdentity);
         var work = Path.Combine(Path.GetDirectoryName(currentDb)!, ".restore-" + Guid.NewGuid().ToString("N"));
         var notes = Path.Combine(work, "notes");
