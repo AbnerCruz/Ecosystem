@@ -104,9 +104,9 @@ public static class VaultArchive
             ArgumentNullException.ThrowIfNull(file);
             var path = NormalizeArchivePath(file.Path);
 
-            if (string.Equals(path, VaultExportManifest.FileName, StringComparison.Ordinal) ||
-                string.Equals(path, TypedDataEntry, StringComparison.Ordinal) ||
-                string.Equals(path, SemanticEntry, StringComparison.Ordinal))
+            if (string.Equals(path, VaultExportManifest.FileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, TypedDataEntry, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, SemanticEntry, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
                     "O nome " + path +
                     " é reservado para o pacote de export.");
@@ -268,8 +268,8 @@ public static class VaultArchive
         }
 
         files.Remove(VaultExportManifest.FileName);
-        var typed = TakeCompanion(files, manifest.TypedData);
-        var semantics = TakeCompanion(files, manifest.Semantics);
+        var typed = TakeCompanion(files, manifest.TypedData, TypedDataEntry);
+        var semantics = TakeCompanion(files, manifest.Semantics, SemanticEntry);
         var verification = VaultExportManifestCodec.Verify(
             manifest,
             files.Values);
@@ -298,14 +298,63 @@ public static class VaultArchive
         ArgumentNullException.ThrowIfNull(imported);
         if (imported.ManifestState != VaultExportManifestState.Current || imported.Manifest is null)
             throw new InvalidDataException("Só um export desta versão restaura para um vault vazio.");
-        if (Directory.Exists(emptyVaultDirectory) && Directory.EnumerateFileSystemEntries(emptyVaultDirectory).Any())
-            throw new InvalidDataException("A restauração pede um vault vazio.");
+        if (imported.Verification is not { Ok: true })
+            throw new InvalidDataException("O backup não confere com seu manifesto.");
 
+        var vault = FreshDestination(emptyVaultDirectory);
+        var typed = imported.TypedDataSnapshot is null ? null : FreshDestination(typedDataDirectory);
+        if (typed is not null && (ContainsPath(vault, typed) || ContainsPath(typed, vault)))
+            throw new InvalidDataException("O banco e o vault precisam de pastas separadas.");
+        var stage = vault + ".restore-" + Guid.NewGuid().ToString("N");
+        var dbStage = typed + ".restore-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var report = WriteStaged(imported, stage, dbStage, installedVersion, installedPlugins);
+            if (typed is not null) Publish(dbStage, typed);
+            try { Publish(stage, vault); }
+            catch
+            {
+                // A concurrent writer may have opened this directory. Keep its bytes outside staging.
+                if (typed is not null) Directory.Move(typed, typed + ".recovery-" + Guid.NewGuid().ToString("N"));
+                throw;
+            }
+            return new VaultRestoreReport(report.Diagnostics, report.SemanticPath is null ? null :
+                Path.Combine(vault, Path.GetRelativePath(stage, report.SemanticPath)));
+        }
+        finally
+        {
+            if (Directory.Exists(stage)) Directory.Delete(stage, true);
+            if (typed is not null && Directory.Exists(dbStage)) Directory.Delete(dbStage, true);
+        }
+    }
+
+    private static string FreshDestination(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (File.Exists(full) || Directory.Exists(full) &&
+            (new DirectoryInfo(full).LinkTarget is not null || Directory.EnumerateFileSystemEntries(full).Any()))
+            throw new InvalidDataException("A restauração pede uma pasta nova ou vazia: " + full);
+        return full;
+    }
+
+    private static bool ContainsPath(string parent, string child) =>
+        (child + Path.DirectorySeparatorChar).StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    private static void Publish(string stage, string destination)
+    {
+        if (Directory.Exists(destination)) Directory.Delete(destination, recursive: false);
+        Directory.Move(stage, destination);
+    }
+
+    private static VaultRestoreReport WriteStaged(VaultArchiveImportResult imported, string emptyVaultDirectory,
+        string typedDataDirectory, string? installedVersion, IReadOnlySet<string>? installedPlugins)
+    {
+        var manifest = imported.Manifest!;
         var diagnostics = new List<string>();
         diagnostics.AddRange(VaultCompatibility.Diagnose(imported.Files, installedVersion));
-        if (imported.Manifest.State.Plugins is not null && installedPlugins is not null)
+        if (manifest.State.Plugins is not null && installedPlugins is not null)
         {
-            foreach (var key in imported.Manifest.State.Plugins.Keys.OrderBy(key => key, StringComparer.Ordinal))
+            foreach (var key in manifest.State.Plugins.Keys.OrderBy(key => key, StringComparer.Ordinal))
             {
                 if (!installedPlugins.Contains(key))
                     diagnostics.Add("Plugin ausente no destino: " + key + ". O registro permanece no pacote.");
@@ -318,11 +367,12 @@ public static class VaultArchive
             var dest = Path.Combine(emptyVaultDirectory, file.Path.Replace('/', Path.DirectorySeparatorChar));
             var parent = Path.GetDirectoryName(dest);
             if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-            File.WriteAllBytes(dest, file.Bytes.ToArray());
+            using var output = new FileStream(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            output.Write(file.Bytes.Span);
         }
 
         string? semanticPath = null;
-        if (imported.SemanticDeclarations is { } declarations && imported.Manifest.Semantics is { } semantic)
+        if (imported.SemanticDeclarations is { } declarations && manifest.Semantics is { } semantic)
         {
             var understood = string.Equals(semantic.Format, SemanticFormat, StringComparison.Ordinal);
             var name = understood ? "semantic-declarations.json" : "semantic-declarations.preserved";
@@ -332,14 +382,17 @@ public static class VaultArchive
                 diagnostics.Add("Declarações semânticas não conferem com o manifesto. A cópia foi guardada e não foi aplicada.");
             if (!understood || !HashEquals(declarations, semantic.Sha256))
                 name = "semantic-declarations.preserved";
+            if (imported.Files.ContainsKey(".urbe/" + name))
+                throw new InvalidDataException("Declarações em conflito com arquivo do vault: " + name);
             semanticPath = Path.Combine(emptyVaultDirectory, ".urbe", name);
             Directory.CreateDirectory(Path.GetDirectoryName(semanticPath)!);
-            File.WriteAllBytes(semanticPath, declarations);
+            using var output = new FileStream(semanticPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            output.Write(declarations);
         }
-        else if (imported.Manifest.Semantics is not null)
+        else if (manifest.Semantics is not null)
             diagnostics.Add("O manifesto anuncia declarações semânticas que não vieram no pacote.");
 
-        if (imported.TypedDataSnapshot is { } snapshot && imported.Manifest.TypedData is { } typed)
+        if (imported.TypedDataSnapshot is { } snapshot && manifest.TypedData is { } typed)
         {
             var hashOk = HashEquals(snapshot, typed.Sha256);
             var formatOk = string.Equals(typed.Format, FileTypedDataStore.SnapshotFormat, StringComparison.Ordinal);
@@ -352,14 +405,14 @@ public static class VaultArchive
             else
             {
                 try { FileTypedDataStore.RestoreSnapshot(snapshot, typedDataDirectory); }
-                catch (DataStoreException ex)
+                catch (DataStoreException ex) when (ex.Code == DataErrorCode.Corrupt)
                 {
                     diagnostics.Add("Banco tipado ilegível (" + ex.Message + "). A cópia foi guardada e nenhum dado anterior foi apagado.");
                     PreserveTyped(typedDataDirectory, snapshot);
                 }
             }
         }
-        else if (imported.Manifest.TypedData is not null)
+        else if (manifest.TypedData is not null)
             diagnostics.Add("O manifesto anuncia o banco tipado e ele não veio no pacote.");
 
         return new VaultRestoreReport(diagnostics, semanticPath);
@@ -373,9 +426,12 @@ public static class VaultArchive
         stream.Write(bytes);
     }
 
-    private static byte[]? TakeCompanion(Dictionary<string, VaultFile> files, VaultExportCompanion? companion)
+    private static byte[]? TakeCompanion(Dictionary<string, VaultFile> files, VaultExportCompanion? companion, string expectedPath)
     {
-        if (companion is null || !files.TryGetValue(companion.Path, out var file)) return null;
+        if (companion is null) return null;
+        if (companion.Path != expectedPath)
+            throw new InvalidDataException("Caminho inesperado para o acompanhante: " + companion.Path);
+        if (!files.TryGetValue(companion.Path, out var file)) return null;
         files.Remove(companion.Path);
         return file.Bytes.ToArray();
     }

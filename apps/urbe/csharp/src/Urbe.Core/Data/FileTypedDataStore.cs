@@ -139,7 +139,13 @@ public sealed class FileTypedDataStore : ITypedDataStore
         if (good < bytes.Length)
         {
             // The torn tail is dropped from the live log so later commits can append. The original bytes stay beside it.
-            File.WriteAllBytes(path + ".preserved", bytes);
+            var copy = path + ".preserved";
+            if (File.Exists(copy)) copy += "." + Guid.NewGuid().ToString("N");
+            using (var saved = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                saved.Write(bytes);
+                saved.Flush(true);
+            }
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) { fs.SetLength(good); fs.Flush(true); }
         }
     }
@@ -247,6 +253,11 @@ public sealed class FileTypedDataStore : ITypedDataStore
         byte[] bytes;
         try { bytes = File.ReadAllBytes(path); }
         catch (IOException e) { throw new DataStoreException(DataErrorCode.Io, "Backup ilegível: " + e.Message, inner: e); }
+        return VerifyBytes(bytes, path);
+    }
+
+    private static BackupInfo VerifyBytes(byte[] bytes, string path)
+    {
         var s = ParseSnapshot(bytes, out _);
         return new BackupInfo(path, s.Seq, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), s.Types.Count, s.Ents.Values.Sum(e => e.Count));
     }
@@ -254,31 +265,27 @@ public sealed class FileTypedDataStore : ITypedDataStore
     /// <summary>Restores a verified backup into a fresh (absent or empty) directory; never over an existing database.</summary>
     public static BackupInfo Restore(string backupPath, string freshDirectory)
     {
-        var info = VerifyBackup(backupPath);
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(backupPath); }
+        catch (IOException e) { throw new DataStoreException(DataErrorCode.Io, "Backup ilegível: " + e.Message, inner: e); }
+        return RestoreBytes(bytes, backupPath, freshDirectory);
+    }
+
+    private static BackupInfo RestoreBytes(byte[] bytes, string source, string freshDirectory)
+    {
+        var info = VerifyBytes(bytes, source);
         if (Directory.Exists(freshDirectory) && Directory.EnumerateFileSystemEntries(freshDirectory).Any())
             throw new DataStoreException(DataErrorCode.Constraint, "Restauração exige uma pasta nova ou vazia.");
         Directory.CreateDirectory(freshDirectory);
-        var bytes = File.ReadAllBytes(backupPath);
         var tmp = Path.Combine(freshDirectory, SnapshotName + ".partial");
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
-        File.Move(tmp, Path.Combine(freshDirectory, SnapshotName), overwrite: true);
+        using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
+        File.Move(tmp, Path.Combine(freshDirectory, SnapshotName));
         return info;
     }
 
-    /// <summary>Restores a consistent snapshot already in memory into a fresh directory. Does not read the live database files.</summary>
-    public static BackupInfo RestoreSnapshot(ReadOnlyMemory<byte> snapshot, string freshDirectory)
-    {
-        var tmp = Path.Combine(Path.GetTempPath(), "urbe-typed-" + Guid.NewGuid().ToString("N") + ".json");
-        try
-        {
-            File.WriteAllBytes(tmp, snapshot.ToArray());
-            return Restore(tmp, freshDirectory);
-        }
-        finally
-        {
-            try { File.Delete(tmp); } catch (IOException) { }
-        }
-    }
+    /// <summary>Verify and write the same bytes without putting a database copy in shared temporary storage.</summary>
+    public static BackupInfo RestoreSnapshot(ReadOnlyMemory<byte> snapshot, string freshDirectory) =>
+        RestoreBytes(snapshot.ToArray(), Path.Combine(freshDirectory, SnapshotName), freshDirectory);
 
     public void Dispose()
     {

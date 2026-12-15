@@ -1,5 +1,6 @@
 using System.Text;
 using Urbe.Core;
+using Urbe.Core.Semantics;
 using Urbe.Core.Data.Typed;
 
 namespace Urbe.Core.Tests;
@@ -34,7 +35,8 @@ public sealed class VaultArchiveTypedDataTests : IDisposable
         var note = "@PersonagemA = Claudio\n";
         var declarations = Encoding.UTF8.GetBytes("""{"format":"urbe.semantics/1","name":"PersonagemA","value":"Claudio"}""");
         var exported = VaultArchive.Export(
-            [new VaultFile("Personagens.md", Encoding.UTF8.GetBytes(note))],
+            [new VaultFile("Personagens.md", Encoding.UTF8.GetBytes(note)),
+             new VaultFile("Cena.md", "Olá @PersonagemA"u8.ToArray())],
             new VaultArchiveExportOptions
             {
                 AppVersion = "2.0.0-test",
@@ -61,6 +63,11 @@ public sealed class VaultArchiveTypedDataTests : IDisposable
         var report = VaultArchive.RestoreEmpty(imported, vault, typed, "2.0.0-test", new HashSet<string>());
         Assert.Equal(note, File.ReadAllText(Path.Combine(vault, "Personagens.md")));
         Assert.Equal(declarations, File.ReadAllBytes(report.SemanticPath!));
+        var scene = File.ReadAllText(Path.Combine(vault, "Cena.md"));
+        var index = SemanticIndex.Build([
+            new SemanticNote("a", "Personagens.md", File.ReadAllText(Path.Combine(vault, "Personagens.md"))),
+            new SemanticNote("b", "Cena.md", scene)]);
+        Assert.Contains("Claudio", SemanticText.ForReading(index, "b", scene));
         Assert.Contains(report.Diagnostics, line => line.Contains("sumiu.js", StringComparison.Ordinal));
 
         Assert.True(File.Exists(Path.Combine(typed, "data.snapshot.json")));
@@ -126,5 +133,78 @@ public sealed class VaultArchiveTypedDataTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Dir("typed3"), "typed-data.preserved")));
         Assert.True(File.Exists(Path.Combine(Dir("vault3"), ".urbe", "semantic-declarations.preserved")));
         Assert.False(File.Exists(Path.Combine(Dir("typed3"), "data.snapshot.json")));
+    }
+
+    [Fact]
+    public void RefusesUnverifiedNoteBeforeCreatingAnyDestination()
+    {
+        var zip = VaultArchive.Export([new VaultFile("Nota.md", "original"u8.ToArray())]);
+        using var stream = new MemoryStream();
+        stream.Write(zip.Bytes.Span);
+        using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Update, true))
+        {
+            archive.GetEntry("Nota.md")!.Delete();
+            using var entry = archive.CreateEntry("Nota.md").Open();
+            entry.Write("alterada"u8);
+        }
+        var imported = VaultArchive.Import(stream.ToArray());
+        Assert.False(imported.Verification!.Ok);
+        Assert.Throws<InvalidDataException>(() => VaultArchive.RestoreEmpty(imported, Dir("notes"), Dir("typed")));
+        Assert.False(Directory.Exists(Dir("notes")));
+    }
+
+    [Fact]
+    public void OccupiedDatabaseIsNeverUsedAsARecoveryFolder()
+    {
+        var zip = VaultArchive.Export([new VaultFile("Nota.md", "texto"u8.ToArray())],
+            new VaultArchiveExportOptions { TypedDataSnapshot = "invalid"u8.ToArray() });
+        Directory.CreateDirectory(Dir("typed"));
+        var prior = Path.Combine(Dir("typed"), "typed-data.preserved");
+        File.WriteAllText(prior, "original");
+        Assert.Throws<InvalidDataException>(() => VaultArchive.RestoreEmpty(VaultArchive.Import(zip.Bytes), Dir("notes"), Dir("typed")));
+        Assert.Equal("original", File.ReadAllText(prior));
+        Assert.False(Directory.Exists(Dir("notes")));
+    }
+
+    [Fact]
+    public void SidecarCannotOverwriteARegularVaultFile()
+    {
+        var zip = VaultArchive.Export([new VaultFile(".urbe/semantic-declarations.json", "original"u8.ToArray())],
+            new VaultArchiveExportOptions { SemanticDeclarations = "auxiliar"u8.ToArray() });
+        Assert.Throws<InvalidDataException>(() => VaultArchive.RestoreEmpty(VaultArchive.Import(zip.Bytes), Dir("notes"), Dir("typed")));
+        Assert.False(Directory.Exists(Dir("notes")));
+    }
+
+    [Fact]
+    public void RepeatedTornWritesPreserveBothLogsByteForByte()
+    {
+        var path = Path.Combine(Dir("typed"), "data.log");
+        using (FileTypedDataStore.Open(Dir("typed"))) { }
+        foreach (var suffix in new[] { "primeiro", "segundo" })
+        {
+            File.AppendAllText(path, suffix);
+            using var recovered = FileTypedDataStore.Open(Dir("typed"));
+        }
+        Assert.Equal("primeiro", File.ReadAllText(path + ".preserved"));
+        Assert.Contains(Directory.GetFiles(Dir("typed"), "data.log.preserved*"), p => File.ReadAllText(p) == "segundo");
+    }
+
+    [Fact]
+    public void ManifestCannotClaimANoteAsATypedSnapshot()
+    {
+        var zip = VaultArchive.Export([new VaultFile("Nota.md", "texto"u8.ToArray())],
+            new VaultArchiveExportOptions { TypedDataSnapshot = "snapshot"u8.ToArray() });
+        using var stream = new MemoryStream();
+        stream.Write(zip.Bytes.Span);
+        using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Update, true))
+        {
+            var manifest = archive.GetEntry(VaultExportManifest.FileName)!;
+            string json;
+            using (var reader = new StreamReader(manifest.Open())) json = reader.ReadToEnd();
+            manifest.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry(VaultExportManifest.FileName).Open());
+            writer.Write(json.Replace(VaultArchive.TypedDataEntry, "Nota.md"));
+        }
+        Assert.Throws<InvalidDataException>(() => VaultArchive.Import(stream.ToArray()));
     }
 }
