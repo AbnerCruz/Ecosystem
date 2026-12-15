@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T05:43:45Z",
+  "timestamp": "2026-12-15T05:46:49Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
   "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
-  "commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
+  "commit": "92f51f5d625d76da402606531ac8095b45a539be",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Restore.cs",
@@ -40,7 +40,8 @@
     "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória.",
     "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa.",
     "Importar arquivos → Restaurar em nova pasta no host FolderVaultStorage. Verifica ZIP, pede confirmação, cria Numa restaurado com banco associado à pasta de destino. Recusa aninhamento no cofre atual e destino ocupado. A cópia mantém preferências do usuário e não ativa plugins.",
-    "SAF Android local com seleção temporária de pasta pai fora do cofre atual, confirmação e criação exclusiva de subpasta. Confere SHA-256 dos acompanhantes e relê arquivos. O marcador NUMA-RESTAURACAO-INCOMPLETA.txt na raiz bloqueia abertura até publicar o banco privado associado à URI da nova pasta. Sem ativar a cópia."
+    "SAF Android local com seleção temporária de pasta pai fora do cofre atual, confirmação e criação exclusiva de subpasta. Confere SHA-256 dos acompanhantes e relê arquivos. O marcador NUMA-RESTAURACAO-INCOMPLETA.txt na raiz bloqueia abertura até publicar o banco privado associado à URI da nova pasta. Sem ativar a cópia.",
+    "Revisão independente Sol 6.2 em 02aed91. Conferidos tratamento de MIME, nome e identidade do destino. #1135 preservado como draft original, com sobreposição intencional. Não integrar ambos em paralelo."
   ],
   "verification": [
     {
@@ -105,12 +106,20 @@
       "result": "passed",
       "tested_commit": "120348b776661d8e2a189202dddf7b0fd9523a7d",
       "evidence": "22/22 no clone raso, sem confronto online de Issues."
+    },
+    {
+      "check": "RetryUsesFreshTreeAndPreservesOriginalAndFailedCopy",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "92f51f5d625d76da402606531ac8095b45a539be",
+      "evidence": "2/2. Cancelamento após a primeira gravação e exceção de escrita no provedor simulado. Nova tentativa em outra identidade. Bytes do log original e arquivos parciais preservados. Linha reaberta no banco de destino."
     }
   ],
   "known_issues": [
     "Sem prova instalada ou provedor Android real. Apenas ExternalStorageProvider local. Cancelamento pela UI antes da confirmação. Token durante cópia exercitado apenas nos testes. Nome do marcador reservado na raiz.",
     "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*.",
-    "No SAF, interrupção pode deixar pasta parcial e banco separado. Não há retomada automática. Repetir em pasta nova, sem apagar a anterior."
+    "No SAF, interrupção pode deixar pasta parcial e banco separado. Não há retomada automática. Repetir em pasta nova, sem apagar a anterior.",
+    "O marcador protege a abertura da raiz parcial, não a seleção de uma subpasta isolada. A troca de extensão sem preservar o nome pelo provedor pode interromper a cópia."
   ],
   "blockers": [],
   "next_actions": [
@@ -128,5 +137,12 @@
       "id": "NN-017",
       "evidence": "Prova em pastas temporárias no Linux, sem afirmar instalação Android."
     }
-  ]
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data"
+    ],
+    "reason": "Restauração de dados do usuário em pasta nova e banco privado vinculado à identidade do destino. Manifesto com acompanhantes opcionais."
+  }
 }
