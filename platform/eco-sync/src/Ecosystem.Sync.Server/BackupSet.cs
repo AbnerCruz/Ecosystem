@@ -182,9 +182,21 @@ public static class BackupSet
     {
         var problems = Verify(directory);
         if (problems.Count > 0) throw new BackupException("conjunto recusado: " + string.Join("; ", problems));
-        foreach (var target in new[] { syncDb, authzDb })
-            foreach (var p in new[] { target, target + "-wal", target + "-shm", target + "-journal" })
-                if (File.Exists(p)) throw new BackupException($"já existe {p}: mova o arquivo atual para outro lugar antes de restaurar (nada é sobrescrito)");
+        syncDb = Path.GetFullPath(syncDb);
+        authzDb = Path.GetFullPath(authzDb);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var targets = new[] { syncDb, authzDb };
+        var paths = targets.SelectMany(target => new[] { target, target + "-wal", target + "-shm", target + "-journal" }).ToArray();
+        if (paths.Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).Count() != paths.Length ||
+            targets.Any(target => paths.Any(other => target.StartsWith(other + Path.DirectorySeparatorChar, comparison))))
+            throw new BackupException("os caminhos de restauração e seus arquivos auxiliares precisam ser distintos");
+
+        foreach (var p in paths)
+            if (Path.Exists(p)) throw new BackupException($"já existe {p}: mova o caminho atual para outro lugar antes de restaurar (nada é sobrescrito)");
+        foreach (var target in targets)
+            for (var parent = Path.GetDirectoryName(target); parent is not null; parent = Path.GetDirectoryName(parent))
+                if (File.Exists(parent))
+                    throw new BackupException($"o destino {target} está abaixo de um arquivo existente: {parent}");
 
         if (carryRevocationsFrom is not null && !File.Exists(carryRevocationsFrom))
             throw new BackupException($"arquivo de revogações não encontrado: {carryRevocationsFrom}");
