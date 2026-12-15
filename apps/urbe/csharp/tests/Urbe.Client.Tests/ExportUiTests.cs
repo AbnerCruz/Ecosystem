@@ -119,6 +119,7 @@ public sealed partial class HeadlessUiTests
             Assert.Contains("Bairro/Um.md", names);
             Assert.Contains("Bairro/foto.png", names);                // attachments too
             Assert.Contains("urbe-export.json", names);               // the manifest
+            Assert.DoesNotContain(VaultArchive.TypedDataEntry, names);
             Assert.DoesNotContain(".urbe/journal.v2.json", names);    // never the journals
             using (var r = new StreamReader(zip.GetEntry("Casa.md")!.Open()))
                 Assert.Equal("# Casa\n\nEditado.\n\n[[Bairro/Um]]\n", r.ReadToEnd());
