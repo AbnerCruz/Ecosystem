@@ -470,12 +470,34 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
         _first = items.Count > 0 ? items[0]!["seq"]!.GetValue<long>() : _first;
         if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()), 0);
     }
+    private bool _loadingNewer, _loadNewerAgain;
     private async Task LoadNewer()
     {
-        var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["after_seq"] = _last, ["limit"] = 100 }) as JsonObject;
-        if (page == null) return;
-        foreach (var m in (JsonArray)page["items"]!) Append(m!);
-        _scroll.Post(() => _scroll.FullScroll(FocusSearchDirection.Down));
+        if (_loadingNewer) { _loadNewerAgain = true; return; }
+        _loadingNewer = true;
+        var api = A.Api;
+        bool Current() => A.HasScreen(this) && ReferenceEquals(api, A.Api);
+        try
+        {
+            // Establish the latest visible page first. An event can arrive during that fetch.
+            if (_initialLoad is not { } initial || !await initial || !Current()) return;
+            do
+            {
+                _loadNewerAgain = false;
+                var before = _last;
+                await ConversationHistoryCatchUp.Drain(
+                    before,
+                    after => A.Load("messages.list", new() { ["conversation_id"] = conv, ["after_seq"] = after, ["limit"] = 100 }),
+                    Append, Current);
+                if (Current() && _last > before)
+                    _scroll.Post(() => { if (Current()) _scroll.FullScroll(FocusSearchDirection.Down); });
+            } while (_loadNewerAgain && Current());
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (Current()) A.Toast("Não foi possível atualizar a conversa. Tente voltar à aba.");
+        }
+        finally { _loadingNewer = _loadNewerAgain = false; }
     }
     private void Append(JsonNode m)
     {
