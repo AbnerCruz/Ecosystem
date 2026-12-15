@@ -82,6 +82,121 @@ public sealed class BackupSetTests
     }
 
     [Fact]
+    public async Task MissingRevocationSource_RefusesBeforePublishingEitherDatabase()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "preflight", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+
+        Assert.Throws<BackupException>(() =>
+            BackupSet.Restore(set, sync, authz, Path.Combine(targetDir, "ausente.db")));
+        Assert.False(File.Exists(sync));
+        Assert.False(File.Exists(authz));
+    }
+
+    [Theory]
+    [InlineData("mesmo")]
+    [InlineData("diretorio")]
+    [InlineData("pai-arquivo")]
+    [InlineData("sobreposto")]
+    public async Task ConflictingRestorePaths_RefuseBeforePublishingHistory(string collision)
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "paths", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        Directory.CreateDirectory(targetDir);
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+        switch (collision)
+        {
+            case "mesmo":
+                authz = Path.Combine(targetDir, ".", "sync.db");
+                break;
+            case "diretorio":
+                Directory.CreateDirectory(authz);
+                break;
+            case "pai-arquivo":
+                File.WriteAllText(authz, "manter");
+                authz = Path.Combine(authz, "child.db");
+                break;
+            case "sobreposto":
+                authz = Path.Combine(sync, "child.db");
+                break;
+        }
+
+        Assert.Throws<BackupException>(() => BackupSet.Restore(set, sync, authz));
+        Assert.False(Path.Exists(sync));
+        if (collision == "diretorio") Assert.True(Directory.Exists(authz));
+        if (collision == "pai-arquivo") Assert.Equal("manter", File.ReadAllText(Path.GetDirectoryName(authz)!));
+    }
+
+    [Fact]
+    public async Task InvalidRevocationDatabase_DoesNotPublishEitherRestoreTarget()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "staging", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var invalid = Path.Combine(original.Dir, "revocations-corrupt.db");
+        File.WriteAllText(invalid, "not a SQLite database");
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+
+        Assert.Equal(1, BackupCommand.Run(sync, authz,
+            ["restore", set, "--carry-revocations", invalid], TextWriter.Null, TextWriter.Null));
+        Assert.False(Path.Exists(sync));
+        Assert.False(Path.Exists(authz));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(targetDir));
+        Assert.Equal("not a SQLite database", File.ReadAllText(invalid));
+        Assert.Empty(BackupSet.Verify(set));
+    }
+
+    [Fact]
+    public async Task SecondPublishFailure_RollsBackAuthorizationAndPreservesExistingHistoryPath()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "publication", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+        var attempts = new List<string>();
+
+        Assert.ThrowsAny<IOException>(() => BackupSet.RestoreCore(set, sync, authz, null, (staged, target) =>
+        {
+            attempts.Add(target);
+            if (target == sync)
+            {
+                Assert.True(File.Exists(authz));
+                File.WriteAllText(sync, "não sobrescrever");
+            }
+            File.Move(staged, target, overwrite: false);
+        }));
+
+        Assert.Equal(new[] { authz, sync }, attempts);
+        Assert.False(Path.Exists(authz));
+        Assert.Equal("não sobrescrever", File.ReadAllText(sync));
+        Assert.Equal(new[] { sync }, Directory.GetFileSystemEntries(targetDir));
+        Assert.Empty(BackupSet.Verify(set));
+    }
+
+    [Fact]
     public async Task VerifyRefuses_AnEditedCopy_AnEditedManifest_AMissingFile_AndANewerSchema()
     {
         await using var h = await TestHost.StartAsync();
