@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-u0-q4-restauracao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T01:58:02Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/u0-q4-backup-20261215",
+  "base_commit": "39a74a580a57807a27c09ae504510017a35dba4b",
+  "commit": "e066a59eacab4c4ea8073759988dfecb7cc2f3c6",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultArchive.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
+    "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json",
+    "docs/governance/handoffs/HO-20261215-u0-q4-restauracao.json"
+  ],
+  "work_completed": [
+    "Q4 isolado de ae32922f e main 39a74a58. Mantido o handoff histórico de #1135. Sem formulários, versão, sync ou publicação.",
+    "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória."
+  ],
+  "verification": [
+    {
+      "check": "VaultArchiveTests, VaultArchiveTypedDataTests e TypedDataStoreTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "54/54 em Linux .NET 10.0.405. Antes da correção, quatro falhas reproduzidas em 7 testes. Depois, restauração em disco, reabertura do banco e resolução de @PersonagemA entre duas notas restauradas. Rejeitados manifesto divergente, anexo que reivindica nota, destino ocupado e colisão de declaração. Duas caudas truncadas preservadas.",
+      "tested_commit": "e066a59eacab4c4ea8073759988dfecb7cc2f3c6"
+    },
+    {
+      "check": "Urbe.Core.Tests completo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2050 testes, zero falhas ou ignorados, 60,408 s.",
+      "tested_commit": "e066a59eacab4c4ea8073759988dfecb7cc2f3c6"
+    }
+  ],
+  "known_issues": [
+    "Prova local de núcleo. ExportAsync ainda não fornece o snapshot. ImportPipeline não aplica os acompanhantes. A integração ao cliente e o SAF Android permanecem pendentes.",
+    "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Reconciliar o fluxo de exportação e importação do cliente sem perda silenciosa dos acompanhantes. Evitar PR concorrente com #1135. Preservar precedência de #1143 e #1142."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Prova em pastas temporárias no Linux, sem afirmar instalação Android."
+    }
+  ]
+}
