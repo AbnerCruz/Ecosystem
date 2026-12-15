@@ -2,6 +2,12 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.76 — 15/12/2026
+- O Inspetor permite editar o valor de uma variável sem alterar as notas que a utilizam. Preserva a âncora e as quebras de linha do arquivo.
+
+## 2.0.0-beta.75 — 14/12/2026
+- Variáveis entre notas, leitura e exportação com os valores atuais. O Inspetor mostra usos e problemas e permite renomear a referência.
+
 ## 2.0.0-beta.74 — 14/12/2026
 - **Tabela de dados** fica em Comandos. Dá para criar uma tabela, colunas (obrigatória, única, referência, número) e editar uma linha. Os dados ficam neste aparelho, fora da pasta do vault, e continuam lá depois de fechar e abrir de novo.
 - Um bloco `dados` com `fonte: tabela:Nome` mostra essa tabela na nota. A sincronização desses dados ainda não existe.
