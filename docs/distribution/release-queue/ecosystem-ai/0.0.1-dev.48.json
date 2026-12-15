@@ -1,0 +1,7 @@
+{
+  "product": "ecosystem-ai",
+  "version": "0.0.1-dev.48",
+  "head": "b1c1eb41248b45843de970b8528ee65f889b7efb",
+  "workflow": "ecosystem-ai-release.yml",
+  "tag": "ecosystem-ai-v0.0.1-dev.48"
+}
