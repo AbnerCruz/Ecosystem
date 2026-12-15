@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T01:58:02Z",
+  "timestamp": "2026-12-15T03:08:35Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,21 +11,26 @@
   "component": "urbe",
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
-  "base_commit": "39a74a580a57807a27c09ae504510017a35dba4b",
-  "commit": "e066a59eacab4c4ea8073759988dfecb7cc2f3c6",
+  "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
+  "commit": "b0fa30e7505876c0dacf6d51398ab4fd0a4cbbe4",
   "pr": null,
   "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
     "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/ImportPipeline.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultArchive.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ExportUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
     "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json",
     "docs/governance/handoffs/HO-20261215-u0-q4-restauracao.json"
   ],
   "work_completed": [
     "Q4 isolado de ae32922f e main 39a74a58. Mantido o handoff histórico de #1135. Sem formulários, versão, sync ou publicação.",
-    "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória."
+    "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória.",
+    "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa."
   ],
   "verification": [
     {
@@ -41,15 +46,22 @@
       "result": "passed",
       "evidence": "2050 testes, zero falhas ou ignorados, 60,408 s.",
       "tested_commit": "e066a59eacab4c4ea8073759988dfecb7cc2f3c6"
+    },
+    {
+      "check": "Avalonia headless Export_*",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2/2 no Linux. Exportou após reabertura sem abrir painel. Cofre sem tabelas não cria snapshot. Importação genérica recusada. RestoreEmpty em destino descartável com nota e linha verificadas após reabertura.",
+      "tested_commit": "b0fa30e7505876c0dacf6d51398ab4fd0a4cbbe4"
     }
   ],
   "known_issues": [
-    "Prova local de núcleo. ExportAsync ainda não fornece o snapshot. ImportPipeline não aplica os acompanhantes. A integração ao cliente e o SAF Android permanecem pendentes.",
+    "Restauração demonstrada em pasta descartável pelo núcleo. A interface ainda não restaura o pacote com tabelas. Sem Android instalado ou SAF.",
     "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*."
   ],
   "blockers": [],
   "next_actions": [
-    "Reconciliar o fluxo de exportação e importação do cliente sem perda silenciosa dos acompanhantes. Evitar PR concorrente com #1135. Preservar precedência de #1143 e #1142."
+    "Implementar restauração explícita do cliente em destino vazio e teste de SAF. Manter separado de #1142 e preservar #1135."
   ],
   "decisions_required": [],
   "normative_sources": [
