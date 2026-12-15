@@ -94,6 +94,7 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
   `-wal`/`-shm` velhos) e, com `--carry-revocations <authz antigo>`, mantém revogações feitas depois do backup; permissões
   dadas ou retiradas depois do backup não são refeitas e o comando avisa. PostgreSQL, agendamento, retenção, cifragem e cópia
   para fora do host continuam com DEC-0074/ADR-0055 e com a implantação (P61).
+  **Após interrupção no laboratório:** mantenha o serviço parado. Confirme o código de saída da restauração e a presença dos destinos esperados para este conjunto (histórico sempre; autorização se constava no manifesto ou se houve `--carry-revocations`). Se faltar a confirmação de sucesso, houver apenas parte do par esperado, sobrar `.restoring` ou houver sidecars inesperados, não inicie o serviço. Preserve os arquivos parcial/antigos fora dos destinos, verifique novamente o backup de origem e repita a restauração em caminhos vazios. O `verify` valida o conjunto de origem, não a atomicidade do par restaurado. O teste de falha de publicação não prova sobrevivência a `kill`/queda de energia e não implementa checagem automática na inicialização.
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.
