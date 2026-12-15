@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-u0-inspector",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T00:51:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "mai/u0-inspector-20261215",
+  "base_commit": "b12135f71400ca19e660b9e3b91456ea77c4cf34",
+  "commit": "5877ce8de5a5017fde23ff01f4cc63019e780ea8",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1143",
+  "files_changed": [
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticSyntax.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticValueEditTests.cs",
+    "docs/governance/handoffs/HO-20261215-u0-inspector.json"
+  ],
+  "work_completed": [
+    "Corrigido limite da declaração com CRLF terminal no Inspetor. Preparadas notas e numeração beta.76 depois da integração de #1137."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests Linux .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2045 testes sem falhas após incluir fixtures do produto. SemanticValueEditTests 8/8.",
+      "tested_commit": "5877ce8de5a5017fde23ff01f4cc63019e780ea8"
+    }
+  ],
+  "known_issues": [
+    "Sem prova instalada de edição, reabertura ou exportação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar CI, integrador e release oficial. Validar a jornada no pacote publicado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Testes de núcleo descritos separadamente da prova instalada pendente."
+    }
+  ]
+}
