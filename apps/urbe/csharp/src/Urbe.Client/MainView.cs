@@ -1604,13 +1604,12 @@ public sealed partial class MainView : Grid
             var files = await vault.ReadAllFilesAsync();
             if (!ReferenceEquals(vault, _vault) || typedDirectory != TypedDataDirectory() || _snapshot is null)
                 throw new IOException("o vault mudou durante a exportação");
-            if (Directory.Exists(typedDirectory)) OpenTypedStore(typedDirectory);
             var zip = VaultArchive.Export(files, new VaultArchiveExportOptions
             {
                 AppVersion = "urbe-native-preview",
                 VaultName = vault.VaultName,
                 VaultFormatVersion = _snapshot.VaultFormatVersion,
-                TypedDataSnapshot = _typedStore?.ConsistentSnapshot(),
+                TypedDataSnapshot = SnapshotTypedDataForExport(typedDirectory),
                 // collectState: this device's preferences that travel with the export (tips, editor session, plugin approvals; never AI keys)
                 State = VaultExportStatePolicy.Collect(Customization.Device.All(), "Urbe")
             });

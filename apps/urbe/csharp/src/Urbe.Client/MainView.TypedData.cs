@@ -33,6 +33,22 @@ public sealed partial class MainView
         return Path.Combine(root, hash);
     }
 
+    private byte[]? SnapshotTypedDataForExport(string directory)
+    {
+        if (_typedStore is not null && _typedStoreDir == directory)
+            return _typedStore.ConsistentSnapshot();
+
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                return null;
+        }
+        catch (DirectoryNotFoundException) { return null; }
+
+        OpenTypedStore(directory);
+        return _typedStore!.ConsistentSnapshot();
+    }
+
     /// <summary>Opens "Tabela de dados" on this vault's store; a store that cannot be opened is said in words.</summary>
     public void ShowTypedData()
     {
