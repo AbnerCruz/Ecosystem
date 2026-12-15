@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T03:08:35Z",
+  "timestamp": "2026-12-15T05:36:26Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,9 +12,11 @@
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
   "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
-  "commit": "b0fa30e7505876c0dacf6d51398ab4fd0a4cbbe4",
+  "commit": "8fd3638c4cb827e1be520fe1846640ea0b0095ac",
   "pr": null,
   "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.LocalRestore.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
     "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
     "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
@@ -22,6 +24,7 @@
     "apps/urbe/csharp/src/Urbe.Core/VaultArchive.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
     "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ExportUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
     "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json",
@@ -30,7 +33,8 @@
   "work_completed": [
     "Q4 isolado de ae32922f e main 39a74a58. Mantido o handoff histórico de #1135. Sem formulários, versão, sync ou publicação.",
     "Validação do manifesto e dos destinos antes da restauração. Preparação em diretórios separados, sem substituir notas por anexos. Cópias sucessivas do log truncado preservadas. Snapshot verificado em memória.",
-    "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa."
+    "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa.",
+    "Importar arquivos → Restaurar em nova pasta no host FolderVaultStorage. Verifica ZIP, pede confirmação, cria Numa restaurado com banco associado à pasta de destino. Recusa aninhamento no cofre atual e destino ocupado. A cópia mantém preferências do usuário e não ativa plugins."
   ],
   "verification": [
     {
@@ -53,15 +57,29 @@
       "result": "passed",
       "evidence": "2/2 no Linux. Exportou após reabertura sem abrir painel. Cofre sem tabelas não cria snapshot. Importação genérica recusada. RestoreEmpty em destino descartável com nota e linha verificadas após reabertura.",
       "tested_commit": "b0fa30e7505876c0dacf6d51398ab4fd0a4cbbe4"
+    },
+    {
+      "check": "Avalonia headless Export_* e Import_*",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "7/7 no Linux após aguardar a gravação inicial de notas e identidade no teste de recusa. Testada exportação, cancelamento, recusa de destino aninhado ou ocupado e restauração pelo diálogo com reabertura do cofre de destino e leitura da linha.",
+      "tested_commit": "8fd3638c4cb827e1be520fe1846640ea0b0095ac"
+    },
+    {
+      "check": "Check.cs local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22. Histórico não verificado no clone raso e confronto ROADMAP × Issues sem instantâneo.",
+      "tested_commit": "8fd3638c4cb827e1be520fe1846640ea0b0095ac"
     }
   ],
   "known_issues": [
-    "Restauração demonstrada em pasta descartável pelo núcleo. A interface ainda não restaura o pacote com tabelas. Sem Android instalado ou SAF.",
+    "Prova Avalonia headless Linux em pastas descartáveis. Sem validação instalada. A restauração local não é oferecida a URIs SAF Android. Importação genérica continua recusando ZIP com acompanhantes.",
     "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*."
   ],
   "blockers": [],
   "next_actions": [
-    "Implementar restauração explícita do cliente em destino vazio e teste de SAF. Manter separado de #1142 e preservar #1135."
+    "Validar em host desktop instalado. Para SAF, usar transação nativa que recupere notas e banco privado após interrupção. Manter separado de #1142 e preservar #1135."
   ],
   "decisions_required": [],
   "normative_sources": [
