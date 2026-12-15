@@ -147,6 +147,7 @@ public class HubLoaderTests
         {
             "/acme/hubrepo/main/ecosystem.json" => Ok(eco),
             "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok(profile),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-v"}}}"""),
             "/repos/acme/hubrepo/releases" => Ok($$"""
                 [
                   { "tag_name": "alpha-v2.0.0", "draft": true },
@@ -168,8 +169,71 @@ public class HubLoaderTests
         Assert.Null(ArtifactDownloader.Ineligible(choice));
         Assert.False(choice.Stale);
         Assert.Empty(snapshot.Timeline.Notes);
-        Assert.Equal(3, fake.Urls.Count);
+        Assert.Equal(4, fake.Urls.Count);
         Assert.All(fake.Urls, url => Assert.False(url.Contains("governance") || url.Contains("ROADMAP")));
+    }
+
+    [Theory]
+    [InlineData("native")]
+    [InlineData("missing")]
+    [InlineData("unavailable")]
+    public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(string publicationSource)
+    {
+        var digest = new string('a', 64);
+        HttpResponseMessage RouteLibrary(HttpRequestMessage r, string source) => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok("""
+              {"components":{"alpha":{"type":"product","status":"active","name":"Alpha"}}}
+              """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok("""
+              {"status":"current","entries":[{"component":"alpha","channels":[
+               {"id":"alpha-ecosystem-release","kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
+              """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => source switch
+            {
+                "native" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-native-v"}}}"""),
+                "missing" => Ok("""{"products":{"beta":{"tagPrefix":"beta-v"}}}"""),
+                _ => Status(HttpStatusCode.ServiceUnavailable),
+            },
+            "/repos/acme/hubrepo/releases" => Ok($$"""
+              [
+                {"tag_name":"alpha-v1.8.3"},
+                {"tag_name":"alpha-native-v2.0.0-beta.75","draft":true},
+                {"tag_name":"beta-v1.0.0"},
+                {"tag_name":"alpha-native-v2.0.0-beta.74","prerelease":true,"assets":[
+                  {"name":"Alpha-Native-2.0.0-beta.74-Android.apk","size":48256000,"digest":"sha256:{{digest}}",
+                   "browser_download_url":"https://github.com/acme/hubrepo/releases/download/alpha-native-v2.0.0-beta.74/Alpha-Native-2.0.0-beta.74-Android.apk"}]}
+              ]
+              """),
+            _ => Status(HttpStatusCode.NotFound),
+        };
+        var (loader, transport) = Make(r => RouteLibrary(r, publicationSource));
+        var snapshot = await loader.LoadLibraryAsync(T);
+        var line = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections).Lines);
+        var history = ReleaseHistoryBuilder.Build(snapshot, "alpha");
+        var choices = ArtifactCatalog.Choices(snapshot);
+        if (publicationSource != "native")
+        {
+            Assert.Equal("Catálogo indisponível.", line.Detail);
+            Assert.Equal(ReleaseHistoryState.Unavailable, history.State);
+            Assert.Empty(choices);
+            Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+            var previous = await Make(r => RouteLibrary(r, "native")).Item1.LoadLibraryAsync(T);
+            var cached = SnapshotCache.Serialize(previous);
+            var fallback = SnapshotPolicy.Choose(snapshot, cached);
+            Assert.Null(fallback.ToCache);
+            Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(fallback.Show, "alpha").State);
+            Assert.Equal("2.0.0-beta.74",
+                Assert.Single(ReleaseHistoryBuilder.Build(SnapshotCache.Load(cached), "alpha").Releases).Version);
+            return;
+        }
+
+        Assert.Contains("alpha-native-v2.0.0-beta.74", line.Detail);
+        Assert.Equal("2.0.0-beta.74", Assert.Single(history.Releases).Version);
+        var choice = Assert.Single(choices);
+        Assert.Equal("alpha-native-v2.0.0-beta.74", choice.Tag);
+        Assert.Null(ArtifactDownloader.Ineligible(choice));
+        Assert.False(InstallationPolicy.Evaluate(null, choice, null, null, explicitConsent: true).Allowed);
     }
 
     [Fact]
