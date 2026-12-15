@@ -107,4 +107,33 @@ public sealed class DocumentTreeRestoreTests : IDisposable
         Assert.Throws<InvalidDataException>(() => DocumentTreeRestore.Write(backup, target, "active", Database, null, TestContext.Current.CancellationToken));
         Assert.False(target.Created);
     }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("write")]
+    public void RetryUsesFreshTreeAndPreservesOriginalAndFailedCopy(string fault)
+    {
+        var archive = Backup();
+        var log = Path.Combine(Database("active"), "data.log");
+        var original = File.ReadAllBytes(log);
+        using var stop = new CancellationTokenSource();
+        var failed = new Target { Fault = fault };
+        if (fault == "cancel") failed.OnWrite = stop.Cancel;
+        void Restore() => DocumentTreeRestore.Write(archive, failed, "active", Database, null, stop.Token);
+        if (fault == "cancel") Assert.Throws<OperationCanceledException>(Restore);
+        else Assert.Throws<IOException>(Restore);
+        Assert.Equal(original, File.ReadAllBytes(log));
+        Assert.False(Directory.Exists(Database("copy")));
+        var partial = failed.Files.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+        Assert.True(partial.ContainsKey(DocumentTreeRestore.Pending));
+
+        var retry = new Target { Identity = "retry" };
+        DocumentTreeRestore.Write(archive, retry, "active", Database, null, TestContext.Current.CancellationToken);
+        Assert.True(retry.Complete);
+        Assert.Equal(original, File.ReadAllBytes(log));
+        Assert.Equal(partial.Count, failed.Files.Count);
+        foreach (var item in partial) Assert.Equal(item.Value, failed.Files[item.Key]);
+        using var reopened = FileTypedDataStore.Open(Database("retry"));
+        Assert.Equal("Caneta", reopened.Get("Itens", "r1")!.Values["Nome"]!.GetValue<string>());
+    }
 }
