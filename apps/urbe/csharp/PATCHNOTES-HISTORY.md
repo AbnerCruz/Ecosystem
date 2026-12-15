@@ -2,6 +2,10 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.74 — 14/12/2026
+- **Tabela de dados** fica em Comandos. Dá para criar uma tabela, colunas (obrigatória, única, referência, número) e editar uma linha. Os dados ficam neste aparelho, fora da pasta do vault, e continuam lá depois de fechar e abrir de novo.
+- Um bloco `dados` com `fonte: tabela:Nome` mostra essa tabela na nota. A sincronização desses dados ainda não existe.
+
 ## 2.0.0-beta.73 — 14/12/2026
 - Abra **Mais opções (⋯) → Comandos** no Explorer para acessar a paleta sem depender de um atalho. **Buscar notas** continua no mesmo menu, como ação separada.
 - O botão **Mais opções** agora tem um nome acessível.
