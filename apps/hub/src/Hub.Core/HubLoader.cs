@@ -53,13 +53,13 @@ public sealed class HubLoader
         {
             var entry = channels[product.Id];
             if (entry.Value is not { TagPrefix: not null } direct) continue;
-            if (prefixes is null)
+            if (prefixes is not null && prefixes.TryGetValue(product.Id, out var prefix))
+                channels[product.Id] = Datum<ReleaseChannel>.From(direct with { TagPrefix = prefix }, entry.Source);
+            else
             {
                 missedDirectPublication = true;
-                channels[product.Id] = Datum<ReleaseChannel>.Missing(entry.Source, "prefixos atuais de publicação indisponíveis");
+                channels[product.Id] = Datum<ReleaseChannel>.Missing(entry.Source, "prefixo atual de publicação indisponível");
             }
-            else if (prefixes.TryGetValue(product.Id, out var prefix))
-                channels[product.Id] = Datum<ReleaseChannel>.From(direct with { TagPrefix = prefix }, entry.Source);
         }
 
         var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);

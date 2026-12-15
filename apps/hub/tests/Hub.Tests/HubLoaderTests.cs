@@ -148,7 +148,7 @@ public class HubLoaderTests
             "/acme/hubrepo/main/ecosystem.json" => Ok(eco),
             "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok(profile),
             "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-v"}}}"""),
-            "/repos/acme/hubrepo/releases" => Ok($"""
+            "/repos/acme/hubrepo/releases" => Ok($$"""
                 [
                   { "tag_name": "alpha-v2.0.0", "draft": true },
                   { "tag_name": "alpha-v1.0.0", "assets": [
@@ -174,12 +174,13 @@ public class HubLoaderTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(bool catalogAvailable)
+    [InlineData("native")]
+    [InlineData("missing")]
+    [InlineData("unavailable")]
+    public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(string publicationSource)
     {
         var digest = new string('a', 64);
-        var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
+        HttpResponseMessage RouteLibrary(HttpRequestMessage r, string source) => r.RequestUri!.AbsolutePath switch
         {
             "/acme/hubrepo/main/ecosystem.json" => Ok("""
               {"components":{"urbe":{"type":"product","status":"active","name":"Numa"}}}
@@ -188,9 +189,13 @@ public class HubLoaderTests
               {"status":"current","entries":[{"component":"urbe","channels":[
                {"id":"urbe-ecosystem-release","kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
               """),
-            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => catalogAvailable
-                ? Ok("""{"products":{"urbe":{"tagPrefix":"urbe-csharp-v"}}}""") : Status(HttpStatusCode.ServiceUnavailable),
-            "/repos/acme/hubrepo/releases" => Ok($"""
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => source switch
+            {
+                "native" => Ok("""{"products":{"urbe":{"tagPrefix":"urbe-csharp-v"}}}"""),
+                "missing" => Ok("""{"products":{"lunet2d":{"tagPrefix":"lunet2d-v"}}}"""),
+                _ => Status(HttpStatusCode.ServiceUnavailable),
+            },
+            "/repos/acme/hubrepo/releases" => Ok($$"""
               [
                 {"tag_name":"urbe-v1.8.3"},
                 {"tag_name":"urbe-csharp-v2.0.0-beta.75","draft":true},
@@ -201,17 +206,25 @@ public class HubLoaderTests
               ]
               """),
             _ => Status(HttpStatusCode.NotFound),
-        });
+        };
+        var (loader, transport) = Make(r => RouteLibrary(r, publicationSource));
         var snapshot = await loader.LoadLibraryAsync(T);
         var line = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections).Lines);
         var history = ReleaseHistoryBuilder.Build(snapshot, "urbe");
         var choices = ArtifactCatalog.Choices(snapshot);
-        if (!catalogAvailable)
+        if (publicationSource != "native")
         {
             Assert.Equal("Catálogo indisponível.", line.Detail);
             Assert.Equal(ReleaseHistoryState.Unavailable, history.State);
             Assert.Empty(choices);
             Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+            var previous = await Make(r => RouteLibrary(r, "native")).Item1.LoadLibraryAsync(T);
+            var cached = SnapshotCache.Serialize(previous);
+            var fallback = SnapshotPolicy.Choose(snapshot, cached);
+            Assert.Null(fallback.ToCache);
+            Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(fallback.Show, "urbe").State);
+            Assert.Equal("2.0.0-beta.74",
+                Assert.Single(ReleaseHistoryBuilder.Build(SnapshotCache.Load(cached), "urbe").Releases).Version);
             return;
         }
 
