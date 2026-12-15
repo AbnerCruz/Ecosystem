@@ -359,14 +359,17 @@ public static class ImportDocuments
         var made = new List<(string, byte[])>();
         var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in current) existing[pair.Key] = pair.Value;
+        string Destination(string path) => string.IsNullOrEmpty(targetFolder) ? path : targetFolder + "/" + path;
         var taken = new HashSet<string>(existing.Keys, StringComparer.OrdinalIgnoreCase);
+        // An incoming note may already own a copy name, even if it sorts later.
+        foreach (var incoming in inspection.Files.Values) taken.Add(Destination(incoming.Path));
         var added = new List<(string, string)>();
         var kept = new List<string>();
         var skipped = new List<string>();
         int unchanged = 0;
         foreach (var file in inspection.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
-            var path = string.IsNullOrEmpty(targetFolder) ? file.Path : targetFolder + "/" + file.Path;
+            var path = Destination(file.Path);
             if (path.Split('/').Any(s => s.StartsWith('.'))) { skipped.Add(path); continue; }
             if (IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)))
             {
@@ -395,7 +398,6 @@ public static class ImportDocuments
             else
             {
                 added.Add((path, text));
-                taken.Add(path);
             }
         }
         return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made };
