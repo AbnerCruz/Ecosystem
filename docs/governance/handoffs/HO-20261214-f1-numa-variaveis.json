@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-f1-numa-variaveis",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:32:30Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "doug/f1-numa-variaveis-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1137",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/ConnectionsPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Assistant.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Mutation.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Podcast.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Relink.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Semantics.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.StudySessions.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MarkdownReader.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MarkdownTextPresenter.cs",
+    "apps/urbe/csharp/src/Urbe.Client/PluginHost.cs",
+    "apps/urbe/csharp/src/Urbe.Client/QuickOpen.cs",
+    "apps/urbe/csharp/src/Urbe.Client/SemanticInspectorPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/PanelFocus.cs",
+    "apps/urbe/csharp/src/Urbe.Client/VisualSurface.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/Calculator.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/DataBlock.cs",
+    "apps/urbe/csharp/src/Urbe.Core/MarkdownEngine.cs",
+    "apps/urbe/csharp/src/Urbe.Core/MarkdownSyntax.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mutation/NoteMutation.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Mutation/NoteMutationService.cs",
+    "apps/urbe/csharp/src/Urbe.Core/PublicationSources.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticCalc.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticChangeFeed.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticEdits.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticGraph.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticIndex.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticIndexCache.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticInspector.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticMutations.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticReferenceStates.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticSyntax.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Semantics/SemanticText.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MutationPathEquivalence2UiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MutationPathEquivalenceUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MutationPathUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticAnchorTypingUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticCalcUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticChangeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticInspectorUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticReferencesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticRenameUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticTrashStatesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticValueJourneyUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/UiWait.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Mutation/NoteMutationServiceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticCalcTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticChangeFeedTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticGraphTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticInspectorTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticMutationTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticReferenceStatesTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Semantics/SemanticsTests.cs",
+    "apps/urbe/docs/csharp/MUTATION.md",
+    "apps/urbe/docs/csharp/SEMANTICS.md",
+    "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261214-f1-numa-variaveis.json"
+  ],
+  "work_completed": [
+    "FATO: fatia P20/P21 de variáveis semânticas extraída do commit 66372dda50e7d641f6823df75747b5c49531e4c7 para a main 09bffc801, sem cherry-pick da cadeia do #1108. Arquivos novos vieram desse commit; arquivos compartilhados só com os hunks da fatia.",
+    "Declarar @Nome = valor numa nota e usar @Nome em outra mostra o valor na leitura e na exportação (PublicationSourceCatalog). O Inspetor semântico abre pelos Comandos. Alterar a linha da declaração pelo caminho de mutação propaga o valor, e fechar/reabrir o vault mantém. Ausência, ambiguidade e ciclo ficam explícitos. Renomear @Nome tem desfazer.",
+    "ADR-0056 entra como Proposto, com linha no índice. Não foi aceito. Hipóteses de gramática e DP-NUM-03 continuam abertas.",
+    "FATO: UrbeBetaVersion e UrbeBetaVersionCode não foram alterados. O número da beta fica com o integrador. PATCHNOTES.md permanece o da main (2.0.0-beta.73); a descrição da mudança está no corpo do PR.",
+    "Fora desta fatia: dados tipados, tabela/formulário, sync, Mai, links quebrados e fontes Inter."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests Release, suíte completa, .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet tests/Urbe.Core.Tests/bin/Release/net10.0/Urbe.Core.Tests.dll: 2011 testes, 0 falhas. Inclui Semantics/* e NoteMutationService*.",
+      "tested_commit": "81a6eb6f8dc092c66bde98eb02284f12b43aa1b3"
+    },
+    {
+      "check": "Urbe.Client.Tests headless, métodos Semantic*, MutationPath* e EmbeddedPatchnotes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "23 testes, 0 falhas, cerca de 40 s. Inclui SemanticValueJourneyUiTests (leitura, inspetor, mutação do valor, reabertura, exportação zip e restauração). Avalonia headless no Linux. Não é aparelho.",
+      "tested_commit": "81a6eb6f8dc092c66bde98eb02284f12b43aa1b3"
+    },
+    {
+      "check": "Pré-voo local: Check.cs e integration-gates contra origin/main",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs: 22 checks PASS. integration-gates --base-root origin/main: gate=ok, criticality=routine, requires_owner=false, critical_classes vazio. Não é o CI do head.",
+      "tested_commit": "81a6eb6f8dc092c66bde98eb02284f12b43aa1b3"
+    },
+    {
+      "check": "CI oficial do head (csharp-portable, consistency, android-runtime-smoke, ecosystem/integration)",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não executado neste head."
+    }
+  ],
+  "known_issues": [
+    "Avalonia headless em Linux não é teste de UI Android, aparelho físico, atualização nem release. ADD-0035: isso não foi testado no aparelho.",
+    "FATO: VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha neste ambiente também com PublicationSources.cs da main (fonte mais larga: a caixa 0.2 não produz a mensagem 'pequeno demais'). Não foi introduzido por esta fatia. A suíte Client completa não foi reexecutada depois do rebuild final; a falha de vídeo foi isolada.",
+    "INFERÊNCIA: TagStyles_ChosenInPersonalizationAndWrittenToTheVault falhou uma vez na suíte paralela e passou sozinho. Não foi reproduzido de novo.",
+    "O Inspetor semântico é somente leitura. Mudar o valor é editar a linha da declaração; a jornada prova a propagação por NoteMutationService, não por um campo do painel.",
+    "PROPOSTA não aceita: gramática alternativa e DP-NUM-03. ADR-0056 permanece Proposto. Este PR não aceita ADR nem registra decisão do proprietário.",
+    "Dados tipados, sync, Mai, formulário e links quebrados não estão neste PR. O teste de dados tipados de MutationPathEquivalence foi deixado de fora porque depende dessa fatia.",
+    "Capturas PNG da candidata não foram copiadas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir o PR e acompanhar os checks do head e o estado combinado do integrador, sem label integrar e sem release manual."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "apps/urbe/docs/csharp/SEMANTICS.md",
+    "apps/urbe/docs/csharp/MUTATION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O índice semântico é projeção do texto das notas. A versão publicada continua só em Urbe.Android.csproj; este PR não a duplica."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com base, testes e arquivos. commit null até o commit que introduz este arquivo."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0056 está Proposto. Nenhuma decisão foi aceita nem marcada como do proprietário."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Provas são automatizadas e headless. Aparelho físico está em known_issues, não como validação humana pendente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Resultados citam o comando, a contagem e o SHA testado 81a6eb6f8."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "A fatia permanece em apps/urbe. Sem extração para platform/."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "semantic-variables",
+      "status": "product-specific",
+      "rationale": "Variáveis @Nome são sintaxe e leitura do Numa. Não há segundo consumidor real neste PR."
+    }
+  ]
+}

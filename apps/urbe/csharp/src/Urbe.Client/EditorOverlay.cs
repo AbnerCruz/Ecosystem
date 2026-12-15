@@ -75,6 +75,8 @@ public sealed class EditorOverlay : Grid
     public bool SaveOnClose { get; set; }
     public bool HasChanges => _note is not null && !string.Equals(Editor.Text, _savedContent, StringComparison.Ordinal);
     public event Func<CityNote, Task>? SaveRequested;
+    /// <summary>A save of the editor finished and the note is marked saved: its path and the text that was written.</summary>
+    public event Action<string, string>? Saved;
 
     /// <summary>The split pane (editor.split): another note, read only, beside this one.</summary>
     public SplitPane Split { get; } = new();
@@ -186,6 +188,8 @@ public sealed class EditorOverlay : Grid
             Editor.Resources[key] = Brushes.Transparent;
         foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             Editor.Resources[key] = Brushes.Transparent;
+        // Fonte shows the Markdown as written; only the semantic references (@Nome) are drawn (ADR-0056)
+        Editor.Template = MarkdownTextPresenter.Template(() => false, semanticOnly: true);
         AutomationProperties.SetName(Editor, "Texto da nota");
         EditorInput.ConfigureMultiline(Editor);
         // The source editor must reject changes to system-owned AI attribution before
@@ -372,11 +376,12 @@ public sealed class EditorOverlay : Grid
         };
         // #mathDock: the formula bar of Fonte, over the bottom of the text
         MathBar = new MathDock(Editor, () => !OnSurface && IsVisible);
-        var text = new Grid { Children = { _sourceScroll, _visualScroll, MathBar, Context, Connections } };
-        text.SizeChanged += (_, e) => { MathBar.Place(e.NewSize.Width); Context.Place(e.NewSize.Width); Connections.Place(e.NewSize.Width); };
+        var text = new Grid { Children = { _sourceScroll, _visualScroll, MathBar, Context, Connections, SemanticInspector } };
+        text.SizeChanged += (_, e) => { MathBar.Place(e.NewSize.Width); Context.Place(e.NewSize.Width); Connections.Place(e.NewSize.Width); SemanticInspector.Place(e.NewSize.Width); };
         // one side panel at a time
-        Context.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Context.IsVisible) Connections.IsVisible = false; };
-        Connections.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Connections.IsVisible) Context.IsVisible = false; };
+        Context.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Context.IsVisible) { Connections.IsVisible = false; SemanticInspector.IsVisible = false; } };
+        Connections.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && Connections.IsVisible) { Context.IsVisible = false; SemanticInspector.IsVisible = false; } };
+        SemanticInspector.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && SemanticInspector.IsVisible) { Context.IsVisible = false; Connections.IsVisible = false; } };
         // #urbeSplitPane: another note beside this one, (1 - ratio) of the width (editor/split-ui.js)
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         body.Children.Add(text);
@@ -569,6 +574,9 @@ public sealed class EditorOverlay : Grid
 
     /// <summary>"Conexões": the local graph of the note (UC-71, ADD-0029).</summary>
     public ConnectionsPanel Connections { get; } = new();
+
+    /// <summary>"Inspetor semântico": identity, value, consumers and diagnostics of an @Nome (read-only, ADR-0056).</summary>
+    public SemanticInspectorPanel SemanticInspector { get; } = new();
 
     /// <summary>The outline's tap: the caret at the start of that line of the text, focused.</summary>
     /// <summary>The one note a link's name means: its path, its name, or one of its aliases (null when none or several).</summary>
@@ -2189,6 +2197,7 @@ public sealed class EditorOverlay : Grid
             if (note.Path == _note?.Path) { _savedContent = note.Content; _saveError = null; }
             if (note.Path != _note?.Path || !HasChanges) DraftChanged?.Invoke(note.Path, note.Content, null);
             _failed.Remove(note.Path);
+            Saved?.Invoke(note.Path, note.Content);
             return true;
         }
         catch (Exception ex)
