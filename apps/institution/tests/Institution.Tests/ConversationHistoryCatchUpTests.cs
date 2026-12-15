@@ -1,0 +1,58 @@
+using System.Text.Json.Nodes;
+using Institution.Android;
+
+namespace Institution.Tests;
+
+public sealed class ConversationHistoryCatchUpTests
+{
+    [Fact]
+    public async Task CatchUpDrainsAllPagesFromLastSeenSequence()
+    {
+        var requested = new List<long>();
+        var appended = new List<long>();
+        await ConversationHistoryCatchUp.Drain(10, after =>
+        {
+            requested.Add(after);
+            var pending = Enumerable.Range(11, 251).Select(n => (long)n).Where(n => n > after).ToArray();
+            return Task.FromResult<JsonNode?>(Page(pending.Length > 100, pending.Take(100).ToArray()));
+        }, item => appended.Add(item["seq"]!.GetValue<long>()), () => true);
+
+        Assert.Equal(new long[] { 10, 110, 210 }, requested);
+        Assert.Equal(Enumerable.Range(11, 251).Select(n => (long)n), appended);
+    }
+
+    [Fact]
+    public async Task StalePageCannotSkipLaterMessagesOrLoop()
+    {
+        var reads = 0;
+        var appended = new List<long>();
+        await ConversationHistoryCatchUp.Drain(30, _ =>
+        {
+            if (++reads > 1) throw new InvalidOperationException("Stale page repeated");
+            return Task.FromResult<JsonNode?>(Page(true, 31, 30, 33));
+        }, item => appended.Add(item["seq"]!.GetValue<long>()), () => true);
+
+        Assert.Equal(1, reads);
+        Assert.Empty(appended);
+    }
+
+    [Fact]
+    public async Task RemovingConversationDuringFetchDiscardsLatePage()
+    {
+        var current = true;
+        var appended = new List<long>();
+        await ConversationHistoryCatchUp.Drain(3, _ =>
+        {
+            current = false;
+            return Task.FromResult<JsonNode?>(Page(true, 4));
+        }, item => appended.Add(item["seq"]!.GetValue<long>()), () => current);
+
+        Assert.Empty(appended);
+    }
+
+    private static JsonObject Page(bool more, params long[] sequence) => new()
+    {
+        ["has_more"] = more,
+        ["items"] = new JsonArray(sequence.Select(n => (JsonNode)new JsonObject { ["seq"] = n }).ToArray())
+    };
+}

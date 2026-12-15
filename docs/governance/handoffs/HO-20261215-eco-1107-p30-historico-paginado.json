@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-eco-1107-p30-historico-paginado",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T00:27:33Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-historico-paginado-20261215",
+  "base_commit": "1b8145af3eb8e83ca1c991d97beec05469e62c70",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/src/Institution.Android/ConversationHistoryCatchUp.cs",
+    "apps/institution/tests/Institution.Tests/ConversationHistoryCatchUpTests.cs",
+    "apps/institution/tests/Institution.Tests/Institution.Tests.csproj",
+    "docs/governance/handoffs/HO-20261215-eco-1107-p30-historico-paginado.json"
+  ],
+  "work_completed": [
+    "Percorre páginas de mensagens posteriores ao último cursor visível, seguindo has_more; evita interromper atualizações depois do primeiro lote de 100.",
+    "Agrupa notificações concorrentes sem descartar uma atualização tardia; não aplica resposta a conversa removida ou sessão trocada.",
+    "Não muda gravação, permissões, servidor, schema, versão, Numa ou Hub."
+  ],
+  "verification": [
+    {
+      "check": "Paginação, página inválida e encerramento durante requisição",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Três regressões escritas. O computador de execução não iniciou; ainda sem execução local, CI ou revisão independente."
+    }
+  ],
+  "known_issues": [
+    "Não constitui prova de duas superfícies, login Eco, distribuição, persistência de rascunho ou execução em Android."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Rodar institution-ci no SHA candidato, revisar e reproduzir reconexão ao histórico longo no emulador com dados sintéticos antes de ampliar alegações."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Usa autorização e cursor de leitura existentes, sem autoridade concorrente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Mudança candidata não é release nem validação no aparelho."
+    }
+  ]
+}
