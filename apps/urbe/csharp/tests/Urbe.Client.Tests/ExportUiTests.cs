@@ -49,7 +49,7 @@ public sealed partial class HeadlessUiTests
                 Assert.NotNull(zip);
                 var selection = new ImportSelection([new ImportSource("backup.zip",
                     _ => ValueTask.FromResult<Stream>(new MemoryStream(zip)))]);
-                var error = await Assert.ThrowsAsync<InvalidDataException>(async () => await ImportPipeline.InspectAsync(selection));
+                var error = await Assert.ThrowsAsync<InvalidDataException>(async () => await ImportPipeline.InspectAsync(selection, cancellationToken: TestContext.Current.CancellationToken));
                 Assert.Contains("Guarde o backup completo", error.Message);
 
                 var restoreVault = Path.Combine(dir, "Destino");
