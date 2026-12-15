@@ -165,6 +165,38 @@ public sealed class BackupSetTests
     }
 
     [Fact]
+    public async Task SecondPublishFailure_RollsBackAuthorizationAndPreservesExistingHistoryPath()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "publication", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+        var attempts = new List<string>();
+
+        Assert.ThrowsAny<IOException>(() => BackupSet.RestoreCore(set, sync, authz, null, (staged, target) =>
+        {
+            attempts.Add(target);
+            if (target == sync)
+            {
+                Assert.True(File.Exists(authz));
+                File.WriteAllText(sync, "não sobrescrever");
+            }
+            File.Move(staged, target, overwrite: false);
+        }));
+
+        Assert.Equal(new[] { authz, sync }, attempts);
+        Assert.False(Path.Exists(authz));
+        Assert.Equal("não sobrescrever", File.ReadAllText(sync));
+        Assert.Equal(new[] { sync }, Directory.GetFileSystemEntries(targetDir));
+        Assert.Empty(BackupSet.Verify(set));
+    }
+
+    [Fact]
     public async Task VerifyRefuses_AnEditedCopy_AnEditedManifest_AMissingFile_AndANewerSchema()
     {
         await using var h = await TestHost.StartAsync();
