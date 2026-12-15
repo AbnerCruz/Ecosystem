@@ -202,43 +202,77 @@ public static class BackupSet
             throw new BackupException($"arquivo de revogações não encontrado: {carryRevocationsFrom}");
 
         var hasAuthz = File.Exists(Path.Combine(directory, AuthzFile));
-        Place(Path.Combine(directory, SyncFile), syncDb);
-        if (hasAuthz) Place(Path.Combine(directory, AuthzFile), authzDb);
-
+        var stagedSync = StagingPath(syncDb);
+        var stagedAuthz = StagingPath(authzDb);
+        var authzPublished = false;
         var carried = 0;
-        if (carryRevocationsFrom is not null)
+        try
         {
-            _ = new SqliteAuthorization(authzDb);   // creates the schema when the set had no authorization file
-            using var src = new SqliteConnection(Cs(carryRevocationsFrom, SqliteOpenMode.ReadOnly));
-            using var dst = new SqliteConnection(Cs(authzDb, SqliteOpenMode.ReadWrite));
-            src.Open(); dst.Open();
-            using var tx = dst.BeginTransaction();
-            using var read = src.CreateCommand();
-            read.CommandText = "SELECT kind, value, at FROM revocations";
-            using var r = read.ExecuteReader();
-            while (r.Read())
+            StageCopy(Path.Combine(directory, SyncFile), stagedSync);
+            if (hasAuthz) StageCopy(Path.Combine(directory, AuthzFile), stagedAuthz);
+            if (carryRevocationsFrom is not null)
+                carried = CarryRevocations(carryRevocationsFrom, stagedAuthz);
+            SqliteConnection.ClearAllPools();
+
+            if (hasAuthz || carryRevocationsFrom is not null)
             {
-                using var ins = dst.CreateCommand();
-                ins.Transaction = tx;
-                ins.CommandText = "INSERT OR IGNORE INTO revocations(kind, value, at) VALUES($k, $v, $a)";
-                ins.Parameters.AddWithValue("$k", r.GetString(0)); ins.Parameters.AddWithValue("$v", r.GetString(1)); ins.Parameters.AddWithValue("$a", r.GetString(2));
-                carried += ins.ExecuteNonQuery();
+                // Closed SQLite connections must checkpoint and remove sidecars before renaming.
+                if (Path.Exists(stagedAuthz + "-wal") || Path.Exists(stagedAuthz + "-shm") || Path.Exists(stagedAuthz + "-journal"))
+                    throw new BackupException("a autorização preparada ainda possui arquivos auxiliares");
+                using (var f = new FileStream(stagedAuthz, FileMode.Open, FileAccess.ReadWrite)) f.Flush(flushToDisk: true);
+                File.Move(stagedAuthz, authzDb, overwrite: false);
+                authzPublished = true;
             }
-            tx.Commit();
+            // The operator must keep the service stopped. Publishing history last and rolling back
+            // authorization on a handled publication failure is not a crash-atomic two-file move.
+            File.Move(stagedSync, syncDb, overwrite: false);
+            return new RestoreResult(carried, hasAuthz);
         }
-        SqliteConnection.ClearAllPools();
-        return new RestoreResult(carried, hasAuthz);
+        catch
+        {
+            if (authzPublished) File.Delete(authzDb);
+            throw;
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var path in new[] { stagedSync, stagedAuthz, stagedAuthz + "-wal", stagedAuthz + "-shm", stagedAuthz + "-journal" })
+                File.Delete(path);
+        }
     }
 
-    private static void Place(string source, string target)
+    private static int CarryRevocations(string carryRevocationsFrom, string stagedAuthz)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(target))!;
-        Directory.CreateDirectory(dir);
-        var tmp = Path.Combine(dir, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".restoring");
-        File.Copy(source, tmp);
-        using (var f = new FileStream(tmp, FileMode.Open, FileAccess.ReadWrite)) f.Flush(flushToDisk: true);
-        if (Hash(tmp) != Hash(source)) { File.Delete(tmp); throw new BackupException($"cópia para {target} não confere"); }
-        File.Move(tmp, target, overwrite: false);
+        var carried = 0;
+        _ = new SqliteAuthorization(stagedAuthz);   // creates the schema when the set had no authorization file
+        using var src = new SqliteConnection(Cs(carryRevocationsFrom, SqliteOpenMode.ReadOnly));
+        using var dst = new SqliteConnection(Cs(stagedAuthz, SqliteOpenMode.ReadWrite));
+        src.Open(); dst.Open();
+        using var tx = dst.BeginTransaction();
+        using var read = src.CreateCommand();
+        read.CommandText = "SELECT kind, value, at FROM revocations";
+        using var r = read.ExecuteReader();
+        while (r.Read())
+        {
+            using var ins = dst.CreateCommand();
+            ins.Transaction = tx;
+            ins.CommandText = "INSERT OR IGNORE INTO revocations(kind, value, at) VALUES($k, $v, $a)";
+            ins.Parameters.AddWithValue("$k", r.GetString(0)); ins.Parameters.AddWithValue("$v", r.GetString(1)); ins.Parameters.AddWithValue("$a", r.GetString(2));
+            carried += ins.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return carried;
+    }
+
+    private static string StagingPath(string target) =>
+        Path.Combine(Path.GetDirectoryName(target)!, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".restoring");
+
+    private static void StageCopy(string source, string stage)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(stage)!);
+        File.Copy(source, stage);
+        using (var f = new FileStream(stage, FileMode.Open, FileAccess.ReadWrite)) f.Flush(flushToDisk: true);
+        if (Hash(stage) != Hash(source)) throw new BackupException("cópia preparada não confere");
     }
 }
 
@@ -276,6 +310,11 @@ public static class BackupCommand
         catch (BackupException e)
         {
             error.WriteLine(e.Message);
+            return 1;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            error.WriteLine("restauração ou cópia recusada: falha de leitura/gravação no armazenamento local");
             return 1;
         }
     }
