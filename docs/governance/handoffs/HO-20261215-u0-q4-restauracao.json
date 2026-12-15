@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T05:46:49Z",
+  "timestamp": "2026-12-15T10:43:57Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,9 +11,9 @@
   "component": "urbe",
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
-  "base_commit": "02faecbffe42a1fd78fb55ab7ae0f99eae00a488",
-  "commit": "92f51f5d625d76da402606531ac8095b45a539be",
-  "pr": null,
+  "base_commit": "6493a41a66d33076fc5cf3cb09406ecb0d4aa29a",
+  "commit": "f99c4c9703c9e7cca3f8f284e6df418a3f363132",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1146",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Restore.cs",
     "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
@@ -41,7 +41,10 @@
     "Após 806cf544 e main 02faecbf, ExportAsync inclui o snapshot do banco do cofre selecionado, mesmo sem abrir o painel. Importação comum recusa o pacote com acompanhantes antes da gravação para evitar perda silenciosa.",
     "Importar arquivos → Restaurar em nova pasta no host FolderVaultStorage. Verifica ZIP, pede confirmação, cria Numa restaurado com banco associado à pasta de destino. Recusa aninhamento no cofre atual e destino ocupado. A cópia mantém preferências do usuário e não ativa plugins.",
     "SAF Android local com seleção temporária de pasta pai fora do cofre atual, confirmação e criação exclusiva de subpasta. Confere SHA-256 dos acompanhantes e relê arquivos. O marcador NUMA-RESTAURACAO-INCOMPLETA.txt na raiz bloqueia abertura até publicar o banco privado associado à URI da nova pasta. Sem ativar a cópia.",
-    "Revisão independente Sol 6.2 em 02aed91. Conferidos tratamento de MIME, nome e identidade do destino. #1135 preservado como draft original, com sobreposição intencional. Não integrar ambos em paralelo."
+    "Revisão independente Sol 6.2 em 02aed91. Conferidos tratamento de MIME, nome e identidade do destino. #1135 preservado como draft original, com sobreposição intencional. Não integrar ambos em paralelo.",
+    "S1 P00/P01. Partida 02faecbf, composição com 6493a41. A linhagem de #1135 voltou em eb01e52 sem alterar a árvore de 0233a4e. Nos conflitos de VaultArchive, FileTypedDataStore e VaultArchiveTypedDataTests prevaleceram as proteções e testes ampliados do próprio Q4. Handoff original mantido sem mudar os SHAs de prova.",
+    "S1 Q4 no cliente, P25 local. O teste c781112 chegou ao seletor de destino com um byte do banco adulterado. Desktop e SAF agora validam hashes dos acompanhantes antes da seleção. A validação estrutural e a preservação de formatos desconhecidos seguem na preparação.",
+    "Sol 6.2 revisou a validação e o ensaio de conflito com reentrega. Nenhum protocolo ou serviço foi implementado."
   ],
   "verification": [
     {
@@ -113,17 +116,55 @@
       "result": "passed",
       "tested_commit": "92f51f5d625d76da402606531ac8095b45a539be",
       "evidence": "2/2. Cancelamento após a primeira gravação e exceção de escrita no provedor simulado. Nova tentativa em outra identidade. Bytes do log original e arquivos parciais preservados. Linha reaberta no banco de destino."
+    },
+    {
+      "check": "P00/P01 · Check.cs com grafo de commits completo e busca tardia desabilitada",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "eb01e52a46ab3421e87c4e5b44e59d916d0565a4",
+      "evidence": "Na árvore 5bcb5c0e, checkout f4036028 falhou apenas em CHK-HANDOFFS por duas referências a 1e95b1ae. Mesmo conteúdo com a ancestralidade original em eb01e52 passou 22/22. Controle 6493a41 passou 22/22. 273 tags da consulta, sem reproduzir a simulação integral de CI."
+    },
+    {
+      "check": "P25 local · VaultArchiveTypedDataTests e TypedDataStoreTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c781112ccc1cbf25be916fe7b0fa014196712eab",
+      "evidence": "35/35 em .NET 10 Linux. MigratedBackupRetainsOperationIdsAndExposesOfflineConflictAfterRestart verifica migração v1→v2, ZIP em disco, igualdade canônica, reentrega sem duplicar ou avançar cursor e conflito A/B explícito após reiniciar o banco de destino. Transporte manual em dois bancos locais."
+    },
+    {
+      "check": "P25 local · NoteMutationServiceTests e VaultArchiveTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c781112ccc1cbf25be916fe7b0fa014196712eab",
+      "evidence": "39/39. Registro de autoria local e recusa de revisão obsoleta, arquivo e manifesto. Não avalia identidade remota."
+    },
+    {
+      "check": "P25 local · Export_* / Import_* / DocumentTreeRestoreTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f99c4c9703c9e7cca3f8f284e6df418a3f363132",
+      "evidence": "17/17 em 28,519 s. Cliente Avalonia headless com pastas e ZIP reais e provedor de documentos simulado. Migração de Estoque com linha anterior, recusa antes do seletor após adulteração, cancelamento, criação de cópia, reabertura e edição independente. Estado canônico restaurado, log original, nota, anexo e ZIP verificados. Não é prova instalada."
+    },
+    {
+      "check": "P25 local · passagem entre builds do Core com pastas descartáveis",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f99c4c9703c9e7cca3f8f284e6df418a3f363132",
+      "evidence": "Processos separados. Core Linux 0b27ff6d criou Estoque v1, Caneta, Qtd 42. Q4 adicionou Status=novo na cópia, exportou e restaurou v2. Uma linha, nota e anexo conferidos. SHA-256 da representação canônica A67980D44BC4F5FD5B1E8A050407A378284EEACFEA096A4D782AC0D98858E859. Log v1 antes e após reabertura com o Core anterior 12DC9ECC58FF5A5296A0727E048FBC703C627643434A604581E1F0B6C939A4CA. Reversão por origem preservada, sem downgrade do banco migrado."
     }
   ],
   "known_issues": [
     "Sem prova instalada ou provedor Android real. Apenas ExternalStorageProvider local. Cancelamento pela UI antes da confirmação. Token durante cópia exercitado apenas nos testes. Nome do marcador reservado na raiz.",
     "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*.",
     "No SAF, interrupção pode deixar pasta parcial e banco separado. Não há retomada automática. Repetir em pasta nova, sem apagar a anterior.",
-    "O marcador protege a abertura da raiz parcial, não a seleção de uma subpasta isolada. A troca de extensão sem preservar o nome pelo provedor pode interromper a cópia."
+    "O marcador protege a abertura da raiz parcial, não a seleção de uma subpasta isolada. A troca de extensão sem preservar o nome pelo provedor pode interromper a cópia.",
+    "P25 depende de P12 para dois clientes autenticados com serviço controlado. Estes ensaios não comprovam transporte, autoria remota ou revogação.",
+    "Hash válido não garante formato suportado. O aviso de formato desconhecido e a cópia preservada continuam necessários."
   ],
   "blockers": [],
   "next_actions": [
-    "Em bancada Android autorizada, testar seleção, cancelamento, falha de escrita, encerramento forçado, anexos com nomes exatos e reabertura pelo seletor com tabela e variável. Manter separado de #1142 e preservar #1135."
+    "Conferir checks oficiais do novo SHA, inclusive simulação e smoke de teclado. Manter em rascunho.",
+    "Validar SAF em provedor real e interrupção durante a escrita. Prova remota P25 condicionada a P12."
   ],
   "decisions_required": [],
   "normative_sources": [
