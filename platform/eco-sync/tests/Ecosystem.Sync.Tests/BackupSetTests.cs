@@ -141,6 +141,30 @@ public sealed class BackupSetTests
     }
 
     [Fact]
+    public async Task InvalidRevocationDatabase_DoesNotPublishEitherRestoreTarget()
+    {
+        await using var original = await TestHost.StartAsync();
+        var sourceAuthz = Path.Combine(original.Dir, "authz.db");
+        new SqliteAuthorization(sourceAuthz).RevokeSession("sid-antigo");
+        await Write(original, "staging", 1);
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, sourceAuthz, set);
+        var invalid = Path.Combine(original.Dir, "revocations-corrupt.db");
+        File.WriteAllText(invalid, "not a SQLite database");
+        var targetDir = NewDir("destino");
+        var sync = Path.Combine(targetDir, "sync.db");
+        var authz = Path.Combine(targetDir, "authz.db");
+
+        Assert.Equal(1, BackupCommand.Run(sync, authz,
+            ["restore", set, "--carry-revocations", invalid], TextWriter.Null, TextWriter.Null));
+        Assert.False(Path.Exists(sync));
+        Assert.False(Path.Exists(authz));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(targetDir));
+        Assert.Equal("not a SQLite database", File.ReadAllText(invalid));
+        Assert.Empty(BackupSet.Verify(set));
+    }
+
+    [Fact]
     public async Task VerifyRefuses_AnEditedCopy_AnEditedManifest_AMissingFile_AndANewerSchema()
     {
         await using var h = await TestHost.StartAsync();
