@@ -5,7 +5,7 @@ A descrição detalhada da versão preparada para publicação fica em PATCHNOTE
 ## 2.0.0-beta.76 — 15/12/2026
 - O Inspetor permite editar o valor de uma variável sem alterar as notas que a utilizam. Preserva a âncora e as quebras de linha do arquivo.
 
-## 2.0.0-beta.75 — 14/12/2026
+## 2.0.0-beta.75 — 15/12/2026
 - Variáveis entre notas, leitura e exportação com os valores atuais. O Inspetor mostra usos e problemas e permite renomear a referência.
 
 ## 2.0.0-beta.74 — 14/12/2026
