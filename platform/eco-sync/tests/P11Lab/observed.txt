@@ -1,0 +1,9 @@
+hub-lab JWT client_id present False
+numa-lab JWT client_id present False
+PASS S256, signed ID and access tokens, SSO, same sub
+PASS default profile refused both, lab consumers matched subject and denied cross audience and ID
+PASS grant and removal on both consumers, local token revocation isolated
+PASS unrevoked access token refused at expiry
+PASS logout: refresh denied; online active=false; offline bearer still accepted before exp
+PASS refresh-revoke: refresh denied; online active=false; offline bearer still accepted before exp
+PASS same signed bearer denied locally after exp
