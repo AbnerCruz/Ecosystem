@@ -26,7 +26,7 @@ public sealed partial class HeadlessUiTests
             const string note = "@PersonagemA = Claudio\n";
             File.WriteAllText(Path.Combine(vault, "Personagens.md"), note);
             byte[] attachment = [0, 1, 255, 128, 42];
-            File.WriteAllBytes(Path.Combine(vault, "imagem.png"), attachment);
+            File.WriteAllBytes(Path.Combine(vault, "imagem__MACOSX.png"), attachment);
             var typedRoot = MainView.TypedDataFolder;
             var statePath = UrbeApp.LocalStatePath;
             MainView.TypedDataFolder = Path.Combine(dir, "typed");
@@ -133,12 +133,12 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(2, store.GetType("Estoque")!.Version);
                 var row = Assert.Single(store.List("Estoque"));
                 Assert.Equal("novo", row.Values["Status"]!.GetValue<string>());
-                Assert.Equal(attachment, File.ReadAllBytes(Path.Combine(restoreVault, "imagem.png")));
+                Assert.Equal(attachment, File.ReadAllBytes(Path.Combine(restoreVault, "imagem__MACOSX.png")));
                 store.Commit([DataOp.Update("Estoque", row.Id, row.Revision,
                     new Dictionary<string, object?> { ["Status"] = "cópia" })]);
                 copiedWindow.Close();
                 Assert.Equal(before, File.ReadAllBytes(log));
-                Assert.Equal(attachment, File.ReadAllBytes(Path.Combine(vault, "imagem.png")));
+                Assert.Equal(attachment, File.ReadAllBytes(Path.Combine(vault, "imagem__MACOSX.png")));
                 Assert.Equal(zip, File.ReadAllBytes(backupPath));
                 return true;
             }

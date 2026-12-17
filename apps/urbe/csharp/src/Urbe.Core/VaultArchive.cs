@@ -183,9 +183,7 @@ public static class VaultArchive
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: false);
 
         var entries = zip.Entries
-            .Where(entry =>
-                !string.IsNullOrEmpty(entry.Name) &&
-                !entry.FullName.Contains("__MACOSX", StringComparison.Ordinal))
+            .Where(entry => !string.IsNullOrEmpty(entry.Name))
             .ToArray();
 
         if (entries.Length > limits.FileCount || entries.Sum(e => e.Length) > limits.TotalBytes || entries.Any(e => e.Length > limits.FileBytes))
@@ -201,12 +199,18 @@ public static class VaultArchive
         foreach (var rawName in rawNames)
             _ = NormalizeArchivePath(rawName);
 
-        var rootPrefix = DetectRootPrefix(rawNames);
+        // Finder adds a sibling directory outside a wrapped vault. An exported
+        // vault may also own files under this name, so defer filtering to its manifest.
+        static bool IsMacMetadata(string path) =>
+            path.StartsWith("__MACOSX/", StringComparison.Ordinal) &&
+            Path.GetFileName(path).StartsWith("._", StringComparison.Ordinal);
+        var rootPrefix = DetectRootPrefix(rawNames.Where(name => !IsMacMetadata(name)).ToArray());
         var files = new Dictionary<string, VaultFile>(StringComparer.OrdinalIgnoreCase);
 
         for (var i = 0; i < entries.Length; i++)
         {
             var rawName = rawNames[i];
+            if (rootPrefix is not null && IsMacMetadata(rawName)) continue;
             var relative = rootPrefix is not null &&
                            rawName.StartsWith(rootPrefix, StringComparison.Ordinal)
                 ? rawName[rootPrefix.Length..]
@@ -229,8 +233,16 @@ public static class VaultArchive
                     "ZIP contém caminho duplicado após normalização: " + path);
         }
 
+        void RemoveUnlistedMetadata(VaultExportManifest? manifest)
+        {
+            var listed = manifest?.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in files.Keys.Where(IsMacMetadata).ToArray())
+                if (listed?.Contains(path) != true) files.Remove(path);
+        }
+
         if (!files.TryGetValue(VaultExportManifest.FileName, out var manifestFile))
         {
+            RemoveUnlistedMetadata(null);
             return new VaultArchiveImportResult(
                 new ReadOnlyDictionary<string, VaultFile>(files),
                 VaultExportManifestState.Absent,
@@ -240,6 +252,7 @@ public static class VaultArchive
         }
 
         var parse = VaultExportManifestCodec.Parse(manifestFile.Bytes);
+        RemoveUnlistedMetadata(parse.Manifest);
         if (parse.State == VaultExportManifestState.Corrupt)
         {
             // Um arquivo com este nome que não é manifesto válido não ganha autoridade.
@@ -464,7 +477,7 @@ public static class VaultArchive
         var root = candidates[0][0];
         // Diretórios de sistema/ocultos pertencem ao vault; nunca são apenas
         // uma embalagem descartável do ZIP (ex.: ".urbe/").
-        if (root.Length == 0 ||
+        if (root.Length == 0 || root == "__MACOSX" ||
             root[0] == '.' ||
             candidates.Any(parts =>
                 !string.Equals(parts[0], root, StringComparison.Ordinal)))
