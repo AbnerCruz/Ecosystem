@@ -1,0 +1,4 @@
+93cf9c45c5106cef1084f69096fc47f2c6a3fc90 apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs
+a55355c4ac2fe4cb755df12b3220c16473d5ed01 apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs
+68297cafc861a21e702690af213b84c8a2fc9beb apps/urbe/csharp/src/Urbe.Core/Sync/SyncRecords.cs
+2620bc22817bd648083bbbf6ddd72bb82e0f1f50 apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs

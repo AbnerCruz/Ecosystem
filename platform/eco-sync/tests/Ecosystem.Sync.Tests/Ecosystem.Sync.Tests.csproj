@@ -15,4 +15,8 @@
     <ProjectReference Include="..\..\src\Ecosystem.Sync.Server\Ecosystem.Sync.Server.csproj" />
     <ProjectReference Include="..\Ecosystem.Sync.MiniClient\Ecosystem.Sync.MiniClient.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(P12ClientSources)' != ''">
+    <ProjectReference Include="$(P12ClientSources)/Urbe.Core.csproj" />
+    <Compile Include="../P12Typed/TypedRoundTrip.cs" />
+  </ItemGroup>
 </Project>
