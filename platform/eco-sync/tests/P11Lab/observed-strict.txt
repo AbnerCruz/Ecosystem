@@ -1,0 +1,15 @@
+Harness de 069e9b1291689d60f2570c9dbfba2146750ba6ed, Linux / Java 21 / .NET SDK 10.0.405
+Keycloak 26.8.0 SHA-256 9e41da899f838a58cd510fc98ed4f7cadc715aed5683e42aca20a0c9a2a3980a confirmado.
+run.sh: exit 0; build 0 Warning(s), 0 Error(s).
+hub-lab at+jwt client_id present True
+numa-lab at+jwt client_id present True
+PASS S256, signed ID and access tokens, SSO, same sub
+PASS default strict profile accepted expected subject and denied cross audience and ID
+PASS grant and removal on both consumers, local token revocation isolated
+PASS unrevoked access token refused at expiry
+PASS logout: refresh denied; online active=false; offline bearer still accepted before exp
+PASS refresh-revoke: refresh denied; online active=false; offline bearer still accepted before exp
+PASS same signed bearer denied locally after exp
+
+Somente laboratório de PKCE com clientes sintéticos; não constitui certificação completa RFC 9068 ou decisão de IdP.
+Logout e revogação de refresh não notificam automaticamente o verificador offline.
