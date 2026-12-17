@@ -460,15 +460,37 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
         catch (Exception ex) when (IsConversationReadFailure(ex)) { /* History loaded; agent status can retry later. */ }
         return true;
     }
+    private bool _loadingOlder;
     private async Task LoadOlder()
     {
-        var page = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = _first, ["limit"] = 40 }) as JsonObject;
-        if (page == null) return;
-        _list.RemoveViewAt(0);
-        var items = (JsonArray)page["items"]!;
-        for (var i = items.Count - 1; i >= 0; i--) _list.AddView(Bubble(items[i]!), 0);
-        _first = items.Count > 0 ? items[0]!["seq"]!.GetValue<long>() : _first;
-        if (page["has_more"]?.GetValue<bool>() == true) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()), 0);
+        if (_loadingOlder || !A.HasScreen(this) || _list.ChildCount == 0) return;
+        _loadingOlder = true;
+        var api = A.Api;
+        var before = _first;
+        var previousButton = _list.GetChildAt(0);
+        bool Current() => A.HasScreen(this) && ReferenceEquals(api, A.Api);
+        try
+        {
+            var response = await A.Load("messages.list", new() { ["conversation_id"] = conv, ["before_seq"] = before, ["limit"] = 40 });
+            if (!Current() || _first != before || !ReferenceEquals(previousButton, _list.GetChildAt(0))) return;
+            if (ConversationHistoryCatchUp.ParseOlder(response, before) is not { } page)
+            {
+                A.Toast("Não foi possível carregar mensagens anteriores. Tente novamente.");
+                return;
+            }
+
+            // Construct every row before consuming the retry button or changing the cursor.
+            var bubbles = page.Items.Select(m => Bubble(m!)).ToArray();
+            _list.RemoveViewAt(0);
+            for (var i = bubbles.Length - 1; i >= 0; i--) _list.AddView(bubbles[i], 0);
+            if (page.Items.Count > 0) _first = page.Items[0]!["seq"]!.GetValue<long>();
+            if (page.HasMore) _list.AddView(Action(A, "Carregar anteriores", async () => await LoadOlder()), 0);
+        }
+        catch (Exception ex) when (IsConversationReadFailure(ex))
+        {
+            if (Current()) A.Toast("Não foi possível carregar mensagens anteriores. Tente novamente.");
+        }
+        finally { _loadingOlder = false; }
     }
     private bool _loadingNewer, _loadNewerAgain;
     private async Task LoadNewer()
