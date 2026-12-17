@@ -135,6 +135,7 @@ public sealed partial class MainActivity
         content.AddView(_identityLabStatus);
         content.AddView(signIn);
         content.AddView(signOut);
+        AddKeystoreDiagnostic(content);
         HubIdentityLab.Changed += RenderIdentityLabStatus;
         RenderIdentityLabStatus();
     }
