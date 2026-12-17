@@ -12,7 +12,7 @@ namespace Ecosystem.Sync.Tests;
 /// P12 (#1113): space grants and revocations survive a restart, ownership is its own durable record (the first owner of a NEW space; preexisting history only by explicit operator
 /// assignment), and the OIDC resolver composed with the durable store keeps working across a restart (library level, not wired in the executable). Synthetic keys only (DEC-0074 open).
 /// </summary>
-public sealed class SqliteAuthorizationTests
+public sealed partial class SqliteAuthorizationTests
 {
     private const string Issuer = "https://id.lab.invalid/realms/eco", Audience = "eco-sync";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -221,12 +221,13 @@ public sealed class SqliteAuthorizationTests
         });
     }
 
-    private static async Task<WebApplication> StartAsync(string dir, int port, RsaSecurityKey key)
+    private static async Task<WebApplication> StartAsync(string dir, int port, RsaSecurityKey key, Action? afterSnapshot = null)
     {
         var authz = SqliteAuthorization.OpenExisting(Path.Combine(dir, "authz.db"));
         var publicOnly = new RsaSecurityKey(key.Rsa.ExportParameters(false)) { KeyId = key.KeyId };
         var resolver = new OidcAccessTokenResolver(new OidcResolverOptions { Issuer = Issuer, Audience = Audience, SigningKeys = [publicOnly] }, authz, authz);
-        var app = EcoSyncServer.Create(new EcoSyncOptions { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = $"http://127.0.0.1:{port}" }, resolver);
+        var app = EcoSyncServer.Create(new EcoSyncOptions { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = $"http://127.0.0.1:{port}" },
+            afterSnapshot is null ? resolver : new AfterSnapshot(resolver, afterSnapshot));
         await app.StartAsync(Ct);
         return app;
     }

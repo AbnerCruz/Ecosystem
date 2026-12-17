@@ -43,7 +43,18 @@ public static class EcoSyncServer
             if (request is null) return Error(400, "invalid_input", "corpo ausente");
             if (Validation.Check(request, options.MaxBodyBytes) is { } problem)
                 return Error(problem.Contains("limite") ? 413 : 400, problem.Contains("limite") ? "payload_too_large" : "invalid_input", problem);
-            try { return Results.Json(store.Push(space, request, auth.Principal!.Id), Wire.Json); }
+            var author = auth.Principal!.Id;
+            IResult? refusal = null;
+            async Task<bool> StillAuthorized()
+            {
+                refusal = await Recheck(http, resolver, space, author, write: true, ct);
+                return refusal is null;
+            }
+            try
+            {
+                var response = await store.PushAuthorizedAsync(space, request, author, StillAuthorized, ct);
+                return response is null ? refusal ?? Unauthenticated() : Results.Json(response, Wire.Json);
+            }
             catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode is 5 or 6) // SQLITE_BUSY / SQLITE_LOCKED: another process holds the database; nothing was written
             {
                 http.HttpContext.Response.Headers.RetryAfter = "1";
@@ -70,6 +81,8 @@ public static class EcoSyncServer
                 http.HttpContext.Response.Headers.RetryAfter = "1";
                 return Results.StatusCode(503);
             }
+            if (await Recheck(http, resolver, space, auth.Principal!.Id, write: false, ct) is { } refusal)
+                return refusal;
             return page is not null
                 ? Results.Json(page, Wire.Json)
                 : Error(400, "invalid_input", "cursor além da cabeça do espaço (emitido por outra história ou por um backup mais novo); recomece sem cursor");
@@ -79,6 +92,14 @@ public static class EcoSyncServer
     }
 
     private readonly record struct Auth(Principal? Principal, IResult? Failure);
+
+    private static async Task<IResult?> Recheck(HttpRequest http, IPrincipalResolver resolver, string space,
+        string subject, bool write, CancellationToken ct)
+    {
+        var current = await Authorize(http, resolver, space, write, ct);
+        if (current.Failure is not null) return current.Failure;
+        return current.Principal?.Id == subject ? null : Unauthenticated();
+    }
 
     private static async Task<Auth> Authorize(HttpRequest http, IPrincipalResolver resolver, string space, bool write, CancellationToken ct)
     {
