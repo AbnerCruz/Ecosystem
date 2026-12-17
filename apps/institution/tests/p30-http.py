@@ -8,7 +8,17 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def check(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
 
 
 def main():
@@ -21,6 +31,8 @@ def main():
             port.bind(("127.0.0.1", 0))
             url = f"http://127.0.0.1:{port.getsockname()[1]}"
 
+        http = build_opener(ProxyHandler({}), NoRedirect())
+
         def call(path, body=None, token=None, key=None, status=200):
             headers = {}
             if token:
@@ -31,11 +43,11 @@ def main():
                 headers["Content-Type"] = "application/json"
             req = Request(url + path, None if body is None else json.dumps(body).encode(), headers)
             try:
-                with urlopen(req, timeout=5) as res:
+                with http.open(req, timeout=5) as res:
                     code, result = res.status, res.read()
             except HTTPError as err:
                 code, result = err.code, err.read()
-            assert code == status, (path, code, status)
+            check(code == status, f"{path}: expected HTTP {status}, got {code}")
             return json.loads(result)
 
         def command(name, body, token, key=None, status=200):
@@ -46,15 +58,25 @@ def main():
                 return subprocess.Popen([*sys.argv[1:], "serve", "--data", str(data), "--urls", url],
                                         stdout=output, stderr=subprocess.STDOUT)
 
-        def ready(process):
-            for _ in range(120):
+        def ready(process, installed):
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise RuntimeError(f"Laboratory server exited: {process.returncode}")
                 try:
-                    call("/ready")
-                    return
-                except URLError:
-                    time.sleep(.25)
+                    with http.open(url + "/ready", timeout=2) as response:
+                        state = json.load(response)
+                        check(response.status == 200 and state.get("status") == "ready",
+                              "Unexpected readiness response")
+                        check(state.get("installed") is installed, "Unexpected installation state")
+                        return
+                except HTTPError as err:
+                    err.close()
+                    if err.code != 503:
+                        raise
+                except (URLError, TimeoutError):
+                    pass
+                time.sleep(.25)
             raise RuntimeError("Laboratory server did not become ready")
 
         def stop(process):
@@ -68,11 +90,11 @@ def main():
 
         server = start()
         try:
-            ready(server)
+            ready(server, installed=False)
             match = re.search(r"install code written to (.+?) \(readable", log.read_text())
-            assert match, "Installation code location not reported for clean laboratory"
+            check(match, "Installation code location not reported for clean laboratory")
             path = Path(match[1]).resolve()
-            assert path.is_relative_to(data.resolve()), "Installation code must belong to laboratory"
+            check(path.is_relative_to(data.resolve()), "Installation code must belong to laboratory")
             owner = call("/api/v1/bootstrap", {
                 "install_code": path.read_text().strip(), "owner_name": "p30-owner"
             })["data"]["token"]
@@ -87,20 +109,25 @@ def main():
             rb = command("messages.send", second, b["token"], "lab-b")["data"]
             stop(server)
             server = start()
-            ready(server)
-            assert command("messages.send", first, a["token"], "lab-a")["data"] == ra
+            ready(server, installed=True)
             query = {"conversation_id": conversation, "limit": 10, "after_seq": 0}
             page = command("messages.list", query, a["token"])["data"]
-            assert page == command("messages.list", query, b["token"])["data"]
-            assert not page["has_more"]
-            assert [(m["id"], m["sender_id"]) for m in page["items"]] == [
-                (ra["id"], a["id"]), (rb["id"], b["id"])
-            ]
+            check(a["id"] != b["id"] and ra["id"] != rb["id"], "Expected distinct senders and messages")
+            check(page["has_more"] is False, "Unexpected extra history")
+            check([(m["id"], m["sender_id"], m["body"]) for m in page["items"]] == [
+                (ra["id"], a["id"], first["body"]), (rb["id"], b["id"], second["body"])
+            ], "Unexpected persisted message identity, order, sender or body")
+            # Read before retry so resending cannot repair a missing message.
+            replay = command("messages.send", first, a["token"], "lab-a")["data"]
+            check(replay == ra, "Retry did not return the original receipt")
+            check(page == command("messages.list", query, b["token"])["data"],
+                  "Second participant did not see the same history after retry")
             sessions = command("tokens.list", {}, owner)["data"]
             session, = [t for t in sessions if t["principal_id"] == b["id"]]
             command("tokens.revoke", {"token_id": session["id"]}, owner)
             command("messages.list", query, b["token"], status=401)
-            assert command("messages.list", query, a["token"])["data"] == page
+            check(command("messages.list", query, a["token"])["data"] == page,
+                  "Remaining participant lost history after revocation")
             print("PASS P30 HTTP: one history across two principals and server restart")
         finally:
             stop(server)
