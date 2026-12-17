@@ -1,0 +1,7 @@
+Linux x64 · Keycloak 26.8.0 dev-mem · OpenJDK 21 · .NET 10.0.405 · exit 0
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+PASS two real PKCE logins, distinct subjects, strict eco-sync audience
+PASS no service/session, sign-out, persisted edit and refusal of a second authorized account
+PASS grant and jti denied, renewed session, one retry, typed value and two deltas by original subject
