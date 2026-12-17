@@ -1,0 +1,20 @@
+Base 91e11c1200fc6e1392b3de5dce6559258c20dc34; .NET 10.0.404 / runtime 10.0.15.
+Hub.Tests.dll -class "*AuthenticatedHostGatewayTests" -class "*LocalCapabilityHostTests"
+    Hub.Tests.LocalCapabilityHostTests.IgnoringCancellationDoesNotReportSuccessAfterRevocation [FINISHED] Time: 0.001s
+    Hub.Tests.LocalCapabilityHostTests.RevokingGrantCancelsActiveCallAndCannotRestorePrivilege [FINISHED] Time: 0.001s
+    Hub.Tests.AuthenticatedHostGatewayTests.CancelUsesControlPathAndLateSuccessIsDiscarded [FINISHED] Time: 0.001s
+   Hub.Tests  Total: 47, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.311s
+
+Institution.Tests.dll -method "*.Revocation_reaches_a_run_that_was_already_queued" -method "*.No_grant_no_action_and_scope_is_subtree_only" -method "*.Approval_is_bound_to_exact_parameters_and_cannot_be_replayed"
+    Institution.Tests.AuthorityTests.Revocation_reaches_a_run_that_was_already_queued [FINISHED] Time: 0.1689407s
+    Institution.Tests.AuthorityTests.No_grant_no_action_and_scope_is_subtree_only [FINISHED] Time: 0.0278537s
+    Institution.Tests.AuthorityTests.Approval_is_bound_to_exact_parameters_and_cannot_be_replayed [FINISHED] Time: 0.0230776s
+   Institution.Tests  Total: 3, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.325s
+
+tests/integration/p6-lunet-host/bin/Debug/net10.0/P6LunetHost.dll
+PASS p6-first e871de65-dd14-4781-95d0-223a1d0c184e
+PASS p6-second 1abe95c7-167f-40fa-a7b3-2b28aeed67ab
+PASS falha repetida: Workspace + Runtime + Host real, uma invocacao, sem falso sucesso
+PASS deny-by-default do Agent Runtime
+PASS grants, revoke, cancel, close do Host real
+P6-4 Lunet Host: PASS — 2 projetos reais, resultado verificado, deny-by-default, revogacao e cancelamento.

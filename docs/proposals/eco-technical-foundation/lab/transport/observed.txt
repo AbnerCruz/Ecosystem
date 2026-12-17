@@ -1,0 +1,36 @@
+RUN 1
+10.0.404
+v24.22.3
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.91
+PASS connected: SSE id/data 1; SignalR ping/pong + push 1, HTTP delta 1
+PASS SSE: Last-Event-ID 1 replays exactly 2,3,4 after SIGKILL/restart
+PASS SignalR new session: first push is live 5, not replay. HTTP delta after 1 returns 2–5; after 5 empty.
+RUN 2
+10.0.404
+v24.22.3
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.96
+PASS connected: SSE id/data 1; SignalR ping/pong + push 1, HTTP delta 1
+PASS SSE: Last-Event-ID 1 replays exactly 2,3,4 after SIGKILL/restart
+PASS SignalR new session: first push is live 5, not replay. HTTP delta after 1 returns 2–5; after 5 empty.
+RUN 3
+10.0.404
+v24.22.3
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.93
+PASS connected: SSE id/data 1; SignalR ping/pong + push 1, HTTP delta 1
+PASS SSE: Last-Event-ID 1 replays exactly 2,3,4 after SIGKILL/restart
+PASS SignalR new session: first push is live 5, not replay. HTTP delta after 1 returns 2–5; after 5 empty.

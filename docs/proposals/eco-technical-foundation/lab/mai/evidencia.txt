@@ -1,0 +1,17 @@
+Eco SHA 6e90b2c7e260f1df00495561da2aa617fcd7a668 | Linux x64 | SDK 10.0.404; .NET 10.0.15
+Build limpa: sucedeu, warning xUnit2013; baseline oficial 46 total, 41 pass, 5 skip (bwrap indisponível), 0 fail; 0,610 s execução, 40,01 s build/restore.
+c10d265a6a98cc54bf91ed1cc721a459aefaac4d866d4b0c3734aa647af0e2e0  Institution.Core.dll
+f5c4f512ffbd33a6562603b560531a9e5de6f8dc270637ae4511e3a4f347e31c  Institution.Tests.dll
+61f27a0674432929e89655379e9d40a35341c9d39a1dd0cffa566f391a509052  CrashLab.cs
+414ce97c83f702539fc81945452c284e711da11d118ed7bb3910ae66eee280e8  BudgetLab.cs
+run=1 killed=137
+before restart: state=running pending=started orgs=1 committed_idempotency=1
+state=completed result=synthetic done model_steps=2 scripted_calls_after_restart=1 orgs=1
+run=2 killed=137
+before restart: state=running pending=started orgs=1 committed_idempotency=1
+state=completed result=synthetic done model_steps=2 scripted_calls_after_restart=1 orgs=1
+run=3 killed=137
+before restart: state=running pending=started orgs=1 committed_idempotency=1
+state=completed result=synthetic done model_steps=2 scripted_calls_after_restart=1 orgs=1
+wait=budget_insufficient: instance has 1 tokens, step needs up to 2389 scripted_calls=0 reserved=2389
+budget_oracle_rc=1

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
+  <ItemGroup><Compile Include="$(EcoClone)/apps/hub/src/Hub.Core/**/*.cs" Exclude="$(EcoClone)/apps/hub/src/Hub.Core/ReleaseNotes.cs;$(EcoClone)/apps/hub/src/Hub.Core/obj/**/*.cs"/></ItemGroup>
+</Project>

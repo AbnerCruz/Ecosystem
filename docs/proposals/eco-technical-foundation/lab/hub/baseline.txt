@@ -1,0 +1,2 @@
+=== TEST EXECUTION SUMMARY ===
+   Hub.Tests  Total: 280, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 1.298s
