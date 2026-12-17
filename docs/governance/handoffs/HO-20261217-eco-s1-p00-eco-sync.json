@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "mai/s1-p00-eco-sync-candidate-20261217",
   "base_commit": "4266fba52bfc66da409f44fe502439fb4e450cb5",
-  "commit": null,
-  "pr": null,
+  "commit": "7d8ca7820b6cc432a8b83796f51fc9063c91bc79",
+  "pr": 1159,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
     "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
@@ -63,26 +63,39 @@
   ],
   "verification": [
     {
-      "check": "Servidor/MiniClient/guarda e consistência",
+      "check": "Servidor/MiniClient/guarda",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Reexecução no SHA exato ainda não observada; CI anterior não substitui esta prova."
+      "result": "pass",
+      "evidence": "86/86 em 7d8ca782, .NET SDK 10.0.405 / runtime 10.0.16 com DOTNET_ROOT explícito para subprocessos; caso focal de limite 3/3."
     },
     {
       "check": "Numa Core/Kestrel/SQLite loopback",
       "kind": "automated",
+      "result": "pass",
+      "evidence": "1/1 em 7d8ca782; gravação, duplicata, leitura e isolamento via adaptador real. Não prova runtime Numa, dispositivo, UI ou release."
+    },
+    {
+      "check": "Consistência de clone raso",
+      "kind": "automated",
+      "result": "pass",
+      "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues."
+    },
+    {
+      "check": "CI oficial e revisão independente",
+      "kind": "automated",
       "result": "pending",
-      "evidence": "1/1 no ancestral 97fb5d8b; repetir neste SHA combinado. Não prova runtime Numa, dispositivo, UI ou release."
+      "evidence": "Validar no head atualizado após o delta documental; o ensaio anterior não substitui o CI oficial e nem a validação composta do integrador."
     }
   ],
   "known_issues": [
-    "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1."
+    "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1.",
+    "Em 4c450a0b, uma reexecução da suíte observou 400 onde a regressão preexistente esperava 413. Não reproduzido na execução final de 7d8ca782; fixture, contrato e limite inalterados."
   ],
   "blockers": [
-    "Reexecutar no SHA combinado: em 4c450a0b o ensaio de serviço não está confirmado verde; os resultados do consumidor e do checker em 97fb5d8b não certificam o novo SHA."
+    "Aguardar CI direto do head documental atualizado e revisão independente; validação combinada pelo integrador ainda não observada."
   ],
   "next_actions": [
-    "Executar suíte do servidor/MiniClient, integração de contrato e consistência no SHA combinado; rever qualquer falha antes de tirar do rascunho."
+    "Acompanhar CI do head atual e revalidação independente; encaminhar pelo integrador oficial apenas se os critérios forem atendidos."
   ],
   "decisions_required": [],
   "normative_sources": [
