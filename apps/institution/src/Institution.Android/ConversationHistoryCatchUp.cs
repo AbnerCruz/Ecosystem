@@ -4,6 +4,17 @@ namespace Institution.Android;
 
 internal static class ConversationHistoryCatchUp
 {
+    private static readonly string[] BubbleTextFields = ["sender_id", "sender_kind", "sender_name", "created_at", "body"];
+
+    private static bool IsBubbleRenderable(JsonObject message)
+    {
+        foreach (var field in BubbleTextFields)
+            if (message[field] is { } node && (node is not JsonValue value || !value.TryGetValue<string>(out _)))
+                return false;
+
+        return message["refs"] is null || (message["refs"] is JsonArray refs && refs.All(reference => reference is not null));
+    }
+
     internal static (JsonArray Items, bool HasMore)? ParseOlder(JsonNode? response, long before)
     {
         if (response is not JsonObject page || page["items"] is not JsonArray items ||
@@ -15,7 +26,7 @@ internal static class ConversationHistoryCatchUp
         foreach (var item in items)
         {
             if (item is not JsonObject message || message["seq"] is not JsonValue value ||
-                !value.TryGetValue<long>(out var seq) || seq <= previous || seq >= before)
+                !value.TryGetValue<long>(out var seq) || seq <= previous || seq >= before || !IsBubbleRenderable(message))
                 return null;
             previous = seq;
         }
