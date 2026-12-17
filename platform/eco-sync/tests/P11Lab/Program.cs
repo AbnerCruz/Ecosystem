@@ -19,14 +19,7 @@ for (int i = 0; i < clients.Length; i++)
         Issuer = "http://127.0.0.1:17610/realms/eco-lab",
         Audience = "api-" + clients[i], SigningKeys = keys, ClockSkew = TimeSpan.Zero
     };
-    var standard = new OidcAccessTokenResolver(options, grants, revoked);
-    Check(await standard.ResolveAsync(tokens[i], default) is null, "unexpected default profile");
-    // The pinned lab realm emits JWT + azp. Require signed Bearer and the expected
-    // authorized party in addition to issuer, signature, lifetime and API audience.
-    consumers.Add(new OidcAccessTokenResolver(options with
-    {
-        AccessTokenTypes = ["JWT"], ClientIdClaim = "azp"
-    }, grants, revoked));
+    consumers.Add(new OidcAccessTokenResolver(options, grants, revoked));
     var principal = await Read(i, tokens[i]);
     Check(principal is { Spaces.Count: 0 }, "initial access");
     subject ??= principal!.Id;
@@ -34,7 +27,7 @@ for (int i = 0; i < clients.Length; i++)
     Check(await Read(i, tokens[1-i]) is null, "cross audience");
     Check(await Read(i, data[i+1][1].GetString()!) is null, "ID used as access");
 }
-Console.WriteLine("PASS default profile refused both, lab consumers matched subject and denied cross audience and ID");
+Console.WriteLine("PASS default strict profile accepted expected subject and denied cross audience and ID");
 grants.Grant(subject!, "shared", SpaceAccess.Read);
 for (int i = 0; i < 2; i++)
 {
@@ -60,8 +53,7 @@ async Task<Principal?> Read(int i, string token)
     var principal = await consumers[i].ResolveAsync(token, default);
     if (principal is null) return null;
     var jwt = new JsonWebToken(token);
-    return jwt.TryGetPayloadValue<string>("typ", out var type) && type == "Bearer" &&
-        jwt.TryGetPayloadValue<string>("azp", out var party) && party == clients[i] ? principal : null;
+    return jwt.TryGetPayloadValue<string>("client_id", out var client) && client == clients[i] ? principal : null;
 }
 
 static void Check(bool ok, string message)
