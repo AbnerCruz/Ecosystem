@@ -67,6 +67,9 @@ public sealed partial class MainActivity : Activity
         var tools = new Button(this) { Text = "Analisar texto" };
         tools.Click += (_, _) => _tools.Show();
         content.AddView(tools);
+#if HUB_IDENTITY_LAB
+        AddIdentityLabControls(content);
+#endif
         AddIpcControls(content);
         AddDownloads(content);
         var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
@@ -127,6 +130,9 @@ public sealed partial class MainActivity : Activity
 
     protected override void OnDestroy()
     {
+#if HUB_IDENTITY_LAB
+        HubIdentityLab.Changed -= RenderIdentityLabStatus;
+#endif
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
         _prepareInstall?.Cancel();

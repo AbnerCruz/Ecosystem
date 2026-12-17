@@ -39,4 +39,13 @@
   <ItemGroup>
     <ProjectReference Include="..\Hub.Core\Hub.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(HubIdentityLab)' == 'true' and '$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);HUB_IDENTITY_LAB</DefineConstants>
+    <ApplicationId>io.ecosystem.hub.lab</ApplicationId>
+    <AndroidManifest>IdentityLab/AndroidManifest.xml</AndroidManifest>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HubIdentityLab)' == 'true' and '$(Configuration)' == 'Debug'">
+    <ProjectReference Include="../../../../platform/eco-sync/src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj" />
+    <AndroidResource Include="IdentityLab/hub_identity_lab_network.xml" Link="Resources/xml/hub_identity_lab_network.xml" />
+  </ItemGroup>
 </Project>
