@@ -50,6 +50,34 @@ public sealed class ConversationHistoryCatchUpTests
         Assert.Empty(appended);
     }
 
+    [Fact]
+    public void OlderPageDoesNotAcceptOverlapRegressionOrEmptyContinuation()
+    {
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true, 1, 5), 5));
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true, 4, 3), 5));
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true), 5));
+        var older = ConversationHistoryCatchUp.ParseOlder(Page(true, 2, 4), 5);
+        Assert.True(older.HasValue);
+        Assert.Equal(2, older.Value.Items.Count);
+        Assert.True(older.Value.HasMore);
+        Assert.False(ConversationHistoryCatchUp.ParseOlder(Page(false), 5)!.Value.HasMore);
+    }
+
+    [Theory]
+    [InlineData("""{"seq":4,"refs":{}}""")]
+    [InlineData("""{"seq":4,"refs":[null]}""")]
+    [InlineData("""{"seq":4,"body":[]}""")]
+    public void OlderPageRejectsMalformedBubbleBeforeAnyRowCanBeApplied(string invalidRow)
+    {
+        var page = Page(false, 2);
+        ((JsonArray)page["items"]!).Add(JsonNode.Parse(invalidRow));
+
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(page, 5));
+        var valid = Page(false, 2);
+        ((JsonArray)valid["items"]!).Add(JsonNode.Parse("""{"seq":4,"refs":["reference"],"body":"text"}"""));
+        Assert.Equal(2, ConversationHistoryCatchUp.ParseOlder(valid, 5)!.Value.Items.Count);
+    }
+
     private static JsonObject Page(bool more, params long[] sequence) => new()
     {
         ["has_more"] = more,
