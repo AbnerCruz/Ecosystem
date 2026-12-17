@@ -25,7 +25,7 @@
     {
       "check": "Python / servidor Linux real em loopback",
       "kind": "automated",
-      "result": "pass",
+      "result": "passed",
       "evidence": "PASS P30 HTTP: one history across two principals and server restart. Executável Linux histórico de laboratório SHA-256 aa061deff9f97033a78b22ff947145f57954f6d805d81b9650c266689001dfd6; não corresponde necessariamente ao head."
     }
   ],
