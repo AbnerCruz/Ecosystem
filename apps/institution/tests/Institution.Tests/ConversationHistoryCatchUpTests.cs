@@ -50,6 +50,19 @@ public sealed class ConversationHistoryCatchUpTests
         Assert.Empty(appended);
     }
 
+    [Fact]
+    public void OlderPageDoesNotAcceptOverlapRegressionOrEmptyContinuation()
+    {
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true, 1, 5), 5));
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true, 4, 3), 5));
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(Page(true), 5));
+        var older = ConversationHistoryCatchUp.ParseOlder(Page(true, 2, 4), 5);
+        Assert.True(older.HasValue);
+        Assert.Equal(2, older.Value.Items.Count);
+        Assert.True(older.Value.HasMore);
+        Assert.False(ConversationHistoryCatchUp.ParseOlder(Page(false), 5)!.Value.HasMore);
+    }
+
     private static JsonObject Page(bool more, params long[] sequence) => new()
     {
         ["has_more"] = more,
