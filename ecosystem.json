@@ -292,6 +292,27 @@
       "compatibility": "SemVer da Library; 1.x preserva a semântica de text.inspect@1.0.0. Mudança incompatível exige nova versão e revisão do contrato.",
       "dependencies": []
     },
+    "eco-sync": {
+      "name": "Eco Sync Authority",
+      "type": "service",
+      "language": "csharp",
+      "path": "platform/eco-sync",
+      "status": "active",
+      "description": "Autoridade de sincronização Eco de laboratório (P00/ADR-0053). Startup com credenciais estáticas sintéticas restrito a loopback. Sem IdP, implantação operacional, exposição externa ou integração em interface de produto.",
+      "owners": ["AbnerCruz"],
+      "version": { "authority": "version-file", "file": "platform/eco-sync/VERSION" },
+      "docs": { "readme": "platform/eco-sync/README.md" },
+      "commands": {
+        "build": "dotnet build platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+        "test": "cd platform/eco-sync && dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj"
+      },
+      "responsibility": "Histórico canônico, ordem, idempotência e conflito por espaço de registros opacos; não conhece domínio do Product, nem identifica usuários reais.",
+      "contract": "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+      "consumers": ["urbe"],
+      "extractionReason": "O adaptador real Urbe.Core implementa o contrato sem referenciar este serviço e o consome em teste Kestrel/SQLite loopback (tests/eco-sync-numa-contract). Consumo opcional contratual de laboratório, não uma integração no runtime/default ou em release. MiniClient é prova independente, não um Product no registro. Aceite restrito ADR-0053.",
+      "compatibility": "Contrato versionado em /eco-sync/v1; mudança incompatível exige nova rota. A versão do serviço em VERSION é pré-produção.",
+      "dependencies": []
+    },
     "atlas-forge": {
       "name": "Atlas Forge",
       "type": "product",

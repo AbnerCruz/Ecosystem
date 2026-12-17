@@ -15,9 +15,13 @@
   "commit": null,
   "pr": null,
   "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncRecords.cs",
     "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
     "docs/adr/README.md",
     "docs/governance/handoffs/HO-20261217-eco-s1-p00-eco-sync.json",
+    "ecosystem.json",
     "platform/eco-sync/README.md",
     "platform/eco-sync/VERSION",
     "platform/eco-sync/contract/eco-sync-wire.v1.md",
@@ -48,10 +52,14 @@
     "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Raw.cs",
     "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/ServerProcess.cs",
     "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/TestHost.cs",
-    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Wire.cs"
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Wire.cs",
+    "tests/eco-sync-numa-contract/NumaHttpContractTests.cs",
+    "tests/eco-sync-numa-contract/NumaSyncContractTests.csproj",
+    "tests/eco-sync-numa-contract/global.json"
   ],
   "work_completed": [
-    "Composição restrita do código e contrato Eco Sync de laboratório, independente dos produtos, com startup loopback e ADR aceito conforme #1113 7821415914."
+    "Composição restrita do código e contrato Eco Sync de laboratório, independente dos produtos, com startup loopback e ADR aceito conforme #1113 7821415914.",
+    "Registro estrito de urbe como consumidor real opcional por contrato em laboratório; adicionados apenas três arquivos Core já existentes e a prova HTTP fora dos Products."
   ],
   "verification": [
     {
@@ -59,16 +67,22 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Reexecução no SHA exato ainda não observada; CI anterior não substitui esta prova."
+    },
+    {
+      "check": "Numa Core/Kestrel/SQLite loopback",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "1/1 no ancestral 97fb5d8b; repetir neste SHA combinado. Não prova runtime Numa, dispositivo, UI ou release."
     }
   ],
   "known_issues": [
     "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1."
   ],
   "blockers": [
-    "NN-022: registro requer um Product consumidor real; Numa não está ligado na main e MiniClient não é um Product."
+    "Reexecutar no SHA combinado: em 4c450a0b o ensaio de serviço não está confirmado verde; os resultados do consumidor e do checker em 97fb5d8b não certificam o novo SHA."
   ],
   "next_actions": [
-    "Rodar suíte local do serviço/MiniClient e consistência; preparar recorte independente de consumidor real antes do registro do componente."
+    "Executar suíte do servidor/MiniClient, integração de contrato e consistência no SHA combinado; rever qualquer falha antes de tirar do rascunho."
   ],
   "decisions_required": [],
   "normative_sources": [

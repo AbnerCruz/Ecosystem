@@ -30,7 +30,7 @@ opcional (o caminho da nota, por exemplo) e uma revisão escolhida pelo cliente.
 |---|---|---|
 | Cliente independente (Prova D, semente) | `tests/Ecosystem.Sync.MiniClient` | registros `tasks.item`, esquema de revisão próprio, sem referência a servidor nem a Product |
 
-O Numa é consumidor pretendido; essa ligação não está nesta candidata ou na main usada de base. Não há Product consumidor de produção registrado.
+O adaptador real `HttpSyncAuthority` do Numa Core é consumidor opcional do contrato no laboratório (ver `tests/eco-sync-numa-contract`); não altera o host padrão, a UI, Android, SSO ou uma release. O MiniClient é independente e não é um Product registrado. Não há consumidor de produção nesta fatia.
 
 ## Rodar
 
@@ -65,4 +65,4 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 - **Sem quotas por espaço/tenant, sem retenção/compactação do log, sem cifragem em repouso, sem rate limit, sem
   observabilidade além do básico.** Isto é a fundação, não o serviço.
 - **Sem DEVICE.** Nada foi validado em aparelho; os testes são de CI/headless, com HTTP em loopback.
-- Esta fatia não conecta Numa, Hub ou Mai; nenhum vínculo operacional muda.
+- A prova liga somente o adaptador Numa Core ao serviço local em teste; nenhum app ou vínculo operacional muda.
