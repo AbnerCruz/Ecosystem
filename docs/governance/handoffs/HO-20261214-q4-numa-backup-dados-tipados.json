@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-q4-numa-backup-dados-tipados",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:30:18Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent",
+    "session": "bc-35291382-cde6-5d10-a3cc-3ba4dda2d5c7"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "doug/q4-numa-backup-dados-tipados-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1135",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/VaultArchive.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
+    "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json"
+  ],
+  "work_completed": [
+    "NUM-R23: o export do vault passa a levar o snapshot consistente do banco tipado (memória, não o arquivo ativo) e as declarações semânticas que o chamador entrega. Restaurar num vault vazio devolve as notas, as linhas da tabela e o arquivo das declarações.",
+    "Plugin ausente, recurso futuro e snapshot ilegível entram numa lista. Os bytes ficam numa cópia. Um log cortado no fim guarda data.log.preserved e não apaga as linhas já gravadas.",
+    "Este commit não mexe em UrbeBetaVersion. O número da beta fica com o integrador. O branch está empilhado em doug/f2-numa-dados-tipados-20261214 (PR #1132) e o PR nasce em rascunho até aquele integrar."
+  ],
+  "verification": [
+    {
+      "check": "VaultArchive* e TypedDataStoreTests (xUnit v3, Release, .NET 10.0.16)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "49/49 no commit 1e95b1ae2: os testes já existentes de VaultArchive e TypedDataStore mais VaultArchiveTypedDataTests (vault vazio, log truncado com cópia, arquivo ativo não copiado, plugin e formato futuro listados).",
+      "tested_commit": "1e95b1ae21c50c0ce664b70648c00f51242ae5e2"
+    },
+    {
+      "check": "Pré-voo local --integration-gates contra origin/main 09bffc801",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sobre 1e95b1ae2 mais este handoff, com o diff empilhado da F2: gate=ok, criticality=critical, requires_owner=false. Classes user-data e distribution. A distribution vem do Urbe.Android.csproj da F2, que este commit não altera. Não bloqueou por NN-011.",
+      "tested_commit": "1e95b1ae21c50c0ce664b70648c00f51242ae5e2"
+    },
+    {
+      "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não correu. O PR é rascunho até o #1132 integrar; o guardião faz o rebase e tira o rascunho."
+    }
+  ],
+  "known_issues": [
+    "Sem aparelho e sem SAF real. O teste é local, em pasta temporária.",
+    "FATO: a F1 (variáveis semânticas no editor) não está neste branch. As declarações viajam como o texto que o export recebe e como a nota. O motor que interpreta @PersonagemA não entra aqui.",
+    "FATO: enquanto o #1132 não integrar, o diff contra a main inclui a F2, e com ela o Urbe.Android.csproj da beta.74. Este commit da Q4 não altera UrbeBetaVersion nem VersionCode.",
+    "Sincronização continua fora. O log preservado é cópia local do arquivo cortado, não um backup de nuvem."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir o PR em rascunho com base main, dizendo que depende do #1132. Não aplicar a label integrar. Depois do rebase do guardião, o CI do head combinado é a prova que falta."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O snapshot no pacote sai da memória do FileTypedDataStore. O arquivo ativo no disco não é a fonte do export."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Não há ADR novo nem aceite. O formato do export ganha acompanhantes opcionais e continua na versão 1 do manifesto."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues separa pasta temporária de aparelho e de SAF."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagem 49/49 e o commit testado estão na verificação. Não há alegação de release nem de aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "vault-typed-data-export",
+      "status": "product-specific",
+      "rationale": "O pacote leva o banco e as declarações do Numa. Não há segundo produto lendo esse acompanhante nesta fatia."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": ["user-data"],
+    "reason": "FileTypedDataStore passa a gravar data.log.preserved quando o fim do log está cortado, e o export restaura o snapshot num diretório novo. Não muda UrbeBetaVersion."
+  }
+}

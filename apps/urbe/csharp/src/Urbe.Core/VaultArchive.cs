@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO.Compression;
 using System.Text;
+using Urbe.Core.Data.Typed;
 
 namespace Urbe.Core;
 
@@ -11,6 +12,14 @@ public sealed class VaultArchiveExportOptions
     public int? VaultFormatVersion { get; init; }
     public DateTimeOffset Now { get; init; } = DateTimeOffset.UtcNow;
     public VaultExportState? State { get; init; }
+
+    /// <summary>Consistent typed-data snapshot from memory (<see cref="FileTypedDataStore.ConsistentSnapshot"/>). Not the live file.</summary>
+    public byte[]? TypedDataSnapshot { get; init; }
+
+    /// <summary>Semantic declarations carried with the vault. Format <see cref="VaultArchive.SemanticFormat"/> unless <see cref="SemanticFormat"/> says otherwise.</summary>
+    public byte[]? SemanticDeclarations { get; init; }
+
+    public string? SemanticFormat { get; init; }
 }
 
 public sealed class VaultArchiveExportResult
@@ -39,13 +48,17 @@ public sealed class VaultArchiveImportResult
         VaultExportManifestState manifestState,
         VaultExportManifest? manifest,
         VaultExportVerification? verification,
-        string? rootPrefix)
+        string? rootPrefix,
+        byte[]? typedDataSnapshot = null,
+        byte[]? semanticDeclarations = null)
     {
         Files = files;
         ManifestState = manifestState;
         Manifest = manifest;
         Verification = verification;
         RootPrefix = rootPrefix;
+        TypedDataSnapshot = typedDataSnapshot;
+        SemanticDeclarations = semanticDeclarations;
     }
 
     public IReadOnlyDictionary<string, VaultFile> Files { get; }
@@ -53,13 +66,30 @@ public sealed class VaultArchiveImportResult
     public VaultExportManifest? Manifest { get; }
     public VaultExportVerification? Verification { get; }
     public string? RootPrefix { get; }
+    public byte[]? TypedDataSnapshot { get; }
+    public byte[]? SemanticDeclarations { get; }
     public bool IsUrbeExport => ManifestState == VaultExportManifestState.Current;
+}
+
+public sealed class VaultRestoreReport
+{
+    internal VaultRestoreReport(IReadOnlyList<string> diagnostics, string? semanticPath)
+    {
+        Diagnostics = diagnostics;
+        SemanticPath = semanticPath;
+    }
+
+    public IReadOnlyList<string> Diagnostics { get; }
+    public string? SemanticPath { get; }
 }
 
 public static class VaultArchive
 {
     public const string LegacyJournalPath = ".urbe/journal.json";
     public const string CurrentJournalPath = ".urbe/journal.v2.json";
+    public const string TypedDataEntry = "urbe-typed-data.snapshot.json";
+    public const string SemanticEntry = "urbe-semantic-declarations.json";
+    public const string SemanticFormat = "urbe.semantics/1";
 
     public static VaultArchiveExportResult Export(
         IEnumerable<VaultFile> source,
@@ -74,10 +104,12 @@ public static class VaultArchive
             ArgumentNullException.ThrowIfNull(file);
             var path = NormalizeArchivePath(file.Path);
 
-            if (string.Equals(path, VaultExportManifest.FileName, StringComparison.Ordinal))
+            if (string.Equals(path, VaultExportManifest.FileName, StringComparison.Ordinal) ||
+                string.Equals(path, TypedDataEntry, StringComparison.Ordinal) ||
+                string.Equals(path, SemanticEntry, StringComparison.Ordinal))
                 throw new InvalidDataException(
-                    "O nome " + VaultExportManifest.FileName +
-                    " é reservado para o manifesto do export.");
+                    "O nome " + path +
+                    " é reservado para o pacote de export.");
 
             if (IsJournal(path))
                 continue;
@@ -90,13 +122,28 @@ public static class VaultArchive
             .OrderBy(file => file.Path, StringComparer.Ordinal)
             .ToArray();
 
+        VaultExportCompanion? typedCompanion = null;
+        if (options.TypedDataSnapshot is { Length: > 0 } snapshot)
+            typedCompanion = new VaultExportCompanion(
+                TypedDataEntry,
+                VaultExportManifestCodec.Sha256(snapshot),
+                FileTypedDataStore.SnapshotFormat);
+        VaultExportCompanion? semanticCompanion = null;
+        if (options.SemanticDeclarations is { Length: > 0 } declarations)
+            semanticCompanion = new VaultExportCompanion(
+                SemanticEntry,
+                VaultExportManifestCodec.Sha256(declarations),
+                string.IsNullOrWhiteSpace(options.SemanticFormat) ? SemanticFormat : options.SemanticFormat);
+
         var manifest = VaultExportManifestCodec.Build(
             exportedFiles,
             options.AppVersion,
             options.Now,
             options.VaultName,
             options.VaultFormatVersion,
-            options.State);
+            options.State,
+            typedCompanion,
+            semanticCompanion);
 
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
@@ -111,9 +158,12 @@ public static class VaultArchive
             var manifestEntry = zip.CreateEntry(
                 VaultExportManifest.FileName,
                 CompressionLevel.Optimal);
-            using var manifestStream = manifestEntry.Open();
             var manifestBytes = VaultExportManifestCodec.Serialize(manifest);
-            manifestStream.Write(manifestBytes);
+            using (var manifestStream = manifestEntry.Open())
+                manifestStream.Write(manifestBytes);
+
+            WriteCompanion(zip, manifest.TypedData, options.TypedDataSnapshot);
+            WriteCompanion(zip, manifest.Semantics, options.SemanticDeclarations);
         }
 
         return new VaultArchiveExportResult(
@@ -218,6 +268,8 @@ public static class VaultArchive
         }
 
         files.Remove(VaultExportManifest.FileName);
+        var typed = TakeCompanion(files, manifest.TypedData);
+        var semantics = TakeCompanion(files, manifest.Semantics);
         var verification = VaultExportManifestCodec.Verify(
             manifest,
             files.Values);
@@ -227,7 +279,114 @@ public static class VaultArchive
             VaultExportManifestState.Current,
             manifest,
             verification,
-            rootPrefix);
+            rootPrefix,
+            typed,
+            semantics);
+    }
+
+    /// <summary>
+    /// Writes an empty vault and, beside it, the typed-data snapshot. Notes and declarations come back.
+    /// A missing plugin, a future feature or an unreadable snapshot is listed and the bytes are kept.
+    /// </summary>
+    public static VaultRestoreReport RestoreEmpty(
+        VaultArchiveImportResult imported,
+        string emptyVaultDirectory,
+        string typedDataDirectory,
+        string? installedVersion = null,
+        IReadOnlySet<string>? installedPlugins = null)
+    {
+        ArgumentNullException.ThrowIfNull(imported);
+        if (imported.ManifestState != VaultExportManifestState.Current || imported.Manifest is null)
+            throw new InvalidDataException("Só um export desta versão restaura para um vault vazio.");
+        if (Directory.Exists(emptyVaultDirectory) && Directory.EnumerateFileSystemEntries(emptyVaultDirectory).Any())
+            throw new InvalidDataException("A restauração pede um vault vazio.");
+
+        var diagnostics = new List<string>();
+        diagnostics.AddRange(VaultCompatibility.Diagnose(imported.Files, installedVersion));
+        if (imported.Manifest.State.Plugins is not null && installedPlugins is not null)
+        {
+            foreach (var key in imported.Manifest.State.Plugins.Keys.OrderBy(key => key, StringComparer.Ordinal))
+            {
+                if (!installedPlugins.Contains(key))
+                    diagnostics.Add("Plugin ausente no destino: " + key + ". O registro permanece no pacote.");
+            }
+        }
+
+        Directory.CreateDirectory(emptyVaultDirectory);
+        foreach (var file in imported.Files.Values)
+        {
+            var dest = Path.Combine(emptyVaultDirectory, file.Path.Replace('/', Path.DirectorySeparatorChar));
+            var parent = Path.GetDirectoryName(dest);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            File.WriteAllBytes(dest, file.Bytes.ToArray());
+        }
+
+        string? semanticPath = null;
+        if (imported.SemanticDeclarations is { } declarations && imported.Manifest.Semantics is { } semantic)
+        {
+            var understood = string.Equals(semantic.Format, SemanticFormat, StringComparison.Ordinal);
+            var name = understood ? "semantic-declarations.json" : "semantic-declarations.preserved";
+            if (!understood)
+                diagnostics.Add("Declarações semânticas em formato " + semantic.Format + " não são compreendidas por esta versão. O arquivo foi guardado e não foi aplicado.");
+            else if (!HashEquals(declarations, semantic.Sha256))
+                diagnostics.Add("Declarações semânticas não conferem com o manifesto. A cópia foi guardada e não foi aplicada.");
+            if (!understood || !HashEquals(declarations, semantic.Sha256))
+                name = "semantic-declarations.preserved";
+            semanticPath = Path.Combine(emptyVaultDirectory, ".urbe", name);
+            Directory.CreateDirectory(Path.GetDirectoryName(semanticPath)!);
+            File.WriteAllBytes(semanticPath, declarations);
+        }
+        else if (imported.Manifest.Semantics is not null)
+            diagnostics.Add("O manifesto anuncia declarações semânticas que não vieram no pacote.");
+
+        if (imported.TypedDataSnapshot is { } snapshot && imported.Manifest.TypedData is { } typed)
+        {
+            var hashOk = HashEquals(snapshot, typed.Sha256);
+            var formatOk = string.Equals(typed.Format, FileTypedDataStore.SnapshotFormat, StringComparison.Ordinal);
+            if (!formatOk)
+                diagnostics.Add("Banco tipado em formato " + typed.Format + " não é compreendido por esta versão. A cópia foi guardada e os dados locais não foram substituídos.");
+            else if (!hashOk)
+                diagnostics.Add("Banco tipado não confere com o manifesto. A cópia foi guardada e não foi aplicada.");
+            if (!formatOk || !hashOk)
+                PreserveTyped(typedDataDirectory, snapshot);
+            else
+            {
+                try { FileTypedDataStore.RestoreSnapshot(snapshot, typedDataDirectory); }
+                catch (DataStoreException ex)
+                {
+                    diagnostics.Add("Banco tipado ilegível (" + ex.Message + "). A cópia foi guardada e nenhum dado anterior foi apagado.");
+                    PreserveTyped(typedDataDirectory, snapshot);
+                }
+            }
+        }
+        else if (imported.Manifest.TypedData is not null)
+            diagnostics.Add("O manifesto anuncia o banco tipado e ele não veio no pacote.");
+
+        return new VaultRestoreReport(diagnostics, semanticPath);
+    }
+
+    private static void WriteCompanion(ZipArchive zip, VaultExportCompanion? companion, byte[]? bytes)
+    {
+        if (companion is null || bytes is null) return;
+        var entry = zip.CreateEntry(companion.Path, CompressionLevel.Optimal);
+        using var stream = entry.Open();
+        stream.Write(bytes);
+    }
+
+    private static byte[]? TakeCompanion(Dictionary<string, VaultFile> files, VaultExportCompanion? companion)
+    {
+        if (companion is null || !files.TryGetValue(companion.Path, out var file)) return null;
+        files.Remove(companion.Path);
+        return file.Bytes.ToArray();
+    }
+
+    private static bool HashEquals(byte[] bytes, string expected) =>
+        string.Equals(VaultExportManifestCodec.Sha256(bytes), expected, StringComparison.OrdinalIgnoreCase);
+
+    private static void PreserveTyped(string directory, byte[] snapshot)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllBytes(Path.Combine(directory, "typed-data.preserved"), snapshot);
     }
 
     private static string? DetectRootPrefix(IReadOnlyList<string> rawNames)
