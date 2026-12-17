@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "mai/s1-p30-older-pages-20261217",
   "base_commit": "6f7215de33ec36db85bcad695a455d2d3d82c523",
-  "commit": "18ad7bf6f6ba44bdc4cc905a2d2eb6de9b3196d0",
+  "commit": "8d1946c62eca5bba105aee3cad646b2fc68cc9b8",
   "pr": null,
   "files_changed": [
     "apps/institution/src/Institution.Android/ConversationHistoryCatchUp.cs",
@@ -21,14 +21,15 @@
     "docs/governance/handoffs/HO-20261217-eco-s1-p30-older-pages.json"
   ],
   "work_completed": [
-    "Preserva cursor e botão ao carregar anteriores quando resposta é inválida ou atrasada, impede dois toques simultâneos e rejeita sobreposição de páginas."
+    "Preserva cursor e botão ao carregar anteriores quando resposta é inválida ou atrasada, impede dois toques simultâneos e rejeita sobreposição de páginas.",
+    "Revisão: antes de alterar cursor ou interface valida tipos de textos e referências de toda a página, rejeitando coleção inválida/nulos; renderização de referências também tolera formato inesperado."
   ],
   "verification": [
     {
       "check": "Institution.Tests e compilação Android",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Teste focal adicionado; CI exato e prova visual ainda não observados."
+      "evidence": "Regressões focalizadas adicionadas (refs não array, referência nula, body não texto e página válida); CI exato e prova visual ainda não observados."
     }
   ],
   "known_issues": [
