@@ -82,6 +82,56 @@ public sealed class BackupSetTests
     }
 
     [Fact]
+    public async Task Restore_CarriesCommittedRevocationFromWalBeforePublishingDestinations()
+    {
+        await using var original = await TestHost.StartAsync();
+        await Write(original, "wal", 1);
+        var oldAuthz = Path.Combine(original.Dir, "snapshot-authz.db");
+        new SqliteAuthorization(oldAuthz).RevokeSession("sid-snapshot");
+        var set = NewDir("conjunto");
+        BackupSet.Create(original.DbPath, oldAuthz, set);
+        Assert.Empty(BackupSet.Verify(set));
+
+        var current = Path.Combine(original.Dir, "current-authz.db");
+        var authorization = new SqliteAuthorization(current);
+        authorization.RevokeSession("sid-prior");
+        using var keeper = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = current, Pooling = false
+        }.ToString());
+        keeper.Open();
+        using var query = keeper.CreateCommand();
+        query.CommandText = "PRAGMA journal_mode=WAL;";
+        Assert.Equal("wal", Convert.ToString(query.ExecuteScalar()));
+        query.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+        using (var checkpoint = query.ExecuteReader())
+        {
+            Assert.True(checkpoint.Read());
+            Assert.Equal(0, checkpoint.GetInt32(0));
+        }
+
+        var before = File.ReadAllBytes(current);
+        authorization.RevokeSession("sid-only-in-wal");
+        Assert.True(authorization.IsRevoked("any-user", "sid-only-in-wal", null));
+        Assert.True(new FileInfo(current + "-wal").Length > 32);
+        Assert.Equal(before, File.ReadAllBytes(current));
+
+        var destination = NewDir("restored");
+        var restoredSync = Path.Combine(destination, "sync.db");
+        var restoredAuthz = Path.Combine(destination, "authz.db");
+        var result = BackupSet.Restore(set, restoredSync, restoredAuthz, current);
+
+        Assert.True(result.AuthzRestored);
+        Assert.True(File.Exists(restoredSync));
+        Assert.Equal(before, File.ReadAllBytes(current));
+        Assert.Empty(BackupSet.Verify(set));
+        var restored = new SqliteAuthorization(restoredAuthz);
+        Assert.True(restored.IsRevoked("any-user", "sid-snapshot", null));
+        Assert.True(restored.IsRevoked("any-user", "sid-prior", null));
+        Assert.True(restored.IsRevoked("any-user", "sid-only-in-wal", null));
+    }
+
+    [Fact]
     public async Task MissingRevocationSource_RefusesBeforePublishingEitherDatabase()
     {
         await using var original = await TestHost.StartAsync();
