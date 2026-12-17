@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p30-older-pages",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T19:00:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/s1-p30-older-pages-20261217",
+  "base_commit": "6f7215de33ec36db85bcad695a455d2d3d82c523",
+  "commit": "18ad7bf6f6ba44bdc4cc905a2d2eb6de9b3196d0",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Android/ConversationHistoryCatchUp.cs",
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/tests/Institution.Tests/ConversationHistoryCatchUpTests.cs",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p30-older-pages.json"
+  ],
+  "work_completed": [
+    "Preserva cursor e botão ao carregar anteriores quando resposta é inválida ou atrasada, impede dois toques simultâneos e rejeita sobreposição de páginas."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests e compilação Android",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Teste focal adicionado; CI exato e prova visual ainda não observados."
+    }
+  ],
+  "known_issues": [
+    "Sem execução em emulador nem dispositivo, sem SSO ou mudança de contrato."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI no head, revisão independente e percurso Android com falha/retry."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Teste escrito ainda não contado como aprovado."
+    }
+  ]
+}
