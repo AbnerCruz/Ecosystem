@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p30-http",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T15:46:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/s1-p30-http-20261217",
+  "base_commit": "5a8f09c54fea9cd7102043c927fa59a1f8366df5",
+  "commit": "c4ced0d3a15ce61e4725c73e9b5df3b73ac66a3b",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/p30-http.py",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p30-http.json"
+  ],
+  "work_completed": [
+    "Prova de laboratório HTTP via dois clientes autenticados, autoria, repetição idempotente após reinício e revogação de sessão. Não muda o runtime."
+  ],
+  "verification": [
+    {
+      "check": "Python / servidor Linux real em loopback",
+      "kind": "automated",
+      "result": "pass",
+      "evidence": "PASS P30 HTTP: one history across two principals and server restart. Executável Linux histórico de laboratório SHA-256 aa061deff9f97033a78b22ff947145f57954f6d805d81b9650c266689001dfd6; não corresponde necessariamente ao head."
+    }
+  ],
+  "known_issues": [
+    "Não demonstra duas interfaces reais, integração Eco, Android ou a adoção da DEC-0077. Ainda não validado com o servidor compilado no head."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar script com Institution.Server compilado do head exato e revisar antes do integrador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente teste da autoridade existente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Prova Linux histórica em loopback, não Android ou produção."
+    }
+  ]
+}
