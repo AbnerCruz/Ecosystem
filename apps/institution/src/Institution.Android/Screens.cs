@@ -536,8 +536,8 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
         if (agent) who.SetTextColor(P.Accent);
         box.AddView(who);
         var body = Text(A, ""); SetMarkdown(body, S(m, "body")); body.SetTextIsSelectable(true); box.AddView(body);
-        var refs = (JsonArray?)m["refs"];
-        if (refs is { Count: > 0 }) box.AddView(Text(A, "↳ " + string.Join(", ", refs.Select(r => r!.ToString())), 12, muted: true));
+        if (m["refs"] is JsonArray refs && refs.Any(r => r is not null))
+            box.AddView(Text(A, "↳ " + string.Join(", ", refs.Where(r => r is not null).Select(r => r!.ToString())), 12, muted: true));
         var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(A, 4), BottomMargin = Dp(A, 4), Gravity = mine ? GravityFlags.End : GravityFlags.Start };
         box.LayoutParameters = lp;
         return box;
