@@ -64,9 +64,11 @@ protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPA
 
 ## Limites (leia antes de usar)
 
-- **Sem provedor de identidade real.** O único resolvedor é `DevStaticTokenResolver`: tokens estáticos em memória, sem
-  hash, expiração ou rotação, **somente desenvolvimento e teste**. O servidor se recusa a iniciar sem `ECO_SYNC_DEV_TOKENS`.
-  O IdP é decisão aberta (ADR-0053).
+- **P10 em laboratório.** A suíte `OidcPrincipalTests` usa emissor e chaves de teste para verificar identidade,
+  concessões e revogação, inclusive por HTTP local. Nenhum provedor foi escolhido ou conectado.
+  O executável continua restrito a tokens estáticos em memória para desenvolvimento, sem expiração ou rotação.
+  Ele recusa a ausência de `ECO_SYNC_DEV_TOKENS`, configuração OIDC simultânea e uma lista de endereços
+  vazia ou com host externo em `ECO_SYNC_URL`. Os testes dessas recusas de configuração estão em `StartupGuardTests`.
 - **Sem TLS.** Escuta HTTP em loopback por padrão; terminação TLS fica para a implantação (decisão aberta).
 - **Sem deploy.** Nada foi publicado, nem em Qnax nem em outro lugar; não há Dockerfile, workflow de release ou segredo.
 - **SQLite é do protótipo.** PostgreSQL versus SQLite em produção é decisão aberta; um único escritor serializa os pushes.
