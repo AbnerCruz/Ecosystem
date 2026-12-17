@@ -63,6 +63,21 @@ public sealed class ConversationHistoryCatchUpTests
         Assert.False(ConversationHistoryCatchUp.ParseOlder(Page(false), 5)!.Value.HasMore);
     }
 
+    [Theory]
+    [InlineData("""{"seq":4,"refs":{}}""")]
+    [InlineData("""{"seq":4,"refs":[null]}""")]
+    [InlineData("""{"seq":4,"body":[]}""")]
+    public void OlderPageRejectsMalformedBubbleBeforeAnyRowCanBeApplied(string invalidRow)
+    {
+        var page = Page(false, 2);
+        ((JsonArray)page["items"]!).Add(JsonNode.Parse(invalidRow));
+
+        Assert.Null(ConversationHistoryCatchUp.ParseOlder(page, 5));
+        var valid = Page(false, 2);
+        ((JsonArray)valid["items"]!).Add(JsonNode.Parse("""{"seq":4,"refs":["reference"],"body":"text"}"""));
+        Assert.Equal(2, ConversationHistoryCatchUp.ParseOlder(valid, 5)!.Value.Items.Count);
+    }
+
     private static JsonObject Page(bool more, params long[] sequence) => new()
     {
         ["has_more"] = more,
