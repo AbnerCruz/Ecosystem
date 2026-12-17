@@ -98,6 +98,32 @@ public sealed class DocumentTreeRestoreTests : IDisposable
         Assert.Empty(target.Files);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExistingDestinationDatabaseIsNotOverwrittenOrOpened(bool directory)
+    {
+        var backup = Backup();
+        var originLog = Path.Combine(Database("active"), "data.log");
+        var originBefore = File.ReadAllBytes(originLog);
+        var target = new Target();
+        var targetPath = Database(target.Identity);
+        if (directory) Directory.CreateDirectory(targetPath);
+        var occupiedFile = directory ? Path.Combine(targetPath, "data.log") : targetPath;
+        byte[] occupiedBefore = [0, 17, 255, 42];
+        File.WriteAllBytes(occupiedFile, occupiedBefore);
+
+        Assert.Throws<IOException>(() => DocumentTreeRestore.Write(
+            backup, target, "active", Database, null, TestContext.Current.CancellationToken));
+
+        Assert.True(target.Created);
+        Assert.False(target.Complete);
+        Assert.Empty(target.Files);
+        Assert.Equal(occupiedBefore, File.ReadAllBytes(occupiedFile));
+        Assert.Equal(originBefore, File.ReadAllBytes(originLog));
+        Assert.Empty(Directory.GetDirectories(root, ".restore-*"));
+    }
+
     [Fact]
     public void RejectsModifiedSnapshotBeforeCreatingFolder()
     {
