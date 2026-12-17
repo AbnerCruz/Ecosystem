@@ -1,3 +1,5 @@
+import os
+import copy
 import json
 import sys
 from pathlib import Path
@@ -9,6 +11,16 @@ realm = json.loads(out.read_text())
 public = json.loads(Path("l05-realm.json").read_text())["clients"]
 # Separate callback for the confidential revocation probe.
 realm["clients"][0]["redirectUris"] = ["http://127.0.0.1:17613/callback"]
+if os.getenv("P12_SYNC_LAB") == "1":
+    sync = copy.deepcopy(public[1])
+    sync["clientId"] = "sync-lab"
+    sync["redirectUris"] = ["http://127.0.0.1:17614/callback"]
+    sync["protocolMappers"] = [{
+        "name": "audience-sync-lab", "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "eco-sync", "access.token.claim": "true"},
+    }]
+    public.append(sync)
 for client in public:
     client.setdefault("attributes", {})["access.token.header.type.rfc9068"] = "true"
     client.setdefault("protocolMappers", []).append({

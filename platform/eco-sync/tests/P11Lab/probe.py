@@ -1,5 +1,6 @@
 """Pass disposable Keycloak tokens directly to two in-process consumers."""
 import json
+import os
 import subprocess
 import l05_oidc as o
 
@@ -18,7 +19,10 @@ assert config["issuer"] == o.BASE
 keys = get(config["jwks_uri"])
 tokens = []
 subjects = set()
-for client, port in [("hub-lab", 17611), ("numa-lab", 17612)]:
+clients = [("hub-lab", 17611), ("numa-lab", 17612)]
+if os.getenv("P12_SYNC_LAB") == "1":
+    clients.append(("sync-lab", 17614))
+for client, port in clients:
     verifier, state, nonce, redirect, result = o.begin(config, client, port)
     if not tokens:
         assert result[0] == 200
@@ -30,7 +34,7 @@ for client, port in [("hub-lab", 17611), ("numa-lab", 17612)]:
     assert status == 200
     pair = json.loads(raw)
     identity = o.verify(pair["id_token"], keys["keys"], o.BASE, client)
-    access = o.verify(pair["access_token"], keys["keys"], o.BASE, "api-" + client)
+    access = o.verify(pair["access_token"], keys["keys"], o.BASE, "eco-sync" if client == "sync-lab" else "api-" + client)
     assert identity["nonce"] == nonce and identity["sub"] == access["sub"]
     assert access["azp"] == client and access["client_id"] == client
     assert "client_id" not in identity

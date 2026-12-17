@@ -28,6 +28,8 @@ for (int i = 0; i < clients.Length; i++)
     Check(await Read(i, data[i+1][1].GetString()!) is null, "ID used as access");
 }
 Console.WriteLine("PASS default strict profile accepted expected subject and denied cross audience and ID");
+if (Environment.GetEnvironmentVariable("P12_SYNC_LAB") == "1")
+    await SyncProbe.Run(data, subject!);
 grants.Grant(subject!, "shared", SpaceAccess.Read);
 for (int i = 0; i < 2; i++)
 {

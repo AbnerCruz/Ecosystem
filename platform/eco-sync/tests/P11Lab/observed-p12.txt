@@ -1,0 +1,8 @@
+hub-lab at+jwt client_id present True
+numa-lab at+jwt client_id present True
+sync-lab at+jwt client_id present True
+PASS S256, signed ID and access tokens, SSO, same sub
+PASS default strict profile accepted expected subject and denied cross audience and ID
+PASS P12 strict eco-sync audience, author, push/pull, grant changes and live jti denial
+PASS grant and removal on both consumers, local token revocation isolated
+PASS unrevoked access token refused at expiry

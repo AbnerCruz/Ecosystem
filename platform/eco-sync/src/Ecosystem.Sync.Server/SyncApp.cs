@@ -85,7 +85,14 @@ public static class EcoSyncServer
         var header = http.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || header.Length <= 7)
             return new(null, Unauthenticated());
-        var principal = await resolver.ResolveAsync(header[7..].Trim(), ct);
+        Principal? principal;
+        try { principal = await resolver.ResolveAsync(header[7..].Trim(), ct); }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            // Authorization is unavailable. Never fall back to cached grants or touch history.
+            http.HttpContext.Response.Headers.RetryAfter = "1";
+            return new(null, Results.StatusCode(503));
+        }
         if (principal is null) return new(null, Unauthenticated());
         if (!Validation.Token(space, 64) || !principal.Spaces.TryGetValue(space, out var access))
             return new(principal, Error(404, "not_found", "espaço não encontrado")); // the same answer for "not yours" and "does not exist"
