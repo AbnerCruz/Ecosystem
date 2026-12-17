@@ -65,19 +65,19 @@
     {
       "check": "Servidor/MiniClient/guarda",
       "kind": "automated",
-      "result": "pass",
+      "result": "passed",
       "evidence": "86/86 em 7d8ca782, .NET SDK 10.0.405 / runtime 10.0.16 com DOTNET_ROOT explícito para subprocessos; caso focal de limite 3/3."
     },
     {
       "check": "Numa Core/Kestrel/SQLite loopback",
       "kind": "automated",
-      "result": "pass",
+      "result": "passed",
       "evidence": "1/1 em 7d8ca782; gravação, duplicata, leitura e isolamento via adaptador real. Não prova runtime Numa, dispositivo, UI ou release."
     },
     {
       "check": "Consistência de clone raso",
       "kind": "automated",
-      "result": "pass",
+      "result": "passed",
       "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues."
     },
     {
