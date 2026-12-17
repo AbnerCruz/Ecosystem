@@ -32,10 +32,12 @@ for client, port in [("hub-lab", 17611), ("numa-lab", 17612)]:
     identity = o.verify(pair["id_token"], keys["keys"], o.BASE, client)
     access = o.verify(pair["access_token"], keys["keys"], o.BASE, "api-" + client)
     assert identity["nonce"] == nonce and identity["sub"] == access["sub"]
-    assert access["azp"] == client and access["typ"] == "Bearer"
+    assert access["azp"] == client and access["client_id"] == client
+    assert "client_id" not in identity
     subjects.add(identity["sub"])
     tokens.append([pair["access_token"], pair["id_token"]])
     header = json.loads(o.decode(pair["access_token"].split(".")[0]))
+    assert header["typ"] == "at+jwt"
     print(client, header["typ"], "client_id present", "client_id" in access, flush=True)
 assert len(subjects) == 1
 print("PASS S256, signed ID and access tokens, SSO, same sub", flush=True)
