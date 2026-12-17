@@ -36,7 +36,7 @@ internal static class PilotAccountSession
             throw new SessionException("pilot_app_link_not_verified");
 
         using var packageInfo = owner.PackageManager?.GetPackageInfo(Package, PackageInfoFlags.SigningCertificates);
-        var signers = packageInfo?.SigningInfo?.ApkContentsSigners;
+        var signers = packageInfo?.SigningInfo?.GetApkContentsSigners();
         if (signers is not { Length: 1 } ||
             Convert.ToHexString(SHA256.HashData(signers[0].ToByteArray()!)) != profile.CertificateSha256)
             throw new SessionException("pilot_signing_not_verified");
