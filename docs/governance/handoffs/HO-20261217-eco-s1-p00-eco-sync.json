@@ -13,7 +13,7 @@
   "branch": "mai/s1-p00-eco-sync-candidate-20261217",
   "base_commit": "4266fba52bfc66da409f44fe502439fb4e450cb5",
   "commit": "7d8ca7820b6cc432a8b83796f51fc9063c91bc79",
-  "pr": 1159,
+  "pr": "1159",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
     "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
