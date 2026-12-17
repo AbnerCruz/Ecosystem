@@ -1,6 +1,7 @@
 # ADR-0053 — Eco Sync: autoridade de sincronização como componente de plataforma
 
 ## Status
+
 Aceito para o recorte P00 de laboratório, conforme [aceite explícito do proprietário](https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7821415914) de 17/12/2026. Não é aprovação de G2, de revisão extreme, de implantação ou de DEC-0074.
 
 ## Contexto
