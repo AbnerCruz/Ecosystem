@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p00-eco-sync",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T21:23:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-p00-eco-sync-candidate-20261217",
+  "base_commit": "4266fba52bfc66da409f44fe502439fb4e450cb5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p00-eco-sync.json",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/VERSION",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+    "platform/eco-sync/global.json",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Principals.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Program.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/StartupGuard.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Wire.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Ecosystem.Sync.MiniClient.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/MiniClient.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/CapacityTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCAuthorshipTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCBackupContentRestoreTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCIsolationAndConcurrencyTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCNetworkAndInputTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCRecoveryTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDIdentityPersistenceTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDLocalPersistenceTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ServerTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/StartupGuardTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Invariants.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Raw.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/ServerProcess.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/TestHost.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Wire.cs"
+  ],
+  "work_completed": [
+    "Composição restrita do código e contrato Eco Sync de laboratório, independente dos produtos, com startup loopback e ADR aceito conforme #1113 7821415914."
+  ],
+  "verification": [
+    {
+      "check": "Servidor/MiniClient/guarda e consistência",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Reexecução no SHA exato ainda não observada; CI anterior não substitui esta prova."
+    }
+  ],
+  "known_issues": [
+    "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1."
+  ],
+  "blockers": [
+    "NN-022: registro requer um Product consumidor real; Numa não está ligado na main e MiniClient não é um Product."
+  ],
+  "next_actions": [
+    "Rodar suíte local do serviço/MiniClient e consistência; preparar recorte independente de consumidor real antes do registro do componente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "MiniClient é explicitamente laboratório; não classificado como Product no registry."
+    }
+  ]
+}
