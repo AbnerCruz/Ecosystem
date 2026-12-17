@@ -42,9 +42,9 @@ with socket.socket() as kc, socket.socket() as pg:
     print(pg.getsockname()[1])
 PY
 )"
-mkdir "$dir/probe" "$dir/socket"
-cp -a "$source_dir/." "$dir/probe/"
-cd "$dir/probe"
+mkdir "$dir/eco-sync" "$dir/socket"
+cp -a "$source_dir/../../." "$dir/eco-sync/"
+cd "$dir/eco-sync/tests/P11Lab"
 tar -xf "$archive" -C "$dir"
 kc="$dir/keycloak-26.8.0"
 mkdir -p "$kc/data/import"
