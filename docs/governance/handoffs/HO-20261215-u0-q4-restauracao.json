@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261215-u0-q4-restauracao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-15T10:43:57Z",
+  "timestamp": "2026-12-17T15:53:24Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,8 +11,8 @@
   "component": "urbe",
   "state": "verifying",
   "branch": "mai/u0-q4-backup-20261215",
-  "base_commit": "6493a41a66d33076fc5cf3cb09406ecb0d4aa29a",
-  "commit": "f99c4c9703c9e7cca3f8f284e6df418a3f363132",
+  "base_commit": "5a8f09c54fea9cd7102043c927fa59a1f8366df5",
+  "commit": "a7c2a2c953bd68dd331f89f23f35901217fd3569",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1146",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Restore.cs",
@@ -31,6 +31,7 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/DocumentTreeRestoreTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ExportUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
     "docs/governance/handoffs/HO-20261214-q4-numa-backup-dados-tipados.json",
     "docs/governance/handoffs/HO-20261215-u0-q4-restauracao.json"
@@ -44,7 +45,9 @@
     "Revisão independente Sol 6.2 em 02aed91. Conferidos tratamento de MIME, nome e identidade do destino. #1135 preservado como draft original, com sobreposição intencional. Não integrar ambos em paralelo.",
     "S1 P00/P01. Partida 02faecbf, composição com 6493a41. A linhagem de #1135 voltou em eb01e52 sem alterar a árvore de 0233a4e. Nos conflitos de VaultArchive, FileTypedDataStore e VaultArchiveTypedDataTests prevaleceram as proteções e testes ampliados do próprio Q4. Handoff original mantido sem mudar os SHAs de prova.",
     "S1 Q4 no cliente, P25 local. O teste c781112 chegou ao seletor de destino com um byte do banco adulterado. Desktop e SAF agora validam hashes dos acompanhantes antes da seleção. A validação estrutural e a preservação de formatos desconhecidos seguem na preparação.",
-    "Sol 6.2 revisou a validação e o ensaio de conflito com reentrega. Nenhum protocolo ou serviço foi implementado."
+    "Sol 6.2 revisou a validação e o ensaio de conflito com reentrega. Nenhum protocolo ou serviço foi implementado.",
+    "S1 Q4/P25 local em 17/12. Reconciliados main e 01f32a7. Corrigida perda de nomes com __MACOSX na leitura do ZIP. Sol 6.2 revisou preservação dos arquivos listados e detecção de extras após o ajuste.",
+    "Linux gráfico Release a7c2a2c em perfil descartável. Exportar tudo, Restaurar em nova pasta, Pasta no dispositivo na mesma sessão. ZIP 4dc358c6371f49c78b52f095a883ca353aeaa1221d2ad743db1837c7e4068cd0. Três notas e imagem__MACOSX.png iguais em origem, ZIP e cópia. Log inicial intacto. Estoque reaberto com Caneta, Qtd 42."
   ],
   "verification": [
     {
@@ -151,10 +154,17 @@
       "result": "passed",
       "tested_commit": "f99c4c9703c9e7cca3f8f284e6df418a3f363132",
       "evidence": "Processos separados. Core Linux 0b27ff6d criou Estoque v1, Caneta, Qtd 42. Q4 adicionou Status=novo na cópia, exportou e restaurou v2. Uma linha, nota e anexo conferidos. SHA-256 da representação canônica A67980D44BC4F5FD5B1E8A050407A378284EEACFEA096A4D782AC0D98858E859. Log v1 antes e após reabertura com o Core anterior 12DC9ECC58FF5A5296A0727E048FBC703C627643434A604581E1F0B6C939A4CA. Reversão por origem preservada, sem downgrade do banco migrado."
+    },
+    {
+      "check": "VaultArchiveTests, VaultArchiveTypedDataTests, DocumentTreeRestoreTests e HeadlessUiTests.Export_* e Import_*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a7c2a2c953bd68dd331f89f23f35901217fd3569",
+      "evidence": "Antes, imagem__MACOSX.png causava divergência com o manifesto do próprio cliente. Depois, 35 Core + 11 árvore simulada + 7 UI headless passaram. Inclui pasta externa com AppleDouble, dados extras e adulteração de nota, falha de finalização e nova tentativa."
     }
   ],
   "known_issues": [
-    "Sem prova instalada ou provedor Android real. Apenas ExternalStorageProvider local. Cancelamento pela UI antes da confirmação. Token durante cópia exercitado apenas nos testes. Nome do marcador reservado na raiz.",
+    "Sem prova instalada Android ou provedor SAF real. Apenas ExternalStorageProvider local. Cancelamento pela UI antes da confirmação. Token durante cópia exercitado apenas nos testes. Nome do marcador reservado na raiz.",
     "Publicação em duas pastas não é uma transação atômica entre volumes. Falha ao publicar o vault após o banco preserva o banco em .recovery-*.",
     "No SAF, interrupção pode deixar pasta parcial e banco separado. Não há retomada automática. Repetir em pasta nova, sem apagar a anterior.",
     "O marcador protege a abertura da raiz parcial, não a seleção de uma subpasta isolada. A troca de extensão sem preservar o nome pelo provedor pode interromper a cópia.",
