@@ -1,0 +1,18 @@
+S1 P11 · 2026-12-17 · Linux x64 · laboratório local descartável
+Base 73b4702bd903c05792e47f216f2c3d21aa5b1983 com as verificações adicionais neste commit.
+Keycloak 26.8.0 · OpenJDK 21.0.13 · PostgreSQL 17.12 · .NET SDK 10.0.405 · Python 3.12.14 · OpenSSL 3.5.7
+Keycloak tar.gz SHA-256 9e41da899f838a58cd510fc98ed4f7cadc715aed5683e42aca20a0c9a2a3980a
+Debian trixie amd64 · InRelease verificado com sqv e chaveiro Debian, SHA-256 do índice e dos três pacotes conferidos.
+b93ae6e06672919c28eb018e7e13af34f1a94fc357f21e28488d339faf53ec98 libpq5_17.12-0+deb13u1_amd64.deb
+72443dcedfa0bdfa79dafdf414c18498b89929eeee1555e987c87154f3082fea postgresql-17_17.12-0+deb13u1_amd64.deb
+53466b127f3f6e95c7a30352db7fcdd7b83d2143a03efbdcd005032b5047aa83 postgresql-client-17_17.12-0+deb13u1_amd64.deb
+
+bash persistence-pilot.sh keycloak-26.8.0.tar.gz
+PASS phase=initial elapsed_seconds=96
+PASS phase=restart elapsed_seconds=34
+PASS phase=restore elapsed_seconds=40
+PASS: strict PKCE, same issuer, subject and JWKS after restart and restore into separate database
+Exit 0. Diretórios privados 0700, logs e dump 0600. Role sem superusuário, criação de banco ou criação de papel.
+Uma importação. Três autenticações novas com os dois clientes sintéticos e o verificador C# estrito.
+Usuário habilitado e ID conferidos no banco ativo. Cópia truncada rejeitada antes do restore. Origem novamente consultada após restauração em outro banco na mesma instância. Tentativa sintética com senha incorreta recusada.
+Tempos por fase incluindo verificação e espera de expiração. Sem prova de continuidade de sessão ou refresh, outro host, RPO/RTO, Android, implantação ou aprovação de fornecedor.

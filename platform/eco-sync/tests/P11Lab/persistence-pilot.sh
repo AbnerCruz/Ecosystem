@@ -2,7 +2,8 @@
 # Disposable loopback only. Supply the pinned Keycloak .tar.gz.
 set -Eeuo pipefail
 umask 077
-unset PYTHONOPTIMIZE
+unset PYTHONOPTIMIZE PGDATABASE PGSERVICE PGSERVICEFILE PGPASSWORD PGPASSFILE PGHOSTADDR PGOPTIONS
+[[ "$-" != *x* ]] || exit 2
 [[ ${EUID} -ne 0 ]] || { echo 'Run as unprivileged user' >&2; exit 2; }
 for dep in initdb pg_ctl psql createdb pg_dump pg_restore java dotnet python3 curl sha256sum tar; do
   command -v "$dep" >/dev/null || { echo "Missing $dep" >&2; exit 2; }
@@ -12,6 +13,7 @@ printf '9e41da899f838a58cd510fc98ed4f7cadc715aed5683e42aca20a0c9a2a3980a  %s\n' 
 # The existing strict PKCE probe binds its issuer to port 17610.
 source_dir="$(cd "$(dirname "$0")" && pwd)"
 dir="$(mktemp -d)"
+[[ "$(stat -c %a "$dir")" == 700 ]] || exit 2
 kc_pid=""
 pg_started=0
 phase=prepare
@@ -90,10 +92,27 @@ probe() {
   curl --noproxy '*' -fsS --max-time 5 "$base/protocol/openid-connect/certs" |
     python3 -c 'import json,sys; j=json.load(sys.stdin)["keys"]; assert j; print(json.dumps(sorted(j,key=lambda k:k["kid"]),sort_keys=True))' > "$dir/$phase.jwks"
 }
+check_account() {
+  local database="$1"
+  psql -X -At -v ON_ERROR_STOP=1 "$database" -c "SELECT 'subject=' || u.id FROM user_entity u JOIN realm r ON r.id=u.realm_id WHERE r.name='eco-lab' AND u.username='synthetic-eco' AND u.enabled" > "$dir/account"
+  cmp -s "$dir/account" "$dir/initial.sub"
+}
+check_connection() {
+  [[ "$(psql -X -At -v ON_ERROR_STOP=1 postgres -c "SELECT DISTINCT datname FROM pg_stat_activity WHERE usename='eco_identity_lab'")" == "$1" ]]
+}
+mark() {
+  printf 'PASS phase=%s elapsed_seconds=%d\n' "$phase" "$((SECONDS - started))"
+  started=$SECONDS
+}
+[[ "$(stat -c %a "$dir/socket")" == 700 ]]
+[[ "$(psql -X -At -v ON_ERROR_STOP=1 postgres -c "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='eco_identity_lab'")" == t ]]
+started=$SECONDS
 phase=initial
 start_kc eco_identity_src --import-realm
 probe
-[[ "$(psql -X -At -v ON_ERROR_STOP=1 eco_identity_src -c 'SELECT count(*) FROM user_entity')" -gt 0 ]]
+check_account eco_identity_src
+check_connection eco_identity_src
+mark
 stop_kc
 mv "$kc/data/import" "$kc/data/import-used"
 phase=restart
@@ -101,15 +120,28 @@ start_kc eco_identity_src
 probe
 cmp -s "$dir/initial.sub" "$dir/restart.sub"
 cmp -s "$dir/initial.jwks" "$dir/restart.jwks"
+check_account eco_identity_src
+check_connection eco_identity_src
+mark
 stop_kc
 phase=restore
 pg_dump -Fc -f "$dir/idp.dump" eco_identity_src
-sha256sum "$dir/idp.dump" > "$dir/idp.dump.sha256"
-sha256sum -c --status "$dir/idp.dump.sha256"
+[[ "$(stat -c %a "$dir/idp.dump")" == 600 ]]
+digest="$(sha256sum < "$dir/idp.dump")"
+verify_dump() { [[ "$(sha256sum < "$1")" == "$digest" ]]; }
+head -c 128 "$dir/idp.dump" > "$dir/truncated"
+if verify_dump "$dir/truncated"; then exit 5; fi
+verify_dump "$dir/idp.dump"
 createdb --owner=eco_identity_lab eco_identity_restored
 pg_restore --exit-on-error --single-transaction -d eco_identity_restored "$dir/idp.dump"
+check_account eco_identity_restored
 start_kc eco_identity_restored
 probe
 cmp -s "$dir/initial.sub" "$dir/restore.sub"
 cmp -s "$dir/initial.jwks" "$dir/restore.jwks"
+check_connection eco_identity_restored
+check_account eco_identity_restored
+check_account eco_identity_src
+python3 -B reject-invalid.py > "$dir/negative.log" 2>&1
+mark
 printf '%s\n' 'PASS: strict PKCE, same issuer, subject and JWKS after restart and restore into separate database'

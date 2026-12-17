@@ -1,8 +1,20 @@
 # P11 — ensaio descartável de persistência da Conta Eco
 
-Estado: candidato não executado. Base 4fc5e354 (P11 estrito). Não rodar na Qnax, em cluster compartilhado ou com contas reais. #1113 7818620746 autoriza piloto isolado, não substitui requisitos de acesso/revisão, DEC-0074 nem prova. L06 do #1104 usa PGlite e L14 usa dev-mem; #1150 não restaura o banco do emissor.
+Base do ensaio automatizado em 73b4702, com o perfil estrito de 4fc5e354. Não rodar na Qnax, em cluster compartilhado ou com contas reais. #1113 7818620746 autoriza piloto isolado, não substitui requisitos de acesso/revisão, DEC-0074 nem prova. L06 do #1104 usa PGlite e L14 usa dev-mem; #1150 não restaura o banco do emissor.
 
-## Preparação em bancada descartável
+## Execução automatizada local
+
+Na pasta deste arquivo, com o projeto completo de eco-sync e os utilitários PostgreSQL da mesma versão no PATH, execute como usuário sem privilégios. A verificação da assinatura dos tokens requer OpenSSL. Use Linux com GNU coreutils e uma pasta temporária privada. Não habilite rastreamento do shell.
+
+```sh
+bash persistence-pilot.sh /caminho/keycloak-26.8.0.tar.gz
+```
+
+O script mantém o socket local de administração com trust dentro de diretórios 0700 exclusivos da bancada. O PostgreSQL escuta em porta efêmera de loopback e exige SCRAM no TCP. A role do Keycloak não pode criar bancos nem papéis e não é superusuária. A receita manual abaixo usa peer e uma porta fixa. Nenhuma destas opções de laboratório autoriza configuração de piloto externo.
+
+Em cada fase há um novo login. A prova compara o identificador assinado ao usuário sintético habilitado no realm e verifica o banco ativo da conexão do Keycloak. Após a restauração, consulta novamente a origem. Os tempos incluem o probe e a espera de expiração. A fase seguinte inclui a parada anterior. Logs, tokens, dump e bases temporárias são descartados ao sair.
+
+## Preparação manual em bancada descartável
 
 - Usuário Linux sem root, PostgreSQL nativo em versão suportada pelo [Keycloak](https://www.keycloak.org/server/db), JDK 21, .NET 10.0.405, Python, curl, arquivo Keycloak 26.8.0 com SHA-256 `9e41da899f838a58cd510fc98ed4f7cadc715aed5683e42aca20a0c9a2a3980a`. Nada de Docker pago ou credenciais reais. Porta PostgreSQL 17621 e Keycloak 17610 só em 127.0.0.1, sem proxy. As etapas precisam aguardar cada retorno, abortando em erro; os diagnósticos de serviço não devem ser publicados sem sanitização.
 - Em `platform/eco-sync/tests/P11Lab`, compile `dotnet build P11Lab.csproj`. Copie `probe.py` para `probe_persist.py` no checkout descartável e acrescente ao final `print("subject=" + next(iter(subjects)))`. Não use modo otimizado do Python. Esse probe faz PKCE e verifica assinatura, issuer, audiência, cliente e identidade do token; não reutilize token nem cookie entre execuções.
