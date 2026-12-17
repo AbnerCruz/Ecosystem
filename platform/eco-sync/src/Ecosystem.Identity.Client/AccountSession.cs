@@ -79,10 +79,10 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
     /// <summary>A valid access token, renewed if needed; null when the session is signed out or was ended by the issuer.</summary>
     public async Task<string?> GetAccessTokenAsync(CancellationToken ct)
     {
-        if (Fresh()) return _accessToken;
         await _gate.WaitAsync(ct);
         try
         {
+            if (State != SessionState.SignedIn) return null;
             if (Fresh()) return _accessToken;
             var refresh = store.Load();
             if (refresh is null) { State = State == SessionState.Ended ? SessionState.Ended : SessionState.SignedOut; return null; }
@@ -102,18 +102,24 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
 
     public async Task SignOutAsync(CancellationToken ct)
     {
-        await _gate.WaitAsync(ct);
+        // Local logout is not conditional on connectivity or the caller's remote cancellation.
+        await _gate.WaitAsync();
         try
         {
-            var refresh = store.Load();
-            if (refresh is not null)
-            {
-                using var body = new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = refresh, ["token_type_hint"] = "refresh_token", ["client_id"] = endpoints.ClientId });
-                using var _ = await http.PostAsync(endpoints.Revocation, body, ct);   // RFC 7009: 200 even for an unknown token
-            }
-            store.Save(null);
+            string? refresh;
             Invalidate();
             State = SessionState.SignedOut;
+            try { refresh = store.Load(); }
+            finally { store.Save(null); }
+            if (refresh is null) return;
+            using var body = new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = refresh, ["token_type_hint"] = "refresh_token", ["client_id"] = endpoints.ClientId });
+            try
+            {
+                using var response = await http.PostAsync(endpoints.Revocation, body, ct);
+                if (!response.IsSuccessStatusCode) throw new SessionException("remote_revocation_unconfirmed");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            { throw new SessionException("remote_revocation_unconfirmed"); }
         }
         finally { _gate.Release(); }
     }
@@ -124,17 +130,30 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
     {
         if (string.IsNullOrEmpty(t.AccessToken) || !string.Equals(t.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) || t.ExpiresIn <= 0)
             throw new SessionException("bad_token_response");
+        var expires = _clock.GetUtcNow().AddSeconds(t.ExpiresIn);
+        try
+        {
+            if (!string.IsNullOrEmpty(t.RefreshToken)) store.Save(t.RefreshToken);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Invalidate();
+            State = SessionState.Ended;
+            try { store.Save(null); }
+            catch (Exception cleanup) when (cleanup is not OutOfMemoryException)
+            { throw new SessionException("local_session_clear_failed"); }
+            throw new SessionException("local_session_write_failed");
+        }
         _accessToken = t.AccessToken;
-        _accessExpires = _clock.GetUtcNow().AddSeconds(t.ExpiresIn);
-        if (!string.IsNullOrEmpty(t.RefreshToken)) store.Save(t.RefreshToken);   // rotation: the new one replaces the old
+        _accessExpires = expires;
         State = SessionState.SignedIn;
     }
 
     private void End()
     {
-        store.Save(null);
         Invalidate();
         State = SessionState.Ended;
+        store.Save(null);
     }
 
     /// <summary>The token answer, or null on invalid_grant / invalid_client (the issuer refused). Other failures throw.</summary>
