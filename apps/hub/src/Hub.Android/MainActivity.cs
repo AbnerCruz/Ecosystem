@@ -139,6 +139,9 @@ public sealed partial class MainActivity : Activity
 #if HUB_IDENTITY_LAB
         HubIdentityLab.Changed -= RenderIdentityLabStatus;
 #endif
+#if HUB_IDENTITY_PILOT
+        PilotIdentityUi.Changed -= RenderIdentityPilot;
+#endif
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
         _prepareInstall?.Cancel();
