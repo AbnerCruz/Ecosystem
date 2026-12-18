@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p11-hub-session",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T15:26:08Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-hub-session-1218",
+  "base_commit": "7aed752c7a325897687d544bfa9b6ce0f339f36a",
+  "commit": "f01a4bd72339521d00418c2b5c2ee8d5ddb3dd5b",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/src/Hub.Android/Hub.Android.csproj",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "platform/eco-sync/tests/P11Lab/pilot-profile/BrowserProbe.cs",
+    "platform/eco-sync/tests/P11Lab/pilot-profile/PilotProfile.csproj",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p11-hub-session.json"
+  ],
+  "work_completed": [
+    "Perfil privado do Hub Android. A atividade só é exportada quando o manifesto de App Link é selecionado. Retorno consumido uma vez, revalidação após troca e volta ao Hub sem parâmetros OAuth. Retomada via AccountSession e armazenamento do sistema, cancelamento e limpeza local quando a descoberta ou vínculo falham.",
+    "Sol 6.2 revisou a composição. Se o vínculo falhar depois da troca, o novo estado local é descartado. Sem mudança do bloqueio de pacote."
+  ],
+  "verification": [
+    {
+      "check": "Compilação C# direta com Roslyn do SDK 10.0.405, referências .NET e Android locais, Markdig 1.4.0, Hub.Core e Identity.Client",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Fontes Hub.Android com HUB_IDENTITY_PILOT e com HUB_IDENTITY_PILOT + HUB_PILOT_APP_LINK. Cada variante teve 0 erros e 38 avisos, incluindo CS1701. Sem empacotamento ou manifesto mesclado."
+    },
+    {
+      "check": "dotnet run -c Release --project platform/eco-sync/tests/P11Lab/pilot-profile/PilotProfile.csproj",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Cinco grupos com transporte e cofre em memória. Retorno concorrente, uma troca, retomada, rotação única, saída repetida e limpeza local na perda de confiança."
+    }
+  ],
+  "known_issues": [
+    "O build Android oficial não foi concluído. NETSDK1004 sem assets e NETSDK1147 no restore por ausência do workload android. Sem APK, Android instalado, prova real do Keystore, navegador, domínio ou revogação remota."
+  ],
+  "blockers": [
+    "RequireAuthorizedHubPilotBuild intacto. Pendentes autorização do perfil, emissor e cliente, domínio verificado e assetlinks, assinatura sob custódia e validação do manifesto final."
+  ],
+  "next_actions": [
+    "Mai coordena composição. Base 7aed752c divergiu da main 91f7958e em 20 commits próprios e 41 da main desde 6f7215de. Conferir dependências e governança antes de qualquer integração."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Prova local sintética delimitada. Sem declaração de execução Android."
+    }
+  ]
+}
