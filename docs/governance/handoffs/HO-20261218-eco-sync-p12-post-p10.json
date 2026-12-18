@@ -15,8 +15,6 @@
   "commit": "f80239ca0a2bed2d4ed3483e02aeeed384995985",
   "pr": null,
   "files_changed": [
-    "docs/governance/handoffs/HO-20261218-eco-sync-identity-composition.json",
-    "docs/governance/handoffs/HO-20261218-eco-sync-verified-host.json",
     "platform/eco-sync/README.md",
     "platform/eco-sync/src/Ecosystem.Sync.Server/AuthorizationContracts.cs",
     "platform/eco-sync/src/Ecosystem.Sync.Server/EcoAccessTokenResolver.cs",
@@ -30,14 +28,14 @@
     "docs/governance/handoffs/HO-20261218-eco-sync-p12-post-p10.json"
   ],
   "work_completed": [
-    "Recomposto após #1161 na main: somente delta P12 e handoffs existentes, sem P10 duplicado ou P13."
+    "Recomposto após #1161 na main: apenas o delta de código P12, sem P10 duplicado ou P13. Os handoffs históricos continuam no antecedente 635efee0; este registro usa apenas referências Git alcançáveis no candidato."
   ],
   "verification": [
     {
       "check": "Comparação GitHub do delta e reaplicação por SHA de blob",
       "kind": "automated",
       "result": "passed",
-      "evidence": "12 caminhos reaplicados byte a byte de 635efee0 no novo pai; nenhuma alteração no Program.cs ou StartupGuard."
+      "evidence": "10 caminhos de código e documentação reaplicados byte a byte de 635efee0 no novo pai; nenhuma alteração no Program.cs ou StartupGuard."
     }
   ],
   "known_issues": [
