@@ -24,11 +24,12 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
     private readonly HttpClient _http;
     private readonly string _space;
     private readonly Func<string?> _token;
+    private readonly CancellationToken _lifetime;
 
     /// <param name="http">Its <c>BaseAddress</c> is the server root. The caller owns the client and its timeout.</param>
     /// <param name="spaceId">The space of this vault at the server.</param>
     /// <param name="bearerToken">Read on every request, so a renewed token takes effect at once.</param>
-    public HttpSyncAuthority(HttpClient http, string spaceId, Func<string?> bearerToken)
+    public HttpSyncAuthority(HttpClient http, string spaceId, Func<string?> bearerToken, CancellationToken lifetime = default)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(bearerToken);
@@ -40,6 +41,7 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
         catch (InvalidOperationException) { /* the caller already used this client: its own limit stands */ }
         _space = Uri.EscapeDataString(spaceId);
         _token = bearerToken;
+        _lifetime = lifetime;
     }
 
     public SyncPushResult Push(SyncPushRequest request)
@@ -203,7 +205,7 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
         if (_token() is { Length: > 0 } token) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         // The native mobile handler only supports SendAsync. The sync coordinator's worker owns this
         // synchronous authority; waiting here keeps the engine contract without blocking the UI thread.
-        try { return _http.SendAsync(message, HttpCompletionOption.ResponseContentRead).GetAwaiter().GetResult(); }
+        try { return _http.SendAsync(message, HttpCompletionOption.ResponseContentRead, _lifetime).GetAwaiter().GetResult(); }
         catch (TaskCanceledException e) { throw new TimeoutException("O servidor de sincronização não respondeu a tempo.", e); }
     }
 
