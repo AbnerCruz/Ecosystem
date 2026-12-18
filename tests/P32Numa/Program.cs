@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Urbe.Client;
 
 #if NUMA_IDENTITY_PILOT
+if (args.SequenceEqual(new[] { "--refresh-store" })) { RefreshStoreChecks.Run(); return; }
 if (args.SequenceEqual(new[] { "--native-resume" }))
 {
     NativeResumeChecks.Run();

@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup Condition="'$(NumaIdentityPilot)' != 'true' or '$(Configuration)' != 'Release' or '$(UrbeChannel)' == 'beta'">
+    <Compile Remove="NumaRefreshStore.cs;AndroidRefreshStore.cs" />
+  </ItemGroup>
   <!--
     DEC-0043 / ADR-0032 — head Android do cliente nativo (UC-33, prévia do gate G-N0).
     Identidade própria de prévia: instala ao lado da 1.8.4-beta e do beta MAUI, sem substituí-los.

@@ -12,6 +12,7 @@
     <DefineConstants>$(DefineConstants);NUMA_IDENTITY_PILOT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../apps/urbe/csharp/src/Urbe.Android/NumaRefreshStore.cs" Condition="'$(NumaIdentityPilot)' == 'true'" />
     <Compile Include="../../apps/urbe/csharp/adapters/NumaAccount.cs" Condition="'$(NumaIdentityPilot)' != 'true'" />
     <ProjectReference Include="$(EcoIdentityClientProject)" Condition="'$(EcoIdentityPackageProof)' != 'true'" />
     <ProjectReference Include="../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" AdditionalProperties="NumaMessagesLab=true" />
