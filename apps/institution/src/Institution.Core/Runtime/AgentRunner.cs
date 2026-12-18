@@ -41,6 +41,14 @@ public sealed class AgentRunner(Platform p)
         try { db.Read(c => { Authz.EnsureActive(c, null, actor); return 0; }); }
         catch (DomainException ex) { Wait(lease, ex.Code + ": " + ex.Message); return; }
 
+        // The final provider result was settled and safely checkpointed before delivery.
+        // Resume delivery with the original idempotency key, even if the provider is now offline.
+        if (cp["final_reply"]?.GetValue<string>() is { } finalReply)
+        {
+            CompleteWithReply(lease, actor, cp, finalReply);
+            return;
+        }
+
         var agent = db.Read(c => Db.Row(c, null, "SELECT a.*, p.name FROM agents a JOIN principals p ON p.id=a.id WHERE a.id=$i", ("$i", agentId)))!;
         var providerId = agent["provider_id"] as string;
         var provider = providerId == null ? null : db.Read(c => Db.Row(c, null, "SELECT * FROM providers WHERE id=$i", ("$i", providerId)));
@@ -118,6 +126,8 @@ public sealed class AgentRunner(Platform p)
                     ["id"] = tc?["id"]?.ToString() ?? $"call_{step}_{i}", ["fn"] = tc?["function"]?["name"]?.ToString(), ["args"] = tc?["function"]?["arguments"]?.ToString() ?? "{}",
                     ["key"] = $"{lease.ExecutionId}:{step}:{i}", ["state"] = "intent",
                 }).ToArray());
+            else
+                cp["final_reply"] = msg["content"]?.ToString() ?? "";
             Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, usage=$u, step=step+1, updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$u", J.S(usage)), ("$n", now()), ("$i", lease.ExecutionId));
             Platform.LogExec(c, tx, lease.ExecutionId, "model_reply", new JsonObject
             {
@@ -129,8 +139,12 @@ public sealed class AgentRunner(Platform p)
 
         if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, stop); return; }
 
-        // No tool calls: the run ends. A message-triggered run answers in its conversation, authored by the agent itself.
-        var text = msg["content"]?.ToString() ?? "";
+        CompleteWithReply(lease, actor, cp, cp["final_reply"]!.GetValue<string>());
+    }
+
+    private void CompleteWithReply(Lease lease, Actor actor, JsonObject cp, string text)
+    {
+        // A message-triggered run answers in its conversation, authored by the agent itself.
         var input = cp["input"] as JsonObject ?? new();
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
