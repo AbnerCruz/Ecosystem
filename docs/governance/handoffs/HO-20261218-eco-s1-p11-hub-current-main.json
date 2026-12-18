@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p11-hub-current-main",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T15:28:19.452Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/s1-p11-hub-current-main-1218",
+  "base_commit": "91f7958e37d70d92ef8ea1d7bb8d172325405743",
+  "commit": "098e80a001f1fcbb65c0ce6e73b631f65fe29a5f",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
+    "apps/hub/src/Hub.Android/Hub.Android.csproj",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotIdentityConfiguration.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/OidcDiscovery.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p11-hub-current-main.json"
+  ],
+  "work_completed": [
+    "Compôs na main o cliente de identidade, cofre Android e jornada de login privada de f01a4bd7; diagnósticos Debug e Eco Sync servidor/testes excluídos. O gate de saída privada permanece bloqueado."
+  ],
+  "verification": [
+    {
+      "check": "Comparação do delta exato com a main",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "14 arquivos selecionados; os dois pontos de composição foram filtrados para tirar a variante Debug; demais blobs reaproveitados."
+    },
+    {
+      "check": "Compilação Android e jornada instalada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Nenhum APK produzido ou instalado. A verificação da origem não substitui a compilação deste SHA."
+    },
+    {
+      "check": "Consistência de referências de produto (CHK-ARCH-REFS)",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "50326861133: referência do Hub na árvore de Eco Sync viola NN-002/NN-023; sem alteração ao validador."
+    }
+  ],
+  "known_issues": [
+    "Nenhuma configuração aprovada e nenhuma confirmação remota ou app instalado."
+  ],
+  "blockers": [
+    "Bancada com workload Android, App Link verificado, configuração segura autorizada, Keystore no aparelho.",
+    "Definir a distribuição do cliente Identity por contrato/pacote aprovado ou outro mecanismo permitido por NN-002/NN-023; ProjectReference para platform não admissível."
+  ],
+  "next_actions": [
+    "Validar os perfis e o delta exato pelo fluxo oficial antes de promover."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Nenhum APK, serviço ou dispositivo alterado."
+    }
+  ]
+}
