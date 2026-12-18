@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p25-vault",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T15:20:11Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-vault-1218",
+  "base_commit": "b1701cb54b084a6f83d48808554e53e831654412",
+  "commit": "1c80ca48438c19f6095c855520488e78e71eca57",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AndroidBack.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataPanel.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountTablesUiTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p25-vault.json"
+  ],
+  "work_completed": [
+    "P25 liga a fila do b1701cb5 ao Explorer do Numa. O host confiável deve chamar MainView.BindAccountTablesAsync após abertura do cofre gravável com chave estável, concessão verificada de edição offline e cancelamento atrelado ao login e concessão. Cancelar ao revogar ou trocar e aguardar CloseAccountTablesAsync. Sem provedor padrão.",
+    "Fila privada separada por cofre, origem, emissor, sujeito, instância e espaço. Tabela local, notas e formulários não migram automaticamente. Controles antigos não redirecionam gravação. Revisão Sol 6.2 motivou conferência de identidade do cofre durante a abertura e bloqueio em somente leitura."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Client.Tests Release .NET 10.0.405 com restore travado em cache local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero erros e avisos. 2/2 em AccountTables_OnlyVerifiedVaultAndGrantOwnOfflineEdits e TypedData_OpensFromTheCommandPaletteAndSurvivesReopeningTheApp. Avalonia headless, Explorer, pastas descartáveis, criação e linha offline, duas pendências após tentativa sem token, saída, troca, reabertura e isolamento."
+    },
+    {
+      "check": "TypedSyncAccountOwnershipTests.cs de b1701cb5 em projeto xUnit isolado contra Urbe.Core compilado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2/2. Fila sem vínculo permanece intacta, conta, espaço e instância incompatíveis recusados."
+    }
+  ],
+  "known_issues": [
+    "Sem Android instalado, transporte autenticado ou continuidade remota demonstrada. O teste injeta concessão sintética sem credencial. Entrada interna inativa sem provisionamento. Sem migração de tabelas existentes."
+  ],
+  "blockers": [
+    "Falta autoridade nativa aprovada que forneça sujeito, emissor, origem HTTPS, instância, espaço, audiência Sync e concessão offline desse cofre com cancelamento."
+  ],
+  "next_actions": [
+    "Mai coordena revisão e integração. Ativação requer provisionamento e comprovação de continuidade autorizada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Cofres e sessões descartáveis apenas nos testes. Sem envio remoto ou credencial real."
+    }
+  ]
+}
