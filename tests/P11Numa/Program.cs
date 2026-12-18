@@ -12,6 +12,7 @@ if (args is ["--store"])
 if (typeof(NumaAccount).Assembly.GetName().Name != "Urbe.Client")
     throw new Exception("Expected the native client adapter");
 
+await BrowserChecks.Run();
 var handler = new Local();
 using var http = new HttpClient(handler);
 var store = new MemoryRefreshTokenStore();
