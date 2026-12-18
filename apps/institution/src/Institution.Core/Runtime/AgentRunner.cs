@@ -148,7 +148,7 @@ public sealed class AgentRunner(Platform p)
         var input = cp["input"] as JsonObject ?? new();
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
-            try { p.Execute(actor, "messages.send", new JsonObject { ["conversation_id"] = conv, ["body"] = text }, $"{lease.ExecutionId}:final"); }
+            try { p.SendFinalReply(actor, lease, conv, text); }
             catch (DomainException ex) { Fenced(lease, (c, tx) => Platform.LogExec(c, tx, lease.ExecutionId, "error", new JsonObject { ["reply_failed"] = ex.Message }, Ids.Ts(p.Clock.Now))); }
         }
         Complete(lease, "completed", text, null);

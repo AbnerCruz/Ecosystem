@@ -26,16 +26,18 @@ public sealed class DurableFinalReplyTests
         Assert.NotNull(lease);
         const string final = "persisted final reply";
 
-        // Represent a process stop after settling/checkpointing the provider result,
-        // either before or after the idempotent conversation write.
-        lab.P.Db.Write((c, tx) =>
+        lab.Model.Then(ScriptedModel.Text(final));
+        void StopAfterCheckpoint(long _)
         {
-            Db.Exec(c, tx, """
-                UPDATE executions SET checkpoint=json_set(checkpoint,'$.final_reply',$reply),
-                                      state='running', step=step+1 WHERE id=$id
-                """, ("$reply", final), ("$id", lease.ExecutionId));
-            return 0;
-        });
+            if (lab.Model.Calls.Count > 0) throw new IOException("synthetic stop after final checkpoint");
+        }
+        lab.P.EventAppended += StopAfterCheckpoint;
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() => new AgentRunner(lab.P).RunStepAsync(lease, default));
+        }
+        finally { lab.P.EventAppended -= StopAfterCheckpoint; }
+        Assert.Single(lab.Model.Calls);
         if (replyAlreadySent)
         {
             var row = lab.P.Db.Read(c => Db.Row(c, null,
@@ -58,5 +60,46 @@ public sealed class DurableFinalReplyTests
         var reply = Assert.Single(messages.Where(m => m?["body"]?.ToString() == final));
         Assert.Equal(agent, reply!["sender_id"]!.ToString());
         Assert.Equal(0, await worker.DrainAsync());
+    }
+
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("stale")]
+    [InlineData("expired")]
+    public async Task Final_reply_is_not_written_when_execution_loses_authority_after_checkpoint(string loss)
+    {
+        using var lab = new Inst();
+        var agent = lab.Agent("A", null, "messages.*");
+        var conversation = lab.Id("conversations.create", new()
+        {
+            ["title"] = "fence lab", ["kind"] = "direct", ["participants"] = new JsonArray(agent),
+        });
+        lab.Do("messages.send", new() { ["conversation_id"] = conversation, ["body"] = "question" });
+        var lease = lab.W.TryClaim();
+        Assert.NotNull(lease);
+        lab.Model.Then(ScriptedModel.Text("must not be sent"));
+        void RevokeAfterCheckpoint(long _)
+        {
+            if (lab.Model.Calls.Count == 0) return;
+            if (loss == "expired") { lab.Clock.Advance(TimeSpan.FromMinutes(2)); return; }
+            lab.P.Db.Write((c, tx) =>
+            {
+                // Change one invariant at a time, without notifying the running dispatcher.
+                if (loss == "cancelled")
+                    Db.Exec(c, tx, "UPDATE executions SET state='cancelled' WHERE id=$id", ("$id", lease.ExecutionId));
+                else
+                    Db.Exec(c, tx, "UPDATE jobs SET fence=fence+1 WHERE id=$id", ("$id", lease.JobId));
+                return 0;
+            });
+        }
+        lab.P.EventAppended += RevokeAfterCheckpoint;
+        try
+        {
+            await Assert.ThrowsAsync<FenceLostException>(() => new AgentRunner(lab.P).RunStepAsync(lease, default));
+        }
+        finally { lab.P.EventAppended -= RevokeAfterCheckpoint; }
+        var messages = (JsonArray)lab.Do("messages.list", new() { ["conversation_id"] = conversation })!["items"]!;
+        var original = Assert.Single(messages);
+        Assert.Equal("question", original!["body"]!.ToString());
     }
 }

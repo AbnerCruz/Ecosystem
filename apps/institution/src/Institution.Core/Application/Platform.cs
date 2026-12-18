@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Institution.Core.Execution;
+using Institution.Core.Runtime;
 using Institution.Core.Storage;
 using Microsoft.Data.Sqlite;
 
@@ -89,6 +90,13 @@ public sealed partial class Platform
 
     /// <summary>Single entry point for every command, from the API or from an agent's tool call.</summary>
     public JsonNode? Execute(Actor actor, string name, JsonObject? args, string? idempotencyKey = null)
+        => ExecuteCore(actor, name, args, idempotencyKey, null);
+
+    internal JsonNode? SendFinalReply(Actor actor, AgentRunner.Lease lease, string conversationId, string text)
+        => ExecuteCore(actor, "messages.send", new() { ["conversation_id"] = conversationId, ["body"] = text },
+            $"{lease.ExecutionId}:final", lease);
+
+    private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey, AgentRunner.Lease? finalReplyLease)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -142,6 +150,19 @@ public sealed partial class Platform
                 {
                     var ctx = new Ctx(this, actor, c, tx);
                     if (isMessage) Authz.EnsureActive(c, tx, actor);
+                    if (finalReplyLease is { } lease)
+                    {
+                        // This runs inside the same immediate transaction as message insertion and receipt.
+                        if (actor.ExecutionId != lease.ExecutionId || Db.Scalar(c, tx, """
+                            SELECT 1 FROM jobs j JOIN executions e ON e.id=$execution
+                            WHERE j.id=$job AND json_extract(j.payload,'$.execution_id')=e.id
+                              AND j.state='leased' AND j.lease_owner=$worker AND j.fence=$fence AND j.lease_until>$now
+                              AND e.agent_id=$agent AND e.state IN ('running','acquired')
+                            """, ("$execution", lease.ExecutionId), ("$job", lease.JobId),
+                            ("$worker", lease.Worker), ("$fence", lease.Fence), ("$now", Ids.Ts(Clock.Now)),
+                            ("$agent", actor.PrincipalId)) == null)
+                            throw new FenceLostException();
+                    }
                     if (isMessage && idempotencyKey is not null)
                     {
                         // Legacy message receipts remain compatible but use the current message authority.
