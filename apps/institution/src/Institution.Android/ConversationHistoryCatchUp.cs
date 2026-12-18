@@ -47,7 +47,7 @@ internal static class ConversationHistoryCatchUp
             foreach (var item in items)
             {
                 if (item is not JsonObject message || message["seq"] is not JsonValue value ||
-                    !value.TryGetValue<long>(out var sequence) || sequence <= next)
+                    !value.TryGetValue<long>(out var sequence) || sequence <= next || !IsBubbleRenderable(message))
                     return;
                 next = sequence;
             }

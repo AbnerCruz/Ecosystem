@@ -524,8 +524,8 @@ public sealed class ChatScreen(MainActivity a, string conv, string title) : Scre
     private void Append(JsonNode m)
     {
         var seq = m["seq"]!.GetValue<long>(); if (seq <= _last) return;
-        _first = Math.Min(_first, seq); _last = seq;
         _list.AddView(Bubble(m));
+        _first = Math.Min(_first, seq); _last = seq;
     }
     private View Bubble(JsonNode m)
     {

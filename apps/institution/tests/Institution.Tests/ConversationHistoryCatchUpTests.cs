@@ -5,6 +5,26 @@ namespace Institution.Tests;
 
 public sealed class ConversationHistoryCatchUpTests
 {
+    [Theory]
+    [InlineData("""{"seq":3,"sender_name":[]}""")]
+    [InlineData("""{"seq":3,"refs":[null]}""")]
+    public async Task NewerPageRetriesFromLastDisplayedMessage(string invalidRow)
+    {
+        var page = Page(false, 2);
+        ((JsonArray)page["items"]!).Add(JsonNode.Parse(invalidRow));
+        var displayed = new List<long> { 1 };
+        void Append(JsonNode row) => displayed.Add(row["seq"]!.GetValue<long>());
+
+        await ConversationHistoryCatchUp.Drain(1, _ => Task.FromResult<JsonNode?>(page), Append, () => true);
+        Assert.Equal(new long[] { 1 }, displayed);
+        await ConversationHistoryCatchUp.Drain(displayed[^1], after =>
+        {
+            Assert.Equal(1, after);
+            return Task.FromResult<JsonNode?>(Page(false, 2, 3));
+        }, Append, () => true);
+        Assert.Equal(new long[] { 1, 2, 3 }, displayed);
+    }
+
     [Fact]
     public async Task CatchUpDrainsAllPagesFromLastSeenSequence()
     {
