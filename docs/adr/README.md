@@ -85,3 +85,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0053](0053-eco-sync-autoridade-de-plataforma.md) | Eco Sync: autoridade de sincronização como componente de plataforma | Aceito (P00 laboratório) |
 | [0055](0055-dados-tipados-do-numa-arquivo-e-log.md) | Dados tipados do Numa: arquivo (snapshot + log de operações) atrás de interface, SQLite adiado | Proposto |
 | [0056](0056-variaveis-e-referencias-semanticas-no-numa.md) | Variáveis e referências semânticas em `.md` no Numa | Proposto |
+| [0057](0057-cliente-interno-da-conta-eco.md) | Cliente interno da Conta Eco | Proposto |

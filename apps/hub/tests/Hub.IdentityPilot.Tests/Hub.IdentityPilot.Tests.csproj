@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);HUB_IDENTITY_PILOT</DefineConstants>
+  </PropertyGroup>
+  <Import Project="../../src/Hub.Android/IdentityPilot/IdentityPackage.props" />
+  <ItemGroup>
+    <Compile Include="../../src/Hub.Android/PilotBrowserLogin.cs" />
+    <Compile Include="../../src/Hub.Android/PilotIdentityConfiguration.cs" />
+    <Compile Include="../../src/Hub.Android/PilotSessionLifetime.cs" />
+  </ItemGroup>
+</Project>
