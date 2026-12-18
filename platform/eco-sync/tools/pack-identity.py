@@ -32,6 +32,8 @@ def pack(destination):
                         "--disable-build-servers", "-p:RestoreConfigFile=" + str(config), "-p:NuGetAudit=false",
                         "-p:Version=" + VERSION, "-p:PackageVersion=" + VERSION, "-p:Deterministic=true",
                         "-p:DebugType=None", "-p:IncludeSourceRevisionInInformationalVersion=false",
+                        # A temporary directory inside a checkout must not stamp its Git metadata into the nuspec.
+                        "-p:EnableSourceControlManagerQueries=false", "-p:RepositoryType=git",
                         "-p:Description=Eco.Identity.Client"], cwd=work, env=env, check=True)
         filename = f"{NAME}.{VERSION}.nupkg"
         # NuGet's ZIP timestamps vary. Keep all package entries, with stable metadata and no compressor dependency.
