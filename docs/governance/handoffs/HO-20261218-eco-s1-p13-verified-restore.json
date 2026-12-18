@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p13-verified-restore",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T15:38:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p13-verified-restore-1218",
+  "base_commit": "95b3b0b8ed1dbd8108fb71d84209f0c54d9e18f7",
+  "commit": "07e4b85e7777948ab616b9eb2908cd861523af6c",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/BackupSet.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedRecovery.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Wire.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/BackupSetTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p13-verified-restore.json"
+  ],
+  "work_completed": [
+    "Composição de b096340c sobre 635efee0. VerifiedSyncHost salva o par offline e restaura em diretório novo com recibo independente, interseção de acessos e união de revogações. Exige histórico provisionado."
+  ],
+  "verification": [
+    {
+      "check": "Eco Sync Release .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "109/109 em 53,121 s, xUnit serial. HTTP loopback após reabertura com sessão revogada, concessão removida, posterior e reduzida, replay idempotente."
+    },
+    {
+      "check": "P13CrashProbe de bdf40cf5",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Program.cs blob 5eb0e995f08fa2e51b6f3d324fb2e3958a2bb028. Interrupção do filho em RestoreCore, bloqueio, quarentena e recuperação do par com revogação. Não exercita queda durante publicação do diretório."
+    }
+  ],
+  "known_issues": [
+    "Exige serviço parado, diretórios privados, recibo protegido separadamente e autoridade atual íntegra. Perda total da autoridade não coberta."
+  ],
+  "blockers": [
+    "Depende de 635efee0 em revisão. DEC-0074 pendente para ativação operacional."
+  ],
+  "next_actions": [
+    "Mai revisa a composição e encaminha pelo integrador oficial após P12."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Operação offline em destino ausente. Recibo divergente e histórico incompleto bloqueiam recuperação ou abertura."
+    }
+  ]
+}
