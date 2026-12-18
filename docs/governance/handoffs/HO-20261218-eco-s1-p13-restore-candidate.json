@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p13-restore-candidate",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T08:53:38Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-p13-backup-on-p12-1218",
+  "base_commit": "d088fe5a7a4e67e6b4e918cad8f1e58cca588b00",
+  "commit": "2d86253c64b86c4d8345b89c49af1a7309fb6b1c",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/src/Ecosystem.Sync.Server/BackupSet.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/BackupSetTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p13-restore-candidate.json"
+  ],
+  "work_completed": [
+    "Composição de BackupSet.cs e BackupSetTests.cs com blobs intactos de e033245, sobre P12, com verificação da versão do esquema antes de ativar WAL e acesso interno à suíte. Program e listener loopback preservados. Comandos de backup continuam acessíveis apenas pelo código e testes da biblioteca, não pelo executável."
+  ],
+  "verification": [
+    {
+      "check": "Build Release e suíte Eco Sync no código composto",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar dotnet build tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj -c Release na pasta platform/eco-sync e rodar a suíte Release. Foco BackupSetTests: corrupção, WAL de revogação, colidir no segundo rename e preservar origem/destino."
+    },
+    {
+      "check": "Interrupção entre renomes",
+      "kind": "manual",
+      "result": "pending",
+      "evidence": "Repetir bdf40cf num projeto descartável Linux com referência ao servidor exato, matar somente o subprocesso sintético, verificar recusa do retry, quarentena offline e restauração de ambos os bancos com revogação preservada. Prova histórica não se transfere automaticamente."
+    }
+  ],
+  "known_issues": [
+    "Duas publicações não são atômicas sob interrupção ou perda de energia. Exige quarentena offline de restos, não sobrescrever destino.",
+    "Sem teste novo, CLI exposta, release, Qnax ou implantação. Se um CLI offline se tornar aplicável, requer entrada própria, validar que serviço está parado e manter startup em rede restrito."
+  ],
+  "blockers": [
+    "P12 precisa integrar e a composição P13 deve ser revalidada sobre a base real."
+  ],
+  "next_actions": [
+    "Resolver P10/P12 pelo integrador oficial, revalidar composição e executar as duas provas distintas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Evidências históricas e pendentes separadas; sem execução alegada no SHA novo."
+    }
+  ]
+}
