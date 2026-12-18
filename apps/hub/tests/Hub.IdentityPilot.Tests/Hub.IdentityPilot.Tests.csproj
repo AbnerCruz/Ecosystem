@@ -6,6 +6,7 @@
   </PropertyGroup>
   <Import Project="../../src/Hub.Android/IdentityPilot/IdentityPackage.props" />
   <ItemGroup>
+    <ProjectReference Include="../../src/Hub.Core/Hub.Core.csproj" Condition="'$(HubIdentityPilot)' == 'true'" />
     <Compile Include="../../src/Hub.Android/PilotBrowserLogin.cs" />
     <Compile Include="../../src/Hub.Android/PilotIdentityConfiguration.cs" />
     <Compile Include="../../src/Hub.Android/PilotSessionLifetime.cs" />

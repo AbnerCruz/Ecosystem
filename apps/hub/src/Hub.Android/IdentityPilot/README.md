@@ -14,12 +14,16 @@ Na raiz, em Linux com Python 3 e SDK .NET 10.0.405, use uma pasta temporária pr
 work=$(mktemp -d)
 mkdir "$work/feed"
 python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
-export NUGET_PACKAGES="$work/cache"
-dotnet build apps/hub/tests/Hub.IdentityPilot.Tests -c Release -p:EcoIdentityFeed="$work/feed" --artifacts-path "$work/out"
-dotnet "$work/out/bin/Hub.IdentityPilot.Tests/release/Hub.IdentityPilot.Tests.dll"
+apps/hub/tools/restore-identity-pilot.sh "$work" --portable
+export NUGET_PACKAGES="$work/restore/packages"
+dotnet build apps/hub/tests/Hub.IdentityPilot.Tests -c Release --no-restore \
+    -p:HubIdentityPilot=true -p:EcoIdentityFeed="$work/feed" --artifacts-path "$work/restore/pilot"
+dotnet "$work/restore/pilot/bin/Hub.IdentityPilot.Tests/release/Hub.IdentityPilot.Tests.dll"
 ```
 
-O teste portátil usa o mesmo IdentityPackage.props do perfil privado para iniciar e cancelar o login sem rede. O restore do perfil Android requer também o workload e as demais dependências do Hub previamente disponíveis localmente. Passe `--source "$work/feed" -p:EcoIdentityFeed="$work/feed" -p:Configuration=Release -p:HubIdentityPilot=true` ao restore e mantenha as propriedades no build. Use cache privado confiável. A versão é exata e o build confere SHA-256 do pacote de origem, do pacote restaurado e da biblioteca.
+Com `--portable`, o teste inclui Hub.Core e exercita início e cancelamento do login sem rede após o restore. Para restaurar o projeto Android, repita em outra pasta privada com o workload instalado e omita `--portable`. O script não gera APK.
+
+Cada execução exige uma pasta `restore` ainda inexistente. Primeiro, o projeto comum com o piloto desativado restaura as dependências existentes nas origens já configuradas. Depois, o grafo privado usa exclusivamente o diretório local como fonte e o cache recém-preparado. Confira as origens nos arquivos `project.assets.json` em `restore/base` e `restore/pilot`. Preserve o cache privado e use `--no-restore` na compilação. A versão de identidade é exata e o build confere SHA-256 do pacote de origem, do pacote restaurado e da biblioteca.
 
 Apenas no piloto Release com `EcoPilotAppLinkHost` fornecido o manifesto e a atividade permitem receber o retorno externo. O host precisa coincidir com o emissor aprovado. O Android deve verificar o domínio. A atividade reabre o Hub com um Intent explícito sem parâmetros de autorização somente após a troca válida e a conferência do cofre. Uma tentativa pendente pode ser cancelada. O retorno duplicado não reinicia o fluxo.
 
