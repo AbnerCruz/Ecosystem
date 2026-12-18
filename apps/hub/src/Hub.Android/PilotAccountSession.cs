@@ -78,6 +78,9 @@ internal static class PilotAccountSession
         var profile = PilotIdentityConfiguration.Parse(attributes.GetValueOrDefault("EcoPilotIssuer"),
             attributes.GetValueOrDefault("EcoPilotClient"), attributes.GetValueOrDefault("EcoPilotSigningSha256"));
 
+        if (attributes.GetValueOrDefault("EcoPilotAppLinkHost") != profile.Callback.IdnHost)
+            throw new SessionException("pilot_app_link_host_mismatch");
+
         // Neither manually chosen links nor a configured .ts.net URL alone establish app ownership.
         var domain = owner.GetSystemService(Java.Lang.Class.FromType(typeof(DomainVerificationManager))) as DomainVerificationManager;
         var state = domain?.GetDomainVerificationUserState(Package);

@@ -54,6 +54,8 @@
     <ApplicationTitle>Ecosystem Hub (piloto privado)</ApplicationTitle>
     <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>
     <AndroidManifest>IdentityPilot/AndroidManifest.xml</AndroidManifest>
+    <AndroidManifest Condition="'$(EcoPilotAppLinkHost)' != ''">IdentityPilot/AndroidManifest.AppLink.xml</AndroidManifest>
+    <AndroidManifestPlaceholders Condition="'$(EcoPilotAppLinkHost)' != ''">ecoPilotAppLinkHost=$(EcoPilotAppLinkHost)</AndroidManifestPlaceholders>
     <AndroidSigningKeyStore>$(EcoPilotKeyStore)</AndroidSigningKeyStore>
     <AndroidSigningKeyAlias>$(EcoPilotKeyAlias)</AndroidSigningKeyAlias>
     <AndroidSigningStorePass>$(EcoPilotStorePassRef)</AndroidSigningStorePass>
@@ -66,6 +68,9 @@
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>EcoPilotClient</_Parameter1><_Parameter2>$(EcoPilotClient)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>EcoPilotAppLinkHost</_Parameter1><_Parameter2>$(EcoPilotAppLinkHost)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>EcoPilotSigningSha256</_Parameter1><_Parameter2>$(EcoPilotSigningSha256)</_Parameter2>
