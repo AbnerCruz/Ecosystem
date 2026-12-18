@@ -60,6 +60,24 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         }
     }
 
+    // UI transactions must never wait on a network request or escape with a store reference.
+    internal T OnDevice<T>(Func<ITypedDataStore, T> operation)
+    {
+        if (!_serial.Wait(0)) throw Unavailable();
+        try
+        {
+            lock (_gate)
+            {
+                if (_stopping != null) throw Unavailable();
+                return operation(_store);
+            }
+        }
+        finally { _serial.Release(); }
+    }
+
+    internal static DataStoreException Unavailable() =>
+        new(DataErrorCode.Io, "Tabela da conta indisponível. Abra novamente pelo cofre.");
+
     public Task<TypedSyncSummary> SyncAsync() => Run(() => _store.SyncForAccount(_authority, _scope));
 
     /// <summary>Run a short local operation inside the lease. Do not retain store references or reenter the lease.</summary>
