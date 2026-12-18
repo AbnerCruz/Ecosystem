@@ -28,10 +28,13 @@ def check(condition, reason):
 def main():
     args = sys.argv[1:]
     consumer = None
-    if args[:1] == ["--android-logic"]:
+    pane = args[:1] == ["--numa-pane"]
+    if pane or args[:1] == ["--android-logic"]:
         if len(args) < 3:
             raise SystemExit("expected consumer DLL and server command")
         consumer, args = args[1], args[2:]
+    if consumer == "":
+        raise SystemExit("empty consumer path")
     if not args:
         raise SystemExit("usage: python3 p30-http.py <server executable and optional DLL>")
     with TemporaryDirectory(prefix="eco-p30-") as folder:
@@ -136,6 +139,14 @@ def main():
                 outsider = command("principals.create_human", {"name": "outside"}, owner)["data"]
                 command("messages.list", query, outsider["token"], status=403)
                 command("messages.send", first, outsider["token"], "outside", status=403)
+                def check_denied(token, status):
+                    result = subprocess.run(["dotnet", consumer], input=json.dumps({
+                        "url": url, "token": token, "conversation": conversation, "denied": status,
+                    }), text=True, stdout=subprocess.PIPE, check=True, timeout=30)
+                    check(result.stdout.strip() == "denied", "Expected blocked pane")
+
+                if pane:
+                    check_denied(outsider["token"], 403)
                 # The peer receives only its own synthetic session, through stdin.
                 result = subprocess.run(["dotnet", consumer], input=json.dumps({
                     "url": url, "token": b["token"], "conversation": conversation,
@@ -157,7 +168,10 @@ def main():
             command("messages.list", query, b["token"], status=401)
             check(command("messages.list", query, a["token"])["data"] == page,
                   "Remaining participant lost history after revocation")
-            if consumer:
+            if pane:
+                check_denied(b["token"], 401)
+                print("PASS P32 lab: narrow Avalonia pane, retry, reopen, nonparticipant and revoked session")
+            elif consumer:
                 print("PASS P30 headless Android logic: catch-up, retry receipt, peer read and outsider denial")
             print("PASS P30 HTTP: one history across two principals and server restart")
         finally:

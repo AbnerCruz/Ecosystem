@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p32-numa-lab",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T03:56:34Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s1-p32-numa-composition-1218",
+  "base_commit": "3b9460e331b7dee8029e92327c8662d58a243347",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/P30Consumer/LabPeer.cs",
+    "apps/institution/tests/P30Consumer/Program.cs",
+    "tests/P32Numa/ConversationPane.cs",
+    "tests/P32Numa/P32Numa.csproj",
+    "tests/P32Numa/Program.cs",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/packages.lock.json",
+    "apps/institution/tests/p30-http.py",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p32-numa-lab.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — composição de fb3d1930 e main febd0514. Painel Avalonia headless isolado em testes. Reutiliza ChatViewportPolicy, ConversationComposer e ConversationHistoryCatchUp. Sem alterações de produto."
+  ],
+  "verification": [
+    {
+      "check": "SDK 10.0.405, P32Numa e P30Consumer Release, python3 -O tests/p30-http.py com --numa-pane e --android-logic",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero erros ou avisos. Mesmo binário Linux 94eee242 registrado no handoff P30. HTTP em loopback. Painel 320x480 com entrada e clique, histórico paginado após reinício do servidor, rascunho conservado sem confirmação, mesma chave e recibo, resposta única conferida por par e após recriação do painel. Novas aberturas negadas por 403 e 401 com envio desabilitado."
+    }
+  ],
+  "known_issues": [
+    "Simulação de perda após resposta HTTP. Painel descartável, sem persistência do rascunho ao fechar, sem execução instalada, entrega ou tarefa. #1112 trata cancelamento de trabalho em outra base."
+  ],
+  "blockers": [
+    "P11/P30. Falta sessão Eco para Mensagens com descoberta no Numa e validação correspondente pelo servidor. A fixture injeta sessão Institution sintética."
+  ],
+  "next_actions": [
+    "Revisar a composição isolada. Ligar o painel à sessão autorizada quando disponível e verificar a jornada nas duas interfaces."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente teste da autoridade existente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste HTTP local Linux em fonte identificada. Sem execução Android ou produção."
+    }
+  ]
+}

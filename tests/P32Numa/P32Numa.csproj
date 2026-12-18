@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../apps/institution/src/Institution.Android/ConversationComposer.cs" Link="ConversationComposer.cs" />
+    <Compile Include="../../apps/institution/src/Institution.Android/ConversationHistoryCatchUp.cs" Link="ConversationHistoryCatchUp.cs" />
+    <Compile Include="../../apps/institution/tests/P30Consumer/LabPeer.cs" Link="LabPeer.cs" />
+    <Compile Include="../../apps/urbe/csharp/src/Urbe.Client/ChatViewportPolicy.cs" Link="ChatViewportPolicy.cs" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.3" />
+  </ItemGroup>
+</Project>
