@@ -72,6 +72,8 @@ public sealed class TypedDataPanel : Grid
     /// <summary>What the caption says now (tests read it).</summary>
     public string SyncText => _where.Text ?? "";
 
+    internal void SetSyncText(string text) => _where.Text = text;
+
     public void Close()
     {
         IsVisible = false;

@@ -401,6 +401,10 @@ public sealed partial class MainView : Grid
     private async Task ShowVaultAsync(VaultSnapshot snapshot, bool restoreSession = false,
         IReadOnlyList<string>? listedFiles = null, IReadOnlyList<string>? listedFolders = null)
     {
+        var openingKey = _vault?.AtlasVaultSessionKey;
+        _typedVaultKey = null;
+        _ = CloseAccountTablesAsync();
+        var opening = _tablesGeneration;
         UiStallWatch.Doing("mostrar o vault");
         Touch(force: true);   // #51: opening a folder is using the app
         if (!await Editor.Pinned.TryUnpinAsync()) return;
@@ -469,7 +473,10 @@ public sealed partial class MainView : Grid
         // the library (every note's document, links, tags) is built off the screen's thread too; shown on it
         var otherFiles = _attachments.ToList();
         var library = await Task.Run(() => NoteLibrary.Open(notes.Select(n => (n.Path, n.Content, ids[n.Path])).ToList(), record, snapshot.MapJson, otherFiles, diskFolders));
+        var sameVault = opening == _tablesGeneration && openingKey == _vault?.AtlasVaultSessionKey &&
+            ReferenceEquals(snapshot, _snapshot);
         Open(library, notes);
+        _typedVaultKey = sameVault ? openingKey : null;
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));
         Explorer.Status = snapshot.IsReadOnly ? "Somente leitura" : null;
@@ -553,6 +560,8 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        _ = CloseAccountTablesAsync();
+        _typedVaultKey = null;
         ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
         if (_store is not null) EnsureSemanticCache();   // the baseline for what a later change reaches
@@ -1550,6 +1559,7 @@ public sealed partial class MainView : Grid
         return Dialogs.MenuAsync("Explorer",
         [
             new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+            .. AccountTableActions(),
             new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
             new DialogItem("Favoritos", UrbeTheme.Icons.Star, Run: () => { ShowCollection("favorites"); return Task.CompletedTask; }),
@@ -2000,6 +2010,8 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        _ = CloseAccountTablesAsync();
+        _typedVaultKey = null;
         ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
