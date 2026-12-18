@@ -16,6 +16,19 @@ public sealed record TypedSyncNotice(string TxId, string Code, string Message);
 public sealed class TypedChangeKeptException(Exception inner) : DataStoreException(DataErrorCode.Io,
     "Não foi possível salvar esta alteração na tabela agora. Ela ficou guardada neste aparelho e entra na tabela quando o armazenamento voltar a funcionar; o app tenta de novo ao sincronizar e ao reabrir.", inner: inner);
 
+/// <summary>Identity and space already verified by the app host; this value does not authenticate a session.</summary>
+public sealed record TypedSyncAccountScope(string Issuer, string Subject, string ServiceInstance, string Space)
+{
+    internal string Key()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Issuer);
+        ArgumentException.ThrowIfNullOrWhiteSpace(Subject);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ServiceInstance);
+        ArgumentException.ThrowIfNullOrWhiteSpace(Space);
+        return "eco-account/1\n" + System.Text.Json.JsonSerializer.Serialize(new[] { Issuer, Subject, ServiceInstance, Space });
+    }
+}
+
 public sealed record TypedSyncSummary(int Pushed, int Pulled, int Applied, int Rejected, int Pending, bool Interrupted, string? Error, bool OtherSpace = false);
 
 /// <summary>
@@ -57,14 +70,34 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <summary>Opens (or creates) the synced store under an app-private directory. A second instance on the same directory gets Locked.</summary>
     public static SyncedTypedDataStore Open(string directory) => Open(directory, beforeReplay: null);
 
+    /// <summary>
+    /// Opens an account-owned queue in private storage. A new queue durably records its owner before returning;
+    /// existing unbound or differently bound data is never adopted here. The host must supply a verified scope
+    /// and a caller-private directory dedicated to typed sync, not the local-only typed store directory.
+    /// </summary>
+    public static SyncedTypedDataStore OpenForAccount(string directory, TypedSyncAccountScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        return Open(directory, beforeReplay: null, accountSpace: SpaceKey(scope.Key()));
+    }
+
     /// <summary>Test seam: <paramref name="beforeReplay"/> runs before each pending transaction is replayed by a rebuild (it may throw to simulate a storage failure).</summary>
-    internal static SyncedTypedDataStore Open(string directory, Action<IReadOnlyList<DataOp>>? beforeReplay)
+    internal static SyncedTypedDataStore Open(string directory, Action<IReadOnlyList<DataOp>>? beforeReplay, string? accountSpace = null)
     {
         Directory.CreateDirectory(directory);
         var confirmed = FileTypedDataStore.Open(Path.Combine(directory, ConfirmedName));
         try
         {
-            var store = new SyncedTypedDataStore(directory, confirmed, Journal.Load(Path.Combine(directory, JournalName))) { _beforeReplay = beforeReplay };
+            var path = Path.Combine(directory, JournalName);
+            if (accountSpace is not null && !File.Exists(path) &&
+                (confirmed.Seq != 0 || Directory.EnumerateFileSystemEntries(directory)
+                    .Any(entry => Path.GetFileName(entry) != ConfirmedName)))
+                throw new IOException("Há dados sem vínculo de conta; a sincronização exige migração explícita.");
+
+            var journal = Journal.Load(path, accountSpace);
+            if (accountSpace is not null && journal.Space != accountSpace)
+                throw new IOException("Esta fila não pertence à conta e ao espaço selecionados.");
+            var store = new SyncedTypedDataStore(directory, confirmed, journal) { _beforeReplay = beforeReplay };
             store.Rebuild();
             return store;
         }
@@ -229,12 +262,22 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     // ================================================================ sync
 
+    /// <summary>Syncs an account-owned queue only when it was previously opened with the same verified scope.</summary>
+    public TypedSyncSummary SyncForAccount(ISyncRecordAuthority authority, TypedSyncAccountScope scope, int pageSize = 200)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        return SyncCore(authority, scope.Key(), pageSize, allowFirstBinding: false);
+    }
+
     /// <summary>
     /// Sends pending transactions, then pulls the space's transactions in order. Network trouble stops it without losing anything.
     /// <paramref name="space"/> names the server and space that <paramref name="authority"/> talks to; the first sync binds the store to
     /// it, and a sync for another space touches neither the network nor the data.
     /// </summary>
-    public TypedSyncSummary Sync(ISyncRecordAuthority authority, string space, int pageSize = 200)
+    public TypedSyncSummary Sync(ISyncRecordAuthority authority, string space, int pageSize = 200) =>
+        SyncCore(authority, space, pageSize, allowFirstBinding: true);
+
+    TypedSyncSummary SyncCore(ISyncRecordAuthority authority, string space, int pageSize, bool allowFirstBinding)
     {
         ArgumentNullException.ThrowIfNull(authority);
         ArgumentException.ThrowIfNullOrWhiteSpace(space);
@@ -246,7 +289,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 var key = SpaceKey(space);
-                if (_journal.Space is null)
+                if (_journal.Space is null && allowFirstBinding)
                 {
                     // bound only once the binding is on disk: a failed write leaves the store unbound, so a retry in this session cannot send on a binding that a restart would forget
                     _journal.Space = key;
@@ -507,9 +550,9 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         public List<PendingTx> Pending { get; } = [];
         public List<TypedSyncNotice> Notices { get; } = [];
 
-        public static Journal Load(string path)
+        public static Journal Load(string path, string? initialSpace = null)
         {
-            var j = new Journal { _path = path };
+            var j = new Journal { _path = path, Space = initialSpace };
             if (!File.Exists(path)) { j.ReplicaId = "typed-" + Guid.NewGuid().ToString("N")[..20]; j.Save(); return j; }
             var n = TypedJson.ParseOrCorrupt(File.ReadAllText(path, Encoding.UTF8));
             j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
