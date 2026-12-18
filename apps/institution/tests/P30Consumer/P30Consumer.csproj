@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Institution.Android/ConversationComposer.cs" Link="ConversationComposer.cs" />
+    <Compile Include="../../src/Institution.Android/ConversationHistoryCatchUp.cs" Link="ConversationHistoryCatchUp.cs" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,8 @@
-"""P30 lab: run with the exact Institution server executable as argv[1:]."""
+"""P30 loopback lab. From apps/institution run python3 tests/p30-http.py <server command>.
+Optional second consumer using linked Android logic without a device or UI:
+dotnet build tests/P30Consumer -c Release --artifacts-path /tmp/p30-consumer
+python3 -O tests/p30-http.py --android-logic /tmp/p30-consumer/bin/P30Consumer/release/P30Consumer.dll <server command>
+"""
 import json
 from pathlib import Path
 import re
@@ -22,7 +26,13 @@ def check(condition, reason):
 
 
 def main():
-    if not sys.argv[1:]:
+    args = sys.argv[1:]
+    consumer = None
+    if args[:1] == ["--android-logic"]:
+        if len(args) < 3:
+            raise SystemExit("expected consumer DLL and server command")
+        consumer, args = args[1], args[2:]
+    if not args:
         raise SystemExit("usage: python3 p30-http.py <server executable and optional DLL>")
     with TemporaryDirectory(prefix="eco-p30-") as folder:
         data = Path(folder) / "data"
@@ -55,7 +65,7 @@ def main():
 
         def start():
             with log.open("wb") as output:
-                return subprocess.Popen([*sys.argv[1:], "serve", "--data", str(data), "--urls", url],
+                return subprocess.Popen([*args, "serve", "--data", str(data), "--urls", url],
                                         stdout=output, stderr=subprocess.STDOUT)
 
         def ready(process, installed):
@@ -122,12 +132,33 @@ def main():
             check(replay == ra, "Retry did not return the original receipt")
             check(page == command("messages.list", query, b["token"])["data"],
                   "Second participant did not see the same history after retry")
+            if consumer:
+                outsider = command("principals.create_human", {"name": "outside"}, owner)["data"]
+                command("messages.list", query, outsider["token"], status=403)
+                command("messages.send", first, outsider["token"], "outside", status=403)
+                # The peer receives only its own synthetic session, through stdin.
+                result = subprocess.run(["dotnet", consumer], input=json.dumps({
+                    "url": url, "token": b["token"], "conversation": conversation,
+                    "history": page["items"],
+                }), text=True, stdout=subprocess.PIPE, check=True, timeout=30)
+                receipt = json.loads(result.stdout)
+                cursor = page["items"][-1]["seq"]
+                delta = command("messages.list", dict(query, after_seq=cursor), a["token"])["data"]
+                reply, = delta["items"]
+                check(delta["has_more"] is False and reply["body"] == "synthetic reply"
+                      and reply["sender_id"] == b["id"] and reply["id"] == receipt["id"]
+                      and reply["seq"] == receipt["seq"] == cursor + 1, "Unexpected reply after retry")
+                page["items"].append(reply)
+                check(command("messages.list", query, b["token"])["data"] == page,
+                      "Peer history diverged after confirmation")
             sessions = command("tokens.list", {}, owner)["data"]
             session, = [t for t in sessions if t["principal_id"] == b["id"]]
             command("tokens.revoke", {"token_id": session["id"]}, owner)
             command("messages.list", query, b["token"], status=401)
             check(command("messages.list", query, a["token"])["data"] == page,
                   "Remaining participant lost history after revocation")
+            if consumer:
+                print("PASS P30 headless Android logic: catch-up, retry receipt, peer read and outsider denial")
             print("PASS P30 HTTP: one history across two principals and server restart")
         finally:
             stop(server)

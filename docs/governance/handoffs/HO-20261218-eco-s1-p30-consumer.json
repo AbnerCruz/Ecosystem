@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p30-consumer",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T02:57:47Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s1-p30-surface-proof-1217",
+  "base_commit": "c3d0fe64c669f7295461af9f6d8da6f5fcbcc23b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/p30-http.py",
+    "apps/institution/tests/P30Consumer/P30Consumer.csproj",
+    "apps/institution/tests/P30Consumer/Program.cs",
+    "apps/institution/tests/P30Consumer/packages.lock.json",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p30-consumer.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — composição isolada 959f4ec6 de #1151 com main 3990067d sem conflitos. Teste opcional liga ConversationComposer e ConversationHistoryCatchUp do Android a transporte HTTP de laboratório."
+  ],
+  "verification": [
+    {
+      "check": "dotnet build tests/P30Consumer -c Release com SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero erros ou avisos. Servidor Linux anterior 94eee242 SHA256 558e8fd927a93dee4f71b9afaee5ec00c5c6aa8b330d527b38174648cd76bfab reutilizado. Core e Server sem diff."
+    },
+    {
+      "check": "tests/p30-http.py padrão e -O --android-logic conforme cabeçalho",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Contas sintéticas em loopback. Após reinício, histórico igual em duas páginas, replay com mesmo recibo, uma resposta com sequência e autoria exatas, terceiro recebe 403 na leitura e escrita, sessão revogada recebe 401. Controle temporário com histórico esperado vazio falhou em Catch-up differs (exit 1)."
+    }
+  ],
+  "known_issues": [
+    "Confirmação omitida no compositor após resposta HTTP real. Transporte de teste sem UI, Android instalado, remoção de membro ou entrega observada no dispositivo."
+  ],
+  "blockers": [
+    "Falta segunda superfície de produto ligada à conversa para aceite P30."
+  ],
+  "next_actions": [
+    "Mai avalia a prova isolada. Verificar entrega entre interfaces reais quando disponível a segunda superfície prevista em P32."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente teste da autoridade existente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste HTTP local Linux em fonte identificada. Sem execução Android ou produção."
+    }
+  ]
+}
