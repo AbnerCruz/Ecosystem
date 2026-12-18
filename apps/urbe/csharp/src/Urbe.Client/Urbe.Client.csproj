@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(NumaMessagesLab)' == 'true'">
+    <DefineConstants>$(DefineConstants);NUMA_MESSAGES_LAB</DefineConstants>
+  </PropertyGroup>
   <!-- DEC-0043 / ADR-0032: interface nativa do Urbe (sem WebView), compartilhada por Desktop e Android. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

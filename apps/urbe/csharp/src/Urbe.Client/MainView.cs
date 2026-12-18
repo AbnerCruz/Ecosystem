@@ -1549,6 +1549,11 @@ public sealed partial class MainView : Grid
         int n = _trash.Items.Count;
         return Dialogs.MenuAsync("Explorer",
         [
+#if NUMA_MESSAGES_LAB
+            .. (Messages is { } conversation
+                ? new[] { new DialogItem("Mensagens", Detail: "Abrir conversa compartilhada", Run: () => Dialogs.MessagesAsync(conversation)) }
+                : Array.Empty<DialogItem>()),
+#endif
             new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
             new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),

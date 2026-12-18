@@ -1,0 +1,202 @@
+#if NUMA_MESSAGES_LAB
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Urbe.Client.Ui;
+
+namespace Urbe.Client;
+
+public sealed partial class MainView
+{
+    // Only the lab host supplies an authorized, session-bound conversation. No vault context.
+    public SharedConversation? Messages { get; init; }
+}
+
+public sealed partial class UrbeDialogs
+{
+    internal Task MessagesAsync(SharedConversation conversation) => Open<bool>(finish =>
+    {
+        var pane = new ConversationPane(conversation, () => finish(true));
+        void Resize() => pane.Height = Math.Max(184, Bounds.Height * .84 - 62);
+        Resize();
+        void OnSize(object? sender, SizeChangedEventArgs e) => Resize();
+        SizeChanged += OnSize;
+        pane.DetachedFromVisualTree += (_, _) => SizeChanged -= OnSize;
+        return (pane, false, null, null);
+    });
+}
+
+// A single in-memory draft for this conversation and session, including across sheet closes.
+// The host owns authentication and discovery. Only explicit text and the conversation ID leave here.
+public sealed class SharedConversation
+{
+    public delegate Task<JsonNode?> Command(string name, JsonObject args, string? idempotencyKey, CancellationToken ct);
+    internal readonly string Id;
+    internal readonly Command Call;
+    internal string Draft = "";
+    internal (string Body, string Key)? Pending;
+
+    public SharedConversation(string conversationId, Command command)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(conversationId);
+        Id = conversationId;
+        Call = command ?? throw new ArgumentNullException(nameof(command));
+    }
+}
+
+// Adapted from the P32 narrow-screen probe. No local history store.
+internal sealed class ConversationPane : Grid
+{
+    private readonly StackPanel _history = new() { Spacing = 10, Name = "MessageHistory" };
+    private readonly TextBox _draft = new() { MinHeight = 48, MaxLines = 3, MaxLength = 100_000, PlaceholderText = "Mensagem",
+        TextWrapping = TextWrapping.Wrap, Name = "MessageDraft", IsEnabled = false };
+    private readonly Button _send = new UrbeButton("Enviar", ButtonKind.Primary) { MinHeight = 48, Name = "MessageSend", IsEnabled = false };
+    private readonly Button _refresh = new UrbeButton("Atualizar") { MinHeight = 48, Name = "MessageRefresh" };
+    private readonly TextBlock _status = new() { Name = "MessageStatus", TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly SharedConversation _conversation;
+    private readonly ScrollViewer _scroll;
+    private long _cursor;
+    private bool _busy, _authorized, _denied;
+
+    internal ConversationPane(SharedConversation conversation, Action close)
+    {
+        _conversation = conversation;
+        RowDefinitions = new("Auto,*,Auto,Auto");
+        RowSpacing = 6;
+        var back = new UrbeIconButton(UrbeTheme.Icons.Close, "Fechar mensagens")
+            { MinHeight = 48, MinWidth = 48, Name = "MessageClose" };
+        back.Click += (_, _) => close();
+        var header = new Grid { ColumnDefinitions = new("*,Auto,Auto"), Children =
+            { new TextBlock { Text = "Mensagens", FontWeight = FontWeight.SemiBold, FontSize = 17,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = UrbeTheme.Brush(UrbeTheme.Text) }, _refresh, back } };
+        SetColumn(_refresh, 1);
+        SetColumn(back, 2);
+        _scroll = new ScrollViewer { Content = _history };
+        var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 6, Children = { _draft, _send } };
+        SetColumn(_send, 1);
+        Children.Add(header);
+        Children.Add(_scroll);
+        Children.Add(_status);
+        Children.Add(row);
+        SetRow(_scroll, 1);
+        SetRow(_status, 2);
+        SetRow(row, 3);
+        AutomationProperties.SetName(_draft, "Mensagem");
+        _draft.TextChanged += (_, _) =>
+        {
+            if (!_authorized || _conversation.Pending != null || _lifetime.IsCancellationRequested) return;
+            conversation.Draft = _draft.Text ?? "";
+            _send.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(conversation.Draft);
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            if (_authorized && conversation.Pending == null) conversation.Draft = _draft.Text ?? "";
+            _lifetime.Cancel();
+        };
+        Loaded += async (_, _) => await RunAsync(false);
+        _refresh.Click += async (_, _) => await RunAsync(false);
+        _send.Click += async (_, _) => await RunAsync(true);
+    }
+
+    private async Task RunAsync(bool sending)
+    {
+        if (_busy || _denied || _lifetime.IsCancellationRequested) return;
+        var body = _draft.Text?.Trim();
+        if (sending && (!_authorized || string.IsNullOrEmpty(body))) return;
+        _busy = true;
+        _send.IsEnabled = _refresh.IsEnabled = _draft.IsEnabled = false;
+        _status.Text = sending ? "Enviando…" : "Buscando mensagens…";
+        var ct = _lifetime.Token;
+        var confirmed = false;
+        try
+        {
+            if (sending)
+            {
+                if (_conversation.Pending is { } pending && pending.Body != body) throw new InvalidDataException();
+                var key = _conversation.Pending?.Key ?? Guid.NewGuid().ToString("N");
+                _conversation.Draft = body!;
+                _conversation.Pending = (body!, key);
+                var receipt = await _conversation.Call("messages.send", new JsonObject
+                    { ["conversation_id"] = _conversation.Id, ["body"] = body }, key, ct);
+                ct.ThrowIfCancellationRequested();
+                if (receipt is not JsonObject ack || !Matches(ack) || !Text(ack, "id", out _) || Sequence(ack) <= 0)
+                    throw new InvalidDataException();
+                confirmed = true;
+                _conversation.Pending = null;
+                _draft.Text = _conversation.Draft = "";
+            }
+            await ReadAsync(ct);
+            if (!_authorized) _draft.Text = _conversation.Draft;
+            _authorized = true;
+            _status.Text = confirmed ? "Gravada no servidor" : _conversation.Pending != null
+                ? "Sem confirmação. Confira antes de reenviar." : _cursor == 0 ? "Ainda não há mensagens." : "Conversa atualizada";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            _authorized = false;
+            _denied = true;
+            _history.Children.Clear();
+            _draft.Text = ""; // Retain only in this session until access is checked again.
+            _status.Text = ex.StatusCode == HttpStatusCode.Unauthorized ? "Sessão encerrada." : "Conversa indisponível para esta conta.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
+        {
+            _status.Text = confirmed ? "Gravada. Toque em Atualizar para consultar o histórico."
+                : sending ? "Sem confirmação. Tente enviar novamente." : "Não foi possível atualizar. Tente novamente.";
+        }
+        finally
+        {
+            _busy = false;
+            _refresh.IsEnabled = !_denied;
+            _draft.IsReadOnly = _conversation.Pending != null;
+            _draft.IsEnabled = _authorized;
+            _send.IsEnabled = _authorized && !string.IsNullOrWhiteSpace(_draft.Text);
+        }
+    }
+
+    private async Task ReadAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            var response = await _conversation.Call("messages.list", new JsonObject
+                { ["conversation_id"] = _conversation.Id, ["after_seq"] = _cursor, ["limit"] = 50 }, null, ct);
+            ct.ThrowIfCancellationRequested();
+            if (response is not JsonObject page || page["items"] is not JsonArray items ||
+                page["has_more"] is not JsonValue flag || !flag.TryGetValue<bool>(out var more) || (more && items.Count == 0))
+                throw new InvalidDataException();
+            var next = _cursor;
+            var rows = new List<string>();
+            foreach (var node in items)
+            {
+                if (node is not JsonObject message || !Matches(message) || Sequence(message) <= next ||
+                    !Text(message, "sender_id", out var sender) || !Text(message, "body", out var text))
+                    throw new InvalidDataException();
+                next = Sequence(message);
+                var author = Text(message, "sender_name", out var name) ? name : sender;
+                if (Text(message, "sender_kind", out var kind) && kind == "agent") author += " (agente)";
+                rows.Add($"{author} · {text}");
+            }
+            var follow = ChatViewportPolicy.MayAutoFollow(_scroll.Extent.Height - _scroll.Viewport.Height - _scroll.Offset.Y <= 1, false);
+            foreach (var text in rows)
+                _history.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
+            _cursor = next;
+            if (follow) _scroll.ScrollToEnd();
+            if (!more) return;
+        }
+    }
+
+    private bool Matches(JsonObject item) => Text(item, "conversation_id", out var id) && id == _conversation.Id;
+    private static long Sequence(JsonObject item) => item["seq"] is JsonValue n && n.TryGetValue<long>(out var seq) ? seq : 0;
+    private static bool Text(JsonObject item, string field, out string value)
+    {
+        value = item[field] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+        return !string.IsNullOrWhiteSpace(value);
+    }
+}
+#endif
