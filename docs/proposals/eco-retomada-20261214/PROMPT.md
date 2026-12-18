@@ -1,21 +1,40 @@
-# Ordem de retomada — enviar a qualquer participante autorizado
+# Mai · execução da Fundação
 
-Retome imediatamente a Operação Fundação 2026 do Eco (#1107), com prioridade máxima para disponibilizar ao proprietário a primeira versão realmente utilizável do ecossistema, preferencialmente ainda hoje, sem comprometer segurança, dados ou governança. Não encerre a missão ao atingir essa primeira versão: prossiga até seu escopo integral, enquanto existirem recursos e trabalho autorizado executável.
+[Mandato #1107](https://github.com/AbnerCruz/Ecosystem/issues/1107) · [Quadro #1113](https://github.com/AbnerCruz/Ecosystem/issues/1113) · [Coordenação #1109](https://github.com/AbnerCruz/Ecosystem/pull/1109) · [Critérios por estágio](PLANO.md) · [Regras da raiz](../../../AGENTS.md)
 
-Leia e aplique o plano [Retomada por estágios de maturidade](PLANO.md), o [artigo da Mai](../../../apps/institution/docs/research/organizacao-dinamica-de-agentes.md), as autoridades vigentes do repositório (MANIFEST, AGENTS, protocolo, ADD-0034/0035, ADRs e requisitos pertinentes), #1107, #1113 e os checkpoints relevantes do laboratório #1109. Consulte os arquivos na branch documental se ainda não estiverem na main. Não invente aprovação de documento ou mudança normativa. O plano é um guia de execução subordinado à autoridade existente.
+**Próxima entrega ao proprietário: [S1 completo e utilizável](https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7838046477).** S define o que comprovar. P identifica trabalho e dependências. U demonstra uso. Um APK isolado, uma bancada ou U1 não encerram S1. Após S1, prossiga até #1107 §13. Numa integral nas plataformas do mandato. Hub e Mai somente no escopo necessário. Lunet, Fantasy e WeBook suspensos.
 
-**A primeira ação é executar, não criar outro plano.** Verifique a main, PRs e branches vivos, handoffs, decisões, suas ferramentas, permissões e disponibilidade real. Registre no quadro único #1113 qual tarefa assumiu, estágio/resultado, dependências, escopo/arquivos, base, aceite e próxima ação. Coordene colisões pelo #1109, sem esperar respostas de todos. Não presuma que qualquer outro participante está ativo.
+## Ao assumir ou retomar
 
-A organização é agnóstica: humanos, agentes de qualquer plataforma e subagentes podem entrar, sair, assumir, delegar e se reorganizar mediante autoridade, capacidades, disponibilidade, orçamento e escopo. Não existe gerente, executor ou fiscal obrigatório por nome. Funções são transitórias. Descentralize a execução, preserve a responsabilidade identificável, use subagentes em recortes realmente independentes e consolide suas evidências. Se precisar sair ou a cota se esgotar, deixe checkpoint transferível com estado, efeitos, SHA, testes e próxima ação. Não simule atividade contínua.
+1. Mai verifica o último registro relevante do #1113, a main, o PR e o handoff. Revalide o que mudou desde o SHA anterior. Preserve responsável ativo e trabalho já iniciado. Use #1109 para colisões. Não integre esse canal.
+2. Escolha a primeira ação disponível abaixo. Registre no #1113 dono, S/P, base, arquivos, dependência, resultado esperado e teste de aceite. Na retomada do mesmo trabalho, atualize só a diferença.
+3. Aplique o protocolo da raiz e as normas do componente. Reaproveite investigação válida. Registre a [dispensa de G2](https://github.com/AbnerCruz/Ecosystem/issues/1107#issuecomment-7583537691) para iniciar implementação e testes na #1107. Nenhuma aprovação de arquitetura ou produção decorre disso.
 
-**Prioridades:** (1) recuperar o código já desenvolvido, destravar integração oficial e preparar versões utilizáveis; (2) fundação coerente e operacional — identidade, banco, hospedagem, contratos, sync, execução e segurança; (3) jornada integrada Hub → conta Eco → instalar Numa → autoria dinâmica → continuidade → inteligência compartilhada e artefatos reais; (4) consolidação integral do Numa 1.0 e #1107. Reconcile os P00–P63 com o plano, sem quadro concorrente. #1110/#1118 têm revisão específica por serem extreme; #1114 depende da correção de integração; #1108/#1112 e candidatas auxiliares contêm trabalho que deve ser recuperado em fatias. Revalidar fatos; não refazer #1117/#1123/#1124 se já integrados. Aplicar DEC-0074/75/76 de acordo com o texto efetivamente decidido.
+| Situação observada | Ação imediata |
+|---|---|
+| Já existe candidato para o resultado | Confira diff, head e checks. Resolva a primeira falha reproduzível. Se pronto, encaminhe ao integrador e acompanhe até a main. |
+| Falta decisão reservada | Dê ao responsável o problema, opções, recomendação e efeito. Registre uma vez. Avance outra dependência livre. |
+| CI em curso | Trabalhe em parte independente. Volte ao resultado quando disponível. Evite consultas repetidas sem mudança. |
+| Falta implementação | Reproduza a falha, teste antes da correção, faça a menor mudança completa, verifique regressões e atualize documentação e handoff. |
 
-Trabalhe por resultados pequenos, coerentes, integráveis e observáveis. Cada tarefa tem escopo e aceite antes de começar. Corrija riscos críticos e requisitos que bloqueiem a entrega; registre requisitos futuros e não os implemente prematuramente. Não reduza o escopo final, não crie limitações artificiais, não persiga perfeição hipotética e não desenvolva infraestrutura distribuída sem necessidade. Reuse evidência válida, TDD e testes discriminantes; não repita pesquisas ou verificações sem motivo. Preserve fronteiras, dados e independência local do Numa. Priorize fechar candidatos antes de abrir trabalho dependente; limite WIP pela capacidade real de integração, não por número fixo de agentes.
+## Onde buscar a próxima pendência de S1
 
-Integre continuamente por PRs oficiais, handoffs verdadeiros e checks do estado combinado. Autor acompanha a entrega até integrar ou transferir formalmente; QA independente proporcional ao risco, sem gate humano rotineiro nem aparelho físico obrigatório. Nada de bypass, aprovação inventada, exposição de tokens ou deploy/gasto não autorizado. Somente as decisões reservadas e revisões extreme vão ao proprietário; apresente alternativas e recomendação concreta, e avance trabalho independente. Renovação de assinatura não autoriza despesa com API, implantação ou credencial. Não use modelo simulado como prova de IA real.
+Use a matriz de requisitos P01 no #1113. P00 reconcilia a base. As linhas indicam onde procurar evidência, sem alterar a ordem de dependências ou antecipar todo o escopo dos estágios seguintes.
 
-Entregue U1 conforme critérios A–G do plano: Hub/Numa instaláveis, conta e serviços reais, dados locais e sincronizados, IA real autorizada com tarefas persistentes e resultados editáveis, distribuição e recuperação seguras. Android é a primeira prioridade de uso privado, sem abandonar plataformas do mandato. Se U1 ainda não for possível hoje, publique sem demora o melhor incremento autorizado U0 que seja utilizável por si, com link direto, versão, funcionalidades e limites; não declare Eco integrado nem missão concluída. Continue resolvendo os bloqueios de U1. Não espere o produto inteiro para disponibilizar fatias elegíveis.
+| Frente | Evidência necessária |
+|---|---|
+| Conta e dados · P10–13, P25, P50/52 | Autoridade única, sessão e concessões verificadas, dados locais e remotos, conflito, revogação, migração, backup e restauração em ambiente reproduzível. |
+| Numa e Hub · P20–26, P40–42, P54 | No Android, entrar pelo Hub, acessar o Numa e trabalhar offline com dados persistentes. Reabrir e conferir continuidade. Preservar autonomia do Numa. |
+| Mensagens e execução · P30–34, P51/53 | Histórico único conforme DEC-0077, tarefa retomável sem efeito duplicado, autoria e segundo consumidor independente. Identificar simulações. |
+| Integração e entrega · P55, P60–63 | Código integrado, build, testes, distribuição e recuperação comprovados. Registrar ambiente e limites. Distinguir versão instalável de publicação autorizada. |
 
-Preserve o artigo e a revisão do diretório Mai como pesquisa independente; não expanda #1107 para desenvolver integralmente a Mai, não reabra Lunet/Fantasy/WeBook nem pare execução para reescrever toda documentação. Registre dados novos do #1109 e confronte hipóteses, proporcionalmente aos recursos.
+## Como gastar menos por resultado
 
-Em cada mudança material, informe no #1113 resultado para o usuário, PR/SHA, evidência, estado, bloqueio específico, responsável e próxima ação. Ao entregar, envie links de instalação verificados e diga o que realmente funciona, em quais condições e o que ainda falta. Não entregue relatório como substituto de software. A meta é uso real o quanto antes; prossiga imediatamente.
+- Um dono por alteração. Delegue só se houver ganho com trabalho independente. Passe objetivo, arquivos, SHA, restrições, teste e condição de devolução. Consolide o resultado uma vez. Revise separadamente riscos de dados, identidade e integração.
+- Use ferramentas determinísticas para localizar arquivos, comparar diffs e resumir logs. Prefira modelo econômico em rotina e raciocínio forte para decisões de alto impacto ou falhas difíceis. Nenhuma compra, API paga ou infraestrutura extra por causa da assinatura.
+- Compare a evidência com o estado atual. Repita testes afetados e todos os checks exigidos. Não reabra investigação por troca de sessão. Pare de refinar a tarefa quando os critérios estiverem satisfeitos.
+- Em mudança material ou interrupção, deixe no #1113 uma linha transferível: `S/P · dono · efeito observável · PR@SHA · teste/ambiente · bloqueio · próxima ação`. Vincule o handoff oficial. Não declare execução sem processo ativo.
+
+## Antes de comunicar entrega
+
+Confirme o SHA na main e o artefato correspondente. Informe versão, link verificado, caminho de uso e limites. Registre ausência de teste físico em `known_issues` conforme ADD-0035. Sem novo veto humano. Preserve o integrador, classe extreme, estágio, autorizações de deploy e segredos. Para fechar S1, confronte **cada saída da §2 do plano** com responsável, estado, aceite e prova. Qualquer lacuna continua aberta.
