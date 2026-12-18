@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p11-package-hub",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T21:39:35.813Z",
+  "timestamp": "2026-12-18T21:57:05.626Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/s1-p11-package-hub",
   "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
-  "commit": "c5d76129f072363fd099b9a51b950369b4939c29",
-  "pr": null,
+  "commit": "9f3bd032364a9d96cdb1de9c2685bb8804ab4440",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1170",
   "files_changed": [
     "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
     "apps/hub/src/Hub.Android/Hub.Android.csproj",
@@ -29,6 +29,7 @@
     "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
     "apps/hub/tests/Hub.IdentityPilot.Tests/Hub.IdentityPilot.Tests.csproj",
     "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "apps/hub/tools/restore-identity-pilot.sh",
     "docs/adr/0057-cliente-interno-da-conta-eco.md",
     "docs/adr/README.md",
     "docs/governance/handoffs/HO-20261218-eco-s1-p11-package-hub.json",
@@ -58,6 +59,12 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Restore interrompido com NETSDK1147. Sem APK ou jornada instalada."
+    },
+    {
+      "check": "restore-identity-pilot.sh --portable",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Cache vazio. Base Hub.Core com Markdig 1.4.0 na origem NuGet já configurada. Grafo privado com única origem local em ambos os project.assets.json. SDK 0.1.0 local. Build Release --no-restore sem avisos, PKCE e cancelamento passaram. Outro cache vazio com pacote alterado falhou MSB3952 antes de instalar a identidade."
     }
   ],
   "known_issues": [
