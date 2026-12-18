@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using Ecosystem.Sync.Server;
-using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Ecosystem.Sync.Tests;
@@ -48,69 +46,12 @@ internal sealed class InMemorySessionRevocations : ISessionRevocations
 
 internal sealed class LabAccessTokenResolver : IPrincipalResolver
 {
-    private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
-    private readonly TokenValidationParameters _parameters;
-    private readonly HashSet<string> _clients;
-    private readonly ISpaceGrants _grants;
-    private readonly ISessionRevocations _revocations;
+    private readonly EcoAccessTokenResolver _resolver;
 
     public LabAccessTokenResolver(string issuer, string audience, RsaSecurityKey publicKey,
         IEnumerable<string> clients, ISpaceGrants grants, ISessionRevocations revocations)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(issuer);
-        ArgumentException.ThrowIfNullOrWhiteSpace(audience);
-        ArgumentNullException.ThrowIfNull(publicKey);
-        if (publicKey.KeySize < 2048 || publicKey.PrivateKeyStatus != PrivateKeyStatus.DoesNotExist)
-            throw new ArgumentException("Expected a pinned public RSA key", nameof(publicKey));
-        _clients = new(clients, StringComparer.Ordinal);
-        if (_clients.Count == 0 || _clients.Any(string.IsNullOrWhiteSpace))
-            throw new ArgumentException("Explicit lab clients required", nameof(clients));
-        _grants = grants ?? throw new ArgumentNullException(nameof(grants));
-        _revocations = revocations ?? throw new ArgumentNullException(nameof(revocations));
-        _parameters = new TokenValidationParameters
-        {
-            ValidIssuer = issuer, ValidAudience = audience, IssuerSigningKey = publicKey,
-            ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
-            ValidTypes = ["at+jwt", "application/at+jwt"],
-            IgnoreTrailingSlashWhenValidatingAudience = false,
-            ValidateIssuer = true, ValidateAudience = true, ValidateLifetime = true,
-            ValidateIssuerSigningKey = true, RequireExpirationTime = true, RequireSignedTokens = true,
-            ClockSkew = TimeSpan.Zero
-        };
-    }
+        => _resolver = new EcoAccessTokenResolver(issuer, audience, [publicKey], clients, grants, revocations);
 
-    public async ValueTask<Principal?> ResolveAsync(string bearerToken, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (string.IsNullOrEmpty(bearerToken) || bearerToken.Length > 16 * 1024) return null;
-        TokenValidationResult result;
-        try { result = await _handler.ValidateTokenAsync(bearerToken, _parameters); }
-        catch (Exception e) when (e is ArgumentException or SecurityTokenException or FormatException) { return null; }
-        if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt) return null;
-
-        // Inspect original JSON types after signature validation. No string coercion or azp fallback.
-        JsonElement claims;
-        try
-        {
-            claims = JsonElement.Parse(Base64UrlEncoder.DecodeBytes(jwt.EncodedPayload),
-                new JsonDocumentOptions { AllowDuplicateProperties = false });
-        }
-        catch (JsonException) { return null; }
-        if (claims.ValueKind != JsonValueKind.Object) return null;
-        string? Text(string name) => claims.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() : null;
-        var sub = Text("sub");
-        var jti = Text("jti");
-        var sid = Text("sid");
-        if (string.IsNullOrWhiteSpace(sub) || string.IsNullOrWhiteSpace(jti) ||
-            (claims.TryGetProperty("sid", out _) && string.IsNullOrWhiteSpace(sid)) ||
-            Text("client_id") is not { } client || !_clients.Contains(client) ||
-            !claims.TryGetProperty("exp", out var expiry) || expiry.ValueKind != JsonValueKind.Number ||
-            !expiry.TryGetInt64(out _) ||
-            !claims.TryGetProperty("iat", out var issued) || issued.ValueKind != JsonValueKind.Number ||
-            !issued.TryGetInt64(out var seconds) || seconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds()) return null;
-        ct.ThrowIfCancellationRequested();
-        if (_revocations.IsRevoked(sub, sid, jti)) return null;
-        return new Principal(sub, _grants.For(sub));
-    }
+    public ValueTask<Principal?> ResolveAsync(string bearerToken, CancellationToken ct) =>
+        _resolver.ResolveAsync(bearerToken, ct);
 }
