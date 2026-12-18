@@ -35,7 +35,7 @@ public sealed class SyncStore : IDisposable
 
     private readonly string _connectionString;
     private readonly SqliteConnection _writer;
-    private readonly object _writeLock = new();
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly long _maxBody;
 
     public SyncStore(string databasePath, long maxBodyBytes)
@@ -78,7 +78,9 @@ public sealed class SyncStore : IDisposable
 
     public void Dispose()
     {
-        lock (_writeLock) _writer.Dispose();
+        _writeLock.Wait();
+        try { _writer.Dispose(); }
+        finally { _writeLock.Release(); }
         SqliteConnection.ClearAllPools();
     }
 
@@ -89,13 +91,33 @@ public sealed class SyncStore : IDisposable
     /// <param name="author">The authenticated principal id: the only source of authorship. Nothing the client sends can set or change it.</param>
     public PushResponse Push(string space, PushRequest r, string author)
     {
-        lock (_writeLock)
+        _writeLock.Wait();
+        try
         {
             using var tx = _writer.BeginTransaction(deferred: false); // BEGIN IMMEDIATE: one writer, no lost updates
             var response = PushInTransaction(space, r, author);
             tx.Commit();
             return response;
         }
+        finally { _writeLock.Release(); }
+    }
+
+    // Recheck after both queues (this process and SQLite), before even looking up a receipt.
+    // The callback consults local authority only. A denial leaves the transaction uncommitted.
+    internal async Task<PushResponse?> PushAuthorizedAsync(string space, PushRequest request, string author,
+        Func<Task<bool>> stillAuthorized, CancellationToken ct)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            using var tx = _writer.BeginTransaction(deferred: false);
+            if (!await stillAuthorized()) return null;
+            ct.ThrowIfCancellationRequested();
+            var response = PushInTransaction(space, request, author);
+            tx.Commit();
+            return response;
+        }
+        finally { _writeLock.Release(); }
     }
 
     private PushResponse PushInTransaction(string space, PushRequest r, string author)
