@@ -11,6 +11,13 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Urbe.Client;
 
+#if NUMA_IDENTITY_PILOT
+if (args.SequenceEqual(new[] { "--native-resume" }))
+{
+    NativeResumeChecks.Run();
+    return;
+}
+#endif
 if (args.SequenceEqual(new[] { "--scope" })) { ScopeChecks.Run(); return; }
 if (!args.SequenceEqual(new[] { "--membership" }) && args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
     throw new ArgumentException("Use --window or no arguments");

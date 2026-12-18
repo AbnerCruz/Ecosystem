@@ -48,3 +48,11 @@ python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --membership
 ```
 
 O primeiro verifica publicação concorrente, recusa de HTTP, cancelamento e saída sem rede com AccountSession e armazenamento em memória. O segundo usa o servidor HTTP local descartável para conferir participantes e recusa do owner. Nenhum deles verifica login no aparelho.
+
+## Retomada privada no cliente nativo
+
+Na segunda etapa acima, valide a cópia privada de IdentityPackage.props antes de iniciar o MSBuild. O SHA-256 de #1170 em 69ae8c45 é `9a72b316e998584e0f96a8ad938c738b2182a26ef87e6eb7bc1a38b012c5f1a7`. Use os mesmos argumentos no restore e no build Release, com o diretório de artefatos separado e `-p:NuGetLockFilePath=packages.proof.lock.json`. Acrescente `-p:NumaMessagesLab=true -p:NumaIdentityPilot=true` a ambos. Execute `dotnet "$dll" --native-resume`. A montagem Urbe.Client compila NumaAccount uma única vez e importa o pacote local. O perfil padrão exclui ambos.
+
+O host nativo deve fornecer AccountSession exclusiva do Numa, com cofre próprio e cliente registrado para o emissor e o retorno autorizado. Ao retomar, chame NumaAccount.ResumeAsync com o vínculo de Mensagens provisionado e o verificador confiável. A MainView consulta a sessão corrente somente após a verificação. Ao trocar a conta, descarte o proprietário antigo. Ao sair, use SignOutAsync. Nunca derive o vínculo de campos da tela.
+
+A prova usa credenciais sintéticas em memória e não envia mensagens. Faltam configuração aprovada de cliente, domínio e callback verificados, armazenamento nativo protegido, origem de Mensagens e verificação das permissões do destinatário. O ensaio não habilita login, concessões ou sincronização na distribuição.

@@ -38,7 +38,10 @@ public sealed class NativeMessagesSession : IDisposable
     // Cancellation belongs to that login, not to an Activity or an individual request.
     public static NativeMessagesSession Attach(MessagesBinding provisioned,
         Func<CancellationToken, Task<string?>> getAccess,
-        Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken logout)
+        Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken logout) =>
+        Publish(BeginTransition(), provisioned, getAccess, verify, logout);
+
+    internal static long BeginTransition()
     {
         long ticket;
         NativeMessagesSession? previous;
@@ -48,6 +51,13 @@ public sealed class NativeMessagesSession : IDisposable
             previous = Interlocked.Exchange(ref _current, null);
         }
         previous?.Dispose();
+        return ticket;
+    }
+
+    internal static NativeMessagesSession Publish(long ticket, MessagesBinding provisioned,
+        Func<CancellationToken, Task<string?>> getAccess,
+        Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken logout)
+    {
         logout.ThrowIfCancellationRequested();
         if (!logout.CanBeCanceled || provisioned.Origin.Scheme != Uri.UriSchemeHttps ||
             !Uri.TryCreate(provisioned.Issuer, UriKind.Absolute, out var issuer) ||
