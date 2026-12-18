@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p11-package-hub",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T21:57:05.626Z",
+  "timestamp": "2026-12-18T22:06:19Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/s1-p11-package-hub",
   "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
-  "commit": "9f3bd032364a9d96cdb1de9c2685bb8804ab4440",
+  "commit": "70c0866fa1964bccea54443f183c47df7cebf172",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1170",
   "files_changed": [
     "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
@@ -65,6 +65,13 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Cache vazio. Base Hub.Core com Markdig 1.4.0 na origem NuGet já configurada. Grafo privado com única origem local em ambos os project.assets.json. SDK 0.1.0 local. Build Release --no-restore sem avisos, PKCE e cancelamento passaram. Outro cache vazio com pacote alterado falhou MSB3952 antes de instalar a identidade."
+    },
+    {
+      "check": "Empacotar com TMPDIR interno em dois checkouts",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "70c0866fa1964bccea54443f183c47df7cebf172",
+      "evidence": "SDK 10.0.405. Em f20680a2 o nuspec herdava o commit Git. Com 70c0866f, duas raízes de comprimentos diferentes, caches privados novos e TMPDIR interno geraram entradas, nupkg e DLL iguais por cmp. SHA-256 aprovados mantidos. Hub portátil da primeira raiz consumiu o pacote da segunda, Release sem avisos, PKCE e cancelamento passaram."
     }
   ],
   "known_issues": [
