@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p10-strict-lab",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T04:57:11Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p10-strict-lab-1218",
+  "base_commit": "0048704eb598ab1671445d283b829f237a1053fc",
+  "commit": "04158c71f28595f6b6ca9666ea5bba0397b464bc",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/LabAccessTokenResolver.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p10-strict-lab.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — P10 em projeto de testes. Recorte de c892fe99 com cliente explícito no adaptador conforme provas 4fc5e354 e 7b05f1a. Emissor fixo por domínio, audiência exata, chave pública RSA fixada, RS256, perfil de acesso, relógio sem tolerância, revogação e grants sintéticos separados. Somente CreateLaboratory em loopback. Nenhuma alteração do servidor ou do startup."
+  ],
+  "verification": [
+    {
+      "check": "Em platform/eco-sync, SDK 10.0.405, p=tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet build \"$p\" -c Release --source /tmp/packages -p:NuGetAudit=false -p:CreateHardLinksForCopyLocalIfPossible=true e dotnet run --project \"$p\" -c Release --no-build -- -result-xml /tmp/10strict.xml. Cache local. Zero avisos e erros. 96/96 incluindo 9 OidcPrincipalTests e 3 StartupGuardTests. HTTP recusa cliente não listado e permite ao autorizado gravar com o mesmo opId. Revogação de sessão local 401, sem grant 404, somente leitura sem escrita 403."
+    }
+  ],
+  "known_issues": [
+    "Audiência exigida por correspondência exata entre as audiências do JWT. Emissor e clientes sintéticos, sem descoberta, rotação, propagação de logout ou IdP ativo. 9c189326 é evidência anterior separada de persistência. Sem aceite integral P10/P11, G2 ou decisão de implantação."
+  ],
+  "blockers": [
+    "Depende da base P00 #1159 pelo integrador. Revisão e validação da composição pendentes."
+  ],
+  "next_actions": [
+    "Mai deve comparar apenas o delta contra 0048704e e revalidar sobre a integração oficial antes de promover."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Linux local, candidatos e limites identificados. Sem alegação operacional."
+    }
+  ]
+}
