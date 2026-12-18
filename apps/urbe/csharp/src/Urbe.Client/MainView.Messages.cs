@@ -119,7 +119,10 @@ internal sealed class ConversationPane : Grid
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SharedConversation _conversation;
     private readonly ScrollViewer _scroll;
+    private const int PageSize = 50;
+    private const int PagesPerRefresh = 4;
     private long _cursor;
+    private bool _hasMore;
     private bool _busy, _authorized, _denied;
 
     internal ConversationPane(SharedConversation conversation, MessagesInbox.Entry entry, Action close)
@@ -198,7 +201,7 @@ internal sealed class ConversationPane : Grid
             if (!_authorized) _draft.Text = _conversation.Draft;
             _authorized = true;
             _status.Text = confirmed ? "Gravada no servidor" : _conversation.Pending != null
-                ? "Sem confirmação. Confira antes de reenviar." : _cursor == 0 ? "Ainda não há mensagens." : "Conversa atualizada";
+                ? "Sem confirmação. Confira antes de reenviar." : _hasMore ? "Há mais mensagens no histórico." : _cursor == 0 ? "Ainda não há mensagens." : "Conversa atualizada";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
@@ -226,12 +229,12 @@ internal sealed class ConversationPane : Grid
 
     private async Task ReadAsync(CancellationToken ct)
     {
-        while (true)
+        for (var pageIndex = 0; pageIndex < PagesPerRefresh; pageIndex++)
         {
             var response = await _conversation.Call("messages.list", new JsonObject
-                { ["conversation_id"] = _conversation.Id, ["after_seq"] = _cursor, ["limit"] = 50 }, null, ct);
+                { ["conversation_id"] = _conversation.Id, ["after_seq"] = _cursor, ["limit"] = PageSize }, null, ct);
             ct.ThrowIfCancellationRequested();
-            if (response is not JsonObject page || page["items"] is not JsonArray items ||
+            if (response is not JsonObject page || page["items"] is not JsonArray items || items.Count > PageSize ||
                 page["has_more"] is not JsonValue flag || !flag.TryGetValue<bool>(out var more) || (more && items.Count == 0))
                 throw new InvalidDataException();
             var next = _cursor;
@@ -250,6 +253,8 @@ internal sealed class ConversationPane : Grid
             foreach (var text in rows)
                 _history.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
             _cursor = next;
+            _hasMore = more;
+            _refresh.Content = more ? "Carregar mais" : "Atualizar";
             if (follow) _scroll.ScrollToEnd();
             if (!more) return;
         }
