@@ -17,6 +17,16 @@ python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --window
 
 A fixture cria um banco e contas sintéticas em loopback. Dados de sessão passam ao processo de laboratório em memória por stdin, jamais na linha de comando. Não usar dados reais. O endpoint de renovação é simulado por HttpMessageHandler e retorna uma credencial local do servidor descartável. A leitura, seleção, escrita e conferência do outro participante usam HTTP real. A prova anterior de perda de confirmação e reenvio permanece reproduzível no checkpoint 84a70229.
 
+## Consumidor independente do pacote interno (prova não operacional)
+
+Preserve o procedimento padrão acima para comparação. Para provar o consumo do pacote, gere o mesmo artefato da plataforma aprovado no #1170 com `platform/eco-sync/tools/pack-identity.py` e o SDK indicado pelo candidato exato, sem publicar feed. Forneça `EcoIdentityPackageProps` como arquivo de entrada transitório de verificação da plataforma (fora do Numa e sem importar ou compilar o Hub); use os hashes e a versão exata de lá, nunca copie o mecanismo de verificação para os fontes do Numa.
+
+Em pasta privada, use o mesmo cache NuGet novo nas duas etapas:
+1. Restaure o grafo comum de P32Numa com o modo de pacote desligado nas fontes normais, para preparar apenas as dependências já existentes.
+2. Restaure o P32Numa com `-p:EcoIdentityPackageProof=true -p:EcoIdentityPackageProps="$platform_props" -p:EcoIdentityFeed="$work/feed"`, usando somente o feed local do pacote e o cache da etapa anterior. Use diretório de artefatos e arquivo de lock separados para o segundo grafo. Compile com `--no-restore` e as mesmas propriedades; rode `session.py` conforme acima, com serviço descartável. Na evidência, confira `project.assets.json`: Ecosystem.Identity.Client deve ser `package` 0.1.0 e não `project`. O adaptador compilado continua sendo NumaAccount, com sessão própria, não a do Hub.
+
+Essa prova não autoriza origem remota, login real, concessões P25/P32, publicação ou assinatura.
+
 ## Fronteiras
 
 - O host de confiança fornece o vínculo de origem, emissor, cliente, audiência, sujeito, instância e principal. Deve usar uma sessão dedicada, validar a credencial e o vínculo antes de liberá-la, e descartar o inbox antes de logout ou troca de conta. A sessão é renovada via AccountSession. O host de laboratório simula a verificação de emissor e audiência. Não há conversão de credenciais nem validação criptográfica do token Eco nesta prova.

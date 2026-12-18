@@ -9,10 +9,15 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../apps/urbe/csharp/adapters/NumaAccount.cs" />
-    <ProjectReference Include="$(EcoIdentityClientProject)" />
+    <ProjectReference Include="$(EcoIdentityClientProject)" Condition="'$(EcoIdentityPackageProof)' != 'true'" />
     <ProjectReference Include="../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" AdditionalProperties="NumaMessagesLab=true" />
     <PackageReference Include="Avalonia.Headless" Version="12.1.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.3" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
   </ItemGroup>
+  <!-- Fixture only; the platform supplies its approved immutable restore/hash contract. -->
+  <Import Project="$(EcoIdentityPackageProps)" Condition="'$(EcoIdentityPackageProof)' == 'true' and '$(EcoIdentityPackageProps)' != ''" />
+  <Target Name="RequirePlatformIdentityPackageContract" BeforeTargets="CollectPackageReferences;ResolvePackageAssets" Condition="'$(EcoIdentityPackageProof)' == 'true'">
+    <Error Condition="'$(EcoIdentityPackageProps)' == ''" Text="Supply EcoIdentityPackageProps from the verified platform candidate." />
+  </Target>
 </Project>
