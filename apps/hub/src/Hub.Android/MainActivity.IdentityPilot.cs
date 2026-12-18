@@ -13,21 +13,50 @@ internal static class PilotIdentityUi
     internal static string? Message { get; private set; }
     internal static bool Busy { get; private set; }
 
+    private const string Awaiting = "Aguardando retorno do navegador.";
     internal static Task BeginAsync(Activity activity) => RunAsync(async () =>
     {
-        await PilotAccountSession.BeginAsync(activity, CancellationToken.None);
-        return "Aguardando retorno do navegador.";
+        if (!PilotAccountSession.Waiting)
+            await PilotAccountSession.BeginAsync(activity, CancellationToken.None);
+        return Awaiting;
     });
 
-    internal static Task ReturnAsync(Context context, Intent? intent) => RunAsync(async () =>
-        await PilotAccountSession.ReturnAsync(context, intent, CancellationToken.None) is not null
-            ? "Sessão Eco vinculada." : Message);
+    internal static async Task<bool> ReturnAsync(Context context, Intent? intent)
+    {
+        var accepted = false;
+        await RunAsync(async () =>
+        {
+            var waiting = PilotAccountSession.Waiting;
+            accepted = await PilotAccountSession.ReturnAsync(context, intent, CancellationToken.None);
+            if (accepted) return "Sessão Eco vinculada.";
+            return waiting && !PilotAccountSession.Waiting ? "Entrada não concluída. Tente novamente." : Message;
+        });
+        return accepted;
+    }
+
+    internal static Task ResumeAsync(Context context) => RunAsync(async () =>
+    {
+        if (PilotAccountSession.Waiting) return Awaiting;
+        if (!PilotAccountSession.HasSavedSession(context))
+            return Message switch
+            {
+                Awaiting => "Entrada expirada. Tente novamente.",
+                "Sessão Eco ativa." or "Sessão Eco vinculada." => null,
+                _ => Message
+            };
+        return await PilotAccountSession.ResumeAsync(context, CancellationToken.None)
+            ? "Sessão Eco ativa." : "Sessão encerrada. Entre novamente.";
+    });
 
     internal static Task SignOutAsync(Context context) => RunAsync(async () =>
     {
-        await PilotAccountSession.CancelPendingAsync();
+        if (PilotAccountSession.Waiting)
+        {
+            await PilotAccountSession.CancelPendingAsync();
+            return "Entrada cancelada.";
+        }
         return await PilotAccountSession.SignOutAsync(context, CancellationToken.None)
-            ? "Sessão encerrada." : "Sessão local encerrada; revogação remota não confirmada.";
+            ? "Sessão encerrada." : "Sessão local encerrada. Revogação remota não confirmada.";
     });
 
     private static async Task RunAsync(Func<Task<string?>> action)
@@ -49,15 +78,29 @@ internal static class PilotIdentityUi
     }
 }
 
-// A future authorized manifest must explicitly export and register the verified HTTPS
-// App Link. This candidate does not receive links from outside its process yet.
+// The generated activity must agree with the selected manifest. An explicit
+// intent is never evidence of trust: the login still verifies package, domain and PKCE.
+#if HUB_PILOT_APP_LINK
+[Activity(Name = "io.ecosystem.hub.pilot.AccountReturnActivity", Exported = true, NoHistory = true)]
+#else
 [Activity(Name = "io.ecosystem.hub.pilot.AccountReturnActivity", Exported = false, NoHistory = true)]
+#endif
 public sealed class PilotAccountReturnActivity : Activity
 {
     protected override async void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        try { await PilotIdentityUi.ReturnAsync(this, Intent); }
+        try
+        {
+            if (await PilotIdentityUi.ReturnAsync(ApplicationContext!, Intent) && !IsDestroyed && !IsFinishing)
+            {
+                // Bring back the Hub task, never forward OAuth parameters to the launcher.
+                using var hub = new Intent(this, typeof(MainActivity));
+                hub.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+                StartActivity(hub);
+            }
+        }
+        catch (ActivityNotFoundException) { /* The saved session can resume on manual launch. */ }
         finally { Finish(); }
     }
 }
@@ -67,6 +110,13 @@ public sealed partial class MainActivity
     private TextView? _pilotStatus;
     private Button? _pilotEnter;
     private Button? _pilotLeave;
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (!_destroyed && !_startupFailed && _pilotStatus != null && ApplicationContext is { } owner)
+            _ = PilotIdentityUi.ResumeAsync(owner);
+    }
 
     private void AddIdentityPilotControls(LinearLayout content)
     {
@@ -88,6 +138,7 @@ public sealed partial class MainActivity
             return;
 
         _pilotEnter.Enabled = _pilotLeave.Enabled = false;
+        _pilotLeave.Text = "Encerrar sessão";
         if (PilotIdentityUi.Busy)
         {
             _pilotStatus.Text = "Processando Conta Eco…";
@@ -96,11 +147,25 @@ public sealed partial class MainActivity
 
         try
         {
+            if (PilotAccountSession.Waiting)
+            {
+                _pilotStatus.Text = "Aguardando retorno do navegador.";
+                _pilotLeave.Text = "Cancelar entrada";
+                _pilotLeave.Enabled = true;
+                return;
+            }
             var saved = PilotAccountSession.HasSavedSession(this);
             var status = saved ? "Sessão guardada neste aparelho." : "Nenhuma sessão guardada.";
             _pilotStatus.Text = PilotIdentityUi.Message is { } message ? status + " " + message : status;
-            _pilotEnter.Enabled = !saved;
+            var trusted = PilotAccountSession.CanEnter(this);
+            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta Eco indisponível.";
+            _pilotEnter.Enabled = !saved && trusted;
             _pilotLeave.Enabled = saved;
+        }
+        catch (Ecosystem.Identity.Client.SessionException ex) when (ex.Code == "local_session_read_failed")
+        {
+            _pilotStatus.Text = "Não foi possível ler a sessão. Encerre a sessão local para entrar novamente.";
+            _pilotLeave.Enabled = true;
         }
         catch (Exception)
         {

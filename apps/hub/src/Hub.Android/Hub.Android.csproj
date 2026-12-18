@@ -50,6 +50,7 @@
   </ItemGroup>
   <PropertyGroup Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">
     <DefineConstants>$(DefineConstants);HUB_IDENTITY_PILOT</DefineConstants>
+    <DefineConstants Condition="'$(EcoPilotAppLinkHost)' != ''">$(DefineConstants);HUB_PILOT_APP_LINK</DefineConstants>
     <ApplicationId>io.ecosystem.hub.pilot</ApplicationId>
     <ApplicationTitle>Ecosystem Hub (piloto privado)</ApplicationTitle>
     <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>

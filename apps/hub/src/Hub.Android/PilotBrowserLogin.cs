@@ -9,7 +9,9 @@ internal sealed class PilotBrowserLogin(TimeProvider clock)
     internal sealed record Binding(AccountSession Session, PilotIdentityConfiguration Profile);
     private sealed record Pending(Binding Owner, AuthorizationRequest Request, long Started);
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private Pending? _pending;
+    private volatile Pending? _pending;
+    internal bool Waiting => _pending is { } attempt &&
+        clock.GetElapsedTime(attempt.Started) < TimeSpan.FromMinutes(3);
 
     internal async Task BeginAsync(Func<CancellationToken, Task<Binding>> open, Action<Uri> launch,
         CancellationToken ct)

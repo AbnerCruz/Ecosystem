@@ -84,11 +84,28 @@ internal static class BrowserProbe
         Check(results.Count(s => s?.State == SessionState.SignedIn) == 1 && transport.Calls == 2 && vault.Load() == "r1");
         try { await Begin(); throw new Exception("existing session replaced"); }
         catch (SessionException e) when (e.Code == "pilot_session_already_present") { }
-        var reopened = Open();
-        Check(await reopened.GetAccessTokenAsync(default) == "a2" && vault.Load() == "r2");
-        await reopened.SignOutAsync(default);
+        var lifetime = new PilotSessionLifetime();
+        lifetime.AcceptReturn(new(results.Single(s => s != null)!, profile), vault, () => profile);
+        Check(await lifetime.ResumeAsync(profile, vault, Bind, () => profile, default) && transport.Calls == 2);
+        var reopened = new PilotSessionLifetime();
+        Check(await reopened.ResumeAsync(profile, vault, Bind, () => profile, default) && vault.Load() == "r2");
+        Check(await reopened.ResumeAsync(profile, vault, Bind, () => profile, default) && transport.Calls == 3);
+        Check(await reopened.SignOutAsync(vault, Bind, default));
+        Check(await reopened.SignOutAsync(vault, Bind, default));
         Check(transport.Calls == 4 && vault.Load() is null && Open().State == SessionState.SignedOut);
-        Console.WriteLine("PASS PKCE single exchange, reopen with synthetic vault, rotation and local sign-out with revocation request");
+        Console.WriteLine("PASS single PKCE exchange, restart, repeated resume, one rotation and one revocation");
+        var fresh = await Return(await Begin());
+        try
+        {
+            reopened.AcceptReturn(new(fresh!, profile), vault, () => throw new SessionException("pilot_app_link_not_verified"));
+            throw new Exception("post-exchange trust failure expected");
+        }
+        catch (SessionException e) when (e.Code == "pilot_app_link_not_verified") { }
+        Check(vault.Load() == null);
+        vault.Save("r1");
+        Check(!await reopened.SignOutAsync(vault, _ => throw new SessionException("pilot_app_link_not_verified"), default));
+        Check(vault.Load() == null && transport.Calls == 5);
+        Console.WriteLine("PASS trust loss after exchange clears new session and unavailable discovery permits local logout");
     }
 
     private static void Check(bool passed)

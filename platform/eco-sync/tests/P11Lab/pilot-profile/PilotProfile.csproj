@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../../../../apps/hub/src/Hub.Android/PilotIdentityConfiguration.cs" Link="PilotIdentityConfiguration.cs" />
     <Compile Include="../../../../../apps/hub/src/Hub.Android/PilotBrowserLogin.cs" Link="PilotBrowserLogin.cs" />
+    <Compile Include="../../../../../apps/hub/src/Hub.Android/PilotSessionLifetime.cs" Link="PilotSessionLifetime.cs" />
     <ProjectReference Include="../../../src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj" />
   </ItemGroup>
 </Project>
