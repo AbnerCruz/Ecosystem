@@ -9,11 +9,6 @@ namespace Ecosystem.Sync.Tests;
 // P10 lab only. One pinned issuer and public key per isolated grant and revocation domain.
 // Derived from c892fe99. No discovery, key download or operational registration.
 /// <summary>Domain authorization: which spaces a subject may read or write. Nothing here comes from the token.</summary>
-internal interface ISpaceGrants
-{
-    IReadOnlyDictionary<string, SpaceAccess> For(string subject);
-}
-
 /// <summary>In-memory grant store for the laboratory and tests. A revoked grant stops working on the next request.</summary>
 internal sealed class InMemorySpaceGrants : ISpaceGrants
 {
@@ -37,11 +32,6 @@ internal sealed class InMemorySpaceGrants : ISpaceGrants
 /// Revocations the service must honour before the token expires (a signature alone stays valid until <c>exp</c>, as L14
 /// observed). Ended sessions (<c>sid</c>), single tokens (<c>jti</c>) or a whole subject.
 /// </summary>
-internal interface ISessionRevocations
-{
-    bool IsRevoked(string subject, string? sessionId, string? tokenId);
-}
-
 internal sealed class InMemorySessionRevocations : ISessionRevocations
 {
     private readonly ConcurrentDictionary<string, byte> _sessions = new(StringComparer.Ordinal), _tokens = new(StringComparer.Ordinal), _subjects = new(StringComparer.Ordinal);

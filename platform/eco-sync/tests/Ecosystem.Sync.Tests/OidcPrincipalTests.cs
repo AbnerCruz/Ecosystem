@@ -186,14 +186,26 @@ public sealed class OidcPrincipalTests
         Assert.Null(await i.Resolve(i.Token("conta-a", sid: "s-depois")));
     }
 
-    [Fact]
-    public async Task OverHttp_AccountBNeedsAGrant_RevokingItClosesTheSpace_AndBadTokensAre401()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OverHttp_AccountBNeedsAGrant_RevokingItClosesTheSpace_AndBadTokensAre401(bool persistent)
     {
         var i = new Issuing();
-        i.Grants.Grant("conta-a", "space-a", SpaceAccess.ReadWrite);
         var dir = Directory.CreateTempSubdirectory("eco-sync-oidc-").FullName;
+        var path = Path.Combine(dir, "authz.db");
+        var provisioned = persistent ? new SqliteAuthorization(path) : null;
+        var authority = persistent ? SqliteAuthorization.OpenExisting(path) : null;
+        void Grant(string subject, SpaceAccess access)
+        {
+            if (provisioned is null) i.Grants.Grant(subject, "space-a", access);
+            else provisioned.Grant(subject, "space-a", access, "test-operator");
+        }
+        Grant("conta-a", SpaceAccess.ReadWrite);
+        var resolver = authority is null ? i.Resolver : new LabAccessTokenResolver(Issuer, Audience,
+            new RsaSecurityKey(i.Key.Rsa.ExportParameters(false)) { KeyId = i.Key.KeyId }, ["numa-android", "numa-desktop"], authority, authority);
         var app = EcoSyncServer.CreateLaboratory(new EcoSyncOptions
-            { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = "http://127.0.0.1:0" }, i.Resolver);
+            { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = "http://127.0.0.1:0" }, resolver);
         await app.StartAsync(Ct);
         try
         {
@@ -213,20 +225,27 @@ public sealed class OidcPrincipalTests
             Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);   // B, no grant: the space does not exist for B
             Assert.Equal(HttpStatusCode.NotFound, (await W.Push(http, b, "space-a", W.Put("op2", "n2", "da conta B", null))).Status);
 
-            i.Grants.Grant("conta-b", "space-a", SpaceAccess.Read);
+            Grant("conta-b", SpaceAccess.Read);
             var (sp, page) = await W.Pull(http, b, "space-a");
             Assert.Equal(HttpStatusCode.OK, sp);
             Assert.Single(page!["deltas"]!.AsArray());
             Assert.Equal(HttpStatusCode.Forbidden, (await W.Push(http, b, "space-a", W.Put("op2", "n2", "da conta B", null))).Status);
 
-            Assert.True(i.Grants.Revoke("conta-b", "space-a"));                        // same token, next request: closed
+            Assert.True((provisioned?.Revoke("conta-b", "space-a") ?? i.Grants.Revoke("conta-b", "space-a")));                        // same token, next request: closed
             Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, b, "space-a")).Status);
 
             Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, i.Token("conta-a", audience: "outro-servico"), "space-a")).Status);
             Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, i.Token("conta-a", expiresIn: TimeSpan.FromMinutes(-5)), "space-a")).Status);
-            i.Revocations.RevokeSession("s1");
+            if (provisioned is null) i.Revocations.RevokeSession("s1");
+            else provisioned.RevokeSession("s1");
             Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, a, "space-a")).Status);
             Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, null, "space-a")).Status);
+            if (persistent)
+            {
+                File.Move(path, path + ".offline");
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await W.Pull(http, i.Token("conta-a", sid: "fresh"), "space-a")).Status);
+                Assert.False(File.Exists(path));
+            }
         }
         finally
         {
