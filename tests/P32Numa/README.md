@@ -11,6 +11,8 @@ out=$(mktemp -d)
 bash tests/P32Numa/build-lab.sh "$out" -p:RestoreLockedMode=true
 dll="$out/bin/P32Numa/release/P32Numa.dll"
 python3 -O tests/P32Numa/session.py "$dll" "$SERVER"
+# 401 mensagens sintéticas via HTTP local e toques no painel headless 360 × 640
+python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --history
 # Com display local, use a janela interativa em vez do controle headless
 python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --window
 ```

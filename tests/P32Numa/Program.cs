@@ -12,10 +12,11 @@ using Avalonia.VisualTree;
 using Urbe.Client;
 
 if (args.SequenceEqual(new[] { "--scope" })) { ScopeChecks.Run(); return; }
-if (!args.SequenceEqual(new[] { "--membership" }) && args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
-    throw new ArgumentException("Use --window or no arguments");
+bool history = args.SequenceEqual(new[] { "--history" });
+if (!history && !args.SequenceEqual(new[] { "--membership" }) && args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
+    throw new ArgumentException("Use --history, --membership, --scope, --window or no arguments");
 var input = JsonNode.Parse(Console.In.ReadToEnd())!.AsObject();
-bool interactive = args.Length != 0;
+bool interactive = args.Length != 0 && !history;
 using var session = new SyntheticSession(input);
 using var inbox = session.Connect();
 if (args.SequenceEqual(new[] { "--membership" }))
@@ -34,7 +35,7 @@ if (args.SequenceEqual(new[] { "--membership" }))
     }
     return;
 }
-if (!interactive)
+if (!interactive && !history)
 {
     async Task MustDeny(MessagesInbox client)
     {
@@ -99,14 +100,14 @@ void Until(Func<bool> done, string stage)
     } while (Environment.TickCount64 < deadline);
     throw new Exception("Timeout " + stage);
 }
-void Tap(Control control)
+void Tap(Control control, bool drain = true)
 {
     var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
     if (point.X is < 0 or >= 360 || point.Y is < 0 or >= 640 || control.Bounds.Height < 30)
         throw new Exception("Outside mobile viewport: " + control.Name);
     window.MouseDown(point, MouseButton.Left);
     window.MouseUp(point, MouseButton.Left);
-    Dispatcher.UIThread.RunJobs();
+    if (drain) Dispatcher.UIThread.RunJobs();
 }
 void Open()
 {
@@ -126,6 +127,45 @@ void Open()
 Open();
 Until(() => Named<TextBox>("MessageDraft").IsEnabled, "selected conversation");
 var rows = Named<StackPanel>("MessageHistory");
+if (history)
+{
+    var refresh = Named<Button>("MessageRefresh");
+    void CheckHistory(int count, string label)
+    {
+        Until(() => refresh.IsEnabled, "history batch");
+        var status = count < 401 ? "Há mais mensagens no histórico." : "Conversa atualizada";
+        if (Named<TextBlock>("MessageStatus").Text != status) throw new Exception("Unexpected read state");
+        if (rows.Children.Count != count || refresh.Content?.ToString() != label)
+            throw new Exception($"History at {count}: {rows.Children.Count}, {refresh.Content}");
+        for (int i = 0; i < count; i++)
+        {
+            string expected = i == 0 ? "mensagem da equipe" : $"linha {i + 1}";
+            if (rows.Children[i] is not TextBlock row || row.Text?.EndsWith(" · " + expected, StringComparison.Ordinal) != true)
+                throw new Exception($"History order at {i + 1}");
+        }
+    }
+
+    CheckHistory(200, "Carregar mais");
+    Tap(refresh, drain: false);
+    if (refresh.IsEnabled) throw new Exception("Expected a read in progress");
+    Tap(refresh);
+    CheckHistory(400, "Carregar mais");
+    Tap(refresh);
+    CheckHistory(401, "Atualizar");
+    // A loopback request may complete before MouseUp returns. Observe the transition itself.
+    var started = false;
+    var readState = Named<TextBlock>("MessageStatus");
+    readState.PropertyChanged += (_, change) =>
+    {
+        if (change.Property == TextBlock.TextProperty && readState.Text == "Buscando mensagens…") started = true;
+    };
+    Tap(refresh);
+    Until(() => started, "final refresh started");
+    CheckHistory(401, "Atualizar");
+    window.Close();
+    Console.WriteLine("PASS history 200/400/401/401, ordered, overlapping tap and final refresh");
+    return;
+}
 if (rows.Children.Count != 1 || !((TextBlock)rows.Children[0]).Text!.EndsWith(" · mensagem da equipe"))
     throw new Exception("Wrong selection");
 Tap(Named<TextBox>("MessageDraft"));

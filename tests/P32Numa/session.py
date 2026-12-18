@@ -18,8 +18,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def run(dll, executable, *options):
-    if options not in [(), ("--window",), ("--membership",)]:
-        raise ValueError("Optional flag: --window or --membership")
+    if options not in [(), ("--history",), ("--window",), ("--membership",)]:
+        raise ValueError("Optional flag: --history, --window or --membership")
     with TemporaryDirectory(prefix="numa-inbox-") as folder:
         root = Path(folder)
         data = root / "data"
@@ -64,6 +64,10 @@ def run(dll, executable, *options):
                 if title == "Equipe":
                     team = conv["id"]
                     post("commands/messages.send", {"conversation_id": team, "body": "mensagem da equipe"}, a["token"])
+
+            if options == ("--history",):
+                for n in range(2, 402):
+                    post("commands/messages.send", {"conversation_id": team, "body": f"linha {n}"}, a["token"])
 
             seed = dict(url=origin, instance=owner["instance_id"], principal=b["id"], subject="synthetic-b", token=b["token"])
             if options == ("--membership",):
