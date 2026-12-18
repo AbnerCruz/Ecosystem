@@ -90,6 +90,10 @@ public static class BackupSet
         if (manifest is null || manifest.Format != Format || manifest.Files is null || manifest.Spaces is null) return ["manifesto de formato desconhecido"];
 
         var problems = new List<string>();
+        if (manifest.Files.Any(f => f is null) || manifest.Files.Select(f => f.Name).Distinct().Count() != manifest.Files.Count)
+            return ["entradas de arquivo inválidas ou duplicadas"];
+        if (manifest.Files.All(f => f.Name != AuthzFile) && File.Exists(Path.Combine(directory, AuthzFile)))
+            return ["arquivo de autorização ausente do manifesto"];
         if (manifest.Files.All(f => f.Name != SyncFile)) problems.Add("o conjunto não tem o histórico de sincronização");
         foreach (var f in manifest.Files)
         {

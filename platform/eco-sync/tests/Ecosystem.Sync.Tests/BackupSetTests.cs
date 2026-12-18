@@ -280,6 +280,16 @@ public sealed class BackupSetTests
         var missing = Variant("faltando", d => File.Delete(Path.Combine(d, BackupSet.AuthzFile)));
         Assert.Contains(BackupSet.Verify(missing), p => p.Contains("ausente"));
 
+        var unlisted = Variant("sem-entrada", d =>
+        {
+            var path = Path.Combine(d, BackupSet.ManifestFile);
+            var json = JsonNode.Parse(File.ReadAllText(path))!;
+            var files = json["files"]!.AsArray();
+            files.Remove(files.Single(f => (string)f!["name"]! == BackupSet.AuthzFile));
+            File.WriteAllText(path, json.ToJsonString());
+        });
+        Assert.Contains(BackupSet.Verify(unlisted), p => p.Contains("ausente do manifesto"));
+
         var newer = Variant("esquema", d =>
         {
             var p = Path.Combine(d, BackupSet.SyncFile);
