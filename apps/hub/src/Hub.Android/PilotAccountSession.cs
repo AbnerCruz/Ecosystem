@@ -1,6 +1,7 @@
 #if HUB_IDENTITY_PILOT
 using System.Reflection;
 using System.Security.Cryptography;
+using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.Content.PM.Verify.Domain;
@@ -15,7 +16,23 @@ internal static class PilotAccountSession
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(12) };
 
-    internal static async Task<(AccountSession Session, PilotIdentityConfiguration Profile)> OpenAsync(Context context, CancellationToken ct)
+    private static readonly PilotBrowserLogin Browser = new(TimeProvider.System);
+
+    internal static Task BeginAsync(Activity activity, CancellationToken ct) =>
+        Browser.BeginAsync(token => OpenAsync(activity, token), url =>
+        {
+            if (activity.IsFinishing || activity.IsDestroyed) throw new SessionException("pilot_activity_closed");
+            activity.StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(url.AbsoluteUri)));
+        }, ct);
+
+    internal static Task<AccountSession?> ReturnAsync(Context context, Intent? intent, CancellationToken ct) =>
+        intent is not null && intent.Action == Intent.ActionView
+            ? Browser.CompleteAsync(intent.DataString, () => VerifyInstallation(context), ct)
+            : Task.FromResult<AccountSession?>(null);
+
+    internal static Task CancelPendingAsync() => Browser.CancelPendingAsync();
+
+    private static PilotIdentityConfiguration VerifyInstallation(Context context)
     {
         var owner = context.ApplicationContext ?? throw new SessionException("pilot_context_missing");
         if (!OperatingSystem.IsAndroidVersionAtLeast(31) || owner.PackageName != Package ||
@@ -41,12 +58,19 @@ internal static class PilotAccountSession
             Convert.ToHexString(SHA256.HashData(signers[0].ToByteArray()!)) != profile.CertificateSha256)
             throw new SessionException("pilot_signing_not_verified");
 
+        return profile;
+    }
+
+    private static async Task<PilotBrowserLogin.Binding> OpenAsync(Context context, CancellationToken ct)
+    {
+        var owner = context.ApplicationContext ?? throw new SessionException("pilot_context_missing");
+        var profile = VerifyInstallation(owner);
         var discovery = await OidcDiscovery.FetchAsync(Http, profile.Issuer, ct);
         var endpoints = discovery.ToEndpoints(profile.ClientId, profile.Callback, "openid");
         if (new[] { endpoints.Authorization, endpoints.Token, endpoints.Revocation, discovery.JwksUri }
             .Any(endpoint => !profile.IsSameOrigin(endpoint)))
             throw new SessionException("pilot_issuer_endpoint_not_trusted");
-        return (new AccountSession(Http, endpoints,
+        return new(new AccountSession(Http, endpoints,
             new AndroidKeystoreRefreshTokenStore(owner, profile.Issuer, profile.ClientId)), profile);
     }
 }

@@ -15,6 +15,7 @@ Refuses(good.Issuer.ToString(), "bad,client", new string('a', 64));
 Refuses(good.Issuer.ToString(), "hub-pilot", "71000bac4befecde53087225d6c604a9b15c066b3e70a1696aa14565f5d80c7a");
 Check(!good.IsSameOrigin(new Uri("https://public.invalid/token")));
 Console.WriteLine("PASS pilot issuer/client/signing, callback path and same-origin checks");
+await BrowserProbe.Run(good);
 static void Check(bool ok) { if (!ok) throw new Exception("pilot configuration oracle"); }
 static void Refuses(string? issuer, string client, string fingerprint)
 {
