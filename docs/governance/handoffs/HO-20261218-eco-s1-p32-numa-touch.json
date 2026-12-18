@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p32-numa-touch",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T07:18:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p32-numa-touch-1218",
+  "base_commit": "febd05140a1c861bd804097959b66d671d9b3c64",
+  "commit": "1d5f4461f23272a86b44938882fa09d5232214ff",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "tests/P32Numa/P32Numa.csproj",
+    "tests/P32Numa/Program.cs",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/packages.lock.json",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p32-numa-touch.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — painel compartilhado do Numa em Explorer → Mais opções → Mensagens com NumaMessagesLab e conversa autorizada injetada. Reaproveita o desenho de b4f64976 na tela MainView, política de leitura e diálogo nativos. Sem referência a outro Product, cofre ou runtime novo. Consulta paginada, atualização, envio, recibo, bloqueio por acesso e retomada de envio pendente."
+  ],
+  "verification": [
+    {
+      "check": "Build Release do cliente normal e de tests/P32Numa, .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero avisos e erros. Somente a DLL de laboratório contém SharedConversation. Restore via cache local."
+    },
+    {
+      "check": "Avalonia headless 360x640 via fixture de b4f64976, HTTP real sintético, instruções em tests/P32Numa/README.md",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Abertura por ponteiro na tela real, conferência do histórico, envio, supressão de confirmação após HTTP, texto protegido, fechar/reabrir, mesma chave e recibo, atualização e um delta no par. 401/403 sem histórico nem envio. Servidor local 94eee242 sem diff em Core e Server frente à base."
+    }
+  ],
+  "known_issues": [
+    "Ensaio sem Android instalado ou validação manual da janela. Monitor registrou pausas no headless de até 6,3 s durante execução com build concorrente. Desempenho em dispositivo permanece sem medida. Retry restrito à mesma instância de sessão. Sem prova de entrega."
+  ],
+  "blockers": [
+    "Pendentes P11/P30 para sessão e descoberta no host nativo. Sem pedido de trabalho P31/P32 ou segunda superfície instalada."
+  ],
+  "next_actions": [
+    "Mai revisa o delta isolado e dependências. Verificar sessão nativa, reabertura e entrega entre superfícies antes do aceite."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Prova de laboratório sobre o cliente compartilhado. Não equivale à instalação Android."
+    }
+  ]
+}
