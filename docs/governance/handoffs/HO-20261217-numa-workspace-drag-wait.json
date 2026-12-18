@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-numa-workspace-drag-wait",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T22:58:57.088Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/lab-urbe-workspace-drag-wait-20261217",
+  "base_commit": "4266fba52bfc66da409f44fe502439fb4e450cb5",
+  "commit": "922fca6443ee95d73613068ddfb2ec3c37483a82",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceUiTests.cs",
+    "docs/governance/handoffs/HO-20261217-numa-workspace-drag-wait.json"
+  ],
+  "work_completed": [
+    "A espera existente mantém orçamento de 300 × 10 ms e agora aguarda destino presente e origem ausente; as duas assertivas terminais, gesto e conteúdo permanecem inalterados."
+  ],
+  "verification": [
+    {
+      "check": "Comparação de código e log da CI anterior",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Leitura estática confirma que o armazenamento cria/verifica o destino em tarefa de fundo antes de apagar a origem; o job 154713258850 viu destino presente e falhou ao checar origem. CI do novo head e execução com observação temporal ainda não confirmadas."
+    }
+  ],
+  "known_issues": [
+    "Reprodução dinâmica em laboratório não concluída devido à restauração incompleta de Urbe.Client.Tests; duração e frequência da janela não medidas."
+  ],
+  "blockers": [
+    "Revisão independente e CI direto no head desta candidata."
+  ],
+  "next_actions": [
+    "Executar as validações oficiais em PR independente de #1159; não alterar produção, workflows ou integrador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/README.md"
+  ],
+  "invariants": []
+}
