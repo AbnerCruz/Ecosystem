@@ -70,6 +70,9 @@ public sealed partial class MainActivity : Activity
 #if HUB_IDENTITY_LAB
         AddIdentityLabControls(content);
 #endif
+#if HUB_IDENTITY_PILOT
+        AddIdentityPilotControls(content);
+#endif
         AddIpcControls(content);
         AddDownloads(content);
         var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
@@ -96,6 +99,9 @@ public sealed partial class MainActivity : Activity
         _load?.Cancel();
         // Callbacks de operações iniciadas antes da falha não podem visitar
         // controles parcialmente construídos. OnDestroy também é idempotente.
+#if HUB_IDENTITY_PILOT
+        PilotIdentityUi.Changed -= RenderIdentityPilot;
+#endif
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
         _approvedPackages.Clear();

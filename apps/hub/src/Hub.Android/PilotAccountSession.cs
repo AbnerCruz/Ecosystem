@@ -9,12 +9,46 @@ using Ecosystem.Identity.Client;
 
 namespace HubApp;
 
-// Dormant until a verified Android App Link entry point is explicitly connected.
+// Private profile only. The build and verified App Link remain gated.
 internal static class PilotAccountSession
 {
     internal const string Package = "io.ecosystem.hub.pilot";
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(12) };
+
+    internal static bool HasSavedSession(Context context)
+    {
+        var profile = VerifyInstallation(context);
+        return OpenStore(context, profile).Load() is not null;
+    }
+
+    internal static async Task<bool> SignOutAsync(Context context, CancellationToken ct)
+    {
+        var profile = VerifyInstallation(context);
+        var store = OpenStore(context, profile);
+        if (store.Load() is null) return true;
+        AccountSession session;
+        try { session = (await OpenAsync(context, ct)).Session; }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or SessionException)
+        {
+            // Discovery must not make local logout depend on connectivity.
+            store.Save(null);
+            return false;
+        }
+        try
+        {
+            await session.SignOutAsync(ct);
+            return true;
+        }
+        catch (SessionException ex) when (ex.Code == "remote_revocation_unconfirmed")
+        {
+            return false;
+        }
+    }
+
+    private static AndroidKeystoreRefreshTokenStore OpenStore(Context context, PilotIdentityConfiguration profile) =>
+        new(context.ApplicationContext ?? throw new SessionException("pilot_context_missing"),
+            profile.Issuer, profile.ClientId);
 
     private static readonly PilotBrowserLogin Browser = new(TimeProvider.System);
 
@@ -71,7 +105,7 @@ internal static class PilotAccountSession
             .Any(endpoint => !profile.IsSameOrigin(endpoint)))
             throw new SessionException("pilot_issuer_endpoint_not_trusted");
         return new(new AccountSession(Http, endpoints,
-            new AndroidKeystoreRefreshTokenStore(owner, profile.Issuer, profile.ClientId)), profile);
+            OpenStore(owner, profile)), profile);
     }
 }
 #endif
