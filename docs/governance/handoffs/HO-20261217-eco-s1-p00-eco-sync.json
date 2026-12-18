@@ -10,9 +10,9 @@
   "task_id": "ECO-1107",
   "component": "ecosystem",
   "state": "review",
-  "branch": "mai/s1-p00-lab-core-vault-1218",
+  "branch": "mai/s1-p00-eco-sync-candidate-20261217",
   "base_commit": "aec497a788aa898e2dc45d23c35804d5ebf61bd0",
-  "commit": "7d8ca7820b6cc432a8b83796f51fc9063c91bc79",
+  "commit": "4e2f302b05010c1f4b1cc2d0bc0c282e30411cb2",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1159",
   "files_changed": [
     "tests/eco-sync-numa-contract/Adapter/HttpSyncAuthority.cs",
@@ -89,14 +89,14 @@
     {
       "check": "Fixture UTF-8 chunked válida e suíte do head atualizado",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Executar teste focal e suíte no commit final. Mantém expectativa 413, limites e testes separados de JSON inválido (400)."
+      "result": "passed",
+      "evidence": "No SHA 4e2f302b: 10/10 nos casos focalizados de tamanho 413 e JSON inválido 400 (cinco rodadas), Eco Sync 87/87, Numa Core e dois cofres 1/1, consistência local 22/22. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7831927779"
     }
   ],
   "known_issues": [
     "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1.",
     "Em 4c450a0b, uma reexecução da suíte observou 400 onde a regressão preexistente esperava 413. Não reproduzido na execução final de 7d8ca782; fixture, contrato e limite inalterados.",
-    "Fixture antiga de tamanho chunked era também JSON inválido, permitindo 400 antes de consumir o limite. Nova fixture altera só o corpo sintético, sem afirmar execução ou eliminação da intermitência."
+    "A fixture antiga era também JSON inválido, permitindo 400 antes de consumir o limite. A nova fixture altera só o corpo sintético; a intermitência não reapareceu nas cinco repetições focalizadas e na suíte deste SHA."
   ],
   "blockers": [
     "Aguardar CI direto do head documental atualizado e revisão independente; validação combinada pelo integrador ainda não observada."
