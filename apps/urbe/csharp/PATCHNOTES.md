@@ -1,8 +1,9 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.78
+**Versão canônica preparada:** 2.0.0-beta.79
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** pelo workflow oficial depois da integração.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
-- Com um cofre aberto, vá a **Notas → Pastas → + → Tabela de dados** para criar ou abrir tabelas, sem precisar procurar na paleta de comandos. As tabelas continuam locais neste aparelho.
+- Ao importar uma nota com nome já existente, você pode manter a original e salvar a cópia com um nome livre.
+- A confirmação informa quais anexos não serão copiados. Se uma nota ou anexo ocupar o lugar de uma pasta necessária, o lote é recusado antes da gravação.
