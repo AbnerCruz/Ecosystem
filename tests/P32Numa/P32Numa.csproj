@@ -8,6 +8,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../apps/urbe/csharp/adapters/NumaAccount.cs" />
     <ProjectReference Include="$(EcoIdentityClientProject)" />
     <ProjectReference Include="../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" AdditionalProperties="NumaMessagesLab=true" />
     <PackageReference Include="Avalonia.Headless" Version="12.1.3" />

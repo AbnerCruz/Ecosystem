@@ -23,3 +23,18 @@ A fixture cria um banco e contas sintéticas em loopback. Dados de sessão passa
 - O Numa confere compatibilidade v1 por OpenAPI sem bearer e pelo catálogo autenticado, em caminhos fixos da origem fornecida. Ignora referências externas e não segue redirecionamentos. Confere instância e principal por whoami antes de usar a mesma credencial nas operações. Os nomes são apenas de apresentação. O serviço decide acesso e autoria.
 - Isto descobre capacidades em origem confiável. Faltam a fonte aprovada da origem, o vínculo oficial de identidade e a aceitação do token próprio de Mensagens pelo serviço. A descoberta OIDC do emissor não resolve esse endereço. Fechar a sessão cancela operações pendentes no cliente, sem desfazer efeitos já aceitos no servidor.
 - O controle headless simula dois usuários com o mesmo nome, troca de principal na renovação e incompatibilidades de perfil. Verifica seleção na MainView em 360 × 640, autoria pelo ID e fechamento da conversa no descarte da sessão. Ficam pendentes Android instalado, estado de entrega entre duas superfícies e pedido de trabalho autorizado.
+
+## Vínculo nativo e escopo de participante
+
+O host privado compila `apps/urbe/csharp/adapters/NumaAccount.cs` junto de Identity.Client. Para cada login do Numa, cria um NumaAccount com a AccountSession do próprio aplicativo. Ao receber do provisionamento confiável a origem HTTPS, a instância, o vínculo de principal e o perfil de emissor, cliente, sujeito e audiência, chama Connect com o verificador do host. O verificador precisa validar a credencial antes de devolver o vínculo. Não obtenha esses valores da UI, do catálogo ou de um token apenas decodificado. Na saída use SignOutAsync e ao perder o login descarte o NumaAccount. A troca invalida o escopo anterior, inclusive durante outra conexão. A tela nativa consulta a sessão corrente ao abrir o menu. Não há dependência do processo do Hub.
+
+Na base atual, só o projeto de composição de teste compila esse adaptador. Não há perfil de origem e verificador aprovados para ativá-lo no Android. A fixture de loopback injeta sua caixa separada e não é aceita como perfil nativo. A lista e a conversa mostram os nomes informados por conversations.list no momento da consulta. Esses nomes não concedem acesso e podem coincidir. A conta administrativa é recusada porque o serviço v1 inclui todas as conversas para owner. A checagem pontual de whoami não substitui autorização por participação no servidor.
+
+Controles independentes sem repetir a interação de painel, após o build acima:
+
+```sh
+dotnet "$dll" --scope
+python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --membership
+```
+
+O primeiro verifica publicação concorrente, recusa de HTTP, cancelamento e saída sem rede com AccountSession e armazenamento em memória. O segundo usa o servidor HTTP local descartável para conferir participantes e recusa do owner. Nenhum deles verifica login no aparelho.

@@ -18,8 +18,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def run(dll, executable, *options):
-    if options not in [(), ("--window",)]:
-        raise ValueError("Optional flag: --window")
+    if options not in [(), ("--window",), ("--membership",)]:
+        raise ValueError("Optional flag: --window or --membership")
     with TemporaryDirectory(prefix="numa-inbox-") as folder:
         root = Path(folder)
         data = root / "data"
@@ -66,6 +66,13 @@ def run(dll, executable, *options):
                     post("commands/messages.send", {"conversation_id": team, "body": "mensagem da equipe"}, a["token"])
 
             seed = dict(url=origin, instance=owner["instance_id"], principal=b["id"], subject="synthetic-b", token=b["token"])
+            if options == ("--membership",):
+                for principal, credential, expected in [(b["id"], b["token"], "participant"),
+                                                         (owner["owner_id"], owner["token"], "owner")]:
+                    sample = dict(seed, principal=principal, token=credential, role=expected, subject="synthetic-" + expected)
+                    subprocess.run(["dotnet", dll, *options], input=json.dumps(sample), text=True,
+                                   check=True, env=dict(os.environ, XDG_DATA_HOME=folder), timeout=30)
+                return
             if not options:
                 seed["other"] = a["token"]  # same display name, different authenticated principal
             subprocess.run(["dotnet", dll, *options], input=json.dumps(seed), text=True, check=True,

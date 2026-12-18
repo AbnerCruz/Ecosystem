@@ -42,7 +42,7 @@ public sealed class MessagesInbox : IDisposable
             { BaseAddress = root, Timeout = TimeSpan.FromSeconds(10) };
     }
 
-    public sealed record Entry(string Id, string Title);
+    public sealed record Entry(string Id, string Title, string Participants);
     public async Task<IReadOnlyList<Entry>> ListAsync(CancellationToken ct)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
@@ -72,7 +72,8 @@ public sealed class MessagesInbox : IDisposable
         {
             if (node is not JsonObject row || StringField(row, "id") is not { } id || !ids.Add(id))
                 throw new InvalidDataException();
-            items.Add(new(id, StringField(row, "title") ?? id));
+            items.Add(new(id, StringField(row, "title") ?? id,
+                StringField(row, "participant_names") ?? throw new InvalidDataException()));
         }
         token.ThrowIfCancellationRequested();
         foreach (var id in _open.Keys.Where(id => !ids.Contains(id))) _open.TryRemove(id, out _);
@@ -104,6 +105,9 @@ public sealed class MessagesInbox : IDisposable
         var status = await RequestAsync("whoami", access, null, null, ct);
         if (status["data"] is not JsonObject account || StringField(account, "you") != _binding.PrincipalId ||
             StringField(account, "instance_id") != _binding.InstanceId) throw Unauthorized();
+        // v1 lists all conversations for owners, including previews outside their membership.
+        if (account["is_owner"] is not JsonValue role || !role.TryGetValue<bool>(out var owner) || owner)
+            throw new HttpRequestException("Participant scope required", null, HttpStatusCode.Forbidden);
         return access;
     }
 

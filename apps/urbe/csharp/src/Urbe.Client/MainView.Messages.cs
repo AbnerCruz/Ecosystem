@@ -12,7 +12,8 @@ namespace Urbe.Client;
 
 public sealed partial class MainView
 {
-    public MessagesInbox? Messages { get; init; }
+    private readonly MessagesInbox? _injectedInbox;
+    public MessagesInbox? Messages { get => _injectedInbox ?? NativeMessagesSession.Current; init => _injectedInbox = value; }
 
     private async Task OpenMessagesAsync(MessagesInbox inbox)
     {
@@ -47,9 +48,9 @@ public sealed partial class MainView
                 await Dialogs.AlertAsync("Mensagens", "Não há conversas disponíveis para esta conta.");
                 return;
             }
-            var choice = await Dialogs.ChooseAsync("Mensagens", entries.Select(e => new DialogItem(e.Title)).ToArray());
+            var choice = await Dialogs.ChooseAsync("Mensagens", entries.Select(e => new DialogItem(e.Title, Detail: e.Participants)).ToArray());
             if (choice is { } index && !lifetime.IsCancellationRequested)
-                await Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index].Title);
+                await Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index]);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
@@ -74,9 +75,9 @@ public sealed partial class MainView
 
 public sealed partial class UrbeDialogs
 {
-    internal Task MessagesAsync(SharedConversation conversation, string title) => Open<bool>(finish =>
+    internal Task MessagesAsync(SharedConversation conversation, MessagesInbox.Entry entry) => Open<bool>(finish =>
     {
-        var pane = new ConversationPane(conversation, title, () => finish(true));
+        var pane = new ConversationPane(conversation, entry, () => finish(true));
         void Resize() => pane.Height = Math.Max(184, Bounds.Height * .84 - 62);
         Resize();
         void OnSize(object? sender, SizeChangedEventArgs e) => Resize();
@@ -121,16 +122,16 @@ internal sealed class ConversationPane : Grid
     private long _cursor;
     private bool _busy, _authorized, _denied;
 
-    internal ConversationPane(SharedConversation conversation, string title, Action close)
+    internal ConversationPane(SharedConversation conversation, MessagesInbox.Entry entry, Action close)
     {
         _conversation = conversation;
-        RowDefinitions = new("Auto,*,Auto,Auto");
+        RowDefinitions = new("Auto,Auto,*,Auto,Auto");
         RowSpacing = 6;
         var back = new UrbeIconButton(UrbeTheme.Icons.Close, "Fechar mensagens")
             { MinHeight = 48, MinWidth = 48, Name = "MessageClose" };
         back.Click += (_, _) => close();
         var header = new Grid { ColumnDefinitions = new("*,Auto,Auto"), Children =
-            { new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold, FontSize = 17,
+            { new TextBlock { Text = entry.Title, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold, FontSize = 17,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = UrbeTheme.Brush(UrbeTheme.Text) }, _refresh, back } };
         SetColumn(_refresh, 1);
         SetColumn(back, 2);
@@ -141,9 +142,14 @@ internal sealed class ConversationPane : Grid
         Children.Add(_scroll);
         Children.Add(_status);
         Children.Add(row);
-        SetRow(_scroll, 1);
-        SetRow(_status, 2);
-        SetRow(row, 3);
+        var members = new TextBlock { Text = "Participantes · " + entry.Participants, Name = "MessageParticipants",
+            TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
+        var context = new ScrollViewer { MaxHeight = 48, Content = members };
+        Children.Add(context);
+        SetRow(context, 1);
+        SetRow(_scroll, 2);
+        SetRow(_status, 3);
+        SetRow(row, 4);
         AutomationProperties.SetName(_draft, "Mensagem");
         _draft.TextChanged += (_, _) =>
         {

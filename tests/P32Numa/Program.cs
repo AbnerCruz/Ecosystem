@@ -11,12 +11,29 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Urbe.Client;
 
-if (args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
+if (args.SequenceEqual(new[] { "--scope" })) { ScopeChecks.Run(); return; }
+if (!args.SequenceEqual(new[] { "--membership" }) && args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
     throw new ArgumentException("Use --window or no arguments");
 var input = JsonNode.Parse(Console.In.ReadToEnd())!.AsObject();
 bool interactive = args.Length != 0;
 using var session = new SyntheticSession(input);
 using var inbox = session.Connect();
+if (args.SequenceEqual(new[] { "--membership" }))
+{
+    var owner = input["role"]!.GetValue<string>() == "owner";
+    try
+    {
+        var items = await inbox.ListAsync(default);
+        if (owner || items.Count != 2 || items.Any(x => x.Participants != "Alex, Alex" || x.Title == "Private"))
+            throw new Exception("Unexpected participant scope");
+        Console.WriteLine("PASS participant context for two authorized conversations");
+    }
+    catch (HttpRequestException e) when (owner && e.StatusCode == HttpStatusCode.Forbidden)
+    {
+        Console.WriteLine("PASS owner rejected before privileged listing");
+    }
+    return;
+}
 if (!interactive)
 {
     async Task MustDeny(MessagesInbox client)
