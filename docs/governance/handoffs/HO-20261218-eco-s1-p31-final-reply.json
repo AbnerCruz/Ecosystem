@@ -12,15 +12,16 @@
   "state": "review",
   "branch": "mai/s1-p31-durable-final-reply-1218",
   "base_commit": "34654d0acd876ef9f3f415c01853243fd238f72d",
-  "commit": "7d45ced5d3d1f4eb1ec012240ad52e4c8b779b5c",
-  "pr": null,
+  "commit": "0d8d79919edf0476fe6733c6632ad9f154b054d4",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1162",
   "files_changed": [
     "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
     "apps/institution/tests/Institution.Tests/DurableFinalReplyTests.cs",
     "docs/governance/handoffs/HO-20261218-eco-s1-p31-final-reply.json"
   ],
   "work_completed": [
-    "Checkpoint grava a resposta final na mesma transação cercada que liquida a inferência. Na retomada, a autorização da conta continua sendo verificada e o recibo existente protege o envio final contra duplicações."
+    "Checkpoint grava a resposta final na mesma transação cercada que liquida a inferência. Na retomada, a autorização da conta continua sendo verificada e o recibo existente protege o envio final contra duplicações.",
+    "Revisão estática identificou e corrigiu a referência ao relógio local que ficou fora do escopo após extrair o método de conclusão."
   ],
   "verification": [
     {
