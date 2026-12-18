@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p11-hub-return",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T05:57:42Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-hub-return-1218",
+  "base_commit": "41d94aa0d3c62728e63cd3d5f4238da9ce9daca3",
+  "commit": "880a8671e817398f0b94dd4de4cd6fed1e8bc129",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "platform/eco-sync/tests/P11Lab/pilot-profile/BrowserProbe.cs",
+    "platform/eco-sync/tests/P11Lab/pilot-profile/PilotProfile.csproj",
+    "platform/eco-sync/tests/P11Lab/pilot-profile/Program.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p11-hub-return.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — P11 piloto privado, adaptador de retorno ACTION_VIEW para uma tentativa de navegador PKCE e sessão com AndroidKeystoreRefreshTokenStore. Confere instalação novamente ao retornar. Sem atividade registrada, interface, manifesto ou alteração de gate."
+  ],
+  "verification": [
+    {
+      "check": "SDK .NET 10.0.405 em Linux, pilot-profile e session-failures",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build Release -warnaserror com cache local, zero avisos e erros. 4 grupos PASS no perfil e 8 em falhas. Dois retornos concorrentes fazem uma troca. Cofre sintético reaberto na mesma execução, rotação e pedido de revogação. Comandos no README IdentityPilot."
+    },
+    {
+      "check": "Compilação e instalação do piloto Android e App Link",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Workload android e adb ausentes. Alvo de geração bloqueado. Sem configuração privada aprovada de domínio e certificado."
+    }
+  ],
+  "known_issues": [
+    "Transporte e cofre simulados. Cancelar atua sobre tentativa pendente. Não interrompe troca em curso. Nenhum teste de Android, APK, IdP ou persistência após morte de processo."
+  ],
+  "blockers": [
+    "Falta configuração autorizada do cliente e emissor HTTPS, domínio, assinatura, assetlinks.json, atividade receptora e vínculo verificado no Android."
+  ],
+  "next_actions": [
+    "Manter piloto isolado e sem geração de APK. Validar composição Android e fluxo instalado em bancada autorizada quando os pré-requisitos estiverem disponíveis."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Prova local sintética delimitada. Sem declaração de execução Android."
+    }
+  ]
+}
