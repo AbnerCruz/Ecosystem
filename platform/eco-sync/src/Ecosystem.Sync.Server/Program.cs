@@ -15,6 +15,6 @@ if (StartupGuard.DevModeProblem(url, Environment.GetEnvironmentVariable) is { } 
     return 2;
 }
 Console.Error.WriteLine("AVISO: resolvedor de tokens ESTÁTICOS de desenvolvimento, sem TLS, só loopback.");
-var app = EcoSyncServer.Create(new EcoSyncOptions { DatabasePath = dbPath, Url = url }, DevStaticTokenResolver.FromJson(tokens));
+var app = EcoSyncServer.CreateLaboratory(new EcoSyncOptions { DatabasePath = dbPath, Url = url }, DevStaticTokenResolver.FromJson(tokens));
 await app.RunAsync();
 return 0;

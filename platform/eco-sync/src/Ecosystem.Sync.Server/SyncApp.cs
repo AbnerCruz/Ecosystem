@@ -9,11 +9,28 @@ public static class EcoSyncServer
     private const string Base = "/eco-sync/v1";
 
     public static WebApplication Create(EcoSyncOptions options, IPrincipalResolver resolver)
+        => CreateApp(options, resolver, laboratory: false);
+
+    public static WebApplication CreateLaboratory(EcoSyncOptions options, IPrincipalResolver resolver)
+    {
+        if (StartupGuard.DevModeProblem(options.Url, Environment.GetEnvironmentVariable) is { } problem)
+            throw new ArgumentException(problem, nameof(options));
+        return CreateApp(options, resolver, laboratory: true);
+    }
+
+    private static WebApplication CreateApp(EcoSyncOptions options, IPrincipalResolver resolver, bool laboratory)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls(options.Url);
-        builder.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Limits.MaxRequestBodySize = options.MaxRequestBytes; });
+        builder.WebHost.ConfigureKestrel(k =>
+        {
+            // The default Kestrel endpoint configuration wins over UseUrls. The laboratory
+            // uses only the guarded addresses, including after configuration reloads.
+            if (laboratory) k.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), reloadOnChange: false);
+            k.AddServerHeader = false;
+            k.Limits.MaxRequestBodySize = options.MaxRequestBytes;
+        });
         var store = new SyncStore(options.DatabasePath, options.MaxBodyBytes);
         builder.Services.AddSingleton(store);
         var app = builder.Build();
