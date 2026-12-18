@@ -1,21 +1,25 @@
-# P32 · Mensagens no MainView do Numa
+# P32 · sessão e conversas do Numa
 
-O projeto compila o cliente real com `NumaMessagesLab=true` e fornece uma conversa e transporte autenticado para uma única sessão em loopback. A entrada fica em **Explorer → Mais opções → Mensagens**. A versão normal não compila o painel. O cliente não recebe o token nem transmite arquivos ou contexto do cofre.
+O projeto ativa `NumaMessagesLab` no cliente compartilhado. A versão normal continua sem o perfil. Em **Explorer → Mais opções → Mensagens**, o Numa consulta as conversas da conta. Selecione uma para ler, atualizar pelo cursor e enviar texto. A lista não exige pasta, ID de conversa, host ou credencial digitados. Cada conversa tem seu próprio rascunho em memória. Uma confirmação incerta conserva a chave e o texto para repetir naquela sessão. O recibo confirma gravação.
 
-Para abrir a janela interativa, o host de laboratório deve iniciar `dotnet P32Numa.dll --window` com o objeto JSON da sessão sintética autorizada em stdin e fechar o fluxo de entrada. Campos: `url` (raiz HTTP de 127.0.0.1 com porta), `token` e `conversation`. Nunca passar segredos pela linha de comando. Cada processo atende somente essa conta e conversa. Use diretórios HOME e XDG_DATA_HOME descartáveis. O laboratório não busca sessões de outros aplicativos. A janela permite consultar o histórico, atualizar e enviar. Uma tentativa sem confirmação conserva texto e chave no processo até a confirmação. Fechar o processo encerra essa proteção.
+## Execução isolada
 
-## Prova reproduzível
-
-Linux, SDK .NET 10, servidor de laboratório local compilado a partir das fontes de Institution de febd0514. Defina SERVER com o caminho absoluto do executável. A fixture Python de b4f64976 é usada sem importar código de outro produto no cliente. Se necessário, recupere a branch codex/s1-p32-numa-composition-1217 para disponibilizar o objeto Git.
+Use Linux com SDK .NET 10, Python 3 e o executável local do serviço compilado conforme HO-20261217-eco-s1-p30-http-proof. SERVER é o caminho absoluto desse binário. O script de build extrai o projeto original Ecosystem.Identity.Client de e2e3d862 fora do checkout. Se o objeto não estiver local, obtenha a branch codex/s1-p11-hub-return-1218 pelo Git autorizado. Nenhum arquivo do Hub é compilado.
 
 ```sh
 out=$(mktemp -d)
-dotnet build tests/P32Numa -c Release --artifacts-path "$out" -p:RestoreLockedMode=true
-git show b4f649768705d720ee73b99748e4b1878ba617df:apps/institution/tests/p30-http.py > "$out/peer.py"
-mkdir "$out/state"
-XDG_DATA_HOME="$out/state" HOME="$out" python3 -O "$out/peer.py" --numa-pane "$out/bin/P32Numa/release/P32Numa.dll" "$SERVER"
+bash tests/P32Numa/build-lab.sh "$out" -p:RestoreLockedMode=true
+dll="$out/bin/P32Numa/release/P32Numa.dll"
+python3 -O tests/P32Numa/session.py "$dll" "$SERVER"
+# Com display local, use a janela interativa em vez do controle headless
+python3 -O tests/P32Numa/session.py "$dll" "$SERVER" --window
 ```
 
-Sem `--window`, o host usa Avalonia headless em 360 × 640, carrega a tela com notas vazias e abre o Explorer. A prova usa eventos de ponteiro nos botões reais e entrada de texto. O primeiro recibo recebido via HTTP é suprimido no transporte de teste. O segundo envio deve usar a mesma chave após fechar e reabrir o painel. O par Python confirma autoria, corpo, sequência e ausência de duplicata. Aberturas com 403 e 401 precisam ficar vazias e bloquear o envio. O botão Atualizar consulta o cursor atual. Recibo de gravação não confirma entrega ao destinatário.
+A fixture cria um banco e contas sintéticas em loopback. Dados de sessão passam ao processo de laboratório em memória por stdin, jamais na linha de comando. Não usar dados reais. O endpoint de renovação é simulado por HttpMessageHandler e retorna uma credencial local do servidor descartável. A leitura, seleção, escrita e conferência do outro participante usam HTTP real. A prova anterior de perda de confirmação e reenvio permanece reproduzível no checkpoint 84a70229.
 
-Faltam a descoberta e a sessão Eco do host nativo, o pedido de trabalho autorizado e a prova em duas superfícies instaladas. O teste usa contas sintéticas de laboratório e nenhuma chamada a modelo.
+## Fronteiras
+
+- O host de confiança fornece o vínculo de origem, emissor, cliente, audiência, sujeito, instância e principal. Deve usar uma sessão dedicada, validar a credencial e o vínculo antes de liberá-la, e descartar o inbox antes de logout ou troca de conta. A sessão é renovada via AccountSession. O host de laboratório simula a verificação de emissor e audiência. Não há conversão de credenciais nem validação criptográfica do token Eco nesta prova.
+- O Numa confere compatibilidade v1 por OpenAPI sem bearer e pelo catálogo autenticado, em caminhos fixos da origem fornecida. Ignora referências externas e não segue redirecionamentos. Confere instância e principal por whoami antes de usar a mesma credencial nas operações. Os nomes são apenas de apresentação. O serviço decide acesso e autoria.
+- Isto descobre capacidades em origem confiável. Faltam a fonte aprovada da origem, o vínculo oficial de identidade e a aceitação do token próprio de Mensagens pelo serviço. A descoberta OIDC do emissor não resolve esse endereço. Fechar a sessão cancela operações pendentes no cliente, sem desfazer efeitos já aceitos no servidor.
+- O controle headless simula dois usuários com o mesmo nome, troca de principal na renovação e incompatibilidades de perfil. Verifica seleção na MainView em 360 × 640, autoria pelo ID e fechamento da conversa no descarte da sessão. Ficam pendentes Android instalado, estado de entrega entre duas superfícies e pedido de trabalho autorizado.

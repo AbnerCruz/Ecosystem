@@ -316,6 +316,9 @@
         "resolved": "3.3.6",
         "contentHash": "X7b7Zvw5lLCRYDdDjqWldkZMZ/+rIvSWHAZjRxdq0fCL8+vv4W/OBiSIL0x8fTv2mlPNWGJcL48BIyIfpw2GBg=="
       },
+      "ecosystem.identity.client": {
+        "type": "Project"
+      },
       "urbe.client": {
         "type": "Project",
         "dependencies": {

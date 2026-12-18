@@ -1,5 +1,5 @@
 // Isolated lab host for the real Numa view. Input and session live only for this process.
-using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
@@ -14,33 +14,36 @@ using Urbe.Client;
 if (args.Length != 0 && !args.SequenceEqual(new[] { "--window" }))
     throw new ArgumentException("Use --window or no arguments");
 var input = JsonNode.Parse(Console.In.ReadToEnd())!.AsObject();
-var url = new Uri(input["url"]!.GetValue<string>());
-if ((args.Length == 0 && input["history"] == null && input["denied"] == null) || url.Scheme != "http" || url.Host != "127.0.0.1" || url.UserInfo.Length != 0 ||
-    url.PathAndQuery != "/" || url.Fragment.Length != 0) throw new InvalidOperationException("Expected loopback");
-using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
-    { BaseAddress = url, Timeout = TimeSpan.FromSeconds(5) };
-http.DefaultRequestHeaders.Authorization = new("Bearer", input["token"]!.GetValue<string>());
-bool interactive = args.SequenceEqual(new[] { "--window" });
-var keys = new List<string>();
-var receipts = new List<JsonNode?>();
-int? denial = null;
-async Task<JsonNode?> Transport(string name, JsonObject payload, string? key, CancellationToken ct)
+bool interactive = args.Length != 0;
+using var session = new SyntheticSession(input);
+using var inbox = session.Connect();
+if (!interactive)
 {
-    if (name is not ("messages.list" or "messages.send")) throw new InvalidOperationException();
-    using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/commands/" + name)
-        { Content = JsonContent.Create(payload) };
-    if (key != null) request.Headers.Add("Idempotency-Key", key);
-    using var response = await http.SendAsync(request, ct);
-    if (!response.IsSuccessStatusCode) denial = (int)response.StatusCode;
-    response.EnsureSuccessStatusCode();
-    var result = (await response.Content.ReadFromJsonAsync<JsonObject>(ct))?["data"];
-    if (!interactive && name == "messages.send")
+    async Task MustDeny(MessagesInbox client)
     {
-        keys.Add(key!);
-        receipts.Add(result);
-        if (keys.Count == 1) throw new TaskCanceledException("Simulated missing acknowledgement");
+        try { await client.ListAsync(default); }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized) { return; }
+        throw new Exception("Wrong session accepted");
     }
-    return result;
+
+    foreach (var mismatch in new[] { session.Binding with { Subject = "different" },
+        session.Binding with { Audience = "other-service" }, session.Binding with { ClientId = "other-client" },
+        session.Binding with { Issuer = "https://other.invalid" } })
+    {
+        using var denied = session.Connect(mismatch);
+        await MustDeny(denied);
+    }
+    var conversations = await inbox.ListAsync(default);
+    if (conversations.Count != 2 || conversations.Any(c => c.Title == "Private"))
+        throw new Exception("Unexpected participant history");
+    session.ChangePrincipal = true;
+    session.Account.Invalidate();
+    await MustDeny(inbox);
+    session.ChangePrincipal = false;
+    session.Account.Invalidate();
+    if ((await inbox.ListAsync(default)).Count != 2 || session.Refreshes != 3)
+        throw new Exception("Refresh failed");
+    Console.WriteLine("PASS bound session, v1 capabilities, visible conversations and principal check on refresh");
 }
 
 UrbeFonts.Enable();
@@ -52,7 +55,7 @@ else
     app.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
 app.SetupWithoutStarting();
-var view = new MainView { Messages = new SharedConversation(input["conversation"]!.GetValue<string>(), Transport) };
+var view = new MainView { Messages = inbox };
 view.LoadAsync([]).GetAwaiter().GetResult();
 var window = new Window { Width = 360, Height = 640, Content = view, Title = "Numa · Laboratório" };
 window.Show();
@@ -96,48 +99,25 @@ void Open()
     TextBlock? Entry() => Find<TextBlock>().FirstOrDefault(x => x.Text == "Mensagens");
     Until(() => Entry() != null, "menu");
     Tap(Entry()!.FindAncestorOfType<Button>()!);
+    TextBlock? Choice() => Find<TextBlock>().FirstOrDefault(x => x.Text == "Equipe");
+    Until(() => Choice() != null, "authorized list");
+    if (Find<TextBlock>().Any(x => x.Text == "Private")) throw new Exception("Unrelated conversation");
+    Tap(Choice()!.FindAncestorOfType<Button>()!);
     Until(() => Find<Button>().Any(x => x.Name == "MessageSend"), "conversation");
-}
-void CheckRows(int count)
-{
-    var rows = Named<StackPanel>("MessageHistory");
-    Until(() => Named<TextBox>("MessageDraft").IsEnabled && rows.Children.Count == count, "read");
-    var texts = rows.Children.Cast<TextBlock>().Select(t => t.Text!).ToArray();
-    var expected = input["history"]!.AsArray().Select(m => $"{m!["sender_name"] ?? m["sender_id"]} · {m["body"]}");
-    if (!texts.Take(2).SequenceEqual(expected) || (count == 3 && !texts.Last().EndsWith(" · synthetic reply")))
-        throw new Exception("Unexpected conversation");
 }
 
 Open();
-var send = Named<Button>("MessageSend");
-var draft = Named<TextBox>("MessageDraft");
-var status = Named<TextBlock>("MessageStatus");
-if (input["denied"] is { } expected)
-{
-    Until(() => denial != null && !Named<Button>("MessageRefresh").IsEnabled && !status.Text!.StartsWith("Buscando"), "denial");
-    if (denial != expected.GetValue<int>() || send.IsEnabled || draft.IsEnabled ||
-        Named<StackPanel>("MessageHistory").Children.Count != 0 || keys.Count != 0) throw new Exception("Access not blocked");
-    window.Close();
-    Console.WriteLine("denied");
-    return;
-}
-CheckRows(2);
-Tap(draft);
-window.KeyTextInput("synthetic reply");
-Until(() => send.IsEnabled, "input");
-Tap(send);
-Until(() => send.IsEnabled && status.Text!.StartsWith("Sem confirmação"), "missing acknowledgement");
-if (!draft.IsReadOnly || draft.Text != "synthetic reply") throw new Exception("Lost unconfirmed draft");
-Tap(Named<Button>("MessageClose"));
-Open();
-CheckRows(3);
-Until(() => Named<Button>("MessageSend").IsEnabled, "resume");
+Until(() => Named<TextBox>("MessageDraft").IsEnabled, "selected conversation");
+var rows = Named<StackPanel>("MessageHistory");
+if (rows.Children.Count != 1 || !((TextBlock)rows.Children[0]).Text!.EndsWith(" · mensagem da equipe"))
+    throw new Exception("Wrong selection");
+Tap(Named<TextBox>("MessageDraft"));
+window.KeyTextInput("resposta do Numa");
+Until(() => Named<Button>("MessageSend").IsEnabled, "input");
 Tap(Named<Button>("MessageSend"));
-CheckRows(3);
-if (!string.IsNullOrEmpty(Named<TextBox>("MessageDraft").Text) || Named<TextBlock>("MessageStatus").Text != "Gravada no servidor" ||
-    keys.Count != 2 || string.IsNullOrEmpty(keys[0]) || keys[0] != keys[1] || !JsonNode.DeepEquals(receipts[0], receipts[1]))
-    throw new Exception("Invalid retry confirmation");
-Tap(Named<Button>("MessageRefresh"));
-CheckRows(3);
+Until(() => rows.Children.Count == 2 && Named<TextBlock>("MessageStatus").Text == "Gravada no servidor", "commit");
+inbox.Dispose();
+Until(() => !view.Dialogs.IsOpen, "session teardown");
+session.Account.SignOutAsync(default).GetAwaiter().GetResult();
 window.Close();
-Console.WriteLine(receipts[1]!.ToJsonString());
+Console.WriteLine("PASS authorized selection, real message and closing the panel on logout");

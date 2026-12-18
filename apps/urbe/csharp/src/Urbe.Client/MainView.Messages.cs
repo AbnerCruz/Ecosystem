@@ -12,15 +12,71 @@ namespace Urbe.Client;
 
 public sealed partial class MainView
 {
-    // Only the lab host supplies an authorized, session-bound conversation. No vault context.
-    public SharedConversation? Messages { get; init; }
+    public MessagesInbox? Messages { get; init; }
+
+    private async Task OpenMessagesAsync(MessagesInbox inbox)
+    {
+        if (Dialogs.IsOpen || inbox.Ended.IsCancellationRequested) return;
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(inbox.Ended);
+        void OnDetach(object? sender, VisualTreeAttachmentEventArgs args) => lifetime.Cancel();
+        DetachedFromVisualTree += OnDetach;
+        bool showing = false;
+        using var ended = lifetime.Token.Register(() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (showing) Dialogs.Cancel();
+        }));
+        try
+        {
+            showing = true;
+            var waiting = Dialogs.AlertAsync("Mensagens", "Consultando conversas desta conta…", "Cancelar");
+            var loading = inbox.ListAsync(lifetime.Token);
+            await Task.WhenAny(waiting, loading);
+            if (waiting.IsCompleted)
+            {
+                lifetime.Cancel();
+                try { await loading; }
+                catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or InvalidDataException or JsonException) { }
+                return;
+            }
+            Dialogs.Cancel();
+            await waiting;
+            var entries = await loading;
+            if (lifetime.IsCancellationRequested || Dialogs.IsOpen) return;
+            if (entries.Count == 0)
+            {
+                await Dialogs.AlertAsync("Mensagens", "Não há conversas disponíveis para esta conta.");
+                return;
+            }
+            var choice = await Dialogs.ChooseAsync("Mensagens", entries.Select(e => new DialogItem(e.Title)).ToArray());
+            if (choice is { } index && !lifetime.IsCancellationRequested)
+                await Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index].Title);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
+        {
+            if (lifetime.IsCancellationRequested || Dialogs.IsOpen) return;
+            showing = true;
+            await Dialogs.AlertAsync("Mensagens", ex switch
+            {
+                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Sessão indisponível. Entre novamente na Conta Eco.",
+                HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Esta conta não tem acesso a Mensagens.",
+                InvalidDataException or JsonException => "O serviço não confirmou o contrato de Mensagens.",
+                _ => "Não foi possível consultar as conversas. Tente novamente."
+            });
+        }
+        finally
+        {
+            showing = false;
+            DetachedFromVisualTree -= OnDetach;
+        }
+    }
 }
 
 public sealed partial class UrbeDialogs
 {
-    internal Task MessagesAsync(SharedConversation conversation) => Open<bool>(finish =>
+    internal Task MessagesAsync(SharedConversation conversation, string title) => Open<bool>(finish =>
     {
-        var pane = new ConversationPane(conversation, () => finish(true));
+        var pane = new ConversationPane(conversation, title, () => finish(true));
         void Resize() => pane.Height = Math.Max(184, Bounds.Height * .84 - 62);
         Resize();
         void OnSize(object? sender, SizeChangedEventArgs e) => Resize();
@@ -32,17 +88,19 @@ public sealed partial class UrbeDialogs
 
 // A single in-memory draft for this conversation and session, including across sheet closes.
 // The host owns authentication and discovery. Only explicit text and the conversation ID leave here.
-public sealed class SharedConversation
+internal sealed class SharedConversation
 {
     public delegate Task<JsonNode?> Command(string name, JsonObject args, string? idempotencyKey, CancellationToken ct);
     internal readonly string Id;
     internal readonly Command Call;
+    internal readonly CancellationToken Ended;
     internal string Draft = "";
     internal (string Body, string Key)? Pending;
 
-    public SharedConversation(string conversationId, Command command)
+    internal SharedConversation(string conversationId, Command command, CancellationToken ended)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(conversationId);
+        Ended = ended;
         Id = conversationId;
         Call = command ?? throw new ArgumentNullException(nameof(command));
     }
@@ -63,7 +121,7 @@ internal sealed class ConversationPane : Grid
     private long _cursor;
     private bool _busy, _authorized, _denied;
 
-    internal ConversationPane(SharedConversation conversation, Action close)
+    internal ConversationPane(SharedConversation conversation, string title, Action close)
     {
         _conversation = conversation;
         RowDefinitions = new("Auto,*,Auto,Auto");
@@ -72,7 +130,7 @@ internal sealed class ConversationPane : Grid
             { MinHeight = 48, MinWidth = 48, Name = "MessageClose" };
         back.Click += (_, _) => close();
         var header = new Grid { ColumnDefinitions = new("*,Auto,Auto"), Children =
-            { new TextBlock { Text = "Mensagens", FontWeight = FontWeight.SemiBold, FontSize = 17,
+            { new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold, FontSize = 17,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = UrbeTheme.Brush(UrbeTheme.Text) }, _refresh, back } };
         SetColumn(_refresh, 1);
         SetColumn(back, 2);
@@ -89,13 +147,13 @@ internal sealed class ConversationPane : Grid
         AutomationProperties.SetName(_draft, "Mensagem");
         _draft.TextChanged += (_, _) =>
         {
-            if (!_authorized || _conversation.Pending != null || _lifetime.IsCancellationRequested) return;
+            if (conversation.Ended.IsCancellationRequested || !_authorized || _conversation.Pending != null || _lifetime.IsCancellationRequested) return;
             conversation.Draft = _draft.Text ?? "";
             _send.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(conversation.Draft);
         };
         DetachedFromVisualTree += (_, _) =>
         {
-            if (_authorized && conversation.Pending == null) conversation.Draft = _draft.Text ?? "";
+            if (_authorized && !conversation.Ended.IsCancellationRequested && conversation.Pending == null) conversation.Draft = _draft.Text ?? "";
             _lifetime.Cancel();
         };
         Loaded += async (_, _) => await RunAsync(false);

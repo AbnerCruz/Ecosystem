@@ -1550,8 +1550,8 @@ public sealed partial class MainView : Grid
         return Dialogs.MenuAsync("Explorer",
         [
 #if NUMA_MESSAGES_LAB
-            .. (Messages is { } conversation
-                ? new[] { new DialogItem("Mensagens", Detail: "Abrir conversa compartilhada", Run: () => Dialogs.MessagesAsync(conversation)) }
+            .. (Messages is { Ended.IsCancellationRequested: false } inbox
+                ? new[] { new DialogItem("Mensagens", Detail: "Conversas desta conta", Run: () => OpenMessagesAsync(inbox)) }
                 : Array.Empty<DialogItem>()),
 #endif
             new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
