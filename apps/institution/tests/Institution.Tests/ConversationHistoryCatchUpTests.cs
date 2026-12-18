@@ -15,7 +15,8 @@ public sealed class ConversationHistoryCatchUpTests
         var displayed = new List<long> { 1 };
         void Append(JsonNode row) => displayed.Add(row["seq"]!.GetValue<long>());
 
-        await ConversationHistoryCatchUp.Drain(1, _ => Task.FromResult<JsonNode?>(page), Append, () => true);
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() =>
+            ConversationHistoryCatchUp.Drain(1, _ => Task.FromResult<JsonNode?>(page), Append, () => true));
         Assert.Equal(new long[] { 1 }, displayed);
         await ConversationHistoryCatchUp.Drain(displayed[^1], after =>
         {
@@ -46,11 +47,11 @@ public sealed class ConversationHistoryCatchUpTests
     {
         var reads = 0;
         var appended = new List<long>();
-        await ConversationHistoryCatchUp.Drain(30, _ =>
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => ConversationHistoryCatchUp.Drain(30, _ =>
         {
             if (++reads > 1) throw new InvalidOperationException("Stale page repeated");
             return Task.FromResult<JsonNode?>(Page(true, 31, 30, 33));
-        }, item => appended.Add(item["seq"]!.GetValue<long>()), () => true);
+        }, item => appended.Add(item["seq"]!.GetValue<long>()), () => true));
 
         Assert.Equal(1, reads);
         Assert.Empty(appended);
