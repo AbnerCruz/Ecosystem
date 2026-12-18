@@ -32,6 +32,7 @@ public sealed class SyncStore : IDisposable
 
     /// <summary>How long a request waits for a lock held by someone else (another process) before giving up; the same value for the busy handler and the command timeout.</summary>
     public const int BusySeconds = 5;
+    public const int SchemaVersion = 1;
 
     private readonly string _connectionString;
     private readonly SqliteConnection _writer;
@@ -45,10 +46,30 @@ public sealed class SyncStore : IDisposable
         if (dir is not null) Directory.CreateDirectory(dir);
         _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false, DefaultTimeout = BusySeconds }.ToString();
         _writer = Open();
-        Exec(_writer, "PRAGMA journal_mode=WAL");
-        Exec(_writer, Schema);
-        foreach (var table in new[] { "records", "log", "receipts" }) EnsureAuthorColumn(table); // databases created before authorship keep their rows, with author NULL
-        Exec(_writer, "INSERT OR IGNORE INTO meta(k,v) VALUES('schema','1')");
+        try
+        {
+            using (var cmd = _writer.CreateCommand())
+            {
+                cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'";
+                if (cmd.ExecuteScalar() is not null)
+                {
+                    cmd.CommandText = "SELECT v FROM meta WHERE k='schema'";
+                    var version = cmd.ExecuteScalar();
+                    if (version is not null && (version is not string value || !int.TryParse(value, out var number) ||
+                        number < 1 || number > SchemaVersion))
+                        throw new InvalidOperationException("Formato do histórico SQLite não suportado.");
+                }
+            }
+            Exec(_writer, "PRAGMA journal_mode=WAL");
+            Exec(_writer, Schema);
+            foreach (var table in new[] { "records", "log", "receipts" }) EnsureAuthorColumn(table); // databases created before authorship keep their rows, with author NULL
+            Exec(_writer, "INSERT OR IGNORE INTO meta(k,v) VALUES('schema','1')");
+        }
+        catch
+        {
+            _writer.Dispose();
+            throw;
+        }
     }
 
     private void EnsureAuthorColumn(string table)
