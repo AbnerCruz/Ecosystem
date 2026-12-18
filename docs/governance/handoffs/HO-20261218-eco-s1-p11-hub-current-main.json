@@ -37,7 +37,7 @@
   "verification": [
     {
       "check": "Comparação do delta exato com a main",
-      "kind": "manual",
+      "kind": "automated",
       "result": "passed",
       "evidence": "14 arquivos selecionados; os dois pontos de composição foram filtrados para tirar a variante Debug; demais blobs reaproveitados."
     },
@@ -46,13 +46,20 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Nenhum APK produzido ou instalado. A verificação da origem não substitui a compilação deste SHA."
+    },
+    {
+      "check": "Consistência de referências de produto (CHK-ARCH-REFS)",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "50326861133: referência do Hub na árvore de Eco Sync viola NN-002/NN-023; sem alteração ao validador."
     }
   ],
   "known_issues": [
     "Nenhuma configuração aprovada e nenhuma confirmação remota ou app instalado."
   ],
   "blockers": [
-    "Bancada com workload Android, App Link verificado, configuração segura autorizada, Keystore no aparelho."
+    "Bancada com workload Android, App Link verificado, configuração segura autorizada, Keystore no aparelho.",
+    "Definir a distribuição do cliente Identity por contrato/pacote aprovado ou outro mecanismo permitido por NN-002/NN-023; ProjectReference para platform não admissível."
   ],
   "next_actions": [
     "Validar os perfis e o delta exato pelo fluxo oficial antes de promover."
