@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-f4-numa-auditoria-p24",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T20:25:20Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "doug/f4-numa-auditoria-p24-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1133",
+  "files_changed": [
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.History.cs",
+    "apps/urbe/csharp/src/Urbe.Client/PluginHost.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportKeepBothTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "docs/governance/handoffs/HO-20261214-f4-numa-auditoria-p24.json"
+  ],
+  "work_completed": [
+    "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md, com estado coberto, parcial ou ausente e a busca ou o teste que sustentam a linha. Áreas: editor, arquivos, leitura/estudo, matemática, publicações, audiovisual, plugins/temas, histórico/backup/importação/exportação. Variáveis, tabelas e sync ficam registrados e não foram editados.",
+    "Três lacunas diárias, cada uma com teste que falhou antes e passou depois: plugin que reescreve nota guarda o texto anterior em Versões anteriores; importar documento com o mesmo caminho e outro texto grava a cópia ao lado sem substituir a nota; 20% de 150 vale 30.",
+    "Versão preparada 2.0.0-beta.75. A beta.74 já está reservada no PR #1132.",
+    "Retira a preparação manual da beta.75: csproj e PATCHNOTES-HISTORY voltam ao da main; PATCHNOTES descreve a mudança sem número fixo."
+  ],
+  "verification": [
+    {
+      "check": "Testes novos de matemática, importação e plugin (vermelho e depois verde)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Antes do código: MathPercentOfTests 3 falhas (Não entendi a partir de de 150; Falta fechar um parêntese); ImportKeepBothTests 2 falhas (coleção vazia); Plugin_RewriteKeepsThePreviousTextUnderThePluginName falhou (a plugin rewrite did not keep a previous version). Depois: MathPercentOfTests 4/4, CalculatorTests no mesmo filtro, ImportKeepBothTests 3/3 e o teste de plugin 1/1. Lote de evidência da matriz: 222 testes de Core nas classes citadas no relatório, 0 falhas. .NET 10.0.405. Headless não é aparelho.",
+      "tested_commit": "f0156dbfd6d819f3f416d62f16eecc728fc03423"
+    },
+    {
+      "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ainda não há SHA do head publicado. O pré-voo local de consistência e o portão de integração entram no registro quando rodarem."
+    }
+  ],
+  "known_issues": [
+    "Retirada a reserva manual de UrbeBetaVersion/VersionCode e o número fixo em PATCHNOTES (Mai no #1133; o integrador define a versão no combinado).",
+    "Nada foi testado em aparelho físico, nem instalação, atualização ou teclado Android. O teste de plugin é Avalonia headless no Linux.",
+    "Importar imagem, PDF ou áudio que já existe continua sem cópia ao lado: o plano não recebe os bytes antigos para saber se diferem.",
+    "A frase por cento por extenso não foi acrescentada; só N% de quantidade.",
+    "Plugin que cria nota nova não tem texto anterior para guardar. Nota sem id no registro também não entra em Versões anteriores.",
+    "O teste de cliente que confere mundo.json (Vault_OpenedByTheCityKeepsItsIdsAndDatesAndTheCityFilesAreNeverRewritten) não foi reexecutado. O teste de Core que deixa mapa.json intacto foi executado.",
+    "NUM-R de sync, grants, banco tipado e mensagens continuam ausentes ou parciais na matriz. Não foram corrigidos porque caem em F1, F2, F5 ou noutra frente.",
+    "beta.74 está reservada pelo PR #1132. Esta frente prepara a beta.75."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Publicar o head, esperar csharp-portable, consistency e ecosystem/integration no estado combinado com a main, e só então deixar o integrador oficial seguir."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Versões anteriores continuam só em LegacyHistory (.urbe/history.v2.json). O texto importado é outra nota, não uma segunda autoridade da mesma."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base, arquivos, testes executados e o que não foi testado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de boundary, contrato Eco, formato de histórico ou ownership. O campo by do histórico já existia."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste headless e de Core estão como automated. Aparelho está em known_issues, não como validação humana pendente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Coberto na matriz só onde o teste citado foi executado nesta sessão. Ausente só com a busca descrita."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "As três correções ficam no Numa. Não houve extração para platform."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "plugin-note-history",
+      "status": "product-specific",
+      "rationale": "O histórico de Versões anteriores é do Numa. Nenhum outro produto consome PluginHost."
+    },
+    {
+      "subject": "import-keep-both",
+      "status": "product-specific",
+      "rationale": "A cópia ao lado na incorporação de documentos é do vault do Numa."
+    },
+    {
+      "subject": "percent-of-phrase",
+      "status": "product-specific",
+      "rationale": "A leitura de N% de quantidade está no calculador do Numa. Não há segundo consumidor."
+    }
+  ]
+}
