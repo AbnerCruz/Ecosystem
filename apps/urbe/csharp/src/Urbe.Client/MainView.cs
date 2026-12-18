@@ -795,7 +795,7 @@ public sealed partial class MainView : Grid
             new("Configuração inicial", UrbeTheme.Icons.Select, "Pasta, aparência e Assistente, passo a passo", Run: () => { ShowFirstRun(); return Task.CompletedTask; })
         };
         if (_vault is not null)
-            items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança de todas as notas", Run: () => ExportAsync()));
+            items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()));
         items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
         if (_vault is not null)
             items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
@@ -1558,7 +1558,7 @@ public sealed partial class MainView : Grid
             new DialogItem("Constelação", UrbeTheme.Icons.Star, "As notas como um céu à noite", Run: () => ShowConstellationAsync()),
             new DialogItem("Grafos", UrbeTheme.Icons.Layers, "Criar e navegar em grafos livres", Run: () => ShowGraphsHomeAsync()),
             new DialogItem("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync(Explorer.CurrentFolder)),
-            new DialogItem("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança de todas as notas", Run: () => ExportAsync()),
+            new DialogItem("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()),
             new DialogItem("Lixeira", UrbeTheme.Icons.Trash, Detail: (n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Nenhum") + " item(ns)",
                 Run: () => { ShowTrashView(); return Task.CompletedTask; }),
             new DialogItem("Dados do aplicativo", UrbeTheme.Icons.Storage, "O que o Numa guarda e onde", Run: () => ShowAppDataAsync()),
@@ -1598,14 +1598,18 @@ public sealed partial class MainView : Grid
         }
         try
         {
+            var typedDirectory = TypedDataDirectory();
             if (Editor.HasChanges && Editor.SaveOnClose && !await Editor.SaveAsync()) throw new IOException("a nota aberta não foi salva");
             await FlushPendingAsync();
             var files = await vault.ReadAllFilesAsync();
+            if (!ReferenceEquals(vault, _vault) || typedDirectory != TypedDataDirectory() || _snapshot is null)
+                throw new IOException("o vault mudou durante a exportação");
             var zip = VaultArchive.Export(files, new VaultArchiveExportOptions
             {
                 AppVersion = "urbe-native-preview",
                 VaultName = vault.VaultName,
                 VaultFormatVersion = _snapshot.VaultFormatVersion,
+                TypedDataSnapshot = SnapshotTypedDataForExport(typedDirectory),
                 // collectState: this device's preferences that travel with the export (tips, editor session, plugin approvals; never AI keys)
                 State = VaultExportStatePolicy.Collect(Customization.Device.All(), "Urbe")
             });

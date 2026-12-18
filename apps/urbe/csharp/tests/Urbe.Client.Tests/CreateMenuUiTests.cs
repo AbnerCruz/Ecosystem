@@ -196,7 +196,9 @@ public sealed partial class HeadlessUiTests
             var (view, window, vault, dir) = await OpenCreateVault();
             try
             {
-                var before = Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToArray();
+                // Finish the opening save (notas.json and identity.json) before capturing the baseline.
+                await UntilNotesSaved(view);
+                var before = Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToDictionary(path => path, File.ReadAllBytes);
                 foreach (var selection in new[] { Files(false, ("../fora.md", "x")), Files(true, (".urbe/vault.json", "{\"formatVersion\":99}"), ("n.md", "x")) })
                 {
                     view.ImportPicker = _ => Task.FromResult<ImportSelection?>(selection);
@@ -209,7 +211,8 @@ public sealed partial class HeadlessUiTests
                         ClickButtonWithText(view.Dialogs, "Ok");
                     });
                 }
-                Assert.Equal(before, Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToArray());
+                Assert.Equal(before.Keys.Order(), Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order());
+                foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
                 window.Close();
                 return true;
             }

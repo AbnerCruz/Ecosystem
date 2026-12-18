@@ -414,6 +414,58 @@ public sealed class VaultArchiveTests
         Assert.Throws<InvalidDataException>(() => VaultArchive.Export(files));
     }
 
+    [Theory]
+    [InlineData("Notas__MACOSX.md")]
+    [InlineData("Fotos/__MACOSX2026/anexo.png")]
+    [InlineData("__MACOSX/Nota.md")]
+    [InlineData("__MACOSX/._Nota.md")]
+    public void ManifestListedPathsSurviveMacMetadataFiltering(string path)
+    {
+        var backup = VaultArchive.Export([TextFile(path, "origem")]);
+        var imported = VaultArchive.Import(backup.Bytes);
+        Assert.True(imported.Verification!.Ok);
+        Assert.Equal("origem", Encoding.UTF8.GetString(imported.Files[path].Bytes.Span));
+    }
+
+    [Fact]
+    public void WrappedBackupIgnoresFinderSidecarButVerifiesListedData()
+    {
+        const string path = "__MACOSX/Nota.md";
+        var backup = VaultArchive.Export([TextFile(path, "origem")]);
+        using var wrapped = new MemoryStream();
+        wrapped.Write(WrapZip(backup.Bytes, "Cofre/"));
+        wrapped.Position = 0;
+        using (var zip = new ZipArchive(wrapped, ZipArchiveMode.Update, leaveOpen: true))
+            zip.CreateEntry("__MACOSX/Cofre/._Nota.md");
+        var imported = VaultArchive.Import(wrapped.ToArray());
+        Assert.Equal("Cofre/", imported.RootPrefix);
+        Assert.True(imported.Verification!.Ok);
+        Assert.Equal(path, Assert.Single(imported.Files).Key);
+        wrapped.Position = 0;
+        using (var zip = new ZipArchive(wrapped, ZipArchiveMode.Update, leaveOpen: true))
+        using (var stream = zip.GetEntry("Cofre/" + path)!.Open())
+            stream.WriteByte(0);
+        Assert.False(VaultArchive.Import(wrapped.ToArray()).Verification!.Ok);
+    }
+
+    [Fact]
+    public void OrdinaryDataInMacDirectoryCannotBypassVerification()
+    {
+        const string path = "__MACOSX/Extra.md";
+        var plain = VaultArchive.Import(BuildZip([(path, "nota"u8.ToArray())]));
+        Assert.Contains(path, plain.Files.Keys);
+        var backup = VaultArchive.Export([TextFile("Nota.md", "origem")]);
+        using var changed = new MemoryStream();
+        changed.Write(backup.Bytes.Span);
+        changed.Position = 0;
+        using (var zip = new ZipArchive(changed, ZipArchiveMode.Update, leaveOpen: true))
+        using (var stream = zip.CreateEntry(path).Open())
+            stream.Write("nota"u8);
+        var imported = VaultArchive.Import(changed.ToArray());
+        Assert.False(imported.Verification!.Ok);
+        Assert.Contains(path, imported.Verification.Extra);
+    }
+
     [Fact]
     public void MacOsMetadataDirectoryIsIgnored()
     {

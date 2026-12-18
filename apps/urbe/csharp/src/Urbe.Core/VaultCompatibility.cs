@@ -79,4 +79,19 @@ public static class VaultCompatibility
         }
         catch (JsonException) { return new Assessment(true, blocked); }
     }
+
+    /// <summary>
+    /// What this version cannot take over (future writer, unknown feature, unreadable manifest), in words.
+    /// The files themselves are not deleted or rewritten.
+    /// </summary>
+    public static IReadOnlyList<string> Diagnose(IReadOnlyDictionary<string, VaultFile> files, string? installedVersion)
+    {
+        var found = Assess(files, installedVersion);
+        var lines = new List<string>();
+        if (found.ManifestUnsafe)
+            lines.Add("Compatibilidade do vault ilegível ou de uma versão futura. Nada foi apagado.");
+        foreach (var pair in found.BlockedFiles.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+            lines.Add(pair.Key + ": " + pair.Value);
+        return lines;
+    }
 }
