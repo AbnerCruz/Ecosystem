@@ -1,0 +1,22 @@
+<Project>
+  <!-- Private pilot only. The platform packer produces a single immutable local package. -->
+  <PropertyGroup>
+    <RestoreSources>$(EcoIdentityFeed)</RestoreSources>
+    <_IdentityPackage>$(EcoIdentityFeed)/Ecosystem.Identity.Client.0.1.0.nupkg</_IdentityPackage>
+    <_IdentityHash>303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81</_IdentityHash>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Ecosystem.Identity.Client" Version="[0.1.0]" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="CheckIdentityFeed" BeforeTargets="CollectPackageReferences;ResolvePackageAssets">
+    <Error Condition="'$(EcoIdentityFeed)' == '' or !$([System.IO.Path]::IsPathFullyQualified('$(EcoIdentityFeed)')) or $([System.String]::Copy('$(EcoIdentityFeed)').Contains(';'))"
+           Text="EcoIdentityFeed must be a single absolute local directory." />
+    <VerifyFileHash File="$(_IdentityPackage)" Algorithm="SHA256" Hash="$(_IdentityHash)" />
+  </Target>
+  <Target Name="CheckResolvedIdentity" BeforeTargets="CoreCompile" DependsOnTargets="CheckIdentityFeed">
+    <Error Condition="'$(PkgEcosystem_Identity_Client)' == ''" Text="Restore the private identity package first." />
+    <VerifyFileHash File="$(PkgEcosystem_Identity_Client)/ecosystem.identity.client.0.1.0.nupkg" Algorithm="SHA256" Hash="$(_IdentityHash)" />
+    <VerifyFileHash File="$(PkgEcosystem_Identity_Client)/lib/net10.0/Ecosystem.Identity.Client.dll" Algorithm="SHA256"
+                    Hash="c2268b37a4fb981663a008e8832e4220e3893e088a43069aa948f7c09867ba21" />
+  </Target>
+</Project>
