@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-sync-verified-host",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T15:30:20Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-sync-host-1218",
+  "base_commit": "d423ca8a7b173763e41791907e477a3ced10e5af",
+  "commit": "e044310d3efafd14ffe440c916f5b0909a0f100e",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedSyncHost.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-sync-verified-host.json"
+  ],
+  "work_completed": [
+    "Composição explícita em loopback no servidor sobre ef243d12, d088fe5a e d423ca8a. O mesmo SqliteAuthorization.OpenExisting atende grants e revogações de EcoAccessTokenResolver. Permissões e histórico separados por raiz de instância, emissor e audiência. Entrada padrão preservada."
+  ],
+  "verification": [
+    {
+      "check": "Release .NET 10.0.405 em Linux com cache local e suíte Ecosystem.Sync.Tests completa, xUnit serial",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "97/97, zero erros, falhas ou omissões. Build sem avisos. Inclui 10 OidcPrincipalTests e 3 StartupGuardTests. Cenário HTTP autenticado usa composição do servidor com concessões persistentes, recusa configurações incompletas e devolve 503 sem recriar autoridade ausente."
+    }
+  ],
+  "known_issues": [
+    "Raiz privada confiável obrigatória. O diretório não autentica a procedência de arquivos copiados. Histórico ausente pode iniciar vazio. Sem garantia de recuperação, rotação automática, TLS operacional ou prova instalada."
+  ],
+  "blockers": [
+    "DEC-0074 exige escolha conjunta de IdP, banco de produção e hospedagem antes da implantação. Sem autorização para ativar o host operacional."
+  ],
+  "next_actions": [
+    "Mai coordena dependências e revisão pelo fluxo oficial, preservando #1161 e o encadeamento P10/P12."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Tokens sintéticos apenas na suíte local. Nenhuma implantação ou credencial real."
+    }
+  ]
+}
