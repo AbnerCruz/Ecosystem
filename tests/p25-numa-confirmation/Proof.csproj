@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+<RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+</PropertyGroup>
+<Import Project="$(Feed)/IdentityPackage.props" />
+<ItemGroup>
+<FrameworkReference Include="Microsoft.AspNetCore.App" />
+<Reference Include="Urbe.Core" HintPath="$(CoreRoot)/apps/urbe/csharp/src/Urbe.Core/bin/Release/net10.0/Urbe.Core.dll"/>
+<Reference Include="Ecosystem.Sync.Server" HintPath="$(Server)/bin/Release/net10.0/Ecosystem.Sync.Server.dll"/>
+<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="[8.25.0]"/>
+<PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16]"/>
+<PackageReference Include="Microsoft.Data.Sqlite" Version="[10.0.16]"/>
+<Compile Include="$(CoreRoot)/apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs"/>
+<Compile Include="$(Numa)/apps/urbe/csharp/adapters/NumaAccount.cs"/>
+</ItemGroup>
+</Project>
