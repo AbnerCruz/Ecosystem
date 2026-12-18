@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- P11 (#1113), LABORATORY: client side of the account session (OAuth 2.0 authorization code + PKCE, refresh rotation,
+       revocation) for any standard OIDC issuer. No dependency beyond the base library, so Android and desktop clients can use it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p11-package-hub",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T22:16:30Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-package-hub",
+  "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
+  "commit": "3b40052cd52943187c210b2a649064a0bcf7ec05",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1170",
+  "files_changed": [
+    "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
+    "apps/hub/src/Hub.Android/Hub.Android.csproj",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotIdentityConfiguration.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Hub.IdentityPilot.Tests.csproj",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "apps/hub/tools/restore-identity-pilot.sh",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p11-package-hub.json",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/OidcDiscovery.cs",
+    "platform/eco-sync/tools/IdentityPackage.props",
+    "platform/eco-sync/tools/pack-identity.py"
+  ],
+  "work_completed": [
+    "Pacote interno de plataforma 0.1.0 e consumo no piloto Release do Hub sem referência cruzada. App Link, Keystore e bloqueio de geração preservados de #1164."
+  ],
+  "verification": [
+    {
+      "check": "Empacotamento offline",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Duas gerações com SDK 10.0.405 idênticas por cmp. SHA256 303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81."
+    },
+    {
+      "check": "Hub.IdentityPilot.Tests Release",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build limpo e início e cancelamento PKCE portáteis. Versão 0.1.1 recusada com NU1102. Pacote alterado e DLL em cache alterada recusados com MSB3952."
+    },
+    {
+      "check": "Android",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Restore interrompido com NETSDK1147. Sem APK ou jornada instalada."
+    },
+    {
+      "check": "restore-identity-pilot.sh --portable",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Cache vazio. Base Hub.Core com Markdig 1.4.0 na origem NuGet já configurada. Grafo privado com única origem local em ambos os project.assets.json. SDK 0.1.0 local. Build Release --no-restore sem avisos, PKCE e cancelamento passaram. Outro cache vazio com pacote alterado falhou MSB3952 antes de instalar a identidade."
+    },
+    {
+      "check": "Empacotar com TMPDIR interno em dois checkouts",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "70c0866fa1964bccea54443f183c47df7cebf172",
+      "evidence": "SDK 10.0.405. Em f20680a2 o nuspec herdava o commit Git. Com 70c0866f, duas raízes de comprimentos diferentes, caches privados novos e TMPDIR interno geraram entradas, nupkg e DLL iguais por cmp. SHA-256 aprovados mantidos. Hub portátil da primeira raiz consumiu o pacote da segunda, Release sem avisos, PKCE e cancelamento passaram."
+    },
+    {
+      "check": "Distribuição local do IdentityPackage.props",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3b40052cd52943187c210b2a649064a0bcf7ec05",
+      "evidence": "R100 para a plataforma. cmp do nupkg aprovado passou. Hub portátil com cache novo, build Release, PKCE e cancelamento passaram. Props adulterado recusado antes do restore. DLL em cache e pacote na origem adulterados recusados com MSB3952. Hub portátil, Ecosystem.Identity.Client [0.1.0]. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854709895"
+    },
+    {
+      "check": "Numa com pacote [0.1.0] da plataforma",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "69ae8c45ed4055fbfda8f061683ff79b4d7fa933",
+      "evidence": "Fixture externa 25719d7b86171cf62c65012b8960c0d57f0f7188. project.assets.json confirmou package sem projeto Identity ou Hub. Release, NumaAccount --scope e session.py com sessão sintética separada e servidor loopback passaram. Sem instalação Android. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854819742"
+    }
+  ],
+  "known_issues": [
+    "Nenhuma configuração aprovada e nenhuma confirmação remota ou app instalado."
+  ],
+  "blockers": [
+    "Workload Android e configuração privada autorizada."
+  ],
+  "next_actions": [
+    "Mai revisa a integração do SDK. Ativação e validação Android permanecem separadas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0074.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Nenhum APK, serviço ou dispositivo alterado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ECO-DP-01 autoriza somente o SDK interno. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7853944126"
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Hub e Numa consumiram o mesmo pacote local. ADR-0057 registra custo de atualização e responsabilidades próprias por cliente."
+    }
+  ]
+}
