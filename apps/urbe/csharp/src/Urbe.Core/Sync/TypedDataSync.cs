@@ -55,6 +55,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public const string BodyFormat = "numa.data.tx/1";
     const string JournalName = "sync.json", ConfirmedName = "confirmed", WorkingName = "working", NextName = "working.next", RebuildName = "rebuild";
     const int MaxNotices = 200;
+    const string AccountSpacePrefix = "eco-account/1:";
 
     readonly object _gate = new();
     readonly string _root;
@@ -78,7 +79,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public static SyncedTypedDataStore OpenForAccount(string directory, TypedSyncAccountScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return Open(directory, beforeReplay: null, accountSpace: SpaceKey(scope.Key()));
+        return Open(directory, beforeReplay: null, accountSpace: AccountSpaceKey(scope));
     }
 
     /// <summary>Test seam: <paramref name="beforeReplay"/> runs before each pending transaction is replayed by a rebuild (it may throw to simulate a storage failure).</summary>
@@ -95,7 +96,8 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 throw new IOException("Há dados sem vínculo de conta; a sincronização exige migração explícita.");
 
             var journal = Journal.Load(path, accountSpace);
-            if (accountSpace is not null && journal.Space != accountSpace)
+            if ((accountSpace is not null && journal.Space != accountSpace) ||
+                (accountSpace is null && journal.Space?.StartsWith(AccountSpacePrefix, StringComparison.Ordinal) == true))
                 throw new IOException("Esta fila não pertence à conta e ao espaço selecionados.");
             var store = new SyncedTypedDataStore(directory, confirmed, journal) { _beforeReplay = beforeReplay };
             store.Rebuild();
@@ -266,7 +268,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public TypedSyncSummary SyncForAccount(ISyncRecordAuthority authority, TypedSyncAccountScope scope, int pageSize = 200)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return SyncCore(authority, scope.Key(), pageSize, allowFirstBinding: false);
+        return SyncCore(authority, AccountSpaceKey(scope), pageSize, allowFirstBinding: false);
     }
 
     /// <summary>
@@ -274,13 +276,17 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <paramref name="space"/> names the server and space that <paramref name="authority"/> talks to; the first sync binds the store to
     /// it, and a sync for another space touches neither the network nor the data.
     /// </summary>
-    public TypedSyncSummary Sync(ISyncRecordAuthority authority, string space, int pageSize = 200) =>
-        SyncCore(authority, space, pageSize, allowFirstBinding: true);
+    public TypedSyncSummary Sync(ISyncRecordAuthority authority, string space, int pageSize = 200)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(space);
+        return SyncCore(authority, SpaceKey(space), pageSize, allowFirstBinding: true);
+    }
 
-    TypedSyncSummary SyncCore(ISyncRecordAuthority authority, string space, int pageSize, bool allowFirstBinding)
+    static string AccountSpaceKey(TypedSyncAccountScope scope) => AccountSpacePrefix + SpaceKey(scope.Key());
+
+    TypedSyncSummary SyncCore(ISyncRecordAuthority authority, string key, int pageSize, bool allowFirstBinding)
     {
         ArgumentNullException.ThrowIfNull(authority);
-        ArgumentException.ThrowIfNullOrWhiteSpace(space);
         int pushed = 0, pulled = 0, applied = 0, rejected = 0;
         var rebuild = false;
         try
@@ -288,7 +294,6 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                var key = SpaceKey(space);
                 if (_journal.Space is null && allowFirstBinding)
                 {
                     // bound only once the binding is on disk: a failed write leaves the store unbound, so a retry in this session cannot send on a binding that a restart would forget
