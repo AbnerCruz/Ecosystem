@@ -22,8 +22,13 @@ def check(condition, reason):
 
 
 def main():
+    # Optional independent P34 consumer. Keep the original P30 run unchanged without this flag.
+    consumer = None
+    if sys.argv[1:2] == ["--consumer"]:
+        consumer = sys.argv[2]
+        del sys.argv[1:3]
     if not sys.argv[1:]:
-        raise SystemExit("usage: python3 p30-http.py <server executable and optional DLL>")
+        raise SystemExit("usage: python3 p30-http.py [--consumer MiniClient.dll] <server executable and optional DLL>")
     with TemporaryDirectory(prefix="eco-p30-") as folder:
         data = Path(folder) / "data"
         log = Path(folder) / "server.log"
@@ -105,6 +110,11 @@ def main():
             }, a["token"])["data"]["id"]
             first = {"conversation_id": conversation, "body": "synthetic A"}
             second = {"conversation_id": conversation, "body": "synthetic B"}
+            if consumer:
+                content = "Tarefa independente · revisão 1"
+                artifact = command("artifacts.create", {"name": "task.txt", "content": content}, b["token"])["data"]
+                second["refs"] = [artifact["id"]]
+                instance = call("/api/v1/whoami", token=b["token"])["data"]["instance_id"]
             ra = command("messages.send", first, a["token"], "lab-a")["data"]
             rb = command("messages.send", second, b["token"], "lab-b")["data"]
             stop(server)
@@ -122,12 +132,31 @@ def main():
             check(replay == ra, "Retry did not return the original receipt")
             check(page == command("messages.list", query, b["token"])["data"],
                   "Second participant did not see the same history after retry")
+            if consumer:
+                def read(actor, expected, receipt=rb, file=artifact):
+                    payload = dict(instance=instance, principal=actor["id"], message=receipt, artifact=file)
+                    result = subprocess.run(["dotnet", consumer, "receipt", url.rsplit(":", 1)[1]],
+                                            input=actor["token"] + "\n" + json.dumps(payload) + "\n",
+                                            capture_output=True, text=True, timeout=15)
+                    check(result.returncode == expected, f"receipt expected {expected}, got {result.returncode}")
+                    if expected == 0:
+                        check(json.loads(result.stdout) == content, "wrong artifact body")
+                    else:
+                        check(not result.stdout, "unexpected content after denial")
+
+                read(a, 10)  # conversation participant without artifact access
+                read(b, 12, receipt=ra)  # real message without the artifact reference
+                read(b, 12, file=dict(artifact, sha256="0" * 64))
+                read(b, 0)
             sessions = command("tokens.list", {}, owner)["data"]
             session, = [t for t in sessions if t["principal_id"] == b["id"]]
             command("tokens.revoke", {"token_id": session["id"]}, owner)
             command("messages.list", query, b["token"], status=401)
             check(command("messages.list", query, a["token"])["data"] == page,
                   "Remaining participant lost history after revocation")
+            if consumer:
+                read(b, 11)
+                print("PASS P34 independent receipt, content, access isolation and revocation")
             print("PASS P30 HTTP: one history across two principals and server restart")
         finally:
             stop(server)

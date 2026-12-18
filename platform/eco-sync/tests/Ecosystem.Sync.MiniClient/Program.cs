@@ -1,11 +1,26 @@
 using Ecosystem.Sync.MiniClient;
 
 // Disposable Prova D worker. No server assembly, app, persistent credential or configurable host.
-if (args is not [("start" or "resume"), var port] || !ushort.TryParse(port, out var localPort) || localPort == 0)
+if (args is not [("start" or "resume" or "receipt"), var port] || !ushort.TryParse(port, out var localPort) || localPort == 0)
     return 2;
 var token = Console.ReadLine() ?? throw new EndOfStreamException();
 using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
     { BaseAddress = new Uri($"http://127.0.0.1:{localPort}/") };
+if (args[0] == "receipt")
+{
+    var request = System.Text.Json.Nodes.JsonNode.Parse(Console.ReadLine()!)!;
+    http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+    try
+    {
+        var text = await ReceiptReader.ReadAsync(http, (string)request["instance"]!, (string)request["principal"]!,
+            request["message"]!.AsObject(), request["artifact"]!.AsObject(), default);
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(text));
+        return 0;
+    }
+    catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Forbidden) { return 10; }
+    catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized) { return 11; }
+    catch (InvalidDataException) { return 12; }
+}
 var client = new MiniClient(http, "space-a", () => token, "mini-process");
 const string file = "mini.state.json";
 const string id = "task-reentry";
