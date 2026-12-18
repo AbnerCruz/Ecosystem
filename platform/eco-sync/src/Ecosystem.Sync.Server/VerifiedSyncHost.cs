@@ -8,12 +8,15 @@ namespace Ecosystem.Sync.Server;
 /// instance. No request, token claim or ambient setting supplies an issuer, key, client or database.
 /// The production entry point remains disabled pending DEC-0074.
 /// </summary>
-public static class VerifiedSyncHost
+public static partial class VerifiedSyncHost
 {
     // Grants, revocations and authors are keyed by subject, which is local to an issuer.
     // Derive both paths from the same trusted namespace. Key rotation does not move that namespace.
     public static string AuthorizationPath(string instanceRoot, string issuer, string audience) =>
         Path.Combine(DirectoryFor(instanceRoot, issuer, audience), "authorization.db");
+
+    public static string HistoryPath(string instanceRoot, string issuer, string audience) =>
+        Path.Combine(DirectoryFor(instanceRoot, issuer, audience), "history.db");
 
     private static string DirectoryFor(string instanceRoot, string issuer, string audience)
     {
@@ -39,7 +42,7 @@ public static class VerifiedSyncHost
         // Reuse the guarded laboratory builder, including Kestrel configuration isolation.
         return EcoSyncServer.CreateLaboratory(new EcoSyncOptions
         {
-            DatabasePath = Path.Combine(DirectoryFor(instanceRoot, issuer, audience), "history.db")
+            DatabasePath = HistoryPath(instanceRoot, issuer, audience), RequireExistingHistory = true
         }, resolver);
     }
 }

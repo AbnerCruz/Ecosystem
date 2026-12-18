@@ -31,7 +31,7 @@ public static class EcoSyncServer
             k.AddServerHeader = false;
             k.Limits.MaxRequestBodySize = options.MaxRequestBytes;
         });
-        var store = new SyncStore(options.DatabasePath, options.MaxBodyBytes);
+        var store = new SyncStore(options.DatabasePath, options.MaxBodyBytes, options.RequireExistingHistory);
         builder.Services.AddSingleton(store);
         var app = builder.Build();
         app.Lifetime.ApplicationStopped.Register(store.Dispose);

@@ -96,6 +96,7 @@ public sealed record InfoResponse(string Contract, string Version, long MaxBodyB
 
 public sealed class EcoSyncOptions
 {
+    internal bool RequireExistingHistory { get; init; }
     public required string DatabasePath { get; init; }
     /// <summary>Listen address. Loopback by default: there is no TLS here, see README.</summary>
     public string Url { get; init; } = "http://127.0.0.1:0";

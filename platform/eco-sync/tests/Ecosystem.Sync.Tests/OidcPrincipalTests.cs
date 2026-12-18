@@ -214,7 +214,9 @@ public sealed class OidcPrincipalTests
             Assert.Throws<InvalidOperationException>(() => Compose(Issuer + "/other"));
             Assert.Throws<InvalidOperationException>(() => Compose(audience: Audience + "-other"));
             Assert.Throws<ArgumentException>(() => VerifiedSyncHost.CreateLaboratory(dir, Issuer, Audience, [publicKey], []));
-            Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "history.db")));
+            Assert.Throws<InvalidOperationException>(() => Compose());
+            Assert.False(File.Exists(VerifiedSyncHost.HistoryPath(dir, Issuer, Audience)));
+            using var initial = new SyncStore(VerifiedSyncHost.HistoryPath(dir, Issuer, Audience), 1024);
         }
         var app = persistent ? Compose() : EcoSyncServer.CreateLaboratory(new EcoSyncOptions
             { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = "http://127.0.0.1:0" }, i.Resolver);
@@ -265,5 +267,74 @@ public sealed class OidcPrincipalTests
             await app.DisposeAsync();
             try { Directory.Delete(dir, true); } catch (IOException) { }
         }
+    }
+
+    [Fact]
+    public async Task OfflineRecovery_ReopensTheVerifiedPairWithoutRollingBackAccess()
+    {
+        var root = Directory.CreateTempSubdirectory("eco-recovery-").FullName;
+        var source = Path.Combine(root, "original");
+        var target = Path.Combine(root, "restored");
+        var backup = Path.Combine(root, "set");
+        var issuing = new Issuing();
+        var key = new RsaSecurityKey(issuing.Key.Rsa.ExportParameters(false)) { KeyId = issuing.Key.KeyId };
+        var writer = issuing.Token("writer", sid: "valid");
+        var revoked = issuing.Token("writer", sid: "lost");
+        var removed = issuing.Token("removed");
+        var reader = issuing.Token("reader");
+        async Task Run(string instance, Func<HttpClient, Task> exercise)
+        {
+            await using var app = VerifiedSyncHost.CreateLaboratory(instance, Issuer, Audience, [key], ["numa-android"]);
+            await app.StartAsync(Ct);
+            try
+            {
+                var endpoints = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+                using var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
+                    { BaseAddress = new Uri(Assert.Single(endpoints.Addresses)) };
+                await exercise(http);
+            }
+            finally { await app.StopAsync(Ct); }
+        }
+        try
+        {
+            var authority = new SqliteAuthorization(VerifiedSyncHost.AuthorizationPath(source, Issuer, Audience));
+            var originalHistory = VerifiedSyncHost.HistoryPath(source, Issuer, Audience);
+            using (var history = new SyncStore(originalHistory, 1024)) { }
+            Assert.True(authority.AssignOwner("writer", "space-a", "operator"));
+            foreach (var account in new[] { "reader", "removed" })
+                authority.Grant(account, "space-a", SpaceAccess.ReadWrite, "operator");
+            authority.RevokeToken("old-token");
+            await Run(source, async http =>
+                Assert.Equal(HttpStatusCode.OK, (await W.Push(http, writer, "space-a", W.Put("op1", "n1", "before", null))).Status));
+            var receipt = VerifiedSyncHost.BackupOffline(source, Issuer, Audience, backup);
+            authority.RevokeSession("lost");
+            Assert.True(authority.Revoke("removed", "space-a"));
+            authority.Grant("reader", "space-a", SpaceAccess.Read, "operator");
+            authority.Grant("later", "space-a", SpaceAccess.ReadWrite, "operator");
+            Assert.Throws<BackupException>(() => VerifiedSyncHost.RestoreOffline(source, Issuer, Audience + "-other", backup, receipt, target));
+            Assert.Throws<BackupException>(() => VerifiedSyncHost.RestoreOffline(source, Issuer, Audience, backup,
+                receipt with { ManifestSha256 = "" }, target));
+            Assert.False(Directory.Exists(target));
+            var result = VerifiedSyncHost.RestoreOffline(source, Issuer, Audience, backup, receipt, target);
+            Assert.Equal(1, result.RevocationsCarried);
+            Assert.True(result.AuthzRestored);
+            Assert.Throws<BackupException>(() => VerifiedSyncHost.RestoreOffline(source, Issuer, Audience, backup, receipt, target));
+            var restored = SqliteAuthorization.OpenExisting(VerifiedSyncHost.AuthorizationPath(target, Issuer, Audience));
+            Assert.Equal("writer", restored.OwnerOf("space-a"));
+            Assert.True(restored.IsRevoked("writer", null, "old-token"));
+            await Run(target, async http =>
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, (await W.Pull(http, revoked, "space-a")).Status);
+                Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, removed, "space-a")).Status);
+                Assert.Equal(HttpStatusCode.NotFound, (await W.Pull(http, issuing.Token("later"), "space-a")).Status);
+                Assert.Equal(HttpStatusCode.Forbidden, (await W.Push(http, reader, "space-a", W.Put("op2", "n2", "denied", null))).Status);
+                Assert.Equal(HttpStatusCode.OK, (await W.Push(http, writer, "space-a", W.Put("op1", "n1", "before", null))).Status);
+                var (status, page) = await W.Pull(http, reader, "space-a");
+                Assert.Equal(HttpStatusCode.OK, status);
+                Assert.Equal("before", (string)Assert.Single(page!["deltas"]!.AsArray())!["body"]!);
+            });
+            Assert.Empty(BackupSet.Verify(backup));
+        }
+        finally { Directory.Delete(root, true); }
     }
 }
