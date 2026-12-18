@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p11-package-hub",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T22:06:19Z",
+  "timestamp": "2026-12-18T22:09:06Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,14 +12,13 @@
   "state": "review",
   "branch": "codex/s1-p11-package-hub",
   "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
-  "commit": "70c0866fa1964bccea54443f183c47df7cebf172",
+  "commit": "3b40052cd52943187c210b2a649064a0bcf7ec05",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1170",
   "files_changed": [
     "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
     "apps/hub/src/Hub.Android/Hub.Android.csproj",
     "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.AppLink.xml",
     "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.xml",
-    "apps/hub/src/Hub.Android/IdentityPilot/IdentityPackage.props",
     "apps/hub/src/Hub.Android/IdentityPilot/README.md",
     "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
     "apps/hub/src/Hub.Android/MainActivity.cs",
@@ -36,6 +35,7 @@
     "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
     "platform/eco-sync/src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj",
     "platform/eco-sync/src/Ecosystem.Identity.Client/OidcDiscovery.cs",
+    "platform/eco-sync/tools/IdentityPackage.props",
     "platform/eco-sync/tools/pack-identity.py"
   ],
   "work_completed": [
@@ -72,6 +72,13 @@
       "result": "passed",
       "tested_commit": "70c0866fa1964bccea54443f183c47df7cebf172",
       "evidence": "SDK 10.0.405. Em f20680a2 o nuspec herdava o commit Git. Com 70c0866f, duas raízes de comprimentos diferentes, caches privados novos e TMPDIR interno geraram entradas, nupkg e DLL iguais por cmp. SHA-256 aprovados mantidos. Hub portátil da primeira raiz consumiu o pacote da segunda, Release sem avisos, PKCE e cancelamento passaram."
+    },
+    {
+      "check": "Distribuição local do IdentityPackage.props",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3b40052cd52943187c210b2a649064a0bcf7ec05",
+      "evidence": "R100 para a plataforma. cmp do nupkg aprovado passou. Hub portátil com cache novo, build Release, PKCE e cancelamento passaram. Props adulterado recusado antes do restore. DLL em cache e pacote na origem adulterados recusados com MSB3952."
     }
   ],
   "known_issues": [
