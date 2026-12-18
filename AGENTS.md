@@ -1,6 +1,12 @@
 # AGENTS.md — Instruções operacionais para agentes
 
-> **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. [ADD-0039 / DEC-0073](docs/governance/addenda/ADD-0039-webook.md) inclui WeBook na direção aprovada; missão atual documental, sem código. Nenhuma produção do novo Eco nesta missão documental; aplique protocolo canônico §10 antes de iniciar código autorizado.
+## Entrada rápida para a Operação Fundação [#1107](https://github.com/AbnerCruz/Ecosystem/issues/1107)
+
+**Mai coordena. Próxima entrega: S1 completo e utilizável.** Comece pelo [roteiro curto](docs/proposals/eco-retomada-20261214/PROMPT.md) e pelo último registro pertinente do [quadro único #1113](https://github.com/AbnerCruz/Ecosystem/issues/1113). Confirme responsável, base, head, checks e aceite antes de abrir outra frente. Preserve o trabalho em curso. O roteiro orienta a execução e não substitui as leituras da §1.
+
+A [decisão de 10/12](https://github.com/AbnerCruz/Ecosystem/issues/1107#issuecomment-7583537691) dispensa G2 para iniciar implementação e testes em branches da #1107. Registre a dispensa. G2 não foi aprovado. Permanecem as demais regras, inclusive as de integração, dados, produção e distribuição. Fora desta missão vale o protocolo geral.
+
+> **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. [ADD-0039 / DEC-0073](docs/governance/addenda/ADD-0039-webook.md) inclui WeBook na direção aprovada; a restrição documental daquelas missões conserva seu escopo original. Lunet, Fantasy e WeBook ficam suspensos na #1107.
 
 
 ## Diretriz vigente: automação plena (DEC-0065 / ADD-0035)
