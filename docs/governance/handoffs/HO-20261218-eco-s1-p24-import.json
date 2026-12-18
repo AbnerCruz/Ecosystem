@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p24-import",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T21:52:49.003Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p24-import-only",
+  "base_commit": "de3870d1d23331120556c903b9158ef94336781a",
+  "commit": "d58ac70e05a8601d4858a082429331fe0f40049a",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportKeepBothTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p24-import.json"
+  ],
+  "work_completed": [
+    "Isolada importação de dc3a7a6d. Preserva nota original e cópia, avisa sobre anexos não copiados e recusa lote antes de escrever quando arquivo ocupa pasta necessária."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Client.Tests .NET 10 Debug",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2/2 casos novos falharam antes. Após correção, 13/13 em 21,684 s sem omissões. ImportKeepBothTests e seis casos HeadlessUiTests de importação com pasta temporária."
+    }
+  ],
+  "known_issues": [
+    "Sem execução Android. Sobreposição com #1147, #1141 e #1133."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai revisa CI e coordena integração sem duplicar importação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Cofres temporários, sem operação em dados reais."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "import-keep-both",
+      "status": "product-specific",
+      "rationale": "A cópia ao lado na incorporação de documentos é do vault do Numa."
+    }
+  ]
+}
