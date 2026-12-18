@@ -20,13 +20,18 @@ internal static class NativeResumeChecks
         });
         var expected = fixture.Binding with { Origin = new Uri("https://service.invalid") };
         using var owner = new NumaAccount(fixture.Account);
+        if (fixture.Refreshes != 0 || !owner.ResumeAsync(default).GetAwaiter().GetResult() ||
+            fixture.Refreshes != 1 || view.Messages != null)
+            throw new Exception("Account renewal requires no inbox");
         Task<MessagesBinding?> Verify(string value, CancellationToken _) =>
             Task.FromResult<MessagesBinding?>(value == "local" ? expected : null);
-        if (owner.ResumeAsync(expected with { Audience = "different" }, Verify, default).GetAwaiter().GetResult() != null ||
+        if (owner.ResumeMessagesAsync(expected with { Audience = "different" }, Verify, default).GetAwaiter().GetResult() != null ||
             view.Messages != null) throw new Exception("Wrong audience");
+        if (!owner.ResumeAsync(default).GetAwaiter().GetResult() || view.Messages != null)
+            throw new Exception("Denied inbox ended account");
         var delayed = new TaskCompletionSource<MessagesBinding?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var stale = owner.ResumeAsync(expected, (_, _) => delayed.Task, default);
-        using var current = owner.ResumeAsync(expected, Verify, default).GetAwaiter().GetResult();
+        var stale = owner.ResumeMessagesAsync(expected, (_, _) => delayed.Task, default);
+        using var current = owner.ResumeMessagesAsync(expected, Verify, default).GetAwaiter().GetResult();
         if (current?.IsActive != true || view.Messages == null || fixture.Refreshes != 1)
             throw new Exception("Verified resume missing");
         delayed.SetResult(expected);

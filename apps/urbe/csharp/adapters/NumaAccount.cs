@@ -7,10 +7,23 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
 {
     private readonly CancellationTokenSource _logout = new();
 
+    // A successful refresh establishes account availability, never a service grant.
+    public async Task<bool> ResumeAsync(CancellationToken ct)
+    {
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
+        var token = pending.Token;
+        token.ThrowIfCancellationRequested();
+        if (account.State != SessionState.SignedIn) return false;
+        var access = await account.GetAccessTokenAsync(token);
+        token.ThrowIfCancellationRequested();
+        return account.State == SessionState.SignedIn && !string.IsNullOrWhiteSpace(access);
+    }
+
+#if NUMA_MESSAGES_LAB
 #if NUMA_IDENTITY_PILOT
     // The native host supplies a Numa-only session, provisioned profile and trusted verifier.
     // A saved refresh token alone does not establish access to the inbox.
-    public async Task<NativeMessagesSession?> ResumeAsync(MessagesBinding provisioned,
+    public async Task<NativeMessagesSession?> ResumeMessagesAsync(MessagesBinding provisioned,
         Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(provisioned);
@@ -54,6 +67,8 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         var binding = await verify(credential, ct);
         return account.State == SessionState.SignedIn ? binding : null;
     };
+
+#endif
 
     public Task SignOutAsync(CancellationToken ct)
     {
