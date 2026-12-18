@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p32-native-scope",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T07:33:36Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p32-native-scope-1218",
+  "base_commit": "31b1aee10509f086b98d639097a3cd5b259534b2",
+  "commit": "8628ae1dadee0f0d7d19bd8c7ba07434b0a528b6",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NativeMessagesSession.cs",
+    "tests/P32Numa/P32Numa.csproj",
+    "tests/P32Numa/Program.cs",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/ScopeChecks.cs",
+    "tests/P32Numa/session.py",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p32-native-scope.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — NumaAccount conecta a AccountSession ao ciclo de vida da caixa do perfil privado. MainView consulta o escopo ao abrir o menu. Seleção e painel exibem participantes. Recusa is_owner ausente, inválido ou administrativo e encerra acesso local antes da revogação remota."
+  ],
+  "verification": [
+    {
+      "check": "Release tests/P32Numa/build-lab.sh com RestoreLockedMode=true, SDK 10.0.405 e Identity.Client de e2e3d862 idêntico ao de 0c9ed919",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero avisos e erros."
+    },
+    {
+      "check": "P32Numa.dll --scope e python3 -O tests/P32Numa/session.py com --membership",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "32 transições paralelas e 32 disputas de cancelamento, HTTP nativo recusado e saída offline sem afirmar revogação remota. Servidor local 94eee242 com duas conversas autorizadas e nomes iguais. Credencial owner recusada."
+    }
+  ],
+  "known_issues": [
+    "Só a composição privada de teste compila o adaptador. Sem APK, verificação criptográfica ou teste visual desta alteração. Nomes são informativos. Autorização no servidor deve acompanhar mudanças de privilégio."
+  ],
+  "blockers": [
+    "P11 exige registro próprio do Numa, cofre e retorno aprovado. Perfil 0c9ed919 é do Hub. P10 8f28ebc1 é verificação de laboratório. P30 em febd0514 autentica credenciais locais e não fornece origem confiável nem mapeamento Eco para Mensagens."
+  ],
+  "next_actions": [
+    "Mai coordena dependências de P10/P11/P30 e revisão. Manter desativado até provisionamento e validação. Pendem pedido de trabalho e prova instalada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Prova de laboratório sobre o cliente compartilhado. Não equivale à instalação Android."
+    }
+  ]
+}
