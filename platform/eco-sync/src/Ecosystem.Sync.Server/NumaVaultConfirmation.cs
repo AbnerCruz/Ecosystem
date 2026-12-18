@@ -60,7 +60,7 @@ public sealed class NumaVaultConfirmationService
 
             // The lookup may wait; read live grants/revocations again before returning a binding.
             var current = await _identity.ResolveAsync(bearerToken, ct);
-            if (current?.Id != principal.Id) return new(NumaVaultConfirmationStatus.Unauthenticated);
+            if (current is null || current.Id != principal.Id) return new(NumaVaultConfirmationStatus.Unauthenticated);
             if (!current.Spaces.TryGetValue(space, out var access))
                 return new(NumaVaultConfirmationStatus.NotFound);
             if (access != SpaceAccess.ReadWrite) return new(NumaVaultConfirmationStatus.ReadOnly);
