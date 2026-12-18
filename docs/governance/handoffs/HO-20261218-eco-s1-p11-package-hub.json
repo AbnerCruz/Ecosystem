@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p11-package-hub",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T22:09:06Z",
+  "timestamp": "2026-12-18T22:16:30Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -78,7 +78,14 @@
       "kind": "automated",
       "result": "passed",
       "tested_commit": "3b40052cd52943187c210b2a649064a0bcf7ec05",
-      "evidence": "R100 para a plataforma. cmp do nupkg aprovado passou. Hub portátil com cache novo, build Release, PKCE e cancelamento passaram. Props adulterado recusado antes do restore. DLL em cache e pacote na origem adulterados recusados com MSB3952."
+      "evidence": "R100 para a plataforma. cmp do nupkg aprovado passou. Hub portátil com cache novo, build Release, PKCE e cancelamento passaram. Props adulterado recusado antes do restore. DLL em cache e pacote na origem adulterados recusados com MSB3952. Hub portátil, Ecosystem.Identity.Client [0.1.0]. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854709895"
+    },
+    {
+      "check": "Numa com pacote [0.1.0] da plataforma",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "69ae8c45ed4055fbfda8f061683ff79b4d7fa933",
+      "evidence": "Fixture externa 25719d7b86171cf62c65012b8960c0d57f0f7188. project.assets.json confirmou package sem projeto Identity ou Hub. Release, NumaAccount --scope e session.py com sessão sintética separada e servidor loopback passaram. Sem instalação Android. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854819742"
     }
   ],
   "known_issues": [
@@ -88,7 +95,7 @@
     "Workload Android e configuração privada autorizada."
   ],
   "next_actions": [
-    "Revisar ADR-0057, consistência, consumidor independente e perfil Android."
+    "Mai revisa a integração do SDK. Ativação e validação Android permanecem separadas."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -99,6 +106,14 @@
     {
       "id": "NN-018",
       "evidence": "Nenhum APK, serviço ou dispositivo alterado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ECO-DP-01 autoriza somente o SDK interno. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7853944126"
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Hub e Numa consumiram o mesmo pacote local. ADR-0057 registra custo de atualização e responsabilidades próprias por cliente."
     }
   ]
 }
