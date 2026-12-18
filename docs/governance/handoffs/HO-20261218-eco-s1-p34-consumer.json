@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p34-consumer",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T21:54:14.424Z",
+  "timestamp": "2026-12-18T21:58:37Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/s1-p34-receipt",
   "base_commit": "de3870d1d23331120556c903b9158ef94336781a",
-  "commit": "5871b6b24c66e37cb5f1dc0b53bf044e0d7cda7c",
+  "commit": "f822279752d276cc86cc4be22b6a954b00824881",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1168",
   "files_changed": [
     "apps/institution/tests/p30-http.py",
@@ -30,13 +30,22 @@
       "check": "ProvaD* Release",
       "kind": "automated",
       "result": "passed",
-      "evidence": "91d8027b, 9/9. #1113 comentário 7853662048. Reentrada após accepted com replay duplicate e cursor preservado."
+      "evidence": "91d8027b, 9/9. #1113 comentário 7853662048. Reentrada após accepted com replay duplicate e cursor preservado.",
+      "tested_commit": "91d8027b9c16c13d6d40fab8e311bdcad2f6781b"
     },
     {
       "check": "P30 HTTP com --consumer",
       "kind": "automated",
       "result": "passed",
-      "evidence": "5871b6b2, Python -O, #1113 comentário 7853744083. Reabertura, conteúdo, recibo e hash divergentes, 403 e 401."
+      "evidence": "5871b6b2, Python -O, #1113 comentário 7853744083. Reabertura, conteúdo, recibo e hash divergentes, 403 e 401.",
+      "tested_commit": "5871b6b24c66e37cb5f1dc0b53bf044e0d7cda7c"
+    },
+    {
+      "check": "Ancestralidade e comparação dos blobs do PR",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f822279752d276cc86cc4be22b6a954b00824881",
+      "evidence": "git merge-base --is-ancestor de3870d1 f8222797 passou. git diff --exit-code 5871b6b2 f8222797 nos cinco arquivos de código e testes do PR sem diferenças. Desde 91d8027b, ProvaDProcessTests.cs e o csproj permanecem iguais. Program.cs passou a aceitar receipt junto com os acréscimos ReceiptReader.cs e p30-http.py. Os ensaios anteriores correspondem aos respectivos tested_commit."
     }
   ],
   "known_issues": [
