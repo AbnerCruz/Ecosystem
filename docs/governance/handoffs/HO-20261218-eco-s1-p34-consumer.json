@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p34-consumer",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T21:58:37Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p34-receipt",
+  "base_commit": "de3870d1d23331120556c903b9158ef94336781a",
+  "commit": "f822279752d276cc86cc4be22b6a954b00824881",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1168",
+  "files_changed": [
+    "apps/institution/tests/p30-http.py",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Ecosystem.Sync.MiniClient.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Program.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/ReceiptReader.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDProcessTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p34-consumer.json"
+  ],
+  "work_completed": [
+    "O mesmo MiniClient retoma a fila após interrupção de processo e lê texto por recibos de mensagem e artefato no v1. A opção --consumer do teste HTTP preserva o modo P30 original."
+  ],
+  "verification": [
+    {
+      "check": "ProvaD* Release",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "91d8027b, 9/9. #1113 comentário 7853662048. Reentrada após accepted com replay duplicate e cursor preservado.",
+      "tested_commit": "91d8027b9c16c13d6d40fab8e311bdcad2f6781b"
+    },
+    {
+      "check": "P30 HTTP com --consumer",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5871b6b2, Python -O, #1113 comentário 7853744083. Reabertura, conteúdo, recibo e hash divergentes, 403 e 401.",
+      "tested_commit": "5871b6b24c66e37cb5f1dc0b53bf044e0d7cda7c"
+    },
+    {
+      "check": "Ancestralidade e comparação dos blobs do PR",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f822279752d276cc86cc4be22b6a954b00824881",
+      "evidence": "git merge-base --is-ancestor de3870d1 f8222797 passou. git diff --exit-code 5871b6b2 f8222797 nos cinco arquivos de código e testes do PR sem diferenças. Desde 91d8027b, ProvaDProcessTests.cs e o csproj permanecem iguais. Program.cs passou a aceitar receipt junto com os acréscimos ReceiptReader.cs e p30-http.py. Os ensaios anteriores correspondem aos respectivos tested_commit."
+    }
+  ],
+  "known_issues": [
+    "Loopback com identidades sintéticas e artefato textual do titular. Sem identidade operacional, jobs de IA ou concessão entre produtos. P34/P53 parciais."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão da Mai antes do integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Consumidor sem referência de projeto ao Numa, à Mai ou ao servidor. Testes usam apenas HTTP local e dados descartáveis."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053, seção Decisão, cobre o MiniClient independente e a reentrada no contrato Eco Sync de laboratório. Para P34, DEC-0077 e 17-Contratos delimitam histórico e permissões. A opção receipt verifica em loopback os comandos existentes messages.list e artifacts.read com autorização separada. Sem novo contrato, autoridade, transporte operacional ou cadastro de Product."
+    }
+  ]
+}
