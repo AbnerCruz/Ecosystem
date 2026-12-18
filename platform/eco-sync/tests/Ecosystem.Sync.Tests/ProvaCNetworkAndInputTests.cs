@@ -83,12 +83,16 @@ public sealed class ProvaCNetworkAndInputTests
             await c.SendAsync(RawConn.PushRequest(h.Port, A, "space-a", "", declaredLength: 1_000_000_000));
             Assert.Equal(413, RawConn.StatusOf(await c.ReadAllAsync(TimeSpan.FromSeconds(5))));
         }
-        // chunked, no Content-Length, exceeding the limit
+        // A well-formed operation keeps JSON validation independent of the chunked request-size limit.
         using (var c = await RawConn.ConnectAsync(h.Port))
         {
             await c.SendAsync($"POST /eco-sync/v1/spaces/space-a/push HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {A}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n");
-            var chunk = new string('z', 4000);
-            for (var i = 0; i < 25; i++) await c.SendAsync($"{chunk.Length:x}\r\n{chunk}\r\n"); // 100 kB > 2x limit + 64 kB
+            var body = W.Put("chunked-over", "chunked-over", new string('z', 100_000), null).ToJsonString();
+            for (var i = 0; i < body.Length; i += 4000)
+            {
+                var chunk = body.Substring(i, Math.Min(4000, body.Length - i));
+                await c.SendAsync($"{System.Text.Encoding.UTF8.GetByteCount(chunk):x}\r\n{chunk}\r\n");
+            }
             await c.SendAsync("0\r\n\r\n");
             Assert.Equal(413, RawConn.StatusOf(await c.ReadAllAsync(TimeSpan.FromSeconds(5))));
         }

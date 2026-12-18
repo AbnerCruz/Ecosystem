@@ -11,7 +11,7 @@
   "component": "ecosystem",
   "state": "review",
   "branch": "mai/s1-p00-lab-core-vault-1218",
-  "base_commit": "0048704eb598ab1671445d283b829f237a1053fc",
+  "base_commit": "aec497a788aa898e2dc45d23c35804d5ebf61bd0",
   "commit": "7d8ca7820b6cc432a8b83796f51fc9063c91bc79",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1159",
   "files_changed": [
@@ -59,7 +59,7 @@
   ],
   "work_completed": [
     "Composição restrita do código e contrato Eco Sync de laboratório, independente dos produtos, com startup loopback e ADR aceito conforme #1113 7821415914.",
-    "Registro estrito de urbe como consumidor real opcional por contrato em laboratório; adicionados apenas três arquivos Core já existentes e a prova HTTP fora dos Products."
+    "Urbe é consumidor opcional apenas de laboratório: VaultWriter/VaultReader da biblioteca Core instalada no processo do teste e adaptador compilado somente no harness compartilhado. Nenhum arquivo do Product ou ligação ao runtime."
   ],
   "verification": [
     {
@@ -81,21 +81,22 @@
       "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues. Evidência anterior à variante de cofre real; não comprova o novo head."
     },
     {
-      "check": "CI oficial e revisão independente",
+      "check": "Alternativa de cofre real no commit aec497a7",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Validar no head atualizado após o delta documental; o ensaio anterior não substitui o CI oficial e nem a validação composta do integrador. Evidência anterior à variante de cofre real; não comprova o novo head."
+      "result": "passed",
+      "evidence": "Numa Core 1/1 com dois cofres em disco e HTTP real; checker 22/22. Eco Sync primeira execução 86/87 (chunked 400/413), execução isolada 1/1 e segunda suíte 87/87. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7831857851"
     },
     {
-      "check": "Cofre Core em disco, loopback HTTP, replay, isolamento e reabertura",
+      "check": "Fixture UTF-8 chunked válida e suíte do head atualizado",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Executar a suíte do Eco Sync e o consumidor atualizado no commit exato antes de promoção."
+      "evidence": "Executar teste focal e suíte no commit final. Mantém expectativa 413, limites e testes separados de JSON inválido (400)."
     }
   ],
   "known_issues": [
     "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1.",
-    "Em 4c450a0b, uma reexecução da suíte observou 400 onde a regressão preexistente esperava 413. Não reproduzido na execução final de 7d8ca782; fixture, contrato e limite inalterados."
+    "Em 4c450a0b, uma reexecução da suíte observou 400 onde a regressão preexistente esperava 413. Não reproduzido na execução final de 7d8ca782; fixture, contrato e limite inalterados.",
+    "Fixture antiga de tamanho chunked era também JSON inválido, permitindo 400 antes de consumir o limite. Nova fixture altera só o corpo sintético, sem afirmar execução ou eliminação da intermitência."
   ],
   "blockers": [
     "Aguardar CI direto do head documental atualizado e revisão independente; validação combinada pelo integrador ainda não observada."
