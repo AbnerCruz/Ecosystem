@@ -4,7 +4,7 @@
     <OutputType>Exe</OutputType>
     <DefineConstants>$(DefineConstants);HUB_IDENTITY_PILOT</DefineConstants>
   </PropertyGroup>
-  <Import Project="../../src/Hub.Android/IdentityPilot/IdentityPackage.props" />
+  <Import Project="$(EcoIdentityVerifiedProps)" />
   <ItemGroup>
     <ProjectReference Include="../../src/Hub.Core/Hub.Core.csproj" Condition="'$(HubIdentityPilot)' == 'true'" />
     <Compile Include="../../src/Hub.Android/PilotBrowserLogin.cs" />

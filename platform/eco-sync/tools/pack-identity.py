@@ -13,11 +13,17 @@ SDK = "10.0.405"
 DIGEST = "303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81"
 
 
+PROPS_DIGEST = "9a72b316e998584e0f96a8ad938c738b2182a26ef87e6eb7bc1a38b012c5f1a7"
+
+
 def pack(destination):
     destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
         raise SystemExit("Expected an empty private feed directory")
+    props = Path(__file__).with_name("IdentityPackage.props").read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(props).hexdigest() != PROPS_DIGEST:
+        raise SystemExit("Unexpected IdentityPackage.props SHA-256")
     sources = Path(__file__).resolve().parents[1] / "src" / NAME
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -49,7 +55,10 @@ def pack(destination):
             raise SystemExit("Unexpected package SHA-256: " + digest)
         with (destination / filename).open("xb") as output:
             output.write(data)
+        with (destination / "IdentityPackage.props").open("xb") as output:
+            output.write(props)
         print(digest, filename)
+        print(PROPS_DIGEST, "IdentityPackage.props")
 
 
 if __name__ == "__main__":

@@ -17,11 +17,13 @@ python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
 apps/hub/tools/restore-identity-pilot.sh "$work" --portable
 export NUGET_PACKAGES="$work/restore/packages"
 dotnet build apps/hub/tests/Hub.IdentityPilot.Tests -c Release --no-restore \
-    -p:HubIdentityPilot=true -p:EcoIdentityFeed="$work/feed" --artifacts-path "$work/restore/pilot"
+    -p:HubIdentityPilot=true -p:EcoIdentityVerifiedProps="$work/restore/IdentityPackage.props" -p:EcoIdentityFeed="$work/feed" --artifacts-path "$work/restore/pilot"
 dotnet "$work/restore/pilot/bin/Hub.IdentityPilot.Tests/release/Hub.IdentityPilot.Tests.dll"
 ```
 
 Com `--portable`, o teste inclui Hub.Core e exercita início e cancelamento do login sem rede após o restore. Para restaurar o projeto Android, repita em outra pasta privada com o workload instalado e omita `--portable`. O script não gera APK.
+
+O empacotador da plataforma entrega o pacote e o arquivo IdentityPackage.props juntos. O script confere o SHA-256 de uma cópia privada antes de passá-la ao MSBuild. Importe somente a cópia verificada, mantendo a pasta privada até o fim da compilação.
 
 Cada execução exige uma pasta `restore` ainda inexistente. Primeiro, o projeto comum com o piloto desativado restaura as dependências existentes nas origens já configuradas. Depois, o grafo privado usa exclusivamente o diretório local como fonte e o cache recém-preparado. Confira as origens nos arquivos `project.assets.json` em `restore/base` e `restore/pilot`. Preserve o cache privado e use `--no-restore` na compilação. A versão de identidade é exata e o build confere SHA-256 do pacote de origem, do pacote restaurado e da biblioteca.
 

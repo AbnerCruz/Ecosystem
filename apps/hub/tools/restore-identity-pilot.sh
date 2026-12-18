@@ -13,6 +13,14 @@ esac
 # A fresh root per invocation. Never reuse a populated global packages folder.
 umask 077
 mkdir "$work/restore"
+# MSBuild imports are executable. Verify a private copy before either restore.
+props="$work/restore/IdentityPackage.props"
+cp "$work/feed/IdentityPackage.props" "$props.pending"
+[[ $(sha256sum < "$props.pending") == "9a72b316e998584e0f96a8ad938c738b2182a26ef87e6eb7bc1a38b012c5f1a7  -" ]] || {
+    echo "Unexpected IdentityPackage.props SHA-256" >&2
+    exit 1
+}
+mv "$props.pending" "$props"
 export NUGET_PACKAGES="$work/restore/packages"
 export NUGET_HTTP_CACHE_PATH="$work/restore/http"
 common=(--no-http-cache -p:Configuration=Release)
@@ -20,4 +28,4 @@ common=(--no-http-cache -p:Configuration=Release)
 dotnet restore "$base" "${common[@]}" --artifacts-path "$work/restore/base" -p:HubIdentityPilot=false
 # Restrict the entire graph, including Hub.Core, to the local source and the cache above.
 dotnet restore "$pilot" "${common[@]}" --artifacts-path "$work/restore/pilot" \
-    -p:HubIdentityPilot=true -p:EcoIdentityFeed="$work/feed" --source "$work/feed"
+    -p:HubIdentityPilot=true -p:EcoIdentityVerifiedProps="$props" -p:EcoIdentityFeed="$work/feed" --source "$work/feed"

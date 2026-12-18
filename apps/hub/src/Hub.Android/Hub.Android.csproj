@@ -53,7 +53,7 @@
     <AndroidSigningStorePass>$(EcoPilotStorePassRef)</AndroidSigningStorePass>
     <AndroidSigningKeyPass>$(EcoPilotKeyPassRef)</AndroidSigningKeyPass>
   </PropertyGroup>
-  <Import Project="IdentityPilot/IdentityPackage.props" Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'" />
+  <Import Project="$(EcoIdentityVerifiedProps)" Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'" />
   <ItemGroup Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>EcoPilotIssuer</_Parameter1><_Parameter2>$(EcoPilotIssuer)</_Parameter2>
