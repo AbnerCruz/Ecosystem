@@ -10,14 +10,14 @@
   "task_id": "ECO-1107",
   "component": "ecosystem",
   "state": "review",
-  "branch": "mai/s1-p00-eco-sync-candidate-20261217",
-  "base_commit": "4266fba52bfc66da409f44fe502439fb4e450cb5",
+  "branch": "mai/s1-p00-lab-core-vault-1218",
+  "base_commit": "0048704eb598ab1671445d283b829f237a1053fc",
   "commit": "7d8ca7820b6cc432a8b83796f51fc9063c91bc79",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1159",
   "files_changed": [
-    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
-    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
-    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncRecords.cs",
+    "tests/eco-sync-numa-contract/Adapter/HttpSyncAuthority.cs",
+    "tests/eco-sync-numa-contract/Adapter/SyncModel.cs",
+    "tests/eco-sync-numa-contract/Adapter/SyncRecords.cs",
     "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
     "docs/adr/README.md",
     "docs/governance/handoffs/HO-20261217-eco-s1-p00-eco-sync.json",
@@ -66,25 +66,31 @@
       "check": "Servidor/MiniClient/guarda",
       "kind": "automated",
       "result": "passed",
-      "evidence": "86/86 em 7d8ca782, .NET SDK 10.0.405 / runtime 10.0.16 com DOTNET_ROOT explícito para subprocessos; caso focal de limite 3/3."
+      "evidence": "86/86 em 7d8ca782, .NET SDK 10.0.405 / runtime 10.0.16 com DOTNET_ROOT explícito para subprocessos; caso focal de limite 3/3. Evidência anterior à variante de cofre real; não comprova o novo head."
     },
     {
       "check": "Numa Core/Kestrel/SQLite loopback",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1/1 em 7d8ca782; gravação, duplicata, leitura e isolamento via adaptador real. Não prova runtime Numa, dispositivo, UI ou release."
+      "evidence": "1/1 em 7d8ca782; gravação, duplicata, leitura e isolamento via adaptador real. Não prova runtime Numa, dispositivo, UI ou release. Evidência anterior à variante de cofre real; não comprova o novo head."
     },
     {
       "check": "Consistência de clone raso",
       "kind": "automated",
       "result": "passed",
-      "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues."
+      "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues. Evidência anterior à variante de cofre real; não comprova o novo head."
     },
     {
       "check": "CI oficial e revisão independente",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Validar no head atualizado após o delta documental; o ensaio anterior não substitui o CI oficial e nem a validação composta do integrador."
+      "evidence": "Validar no head atualizado após o delta documental; o ensaio anterior não substitui o CI oficial e nem a validação composta do integrador. Evidência anterior à variante de cofre real; não comprova o novo head."
+    },
+    {
+      "check": "Cofre Core em disco, loopback HTTP, replay, isolamento e reabertura",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar a suíte do Eco Sync e o consumidor atualizado no commit exato antes de promoção."
     }
   ],
   "known_issues": [
