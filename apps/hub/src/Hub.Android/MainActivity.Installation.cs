@@ -16,6 +16,14 @@ public sealed partial class MainActivity
     bool _checkingInstall;
     AlertDialog? _installConfirmation;
     readonly Dictionary<string, AndroidProductTrust> _approvedPackages = new();
+    IReadOnlyDictionary<string, LibraryInstallationBinding> _libraryInstallations = new Dictionary<string, LibraryInstallationBinding>();
+
+    void ClearInstallationTrust()
+    {
+        _approvedPackages.Clear();
+        _libraryInstallations = new Dictionary<string, LibraryInstallationBinding>();
+    }
+
     // Scope of Android queries, not trust: the metadata/approval remains external and must match.
     static readonly HashSet<string> VisiblePackages = ["io.lunet.studio"];
 
@@ -55,8 +63,9 @@ public sealed partial class MainActivity
             ? InstallationPolicy.Approved(candidate, decisionTask.Result) : null;
     }
 
-    async Task RefreshInstallationTrust(CancellationToken ct)
+    async Task RefreshInstallationTrust(HubSnapshot? fresh, CancellationToken ct)
     {
+        var choices = _choices;
         // Consulta isolada: um refresh cancelado não pode publicar aprovações
         // parciais nem sobrescrever o resultado de uma requisição posterior.
         var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
@@ -67,18 +76,47 @@ public sealed partial class MainActivity
         var approvals = new Dictionary<string, AndroidProductTrust>();
         // Metadata alone never expands Android visibility. Fetch decisions/current channel only for eligible products.
         var ids = candidates.Where(x => VisiblePackages.Contains(x.PackageId)).Select(x => x.ProductId).ToHashSet();
-        foreach (var choice in _choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
+        foreach (var choice in choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
         {
             ct.ThrowIfCancellationRequested();
             try { if (await LoadTrust(choice, ct) is { } approved) approvals[choice.ProductId] = approved; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception) { /* no permission fallback or cached approval */ }
         }
+        IReadOnlyDictionary<string, LibraryInstallationBinding> library = new Dictionary<string, LibraryInstallationBinding>();
+        if (fresh is { Stale: false, DistributionProfileUnavailable: false }
+            && ids.Any(id => !LibraryInstallationBinding.HasEligibleArtifact(id, choices)))
+        {
+            try
+            {
+                var decisions = await source.ReadTextAsync("docs/governance/decisions.json", ct);
+                library = LibraryInstallationBinding.Resolve(fresh, catalog, decisions, VisiblePackages, choices);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) when (e is not OutOfMemoryException) { /* não prejudica as aprovações das ações */ }
+        }
         ct.ThrowIfCancellationRequested();
         if (_destroyed) return;
-        _approvedPackages.Clear();
+        ClearInstallationTrust();
         foreach (var (productId, approved) in approvals) _approvedPackages[productId] = approved;
+        _libraryInstallations = library;
         UpdateInstallationControls();
+        RenderLibrary();
+    }
+
+    InstalledObservation ObserveLibraryInstallation(string productId)
+    {
+        // A projeção de leitura não entra em nenhum controle/ação do instalador.
+        try
+        {
+            if (_libraryInstallations.TryGetValue(productId, out var readOnly))
+                return readOnly.Observe(package => HubInstaller.Installed(this, package));
+            return _approvedPackages.TryGetValue(productId, out var trust)
+                ? InstallationPolicy.ObserveInstalled(trust, HubInstaller.Installed(this, trust.PackageId))
+                : new(InstalledObservationState.Unverified);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        { return new(InstalledObservationState.Unverified); }
     }
 
     void UpdateInstallationControls()
@@ -93,14 +131,14 @@ public sealed partial class MainActivity
         bool installedUnavailable = false;
         try { if (trust is not null) installed = HubInstaller.Installed(this, trust.PackageId); }
         catch (Exception) { installedUnavailable = true; }
+        var observation = installedUnavailable ? new InstalledObservation(InstalledObservationState.Unverified)
+            : InstallationPolicy.ObserveInstalled(trust, installed);
         _install!.Enabled = !_refreshing && !busy && !transfer.Active && !installedUnavailable && trust is not null && downloadMatches;
-        _install.Text = installed is null ? "Instalar" : "Atualizar";
+        _install.Text = observation.ActionText;
         _openProduct!.Enabled = !_refreshing && _installConfirmation is null && !_checkingInstall && trust is not null && installed is not null && InstallationPolicy.TrustedPackage(trust, installed);
         _cancelInstall!.Enabled = _checkingInstall || HubInstaller.Preparing || HubInstaller.HasOperation(this);
         _installationStatus.Text = (trust is null ? "Instalação/abertura bloqueadas: identidade ou certificado sem aprovação atual. Canal independente continua disponível."
-            : installedUnavailable ? "Estado instalado indisponível; instalação bloqueada."
-            : installed is null ? "Pacote não encontrado/acessível no Android."
-            : $"Instalado: {installed.VersionName ?? "versão sem nome"} ({installed.VersionCode}).") + "\n" + HubInstaller.Message;
+            : observation.StatusText + (installedUnavailable ? " Instalação bloqueada." : "")) + "\n" + HubInstaller.Message;
     }
 
     async void ConfirmInstallation()
@@ -119,8 +157,9 @@ public sealed partial class MainActivity
             if (_destroyed || ct.IsCancellationRequested) return;
             if (trust is null) { HubInstaller.SetMessage("Aprovação/canal atual indisponível. Não foi iniciada instalação."); return; }
             var installed = HubInstaller.Installed(this, trust.PackageId);
-            _installConfirmation = new AlertDialog.Builder(this).SetTitle(installed is null ? "Instalar " + choice.ProductName : "Atualizar " + choice.ProductName)
-                .SetMessage($"{trust.PackageId}\n{choice.Tag}\nInstalado: {installed?.VersionName ?? "não encontrado"}\n"
+            var observation = InstallationPolicy.ObserveInstalled(trust, installed);
+            _installConfirmation = new AlertDialog.Builder(this).SetTitle($"{observation.ActionText}: {choice.ProductName}")
+                .SetMessage($"{trust.PackageId}\n{choice.Tag}\n{observation.StatusText}\n"
                     + "O pacote e os bytes serão reconferidos. A confirmação do Android ainda será necessária."
                     + (trust.PublicDevelopmentKey ? "\nChave pública de desenvolvimento: não comprova autoria." : ""))
                 .SetNegativeButton("Cancelar", (_, _) => { })
@@ -171,5 +210,11 @@ public sealed partial class MainActivity
         finally { _checkingInstall = false; if (!_destroyed) UpdateInstallationControls(); }
     }
 
-    void InstallationChanged() => RunOnUiThread(() => { if (!_destroyed && !_startupFailed) { UpdateInstallationControls(); UpdateDownloadControls(); } });
+    void InstallationChanged() => RunOnUiThread(() =>
+    {
+        if (_destroyed || _startupFailed) return;
+        UpdateDownloadControls(); // também atualiza os controles de instalação
+        RenderLibrary();
+        _releaseNotes?.Refresh(_snapshot, _refreshing);
+    });
 }

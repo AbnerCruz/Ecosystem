@@ -12,7 +12,7 @@ using System.Globalization;
 namespace HubApp;
 
 /// <summary>Widgets nativos: nunca WebView/HTML executável; dados e estados vêm das projeções do Core.</summary>
-sealed class ReleaseNotesDialogs(Activity activity)
+sealed class ReleaseNotesDialogs(Activity activity, Func<string, InstalledObservation> observeInstallation)
 {
     AlertDialog? _historyDialog;
     AlertDialog? _detailsDialog;
@@ -20,8 +20,9 @@ sealed class ReleaseNotesDialogs(Activity activity)
     ProductReleaseHistory? _history;
     int _visible = 10;
 
-    public void ShowHistory(ProductReleaseHistory history)
+    public void ShowHistory(HubSnapshot? snapshot, string productId, bool loading)
     {
+        var history = ReadHistory(snapshot, productId, loading);
         Dismiss();
         _history = history; _visible = 10;
         _historyContent = Column();
@@ -37,18 +38,18 @@ sealed class ReleaseNotesDialogs(Activity activity)
     public void Refresh(HubSnapshot? snapshot, bool loading)
     {
         if (_historyDialog?.IsShowing != true || _history is null) return;
-        _history = ReleaseHistoryBuilder.Build(snapshot, _history.ProductId, _history.InstalledVersion, loading);
+        _history = ReadHistory(snapshot, _history.ProductId, loading);
         RenderHistory();
     }
+
+    ProductReleaseHistory ReadHistory(HubSnapshot? snapshot, string productId, bool loading) =>
+        ReleaseHistoryBuilder.Build(snapshot, productId, observeInstallation(productId).AsHistoryVersion(), loading);
 
     void RenderHistory()
     {
         if (_historyContent is not { } content || _history is not { } history) return;
         content.RemoveAllViews();
-        Text(content, $"Versão no SOURCE: {history.SourceVersion.Value ?? "indisponível"}"
-            + (history.SourceVersion.Availability == Availability.Stale ? " (último estado)" : ""));
-        Text(content, $"Instalada: {history.InstalledVersion.Value ?? "não conhecida — ainda não consultada"}"
-            + (history.InstalledVersion.Availability == Availability.Stale ? " (último estado)" : ""));
+        Text(content, history.InstalledVersion.Note ?? "Instalação não verificada.");
         Text(content, history.Releases.Count == 0 ? "Mais recente publicada: indisponível"
             : $"Mais recente publicada: {history.Releases[0].Version}" + (history.Releases[0].Release.Prerelease ? " (pré-lançamento)" : ""));
         if (history.Refreshing) Text(content, "Atualizando releases…");

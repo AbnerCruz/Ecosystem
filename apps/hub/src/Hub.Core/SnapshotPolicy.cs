@@ -15,8 +15,14 @@ public static class SnapshotPolicy
     {
         if (fresh is { Products.Count: > 0 })
         {
+            // Sem perfil atual válido não sabemos se os canais mudaram. Mostre a
+            // indisponibilidade sem reusar um canal antigo nem apagar o último cache.
+            var cachedHistory = SnapshotCache.Load(cachedJson);
+            if (fresh.DistributionProfileUnavailable && cachedHistory is { DistributionProfileUnavailable: false })
+                return new SnapshotChoice(fresh, null);
+
             // Uma falha parcial não apaga releases confiáveis; nunca cruza canais ou transforma vazio válido em fallback.
-            if (SnapshotCache.Load(cachedJson) is { } cachedHistory)
+            if (cachedHistory is not null)
             {
                 var releases = fresh.ProductReleases.ToDictionary(x => x.Key, x => x.Value);
                 foreach (var (id, failed) in fresh.ProductReleases)
