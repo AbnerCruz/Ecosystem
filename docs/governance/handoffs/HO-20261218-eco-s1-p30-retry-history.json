@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p30-retry-history",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T21:44:36.634Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p30-retry-history",
+  "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
+  "commit": "cc46c354b9daa28b50370cdb6ff461d36f7a8ef4",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Android/ConversationHistoryCatchUp.cs",
+    "apps/institution/src/Institution.Android/Screens.cs",
+    "apps/institution/tests/Institution.Tests/ConversationHistoryCatchUpTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p30-retry-history.json"
+  ],
+  "work_completed": [
+    "Validar a página incremental antes de exibir, acionar o aviso existente em caso de erro e atualizar o cursor após AddView."
+  ],
+  "verification": [
+    {
+      "check": "ConversationHistoryCatchUpTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "9/9 sem omissões no projeto temporário .NET 10 com xUnit 3.2.2 e fontes do auxiliar e testes. Duas regressões reproduzidas antes em #1113 comentário 7854162727. Retomada exibe 1, 2, 3 uma vez."
+    }
+  ],
+  "known_issues": [
+    "Sem execução da tela Android nesta bancada."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI, manter rascunho até diagnóstico e revisão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Páginas sintéticas locais sem uso de serviço externo."
+    }
+  ]
+}
