@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p34-consumer",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T21:24:44Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p34-receipt",
+  "base_commit": "525ec67f458561e7558f6558a5ba2116448d7dc6",
+  "commit": "5871b6b24c66e37cb5f1dc0b53bf044e0d7cda7c",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/p30-http.py",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Ecosystem.Sync.MiniClient.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Program.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/ReceiptReader.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDProcessTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p34-consumer.json"
+  ],
+  "work_completed": [
+    "O mesmo MiniClient retoma a fila após interrupção de processo e lê texto por recibos de mensagem e artefato no v1. A opção --consumer do teste HTTP preserva o modo P30 original."
+  ],
+  "verification": [
+    {
+      "check": "ProvaD* Release",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "91d8027b, 9/9. #1113 comentário 7853662048. Reentrada após accepted com replay duplicate e cursor preservado."
+    },
+    {
+      "check": "P30 HTTP com --consumer",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5871b6b2, Python -O, #1113 comentário 7853744083. Reabertura, conteúdo, recibo e hash divergentes, 403 e 401."
+    }
+  ],
+  "known_issues": [
+    "Loopback com identidades sintéticas e artefato textual do titular. Sem identidade operacional, jobs de IA ou concessão entre produtos. P34/P53 parciais."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão da Mai antes do integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Consumidor sem referência de projeto ao Numa, à Mai ou ao servidor. Testes usam apenas HTTP local e dados descartáveis."
+    }
+  ]
+}
