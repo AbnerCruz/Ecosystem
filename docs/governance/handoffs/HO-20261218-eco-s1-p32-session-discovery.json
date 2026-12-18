@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p32-session-discovery",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T07:27:32Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p32-session-discovery-1218",
+  "base_commit": "84a702293a747f0c566d32a7bf462c63499ed9a4",
+  "commit": "40c37927bde1b43bbf66db69bdd50294e41245de",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "tests/P32Numa/P32Numa.csproj",
+    "tests/P32Numa/Program.cs",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/SessionHost.cs",
+    "tests/P32Numa/SyntheticSession.cs",
+    "tests/P32Numa/build-lab.sh",
+    "tests/P32Numa/packages.lock.json",
+    "tests/P32Numa/session.py",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p32-session-discovery.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — NumaMessagesLab descobre capacidades v1 na origem fornecida pelo host, verifica instância e principal via whoami e permite escolher conversas da conta em Mensagens. O host de teste compõe AccountSession de Ecosystem.Identity.Client e encerra o escopo da caixa ao sair."
+  ],
+  "verification": [
+    {
+      "check": "Release tests/P32Numa/build-lab.sh, SDK 10.0.405, cache local e Identity.Client e2e3d862",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero avisos e erros."
+    },
+    {
+      "check": "python3 -O tests/P32Numa/session.py conforme README, Avalonia headless 360x640, servidor 94eee242 em loopback",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Três grupos passaram. Duas conversas permitidas, terceira excluída, troca de principal recusada na renovação, escolha por ponteiro, uma resposta confirmada pelo par com autoria por ID apesar de nomes iguais. Encerramento do escopo fechou o painel."
+    }
+  ],
+  "known_issues": [
+    "Emissão sintética apenas no harness. Credencial local opaca, sem comprovação criptográfica de JWT ou propagação de logout do IdP. Sem validação Android instalada."
+  ],
+  "blockers": [
+    "Faltam origem confiável fornecida pelo host nativo, sessão Eco nativa e aceitação de credencial Eco no servidor de Mensagens."
+  ],
+  "next_actions": [
+    "Mai revisa composição e dependências. Validar encerramento da sessão pelo host nativo e troca entre superfícies instaladas antes do aceite."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Prova de laboratório sobre o cliente compartilhado. Não equivale à instalação Android."
+    }
+  ]
+}
