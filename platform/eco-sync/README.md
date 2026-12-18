@@ -54,9 +54,24 @@ Autoria: cada revisão leva `author` (aditivo, opcional), carimbado pelo servido
 outra rede e TLS mudam o número. Servem apenas para mostrar que o desenho não tem um gargalo evidente em escala de
 protótipo. O valor da última execução é impresso pelo teste (`ECO_SYNC_CAPACITY_OUT` grava em arquivo).
 
+## Composição P10/P12 em loopback
+
+O cenário HTTP persistente de `OidcPrincipalTests` chama `VerifiedSyncHost.CreateLaboratory` no servidor.
+O chamador confiável fornece uma raiz privada absoluta por instância, emissor HTTPS, audiência, chaves RSA
+públicas fixadas e clientes autorizados. A rotação das chaves requer substituir a composição.
+O caminho de `VerifiedSyncHost.AuthorizationPath` é provisionado separadamente pelo operador do laboratório.
+A inicialização exige a base de autorização existente e usa a mesma autoridade para grants e revogações.
+A presença de tokens estáticos impede essa composição. A entrada padrão em `Program.cs` continua isolada.
+
+O diretório do histórico e das permissões varia com emissor e audiência. A separação depende da integridade
+da raiz privada. Não copiar bases entre diretórios nem permitir que terceiros substituam os arquivos.
+Como o laboratório admite um histórico novo, a ausência de `history.db` permite criar um arquivo vazio.
+Essa inicialização não garante recuperação de uma instância existente. A implantação permanece desativada
+até a decisão conjunta de IdP, banco e hospedagem da [DEC-0074](../../docs/governance/responses/DEC-0074.md).
+
 ## Limites (leia antes de usar)
 
-- **Sem provedor de identidade real.** O único resolvedor é `DevStaticTokenResolver`: tokens estáticos em memória, sem
+- **Sem provedor de identidade real.** A entrada padrão usa somente `DevStaticTokenResolver` com tokens estáticos em memória, sem
   hash, expiração ou rotação, **somente desenvolvimento e teste**. O servidor se recusa a iniciar sem `ECO_SYNC_DEV_TOKENS`.
   O IdP é decisão aberta (ADR-0053).
 - **Sem TLS.** A inicialização recusa endereços externos para o perfil de tokens estáticos; terminação TLS fica para a implantação (decisão aberta).

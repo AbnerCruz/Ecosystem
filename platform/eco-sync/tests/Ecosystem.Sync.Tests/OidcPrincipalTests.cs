@@ -193,19 +193,31 @@ public sealed class OidcPrincipalTests
     {
         var i = new Issuing();
         var dir = Directory.CreateTempSubdirectory("eco-sync-oidc-").FullName;
-        var path = Path.Combine(dir, "authz.db");
+        var path = VerifiedSyncHost.AuthorizationPath(dir, Issuer, Audience);
+        var publicKey = new RsaSecurityKey(i.Key.Rsa.ExportParameters(false)) { KeyId = i.Key.KeyId };
+        Microsoft.AspNetCore.Builder.WebApplication Compose(string issuer = Issuer, string audience = Audience) =>
+            VerifiedSyncHost.CreateLaboratory(dir, issuer, audience, [publicKey], ["numa-android", "numa-desktop"]);
+        if (persistent)
+        {
+            Assert.Throws<InvalidOperationException>(() => Compose());
+            Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+        }
         var provisioned = persistent ? new SqliteAuthorization(path) : null;
-        var authority = persistent ? SqliteAuthorization.OpenExisting(path) : null;
         void Grant(string subject, SpaceAccess access)
         {
             if (provisioned is null) i.Grants.Grant(subject, "space-a", access);
             else provisioned.Grant(subject, "space-a", access, "test-operator");
         }
         Grant("conta-a", SpaceAccess.ReadWrite);
-        var resolver = authority is null ? i.Resolver : new LabAccessTokenResolver(Issuer, Audience,
-            new RsaSecurityKey(i.Key.Rsa.ExportParameters(false)) { KeyId = i.Key.KeyId }, ["numa-android", "numa-desktop"], authority, authority);
-        var app = EcoSyncServer.CreateLaboratory(new EcoSyncOptions
-            { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = "http://127.0.0.1:0" }, resolver);
+        if (persistent)
+        {
+            Assert.Throws<InvalidOperationException>(() => Compose(Issuer + "/other"));
+            Assert.Throws<InvalidOperationException>(() => Compose(audience: Audience + "-other"));
+            Assert.Throws<ArgumentException>(() => VerifiedSyncHost.CreateLaboratory(dir, Issuer, Audience, [publicKey], []));
+            Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "history.db")));
+        }
+        var app = persistent ? Compose() : EcoSyncServer.CreateLaboratory(new EcoSyncOptions
+            { DatabasePath = Path.Combine(dir, "eco-sync.db"), Url = "http://127.0.0.1:0" }, i.Resolver);
         await app.StartAsync(Ct);
         try
         {
