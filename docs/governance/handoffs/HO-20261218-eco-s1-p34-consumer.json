@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261218-eco-s1-p34-consumer",
   "category": "HANDOFF",
-  "timestamp": "2026-12-18T21:24:44Z",
+  "timestamp": "2026-12-18T21:54:14.424Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,9 +11,9 @@
   "component": "ecosystem",
   "state": "review",
   "branch": "codex/s1-p34-receipt",
-  "base_commit": "525ec67f458561e7558f6558a5ba2116448d7dc6",
+  "base_commit": "de3870d1d23331120556c903b9158ef94336781a",
   "commit": "5871b6b24c66e37cb5f1dc0b53bf044e0d7cda7c",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1168",
   "files_changed": [
     "apps/institution/tests/p30-http.py",
     "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Ecosystem.Sync.MiniClient.csproj",
@@ -48,6 +48,7 @@
   ],
   "decisions_required": [],
   "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
     "docs/governance/responses/DEC-0077.md",
     "docs/eco/17-Contratos.md"
   ],
@@ -55,6 +56,10 @@
     {
       "id": "NN-022",
       "evidence": "Consumidor sem referência de projeto ao Numa, à Mai ou ao servidor. Testes usam apenas HTTP local e dados descartáveis."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053, seção Decisão, cobre o MiniClient independente e a reentrada no contrato Eco Sync de laboratório. Para P34, DEC-0077 e 17-Contratos delimitam histórico e permissões. A opção receipt verifica em loopback os comandos existentes messages.list e artifacts.read com autorização separada. Sem novo contrato, autoridade, transporte operacional ou cadastro de Product."
     }
   ]
 }
