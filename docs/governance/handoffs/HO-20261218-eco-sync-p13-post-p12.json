@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-sync-p13-post-p12",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T18:53:03.836Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-p13-post-p12-1218",
+  "base_commit": "5e55958013dc2ed5c50231d3c037a5b4758669af",
+  "commit": "a632a421f9cafd7e24a7e57279cb4e03b43a63ba",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/BackupSet.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedRecovery.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Wire.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/BackupSetTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-sync-p13-post-p12.json"
+  ],
+  "work_completed": [
+    "Reaplicação por blobs do delta P13, sem trazer handoffs de outra ancestralidade. Recuperação offline em destino novo, com recibo independente, interseção de concessões e união de revogações."
+  ],
+  "verification": [
+    {
+      "check": "Comparação dos blobs GitHub e composição da branch",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Dez caminhos de código/teste/documentação equivalentes aos blobs de e4ab0c14 e bases prévias idênticas por caminho. A prova Release 109/109 e interrupção foram verificadas no antecedente, não repetidas neste candidato."
+    }
+  ],
+  "known_issues": [
+    "Exige serviço parado, diretórios privados, recibo protegido separadamente e autoridade atual íntegra. Perda total da autoridade não coberta."
+  ],
+  "blockers": [
+    "P12 #1165 ainda em rascunho. Candidato exato não compilado; depende de revisão e CI após P12. DEC-0074 pendente para implantação."
+  ],
+  "next_actions": [
+    "Após P12, verificar composição sobre a main, executar validação exata e seguir fluxo oficial. Sem reconciliação automática de clientes."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Operação offline em destino ausente. Recibo divergente e histórico incompleto bloqueiam recuperação ou abertura."
+    }
+  ]
+}
