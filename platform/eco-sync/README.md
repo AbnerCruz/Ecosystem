@@ -65,9 +65,29 @@ A presença de tokens estáticos impede essa composição. A entrada padrão em 
 
 O diretório do histórico e das permissões varia com emissor e audiência. A separação depende da integridade
 da raiz privada. Não copiar bases entre diretórios nem permitir que terceiros substituam os arquivos.
-Como o laboratório admite um histórico novo, a ausência de `history.db` permite criar um arquivo vazio.
-Essa inicialização não garante recuperação de uma instância existente. A implantação permanece desativada
+O host verificado exige as duas bases provisionadas. Para uma instância nova, o operador inicializa
+explicitamente o histórico em `VerifiedSyncHost.HistoryPath` e a autorização em
+`VerifiedSyncHost.AuthorizationPath`. A falta de histórico impede abrir a instância.
+A implantação permanece desativada
 até a decisão conjunta de IdP, banco e hospedagem da [DEC-0074](../../docs/governance/responses/DEC-0074.md).
+
+## Recuperação offline da composição verificada (P13)
+
+Com o serviço parado e diretórios privados sob custódia, `VerifiedSyncHost.BackupOffline` reserva
+ambas as bases contra gravação enquanto `BackupSet` copia e confere os arquivos. Guarde o recibo
+de origem e hash do manifesto separadamente, em local confiável. O hash não autentica a origem sozinho.
+
+`VerifiedSyncHost.RestoreOffline` exige o recibo, a raiz original com a autoridade atual acessível
+e uma nova raiz de recuperação. O conjunto precisa incluir ambas as bases. O fluxo preserva a união
+das revogações e só conserva concessões presentes nos dois momentos, pelo menor acesso. Recusa um
+titular do backup que não seja mais o titular atual. Não transfere concessões posteriores ao histórico antigo.
+Verifique os acessos antes de qualquer retomada. Perder a autoridade atual exige recuperação separada e
+impede este procedimento. Um arquivo antigo não substitui a fonte atual de revogações.
+
+A restauração usa os dois arquivos de `BackupSet` dentro de um diretório temporário irmão do destino
+e publica o diretório por renomeação sem sobrescrever. Sob interrupção, mantenha resíduos em quarentena
+offline. Não há garantia de durabilidade sob perda de energia, nem autorização de implantação ou execução
+em produção. A interface de rede e a entrada padrão permanecem inalteradas.
 
 ## Limites (leia antes de usar)
 
