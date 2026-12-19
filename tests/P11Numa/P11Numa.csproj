@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);NUMA_IDENTITY_PILOT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj" />
+    <Compile Include="../../apps/urbe/csharp/src/Urbe.Android/NumaRefreshStore.cs" Link="NumaRefreshStore.cs" />
+  </ItemGroup>
+</Project>
