@@ -399,8 +399,13 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                             if (mine is not null) rebuild = true;
                         }
                     }
-                    _journal.Cursor = page.NextCursor ?? _journal.Cursor;
-                    _journal.Save();
+                    var next = page.NextCursor ?? _journal.Cursor;
+                    // An interrupted save can leave the in-memory cursor ahead of disk.
+                    if (page.Deltas.Count != 0 || next != _journal.Cursor || _journal.SaveIncomplete)
+                    {
+                        _journal.Cursor = next;
+                        _journal.Save();
+                    }
                 }
                 if (!page.HasMore) break;
             }
@@ -548,6 +553,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     sealed class Journal
     {
         string _path = "";
+        public bool SaveIncomplete { get; private set; }
         public string ReplicaId { get; private set; } = "";
         public string? Cursor { get; set; }
         /// <summary>Hash of the server and space this journal belongs to (null until the first sync).</summary>
@@ -573,6 +579,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         /// <summary>Atomic: written to a temporary file, flushed to disk, then moved over the old journal.</summary>
         public void Save()
         {
+            SaveIncomplete = true;
             var o = new JsonObject
             {
                 ["format"] = "numa.data.sync-journal/1", ["replicaId"] = ReplicaId, ["cursor"] = Cursor, ["space"] = Space,
@@ -587,6 +594,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             var bytes = Encoding.UTF8.GetBytes(o.ToJsonString());
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
             File.Move(tmp, _path, overwrite: true);
+            SaveIncomplete = false;
         }
     }
 }
