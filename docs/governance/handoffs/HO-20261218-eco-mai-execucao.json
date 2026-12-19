@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-mai-execucao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T19:58:49.727Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/eco-mai-1107-1218",
+  "base_commit": "6d1a8c3628f959bfdc054615ddeb5cb7be34d8d6",
+  "commit": "313e8d1614853c393630701bc0bfc5cc2c5ec206",
+  "pr": null,
+  "files_changed": [
+    "AGENTS.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/governance/handoffs/HO-20261218-eco-mai-execucao.json"
+  ],
+  "work_completed": [
+    "A pedido do proprietário, organizei a entrada da #1107 e o roteiro de gestão pela Mai. Mantidos #1113, as regras de integração e os critérios de S1.",
+    "Orientação operacional registrada no #1109, comentário 7851762112."
+  ],
+  "verification": [
+    {
+      "check": "Leitura de retorno dos três arquivos e comparação das 23 invariantes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Conteúdo idêntico ao enviado. AGENTS.md da seção 2 ao fim inalterado em relação à base.",
+      "tested_commit": "313e8d1614853c393630701bc0bfc5cc2c5ec206"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Sem SDK local. Aguardando CI oficial."
+    }
+  ],
+  "known_issues": [
+    "A publicação no #1109 não comprova leitura ou execução pela Mai."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir CI e integração oficial. Mai continua S1 no #1113 independentemente desta alteração documental."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ecosystem.json",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/decisions.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Quadro único #1113 preservado."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Orientação no #1109 e handoff próprio."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Roteiro registrado em Git."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Roteiro remete às fontes e mantém leituras obrigatórias."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma decisão arquitetural aprovada."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Separadas as provas de CI, aparelho e publicação."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Aceite por evidência em cada saída de S1."
+    }
+  ]
+}
