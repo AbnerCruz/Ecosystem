@@ -76,6 +76,7 @@ public sealed class AgentRunner(Platform p)
         var maxOut = int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048;
         var estIn = (messages.ToJsonString().Length + tools.ToJsonString().Length) / 3 + 64;
 
+        if (stop.IsCancellationRequested) return;
         List<Platform.Hold>? holds = null; string? why = null;
         Fenced(lease, (c, tx) =>
         {
@@ -88,23 +89,36 @@ public sealed class AgentRunner(Platform p)
             Journal.Event(c, tx, p.Clock, "execution.running", actor, lease.ExecutionId, agent["home_org_id"] as string, new JsonObject { ["step"] = step });
         });
         if (holds == null) { Wait(lease, why!); return; }
-        p.NotifyEvents();
 
         ModelReply reply;
+        bool dispatched = false;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
         p.Running[lease.ExecutionId] = cts;
         try
         {
+            p.NotifyEvents();
             var adapter = ChatCompletionsAdapter.Resolve(p, provider);
+            cts.Token.ThrowIfCancellationRequested();
+            dispatched = true;
             reply = await adapter.CompleteAsync(model, messages, tools, maxOut, cts.Token);
         }
         catch (OperationCanceledException)
         {
-            Fenced(lease, (c, tx) => p.Settle(c, tx, lease.ExecutionId, holds, provider, null, null, null));
+            Fenced(lease, (c, tx) =>
+            {
+                if (dispatched) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
+                else p.ReleaseHolds(c, tx, holds);
+            });
             if (stop.IsCancellationRequested) return; // shutdown: lease expires, another worker resumes
             Finish(lease, "cancelled"); return;
         }
-        catch (ProviderException ex) { HandleProviderFailure(lease, provider, holds, ex); return; }
+        catch (ProviderException ex) { HandleProviderFailure(lease, provider, holds, ex, dispatched); return; }
+        catch when (!dispatched)
+        {
+            // This worker still knows no call was made. A later worker cannot infer that from a hold.
+            Fenced(lease, (c, tx) => p.ReleaseHolds(c, tx, holds));
+            throw;
+        }
         finally { p.Running.TryRemove(lease.ExecutionId, out _); }
 
         var msg = reply.Message;
@@ -112,12 +126,10 @@ public sealed class AgentRunner(Platform p)
         Fenced(lease, (c, tx) =>
         {
             p.Settle(c, tx, lease.ExecutionId, holds, provider, reply.InputTokens, reply.OutputTokens, reply.ReportedCost);
-            var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", lease.ExecutionId)) as string);
+            var usage = CountCall(c, tx, lease.ExecutionId, reply.InputTokens is null || reply.OutputTokens is null);
             usage["input_tokens"] = (usage["input_tokens"]?.GetValue<long>() ?? 0) + (reply.InputTokens ?? 0);
             usage["output_tokens"] = (usage["output_tokens"]?.GetValue<long>() ?? 0) + (reply.OutputTokens ?? 0);
-            usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
             if (reply.ReportedCost != null) usage["reported_cost"] = Platform.DecS(Platform.Dec(usage["reported_cost"]?.ToString() ?? "0") + reply.ReportedCost.Value);
-            if (reply.InputTokens == null) usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
             messages.Add(msg.DeepClone());
             cp["messages"] = messages;
             if (calls is { Count: > 0 })
@@ -312,12 +324,29 @@ public sealed class AgentRunner(Platform p)
         return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
     }
 
-    private void HandleProviderFailure(Lease lease, Dictionary<string, object?> provider, List<Platform.Hold> holds, ProviderException ex)
+    private static JsonObject CountCall(SqliteConnection c, SqliteTransaction tx, string id, bool unknown)
+    {
+        var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", id)) as string);
+        usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
+        if (unknown) usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+        return usage;
+    }
+
+    private void SettleUnreported(SqliteConnection c, SqliteTransaction tx, string id, List<Platform.Hold> holds, Dictionary<string, object?> provider)
+    {
+        p.Settle(c, tx, id, holds, provider, null, null, null);
+        // Count the attempt once across all scopes. Keep reported_cost for provider measurements.
+        var usage = CountCall(c, tx, id, unknown: true);
+        Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
+            ("$u", J.S(usage)), ("$n", Ids.Ts(p.Clock.Now)), ("$i", id));
+    }
+
+    private void HandleProviderFailure(Lease lease, Dictionary<string, object?> provider, List<Platform.Hold> holds, ProviderException ex, bool dispatched)
     {
         var now = p.Clock.Now;
         Fenced(lease, (c, tx) =>
         {
-            if (ex.Kind == ProviderFailure.UnknownOutcome) p.Settle(c, tx, lease.ExecutionId, holds, provider, null, null, null);
+            if (dispatched && ex.Kind == ProviderFailure.UnknownOutcome) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
             else p.ReleaseHolds(c, tx, holds);
             Db.Exec(c, tx, "UPDATE providers SET last_error=$e, updated_at=$n WHERE id=$i", ("$e", ex.Kind + ": " + Platform.Truncate(ex.Message, 300)), ("$n", Ids.Ts(now)), ("$i", provider["id"]));
             Platform.LogExec(c, tx, lease.ExecutionId, "provider_error", new JsonObject { ["kind"] = ex.Kind.ToString(), ["message"] = Platform.Truncate(p.Secrets.Scrub(ex.Message), 600) }, Ids.Ts(now));
