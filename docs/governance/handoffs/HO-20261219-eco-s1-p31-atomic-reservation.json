@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261219-eco-s1-p31-atomic-reservation",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-19T16:01:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p31-atomic-reservation",
+  "base_commit": "2604a21cc4217835f9feb8149ae5d5dc59601fa7",
+  "commit": "000ba9705084a7d1d839aa8d9862ad79053c76ad",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/tests/Institution.Tests/AtomicBudgetTests.cs",
+    "docs/governance/handoffs/HO-20261219-eco-s1-p31-atomic-reservation.json"
+  ],
+  "work_completed": [
+    "Reserve valida todos os escopos e unidades na transação de escrita antes de reservar. Uma recusa deixa a execução em espera sem bloquear saldo nas demais contas."
+  ],
+  "verification": [
+    {
+      "check": "AtomicBudgetTests e BudgetTests (.NET 10 Release)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Prova reaproveitada de f84c330b (local, #1113 comentário 7869774682). 2/2. Antes, restavam 7.619 de 10.000 sem chamada. Após a correção, 10.000 na recusa e 9.880 após a retomada da mesma execução com uma chamada sintética. Na disputa, 5 de 20 reservas de 2.000 couberam no saldo de 10.000."
+    },
+    {
+      "check": "Comparação Git da composição após #1175",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "000ba9705084a7d1d839aa8d9862ad79053c76ad",
+      "evidence": "Mesma árvore Institution.Core 3a417291 e mesmos blobs AtomicBudgetTests.cs 0ecf43d4 e ExecutionTests.cs 59170521. Só o teste de processo e o handoff de #1175 foram acrescentados pela nova base."
+    }
+  ],
+  "known_issues": [
+    "Não reconcilia reservas anteriores nem garante cobrança única em interrupções externas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar a candidata separada de #1175 antes do fluxo oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md",
+    "apps/institution/SPEC.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "SQLite descartável e modelo sintético. Nenhum gasto ou alteração retroativa."
+    }
+  ]
+}
