@@ -110,32 +110,48 @@ public sealed partial class MainView
                 if (!Current(session) || _syncingTables) return Task.CompletedTask;
                 var version = _panelVersion;
                 var panel = AccountTables ??= new TypedDataPanel(new AccountTableStore(session,
-                    () => Current(session) && version == _panelVersion && !_syncingTables)) { ZIndex = 3 };
+                    () => Current(session) && version == _panelVersion && !_syncingTables), SyncOpenTablesAsync) { ZIndex = 3 };
                 panel.SetSyncText("Espaço da Conta Eco. Alterações ficam na fila deste aparelho até sincronizar.");
                 if (!_stage.Children.Contains(panel)) _stage.Children.Add(panel);
                 panel.IsVisible = true;
                 return Task.CompletedTask;
             }),
-            new DialogItem("Sincronizar tabelas da conta", Detail: "Enviar pendências e consultar o espaço", Run: async () =>
-            {
-                if (!Current(session) || _syncingTables || AccountTables is { IsVisible: true }) return;
-                _syncingTables = true;
-                RemoveAccountPanel();
-                try
-                {
-                    var result = await session.SyncAsync();
-                    if (!Current(session)) return;
-                    if (result.Interrupted || result.OtherSpace || result.Error != null || result.Rejected > 0)
-                        ShowLifeNotice($"Sincronização incompleta. Pendentes: {result.Pending}. Recusadas: {result.Rejected}.", ToastKind.Warning);
-                    else ShowLifeNotice($"Tabelas da conta: {result.Applied} aplicadas, {result.Pending} pendentes.");
-                }
-                catch (Exception ex) when (ex is IOException or HttpRequestException or DataStoreException or OperationCanceledException or ObjectDisposedException)
-                {
-                    if (Current(session)) ShowLifeNotice("Não foi possível sincronizar as tabelas da conta.", ToastKind.Warning);
-                }
-                finally { if (_accountTables == session) _syncingTables = false; }
-            })
+            new DialogItem("Sincronizar tabelas da conta", Detail: "Enviar pendências e consultar o espaço", Run: SyncOpenTablesAsync)
         ];
+
+        async Task SyncOpenTablesAsync()
+        {
+            if (!Current(session) || _syncingTables) return;
+            var panel = AccountTables;
+            if (panel?.Table.HasCellDraft == true)
+            {
+                ShowLifeNotice("Confirme a edição da célula antes de sincronizar.", ToastKind.Warning);
+                return;
+            }
+            if (panel != null) panel.Table.IsEnabled = false;
+            _syncingTables = true;
+            try
+            {
+                var result = await session.SyncAsync();
+                if (!Current(session)) return;
+                if (result.Interrupted || result.OtherSpace || result.Error != null || result.Rejected > 0)
+                    ShowLifeNotice($"Sincronização incompleta. Pendentes: {result.Pending}. Recusadas: {result.Rejected}.", ToastKind.Warning);
+                else ShowLifeNotice($"Tabelas da conta: {result.Applied} aplicadas, {result.Pending} pendentes.");
+            }
+            catch (Exception ex) when (ex is IOException or HttpRequestException or DataStoreException or OperationCanceledException or ObjectDisposedException)
+            {
+                if (Current(session)) ShowLifeNotice("Não foi possível sincronizar as tabelas da conta.", ToastKind.Warning);
+            }
+            finally
+            {
+                if (_accountTables == session) _syncingTables = false;
+                if (panel != null && AccountTables == panel && Current(session))
+                {
+                    panel.Table.IsEnabled = true;
+                    panel.Table.Refresh();
+                }
+            }
+        }
     }
 
     // The synchronous grid never owns the queue. Stale controls cannot redirect edits into a new session.

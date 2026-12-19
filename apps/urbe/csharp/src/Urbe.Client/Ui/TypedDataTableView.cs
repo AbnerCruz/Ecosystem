@@ -26,6 +26,8 @@ public sealed class TypedDataTableView : Border
     private readonly StackPanel _root = new() { Spacing = UrbeTokens.Space.M };
     private readonly TextBlock _error;
     private readonly Dictionary<string, TextBox> _news = [];
+    private readonly List<(TextBox Cell, string? Original)> _cells = [];
+    internal bool HasCellDraft => _cells.Any(c => c.Cell.Text != c.Original);
     private readonly TextBox _name, _columns;
     private readonly StackPanel _create;
     private readonly Dictionary<string, Control> _focusable = [];
@@ -104,14 +106,14 @@ public sealed class TypedDataTableView : Border
             var values = ToValues(def, new Dictionary<string, string> { [field] = text }, keepEmpty: true);
             _store.Commit([DataOp.Update(def.Name, rowId, revision, values)]);
             Fail(null);
-            Rebuild();
+            Refresh();
             Changed?.Invoke();
             return true;
         }
         catch (Exception ex) when (ex is DataStoreException or FormatException)
         {
             Fail(ex is DataStoreException { Code: DataErrorCode.Conflict } ? $"“{field}” mudou em outro lugar; mostrei o valor atual. Edite de novo se ainda quiser." : ex is DataStoreException d ? Words(d) : ex.Message);
-            Rebuild();
+            Refresh();
             return false;
         }
     }
@@ -301,6 +303,7 @@ public sealed class TypedDataTableView : Border
     private void Rebuild(string? focus = null)
     {
         focus ??= FocusKey();
+        _cells.Clear();
         _focusable.Clear();
         _focusable[(string)_name.Tag!] = _name; _focusable[(string)_columns.Tag!] = _columns;
         _root.Children.Clear();
@@ -372,6 +375,7 @@ public sealed class TypedDataTableView : Border
                 else
                 {
                     var original = box.Text;
+                    _cells.Add((box, original));
                     void Commit()
                     {
                         if (box.Text == original) return;
