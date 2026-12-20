@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p11-build-order",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T23:44:18Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-build-order",
+  "base_commit": "298e9bff948bd1c80c9815e8a55f475e24ff2c86",
+  "commit": "64f3a289222d11156653665b03ca2d43ac7d106d",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/src/Hub.Android/Hub.Android.csproj",
+    "apps/hub/tools/test-pilot-packaging.py",
+    ".github/workflows/hub-ci.yml",
+    "apps/hub/docs/empacotamento-piloto.md",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p11-build-order.json"
+  ],
+  "work_completed": [
+    "P11, #1113 e #1182. O projeto Android define PackageUnsignedHubPilot com a ordem completa usada no controle do incidente. Exige a autorização anterior e a preparação completa antes da cópia do APK do piloto.",
+    "O hub-ci passa a verificar a regressão em MSBuild sem acesso a chaves. O guia registra como migrar o empacotador e testar o APK resultante."
+  ],
+  "verification": [
+    {
+      "check": "python3 apps/hub/tools/test-pilot-packaging.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "64f3a289222d11156653665b03ca2d43ac7d106d",
+      "evidence": "SDK 10.0.405, 5/5. A sequência curta da v6, antes aceita na simulação, falha antes da cópia. Cobertura de ordem, contexto, assinatura e variante avulsa com tarefas Android simuladas."
+    },
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "64f3a289222d11156653665b03ca2d43ac7d106d",
+      "evidence": "6/6 testes locais do gerador e do verificador de abertura. Ferramentas Android simuladas."
+    }
+  ],
+  "known_issues": [
+    "O fluxo privado permanece em 979f4b85. Ao adotar este projeto, é obrigatório atualizar juntos o SHA e o argumento -t:PackageUnsignedHubPilot. A lista explícita também é recusada.",
+    "O teste cobre a ordem dos alvos invocados. Falta testar o workload Android do piloto e abrir o APK assinado. Nenhuma alteração de versão, assinatura, site ou produção."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Na bancada privada autorizada, validar o novo alvo com o workload fixado. Preservar a prova de duas partidas do APK assinado antes de distribuir."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Alvos Android simulados sem validação em aparelho ou assinatura."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Quatro arquivos do commit conferidos byte a byte com o conteúdo local dos testes."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "hub-pilot-build",
+      "status": "product-specific",
+      "rationale": "O piloto do Abihub já possui regras de identidade e empacotamento próprias. O teste usa MSBuild e a biblioteca padrão Python."
+    }
+  ]
+}
