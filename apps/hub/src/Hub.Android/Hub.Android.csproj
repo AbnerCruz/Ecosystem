@@ -11,7 +11,7 @@
     <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
     <AndroidApplication>true</AndroidApplication>
     <ApplicationId>io.ecosystem.hub</ApplicationId>
-    <ApplicationTitle>Ecosystem Hub</ApplicationTitle>
+    <ApplicationTitle>Abihub</ApplicationTitle>
     <ApplicationDisplayVersion>$(HubVersion)</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' != ''">$(GITHUB_RUN_NUMBER)</ApplicationVersion>
     <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' == ''">1</ApplicationVersion>
@@ -40,7 +40,7 @@
     <DefineConstants>$(DefineConstants);HUB_IDENTITY_PILOT</DefineConstants>
     <DefineConstants Condition="'$(EcoPilotAppLinkHost)' != ''">$(DefineConstants);HUB_PILOT_APP_LINK</DefineConstants>
     <ApplicationId>io.ecosystem.hub.pilot</ApplicationId>
-    <ApplicationTitle>Ecosystem Hub (piloto privado)</ApplicationTitle>
+    <ApplicationTitle>Abihub</ApplicationTitle>
     <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>
     <AndroidManifest>IdentityPilot/AndroidManifest.xml</AndroidManifest>
     <AndroidManifest Condition="'$(EcoPilotAppLinkHost)' != ''">IdentityPilot/AndroidManifest.AppLink.xml</AndroidManifest>
@@ -69,7 +69,7 @@
     <!-- Private unsigned packaging only. CI has no access to the signing key. -->
     <Error Condition="'$(GITHUB_ACTIONS)' != 'true' or '$(GITHUB_REPOSITORY)' != 'AbnerCruz/Eco-Hub-Transfer-P11' or '$(GITHUB_WORKFLOW_REF)' != 'AbnerCruz/Eco-Hub-Transfer-P11/.github/workflows/hub-p11-android-check.yml@refs/heads/main' or '$(GITHUB_EVENT_NAME)' != 'push'" Text="Private pilot packaging workflow required." />
     <Error Condition="'$(Configuration)' != 'Release' or '$(ApplicationId)' != 'io.ecosystem.hub.pilot' or '$(AndroidManifest)' != 'IdentityPilot/AndroidManifest.AppLink.xml' or '$(EcoPilotClient)' != 'eco-hub' or '$(EcoPilotIssuer)' != 'https://$(EcoPilotAppLinkHost)/realms/eco' or !Exists('$(EcoIdentityVerifiedProps)')" Text="Invalid pilot configuration." />
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotAppLinkHost)', '^[a-z0-9-]+[.]tail[a-z0-9]+[.]ts[.]net$')) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotSigningSha256)', '^[A-F0-9]{64}$'))" Text="Missing pilot host or signing certificate." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotAppLinkHost)', '^conta[.]abicruz[.]com[.]br$')) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotSigningSha256)', '^[A-F0-9]{64}$'))" Text="Missing pilot host or signing certificate." />
     <Error Condition="'$(AndroidSigningKeyStore)$(AndroidSigningKeyAlias)$(AndroidSigningStorePass)$(AndroidSigningKeyPass)' != '' or '$(AndroidKeyStore)' != 'true'" Text="Signing material is forbidden in the packaging job." />
   </Target>
   <Target Name="RejectHubPilotSigning" BeforeTargets="SignAndroidPackage;_Sign;_SignApk" Condition="'$(HubIdentityPilot)' == 'true'">
