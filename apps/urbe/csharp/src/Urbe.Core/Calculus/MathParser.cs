@@ -44,8 +44,6 @@ public static class MathParser
     private sealed class Reader(string s, IReadOnlySet<string> userFunctions)
     {
         private int _i;
-        /// <summary>The value just read ended in <c>%</c>, so a following “de” is “percent of”, not a name.</summary>
-        private bool _percent;
         public bool End => _i >= s.Length;
         public string Rest => s[_i..];
         private char C => _i < s.Length ? s[_i] : '\0';
@@ -89,14 +87,23 @@ public static class MathParser
             while (true)
             {
                 SkipSpaces();
-                if (Eat('*')) { _percent = false; e = new Mul(e, Unary()); }
-                else if (Eat('/')) { _percent = false; e = new Div(e, Unary()); }
+                if (Eat('*')) { e = new Mul(e, Unary()); }
+                else if (Eat('/')) { e = new Div(e, Unary()); }
                 // 20% de 150: the percent applies to what follows. “de” elsewhere stays a sentence word.
-                else if (_percent && Word("de")) { _i += 2; _percent = false; e = new Mul(e, Unary()); }
+                else if (Word("de") && FollowsPercent()) { _i += 2; e = new Mul(e, Unary()); }
                 // implicit product: 2x, 2(x+1), (a)(b), 3 km, x y
-                else if (StartsFactor()) { _percent = false; e = new Mul(e, Power()); }
+                else if (StartsFactor()) { e = new Mul(e, Power()); }
                 else return e;
             }
+        }
+
+        // Parsing a sum, function argument or exponent may already have consumed whitespace.
+        // Only the immediately preceding token can authorize “de” as a product.
+        private bool FollowsPercent()
+        {
+            var i = _i;
+            while (i > 0 && char.IsWhiteSpace(s[i - 1])) i--;
+            return i > 0 && s[i - 1] == '%';
         }
 
         private bool StartsFactor()
@@ -135,8 +142,8 @@ public static class MathParser
             while (true)
             {
                 SkipSpaces();
-                if (C == '!' && (_i + 1 >= s.Length || s[_i + 1] != '=')) { _i++; _percent = false; e = new Call("fat", [e]); }
-                else if (C == '%') { _i++; e = new Div(e, MathExpr.N(100)); _percent = true; }
+                if (C == '!' && (_i + 1 >= s.Length || s[_i + 1] != '=')) { _i++; e = new Call("fat", [e]); }
+                else if (C == '%') { _i++; e = new Div(e, MathExpr.N(100)); }
                 else return e;
             }
         }

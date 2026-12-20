@@ -9,11 +9,23 @@ public sealed class MathPercentOfTests
     [InlineData("20% de 150", "30")]
     [InlineData("20% de 150 + 10", "40")]
     [InlineData("(20% de 80)", "16")]
+    [InlineData("20% de 150 + 10% de 50", "35")]
+    [InlineData("10%   de (20% de 150)", "3")]
     public void PercentOf(string line, string expected)
     {
         var r = Calculator.Evaluate(line);
         Assert.True(r.Ok, line + " → " + r.Error);
         Assert.Equal(expected, r.Result);
+    }
+
+    [Theory]
+    [InlineData("20% + 5 de 150")]
+    [InlineData("20% - 2 de 10")]
+    [InlineData("media(20%; 5 de 150)")]
+    [InlineData("20%^2 de 150")]
+    public void APreviousPercentDoesNotTurnAnUnrelatedDeIntoMultiplication(string line)
+    {
+        Assert.Throws<MathError>(() => MathParser.Parse(line));
     }
 
     [Fact]
