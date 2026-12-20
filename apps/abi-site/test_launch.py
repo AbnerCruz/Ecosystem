@@ -40,10 +40,23 @@ case "$*" in
    if [[ "$CASE" == different_bytes ]]; then echo "another APK"; else cat installed; fi;;
  "shell cmd package resolve-activity "*) echo "$pkg/$pkg.MainActivity";;
  "shell am force-stop $pkg") ;;
- "shell am start -W "*) echo "Status: ok"; echo start >>count;;
+ "shell am start -W "*)
+   echo start >>count
+   status=ok
+   state=COLD
+   activity="$pkg/$pkg.MainActivity"
+   case "$CASE" in
+     timeout) status=timeout;;
+     warm) if [[ "$(wc -l < count)" == 2 ]]; then state=WARM; fi;;
+     unknown) state="UNKNOWN (0)";;
+     different_activity) activity="$pkg/$pkg.OtherActivity";;
+   esac
+   printf 'Status: %s\r\nLaunchState: %s\r\nActivity: %s\r\n' "$status" "$state" "$activity";;
  "shell pidof $pkg")
    if [[ "$CASE" == died && "$(wc -l < count)" == 2 ]]; then exit 1; fi
-   if [[ "$CASE" == restart && -f captured ]]; then echo 5555; else echo 4242; fi;;
+   if [[ "$CASE" == restart && -f captured ]]; then echo 5555
+   elif [[ "$CASE" == reused_pid ]]; then echo 4242
+   else echo "$((4242 + $(wc -l < count)))"; fi;;
  "shell uiautomator dump /sdcard/abi-launch.xml")
    if [[ "$CASE" != stale ]]; then touch screen; fi;;
  "shell rm -f /sdcard/abi-launch.xml") rm -f screen;;
@@ -62,6 +75,7 @@ esac
 class LaunchTests(unittest.TestCase):
     def test_cli(self):
         for case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
+                     'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
                      'wrong_sdk', 'died', 'no_button', 'stale', 'restart', 'matches'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
                 work = Path(tmp)
@@ -87,6 +101,8 @@ class LaunchTests(unittest.TestCase):
                 else:
                     self.assertNotEqual(0, proc.returncode)
                     self.assertFalse(out.exists())
-                    self.assertEqual({'died': 2, 'no_button': 1, 'stale': 1, 'restart': 1}.get(case, 0), starts)
+                    expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
+                                'no_button': 1, 'stale': 1, 'restart': 1}
+                    self.assertEqual(expected.get(case, 0), starts)
                     if case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'wrong_sdk'):
                         self.assertFalse((work / 'installed').exists())

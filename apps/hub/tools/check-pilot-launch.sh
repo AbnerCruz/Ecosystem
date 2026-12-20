@@ -30,13 +30,22 @@ digest=$(adb exec-out cat "${installed#package:}" | sha256sum | cut -d' ' -f1)
 [[ "$digest" == "$expected" ]] || { echo 'Installed APK differs.' >&2; exit 11; }
 launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
 [[ "$launcher" == "$pkg/"*MainActivity ]] || exit 6
+previous_pid=''
 for attempt in 1 2; do
     adb shell am force-stop "$pkg"
-    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher"
+    start=$(adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
+    # On API 33 a zero exit code alone does not prove a cold start of this activity.
+    [[ "$(grep '^Status:' <<<"$start")" == 'Status: ok' &&
+       "$(grep '^LaunchState:' <<<"$start")" == 'LaunchState: COLD' &&
+       "$(grep '^Activity:' <<<"$start")" == "Activity: $launcher" ]] || {
+        echo "Cold start of the expected launcher not confirmed (attempt $attempt)." >&2
+        exit 12
+    }
     # am start may return Status: ok even when the app dies during startup.
     trap 'adb shell dumpsys activity exit-info "$pkg" | grep -E "reason=|subreason=" | head -5 >&2 || true' ERR
     first=$(adb shell pidof "$pkg")
-    [[ -n "$first" ]]
+    [[ "$first" =~ ^[1-9][0-9]*$ && "$first" != "$previous_pid" ]]
+    previous_pid=$first
     sleep 12
     [[ "$(adb shell pidof "$pkg")" == "$first" ]]
     # A failed UI capture can leave the previous dump in place.
