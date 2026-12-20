@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p24-percent",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T20:41:17Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p24-percent-scope",
+  "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
+  "commit": "eab826d466ca6f976119a88c55fd39b4acc142a0",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p24-percent.json"
+  ],
+  "work_completed": [
+    "Restringir a multiplicação por de ao percentual imediatamente anterior."
+  ],
+  "verification": [
+    {
+      "check": "Regressão local p24-percent",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "eab826d466ca6f976119a88c55fd39b4acc142a0",
+      "evidence": "SDK 10.0.405 com parser e calculadora isolados. Quatro falhas em 11 casos antes, onze acertos após a mudança."
+    }
+  ],
+  "known_issues": [
+    "Sem renderização, suíte xUnit completa ou dispositivo. Depende de #1133."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Reconciliar #1133 com main e verificar CI."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Apenas dados sintéticos. Nenhuma credencial ou operação de produção."
+    }
+  ]
+}
