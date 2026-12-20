@@ -113,10 +113,15 @@ public sealed class AgentRunner(Platform p)
             Finish(lease, "cancelled"); return;
         }
         catch (ProviderException ex) { HandleProviderFailure(lease, provider, holds, ex, dispatched); return; }
-        catch when (!dispatched)
+        catch
         {
-            // This worker still knows no call was made. A later worker cannot infer that from a hold.
-            Fenced(lease, (c, tx) => p.ReleaseHolds(c, tx, holds));
+            // Preserve the worker's retry policy. An unexpected adapter exception after dispatch
+            // leaves usage uncertain, whereas a local failure before dispatch cost nothing.
+            Fenced(lease, (c, tx) =>
+            {
+                if (dispatched) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
+                else p.ReleaseHolds(c, tx, holds);
+            });
             throw;
         }
         finally { p.Running.TryRemove(lease.ExecutionId, out _); }
