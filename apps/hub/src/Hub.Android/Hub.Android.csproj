@@ -34,9 +34,6 @@
     <AndroidAsset Include="..\..\..\..\docs\contracts\bindings\android-binder-v1.trust.json" Link="Assets\ecosystem\android-binder-v1.trust.json" />
   </ItemGroup>
   <ItemGroup>
-    <AndroidAsset Include="..\..\..\..\docs\contracts\bindings\android-binder-v1.trust.json" Link="Assets\ecosystem\android-binder-v1.trust.json" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Hub.Core\Hub.Core.csproj" />
   </ItemGroup>
   <PropertyGroup Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">
@@ -69,7 +66,17 @@
     </AssemblyAttribute>
   </ItemGroup>
   <Target Name="RequireAuthorizedHubPilotBuild" BeforeTargets="PrepareForBuild" Condition="'$(HubIdentityPilot)' == 'true'">
-    <!-- Block output even if configuration is supplied. Remove only with the separately reviewed App Link and device proof. -->
-    <Error Text="Hub identity pilot output is disabled: app-link and secure store handset proof are not complete." />
+    <!-- Private unsigned packaging only. CI has no access to the signing key. -->
+    <Error Condition="'$(GITHUB_ACTIONS)' != 'true' or '$(GITHUB_REPOSITORY)' != 'AbnerCruz/Eco-Deploy' or '$(GITHUB_WORKFLOW_REF)' != 'AbnerCruz/Eco-Deploy/.github/workflows/hub-p11-android-check.yml@refs/heads/eco/hub-p11-android-check' or '$(GITHUB_EVENT_NAME)' != 'push'" Text="Private pilot packaging workflow required." />
+    <Error Condition="'$(Configuration)' != 'Release' or '$(ApplicationId)' != 'io.ecosystem.hub.pilot' or '$(AndroidManifest)' != 'IdentityPilot/AndroidManifest.AppLink.xml' or '$(EcoPilotClient)' != 'eco-hub' or '$(EcoPilotIssuer)' != 'https://$(EcoPilotAppLinkHost)/realms/eco' or !Exists('$(EcoIdentityVerifiedProps)')" Text="Invalid pilot configuration." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotAppLinkHost)', '^[a-z0-9-]+[.]tail[a-z0-9]+[.]ts[.]net
+</Project>
+)) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotSigningSha256)', '^[A-F0-9]{64}
+</Project>
+))" Text="Missing pilot host or signing certificate." />
+    <Error Condition="'$(AndroidSigningKeyStore)$(AndroidSigningKeyAlias)$(AndroidSigningStorePass)$(AndroidSigningKeyPass)' != '' or '$(AndroidKeyStore)' != 'true'" Text="Signing material is forbidden in the packaging job." />
+  </Target>
+  <Target Name="RejectHubPilotSigning" BeforeTargets="SignAndroidPackage;_Sign;_SignApk" Condition="'$(HubIdentityPilot)' == 'true'">
+    <Error Text="Pilot signing is restricted to the isolated signing host." />
   </Target>
 </Project>
