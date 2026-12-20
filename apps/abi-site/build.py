@@ -1,19 +1,47 @@
 """Build static Abi site. Product scope follows docs/eco/12–16 and docs/product-plans/webook.
-Only the signed, operator-verified Abihub is distributable here.
+When Abihub.apk is present, build on the validation bench with a fresh
+Android 13 ARM64 emulator selected in ANDROID_SERIAL. Never import old logs.
 """
 from pathlib import Path
-import html,hashlib,shutil,sys
+from tempfile import TemporaryDirectory
+import hashlib
+import subprocess
+
+
+def check_release(payload, digest):
+    # Only accept receipts from this run of the checked-in probe, after signing.
+    cert = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
+    probe = Path(__file__).resolve().parents[1] / 'hub/tools/check-pilot-launch.sh'
+    with TemporaryDirectory() as work:
+        candidate = Path(work) / 'Abihub.apk'
+        candidate.write_bytes(payload)
+        try:
+            signer = subprocess.check_output(
+                ['apksigner', 'verify', '--print-certs', str(candidate)], text=True)
+            if f'Signer #1 certificate SHA-256 digest: {cert}' not in signer.splitlines() or 'Signer #2' in signer:
+                raise SystemExit('Unexpected signer')
+            lines = subprocess.check_output(
+                ['bash', str(probe), str(candidate), digest], text=True).splitlines()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise SystemExit('Abihub signature or launch check failed') from exc
+    proof = [line for line in lines if line.startswith('PASS launch ')]
+    identity = f'package=io.ecosystem.hub.pilot sha256={digest} cert={cert} api=33'
+    if proof != [f'PASS launch {n} {identity}' for n in (1, 2)]:
+        raise SystemExit('Missing or mismatched Abihub launch receipts')
+    print(*proof, sep='\n')
+
+
 root=Path('public')
 if root.exists(): raise SystemExit('Choose a clean build directory')
-root.mkdir()
 apk=Path('Abihub.apk')
 release=apk.is_file()
 if release:
-    import subprocess
-    result=subprocess.check_output(['apksigner','verify','--print-certs',str(apk)],text=True)
-    if not 'Signer #1 certificate SHA-256 digest: 3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e' in result.splitlines() or 'Signer #2' in result: raise SystemExit('Unexpected signer')
-    digest=hashlib.sha256(apk.read_bytes()).hexdigest()
-    shutil.copyfile(apk,root/apk.name)
+    payload = apk.read_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+    check_release(payload, digest)
+root.mkdir()
+if release:
+    (root / apk.name).write_bytes(payload)
 products=[
 ('Numa','Escrita e conhecimento','Notas, referências e bancos de dados em documentos interativos.','O projeto aproxima texto e dados. Uma nota pode descrever um projeto, enquanto uma tabela organiza os registros relacionados.','13-Numa'),
 ('Lunet','Criação e jogos','Um ambiente para quem desenvolve jogos e para quem joga.','O Lunet Hub reúne a proposta de criação por código, descoberta de jogos e recursos para criadores. O foco inicial é 2D e 2,5D.','14-Lunet'),
