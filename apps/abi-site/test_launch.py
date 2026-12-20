@@ -63,8 +63,12 @@ case "$*" in
  "shell cat /sdcard/abi-launch.xml")
    test -f screen
    touch captured
-   if [[ "$CASE" == no_button ]]; then echo '<hierarchy/>'; else
-   echo "<hierarchy><node package=\"$pkg\" text=\"Entrar ou criar Conta Abi\"/></hierarchy>"; fi;;
+   if [[ "$CASE" == no_button ]]; then echo '<hierarchy/>'; exit; fi
+   enabled=true
+   clickable=true
+   if [[ "$CASE" == disabled ]]; then enabled=false; fi
+   if [[ "$CASE" == inert ]]; then clickable=false; fi
+   printf '<hierarchy><node package="%s" text="Entrar ou criar Conta Abi" enabled="%s" clickable="%s"/></hierarchy>\n' "$pkg" "$enabled" "$clickable";;
  "shell rm /sdcard/abi-launch.xml") rm -f screen;;
  "shell dumpsys activity exit-info $pkg") ;;
  *) exit 73;;
@@ -76,7 +80,7 @@ class LaunchTests(unittest.TestCase):
     def test_cli(self):
         for case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
                      'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
-                     'wrong_sdk', 'died', 'no_button', 'stale', 'restart', 'matches'):
+                     'wrong_sdk', 'died', 'disabled', 'inert', 'no_button', 'stale', 'restart', 'matches'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
                 work = Path(tmp)
                 for name in ('apksigner', 'apkanalyzer', 'sleep', 'adb'):
@@ -102,7 +106,7 @@ class LaunchTests(unittest.TestCase):
                     self.assertNotEqual(0, proc.returncode)
                     self.assertFalse(out.exists())
                     expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
-                                'no_button': 1, 'stale': 1, 'restart': 1}
+                                'disabled': 1, 'inert': 1, 'no_button': 1, 'stale': 1, 'restart': 1}
                     self.assertEqual(expected.get(case, 0), starts)
                     if case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'wrong_sdk'):
                         self.assertFalse((work / 'installed').exists())

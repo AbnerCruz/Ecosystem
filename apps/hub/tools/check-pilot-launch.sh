@@ -56,8 +56,9 @@ for attempt in 1 2; do
     python3 -c '
 import sys, xml.etree.ElementTree as ET
 nodes = ET.fromstring(sys.stdin.read()).iter("node")
-if not any(n.get("package") == sys.argv[1] and n.get("text") == "Entrar ou criar Conta Abi" for n in nodes):
-    sys.exit("Abihub login control missing")
+if not any(n.get("package") == sys.argv[1] and n.get("text") == "Entrar ou criar Conta Abi"
+           and n.get("enabled") == "true" and n.get("clickable") == "true" for n in nodes):
+    sys.exit("Abihub login control missing or unavailable")
 ' "$pkg" <<<"$xml"
     [[ "$(adb shell pidof "$pkg")" == "$first" ]]
     trap - ERR
