@@ -13,7 +13,7 @@
   "branch": "eco/p11-hub-self-registration-review-20261220",
   "base_commit": "70414126bce8e26648f02daaf55720494538a517",
   "commit": "304c157767700ebe770d5b74ff104cc123709ced",
-  "pr": 1178,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1178",
   "files_changed": [
     "apps/abi-site/build.py",
     "apps/abi-site/test_build.py",
