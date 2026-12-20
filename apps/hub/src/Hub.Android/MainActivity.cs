@@ -11,7 +11,7 @@ namespace HubApp;
 /// Tela única do Hub: lê o estado (Hub.Core), escolhe o que mostrar (SnapshotPolicy) e desenha o HubScreen. Leituras do repositório são somente leitura:
 /// nada é gravado no repositório; cache e APKs conferidos ficam na área privada do app.
 /// </summary>
-[Activity(Label = "Ecosystem Hub", MainLauncher = true, Exported = true,
+[Activity(Label = "Abihub", MainLauncher = true, Exported = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.ScreenLayout)]
 public sealed partial class MainActivity : Activity
 {
@@ -50,7 +50,7 @@ public sealed partial class MainActivity : Activity
         var header = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         header.SetPadding(ScreenRenderer.Dp(this, 16), ScreenRenderer.Dp(this, 12), ScreenRenderer.Dp(this, 16), ScreenRenderer.Dp(this, 4));
         header.SetGravity(GravityFlags.CenterVertical);
-        var title = new TextView(this) { Text = "Ecosystem Hub", TextSize = 22 };
+        var title = new TextView(this) { Text = "Abihub", TextSize = 22 };
         title.SetTypeface(null, global::Android.Graphics.TypefaceStyle.Bold);
         header.AddView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
         _refresh = new Button(this) { Text = "Atualizar" };
@@ -111,7 +111,7 @@ public sealed partial class MainActivity : Activity
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
         root.SetPadding(ScreenRenderer.Dp(this, 20), ScreenRenderer.Dp(this, 40),
             ScreenRenderer.Dp(this, 20), ScreenRenderer.Dp(this, 20));
-        var title = new TextView(this) { Text = "Ecosystem Hub não iniciou", TextSize = 22 };
+        var title = new TextView(this) { Text = "Abihub não iniciou", TextSize = 22 };
         title.SetTypeface(null, global::Android.Graphics.TypefaceStyle.Bold);
         var detail = new TextView(this) { Text = diagnostic.Explanation, TextSize = 16 };
         var code = new TextView(this) { Text = "Diagnóstico: " + diagnostic.Id, TextSize = 14 };
