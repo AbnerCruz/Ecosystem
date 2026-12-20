@@ -68,7 +68,7 @@ internal static class PilotIdentityUi
             Changed?.Invoke();
             Message = await action();
         }
-        catch (Exception) { Message = "Não foi possível confirmar a operação da Conta."; }
+        catch (Exception) { Message = "Não foi possível confirmar a operação da Conta Abi."; }
         finally
         {
             Busy = false;
@@ -121,7 +121,7 @@ public sealed partial class MainActivity
     private void AddIdentityPilotControls(LinearLayout content)
     {
         _pilotStatus = new TextView(this);
-        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta" };
+        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta Abi" };
         _pilotLeave = new Button(this) { Text = "Encerrar sessão" };
         _pilotEnter.Click += async (_, _) => await PilotIdentityUi.BeginAsync(this);
         _pilotLeave.Click += async (_, _) => await PilotIdentityUi.SignOutAsync(this);
@@ -141,7 +141,7 @@ public sealed partial class MainActivity
         _pilotLeave.Text = "Encerrar sessão";
         if (PilotIdentityUi.Busy)
         {
-            _pilotStatus.Text = "Processando Conta…";
+            _pilotStatus.Text = "Processando Conta Abi…";
             return;
         }
 
@@ -155,10 +155,10 @@ public sealed partial class MainActivity
                 return;
             }
             var saved = PilotAccountSession.HasSavedSession(this);
-            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta.";
+            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta Abi.";
             _pilotStatus.Text = PilotIdentityUi.Message is { } message ? status + " " + message : status;
             var trusted = PilotAccountSession.CanEnter(this);
-            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta indisponível.";
+            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta Abi indisponível.";
             _pilotEnter.Enabled = !saved && trusted;
             _pilotLeave.Enabled = saved;
         }
@@ -169,7 +169,7 @@ public sealed partial class MainActivity
         }
         catch (Exception)
         {
-            _pilotStatus.Text = "Conta indisponível nesta instalação.";
+            _pilotStatus.Text = "Conta Abi indisponível nesta instalação.";
         }
     });
 }
