@@ -90,10 +90,14 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         try
         {
             var path = Path.Combine(directory, JournalName);
-            if (accountSpace is not null && !File.Exists(path) &&
+            // A missing journal erases both ownership and pending edits. Even a local open must
+            // stop before Rebuild replaces the only remaining working copy with confirmed data.
+            if (!File.Exists(path) &&
                 (confirmed.Seq != 0 || Directory.EnumerateFileSystemEntries(directory)
-                    .Any(entry => Path.GetFileName(entry) != ConfirmedName)))
-                throw new IOException("Há dados sem vínculo de conta; a sincronização exige migração explícita.");
+                    .Select(Path.GetFileName)
+                    .Any(name => name != ConfirmedName && (accountSpace is not null ||
+                        name is WorkingName or NextName or RebuildName or "sync.json.partial"))))
+                throw new IOException("Há dados sem diário de sincronização. Restaure o diário original antes de reabrir.");
 
             var journal = Journal.Load(path, accountSpace);
             if ((accountSpace is not null && journal.Space != accountSpace) ||

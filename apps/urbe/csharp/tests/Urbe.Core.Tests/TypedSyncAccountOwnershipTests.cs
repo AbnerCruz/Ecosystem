@@ -62,6 +62,33 @@ public sealed class TypedSyncAccountOwnershipTests
         }
     }
 
+    [Fact]
+    public void MissingAccountJournalCannotTurnPendingTablesIntoAnEmptyLocalStore()
+    {
+        var path = Directory.CreateTempSubdirectory("p25-missing-journal-").FullName;
+        try
+        {
+            using (var store = SyncedTypedDataStore.OpenForAccount(path, Owner))
+                store.Commit([DataOp.CreateType(new TypeDef("Item", 1, [new FieldDef("amount", FieldKind.Number)]))]);
+
+            var journal = Path.Combine(path, "sync.json");
+            var original = File.ReadAllBytes(journal);
+            File.Delete(journal);
+
+            Assert.Throws<IOException>(() => SyncedTypedDataStore.OpenForAccount(path, Owner));
+            Assert.Throws<IOException>(() => SyncedTypedDataStore.Open(path));
+            Assert.False(File.Exists(journal));
+            using (var working = FileTypedDataStore.Open(Path.Combine(path, "working")))
+                Assert.NotNull(working.GetType("Item"));
+
+            File.WriteAllBytes(journal, original);
+            using var restored = SyncedTypedDataStore.OpenForAccount(path, Owner);
+            Assert.Equal(1, restored.PendingCount);
+            Assert.NotNull(restored.GetType("Item"));
+        }
+        finally { Directory.Delete(path, recursive: true); }
+    }
+
     private sealed class NoNetwork : ISyncRecordAuthority
     {
         public long MaxBodyBytes() => throw new InvalidOperationException("Must not query service.");
