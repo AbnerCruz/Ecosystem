@@ -28,7 +28,7 @@ internal static class PilotIdentityUi
         {
             var waiting = PilotAccountSession.Waiting;
             accepted = await PilotAccountSession.ReturnAsync(context, intent, CancellationToken.None);
-            if (accepted) return "Sessão Eco vinculada.";
+            if (accepted) return "Sessão vinculada.";
             return waiting && !PilotAccountSession.Waiting ? "Entrada não concluída. Tente novamente." : Message;
         });
         return accepted;
@@ -41,11 +41,11 @@ internal static class PilotIdentityUi
             return Message switch
             {
                 Awaiting => "Entrada expirada. Tente novamente.",
-                "Sessão Eco ativa." or "Sessão Eco vinculada." => null,
+                "Sessão ativa." or "Sessão vinculada." => null,
                 _ => Message
             };
         return await PilotAccountSession.ResumeAsync(context, CancellationToken.None)
-            ? "Sessão Eco ativa." : "Sessão encerrada. Entre novamente.";
+            ? "Sessão ativa." : "Sessão encerrada. Entre novamente.";
     });
 
     internal static Task SignOutAsync(Context context) => RunAsync(async () =>
@@ -68,7 +68,7 @@ internal static class PilotIdentityUi
             Changed?.Invoke();
             Message = await action();
         }
-        catch (Exception) { Message = "Não foi possível confirmar a operação da Conta Eco."; }
+        catch (Exception) { Message = "Não foi possível confirmar a operação da Conta."; }
         finally
         {
             Busy = false;
@@ -121,7 +121,7 @@ public sealed partial class MainActivity
     private void AddIdentityPilotControls(LinearLayout content)
     {
         _pilotStatus = new TextView(this);
-        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta Eco" };
+        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta" };
         _pilotLeave = new Button(this) { Text = "Encerrar sessão" };
         _pilotEnter.Click += async (_, _) => await PilotIdentityUi.BeginAsync(this);
         _pilotLeave.Click += async (_, _) => await PilotIdentityUi.SignOutAsync(this);
@@ -141,7 +141,7 @@ public sealed partial class MainActivity
         _pilotLeave.Text = "Encerrar sessão";
         if (PilotIdentityUi.Busy)
         {
-            _pilotStatus.Text = "Processando Conta Eco…";
+            _pilotStatus.Text = "Processando Conta…";
             return;
         }
 
@@ -155,10 +155,10 @@ public sealed partial class MainActivity
                 return;
             }
             var saved = PilotAccountSession.HasSavedSession(this);
-            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta Eco.";
+            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta.";
             _pilotStatus.Text = PilotIdentityUi.Message is { } message ? status + " " + message : status;
             var trusted = PilotAccountSession.CanEnter(this);
-            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta Eco indisponível.";
+            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta indisponível.";
             _pilotEnter.Enabled = !saved && trusted;
             _pilotLeave.Enabled = saved;
         }
@@ -169,7 +169,7 @@ public sealed partial class MainActivity
         }
         catch (Exception)
         {
-            _pilotStatus.Text = "Conta Eco indisponível nesta instalação.";
+            _pilotStatus.Text = "Conta indisponível nesta instalação.";
         }
     });
 }
