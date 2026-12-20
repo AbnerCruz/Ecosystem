@@ -8,7 +8,8 @@ internal sealed record PilotIdentityConfiguration(Uri Issuer, string ClientId, U
     {
         if (!Uri.TryCreate(issuerValue, UriKind.Absolute, out var issuer) || issuer.Scheme != Uri.UriSchemeHttps ||
             !issuer.IsDefaultPort || issuer.HostNameType != UriHostNameType.Dns || issuer.IsLoopback ||
-            !issuer.IdnHost.EndsWith(".ts.net", StringComparison.Ordinal) ||
+            (!issuer.IdnHost.EndsWith(".ts.net", StringComparison.Ordinal) &&
+             !string.Equals(issuerValue, "https://conta.abicruz.com.br/realms/eco", StringComparison.Ordinal)) ||
             issuer.UserInfo.Length != 0 || issuer.Query.Length != 0 || issuer.Fragment.Length != 0 ||
             issuer.AbsolutePath is "/" || issuer.AbsolutePath.EndsWith('/') ||
             string.IsNullOrEmpty(clientId) || clientId.Length > 128 ||
