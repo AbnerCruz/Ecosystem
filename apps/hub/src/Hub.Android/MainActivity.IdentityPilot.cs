@@ -121,7 +121,7 @@ public sealed partial class MainActivity
     private void AddIdentityPilotControls(LinearLayout content)
     {
         _pilotStatus = new TextView(this);
-        _pilotEnter = new Button(this) { Text = "Entrar na Conta Eco" };
+        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta Eco" };
         _pilotLeave = new Button(this) { Text = "Encerrar sessão" };
         _pilotEnter.Click += async (_, _) => await PilotIdentityUi.BeginAsync(this);
         _pilotLeave.Click += async (_, _) => await PilotIdentityUi.SignOutAsync(this);
@@ -155,7 +155,7 @@ public sealed partial class MainActivity
                 return;
             }
             var saved = PilotAccountSession.HasSavedSession(this);
-            var status = saved ? "Sessão guardada neste aparelho." : "Nenhuma sessão guardada.";
+            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta Eco.";
             _pilotStatus.Text = PilotIdentityUi.Message is { } message ? status + " " + message : status;
             var trusted = PilotAccountSession.CanEnter(this);
             if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta Eco indisponível.";
