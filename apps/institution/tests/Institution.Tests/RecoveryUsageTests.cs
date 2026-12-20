@@ -7,9 +7,10 @@ namespace Institution.Tests;
 public sealed class RecoveryUsageTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Retry_keeps_unreported_attempt_separate_from_measured_usage(bool stopDuringCall)
+    [InlineData("provider")]
+    [InlineData("shutdown")]
+    [InlineData("io")]
+    public async Task Retry_keeps_unreported_attempt_separate_from_measured_usage(string interruption)
     {
         using var lab = new Inst();
         using var stop = new CancellationTokenSource();
@@ -22,11 +23,15 @@ public sealed class RecoveryUsageTests
         JsonArray Ledger() => (JsonArray)lab.Do("resources.usage", new() { ["execution_id"] = id })!;
         lab.Model.Then(_ =>
         {
-            if (!stopDuringCall) throw new ProviderException(ProviderFailure.UnknownOutcome, "synthetic lost response");
+            if (interruption == "io") throw new IOException("synthetic response read failure");
+            if (interruption == "provider") throw new ProviderException(ProviderFailure.UnknownOutcome, "synthetic lost response");
             stop.Cancel();
             throw new OperationCanceledException(stop.Token);
         });
-        await new AgentRunner(lab.P).RunStepAsync(lab.W.TryClaim()!, stop.Token);
+        var lease = lab.W.TryClaim()!;
+        Task Run() => new AgentRunner(lab.P).RunStepAsync(lease, stop.Token);
+        if (interruption == "io") await Assert.ThrowsAsync<IOException>(Run);
+        else await Run();
         var first = Ledger();
         Assert.Equal(2, first.Count);
         Assert.All(first, entry => Assert.Equal("consumption_unknown", entry!["kind"]!.ToString()));
