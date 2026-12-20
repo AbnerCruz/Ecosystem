@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p11-cold-start",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T23:46:57Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-cold-start",
+  "base_commit": "298e9bff948bd1c80c9815e8a55f475e24ff2c86",
+  "commit": "292b22605630fcad16299a67f8b96a26d7167f58",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/test_launch.py",
+    "apps/hub/tools/check-pilot-launch.sh",
+    ".github/workflows/hub-ci.yml",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p11-cold-start.json"
+  ],
+  "work_completed": [
+    "#1182 e #1178. O verificador de abertura exige duas partidas a frio da atividade resolvida, com Status ok e processos distintos. Conserva as provas de estabilidade, tela e identidade dos bytes.",
+    "O job de teste do Hub passa a rodar o gerador e a simulação da interface de linha de comando Android."
+  ],
+  "verification": [
+    {
+      "check": "cd apps/hub && python3 -B -m unittest discover -s ../abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "292b22605630fcad16299a67f8b96a26d7167f58",
+      "evidence": "6/6 testes. A simulação de CLI inclui 16 casos. Antes, timeout, segunda partida WARM, UNKNOWN, outra atividade e PID repetido podiam produzir o site. Agora cada um falha sem criar public/. O controle válido gera dois recibos."
+    },
+    {
+      "check": "bash -n apps/hub/tools/check-pilot-launch.sh",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "292b22605630fcad16299a67f8b96a26d7167f58",
+      "evidence": "Sintaxe Bash conferida. Conteúdo dos arquivos testados conferido no commit."
+    }
+  ],
+  "known_issues": [
+    "A saída de am start -W segue o formato do emulador API 33 observado em Eco-Hub-Transfer-P11, job 156426284274. Um resultado inconclusivo exige repetir o ensaio em bancada limpa.",
+    "O piloto assinado precisa de ensaio real. A simulação não comprova instalação, cadastro, ausência de alertas ou funcionamento em aparelho. Sem alteração de produção."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar o APK assinado em emulador descartável API 33 compatível com ARM64 antes da distribuição. Preservar a prova de duas aberturas vinculada ao arquivo aprovado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Separação entre testes de regressão simulados e aceite do piloto real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes vinculados ao commit de código revisado."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "hub-pilot-cold-start",
+      "status": "product-specific",
+      "rationale": "Reaproveita o ensaio de lançamento e o gerador do piloto com o controle de entrada da Conta Abi."
+    }
+  ]
+}
