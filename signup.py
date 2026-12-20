@@ -19,7 +19,7 @@ def run(args):
 def active(name):
     return subprocess.run(["systemctl", "is-active", "--quiet", name]).returncode == 0
 
-def http(method, path, body=None, token=None, form=False):
+def kc_request(method, path, body=None, token=None, form=False):
     headers = {"Host": host, "X-Forwarded-Host": host,
                "X-Forwarded-Proto": "https", "X-Forwarded-Port": "443"}
     if token: headers["Authorization"] = "Bearer " + token
@@ -41,7 +41,7 @@ def http(method, path, body=None, token=None, form=False):
 def wait_ready():
     for _ in range(90):
         try:
-            status, data = http("GET", "/realms/eco/.well-known/openid-configuration")
+            status, data = kc_request("GET", "/realms/eco/.well-known/openid-configuration")
             if status == 200 and json.loads(data)["issuer"] == "https://" + host + "/realms/eco":
                 return
         except (OSError, ValueError, http.client.HTTPException):
@@ -50,7 +50,7 @@ def wait_ready():
     fail("Eco identity did not become ready")
 
 def token_for(cid, secret):
-    status, data = http("POST", "/realms/master/protocol/openid-connect/token",
+    status, data = kc_request("POST", "/realms/master/protocol/openid-connect/token",
                         {"grant_type":"client_credentials","client_id":cid,"client_secret":secret}, form=True)
     if status != 200: fail("temporary service authentication failed: HTTP %d" % status)
     t = json.loads(data).get("access_token")
@@ -58,7 +58,7 @@ def token_for(cid, secret):
     return t
 
 def get_json(path, token):
-    status, body = http("GET", path, token=token)
+    status, body = kc_request("GET", path, token=token)
     if status != 200: fail("local admin read failed: HTTP %d" % status)
     return json.loads(body)
 
@@ -67,9 +67,9 @@ def remove_client(cid, secret, token=None):
     vals = get_json("/admin/realms/master/clients?" + urllib.parse.urlencode({"clientId":cid}), token)
     ids = [x["id"] for x in vals if x["clientId"] == cid]
     if len(ids) != 1: fail("unexpected temporary client count")
-    status, _ = http("DELETE", "/admin/realms/master/clients/" + ids[0], token=token)
+    status, _ = kc_request("DELETE", "/admin/realms/master/clients/" + ids[0], token=token)
     if status != 204: fail("temporary client removal failed: HTTP %d" % status)
-    status, _ = http("POST", "/realms/master/protocol/openid-connect/token",
+    status, _ = kc_request("POST", "/realms/master/protocol/openid-connect/token",
                      {"grant_type":"client_credentials","client_id":cid,"client_secret":secret}, form=True)
     if status != 401: fail("temporary client revocation not verified")
 
@@ -211,7 +211,7 @@ try:
         fail("public registration unexpectedly enabled")
 
     if not realm.get("bruteForceProtected") or realm.get("resetPasswordAllowed"): fail("realm policy mismatch")
-    status,_=http("PUT","/admin/realms/eco",{"registrationAllowed":True},token=t)
+    status,_=kc_request("PUT","/admin/realms/eco",{"registrationAllowed":True},token=t)
     if status!=204 or not get_json("/admin/realms/eco",t).get("registrationAllowed"): fail("registration update failed")
     created=True
 except (RuntimeError, OSError, ValueError, http.client.HTTPException) as exc:
