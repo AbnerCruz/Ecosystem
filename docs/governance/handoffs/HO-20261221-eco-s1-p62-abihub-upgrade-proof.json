@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/p62-upgrade-proof-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
+  "commit": "7d915067a8931a2e3675de03f7b77aadbd88fc34",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1215",
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
@@ -32,38 +32,23 @@
   ],
   "verification": [
     {
-      "check": "python3 -m unittest discover -s apps/abi-site -p 'test_*.py'",
+      "check": "abi-site-ci: python3 -B -m unittest discover -s site -v",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
-      "evidence": "108/108 testes passaram em 48,638 s. A regressão prova recusa sem decisão de atualização, com hash anterior divergente, referência de outra decisão, tentativa de reutilizar a decisão ativa e código 10 sem par sobre site vazio; prova também que o código 9 pode ser a primeira publicação sem par e que a troca válida exige nova decisão manual protegida."
-    },
-    {
-      "check": "git diff --check",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
-      "evidence": "Nenhum erro de whitespace no delta de implementação e documentação."
+      "tested_commit": "7d915067a8931a2e3675de03f7b77aadbd88fc34",
+      "evidence": "108/108 testes passaram no CI oficial do head 7d915067: https://github.com/AbnerCruz/Ecosystem/actions/runs/50820097530/job/156840111305."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "pending",
       "evidence": "O executor atual não possui dotnet no PATH; executar no CI do PR junto ao estado combinado com a main."
-    },
-    {
-      "check": "Atualização do APK público v9 para uma candidata superior no Android 13",
-      "kind": "human",
-      "result": "pending",
-      "object": "https://abicruz.com.br/Abihub.apk",
-      "critical": true,
-      "evidence": "A mudança fecha o portão e vincula a futura evidência aos bytes, mas não inventa a prova de atualização nem uma conta de teste."
     }
   ],
   "known_issues": [
     "A alfa 0.0.1-alpha.1 código 9 continua sendo a versão pública comprovada. Nenhum APK novo foi compilado, assinado ou publicado por esta mudança.",
     "Não existe assinatura criptográfica adicional nem ledger global de nonces. A autoridade operacional é a decisão manual, versionada e protegida pelo UID separado do publicador; o contrato não a chama de anti-replay.",
-    "A prova real ainda precisa atualizar por cima do APK público v9, preservar dados locais e confirmar a sessão/entrada com conta de teste, conforme #1182."
+    "A prova real ainda precisa atualizar por cima do APK público v9, preservar dados locais e confirmar a sessão/entrada com conta de teste, conforme #1182. Registro: https://github.com/AbnerCruz/Ecosystem/issues/1182#issuecomment-7913867958."
   ],
   "blockers": [],
   "next_actions": [
@@ -79,8 +64,7 @@
     "docs/distribution/direct-releases.md",
     "apps/abi-site/PUBLICACAO.md",
     "apps/abi-site/REGISTRO.md",
-    "apps/abi-site/TEMPORIZADOR.md",
-    "https://github.com/AbnerCruz/Ecosystem/issues/1182#issuecomment-7913867958"
+    "apps/abi-site/TEMPORIZADOR.md"
   ],
   "invariants": [
     {
