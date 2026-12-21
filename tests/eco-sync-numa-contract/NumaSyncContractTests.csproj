@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><IsPackable>false</IsPackable><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.1" /><Using Include="Xunit" />
+    <ProjectReference Include="../../apps/urbe/csharp/src/Urbe.Core/Urbe.Core.csproj" />
+    <ProjectReference Include="../../platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj" />
+    <Compile Include="../../platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/TestHost.cs" Link="Support/TestHost.cs" />
+  </ItemGroup>
+</Project>

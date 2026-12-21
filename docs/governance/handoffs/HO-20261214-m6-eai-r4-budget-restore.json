@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-m6-eai-r4-budget-restore",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T20:25:57Z",
+  "agent": {
+    "id": "doug-cursor-m6",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem-ai",
+  "state": "verifying",
+  "branch": "doug/m6-ecosystem-ai-r4-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1140",
+  "files_changed": [
+    "apps/ecosystem-ai/src/EcosystemAi.RunJournal/JournalBudgetRestore.cs",
+    "apps/ecosystem-ai/src/EcosystemAi.Cli/Program.cs",
+    "apps/ecosystem-ai/tests/AgentRuntime.Tests/R4JournalBudgetRestoreTests.cs",
+    "apps/ecosystem-ai/docs-r4-run-journal.md",
+    "apps/ecosystem-ai/docs-r4-cli.md",
+    "docs/governance/handoffs/HO-20261214-m6-eai-r4-budget-restore.json"
+  ],
+  "work_completed": [
+    "FATO inventário R4 na main: local-store, run-journal (--show-run), CLI, catalog-management, interactive-chat, visual-snapshot, live-task-board, planned-task-board, project-agents-teams, independent-team-review, team-review-decisions, downloadable-results, web-task-execution, project-run-recovery, reviewed-project-file, android-native e correlatos já têm código e testes R4*.",
+    "Escolha: primeiro gap documentado e 100% local sem chave/rede — docs-r4-run-journal.md: 'persistência do log ainda não restaura automaticamente orçamento'. Não retoma execução nem refaz ferramentas.",
+    "Implementa JournalBudgetRestore: lê journal validado, soma só ModelResponded.Cost, reaplica num InMemoryLedger fresco; CLI --show-budget --journal --budget-cents. Recusa journal incompleto, moeda divergente e limite insuficiente. Conta runs interrompidos, ToolCalled sem resultado e ModelRequested sem resposta, sem chamar provedor."
+  ],
+  "verification": [
+    {
+      "check": "R4JournalBudgetRestoreTests (6 casos, .NET 10)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/AgentRuntime.Tests -- --filter-class AgentRuntime.Tests.R4JournalBudgetRestoreTests: 6/6 verdes; sem rede/chave.",
+      "tested_commit": "8c3083333e06eeb482cf8c99f758f4ac7e54935c"
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs: 22/22 PASS na base 09bffc801 + alterações locais (antes do commit do handoff).",
+      "tested_commit": "8c3083333e06eeb482cf8c99f758f4ac7e54935c"
+    },
+    {
+      "check": "CI ecosystem-ai-ci + consistency + ecosystem/integration no PR",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguarda checks oficiais do head após push/PR."
+    }
+  ],
+  "known_issues": [
+    "Suite AgentRuntime.Tests completa e ProjectStore.Tests não rodaram nesta sessão (interrupção por limite); só o filtro R4JournalBudgetRestoreTests e Check.cs.",
+    "Não retoma execução interrompida nem reconcilia side effects de ferramenta; só orçamento já conciliado.",
+    "Não é teste em aparelho (ADD-0035). Sem Android DEVICE. Sem gasto de API.",
+    "Pré-voo --integration-gates não executado neste push de prioridade; classificação esperada rotina (só apps/ecosystem-ai + handoff)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI do head verde; se falhar suite completa, corrigir e push.",
+    "Comentar escolha/motivo em #1113; Q11 continua após M6."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "apps/ecosystem-ai/README.md",
+    "apps/ecosystem-ai/docs-r4-run-journal.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Não cria segundo ledger persistente; reaplica custo do journal no InMemoryLedger em memória; RunState.Replay permanece autoridade do estado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de boundary, contrato público, ecosystem.json, workflows ou política de integração."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes focais e Check.cs registrados; CI oficial e suite completa marcados pending/known_issues."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "journal-budget-restore",
+      "status": "product-specific",
+      "rationale": "Adapter de Product sobre IEventLog/ILedger locais do Ecosystem AI; sem segundo consumidor real."
+    }
+  ]
+}

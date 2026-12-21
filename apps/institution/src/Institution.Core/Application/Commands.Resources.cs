@@ -142,7 +142,9 @@ public sealed partial class Platform
         var policy = provider["cost_policy"] as string ?? "unknown";
         if (policy == "unknown") return (null, "cost_unknown: provider price is not declared; set cost_policy 'priced' or 'declared_free'");
         if (policy == "priced") amounts[(string)provider["currency"]!] = Cost(provider, estIn, maxOut);
-        var holds = new List<Hold>();
+        // A refusal is a normal return, so the caller commits the transaction.
+        // Validate every scope before writing the first hold.
+        var planned = new List<(Dictionary<string, object?> Account, string Unit, decimal Amount)>();
         foreach (var scope in BudgetScopes(c, tx, agentId))
             foreach (var (unit, amt) in amounts)
             {
@@ -151,12 +153,17 @@ public sealed partial class Platform
                 if ((string)acc["state"]! != "active") return (null, $"budget_suspended: account {acc["id"]} ({scope}, {unit}) is suspended");
                 var avail = Dec(acc["balance"]) - Dec(acc["reserved"]);
                 if ((long)acc["hard"]! == 1 && avail < amt) return (null, $"budget_insufficient: {scope} has {DecS(avail)} {unit}, step needs up to {DecS(amt)}");
-                var rid = Ids.New("res");
-                var updated = Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i AND version=$v", ("$r", DecS(Dec(acc["reserved"]) + amt)), ("$i", acc["id"]), ("$v", acc["version"]));
-                if (updated != 1) throw new DomainException("version_conflict", "Concurrent reservation; retry", 409);
-                Db.Exec(c, tx, "INSERT INTO reservations(id,account_id,amount,execution_id,created_at) VALUES($i,$a,$m,$e,$n)", ("$i", rid), ("$a", acc["id"]), ("$m", DecS(amt)), ("$e", execId), ("$n", Ids.Ts(Clock.Now)));
-                holds.Add(new Hold(rid, (string)acc["id"]!, amt, unit));
+                planned.Add((acc, unit, amt));
             }
+        var holds = new List<Hold>();
+        foreach (var (acc, unit, amt) in planned)
+        {
+            var rid = Ids.New("res");
+            var updated = Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i AND version=$v", ("$r", DecS(Dec(acc["reserved"]) + amt)), ("$i", acc["id"]), ("$v", acc["version"]));
+            if (updated != 1) throw new DomainException("version_conflict", "Concurrent reservation; retry", 409);
+            Db.Exec(c, tx, "INSERT INTO reservations(id,account_id,amount,execution_id,created_at) VALUES($i,$a,$m,$e,$n)", ("$i", rid), ("$a", acc["id"]), ("$m", DecS(amt)), ("$e", execId), ("$n", Ids.Ts(Clock.Now)));
+            holds.Add(new Hold(rid, (string)acc["id"]!, amt, unit));
+        }
         return (holds, null);
     }
 
@@ -176,6 +183,9 @@ public sealed partial class Platform
         var now = Ids.Ts(Clock.Now);
         foreach (var h in holds)
         {
+            // Idempotent: cancel/recovery may already have settled the same hold.
+            var state = Db.Scalar(c, tx, "SELECT state FROM reservations WHERE id=$i", ("$i", h.ReservationId)) as string;
+            if (state != "held") continue;
             var spend = known ? actual.GetValueOrDefault(h.Unit) : h.Amount;
             var acc = Must(c, tx, "resource_accounts", h.AccountId);
             Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, balance=$b, version=version+1 WHERE id=$i",
@@ -195,9 +205,52 @@ public sealed partial class Platform
     {
         foreach (var h in holds)
         {
+            var state = Db.Scalar(c, tx, "SELECT state FROM reservations WHERE id=$i", ("$i", h.ReservationId)) as string;
+            if (state != "held") continue;
             var acc = Must(c, tx, "resource_accounts", h.AccountId);
             Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i", ("$r", DecS(Dec(acc["reserved"]) - h.Amount)), ("$i", h.AccountId));
             Db.Exec(c, tx, "UPDATE reservations SET state='released', settled_at=$n WHERE id=$i", ("$n", Ids.Ts(Clock.Now)), ("$i", h.ReservationId));
         }
+    }
+
+    /// <summary>
+    /// F1 R12: after an expired lease is reclaimed, any still-<c>held</c> reservation for that
+    /// execution belongs to a dead fence. Usage is uncertain (the process may have died after the
+    /// provider was called), so settle the full hold under the P31 unknown-usage rule — never
+    /// release it as free. Leaves <c>reserved</c> coherent without a schema change.
+    /// </summary>
+    internal void ReconcileOrphanedHolds(SqliteConnection c, SqliteTransaction tx, string execId)
+    {
+        var rows = Db.Rows(c, tx, """
+            SELECT r.id AS reservation_id, r.account_id, r.amount, a.unit
+            FROM reservations r
+            JOIN resource_accounts a ON a.id = r.account_id
+            WHERE r.execution_id = $e AND r.state = 'held'
+            """, ("$e", execId));
+        if (rows.Count == 0) return;
+
+        var providerId = Db.Scalar(c, tx, "SELECT provider_id FROM executions WHERE id=$i", ("$i", execId)) as string;
+        var provider = providerId == null ? null : Db.Row(c, tx, "SELECT * FROM providers WHERE id=$i", ("$i", providerId));
+        provider ??= new Dictionary<string, object?> { ["id"] = "unknown", ["cost_policy"] = "unknown" };
+
+        var holds = rows.Select(r => new Hold(
+            (string)r["reservation_id"]!,
+            (string)r["account_id"]!,
+            Dec(r["amount"]),
+            (string)r["unit"]!)).ToList();
+        Settle(c, tx, execId, holds, provider, null, null, null);
+
+        var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", execId)) as string);
+        usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
+        usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+        var now = Ids.Ts(Clock.Now);
+        Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
+            ("$u", J.S(usage)), ("$n", now), ("$i", execId));
+        LogExec(c, tx, execId, "reservation_reconciled", new JsonObject
+        {
+            ["held"] = holds.Count,
+            ["policy"] = "uncertain_usage",
+            ["note"] = "orphaned held reservation settled as uncertain after lease recovery or cancel",
+        }, now);
     }
 }

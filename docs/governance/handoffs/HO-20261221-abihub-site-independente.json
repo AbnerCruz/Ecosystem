@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-site-independente",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T10:42:11.477Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-site-independente",
+  "base_commit": "70335fa5096eb021f721fe1e3a13c922a6b46771",
+  "commit": "d346acac8f4c0f8fef932ae6c767c19a5a7f5a76",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/abi-site-ci.yml",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/abihub_proof.py",
+    "apps/abi-site/approval_registry.py",
+    "apps/abi-site/approved_event.py",
+    "apps/abi-site/build.py",
+    "apps/abi-site/check-pilot-launch.sh",
+    "apps/abi-site/local_delivery.py",
+    "apps/abi-site/offline.py",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/reconcile.py",
+    "apps/abi-site/test_approval_registry.py",
+    "apps/abi-site/test_approved_event.py",
+    "apps/abi-site/test_build.py",
+    "apps/abi-site/test_launch.py",
+    "apps/abi-site/test_local_delivery.py",
+    "apps/abi-site/test_offline.py",
+    "apps/abi-site/test_publish.py",
+    "apps/abi-site/test_reconcile.py",
+    "docs/governance/handoffs/HO-20261221-abihub-site-independente.json"
+  ],
+  "work_completed": [
+    "Extração do site e CI de 20ee3b73ff932b550687001ea9c207ae79c538ba diretamente sobre main. A sonda acompanha o site sem tocar em apps/hub/tools. A CI executa uma cópia isolada sem o restante do repositório."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d346acac8f4c0f8fef932ae6c767c19a5a7f5a76",
+      "evidence": "Antes, test_launch falhou com FileNotFoundError para apps/hub/tools/check-pilot-launch.sh. Depois, Ran 83 tests in 86.909s OK em diretório isolado. SHA-256 da sonda original e extraída 1bc81c9f671190e2830cf6c628734e1e46d62cac9fd5cb2036a50dff61872be6."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Verificar checks do PR antes da integração."
+    }
+  ],
+  "known_issues": [
+    "A cadeia até #1198 contém os mesmos arquivos em outras bases. Reconciliar o restante antes de integrar. A automação local ainda não foi ativada na VPS."
+  ],
+  "blockers": [
+    "#1182 exige prova de instalação comum e abertura conectada. Execuções 50732837777 e 50733013292 de Eco-Hub-Transfer-P11 não comprovam esses critérios."
+  ],
+  "next_actions": [
+    "Validar a instalação pelo navegador e medir a segunda abertura com rede no Android 13. Só promover após aprovação, comprovando HTTPS e SHA-256 externo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Apenas o receptor do site aplica a decisão do registro. Nenhum caminho de release dev do Hub foi alterado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Bancada local separada da leitura pública e da instalação no Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem chave, credencial de produção ou mudança remota do site."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-site-promotion",
+      "status": "product-specific",
+      "rationale": "Verificação vinculada ao pacote e certificado do Abihub e às páginas de abicruz.com.br."
+    }
+  ]
+}

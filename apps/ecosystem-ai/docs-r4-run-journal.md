@@ -58,7 +58,22 @@ A consulta verifica checksum, contrato e replay do Core antes de devolver soment
 metadados (status, verificação, passos, ferramentas, custo registrado e tipo de
 cada evento). **Não imprime payload, mensagens, argumentos ou resultados**;
 um run ausente não cria novo arquivo. Isso é auditoria, não execução de retomada:
-o comando `--show-run` nunca chama modelo ou reexecuta tools. A persistência
-do log ainda não restaura automaticamente orçamento, side effects ou uma
-execução interrompida. O catálogo de sessões e o journal continuam opt-ins
-independentes, sem segunda autoridade de estado.
+o comando `--show-run` nunca chama modelo ou reexecuta tools.
+
+## Orçamento já conciliado, sem retomada
+
+A execução normal continua com orçamento só daquela execução. Para reler o
+custo já gravado em `ModelResponded` e reaplicá-lo num ledger em memória novo:
+
+```text
+--show-budget --journal /pasta/privada/runs --budget-cents 30
+```
+
+O comando não chama modelo, não usa chave, não grava no journal e não refaz
+ferramenta. Chamada sem `ToolResult` ou `ToolDenied` conta como efeito
+desconhecido. `ModelRequested` sem resposta não entra no custo: o valor
+reservado não está no evento. Arquivo inválido, symlink ou consulta parcial
+recusa a aplicação inteira. Custo acima do limite informado também é recusado,
+sem reserva parcial. Retomada da execução interrompida e reconciliação de
+side effect continuam de fora. O catálogo de sessões e o journal continuam
+opt-ins independentes, sem segunda autoridade de estado.

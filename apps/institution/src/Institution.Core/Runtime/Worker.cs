@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Institution.Core.Application;
 using Institution.Core.Storage;
+using Microsoft.Data.Sqlite;
 
 namespace Institution.Core.Runtime;
 
@@ -73,6 +74,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             var exec = J.O((string)r["payload"]!)["execution_id"]!.ToString();
             var prev = Db.Scalar(c, tx, "SELECT state FROM executions WHERE id=$i", ("$i", exec)) as string;
             if (prev is "running" or "acquired") Platform.LogExec(c, tx, exec, "recovered", new JsonObject { ["worker"] = Id, ["fence"] = (long)r["fence"]! }, now);
+            // R12: reclaiming a dead fence may leave held reservations; settle as uncertain (P31).
+            if (prev == "running") p.ReconcileOrphanedHolds(c, tx, exec);
             if (prev is not ("cancelled" or "completed" or "failed"))
                 Db.Exec(c, tx, "UPDATE executions SET state=CASE WHEN state='running' THEN 'running' ELSE 'acquired' END, updated_at=$n WHERE id=$i", ("$n", now), ("$i", exec));
             return new AgentRunner.Lease((string)r["id"]!, exec, (long)r["fence"]!, Id, (int)(long)r["attempts"]!);
@@ -99,11 +102,20 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             {
                 p.Db.Write((c, tx) =>
                 {
-                    if (Db.Scalar(c, tx, "SELECT 1 FROM jobs WHERE id=$j AND fence=$f", ("$j", lease.JobId), ("$f", lease.Fence)) == null) return 0;
+                    // Cancellation ends the lease without advancing the fence. Only its current holder may retry or fail.
                     var failed = lease.Attempts >= 5;
-                    Db.Exec(c, tx, "UPDATE jobs SET state=$s, run_at=$r, last_error=$e, lease_owner=NULL, lease_until=NULL WHERE id=$j",
-                        ("$s", failed ? "failed" : "queued"), ("$r", Ids.Ts(p.Clock.Now.AddSeconds(15 * lease.Attempts))), ("$e", Platform.Truncate(ex.Message, 500)), ("$j", lease.JobId));
-                    if (failed) Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", "internal: " + Platform.Truncate(ex.Message, 300)), ("$i", lease.ExecutionId));
+                    var changed = Db.Exec(c, tx, """
+                        UPDATE jobs SET state=$s, run_at=$r, last_error=$e, lease_owner=NULL, lease_until=NULL
+                        WHERE id=$j AND fence=$f AND lease_owner=$w AND state='leased'
+                        """, ("$s", failed ? "failed" : "queued"), ("$r", Ids.Ts(p.Clock.Now.AddSeconds(15 * lease.Attempts))),
+                        ("$e", Platform.Truncate(ex.Message, 500)), ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker));
+                    if (changed != 1) return 0;
+                    if (failed)
+                    {
+                        var err = "internal: " + Platform.Truncate(ex.Message, 300);
+                        Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", err), ("$i", lease.ExecutionId));
+                        p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", err);
+                    }
                     return 0;
                 });
             }
@@ -115,6 +127,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     /// <summary>Fires due schedule triggers and event triggers (by event cursor). Each firing is deduplicated.</summary>
     public void Tick()
     {
+        // R49: pending approvals past expires_at end their waits even when dispatch is paused.
+        p.ExpireDueApprovals();
         var now = p.Clock.Now;
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))
@@ -148,20 +162,55 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             var creator = (string)t["created_by"]!;
             var actor = p.ActorFor(creator, null, correlation, depth);
             // Triggers act with their creator's current authority (recomputed now; revoked authority stops them).
-            p.Db.Write((c, tx) =>
+            var fired = p.Db.Write((c, tx) =>
             {
-                Authz.Require(c, tx, p.Clock, actor, "triggers.fire", Platform.OrgOf(c, tx, "agents", (string)t["agent_id"]!, "home_org_id"));
+                var agent = (string)t["agent_id"]!;
+                Authz.Require(c, tx, p.Clock, actor, "triggers.fire", Platform.OrgOf(c, tx, "agents", agent, "home_org_id"));
+                // A grant to schedule an agent is not a grant to observe another conversation.
+                // Check the current message authority in this same transaction, including for wildcard rules.
+                if (!CanObserveConversationEvent(c, tx, actor, agent, input["event"] as JsonObject))
+                    return false;
                 var trig = new Ctx(p, actor with { Kind = "service" }, c, tx);
-                p.EnqueueRun(trig, (string)t["agent_id"]!, null, $"trigger:{t["kind"]}:{t["id"]}", input, dedupe);
-                return 0;
+                p.EnqueueRun(trig, agent, null, $"trigger:{t["kind"]}:{t["id"]}", input, dedupe);
+                return true;
             });
-            p.NotifyEvents();
+            if (fired) p.NotifyEvents();
         }
         catch (DomainException ex)
         {
             p.Db.Write((c, tx) => { Journal.Audit(c, tx, p.Clock, null, "triggers.fire", null, new JsonObject { ["trigger"] = (string)t["id"]! }, "error:" + ex.Code); return 0; });
         }
         after?.Invoke();
+    }
+
+    private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject? ev)
+    {
+        var type = ev?["type"]?.GetValue<string>();
+        if (type is not ("conversation.created" or "message.created" or "execution.queued")) return true;
+        var subject = ev?["subject_id"]?.GetValue<string>();
+        if (type == "execution.queued")
+        {
+            // Default message activation also emits a queue event containing the message id.
+            // Resolve the server-written trigger and refuse inconsistent event projections.
+            var trigger = Db.Scalar(c, tx, "SELECT trigger FROM executions WHERE id=$s", ("$s", subject)) as string;
+            if (trigger is null || ev?["payload"] is not JsonObject payload ||
+                payload["trigger"] is not JsonValue value || !value.TryGetValue<string>(out var projected) ||
+                projected != trigger) return false;
+            const string prefix = "message:";
+            if (!trigger.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            subject = trigger[prefix.Length..];
+        }
+        // Resolve the actual conversation from its canonical rows, rather than trusting an event payload.
+        var conversation = type == "conversation.created"
+            ? Db.Scalar(c, tx, "SELECT id FROM conversations WHERE id=$s", ("$s", subject)) as string
+            : Db.Scalar(c, tx, "SELECT conversation_id FROM messages WHERE id=$s", ("$s", subject)) as string;
+        if (conversation is null) return false;
+
+        bool Member(string principal) => Db.Scalar(c, tx,
+            "SELECT 1 FROM participants WHERE conversation_id=$c AND principal_id=$p",
+            ("$c", conversation), ("$p", principal)) is not null;
+        // The institutional owner can observe conversations, but its agent cannot inherit that privilege.
+        return Member(agent) && (creator.IsOwner || Member(creator.PrincipalId));
     }
 
     public void Dispose() { _lock?.Dispose(); }

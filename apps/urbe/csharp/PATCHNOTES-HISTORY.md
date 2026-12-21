@@ -2,6 +2,30 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.79 — 18/12/2026
+- Ao importar uma nota com nome já existente, você pode manter a original e salvar a cópia com um nome livre.
+- A confirmação informa quais anexos não serão copiados. Se uma nota ou anexo ocupar o lugar de uma pasta necessária, o lote é recusado antes da gravação.
+
+## 2.0.0-beta.78 — 18/12/2026
+- Com um cofre aberto, vá a **Notas → Pastas → + → Tabela de dados** para criar ou abrir tabelas, sem precisar procurar na paleta de comandos. As tabelas continuam locais neste aparelho.
+
+## 2.0.0-beta.77 — 15/12/2026
+- Formulários `formulario` adicionam linhas à tabela a partir de uma nota. A validação mantém os campos preenchidos em caso de erro; o bloco `dados` mostra as linhas salvas localmente.
+
+## 2.0.0-beta.76 — 15/12/2026
+- O Inspetor permite editar o valor de uma variável sem alterar as notas que a utilizam. Preserva a âncora e as quebras de linha do arquivo.
+
+## 2.0.0-beta.75 — 15/12/2026
+- Variáveis entre notas, leitura e exportação com os valores atuais. O Inspetor mostra usos e problemas e permite renomear a referência.
+
+## 2.0.0-beta.74 — 14/12/2026
+- **Tabela de dados** fica em Comandos. Dá para criar uma tabela, colunas (obrigatória, única, referência, número) e editar uma linha. Os dados ficam neste aparelho, fora da pasta do vault, e continuam lá depois de fechar e abrir de novo.
+- Um bloco `dados` com `fonte: tabela:Nome` mostra essa tabela na nota. A sincronização desses dados ainda não existe.
+
+## 2.0.0-beta.73 — 14/12/2026
+- Abra **Mais opções (⋯) → Comandos** no Explorer para acessar a paleta sem depender de um atalho. **Buscar notas** continua no mesmo menu, como ação separada.
+- O botão **Mais opções** agora tem um nome acessível.
+
 ## 2.0.0-beta.72 — 13/12/2026
 - A barra de formatação do Numa no Android fica acima do teclado ao editar uma nota; barras do sistema não cobrem controles.
 - O teste no Android emulado confirmou que o texto permanece na nota após reabrir o app.

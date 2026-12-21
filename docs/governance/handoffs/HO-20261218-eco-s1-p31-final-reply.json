@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p31-final-reply",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T08:54:15.937Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/s1-p31-durable-final-reply-1218",
+  "base_commit": "34654d0acd876ef9f3f415c01853243fd238f72d",
+  "commit": "033f31ca126483145738361f123bb5ff74ccd293",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1162",
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/tests/Institution.Tests/DurableFinalReplyTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p31-final-reply.json"
+  ],
+  "work_completed": [
+    "Checkpoint grava a resposta final na mesma transação cercada que liquida a inferência. Na retomada, a autorização da conta continua sendo verificada e o recibo existente protege o envio final contra duplicações.",
+    "Revisão estática identificou e corrigiu a referência ao relógio local que ficou fora do escopo após extrair o método de conclusão.",
+    "Envio interno da resposta final confere execução, autor, lease, fence e vencimento na mesma transação imediata que grava mensagem e recibo. A API de mensagens comum mantém a semântica existente."
+  ],
+  "verification": [
+    {
+      "check": "DurableFinalReplyTests",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Fixtures provocam a interrupção no runner depois de gravar a resposta, reabrem SQLite e verificam envio único e zero chamadas novas; casos separados checam cancelamento, token obsoleto e lease vencida na janela entre checkpoint e tentativa de envio. Aguardando CI, não compilado localmente."
+    }
+  ],
+  "known_issues": [
+    "Não cobre trabalho interrompido antes da gravação do novo checkpoint, nem conversão de checkpoints antigos, nem processo Android/produção."
+  ],
+  "blockers": [
+    "Validação .NET no SHA de código e revisão independente pendentes."
+  ],
+  "next_actions": [
+    "Rodar Institution.Tests e o integrador oficial apenas após revisão elegível."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Banco laboratorial e modelo roteirizado apenas na fixture; sem provedor externo."
+    }
+  ]
+}

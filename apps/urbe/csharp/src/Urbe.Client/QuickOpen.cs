@@ -402,6 +402,7 @@ public sealed class SearchFeature
         Register("study.newSession", "Nova sessão de estudo", "Estudo", () => _ = view.CreateStudySessionAsync());
         Register("study.sessions", "Abrir sessão de estudo", "Estudo", () => _ = view.ShowStudySessionsAsync());
         Register("study.podcastAudio", "Gerar áudio do podcast", "Estudo", () => { if (view.Editor.Current is { } n) _ = view.SpeakPodcastAsync(n.Path); }, () => view.CanSpeakPodcast(view.Editor.Current?.Path));
+        Register("data.table", "Tabela de dados", "Dados", view.ShowTypedData, () => view.Documents is not null);
         Register("semantic.rename", "Renomear referência @Nome", "Editor", () => _ = view.RenameSemanticAsync(), () => view.Editor.IsVisible);
         Register("semantic.inspect", "Inspetor semântico (@Nome)", "Editor", () => view.ShowSemanticInspector(), () => view.Editor.IsVisible);
         Register("semantic.rename.undo", "Desfazer renomeação de referência", "Editor", () => _ = view.UndoSemanticRenameAsync(), () => view.CanUndoSemanticRename);

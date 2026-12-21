@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p12-history-identity",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T01:50:21Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "eco-sync",
+  "state": "review",
+  "branch": "ko/s1-p12-history-identity",
+  "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
+  "commit": "b770be3e91e773113af1fa833aebdcccd00310a1",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/eco-sync-ci.yml",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/SpaceHistoryTests.cs",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p12-history-identity.json"
+  ],
+  "work_completed": [
+    "P12: exige as cinco tabelas e versão do schema antes de aceitar histórico vazio; devolve desconhecido em falhas de leitura SQLite e valores nulos. Protege provisionamento de owner contra falso histórico vazio em banco incompatível.",
+    "CI de laboratório Eco Sync em PR e push à main, somente leitura, sem deploy."
+  ],
+  "verification": [
+    {
+      "check": "Regressão SpaceHistoryTests antes e depois",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5 casos vermelhos na base, controle positivo passou; correção: 6/6 via executável xUnit Debug .NET 10.0.405; build 0 erros, 0 warnings. dotnet test IPC vedado no executor; suíte completa no CI pendente."
+    }
+  ],
+  "known_issues": [
+    "Marcador de schema identifica formato, não autentica origem do banco. Prova operacional OIDC, backup/restauração e implantação continuam pendentes."
+  ],
+  "blockers": [
+    "DEC-0074: implantação operacional fora do escopo desta rodada."
+  ],
+  "next_actions": [
+    "Verificar CI eco-sync-ci e consistency, avaliar composição com demais candidatos e integração pelo integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Nenhumas credenciais reais ou alterações de produção. CI somente em laboratório."
+    }
+  ]
+}

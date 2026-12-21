@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-m5-math-ast-grafo",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:35:57Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "MA-004",
+  "component": "math-authoring",
+  "state": "review",
+  "branch": "doug/m5-math-ast-grafo-ma004-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1138",
+  "files_changed": [
+    "apps/math-authoring/src/MathAuthoring.Core/Graph/GraphModel.cs",
+    "apps/math-authoring/src/MathAuthoring.Core/Graph/DependencyGraph.cs",
+    "apps/math-authoring/tests/MathAuthoring.Core.Tests/DependencyGraphTests.cs",
+    "docs/governance/handoffs/HO-20261214-m5-math-ast-grafo.json"
+  ],
+  "work_completed": [
+    "FATO: MA-002 está na main como fatia [~]: ProjectDocument, JSON v1, validador, sessão e MathExpression. MA-004 não tinha código. Esta frente acrescenta o grafo em memória, sem mudar o schema do documento.",
+    "FATO: f(x)=x², x0=1, dx=2 produz A=(1,1), B=(3,9), slope=4 e intercepto=-3. dx=0.01 fica a menos de 1e-12 de 2+dx e de -1-dx. dx=0 devolve domain.invalid na divisão e na reta, sem NaN e sem fingir slope 2. O segmento coincidente tem comprimento 0.",
+    "FATO: atualizar dx recalcula só o fecho dos dependentes. x0, f, f(x0) e A permanecem o mesmo objeto. Ciclo a↔b fica dependency.cycle e um input independente continua avaliável.",
+    "FATO: a mesma avaliação em InvariantCulture, en-US, pt-BR e fr-FR repete os bits do double. O projeto de testes inteiro passou 38/38.",
+    "DECISÃO: não editar VERSION nem UrbeBetaVersion. O integrador incrementa a versão do math-authoring no candidato porque src/ mudou. affected() inclui math-authoring."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test MathAuthoring.Core.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ae5ca7814ed94de7a52501c20ce4c919d1d32507",
+      "evidence": "Em apps/math-authoring, dotnet test tests/MathAuthoring.Core.Tests/MathAuthoring.Core.Tests.csproj: 38/38, 0 falhas, no commit ae5ca7814ed94de7a52501c20ce4c919d1d32507. Inclui DependencyGraphTests (topologia, dependentes, dx=0, culturas, ciclos)."
+    },
+    {
+      "check": "Check.cs e --integration-gates contra origin/main",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ae5ca7814ed94de7a52501c20ce4c919d1d32507",
+      "evidence": "Check.cs 22/22. Gates com base 09bffc801: gate=ok, criticality=routine, critical_classes=[], requires_owner=false, products=[math-authoring]. Sem classe crítica. affected() devolve math-authoring por causa de src/, então o integrador pode abrir a release dele; VERSION não foi editado aqui."
+    }
+  ],
+  "known_issues": [
+    "Sem Android, sem aparelho, sem Stage, timeline ou MP4. Isso não exercita MA-005/008/010 nem os sete passos da cena no aplicativo.",
+    "dx=0 não constrói a tangente y=2x-1. A SPEC trata essa tangente como objeto autoral distinto. Aqui a divisão e a reta vertical/coincidente devolvem domain.invalid.",
+    "Em dx=0.01 a identidade 2+dx e o slope da reta diferem em ulps porque (x0+dx)-x0 não é o mesmo double que dx. O teste exige diferença menor que 1e-12 e bits iguais entre repetições e culturas.",
+    "MA-004 não foi marcado [x] no ROADMAP. A integração ainda não aconteceu e a cena no aparelho não faz parte desta fatia."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar CI do math-authoring, consistency e ecosystem/integration. A release do componente, se o integrador a abrir, é o fluxo normal; este PR não grava o número.",
+    "Não adicionar a label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/math-authoring/AGENTS.md",
+    "apps/math-authoring/SPEC.md",
+    "apps/math-authoring/ROADMAP.md",
+    "docs/adr/0029-product-de-autoria-matematica-temporal.md",
+    "docs/adr/0030-documento-canonico-de-autoria-matematica.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O grafo é plano derivado. ProjectDocument continua a autoridade do arquivo; o schema v1 não mudou."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "MathAuthoring.Core segue sem referência a outro Product. O teste de assembly existente continua no mesmo projeto."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem boundary novo, sem schema novo e sem ADR. Objetos novos são avaliação em memória."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "VERSION não foi editado. O incremento, se houver, é o do integrador no candidato."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues separa o teste headless do aparelho e do Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "38/38 no commit ae5ca7814, com o filtro da classe nova dentro da suíte."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "math-dependency-graph",
+      "status": "product-specific",
+      "rationale": "O grafo avalia o documento de autoria matemática. Não há segundo consumidor nem extração."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Código novo em MathAuthoring.Core e testes. Fora das zonas da política. Sem escalada."
+  },
+  "cost": "nenhum gasto de API paga, infraestrutura ou créditos"
+}

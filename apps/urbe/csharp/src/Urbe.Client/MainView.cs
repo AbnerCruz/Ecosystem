@@ -553,6 +553,7 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
         if (_store is not null) EnsureSemanticCache();   // the baseline for what a later change reaches
         _contents.Clear();
@@ -1279,6 +1280,12 @@ public sealed partial class MainView : Grid
             new("Nova pasta", UrbeTheme.Icons.Folder, NotesWhere(folder), Run: () => CreateFolderAsync(folder)),
             new("Novo grafo", UrbeTheme.Icons.Layers, "Canvas livre no vault", Run: () => CreateGraphAsync(folder: folder))
         };
+        if (Documents is { } documents)
+            items.Insert(2, new("Tabela de dados", UrbeTheme.Icons.List, "Criar ou abrir tabelas deste cofre", Run: () =>
+            {
+                if (ReferenceEquals(documents, Documents) && !StillReading()) ShowTypedData();
+                return Task.CompletedTask;
+            }));
         // UC-44: notes in Modelos/ are templates; with any, a note can start from one
         if (NoteTemplateEngine.Templates(_contents.Keys).Count > 0)
             items.Insert(1, new("A partir de um modelo", UrbeTheme.Icons.File, "Uma nota de “" + NoteTemplateEngine.Folder + "” ou um arquivo " + NoteTemplateEngine.Suffix + ". " + NotesWhere(folder),
@@ -1999,6 +2006,7 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
 
