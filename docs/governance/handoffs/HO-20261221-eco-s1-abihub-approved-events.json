@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-abihub-approved-events",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T02:08:21.230Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/s1-p11-approved-release-consumer",
+  "base_commit": "3280285d8bbbb45b5e4259b7389ee967dd7da72e",
+  "commit": "f0758980091d6a03fd490eb166c6e5634e386bfa",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1195",
+  "files_changed": [
+    "apps/abi-site/approved_event.py",
+    "apps/abi-site/test_approved_event.py",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/handoffs/HO-20261221-eco-s1-abihub-approved-events.json"
+  ],
+  "work_completed": [
+    "Consumidor de notificações do registro de aprovação consulta a autoridade vigente, vincula referência e SHA-256, resolve a árvore privada e chama send_approved real.",
+    "Cursor de entrega privado, durável e serializado reserva código de versão antes da transferência; recusa versão inferior e conflito no mesmo código; duplicata verificada exige GET externo fresco sem envio; perda de ACK permite repetir pelo receptor idempotente.",
+    "Piso histórico exigido do operador e documentação de conexão; sem serviço, credencial, ativação ou publicação."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -q e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f0758980091d6a03fd490eb166c6e5634e386bfa",
+      "evidence": "45/45 testes locais (33 base, 12 novos), 18,002 s, zero falhas. Os três blobs de código e documentação coincidem com os hashes Git de arquivos testados. Android simulado, send_approved/activate reais em diretórios temporários, HTTP loopback."
+    },
+    {
+      "check": "CI oficial no head e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1195/checks"
+    }
+  ],
+  "known_issues": [
+    "Não houve Android real, APK assinado real, consulta à VPS ou publicação.",
+    "A tentativa nova pendente impede versão inferior mesmo que a troca falhe; preservar cursor e reconciliar o histórico/piso na implantação.",
+    "Não instala subscriber, webhook ou conectores. A revogação continua operação separada."
+  ],
+  "blockers": [
+    "PR empilhada sobre #1188; integração depende da cadeia e fluxo oficial.",
+    "Conectar adaptador autenticado da autoridade de aprovação, resolução privada da bancada, transferência e GET externo já autorizados antes da operação automática. Nenhuma credencial ou serviço novo criado."
+  ],
+  "next_actions": [
+    "Revisar CI no head e combinado; definir a fonte de notificação autenticada e o piso histórico no operador existente antes de ativar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Registro de aprovação continua autoridade única; cursor é recibo monotônico, não aprovação. Nenhum estado de tag ou CI concede aprovação."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com base, branch, commit, PR, testes e próximos passos."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "45 testes locais; sem afirmar integração, execução em aparelho ou publicação."
+    },
+    {
+      "id": "NN-021",
+      "evidence": "Entrega só retorna após GET completo e consulta vigente; cursor pending não vira sucesso."
+    }
+  ]
+}
