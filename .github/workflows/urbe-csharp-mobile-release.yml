@@ -2,17 +2,13 @@ name: urbe-csharp-mobile-release
 run-name: urbe-csharp-mobile-release ${{ inputs.source_sha || github.sha }}
 # ART-1: re-run beta.7 after C# expression compile fix; no prior tag was published.
 
-# UC-24/UC-25/UC-27 — one native Android + Windows release set.
+# UC-24/UC-25/UC-27 — one native Android + Windows + Linux release set.
 # No WASM, Pages or JS product is distributed by this workflow.
 # DEC-0048 / ADD-0025 ("Urbe Beta 2.0"): from 2.0.0-beta.10 this channel publishes the NATIVE client
 # (Avalonia, src/Urbe.Android, DEC-0043/ADR-0032); the frozen Blazor UI (Urbe.App) is no longer published.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/urbe-csharp-mobile-release.yml'
-      - 'apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj'
+  # Integrating the workflow or changing a version remains inert. Only the
+  # trusted integrator's explicit cut may start a publication candidate.
   workflow_dispatch:
     inputs:
       source_sha:
@@ -216,9 +212,50 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  linux:
+    needs: android
+    if: always() && needs.android.result == 'success' && needs.android.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/urbe/csharp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build reproducible Linux package and verify both manifests
+        env:
+          VERSION: ${{ needs.android.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash tools/test-package-linux.sh
+          bash tools/package-linux.sh "$VERSION" artifacts/linux-release
+          (cd artifacts/linux-release && sha256sum -c SHA256SUMS-Linux.txt)
+          mkdir -p artifacts/linux-verify
+          tar -xzf "artifacts/linux-release/Urbe-CSharp-$VERSION-Linux-x64.tar.gz" \
+            -C artifacts/linux-verify
+          test -x artifacts/linux-verify/Urbe
+          (cd artifacts/linux-verify && sha256sum -c MANIFEST.SHA256)
+      - name: Preserve verified Linux package as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbe-csharp-v${{ needs.android.outputs.version }}-linux
+          path: |
+            apps/urbe/csharp/artifacts/linux-release/Urbe-CSharp-${{ needs.android.outputs.version }}-Linux-x64.tar.gz
+            apps/urbe/csharp/artifacts/linux-release/SHA256SUMS-Linux.txt
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
-    needs: [android, windows]
-    if: needs.android.result == 'success' && needs.windows.result == 'success'
+    needs: [android, windows, linux]
+    if: needs.android.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -242,7 +279,7 @@ jobs:
           path: apps/urbe/csharp/artifacts/native-release
           merge-multiple: true
 
-      - name: Build the source-bound release manifest and verify both platforms
+      - name: Build the source-bound release manifest and verify all platforms
         run: |
           set -euo pipefail
           python3 tools/verify-native-release.py manifest \
@@ -251,11 +288,23 @@ jobs:
           python3 tools/verify-native-release.py candidate \
             artifacts/native-release "$VERSION" "$TAG" "$SOURCE_SHA"
 
+      - name: Require or reserve the exact immutable tag
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            git tag "$TAG" "$SOURCE_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          test "$(git rev-parse "$TAG^{commit}")" = "$SOURCE_SHA" || {
+            echo "::error::Tag $TAG does not belong to source $SOURCE_SHA"; exit 1;
+          }
+
       - name: Write release notes from the verified candidate
         run: |
           set -euo pipefail
           cat > artifacts/native-release/release-notes.md <<'EOF'
-          # Urbe Beta 2.0 — nativo ($VERSION, Android e Windows)
+          # Urbe Beta 2.0 — nativo ($VERSION, Android, Windows e Linux)
 
           O Urbe nativo: suas notas Markdown numa pasta real, com o Explorer como base e o editor por cima.
           Atualiza no lugar, no mesmo canal (app.urbe.csharp). A simulação visual (cidade) saiu do produto (ADD-0028).
@@ -267,6 +316,7 @@ jobs:
           - backup, exportação e restauração; lixeira e versões anteriores das notas.
 
           No Windows: baixe o Urbe-CSharp-$VERSION-Windows-x64.zip, extraia e abra o Urbe.exe (não precisa instalar nada).
+          No Linux x64: baixe o tar.gz, confira SHA256SUMS-Linux.txt, extraia e abra o executável Urbe.
 
           Faça backup antes de instalar. As notas ficam na pasta que você escolhe; pode ser preciso escolhê-la de novo.
           Beta: a validação no aparelho ainda está em andamento.
@@ -299,9 +349,19 @@ jobs:
               --pattern "Urbe-CSharp-$VERSION-Windows-x64.zip" \
               --pattern "SHA256SUMS.txt" --pattern "SHA256SUMS-Windows.txt"
             )
-            [[ "$has_manifest" == no ]] || patterns+=(--pattern "$manifest")
+            if [[ "$has_manifest" == yes ]]; then
+              patterns+=(
+                --pattern "Urbe-CSharp-$VERSION-Linux-x64.tar.gz"
+                --pattern "SHA256SUMS-Linux.txt"
+                --pattern "$manifest"
+              )
+            fi
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
               --dir artifacts/observed "${patterns[@]}"
+            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+            test "$(git rev-parse "$TAG^{commit}")" = "$SOURCE_SHA" || {
+              echo "::error::Release $TAG does not belong to source $SOURCE_SHA"; exit 1;
+            }
             draft="$(python3 - <<'PY'
           import json
           with open('artifacts/release.json', encoding='utf-8') as source:
@@ -341,8 +401,10 @@ jobs:
           gh release create "$TAG" \
             "artifacts/native-release/Urbe-CSharp-$VERSION-Android.apk" \
             "artifacts/native-release/Urbe-CSharp-$VERSION-Windows-x64.zip" \
+            "artifacts/native-release/Urbe-CSharp-$VERSION-Linux-x64.tar.gz" \
             "artifacts/native-release/SHA256SUMS.txt" \
             "artifacts/native-release/SHA256SUMS-Windows.txt" \
+            "artifacts/native-release/SHA256SUMS-Linux.txt" \
             "artifacts/native-release/Urbe-CSharp-$VERSION-manifest.json" \
             --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft \
             $(python3 ../../../.github/integrator/release-metadata.py flags "$VERSION") \
@@ -358,11 +420,17 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
             --json tagName,targetCommitish,isDraft,isPrerelease,assets \
             > artifacts/release.json
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          test "$(git rev-parse "$TAG^{commit}")" = "$SOURCE_SHA" || {
+            echo "::error::Release $TAG does not belong to source $SOURCE_SHA"; exit 1;
+          }
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --dir artifacts/observed \
             --pattern "Urbe-CSharp-$VERSION-Android.apk" \
             --pattern "Urbe-CSharp-$VERSION-Windows-x64.zip" \
+            --pattern "Urbe-CSharp-$VERSION-Linux-x64.tar.gz" \
             --pattern "SHA256SUMS.txt" --pattern "SHA256SUMS-Windows.txt" \
+            --pattern "SHA256SUMS-Linux.txt" \
             --pattern "Urbe-CSharp-$VERSION-manifest.json"
           cmp "artifacts/native-release/Urbe-CSharp-$VERSION-manifest.json" \
             "artifacts/observed/Urbe-CSharp-$VERSION-manifest.json"

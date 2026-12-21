@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 import struct
 import sys
+import tarfile
 import zipfile
 
 
@@ -14,13 +15,18 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 SOURCE = re.compile(r"[0-9a-f]{40}")
 
 
-def names(version, manifest=True):
+def names(version, manifest=True, linux=True):
     result = {
         f"Urbe-CSharp-{version}-Android.apk",
         f"Urbe-CSharp-{version}-Windows-x64.zip",
         "SHA256SUMS.txt",
         "SHA256SUMS-Windows.txt",
     }
+    if linux:
+        result.update({
+            f"Urbe-CSharp-{version}-Linux-x64.tar.gz",
+            "SHA256SUMS-Linux.txt",
+        })
     if manifest:
         result.add(f"Urbe-CSharp-{version}-manifest.json")
     return result
@@ -83,24 +89,71 @@ def _zip(directory, name, required, *, executable=False):
             raise ValueError(f"ZIP corrompido: {name}")
 
 
-def _base(directory, version, *, manifest):
+def _tar(directory, name):
+    with tarfile.open(directory / name, "r:gz") as archive:
+        members = archive.getmembers()
+        paths = [PurePosixPath(member.name) for member in members]
+        normalized = [str(path).removeprefix("./") for path in paths]
+        if (len(set(normalized)) != len(normalized)
+                or any(path.is_absolute() or ".." in path.parts
+                       or "\\" in member.name
+                       or (path.parts and path.parts[0].endswith(":"))
+                       for member, path in zip(members, paths))
+                or any(member.issym() or member.islnk() for member in members)):
+            raise ValueError(f"arquivo TAR inseguro: {name}")
+        files = {
+            normalized[index]: member for index, member in enumerate(members)
+            if member.isfile()
+        }
+        if "Urbe" not in files or files["Urbe"].mode & 0o111 == 0:
+            raise ValueError(f"layout obrigatório ausente: {name}")
+        manifest = files.get("MANIFEST.SHA256")
+        if manifest is None:
+            raise ValueError(f"manifesto interno ausente: {name}")
+        stream = archive.extractfile(manifest)
+        if stream is None:
+            raise ValueError(f"manifesto interno inválido: {name}")
+        lines = stream.read().decode("ascii", "strict").splitlines()
+        observed = {}
+        for line in lines:
+            match = re.fullmatch(r"([0-9a-f]{64})  \./(.+)", line)
+            if not match or match.group(2) in observed:
+                raise ValueError(f"manifesto interno inválido: {name}")
+            observed[match.group(2)] = match.group(1)
+        expected = set(files) - {"MANIFEST.SHA256"}
+        if set(observed) != expected:
+            raise ValueError(f"manifesto interno divergente: {name}")
+        for path in expected:
+            payload = archive.extractfile(files[path])
+            if payload is None or hashlib.sha256(payload.read()).hexdigest() != observed[path]:
+                raise ValueError(f"SHA-256 interno divergente: {path}")
+
+
+def _base(directory, version, *, manifest, linux=True):
     directory = Path(directory)
     actual = {path.name for path in directory.iterdir() if path.is_file()}
-    expected = names(version, manifest=bool(manifest))
-    valid = (actual in (names(version, manifest=False), names(version, manifest=True))
+    expected = names(version, manifest=bool(manifest), linux=linux)
+    valid = (actual in (names(version, manifest=False, linux=linux),
+                        names(version, manifest=True, linux=linux))
              if manifest is None else actual == expected)
     if not valid:
         raise ValueError(f"conjunto de assets divergente: {sorted(actual)}")
     apk = f"Urbe-CSharp-{version}-Android.apk"
     windows = f"Urbe-CSharp-{version}-Windows-x64.zip"
+    linux_archive = f"Urbe-CSharp-{version}-Linux-x64.tar.gz"
     android_hash = _checksum(directory, "SHA256SUMS.txt", apk)
     windows_hash = _checksum(directory, "SHA256SUMS-Windows.txt", windows)
     _zip(directory, apk, lambda path: path.name == "libSkiaSharp.so")
     _zip(directory, windows, lambda path: str(path) == "Urbe.exe", executable=True)
-    return directory, apk, windows, android_hash, windows_hash
+    linux_hash = None
+    if linux:
+        linux_hash = _checksum(directory, "SHA256SUMS-Linux.txt", linux_archive)
+        _tar(directory, linux_archive)
+    return directory, apk, windows, android_hash, windows_hash, linux_hash
 
 
-def _manifest(version, tag, source, certificate, android_hash, windows_hash):
+def _manifest(version, tag, source, certificate, android_hash, windows_hash,
+              linux_hash):
     if not SOURCE.fullmatch(source) or not SHA256.fullmatch(certificate):
         raise ValueError("commit ou certificado inválido")
     return {
@@ -123,16 +176,21 @@ def _manifest(version, tag, source, certificate, android_hash, windows_hash):
                 "platform": "windows-x64",
                 "sha256": windows_hash,
             },
+            {
+                "name": f"Urbe-CSharp-{version}-Linux-x64.tar.gz",
+                "platform": "linux-x64",
+                "sha256": linux_hash,
+            },
         ],
     }
 
 
 def write_manifest(directory, version, tag, source, certificate):
-    directory, _, _, android_hash, windows_hash = _base(
+    directory, _, _, android_hash, windows_hash, linux_hash = _base(
         directory, version, manifest=None
     )
     document = _manifest(version, tag, source, certificate,
-                         android_hash, windows_hash)
+                         android_hash, windows_hash, linux_hash)
     path = directory / f"Urbe-CSharp-{version}-manifest.json"
     path.write_text(json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n",
                     encoding="utf-8", newline="\n")
@@ -140,7 +198,7 @@ def write_manifest(directory, version, tag, source, certificate):
 
 
 def verify_candidate(directory, version, tag, source):
-    directory, _, _, android_hash, windows_hash = _base(
+    directory, _, _, android_hash, windows_hash, linux_hash = _base(
         directory, version, manifest=True
     )
     path = directory / f"Urbe-CSharp-{version}-manifest.json"
@@ -150,7 +208,7 @@ def verify_candidate(directory, version, tag, source):
     except (KeyError, IndexError, TypeError, ValueError) as error:
         raise ValueError("manifesto inválido") from error
     expected = _manifest(version, tag, source, certificate,
-                         android_hash, windows_hash)
+                         android_hash, windows_hash, linux_hash)
     if document != expected:
         raise ValueError("manifesto não corresponde aos assets")
     return document
@@ -168,7 +226,7 @@ def _metadata(directory, metadata, version, tag, *, draft, manifest):
         path.name: path.stat().st_size for path in directory.iterdir()
         if path.is_file()
     }
-    if set(expected) != names(version, manifest=manifest):
+    if set(expected) != names(version, manifest=manifest, linux=True):
         raise ValueError("conjunto local de assets divergente")
     try:
         observed = {item["name"]: item["size"] for item in metadata["assets"]}
@@ -187,8 +245,27 @@ def verify_remote(directory, metadata, version, tag, *, expected_source, expecte
 
 
 def verify_legacy_published(directory, metadata, version, tag):
-    directory, _, _, _, _ = _base(directory, version, manifest=False)
-    _metadata(directory, metadata, version, tag, draft=False, manifest=False)
+    directory, _, _, _, _, _ = _base(
+        directory, version, manifest=False, linux=False
+    )
+    expected = {
+        path.name: path.stat().st_size for path in directory.iterdir()
+        if path.is_file()
+    }
+    if set(expected) != names(version, manifest=False, linux=False):
+        raise ValueError("conjunto local de assets divergente")
+    try:
+        observed = {item["name"]: item["size"] for item in metadata["assets"]}
+    except (KeyError, TypeError) as error:
+        raise ValueError("assets remotos inválidos") from error
+    if type(metadata) is dict and metadata.get("isDraft") is not False:
+        raise ValueError("release esperada como publicada")
+    if (type(metadata) is not dict or metadata.get("tagName") != tag
+            or metadata.get("isPrerelease") is not ("-" in version)
+            or not SOURCE.fullmatch(metadata.get("targetCommitish", ""))
+            or len(observed) != len(metadata["assets"])
+            or observed != expected):
+        raise ValueError("release legada divergente")
 
 
 def main(argv=None):

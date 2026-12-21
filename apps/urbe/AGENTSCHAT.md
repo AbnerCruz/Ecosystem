@@ -699,3 +699,10 @@
 - Evidência local: teste do empacotador executado sem SDK, comparando dois tar.gz byte a byte, conferindo checksums e modo executável. Build e smoke reais ficam no CI oficial porque esta bancada não possui .NET 10.
 - Pendências / bloqueios: Linux ainda não é release e o smoke não prova instalação, salvar/reabrir nem aparelho. Web requer head/armazenamento autorizado; Apple continua bloqueado externamente conforme DEC-0075-B.
 - Próximos passos: CI do PR; depois provar salvar/reabrir no pacote Linux antes de qualquer proposta separada de publicação.
+
+### 2026-12-21 — Codex — ECO-1113 P62 / release nativa atômica com Linux
+- Estado: em revisão no PR #1227, empilhado sobre o publisher-base #1226; nenhuma release, tag ou versão foi criada por esta mudança.
+- Feito: Linux virou o terceiro artefato privado do mesmo corte. O publicador único espera Android, Windows e Linux, confere a tag no SHA exato, valida checksums externo/interno e promove somente um rascunho completo após readback.
+- Coordenação: substitui o upload Linux posterior que existia no primeiro delta de #1227. Não há segunda autoridade de publicação e nenhum asset existente é sobrescrito.
+- Evidência local: 7 testes do verificador, empacotador reproduzível, verificadores oficiais de workflows, YAML e diff aprovados. Build Linux real e smoke Xvfb permanecem no CI empilhado.
+- Pendências: instalação, salvar/reabrir e atualização no host Linux continuam provas humanas; Apple/Web seguem os limites de DEC-0075-B.

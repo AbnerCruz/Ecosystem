@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-numa-p62-linux-atomic-release",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T15:00:00Z",
+  "agent": {
+    "id": "codex-numa-p62-linux",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1113",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p62-linux-release-20261221",
+  "base_commit": "dbefee2855656cab5cb4c4c20d8ea7c609fd6687",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1227",
+  "files_changed": [
+    ".github/workflows/urbe-csharp-mobile-release.yml",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/tools/verify-native-release.py",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/handoffs/HO-20261221-numa-p62-linux-atomic-release.json",
+    "tests/release-integrity/test-urbe-native-release.py"
+  ],
+  "work_completed": [
+    "O PR #1227 foi refeito como extensão do publisher atômico #1226: Linux produz artefato privado e não publica nem anexa depois da promoção.",
+    "O publisher único espera Android, Windows e Linux; verifica o pacote e manifesto Linux, reserva ou confere a tag no SHA exato, cria um rascunho completo, relê todos os assets e só então promove.",
+    "O manifesto moderno inclui os hashes das três plataformas. Releases legadas sem manifesto continuam aceitas somente com o conjunto histórico Android/Windows exato.",
+    "O workflow não observa push. Integrar código, empacotador ou versão permanece inerte até o dispatch autorizado."
+  ],
+  "verification": [
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/release-integrity/test-urbe-native-release.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "7/7: conjunto completo, bytes adulterados, ZIP/TAR/layout, PE x64, manifesto Linux, legado imutável e ordem do publisher verificados."
+    },
+    {
+      "check": "bash apps/urbe/csharp/tools/test-package-linux.sh",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Dois tar.gz idênticos, checksum externo, manifesto interno e modo executável aprovados."
+    },
+    {
+      "check": "node apps/urbe/tests/workflows.mjs && node apps/urbe/tools/check-workflows.mjs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Verificadores oficiais mantêm a separação entre integração e publicação."
+    },
+    {
+      "check": "CI empilhado do PR #1227",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Deve construir o pacote Linux real e executar smoke sob Xvfb sem disparar o workflow de release."
+    }
+  ],
+  "known_issues": [
+    "Nenhuma release Linux foi publicada; o código somente prepara o próximo corte explicitamente autorizado.",
+    "A tag é reservada após os três candidatos serem verificados, mas antes do rascunho; uma falha posterior pode deixar a tag imutável sem release para permitir retomada segura.",
+    "Checksum, manifesto e tag não equivalem a assinatura criptográfica do executável Linux.",
+    "Instalação, salvar/reabrir e atualização num host Linux continuam pendentes; CI/Xvfb não é prova humana."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar CI no head reempilhado de #1227 e corrigir qualquer regressão sem disparar release.",
+    "Integrar na ordem #1213, #1226 e #1227; somente depois um novo corte autorizado pode executar o workflow.",
+    "No próximo corte, conferir externamente os três downloads, SHA-256, instalação e preservação do vault."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/responses/DEC-0075.md",
+    "docs/distribution/direct-releases.md",
+    "https://github.com/AbnerCruz/Ecosystem/pull/1213",
+    "https://github.com/AbnerCruz/Ecosystem/pull/1226"
+  ],
+  "invariants": [
+    {
+      "id": "NN-014",
+      "evidence": "As três plataformas compartilham a versão canônica do Product e um único manifesto; não foi criado estágio alternativo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes de pacote e CI permanecem separados das provas humanas de instalação e uso."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Publicação futura exige três artefatos privados, checksums, manifesto, tag no SHA exato e readback do rascunho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Os pacotes nativos continuam standalone e independentes do Hub para abrir."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-native-release-linux-extension",
+      "status": "product-specific",
+      "rationale": "Tag, nomes, identidade Android e layouts pertencem ao canal Numa/Urbe; uma abstração multi-Product esconderia controles específicos."
+    }
+  ]
+}
