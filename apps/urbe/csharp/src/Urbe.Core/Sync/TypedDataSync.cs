@@ -581,12 +581,53 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
             j.Cursor = n["cursor"]?.GetValue<string>();
             j.Space = n["space"]?.GetValue<string>();
-            foreach (var p in pending)
-                j.Pending.Add(new PendingTx(p!["txId"]!.GetValue<string>(), p["ops"]!.AsArray().Select(o => TypedJson.OpFromJson(o!)).ToList(), p["pushed"]!.GetValue<bool>(), p["splittable"]?.GetValue<bool>() ?? false));
+            foreach (var p in pending) j.Pending.Add(ReadPending(p));
             foreach (var x in n["notices"]?.AsArray() ?? [])
                 j.Notices.Add(new TypedSyncNotice(x!["txId"]!.GetValue<string>(), x["code"]!.GetValue<string>(), x["message"]!.GetValue<string>()));
             return j;
         }
+
+        // Rebuild drops refused local transactions. A damaged entry is not a refusal:
+        // stop before replacing working or saving a shorter queue.
+        static PendingTx ReadPending(JsonNode? node)
+        {
+            static DataStoreException Corrupt(Exception? cause = null) => new(DataErrorCode.Corrupt,
+                "Transação incompleta ou inconsistente no diário de sincronização. A cópia local foi preservada.", inner: cause);
+
+            try
+            {
+                if (node is not JsonObject tx || tx["ops"] is not JsonArray { Count: > 0 } entries ||
+                    tx["txId"]?.GetValue<string>() is not { } id || tx["pushed"]?.GetValue<bool>() is not { } pushed)
+                    throw Corrupt();
+                var ops = new List<DataOp>(entries.Count);
+                foreach (var entry in entries)
+                {
+                    if (entry is not JsonObject obj) throw Corrupt();
+                    var op = TypedJson.OpFromJson(obj);
+                    if (string.IsNullOrEmpty(op.OpId) || string.IsNullOrEmpty(op.Type) ||
+                        !HasRequiredFields(op)) throw Corrupt();
+                    ops.Add(op);
+                }
+                if (TxId(ops) != id) throw Corrupt();
+                return new PendingTx(id, ops, pushed, tx["splittable"]?.GetValue<bool>() ?? false);
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException
+                or OverflowException or NullReferenceException or InvalidCastException)
+            {
+                // TypedJson decodes nested type definitions and migration steps too.
+                throw Corrupt(e);
+            }
+        }
+
+        static bool HasRequiredFields(DataOp op) => op.Kind switch
+        {
+            OpKind.CreateType => op.TypeDef?.Name == op.Type,
+            OpKind.MigrateType => op.ExpectedVersion.HasValue && op.Steps is { Count: > 0 },
+            OpKind.Insert => !string.IsNullOrWhiteSpace(op.Id),
+            OpKind.Update => op.Id is not null && op.ExpectedRevision.HasValue && op.Values is { Count: > 0 },
+            OpKind.Delete => op.Id is not null && op.ExpectedRevision.HasValue,
+            _ => false
+        };
 
         /// <summary>Atomic: written to a temporary file, flushed to disk, then moved over the old journal.</summary>
         public void Save()

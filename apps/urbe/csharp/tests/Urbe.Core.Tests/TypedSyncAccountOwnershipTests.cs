@@ -94,6 +94,14 @@ public sealed class TypedSyncAccountOwnershipTests
     [InlineData("missing-pending")]
     [InlineData("null-pending")]
     [InlineData("invalid-pending")]
+    [InlineData("null-transaction")]
+    [InlineData("empty-ops")]
+    [InlineData("missing-op")]
+    [InlineData("changed-op-id")]
+    [InlineData("changed-tx-id")]
+    [InlineData("missing-pushed")]
+    [InlineData("missing-type-def")]
+    [InlineData("unknown-kind")]
     [InlineData("missing-format")]
     [InlineData("unknown-format")]
     public void IncompleteOrUnknownJournalCannotEraseOfflineEdits(string damage)
@@ -107,11 +115,22 @@ public sealed class TypedSyncAccountOwnershipTests
             var journal = Path.Combine(path, "sync.json");
             var original = File.ReadAllBytes(journal);
             var document = JsonNode.Parse(original)!.AsObject();
+            var pending = document["pending"]!.AsArray();
+            var tx = pending[0]!.AsObject();
+            var ops = tx["ops"]!.AsArray();
             switch (damage)
             {
                 case "missing-pending": document.Remove("pending"); break;
                 case "null-pending": document["pending"] = null; break;
                 case "invalid-pending": document["pending"] = new JsonObject(); break;
+                case "null-transaction": pending[0] = null; break;
+                case "empty-ops": ops.Clear(); break;
+                case "missing-op": ops[0] = null; break;
+                case "changed-op-id": ops[0]!["opId"] = DataOp.NewId(); break;
+                case "changed-tx-id": tx["txId"] = "another-transaction"; break;
+                case "missing-pushed": tx.Remove("pushed"); break;
+                case "missing-type-def": ops[0]!.AsObject().Remove("typeDef"); break;
+                case "unknown-kind": ops[0]!["kind"] = "FutureOperation"; break;
                 case "missing-format": document.Remove("format"); break;
                 case "unknown-format": document["format"] = "numa.data.sync-journal/2"; break;
             }
@@ -131,6 +150,40 @@ public sealed class TypedSyncAccountOwnershipTests
             using var restored = SyncedTypedDataStore.OpenForAccount(path, Owner);
             Assert.Equal(1, restored.PendingCount);
             Assert.NotNull(restored.GetType("Item"));
+        }
+        finally { Directory.Delete(path, recursive: true); }
+    }
+
+    [Fact]
+    public void V1WithoutSplittableReplaysTheEntireOfflineTransaction()
+    {
+        var path = Directory.CreateTempSubdirectory("p25-v1-").FullName;
+        try
+        {
+            string before;
+            using (var store = SyncedTypedDataStore.OpenForAccount(path, Owner))
+            {
+                store.Commit([
+                    DataOp.CreateType(new TypeDef("Item", 1, [new FieldDef("amount", FieldKind.Number)])),
+                    DataOp.Migrate("Item", 1, [new MigrationStep(MigrationKind.AddField, new FieldDef("name", FieldKind.Text))]),
+                    DataOp.Insert("Item", new Dictionary<string, object?> { ["amount"] = 2 }, "a"),
+                    DataOp.Update("Item", "a", 1, new Dictionary<string, object?> { ["name"] = "Livro" }),
+                    DataOp.Insert("Item", new Dictionary<string, object?>(), "b"),
+                    DataOp.Delete("Item", "b", 1)
+                ]);
+                before = store.ExportCanonical();
+            }
+
+            var journal = Path.Combine(path, "sync.json");
+            var document = JsonNode.Parse(File.ReadAllText(journal))!;
+            Assert.True(document["pending"]![0]!.AsObject().Remove("splittable"));
+            File.WriteAllText(journal, document.ToJsonString());
+            using var reopened = SyncedTypedDataStore.OpenForAccount(path, Owner);
+            Assert.Equal(1, reopened.PendingCount);
+            Assert.Empty(reopened.Notices);
+            Assert.Equal(before, reopened.ExportCanonical());
+            Assert.Equal("Livro", reopened.Get("Item", "a")!.Values["name"]!.GetValue<string>());
+            Assert.Null(reopened.Get("Item", "b"));
         }
         finally { Directory.Delete(path, recursive: true); }
     }
