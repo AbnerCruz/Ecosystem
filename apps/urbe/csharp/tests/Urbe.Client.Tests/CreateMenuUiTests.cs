@@ -92,6 +92,7 @@ public sealed partial class HeadlessUiTests
             var (view, window, vault, dir) = await OpenCreateVault();
             try
             {
+                await UntilNotesSaved(view); // Compare the same complete set of paths on both sides.
                 var before = Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToArray();
                 await RunWithDialog(view.CreateFolderAsync(), () =>
                 {
@@ -105,8 +106,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Contains("Projetos", view.Library!.Folders);
                 Assert.Contains("Projetos", view.Explorer.VisibleFolderPaths);
                 await UntilNotesSaved(view);
-                // no note touched; only the notes' record (and the identity derived from it) is added
-                Assert.Equal(before, Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + ".urbe" + Path.DirectorySeparatorChar)).Order().ToArray());
+                Assert.Equal(before, Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToArray());
 
                 // the same name again: "projetos (2)" (v21UniqueRegionName), never the same folder
                 await RunWithDialog(view.CreateFolderAsync(), () =>
@@ -264,6 +264,9 @@ public sealed partial class HeadlessUiTests
             try
             {
                 int notes = view.Documents!.List().Count;
+                var original = Path.Combine(vault, "Comece.md");
+                var originalBytes = File.ReadAllBytes(original);
+                var originalId = view.Documents.Get("Comece.md")!.Id;
                 view.ImportPicker = folder => Task.FromResult<ImportSelection?>(Files(folder,
                     ("Novo.md", "# Novo\n"), ("Pacote/Dentro.md", "# Dentro\n"), ("Comece.md", "# OUTRO\n"), ("Bairro/Um.md", "# Um\n"),
                     ("foto.bin", "x"), (".obsidian/app.json", "{}")));
@@ -279,8 +282,13 @@ public sealed partial class HeadlessUiTests
                 });
                 Assert.Equal("# Novo\n", File.ReadAllText(Path.Combine(vault, "Novo.md")));
                 Assert.Equal("# Dentro\n", File.ReadAllText(Path.Combine(vault, "Pacote", "Dentro.md")));
-                Assert.Equal("# Comece\n\n[[Um]]\n", File.ReadAllText(Path.Combine(vault, "Comece.md")));   // different content: kept
+                Assert.Equal(originalBytes, File.ReadAllBytes(original));
+                Assert.Equal("# Comece\n\n[[Um]]\n", File.ReadAllText(original));
+                Assert.Equal(originalId, view.Documents.Get("Comece.md")!.Id);
                 Assert.Equal("# OUTRO\n", File.ReadAllText(Path.Combine(vault, "Comece (importado).md")));
+                var copy = view.Documents.Get("Comece (importado).md")!;
+                Assert.Equal("# OUTRO\n", copy.Content);
+                Assert.NotEqual(originalId, copy.Id);
                 Assert.False(File.Exists(Path.Combine(vault, "foto.bin")));
                 Assert.False(Directory.Exists(Path.Combine(vault, ".obsidian")));
                 Assert.Equal(notes + 3, view.Documents.List().Count);
@@ -299,6 +307,7 @@ public sealed partial class HeadlessUiTests
             var (view, window, vault, dir) = await OpenCreateVault();
             try
             {
+                await UntilNotesSaved(view); // Include the fresh vault's initial metadata in the baseline.
                 var before = Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().ToArray();
                 foreach (var selection in new[] { Files(false, ("../fora.md", "x")), Files(true, (".urbe/vault.json", "{\"formatVersion\":99}"), ("n.md", "x")) })
                 {

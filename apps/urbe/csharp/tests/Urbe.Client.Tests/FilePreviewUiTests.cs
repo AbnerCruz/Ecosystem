@@ -35,6 +35,7 @@ public sealed partial class HeadlessUiTests
                 File.WriteAllBytes(Path.Combine(vault, "livro.pdf"), [0x25, 0x50, 0x44, 0x46, 0, 1, 2]);
                 File.WriteAllBytes(Path.Combine(vault, "livro.epub"), [0x50, 0x4b, 0x03, 0x04]);
                 File.WriteAllBytes(Path.Combine(vault, "aula.pptx"), [0x50, 0x4b, 0x03, 0x04]);
+                await UntilNotesSaved(view); // Opening the vault schedules its own metadata write.
                 var before = Directory.GetFiles(vault, "*", SearchOption.AllDirectories).Order().Select(f => (f, File.GetLastWriteTimeUtc(f))).ToArray();
                 var preview = view.FilePreview;
 

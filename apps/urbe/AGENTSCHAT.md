@@ -1,3 +1,10 @@
+### 2026-12-20 — Codex — ECO-1107 P24
+- **Estado em revisão** no ramo `codex/s1-p24-reconciliacao-20261220`, base `044b3d35`, código `61985ca7`.
+- **Feito** | Reconciliados #1133 e #1179. O teste de importação pelo menu confirma bytes e ID da original, além de nome, conteúdo e ID próprio da cópia. A reescrita do plugin deixa uma revisão no cofre com autor estável.
+- **Decisões** | Mantidas a importação de #1172 e a mutação única de [MUTATION.md](docs/csharp/MUTATION.md). As notas acompanham a beta.80 preparada pelo integrador local. A beta.79 abre o histórico.
+- **Provas locais** | Em Release, 2081/2081 no Core e 786/786 no cliente com DejaVu Sans. O editor Visual exibiu o resultado de `20% de 150`. O menu de versões mostrou as notas e o histórico offline. O [handoff](../../docs/governance/handoffs/HO-20261220-eco-s1-p24-reconciliacao.json) registra as falhas iniciais, os ajustes na preparação do cofre e os limites da bancada.
+- **Próximo passo** | Mai revisa o conjunto. Sem instalação Android, integração ou publicação.
+
 ### 2026-12-18 — Codex — ECO-1107 P24 importação
 - Ramo codex/p24-import-only sobre de3870d1. Preserva as duas notas, avisa sobre anexos omitidos e recusa pasta sobre arquivo antes de gravar.
 - 13/13 testes focais do cliente, incluindo UI headless. Mai revisa a sobreposição com #1147, #1141 e #1133. Sem release.

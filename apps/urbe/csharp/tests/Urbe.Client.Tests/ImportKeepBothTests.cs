@@ -14,10 +14,12 @@ public sealed class ImportKeepBothTests
     public async Task ADifferentNoteIsKeptBesideTheCurrentOne()
     {
         var inspection = await Inspect("Notas/Diario.md", "# Nova\n");
-        var plan = ImportDocuments.Plan(inspection, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["Notas/Diario.md"] = "# Velha\n"
-        }, null);
+        };
+        var plan = ImportDocuments.Plan(inspection, current, null);
+        Assert.Equal("# Velha\n", current["Notas/Diario.md"]);
         Assert.Contains("Notas/Diario.md", plan.Kept);
         Assert.DoesNotContain(plan.New, n => n.Path.Equals("Notas/Diario.md", StringComparison.OrdinalIgnoreCase));
         var copy = Assert.Single(plan.New);
@@ -34,7 +36,7 @@ public sealed class ImportKeepBothTests
             ["Nota.md"] = "# Velha\n",
             ["Nota (importado).md"] = "# Já estava\n"
         }, null);
-        Assert.Equal("Nota (importado 2).md", Assert.Single(plan.New).Path);
+        Assert.Equal(("Nota (importado 2).md", "# Nova\n"), Assert.Single(plan.New));
     }
 
     [Fact]

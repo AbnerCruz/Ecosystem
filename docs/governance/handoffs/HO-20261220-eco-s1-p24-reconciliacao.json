@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p24-reconciliacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T22:16:27Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p24-reconciliacao-20261220",
+  "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
+  "commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FilePreviewUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportKeepBothTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p24-reconciliacao.json",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md"
+  ],
+  "work_completed": [
+    "Reconciliados #1133 (54ae34c0) e #1179 (31a0b68f) sobre 044b3d35. A auditoria de 14/12 permanece datada. MathParser e MathPercentOfTests são idênticos a #1179.",
+    "Preservados MainView.Import e a mutação única de PluginHost da main. O teste de importação confere a cópia e a nota original no cofre e no modelo. O teste de plugin relê a revisão persistida com autor plugin:revisor.",
+    "Notas incorporadas alinhadas à versão apurada pelo preparo oficial. A entrada da beta.79 foi para o histórico.",
+    "A abertura do cofre agenda a gravação de notas e identidade. Os testes de pasta, prévia e importação recusada aguardam a primeira gravação antes de comparar os arquivos e preservam as verificações de conteúdo e data.",
+    "O teste de nova pasta compara a listagem completa antes e depois. Nenhum filtro de metadados ou alteração dos limites de desempenho."
+  ],
+  "verification": [
+    {
+      "check": "Preparo isolado e build Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "lifecycle.py prepare da main para Urbe produziu 2.0.0-beta.80, código 2000080, sem mudança de estágio. O preparo no commit testado manteve apps/urbe idêntico. SDK 10.0.405, restore pelo cache local, build Urbe.Portable.slnx sem erros ou avisos."
+    },
+    {
+      "check": "P24 e regressões dos jobs 151992029416 e 156375013565",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "10/10 MathPercentOfTests e 3/3 focais do cliente. EmbeddedPatchnotesComeFromCanonicalPreparedVersion, Import_WritesNewDocumentsIntoTheVaultAndKeepsWhatIsThereOnConflict e Plugin_RewritePersistsOnePreviousVersionWithStableActor. Pelo menu Importar arquivos, Comece.md reteve bytes e ID e Comece (importado).md recebeu o novo texto e ID distinto."
+    },
+    {
+      "check": "Bloco de cálculo no editor Visual",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "Sonda local com MainView, EditorMode.Visual e Skia headless em 412 × 900. O bloco exibiu 30 para 20% de 150, 35 para 20% de 150 + 10% de 50, erro para 20% + 5 de 150 e 2x para derivada de x^2. Markdown original intacto."
+    },
+    {
+      "check": "Controle de renderização Linux em duas árvores",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "3/3 VideoRenderTests afetados passaram sob DejaVu Sans nas duas árvores, com a mesma configuração Fontconfig local. Com Noto Sans na candidata, dois passaram e restou uma medição diferente da esperada."
+    },
+    {
+      "check": "Suíte portátil de Core em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "Urbe.Core.Tests com 2081 aprovados, 0 falhas e 0 omitidos. A comparação dos diretórios de produto e dos testes de Core com 7085a9bc confirmou os mesmos blobs."
+    },
+    {
+      "check": "Testes do cliente na árvore reconciliada",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7085a9bc0bc36826ebda08e34c92adde179e3fb5",
+      "evidence": "Build Release sem erros ou avisos. Passaram os 5 casos de notas da versão, importação com colisão, autor do plugin, importação recusada e prévia de arquivos. Os dois últimos falharam também na base 044b3d35 antes de aguardar a gravação inicial do cofre."
+    },
+    {
+      "check": "Recursos de leitura empacotados",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7085a9bc0bc36826ebda08e34c92adde179e3fb5",
+      "evidence": "node tools/readers-build/verify.mjs conferiu 13 arquivos contra o manifesto do pacote."
+    },
+    {
+      "check": "Suíte completa inicial de Urbe.Client.Tests com fontes da bancada",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
+      "evidence": "775 de 786 passaram. Falhas em 3 casos de vídeo, 3 PDF, 3 comparações de arquivos do cofre, uma edição do assistente e um limite de tempo de operação com 2.000 notas. Sem omissões."
+    },
+    {
+      "check": "Criação de pasta no mesmo cofre do teste de importação",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+      "evidence": "NewFolder_IsAFolderInTheVaultAndInTheExplorer passou sem filtro de metadados. Os 1148 blobs rastreados de apps/urbe/csharp e apps/urbe/tutorial foram conferidos contra o commit. Build do cliente em Release com zero erros e avisos."
+    },
+    {
+      "check": "Urbe.Client.Tests completo em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+      "evidence": "786/786 em 8m58s, zero falhas e omissões. Perfil Fontconfig local com DejaVu Sans e os mesmos testes e limites para vídeo, PDF, assistente e desempenho. O teste do cofre de 2.000 notas passou com o limite original de 10 s para exibir a confirmação."
+    },
+    {
+      "check": "Configurações → Versões e novidades",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+      "evidence": "Em Linux headless, a sonda abriu Notas da versão instalada e Histórico compacto (offline). O texto da interface coincidiu integralmente com os dois arquivos. A versão de teste veio do projeto Android preparado. A beta.80 traz o cálculo e a beta.79 abre o histórico. Zero consultas a catálogo ou downloads."
+    },
+    {
+      "check": "Leitores da suíte portátil",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+      "evidence": "tests/browser/readers.mjs nos dados exportados pela suíte do cliente. PPTX, posição e paginação EPUB e OCR offline passaram com Chromium 156.0.8078.79, Node 24.22.3 e Playwright 1.62.1 já instalados. Só documentos locais em loopback."
+    },
+    {
+      "check": "Urbe.Portable.slnx e Urbe.Core.Tests na mesma revisão do cliente",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
+      "evidence": "Release do SDK 10.0.405 com 0 erros e 0 avisos. Os hashes das três DLLs Urbe.Core, Urbe.Client e Urbe.Client.Tests permaneceram iguais após a compilação da solução. Com os 1691 arquivos de apps/urbe, tests/fixtures e ecosystem.json conferidos contra o Git, o Core passou 2081/2081, sem omissões."
+    }
+  ],
+  "known_issues": [
+    "Validação em Linux, sem instalação Android, assinatura ou publicação. As provas de outros heads não atestam esta composição.",
+    "Na bancada, a fonte padrão OpenAI Sans WOFF2 deu zero glifos pelo Skia. Os mesmos três casos de vídeo falharam na base 044b3d35 e em 449555db. Com DejaVu Sans, os três passaram em ambos. Sem alterações no renderizador, testes de vídeo ou configurações globais.",
+    "Em 044b3d35 também falharam Publications_CreateFromNoteComposeAndExportUsingActualVaultDocuments e Assistant_ASecondWriteThatFailsKeepsTheFirstUndoableAndThePersonsText no ambiente padrão. NewFolder passou isolado nessa base, mas em 449555db a listagem inicial já continha identity.json, excluído só da comparação final.",
+    "Ambiente local com Node 24 e Playwright 1.62.1. O workflow usa Node 22 e pacote 1.56.1. O resultado do navegador é evidência local. Não houve CI combinado nesta rodada.",
+    "Na conferência final do Core, faltavam referências fora de apps/urbe/csharp e apps/urbe/tutorial na cópia de teste. Isso afetou 51 casos. A mesma execução com as entradas rastreadas do commit, sem nova compilação, passou inteira."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai revisa esta composição como sucessora dos PRs #1133 e #1179. Se a base mudar, conferir novamente o número preparado de versão antes da integração oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/MUTATION.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "docs/proposals/numa-1107-lab/platforms/PROVA-E-LINUX-FONTES.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Versão do projeto Android e notas conferidas na preparação. Sem segunda gravação de histórico."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Provas identificadas no commit de código e separadas da integração e de DEVICE."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "p24-calculo",
+      "status": "product-specific",
+      "rationale": "Operador de porcentagem do parser de blocos de cálculo do Numa. Usa as rotas de importação e mutação já existentes."
+    }
+  ]
+}
