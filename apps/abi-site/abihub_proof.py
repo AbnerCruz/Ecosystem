@@ -1,10 +1,18 @@
 """Pilot identity, receipts and download markup shared by builder and receiver."""
 from pathlib import Path
+import re
 
 PROBE = Path(__file__).resolve().parents[1] / 'hub/tools/check-pilot-launch.sh'
 APK = 'Abihub.apk'
 PACKAGE = 'io.ecosystem.hub.pilot'
 CERT = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
+
+
+def eligible_name(name):
+    # An operator approval cannot override an explicit development marker.
+    return (type(name) is str and bool(name.strip()) and
+            not re.search(r'(?<![a-z])(?:dev(?:elopment)?|debug|snapshot)(?![a-z])',
+                          name, re.IGNORECASE | re.ASCII))
 
 
 def launches(digest):

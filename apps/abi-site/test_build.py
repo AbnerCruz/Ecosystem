@@ -30,12 +30,16 @@ class SiteBuildTests(unittest.TestCase):
         self.apk.write_bytes(PAYLOAD)
         self.site = Path('public')
 
-    def build(self, proof, signer=PIN, replace_input=False):
+    def build(self, proof, signer=PIN, replace_input=False, version="0.0.1-alpha.1"):
         def tool(cmd, *, text):
             self.assertTrue(text)
             if cmd[0] == 'apksigner':
                 self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
                 return f'Signer #1 certificate SHA-256 digest: {signer}\n'
+            if cmd[0] == 'apkanalyzer':
+                self.assertEqual(['manifest', 'version-name'], cmd[1:3])
+                self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
+                return version + '\n'
             self.assertEqual(['bash', str(CHECK)], cmd[:2])
             self.assertEqual(DIGEST, cmd[-1])
             self.assertEqual(PAYLOAD, Path(cmd[-2]).read_bytes())
@@ -69,6 +73,11 @@ class SiteBuildTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, error):
                     self.build(receipt)
                 self.assertFalse(self.site.exists())
+
+    def test_direct_build_rejects_development_apk_even_with_valid_receipts(self):
+        with self.assertRaisesRegex(SystemExit, 'version'):
+            self.build(launches(), version='0.0.1-dev.21')
+        self.assertFalse(self.site.exists())
 
     def test_wrong_signer_is_rejected_even_with_matching_receipt(self):
         with self.assertRaisesRegex(SystemExit, 'Unexpected signer'):
