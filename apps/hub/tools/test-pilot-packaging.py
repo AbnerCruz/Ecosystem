@@ -42,6 +42,22 @@ class Packaging(unittest.TestCase):
             log = Path(d, "steps")
             return run.returncode, run.stdout + run.stderr, log.read_text().splitlines() if log.exists() else []
 
+    def test_release_pilot_has_independent_version(self):
+        hub = PROJECT.parents[2]
+        for pilot, config, file in [('true', 'Release', 'PILOT_VERSION'),
+                                    ('true', 'Debug', 'VERSION'),
+                                    ('false', 'Release', 'VERSION')]:
+            with self.subTest(pilot=pilot, config=config), tempfile.TemporaryDirectory() as d:
+                root = ET.Element('Project')
+                ET.SubElement(root, 'Import', Project=str(hub / 'Directory.Build.props'))
+                probe = Path(d, 'probe.proj')
+                ET.ElementTree(root).write(probe)
+                version = subprocess.check_output(
+                    ['dotnet', 'msbuild', str(probe), '-nologo', '-getProperty:Version',
+                     '-p:HubIdentityPilot=' + pilot, '-p:Configuration=' + config],
+                    text=True, timeout=45).strip()
+                self.assertEqual((hub / file).read_text().strip(), version)
+
     def test_unsigned_entry_orders_all_steps(self):
         rc, output, steps = self.probe(ENTRY)
         self.assertEqual(0, rc, output)

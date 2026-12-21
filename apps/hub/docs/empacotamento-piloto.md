@@ -8,6 +8,10 @@ Ao passar para uma revisão que contém esta mudança, atualizar na **mesma revi
 
 O teste `python3 apps/hub/tools/test-pilot-packaging.py -v` usa MSBuild real com tarefas Android simuladas. Confere a ordem declarada e as recusas de configuração, execução direta e assinatura. A convenção de entrada evita erros de operação. A autorização continua no fluxo privado e nas permissões existentes. A cada troca de SDK, validar novamente a composição com o workload Android e os alvos efetivos.
 
+## Versão de distribuição
+
+O piloto da Conta Abi em Release usa `apps/hub/PILOT_VERSION` para a versão do projeto e o nome da versão Android. A primeira alfa pública autorizada é `0.0.1-alpha.1`. O canal de desenvolvimento continua em `VERSION` e usa outro identificador de pacote. No fluxo privado, comparar a versão do manifesto com o arquivo da revisão fixada e conferir que o código Android supera o da instalação anterior. Uma mudança de versão exige gerar e validar outro APK.
+
 ## Aceite
 
 1. Na bancada autorizada, conferir que o job privado gera somente o APK sem assinatura esperado, com pacote, versão crescente e arquitetura corretos. Não promover se qualquer etapa falhar.
