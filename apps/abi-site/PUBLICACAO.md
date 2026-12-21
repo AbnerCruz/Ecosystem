@@ -153,3 +153,8 @@ aprovação, transferência e leitura externa permanecem a cargo da operação.
 Para reproduzir os testes em Linux com Python 3.11 ou posterior, executar
 `python3 -B -m unittest discover -v -s apps/abi-site -p 'test_*.py'`.
 Os testes usam ferramentas Android simuladas e HTTP em loopback.
+
+Ao recuperar a versão anterior, o receptor consulta a aprovação antes da troca
+e novamente depois de conferir o APK e as três páginas por HTTPS. Se a aprovação
+mudar durante essa leitura ou não puder ser reconfirmada, a recuperação falha
+e o receptor retorna ao site sem download. A tentativa original continua com erro.

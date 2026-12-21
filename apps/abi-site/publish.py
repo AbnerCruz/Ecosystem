@@ -275,8 +275,9 @@ def _restore_previous(live, staged, previous, prior, lookup, get):
         if (_current_approval(prior.evidence.sha256, lookup) != prior or _read(staged) != previous):
             return False
         _exchange(live, staged)
-        _outside(get, previous)
-        return True
+        digest = _outside(get, previous)
+        # A restored APK may lose approval while the public pages are read back.
+        return _current_approval(digest, lookup) == prior
     except Exception:
         # A revoked approval, incomplete backup, or stale GET forbids this fallback.
         return False

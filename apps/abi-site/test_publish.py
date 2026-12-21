@@ -436,3 +436,20 @@ class PublicationTests(unittest.TestCase):
             p.activate(self.base, self.incoming, self.record, self.records.get, self.get)
         self.assertEqual(before, self.live.stat().st_ino)
         self.assert_offline_download()
+
+    def test_previous_approval_revoked_during_rollback_get_cannot_stay_live(self):
+        self.prepare_update()
+
+        def revoke_during_restore(path, limit):
+            result = self.get(path, limit)
+            if path == '/Abihub.apk' and result == (200, b'next release'):
+                return 200, b'incomplete download'
+            if path == '/atualizacoes/' and DIGEST.encode() in result[1]:
+                del self.records[DIGEST]
+            return result
+
+        with self.assertRaisesRegex(p.Refused, 'External APK differs'):
+            p.activate(self.base, self.incoming, self.records[self.evidence.sha256],
+                       self.records.get, revoke_during_restore)
+        self.assertNotIn(DIGEST, self.records)
+        self.assert_offline_download()
