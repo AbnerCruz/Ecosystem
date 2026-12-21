@@ -27,6 +27,63 @@ public class SnapshotPolicyTests
     static Task<HubSnapshot> Down() => Load(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
     [Fact]
+    public async Task ReadersAlreadyOpenKeepThePreviousCompleteLibrary()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "library.json");
+            var previous = SnapshotCache.Serialize(await Live());
+            var next = previous.Replace("Alpha", "Beta");
+            Assert.NotEqual(previous, next);
+            File.WriteAllText(path, previous);
+            using var reader = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete));
+            await SnapshotCache.SaveAsync(path, next, T);
+            Assert.Equal(previous, await reader.ReadToEndAsync(T));
+            Assert.Equal(next, File.ReadAllText(path));
+            Assert.True(SnapshotCache.Load(File.ReadAllText(path))!.Stale);
+            Assert.Single(dir.GetFiles());
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task UnwritableStagingFileCannotDestroyTheOfflineLibrary()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "library.json");
+            var previous = SnapshotCache.Serialize(await Live());
+            File.WriteAllText(path, previous);
+            Directory.CreateDirectory(path + ".next");
+            await SnapshotCache.SaveAsync(path, previous.Replace("Alpha", "Beta"), T);
+            Assert.Equal(previous, File.ReadAllText(path));
+            Assert.True(SnapshotCache.Load(File.ReadAllText(path))!.Stale);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task CancelledRefreshCannotReplaceANewerLibrary()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "library.json");
+            var current = SnapshotCache.Serialize(await Live());
+            File.WriteAllText(path + ".next", "{");
+            await SnapshotCache.SaveAsync(path, current, T);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                SnapshotCache.SaveAsync(path, current.Replace("Alpha", "Older"), new CancellationToken(true)));
+            Assert.Equal(current, File.ReadAllText(path));
+            Assert.Single(dir.GetFiles());
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task ColdStartReadsCacheOnceOffCallerAndShowsItBeforeNetwork()
     {
         var live = await Live();

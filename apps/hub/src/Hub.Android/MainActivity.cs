@@ -233,7 +233,11 @@ public sealed partial class MainActivity : Activity
                 cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token),
                 initial ? Preview : null, ct);
             if (!Current()) return;
-            if (cachePath is not null && choice.ToCache is { } json) WriteCache(cachePath, json);
+            if (cachePath is not null && choice.ToCache is { } json)
+            {
+                await SnapshotCache.SaveAsync(cachePath, json, ct);
+                if (!Current()) return;
+            }
             _snapshot = choice.Show;
             _refreshing = false;
             RenderLibrary();
@@ -280,12 +284,6 @@ public sealed partial class MainActivity : Activity
             }
             request.Dispose();
         }
-    }
-
-    static void WriteCache(string path, string json)
-    {
-        try { File.WriteAllText(path, json); }
-        catch (Exception) { /* sem cache o Hub continua funcionando, só não mostra o último estado offline */ }
     }
 
     /// <summary>Evita que o conteúdo fique sob as barras do sistema (Android 15+ desenha de borda a borda).</summary>

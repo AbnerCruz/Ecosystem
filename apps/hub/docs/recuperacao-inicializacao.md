@@ -52,8 +52,12 @@ leitura. Se a Activity for recriada durante uma transferência, o Hub restaura
 apenas o catálogo salvo e mantém a transferência sob controle do serviço.
 Uma Activity cancelada não aplica a prévia ou o resultado posterior.
 O histórico de releases reaproveitado serve para exibição. A consulta de
-confiança recebe a resposta original, separada da projeção. A gravação final
-continua sob controle da solicitação vigente na UI.
+confiança recebe a resposta original, separada da projeção. A gravação ocorre fora da interface. No mesmo diretório privado, o Hub
+prepara e relê um arquivo temporário antes de substituir o catálogo salvo.
+Os escritores do processo são serializados e conferem o cancelamento antes
+da troca. A próxima gravação pode reutilizar um temporário interrompido.
+Se o disco recusar a gravação, a resposta atual ainda pode ser exibida.
+O cache continua dispensável e não serve como autorização de instalação.
 
 Na bancada, comparar as duas partidas do mesmo APK com e sem arquivo salvo,
 verificar o botão de entrada, a retomada de download e o cancelamento. Os testes

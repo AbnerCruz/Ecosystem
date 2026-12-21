@@ -180,6 +180,36 @@ public sealed class HubLoader
 /// <summary>Cache do último <see cref="HubSnapshot"/> para funcionar offline. Projeção, não autoridade: tudo que volta dele sai com <c>Stale = true</c>.</summary>
 public static class SnapshotCache
 {
+    // One private cache per app process. Serializing writers also lets a new
+    // Activity reclaim an interrupted write without deleting a live staging file.
+    static readonly object WriteGate = new();
+
+    public static Task SaveAsync(string path, string json, CancellationToken ct) => Task.Run(() =>
+    {
+        lock (WriteGate)
+        {
+            ct.ThrowIfCancellationRequested();
+            var pending = path + ".next";
+            try
+            {
+                File.WriteAllText(pending, json);
+                ct.ThrowIfCancellationRequested();
+                if (File.ReadAllText(pending) != json) return;
+                ct.ThrowIfCancellationRequested();
+                File.Move(pending, path, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A full disk or a read-only directory must not hide the live catalog.
+            }
+            finally
+            {
+                try { File.Delete(pending); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }, ct);
+
     public static string Serialize(HubSnapshot snapshot) => JsonSerializer.Serialize(snapshot);
 
     /// <summary>Conteúdo ausente ou inválido vira <c>null</c> (sem estado anterior), nunca exceção.</summary>
