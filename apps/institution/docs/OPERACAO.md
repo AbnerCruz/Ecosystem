@@ -23,7 +23,7 @@ O backup é feito também pelo app, em Gestão → Backup, com senha opcional (A
 Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Se a build nova puder ter migrado o banco, reverta **binário e dados juntos**:
 
 ```bash
-sudo /opt/institution/current/deploy/linux/rollback.sh \
+sudo ./rollback.sh \
   --restore /var/lib/institution/backups/<backup-pre-atualizacao>.tar.gz \
   --health-url http://127.0.0.1:8740/ready \
   [--passphrase-file /caminho/arquivo]
