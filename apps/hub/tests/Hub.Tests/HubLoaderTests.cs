@@ -175,6 +175,9 @@ public class HubLoaderTests
 
     [Theory]
     [InlineData("native")]
+    [InlineData("duplicate-products")]
+    [InlineData("duplicate-prefix")]
+    [InlineData("duplicate-location")]
     [InlineData("missing")]
     [InlineData("unavailable")]
     public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(string publicationSource)
@@ -185,13 +188,19 @@ public class HubLoaderTests
             "/acme/hubrepo/main/ecosystem.json" => Ok("""
               {"components":{"alpha":{"type":"product","status":"active","name":"Alpha"}}}
               """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" when source == "duplicate-location" => Ok("""
+              {"status":"current","entries":[{"component":"alpha","channels":[
+               {"kind":"github-release","role":"primary","locationFrom":"source.repository","locationFrom":"ecosystem.repository"}]}]}
+              """),
             "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok("""
               {"status":"current","entries":[{"component":"alpha","channels":[
                {"id":"alpha-ecosystem-release","kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
               """),
             "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => source switch
             {
-                "native" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-native-v"}}}"""),
+                "native" or "duplicate-location" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-native-v"}}}"""),
+                "duplicate-products" => Ok("""{"products":{},"products":{"alpha":{"tagPrefix":"alpha-native-v"}}}"""),
+                "duplicate-prefix" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-v","tagPrefix":"alpha-native-v"}}}"""),
                 "missing" => Ok("""{"products":{"beta":{"tagPrefix":"beta-v"}}}"""),
                 _ => Status(HttpStatusCode.ServiceUnavailable),
             },

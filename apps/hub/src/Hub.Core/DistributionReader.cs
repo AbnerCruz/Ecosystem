@@ -8,13 +8,16 @@ public static class DistributionReader
     public const string ProfilePath = "docs/distribution/current.profile.json";
     internal const string AutomaticReleasesPath = "docs/distribution/automatic-releases.json";
 
+    // A repeated key must not silently select the last channel or namespace.
+    static readonly JsonDocumentOptions DistributionJson = new() { AllowDuplicateProperties = false };
+
     // Read-only projection of published tag namespaces. This is not package trust.
     internal static IReadOnlyDictionary<string, string>? ReadAutomaticTagPrefixes(Datum<string> source)
     {
         if (source.Availability != Availability.Derived || source.Value is null) return null;
         try
         {
-            using var doc = JsonDocument.Parse(source.Value);
+            using var doc = JsonDocument.Parse(source.Value, DistributionJson);
             if (doc.RootElement.ValueKind != JsonValueKind.Object ||
                 !doc.RootElement.TryGetProperty("products", out var products) ||
                 products.ValueKind != JsonValueKind.Object) return null;
@@ -43,7 +46,7 @@ public static class DistributionReader
         if (profile.Availability != Availability.Derived || profile.Value is null) return false;
         try
         {
-            using var d = JsonDocument.Parse(profile.Value);
+            using var d = JsonDocument.Parse(profile.Value, DistributionJson);
             return TryReadCurrentEntries(d.RootElement, out _);
         }
         catch (JsonException) { return false; }
@@ -62,7 +65,7 @@ public static class DistributionReader
         if (profile.Value is null) return Datum<ReleaseChannel>.Missing(source, profile.Note ?? "perfil de distribuição indisponível");
         try
         {
-            using var d = JsonDocument.Parse(profile.Value);
+            using var d = JsonDocument.Parse(profile.Value, DistributionJson);
             if (!TryReadCurrentEntries(d.RootElement, out var entries))
                 return Datum<ReleaseChannel>.Missing(source, "perfil de distribuição não operacional ou inválido");
             var matches = entries.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object && Str(e, "component") == product.Id).ToList();
