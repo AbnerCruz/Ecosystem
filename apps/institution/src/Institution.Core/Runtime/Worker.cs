@@ -177,8 +177,20 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject? ev)
     {
         var type = ev?["type"]?.GetValue<string>();
-        if (type is not ("conversation.created" or "message.created")) return true;
+        if (type is not ("conversation.created" or "message.created" or "execution.queued")) return true;
         var subject = ev?["subject_id"]?.GetValue<string>();
+        if (type == "execution.queued")
+        {
+            // Default message activation also emits a queue event containing the message id.
+            // Resolve the server-written trigger and refuse inconsistent event projections.
+            var trigger = Db.Scalar(c, tx, "SELECT trigger FROM executions WHERE id=$s", ("$s", subject)) as string;
+            if (trigger is null || ev?["payload"] is not JsonObject payload ||
+                payload["trigger"] is not JsonValue value || !value.TryGetValue<string>(out var projected) ||
+                projected != trigger) return false;
+            const string prefix = "message:";
+            if (!trigger.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            subject = trigger[prefix.Length..];
+        }
         // Resolve the actual conversation from its canonical rows, rather than trusting an event payload.
         var conversation = type == "conversation.created"
             ? Db.Scalar(c, tx, "SELECT id FROM conversations WHERE id=$s", ("$s", subject)) as string

@@ -63,6 +63,40 @@ public sealed class ConversationEventScopeTests
         Assert.Single(Runs(lab, agent, allowed));
     }
 
+    [Theory]
+    [InlineData("execution.queued")]
+    [InlineData("*")]
+    public void Message_activation_cannot_disclose_the_message_id_through_a_queue_event(string pattern)
+    {
+        using var lab = new Inst();
+        var org = lab.Org("Equipe");
+        var inside = lab.Agent("Participante", org);
+        var outside = lab.Agent("Fora da conversa");
+        var author = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Autora" }));
+        var scheduler = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Agendador" }));
+        lab.Grant(scheduler.PrincipalId, "triggers.create", "org:" + org);
+        lab.Grant(scheduler.PrincipalId, "triggers.fire", "org:" + org);
+        lab.W.Tick();
+        var deniedAgent = Trigger(lab, outside, pattern, lab.Owner);
+        var deniedCreator = Trigger(lab, inside, pattern, scheduler);
+        var allowed = Trigger(lab, inside, pattern, lab.Owner);
+
+        // Default activation queues a second event carrying the originating message id.
+        var conv = Conversation(lab, author, inside);
+        var message = lab.Id("messages.send", new() { ["conversation_id"] = conv, ["body"] = "Mensagem" }, author);
+        lab.Do("executions.start", new() { ["agent_id"] = inside, ["prompt"] = $"message:{message}" });
+        lab.W.Tick();
+
+        string[] Sources(string rule) => lab.P.Db.Read(c => Db.Rows(c, null, """
+            SELECT json_extract(checkpoint,'$.input.event.payload.trigger') AS source FROM executions
+            WHERE trigger=$t AND json_extract(checkpoint,'$.input.event.type')='execution.queued'
+            ORDER BY source
+            """, ("$t", $"trigger:event:{rule}")).Select(r => (string)r["source"]!).ToArray());
+        Assert.Equal(["manual", $"message:{message}"], Sources(allowed));
+        Assert.Equal(["manual"], Sources(deniedAgent));
+        Assert.Equal(["manual"], Sources(deniedCreator));
+    }
+
     private static void DisableMessageActivation(Inst lab, string agent)
         => lab.Do("agents.update", new() { ["id"] = agent, ["activation"] = new JsonObject { ["on_message"] = false } });
 
