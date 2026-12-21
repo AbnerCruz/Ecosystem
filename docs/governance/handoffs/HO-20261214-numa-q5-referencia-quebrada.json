@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-numa-q5-referencia-quebrada",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T21:04:22Z",
+  "timestamp": "2026-12-21T21:22:59Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent",
@@ -27,6 +27,7 @@
     "apps/urbe/csharp/PATCHNOTES.md",
     "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
     "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorTabsUiTests.cs",
     "docs/governance/handoffs/HO-20261214-numa-q5-referencia-quebrada.json"
   ],
   "work_completed": [
@@ -34,7 +35,8 @@
     "Jornada headless: com [[Alvo]] resolvido o painel não lista quebra; apagar Alvo mantém 'Alvo' na leitura e cria o item; restaurar tira o item. A nota que cita o alvo não é reescrita pelo diagnóstico.",
     "FATO: não há painel separado na candidata. O painel é Conexões, seção Links quebrados.",
     "FATO: o #1137 integrou em 2026-12-15. A main entrou neste branch por merge, sem force-push.",
-    "FATO: o combinado com a main d5522266e falhou em EmbeddedPatchnotesComeFromCanonicalPreparedVersion: o integrador subiu UrbeBetaVersion para 2.0.0-beta.81 e as notas ainda diziam 2.0.0-beta.80. Csproj, notas e histórico preparam a beta.81; a beta.80 foi para o histórico. Estágio beta, certificado e ApplicationId não mudaram."
+    "FATO: o combinado com a main d5522266e falhou em EmbeddedPatchnotesComeFromCanonicalPreparedVersion: o integrador subiu UrbeBetaVersion para 2.0.0-beta.81 e as notas ainda diziam 2.0.0-beta.80. Csproj, notas e histórico preparam a beta.81; a beta.80 foi para o histórico. Estágio beta, certificado e ApplicationId não mudaram.",
+    "FATO: csharp-portable do head de4b79b66 falhou em EditorTabs_NormalNavigationReusesOneTabAndPreservesTheNoteBeingLeft: File.ReadAllText de Comece.md correu enquanto a gravação verificada ainda segurava o arquivo. O teste agora lê com ReadWhenWritten, o mesmo caminho já usado por outros testes headless quando a escrita ainda não soltou o arquivo."
   ],
   "verification": [
     {
@@ -73,7 +75,20 @@
       "tested_commit": "39148bb733b17b29a8d3b9ba5178a20e525c8d8e"
     },
     {
-      "check": "CI oficial do head depois da beta.81",
+      "check": "CI oficial do head de4b79b66 depois da beta.81",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "csharp-portable: EditorTabs_NormalNavigationReusesOneTabAndPreservesTheNoteBeingLeft, IOException ao ler Comece.md ainda aberto pela gravação. Demais urbe-checks deste head passaram (checks, e2e, android-runtime-smoke, csharp-client-native android e windows). Execução https://github.com/AbnerCruz/Ecosystem/actions/runs/50898801616. Headless não é aparelho.",
+      "tested_commit": "de4b79b661d32704b2871298eb8406415a1d6695"
+    },
+    {
+      "check": "EditorTabs e BrokenLinks depois da leitura com ReadWhenWritten",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "EditorTabs_* 5/5. Connections_ListBrokenAndAmbiguousLinksWithWhy e BrokenLink_DeletingTheTarget passaram. Core BrokenLinks 6/6. EmbeddedPatchnotes 1/1. Check.cs 22/22. Suíte Client local: 788 testes, 782 ok, 4 skipped, 2 falhas já conhecidas nesta VM (VideoRender e TagStyles na suíte paralela; TagStyles passou sozinho). EditorTabs_NormalNavigation passou 3/3 e na suíte completa."
+    },
+    {
+      "check": "CI oficial do head depois da leitura de EditorTabs",
       "kind": "automated",
       "result": "pending",
       "evidence": "Aguardar o CI do head e o estado combinado depois deste envio."
@@ -86,7 +101,7 @@
     "INFERÊNCIA: o sublinhado do editor para @Nome sem destino é o da F1. Link wiki quebrado não ganhou dica flutuante nova; o motivo está na linha do painel.",
     "O clique numa linha de link quebrado não abre outra nota: o alvo não existe. Notas vizinhas do mesmo painel continuam abrindo ao toque.",
     "FATO: nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha isolado. O mesmo teste já falhava em handoffs da main nesta VM. A fatia Q5 não toca vídeo.",
-    "INFERÊNCIA: TagStyles_ChosenInPersonalizationAndWrittenToTheVault falhou uma vez na suíte Client paralela e passou sozinho. A fatia Q5 não toca tags.",
+    "INFERÊNCIA: TagStyles_ChosenInPersonalizationAndWrittenToTheVault falhou de novo na suíte Client paralela desta VM e passou sozinho. A fatia Q5 não toca tags.",
     "A beta.81 fica preparada neste PR para as notas acompanharem o csproj. O PR #1209 também prepara a beta.81; o segundo a integrar precisa reconciliar o número."
   ],
   "blockers": [],
@@ -120,7 +135,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "Contagens, SHAs e a falha do combinado estão no verification."
+      "evidence": "Contagens, SHAs, a falha do combinado e a falha de csharp-portable do head de4b79b66 estão no verification."
     }
   ],
   "reuse_assessment": [
