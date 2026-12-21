@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/mai-f1-r12-reservas-orfas-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
-  "commit": "e4c5dc7666213227bf54034d5042acbe066b15a9",
+  "commit": null,
   "pr": null,
   "files_changed": [
     "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
@@ -36,21 +36,21 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "SDK 10.0.405. total 95, succeeded 90, failed 0, skipped 5 (bubblewrap). OrphanReservationTests: 2/2. DurableCancellationTests.Cancelled_job_refuses_accounting_from_an_obsolete_fence atualizado para esperar consumption_unknown do reclaim R12 e FenceLost do fence obsoleto.",
-      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
       "evidence": "22 checks PASS.",
-      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
       "evidence": "criticality=routine; requires_owner=false; components institution+ecosystem (handoff); sem classes extreme.",
-      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
     }
   ],
   "known_issues": [
