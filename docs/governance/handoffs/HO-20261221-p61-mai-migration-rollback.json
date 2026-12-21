@@ -1,0 +1,131 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p61-mai-migration-rollback",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:22:00Z",
+  "agent": {
+    "id": "codex-p61-services",
+    "kind": "ai-agent"
+  },
+  "task_id": "P61-3",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p61-mai-migration-rollback-20261221",
+  "base_commit": "804d24505b7dd40647e0e78098c55274359f435e",
+  "commit": "7e632146e059aec68cfdf574eac55d86d87d91c2",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1229",
+  "files_changed": [
+    ".github/workflows/institution-ci.yml",
+    "apps/institution/deploy/linux/rollback.sh",
+    "apps/institution/docs/OPERACAO.md",
+    "apps/institution/tests/Institution.Tests/SchemaMigrationTests.cs",
+    "apps/institution/tests/test-rollback.sh",
+    "docs/governance/handoffs/HO-20261221-p61-mai-migration-rollback.json"
+  ],
+  "work_completed": [
+    "FATO: PR empilhado sobre #1204; reutiliza sua migração v1→v2 e snapshot pré-migração, sem duplicar a stack Eco Sync de #1216.",
+    "FATO: rollback.sh agora valida e restaura o backup com o binário anterior numa raiz de staging antes de parar o serviço; sem backup, falha fechado salvo --binary-only explicitamente reconhecido.",
+    "FATO: binário e dados são trocados juntos, o serviço anterior precisa ficar ativo e saudável, e falha pós-troca recompõe automaticamente o binário e os dados originais sem apagar os candidatos.",
+    "FATO: teste C# prova que a build com teto v1 rejeita o banco migrado v2, abre a cópia restaurada do snapshot v1 com identidade e marcador intactos e que essa cópia pode avançar novamente a v2 sem perda.",
+    "FATO: runbook separa o snapshot SQLite pré-migração do backup operacional completo com manifesto e documenta que segredos ficam fora dos backups."
+  ],
+  "verification": [
+    {
+      "check": "bash -n deploy/linux/rollback.sh && bash -n tests/test-rollback.sh",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sintaxe dos dois scripts validada localmente.",
+      "tested_commit": "7e632146e059aec68cfdf574eac55d86d87d91c2"
+    },
+    {
+      "check": "bash tests/test-rollback.sh",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Fixture descartável cobriu restore+swap, compensação por health failure, isolamento de backup inválido antes do stop e guarda contra rollback binário não reconhecido.",
+      "tested_commit": "7e632146e059aec68cfdf574eac55d86d87d91c2"
+    },
+    {
+      "check": "dotnet run --project tests/Institution.Tests",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "SDK .NET ausente neste executor; institution-ci do PR executa a prova C# e a suíte completa."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Diff local sem whitespace errors antes da publicação.",
+      "tested_commit": "7e632146e059aec68cfdf574eac55d86d87d91c2"
+    }
+  ],
+  "known_issues": [
+    "PR #1229 é intencionalmente empilhado sobre #1204 e precisa ser reconciliado com main depois que a migração base integrar.",
+    "A fixture shell prova a orquestração e compensação; não representa um host systemd real, Qnax nem produção (NN-017).",
+    "A troca de dois diretórios não é atômica diante de perda abrupta de energia; nenhum lado é apagado, e os caminhos failed.* permitem recuperação manual.",
+    "secrets.json permanece deliberadamente fora do backup e precisa de custódia e reconfiguração separadas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aguardar institution-ci verde no head do PR #1229.",
+    "Depois da integração de #1204, reconciliar #1229 com main e executar o estado combinado governado."
+  ],
+  "decisions_required": [],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data"
+    ],
+    "reason": "O rollback troca a raiz de dados do usuário; a implementação é fail-closed e compensatória, mas exige gate crítico e evidência de integridade."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "post-migration-rollback",
+      "status": "product-specific",
+      "rationale": "CLI, layout e saúde pertencem à Instituição/Mai; não há segundo consumidor real que justifique extração."
+    }
+  ],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/adr/0058-mai-migracao-de-esquema-com-backup-previo.md",
+    "docs/product-plans/institution/06-Arquitetura-dados-e-operacao.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "schema_version continua autoridade única; snapshots e backups são cópias verificadas, nunca estado concorrente."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, commits, PR, arquivos, testes, limites e próxima ação estão registrados neste handoff."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas de migração, operação, integração e produto foram consultadas diretamente."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhuma porta, segredo, Qnax ou produção foi acessado; o teste usa somente raízes descartáveis e comandos falsos injetados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e fixture não são alegados como validação systemd/Qnax real; a limitação está explícita."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Conclusão depende de CI C# e estado combinado; testes locais e SHA exato estão registrados sem alegar integração."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Capacidade permaneceu local ao produto porque não existe segundo consumidor real."
+    }
+  ]
+}
