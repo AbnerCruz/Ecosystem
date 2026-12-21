@@ -75,3 +75,73 @@ jobs:
             apps/urbe/csharp/artifacts/linux-review/open-smoke.log
           if-no-files-found: error
           retention-days: 14
+
+  windows-x64:
+    name: Numa Windows x64 — reproducible package and open smoke
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify the deterministic packager with fixtures
+        shell: pwsh
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python tests/desktop-packaging/test-package-windows.py -v
+
+      - name: Package the exact head twice
+        shell: pwsh
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          $firstOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-a'
+          $secondOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-b'
+          python tests/desktop-packaging/package-windows.py $firstOutput --checkout $env:GITHUB_WORKSPACE
+          python tests/desktop-packaging/package-windows.py $secondOutput --checkout $env:GITHUB_WORKSPACE
+          $first = (Get-FileHash (Join-Path $firstOutput 'Numa-Windows-x64.zip') -Algorithm SHA256).Hash
+          $second = (Get-FileHash (Join-Path $secondOutput 'Numa-Windows-x64.zip') -Algorithm SHA256).Hash
+          if ($first -ne $second) { throw "The two packages built from the same head differ" }
+          "sha256=$($first.ToLowerInvariant())" | Out-File -Encoding ascii (Join-Path $firstOutput 'reproducibility.txt')
+
+      - name: Verify checksum, executable and sustained opening
+        shell: pwsh
+        run: |
+          $review = Join-Path $env:RUNNER_TEMP 'numa-windows-review-a'
+          $archive = Join-Path $review 'Numa-Windows-x64.zip'
+          $checksum = (Get-Content (Join-Path $review 'SHA256SUMS-Windows.txt') -Raw).Trim().Split()[0]
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($checksum -ne $actual) { throw "SHA256SUMS-Windows.txt does not describe the archive" }
+          $smoke = Join-Path $env:RUNNER_TEMP 'numa-windows-smoke'
+          Expand-Archive -LiteralPath $archive -DestinationPath $smoke
+          $executable = Join-Path $smoke 'Urbe.exe'
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw "Urbe.exe is absent from the package" }
+          $stdout = Join-Path $review 'open-smoke.stdout.log'
+          $stderr = Join-Path $review 'open-smoke.stderr.log'
+          $process = Start-Process -FilePath $executable -WorkingDirectory $smoke -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+          try {
+            Start-Sleep -Seconds 8
+            if ($process.HasExited) {
+              Get-Content $stdout, $stderr -ErrorAction SilentlyContinue
+              throw "Urbe did not remain open for the smoke interval (exit $($process.ExitCode))"
+            }
+            "Urbe remained open for the 8 second review interval." | Out-File -Encoding utf8 (Join-Path $review 'open-smoke.txt')
+          }
+          finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
+      - name: Preserve review artifact (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-windows-x64-review-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/numa-windows-review-a/Numa-Windows-x64.zip
+            ${{ runner.temp }}/numa-windows-review-a/SHA256SUMS-Windows.txt
+            ${{ runner.temp }}/numa-windows-review-a/reproducibility.txt
+            ${{ runner.temp }}/numa-windows-review-a/open-smoke*.log
+            ${{ runner.temp }}/numa-windows-review-a/open-smoke.txt
+          if-no-files-found: error
+          retention-days: 14

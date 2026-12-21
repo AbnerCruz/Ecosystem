@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-numa-p60-windows-artifact",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:00:00Z",
+  "agent": {
+    "id": "codex-p60-windows",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1113",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p60-windows-artifact-20261221",
+  "base_commit": "af2c19631bdb5ca715d23015ba3b7a8a8c3cbec2",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-dinamico-plataformas.yml",
+    "docs/governance/handoffs/HO-20261221-numa-p60-windows-artifact.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: a main já contém um empacotador Windows x64 determinístico e testes de formato com fixtures, enquanto a pipeline oficial só publica Windows depois do Android e não executa uma prova Windows sobre o head de cada PR.",
+    "Adicionado job Windows ao workflow de revisão criado no PR #1213. O job executa os testes do empacotador, constrói o head exato duas vezes em diretórios externos ao checkout e exige arquivos ZIP idênticos por SHA-256.",
+    "O job confere o checksum externo, extrai o pacote, exige Urbe.exe e verifica que o processo permanece aberto por oito segundos num executor Windows. O resultado fica apenas como artefato temporário do Actions.",
+    "A mudança está explicitamente empilhada sobre #1213 para não duplicar a criação do workflow Linux nem disputar sua integração. Não altera o workflow público, versão, estágio, assinatura, tag ou release."
+  ],
+  "verification": [
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-windows.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5/5 no executor Linux: ZIP determinístico com fixtures; PE x64 inválido, destino existente, checkout implícito e symlink foram recusados."
+    },
+    {
+      "check": "parse YAML e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PyYAML carregou os dois jobs e o diff não possui erros de whitespace."
+    },
+    {
+      "check": "duplo publish, igualdade byte a byte e abertura sustentada no Windows",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A bancada local não possui .NET 10 nem Windows; o job numa-dinamico-plataformas executará a prova no head exato do PR."
+    }
+  ],
+  "known_issues": [
+    "O pacote é artefato interno de revisão, não release Windows e não instalador assinado.",
+    "A abertura sustentada prova somente inicialização sem saída imediata; não cobre seleção de vault, edição, salvar/reabrir, atualização ou qualidade visual.",
+    "A prova depende do workflow introduzido por #1213; o PR deve permanecer empilhado ou ser reconciliado com main depois que #1213 integrar."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar o job Windows no CI do head exato e corrigir qualquer diferença real de empacotamento ou inicialização.",
+    "Depois da integração de #1213, reconciliar a base com main e deixar o integrador automático avaliar esta fatia.",
+    "Tratar instalação, atualização preservando dados e release Windows verificável em uma fatia P62 própria; não inferir essas provas a partir do smoke."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
+    "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+    "docs/governance/responses/DEC-0075.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/definition-of-done.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O job empacota o commit do checkout e não cria fonte de versão alternativa."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, base empilhada, arquivos, verificações, limites e próximas ações estão neste handoff."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADR-0032, DEC-0075, documentação de distribuição e regras multiagente foram consultadas diretamente."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A fatia não altera versão nem release de qualquer Product."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O smoke automatizado não é descrito como validação humana, instalação ou uso completo no Windows."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Apenas testes realmente executados estão passed; duplo build e abertura permanecem pending até CI."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "O pacote é produzido diretamente pelo Product e não depende da distribuição do Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-windows-package-review",
+      "status": "product-specific",
+      "rationale": "O job consome o empacotador e o executável do Numa; não cria abstração compartilhada sem segundo consumidor."
+    }
+  ]
+}
