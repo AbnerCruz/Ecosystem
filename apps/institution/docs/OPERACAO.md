@@ -20,7 +20,18 @@ O backup é feito também pelo app, em Gestão → Backup, com senha opcional (A
 
 ## Atualização e rollback
 
-Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Para voltar, use `rollback.sh`. Se o banco já tiver sido migrado, restaure o backup pré-atualização.
+Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Se a build nova puder ter migrado o banco, reverta **binário e dados juntos**:
+
+```bash
+sudo /opt/institution/current/deploy/linux/rollback.sh \
+  --restore /var/lib/institution/backups/<backup-pre-atualizacao>.tar.gz \
+  --health-url http://127.0.0.1:8740/ready \
+  [--passphrase-file /caminho/arquivo]
+```
+
+O binário anterior valida e restaura o arquivo numa pasta temporária antes de parar o serviço. Só depois o script troca binário e dados, inicia a versão anterior e exige `systemd` ativo mais o endpoint de saúde. Se qualquer etapa falhar, ele recompõe binário e dados originais e preserva a restauração rejeitada para diagnóstico. O backup não contém `secrets.json`; segredos precisam continuar guardados e ser reconfigurados separadamente.
+
+`--binary-only` é uma exceção explícita para uma atualização que comprovadamente não mudou o esquema. Sem `--restore` ou essa confirmação o rollback falha fechado. Os diretórios `failed.*` não são apagados automaticamente.
 
 ### Migração de esquema (R40)
 
@@ -30,7 +41,7 @@ Ao abrir um `institution.db` cujo `schema_version` é menor que o da build, a In
 2. aplica cada versão N → N+1 numa transação própria (idempotente na reabertura);
 3. rejeita banco ou backup com esquema **mais novo** que a build, com diagnóstico explícito.
 
-Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o backup pré-migração continua legível para restauração manual.
+Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o snapshot pré-migração continua legível por essa versão. Esse snapshot SQLite protege o banco durante a migração; o rollback operacional deve preferir o backup completo pré-atualização, que também transporta workspaces e artefatos e verifica o manifesto antes da troca.
 
 ## Smoke test com provedor real (A07/A12). Pendente: precisa de uma chave sua
 
