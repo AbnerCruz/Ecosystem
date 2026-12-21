@@ -211,18 +211,30 @@ public sealed partial class Platform
             if (home != null && (morg == null || !Authz.Ancestors(x.C, x.Tx, home).Contains(morg))) x.Require("missions.assign", home);
         }
         var prev = (string)m["state"]!;
+        var prevAssignee = m["assignee_id"] as string;
         Db.Exec(x.C, x.Tx, "UPDATE missions SET assignee_id=$a, updated_at=$n, version=version+1 WHERE id=$i", ("$a", assignee), ("$n", x.Now), ("$i", missionId));
         x.Event("mission.assigned", missionId, m["organization_id"] as string, new JsonObject { ["assignee_id"] = assignee });
         // Reassignment after failure/block reopens from preserved progress (checkpoint stays on prior executions).
+        // Resume only the waiting run of the same assignee; a different agent gets a fresh wake via Refresh.
         if (prev is "failed" or "blocked" or "waiting_approval")
         {
-            var waiting = Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting'", ("$m", missionId));
-            if (waiting.Count > 0)
+            if (prevAssignee == assignee)
             {
-                foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned");
+                var waiting = Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting' AND agent_id=$a", ("$m", missionId), ("$a", assignee));
+                if (waiting.Count > 0)
+                {
+                    foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned");
+                }
+                else
+                {
+                    SetMissionState(x, missionId, "ready", "reassigned after " + prev);
+                    Db.Exec(x.C, x.Tx, "UPDATE missions SET result=NULL WHERE id=$i", ("$i", missionId));
+                }
             }
             else
             {
+                foreach (var e in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting'", ("$m", missionId)))
+                    CancelExecution(x, (string)e["id"]!, "mission reassigned to " + assignee);
                 SetMissionState(x, missionId, "ready", "reassigned after " + prev);
                 Db.Exec(x.C, x.Tx, "UPDATE missions SET result=NULL WHERE id=$i", ("$i", missionId));
             }

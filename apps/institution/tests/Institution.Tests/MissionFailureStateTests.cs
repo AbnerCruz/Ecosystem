@@ -126,5 +126,81 @@ public class MissionFailureStateTests
         Assert.NotEqual("waiting_approval", Mission(t, mid)["state"]!.ToString());
     }
 
+    [Theory]
+    [InlineData("blocked", false)]
+    [InlineData("blocked", true)]
+    [InlineData("waiting_approval", false)]
+    [InlineData("waiting_approval", true)]
+    public async Task Reassign_blocked_or_waiting_approval_resumes_same_agent_and_wakes_other(string kind, bool otherAgent)
+    {
+        using var t = new Inst();
+        var org = t.Org("Equipe");
+        var a1 = t.Agent("A1", org, "organizations.*");
+        var a2 = t.Agent("A2", org);
+        t.Grant(a1, "organizations.create", "org:" + org, approval: kind == "waiting_approval");
+        // a1 never auto-wakes on assign (manual start); a2 wakes via Refresh when otherAgent.
+        t.Do("agents.update", new() { ["id"] = a1, ["activation"] = new JsonObject { ["on_mission"] = false } });
+        t.Do("agents.update", new() { ["id"] = a2, ["activation"] = new JsonObject { ["on_mission"] = true } });
+
+        string? acc = null;
+        if (kind == "blocked")
+        {
+            t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "priced", ["currency"] = "USD", ["price_in_per_mtok"] = "1", ["price_out_per_mtok"] = "2" });
+            acc = t.Id("resources.create_account", new() { ["scope"] = "agent:" + a1, ["unit"] = "tokens", ["amount"] = "5000" });
+            t.Model.Then(Text("warm"));
+            var warm = t.Do("executions.start", new() { ["agent_id"] = a1, ["prompt"] = "warm" })!["execution_id"]!.ToString();
+            await t.Drain();
+            Assert.Equal("completed", t.Exec(warm)["state"]!.ToString());
+            t.Do("resources.adjust", new() { ["id"] = acc, ["delta"] = "-4800" });
+        }
+
+        var mid = t.Id("missions.create", new() { ["title"] = "Reatribuir", ["organization_id"] = org, ["assignee_id"] = a1 });
+        var e = t.Do("executions.start", new() { ["agent_id"] = a1, ["prompt"] = "trabalhe", ["mission_id"] = mid })!["execution_id"]!.ToString();
+        // Budget wait happens before the model call — do not enqueue an unused reply that a later run would consume.
+        if (kind == "waiting_approval")
+            t.Model.Then(Calls_(("organizations.create", new JsonObject { ["name"] = "Filial", ["parent_id"] = org })));
+        await t.Drain();
+
+        Assert.Equal("waiting", t.Exec(e)["state"]!.ToString());
+        Assert.Equal(kind, Mission(t, mid)["state"]!.ToString());
+
+        var target = otherAgent ? a2 : a1;
+        t.Do("missions.assign", new() { ["id"] = mid, ["assignee_id"] = target });
+
+        if (otherAgent)
+        {
+            Assert.Equal("cancelled", t.Exec(e)["state"]!.ToString());
+            Assert.Equal("ready", Mission(t, mid)["state"]!.ToString());
+            Assert.Equal(a2, Mission(t, mid)["assignee_id"]!.ToString());
+            // After cancel: free the priced provider so the new assignee is not blocked by a1's empty account.
+            if (kind == "blocked")
+                t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "declared_free" });
+            t.Model.Then(Text("acordado no novo assignee"));
+            await t.Drain();
+            var runs = (JsonArray)t.Do("executions.list", new() { ["agent_id"] = a2, ["limit"] = 10 })!;
+            var woke = Assert.Single(runs, r => r!["mission_id"]?.ToString() == mid);
+            Assert.Equal("completed", woke!["state"]!.ToString());
+            Assert.Equal("acordado no novo assignee", t.Exec(woke["id"]!.ToString())["result"]!.ToString());
+        }
+        else
+        {
+            Assert.Equal("queued", t.Exec(e)["state"]!.ToString()); // resumed, not cancelled
+            Assert.Equal("in_progress", Mission(t, mid)["state"]!.ToString());
+            if (kind == "blocked")
+            {
+                t.Model.Then(Text("depois do crédito"));
+                t.Do("resources.adjust", new() { ["id"] = acc!, ["delta"] = "10000" });
+            }
+            else
+            {
+                t.Model.Then(m => Text("ok " + LastToolResult(m).ToJsonString()));
+                var apr = ((JsonArray)t.Do("approvals.list", new())!)[0]!["id"]!.ToString();
+                t.Do("approvals.decide", new() { ["id"] = apr, ["decision"] = "approved" });
+            }
+            await t.Drain();
+            Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+        }
+    }
+
     private static JsonObject Mission(Inst t, string id) => (JsonObject)t.Do("missions.get", new() { ["id"] = id })!;
 }
