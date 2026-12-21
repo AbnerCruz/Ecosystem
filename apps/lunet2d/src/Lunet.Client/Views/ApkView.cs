@@ -110,13 +110,13 @@ public sealed class ApkView : UserControl
             Say("Empacotando o jogo e os recursos e assinando…", LunetTokens.Color.TextSecondary);
             var packaged = await Task.Run(() =>
             {
-                var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly, ct);
+                var files = GameBuildPipeline.CollectPackageFiles(
+                    project, compiled.Assembly, ct, androidAssets: _shell.AndroidAssets);
                 ct.ThrowIfCancellationRequested();
                 var result = pack(project, files);
                 // Single BuildRecord write for the shell path (PackageGameApk does not persist).
-                var toolchain = GameBuildPipeline.PackageToolchainIdentity(
-                    typeof(Lunet.Compiler.GameCompiler).Assembly,
-                    typeof(Lunet.Game).Assembly);
+                // Same GamePackageToolchain.Identity as MainActivity.GameBuild.
+                var toolchain = GamePackageToolchain.Identity();
                 var staging = Path.Combine(Path.GetTempPath(), "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
                 try
                 {

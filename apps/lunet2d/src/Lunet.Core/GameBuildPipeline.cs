@@ -45,12 +45,16 @@ public static class GameBuildPipeline
 
     /// <summary>
     /// Builds the offline APK payload map: <c>game/Game.dll</c>, <c>game/lunet.json</c>,
-    /// then every <c>Content/</c> and <c>Assets/</c> file under <c>game/</c>.
+    /// every <c>Content/</c> and <c>Assets/</c> file under <c>game/</c>, then
+    /// <c>game/THIRD-PARTY.txt</c> from <see cref="ProvenanceLedger"/> + <see cref="ThirdPartyNotices"/>
+    /// (LUN-R14/R15). Refuses when a notice is required but missing.
     /// </summary>
     public static Dictionary<string, byte[]> CollectPackageFiles(
         LunetProject project,
         byte[] assembly,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default,
+        string? runtimeThirdPartyRoot = null,
+        AndroidAssetOpener? androidAssets = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(assembly);
@@ -68,6 +72,13 @@ public static class GameBuildPipeline
                 !relative.StartsWith("Assets/", StringComparison.Ordinal)) continue;
             files.Add("game/" + relative, project.ReadBytes(relative));
         }
+
+        // LUN-R14/R15: provenance over the same Content/Assets set, then inject THIRD-PARTY.txt.
+        // NoticeRequired without text → ThirdPartyNoticeException (build refuses explicitly).
+        var ledger = ProvenanceLedger.Generate(project, cancellation);
+        var notices = ThirdPartyNotices.CreatePackageEntry(ledger, runtimeThirdPartyRoot, androidAssets);
+        if (!files.TryAdd(notices.Key, notices.Value))
+            throw new InvalidOperationException("Entrada duplicada no pacote: " + notices.Key);
         return files;
     }
 

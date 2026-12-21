@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Widget;
 using AndroidUri = Android.Net.Uri;
+using Lunet.Client;
 using Lunet.Core;
 using Lunet.Compiler;
 using Lunet.Runtime;
@@ -16,6 +17,15 @@ public sealed partial class MainActivity
     private CancellationTokenSource? _gameApkBuildCancel;
 
     /// <summary>No GitHub, network, login or token: compile C# and package a standalone game APK on-device.</summary>
+    /// <summary>Opens a packaged Android asset for LUN-R15 notices; returns null when absent.</summary>
+    private Stream? OpenAndroidAsset(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Assets is null) return null;
+        try { return Assets.Open(relativePath); }
+        catch (Java.Lang.Exception) { return null; }
+        catch (IOException) { return null; }
+    }
+
     private void AskBuildGameApk()
     {
         if (_project is null || _gameApkBuildBusy) return;
@@ -137,7 +147,8 @@ public sealed partial class MainActivity
             {
                 ct.ThrowIfCancellationRequested();
                 stage = "Leitura dos recursos Content/ e Assets/";
-                var assets = GameBuildPipeline.CollectPackageFiles(project, result.Assembly, ct);
+                var assets = GameBuildPipeline.CollectPackageFiles(
+                    project, result.Assembly, ct, androidAssets: OpenAndroidAsset);
                 stage = "Android Keystore: obtenção da chave de assinatura";
                 var signer = new AndroidGameApkSigner(gameId);
                 stage = "Empacotamento e assinatura APK v2";
@@ -145,12 +156,8 @@ public sealed partial class MainActivity
                     project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
                 stage = "BuildRecord (LUN-R16)";
                 var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
-                // Same PackageToolchainIdentity base as ApkView; host assemblies refine identity on this path only.
-                var toolchain = GameBuildPipeline.PackageToolchainIdentity(
-                    typeof(GameCompiler).Assembly,
-                    typeof(Game).Assembly,
-                    typeof(MainActivity).Assembly,
-                    typeof(Lunet.Runtime.GameLoader).Assembly);
+                // Same GamePackageToolchain.Identity as ApkView (single package toolchain string).
+                var toolchain = GamePackageToolchain.Identity();
                 var staging = Path.Combine(CacheDir!.AbsolutePath, "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
                 try
                 {

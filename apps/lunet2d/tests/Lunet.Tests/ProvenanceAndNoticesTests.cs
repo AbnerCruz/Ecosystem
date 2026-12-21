@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Lunet.Client;
 using Lunet.Core;
 
 namespace Lunet.Tests;
@@ -145,6 +146,21 @@ public sealed class ProvenanceAndNoticesTests : IDisposable
     }
 
     [Fact]
+    public void LicenseRequiresNotice_RecognizesFreeFormSpellings()
+    {
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("MIT License"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("Apache License 2.0"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("Creative Commons Attribution 4.0 International"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("BSD 3-Clause"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("GNU General Public License v3.0"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("Mozilla Public License 2.0"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("ISC License"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice("Creative Commons Zero v1.0 Universal"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice("CC0 1.0 Universal"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice("proprietary"));
+    }
+
+    [Fact]
     public void CcByWithoutAttribution_SetsNoticeRequiredAndDocumentRefuses()
     {
         Assert.True(ProvenanceLedger.LicenseRequiresNotice("CC-BY-4.0"));
@@ -195,6 +211,107 @@ public sealed class ProvenanceAndNoticesTests : IDisposable
             ProvenanceLedger.Generate(game, TestContext.Current.CancellationToken));
         Assert.Contains(corruptName, ex.Message, StringComparison.Ordinal);
         Assert.Contains("corrompido", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("null-receipt.json", "null")]
+    [InlineData("empty-object-receipt.json", "{}")]
+    public void EmptyOrNullForkReceipt_FailsNamingTheFile(string fileName, string contents)
+    {
+        var game = Projects.Create("EmptyFork-" + Path.GetFileNameWithoutExtension(fileName));
+        game.WriteText("Content/Data/ok.json", "{}");
+        string forks = Path.Combine(game.Directory, ".lunet", "asset-forks");
+        Directory.CreateDirectory(forks);
+        File.WriteAllText(Path.Combine(forks, fileName), contents);
+
+        var ex = Assert.Throws<InvalidDataException>(() =>
+            ProvenanceLedger.Generate(game, TestContext.Current.CancellationToken));
+        Assert.Contains(fileName, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("vazio ou inválido", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CollectPackageFiles_InjectsThirdPartyTxt_EndToEnd()
+    {
+        var source = Projects.Create("PipelineSource");
+        source.WriteBytes("Content/Art/mark.png", [1, 2, 3]);
+        source.WriteText("Content/Art/mark.sprite.json", "{\"frames\":[1]}");
+        var published = Library.Publish(
+            source,
+            "Content/Art/mark.sprite.json",
+            "Mark",
+            "Studio",
+            "MIT",
+            attribution: "Mark © Studio");
+
+        var game = Projects.Create("PipelineGame");
+        Library.ImportToProject(published.Id, published.Version, game, TestContext.Current.CancellationToken);
+        game.WriteText("Content/Data/local.json", "{}");
+
+        string runtimeRoot = Path.Combine(_root, "pipeline-tp");
+        Directory.CreateDirectory(Path.Combine(runtimeRoot, "sharpgltf"));
+        File.WriteAllText(Path.Combine(runtimeRoot, "sharpgltf", "LICENSE.txt"), "MIT License\nfixture\n");
+
+        var files = GameBuildPipeline.CollectPackageFiles(
+            game,
+            Encoding.UTF8.GetBytes("fake-pipeline-dll"),
+            TestContext.Current.CancellationToken,
+            runtimeThirdPartyRoot: runtimeRoot);
+
+        Assert.True(files.ContainsKey(ThirdPartyNotices.PackageEntryPath));
+        string document = Encoding.UTF8.GetString(files[ThirdPartyNotices.PackageEntryPath]);
+        Assert.Contains("Mark © Studio", document, StringComparison.Ordinal);
+        Assert.Contains("Content/Art/mark.sprite.json", document, StringComparison.Ordinal);
+
+        using var signer = EphemeralRsaSigner.Create();
+        byte[] apk = OfflineGameApkBuilder.Build(
+            BuildMinimalTemplate(),
+            files,
+            "io.lunet.game.pipeline",
+            "Pipeline Probe",
+            signer);
+        using var zip = new ZipArchive(new MemoryStream(apk), ZipArchiveMode.Read);
+        Assert.NotNull(zip.GetEntry(ThirdPartyNotices.ApkAssetPath));
+    }
+
+    [Fact]
+    public void GamePackageToolchain_Identity_IsStableAcrossCallSites()
+    {
+        string a = GamePackageToolchain.Identity();
+        string b = GamePackageToolchain.Identity();
+        string viaPipeline = GameBuildPipeline.PackageToolchainIdentity(
+            typeof(Lunet.Compiler.GameCompiler).Assembly,
+            typeof(Lunet.Game).Assembly);
+        Assert.Equal(a, b);
+        Assert.Equal(a, viaPipeline);
+        Assert.Contains('|', a);
+    }
+
+    [Fact]
+    public void CollectPackageFiles_NoticeRequiredMissing_Refuses()
+    {
+        var source = Projects.Create("PipelineRefuseSource");
+        source.WriteBytes("Content/Art/x.png", [9]);
+        source.WriteText("Content/Art/x.sprite.json", "{}");
+        var published = Library.Publish(
+            source,
+            "Content/Art/x.sprite.json",
+            "X",
+            "A",
+            "CC-BY-4.0",
+            attribution: "");
+
+        var game = Projects.Create("PipelineRefuseGame");
+        Library.ImportToProject(published.Id, published.Version, game, TestContext.Current.CancellationToken);
+
+        var ex = Assert.Throws<ThirdPartyNoticeException>(() =>
+            GameBuildPipeline.CollectPackageFiles(
+                game,
+                Encoding.UTF8.GetBytes("dll"),
+                TestContext.Current.CancellationToken,
+                runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp-pipeline")));
+        Assert.False(string.IsNullOrWhiteSpace(ex.AssetPath));
+        Assert.Contains(ex.AssetPath, ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
