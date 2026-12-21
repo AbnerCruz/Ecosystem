@@ -4,6 +4,8 @@ using Android.Widget;
 using AndroidUri = Android.Net.Uri;
 using Lunet.Core;
 using Lunet.Compiler;
+using Lunet.Runtime;
+using Game = global::Lunet.Game;
 
 namespace Lunet.Android;
 
@@ -134,25 +136,36 @@ public sealed partial class MainActivity
             {
                 ct.ThrowIfCancellationRequested();
                 stage = "Leitura dos recursos Content/ e Assets/";
-                var assets = new Dictionary<string, byte[]>(StringComparer.Ordinal)
-                {
-                    ["game/Game.dll"] = result.Assembly,
-                    ["game/lunet.json"] = System.Text.Encoding.UTF8.GetBytes(project.Manifest.ToJson())
-                };
-                foreach (var relative in project.ListFiles())
-                {
-                    if (!relative.StartsWith("Content/", StringComparison.Ordinal) &&
-                        !relative.StartsWith("Assets/", StringComparison.Ordinal)) continue;
-                    ct.ThrowIfCancellationRequested();
-                    // Project.ListFiles returns project-owned relative paths. Do not include cache or source.
-                    string path = Path.Combine(project.Directory, relative.Replace('/', Path.DirectorySeparatorChar));
-                    assets.Add("game/" + relative, File.ReadAllBytes(path));
-                }
+                var assets = GameBuildPipeline.CollectPackageFiles(project, result.Assembly, ct);
                 stage = "Android Keystore: obtenção da chave de assinatura";
                 var signer = new AndroidGameApkSigner(gameId);
                 stage = "Empacotamento e assinatura APK v2";
-                return OfflineGameApkBuilder.Build(host, assets,
+                var packaged = OfflineGameApkBuilder.Build(host, assets,
                     project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
+                stage = "BuildRecord (LUN-R16)";
+                var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
+                var toolchain = GameBuildPipeline.DefaultToolchainIdentity(
+                    typeof(GameCompiler).Assembly,
+                    typeof(Game).Assembly,
+                    typeof(MainActivity).Assembly,
+                    typeof(Lunet.Runtime.GameLoader).Assembly);
+                var staging = Path.Combine(CacheDir!.AbsolutePath, "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var sourceRevision = GameBuildPipeline.CaptureSourceRevision(project, toolchain, staging, ct);
+                    var diagnostics = result.Diagnostics
+                        .Select(d => new BuildDiagnostic(d.Severity.ToString(), d.Id, d.Message, d.FilePath, d.Line, d.Column))
+                        .ToArray();
+                    GameBuildPipeline.CompleteBuild(
+                        project, packaged, sourceRevision, toolchain, fingerprint, diagnostics);
+                }
+                finally
+                {
+                    try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                return packaged;
             }, ct);
 
             ct.ThrowIfCancellationRequested();
