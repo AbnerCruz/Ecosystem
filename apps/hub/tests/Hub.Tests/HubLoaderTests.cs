@@ -247,8 +247,8 @@ public class HubLoaderTests
                 {"components":{
                     "alpha":{"type":"product","status":"active","name":"Alpha"},
                     "{{otherId}}":{"type":"product","status":"active","name":"Other"},
-                    "gamma":{"type":"product","status":"active","name":"Gamma","source":{"repository":"https://github.com/acme/gamma"}}
-                }}
+                    "gamma":{"type":"product","status":"active","name":"Gamma","source":{"repository":"https://github.com/acme/gamma"} }
+                } }
                 """),
             "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok($"""
                 {"status":"current","entries":[
@@ -261,7 +261,7 @@ public class HubLoaderTests
                 {"products":{
                     "alpha":{"tagPrefix":"{{firstPrefix}}"},
                     "{{otherId}}":{"tagPrefix":"{{otherPrefix}}"}
-                }}
+                } }
                 """),
             "/repos/acme/hubrepo/releases" => Ok($"""[{"tag_name":"{{otherPrefix}}1.0.0"}]"""),
             "/repos/acme/gamma/releases" => Ok("""[{"tag_name":"v1.0.0"}]"""),
