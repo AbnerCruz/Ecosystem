@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r12-reservas-orfas",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:10:31Z",
+  "timestamp": "2026-12-21T13:11:41Z",
   "agent": {
     "id": "cursor-mai-f1-r12",
     "kind": "ai-agent",
@@ -14,7 +14,7 @@
   "branch": "doug/mai-f1-r12-reservas-orfas-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1206",
   "files_changed": [
     "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
     "apps/institution/src/Institution.Core/Runtime/Worker.cs",
