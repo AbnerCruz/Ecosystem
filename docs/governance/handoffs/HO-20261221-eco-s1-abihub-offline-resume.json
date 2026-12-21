@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-abihub-offline-resume",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T00:48:45Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-abihub-offline-resume",
+  "base_commit": "557eb962ae2b6c1e697ac8ad6ec8081ff787ba56",
+  "commit": "3f175d5a1fbe025ab35066cfb8b9bbaa2dfaf420",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/abi-site-ci.yml",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/offline.py",
+    "apps/abi-site/test_offline.py",
+    "docs/governance/handoffs/HO-20261221-eco-s1-abihub-offline-resume.json"
+  ],
+  "work_completed": [
+    "#1182 e #1113. Diagnóstico independente de instalação sem rede sobre #1186. Compara SHA-256 do arquivo assinado e dos bytes instalados, confere versão, certificado, pacote e ambiente antes de observar as partidas.",
+    "Duas partidas COLD, saída para HOME e retorno HOT com o mesmo PID da segunda partida. Exige ausência de rede padrão nos pontos de observação e aviso de vínculo indisponível com entrada desabilitada. Sem recibos de publicação.",
+    "CI de leitura para mudanças de apps/abi-site, fora dos filtros de hub-ci. Sem mudança na sonda online, no app ou no destino."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3f175d5a1fbe025ab35066cfb8b9bbaa2dfaf420",
+      "evidence": "30/30 locais. Três testes novos exercitam 24 cenários com ferramentas Android simuladas. A primeira implementação aceitou o domínio de outro pacote e falhou no teste unrelated. Após restringir a seção, 2 controles positivos e 22 recusas passaram. Inclui rede de volta, HOME não observado, processo trocado e segunda partida sem reinício."
+    },
+    {
+      "check": "git diff --cached --check, leitura YAML e comparação dos quatro arquivos com GitHub",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3f175d5a1fbe025ab35066cfb8b9bbaa2dfaf420",
+      "evidence": "Arquivos conferidos no commit. SHA-256 da sonda online preservado em 62620d3106ab271c2cd41a2b356ac968f422ea0bbf4bea209b9ee723d13b2d33."
+    }
+  ],
+  "known_issues": [
+    "Android simulado, sem observação da v7 assinada. Exige emulador limpo, desconectado e sem contas. Verifica rede em instantes específicos. Saída diferente do formato esperado é inconclusiva.",
+    "Cadastro, alertas, assinatura, publicação, conectividade contínua e integração com main não comprovados. A CI do site não concede permissão de publicação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Na bancada autorizada, conferir o APK assinado primeiro com rede conforme #1186, depois em outro emulador descartável sem rede com o mesmo hash. Guardar o diagnóstico em separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro da base, dos arquivos, do resultado e das evidências locais."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão, assinatura ou fluxo de release."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Android simulado e HTTP em loopback distintos da validação real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Commit do código vinculado à composição local verificada."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso da sonda, ferramentas simuladas e vínculo de aprovação à revisão já existente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-offline",
+      "status": "product-specific",
+      "rationale": "Reusa pacote e certificado de abihub_proof e simulador de test_launch. O controle offline exige estado oposto ao da entrada online, preservando a sonda de aprovação intacta."
+    }
+  ]
+}
