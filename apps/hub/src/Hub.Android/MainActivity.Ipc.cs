@@ -11,7 +11,7 @@ public sealed partial class MainActivity
 
     void AddIpcControls(LinearLayout content)
     {
-        var registry = new Button(this) { Text = "Connections" };
+        var registry = new Button(this) { Text = "Conexões locais" };
         registry.Click += (_, _) => ShowRegistryConnections();
         content.AddView(registry);
 

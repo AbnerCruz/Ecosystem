@@ -120,9 +120,9 @@ public sealed partial class MainActivity
 
     private void AddIdentityPilotControls(LinearLayout content)
     {
-        _pilotStatus = new TextView(this);
-        _pilotEnter = new Button(this) { Text = "Entrar ou criar Conta Abi" };
-        _pilotLeave = new Button(this) { Text = "Encerrar sessão" };
+        _pilotStatus = HomeStyle.Label(this, "", 15);
+        _pilotEnter = HomeStyle.ActionButton(this, "Entrar ou criar Conta Abi", primary: true);
+        _pilotLeave = HomeStyle.ActionButton(this, "Encerrar sessão");
         _pilotEnter.Click += async (_, _) => await PilotIdentityUi.BeginAsync(this);
         _pilotLeave.Click += async (_, _) => await PilotIdentityUi.SignOutAsync(this);
         content.AddView(_pilotStatus);
@@ -170,6 +170,11 @@ public sealed partial class MainActivity
         catch (Exception)
         {
             _pilotStatus.Text = "Conta Abi indisponível nesta instalação.";
+        }
+        finally
+        {
+            _pilotLeave.Visibility = _pilotLeave.Enabled ? Android.Views.ViewStates.Visible : Android.Views.ViewStates.Gone;
+            _pilotEnter.Visibility = _pilotLeave.Enabled ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible;
         }
     });
 }

@@ -68,7 +68,7 @@ public sealed partial class MainActivity
         _startDownload!.Enabled = !busy && !_refreshing && choice is not null && invalid is null;
         _cancelDownload!.Enabled = HubDownloads.Session.Status.Active && !HubDownloads.Session.Status.Cancelling;
         if (showSelection && !busy)
-            _downloadStatus!.Text = choice is null ? "Nenhum APK com metadados disponível; atualize ou consulte o canal do Product."
+            _downloadStatus!.Text = choice is null ? "Nenhum download disponível no momento."
                 : invalid?.Message ?? $"{choice.Asset.Size:N0} bytes · limite de {ArtifactDownloader.DefaultMaxBytes / 1024 / 1024} MiB."
                     + (choice.Stale ? " Metadados do último estado conhecido." : "");
         if (showSelection && !busy && HubDownloads.Session.Status is { Result: { } prior } previous)

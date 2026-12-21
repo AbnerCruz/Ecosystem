@@ -138,6 +138,255 @@ public class HubLoaderTests
     }
 
     [Fact]
+    public async Task LibraryUsesOnlyPublicCatalogSourcesAndKeepsExistingApkRules()
+    {
+        var eco = Eco.Replace("\"name\": \"Alpha\"", "\"publicUrl\":\"https://github.com/acme/hubrepo/releases\",\"name\": \"Alpha\"");
+        var profile = Profile.Replace("source.repository", "publicUrl");
+        var digest = new string('a', 64);
+        var (loader, fake) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok(eco),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok(profile),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-v"}}}"""),
+            "/repos/acme/hubrepo/releases" => Ok($$"""
+                [
+                  { "tag_name": "alpha-v2.0.0", "draft": true },
+                  { "tag_name": "alpha-v1.0.0", "assets": [
+                    { "name": "alpha.apk", "browser_download_url": "https://github.com/acme/hubrepo/releases/download/alpha-v1.0.0/alpha.apk",
+                      "size": 128, "digest": "sha256:{{digest}}" }
+                  ]},
+                  { "tag_name": "beta-v9.0.0" }
+                ]
+                """),
+            _ => Status(HttpStatusCode.ServiceUnavailable),
+        });
+
+        var snapshot = await loader.LoadLibraryAsync(T);
+        Assert.Equal("alpha-v1.0.0", Assert.Single(snapshot.ProductReleases["alpha"].Value!).Tag);
+        Assert.Equal(Availability.NotAvailable, snapshot.ProductReleases["beta"].Availability);
+        var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
+        Assert.Equal(digest, choice.Asset.Sha256);
+        Assert.Null(ArtifactDownloader.Ineligible(choice));
+        Assert.False(choice.Stale);
+        Assert.Empty(snapshot.Timeline.Notes);
+        Assert.Equal(4, fake.Urls.Count);
+        Assert.All(fake.Urls, url => Assert.False(url.Contains("governance") || url.Contains("ROADMAP")));
+    }
+
+    [Theory]
+    [InlineData("native")]
+    [InlineData("missing")]
+    [InlineData("unavailable")]
+    public async Task LibraryUsesDeclaredNativeTagNamespaceAndDeniesLegacySubstitution(string publicationSource)
+    {
+        var digest = new string('a', 64);
+        HttpResponseMessage RouteLibrary(HttpRequestMessage r, string source) => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok("""
+              {"components":{"alpha":{"type":"product","status":"active","name":"Alpha"}}}
+              """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok("""
+              {"status":"current","entries":[{"component":"alpha","channels":[
+               {"id":"alpha-ecosystem-release","kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
+              """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => source switch
+            {
+                "native" => Ok("""{"products":{"alpha":{"tagPrefix":"alpha-native-v"}}}"""),
+                "missing" => Ok("""{"products":{"beta":{"tagPrefix":"beta-v"}}}"""),
+                _ => Status(HttpStatusCode.ServiceUnavailable),
+            },
+            "/repos/acme/hubrepo/releases" => Ok($$"""
+              [
+                {"tag_name":"alpha-v1.8.3"},
+                {"tag_name":"alpha-native-v2.0.0-beta.75","draft":true},
+                {"tag_name":"beta-v1.0.0"},
+                {"tag_name":"alpha-native-v2.0.0-beta.74","prerelease":true,"assets":[
+                  {"name":"Alpha-Native-2.0.0-beta.74-Android.apk","size":48256000,"digest":"sha256:{{digest}}",
+                   "browser_download_url":"https://github.com/acme/hubrepo/releases/download/alpha-native-v2.0.0-beta.74/Alpha-Native-2.0.0-beta.74-Android.apk"}]}
+              ]
+              """),
+            _ => Status(HttpStatusCode.NotFound),
+        };
+        var (loader, transport) = Make(r => RouteLibrary(r, publicationSource));
+        var snapshot = await loader.LoadLibraryAsync(T);
+        var line = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections).Lines);
+        var history = ReleaseHistoryBuilder.Build(snapshot, "alpha");
+        var choices = ArtifactCatalog.Choices(snapshot);
+        if (publicationSource != "native")
+        {
+            Assert.Equal("Catálogo indisponível.", line.Detail);
+            Assert.Equal(ReleaseHistoryState.Unavailable, history.State);
+            Assert.Empty(choices);
+            Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+            var previous = await Make(r => RouteLibrary(r, "native")).Item1.LoadLibraryAsync(T);
+            var cached = SnapshotCache.Serialize(previous);
+            var fallback = SnapshotPolicy.Choose(snapshot, cached);
+            Assert.Null(fallback.ToCache);
+            Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(fallback.Show, "alpha").State);
+            Assert.Equal("2.0.0-beta.74",
+                Assert.Single(ReleaseHistoryBuilder.Build(SnapshotCache.Load(cached), "alpha").Releases).Version);
+            return;
+        }
+
+        Assert.Contains("alpha-native-v2.0.0-beta.74", line.Detail);
+        Assert.Equal("2.0.0-beta.74", Assert.Single(history.Releases).Version);
+        var choice = Assert.Single(choices);
+        Assert.Equal("alpha-native-v2.0.0-beta.74", choice.Tag);
+        Assert.Null(ArtifactDownloader.Ineligible(choice));
+        Assert.False(InstallationPolicy.Evaluate(null, choice, null, null, explicitConsent: true).Allowed);
+    }
+
+    [Theory]
+    [InlineData("alpha-native", "alpha-native-v", "alpha-native-v")]
+    [InlineData("alpha-v-native", "alpha-v", "alpha-v-native-v")]
+    public async Task LibraryRefusesOneTagNamespaceForMultipleProducts(string otherId, string firstPrefix, string otherPrefix)
+    {
+        var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok($$"""
+                {"components":{
+                    "alpha":{"type":"product","status":"active","name":"Alpha"},
+                    "{{otherId}}":{"type":"product","status":"active","name":"Other"},
+                    "gamma":{"type":"product","status":"active","name":"Gamma","source":{"repository":"https://github.com/acme/gamma"} }
+                } }
+                """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok($$"""
+                {"status":"current","entries":[
+                    {"component":"alpha","channels":[{"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]},
+                    {"component":"{{otherId}}","channels":[{"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]},
+                    {"component":"gamma","channels":[{"kind":"github-release","role":"primary","locationFrom":"source.repository"}]}
+                ]}
+                """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok($$"""
+                {"products":{
+                    "alpha":{"tagPrefix":"{{firstPrefix}}"},
+                    "{{otherId}}":{"tagPrefix":"{{otherPrefix}}"}
+                } }
+                """),
+            "/repos/acme/hubrepo/releases" => Ok($$"""[{"tag_name":"{{otherPrefix}}1.0.0"}]"""),
+            "/repos/acme/gamma/releases" => Ok("""[{"tag_name":"v1.0.0"}]"""),
+            _ => Status(HttpStatusCode.NotFound),
+        });
+
+        var snapshot = await loader.LoadLibraryAsync(T);
+        Assert.True(snapshot.DistributionProfileUnavailable);
+        Assert.Equal(Availability.NotAvailable, snapshot.ReleaseChannels!["alpha"].Availability);
+        Assert.Equal(Availability.NotAvailable, snapshot.ReleaseChannels[otherId].Availability);
+        Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(snapshot, "alpha").State);
+        Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(snapshot, otherId).State);
+        Assert.Equal("v1.0.0", Assert.Single(snapshot.ProductReleases["gamma"].Value!).Tag);
+        Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+        Assert.Contains(transport.Urls, url => url.Contains("/repos/acme/gamma/releases"));
+    }
+
+    [Fact]
+    public async Task LibraryUsesCacheOnlyAsLastKnownWhenCurrentReleasesCannotBeRead()
+    {
+        var known = await Make().Item1.LoadLibraryAsync(T);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith("alpha-origin/releases")
+            ? Status(HttpStatusCode.ServiceUnavailable) : Route(r)).Item1.LoadLibraryAsync(T);
+        var choice = SnapshotPolicy.Choose(current, SnapshotCache.Serialize(known));
+
+        Assert.Equal(Availability.Stale, choice.Show!.ProductReleases["alpha"].Availability);
+        var library = HubScreenBuilder.BuildLibrary(choice.Show);
+        var section = Assert.Single(library.Sections);
+        Assert.Equal("Biblioteca", section.Title);
+        var alpha = Assert.Single(section.Lines, l => l.ProductId == "alpha");
+        Assert.Contains("v1.2.3", alpha.Detail);
+        Assert.Contains("último estado conhecido", alpha.Detail);
+        var beta = Assert.Single(section.Lines, l => l.ProductId == "beta");
+        Assert.Equal("Catálogo indisponível.", beta.Detail);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CurrentProfileReadFailureLeavesTheLastGoodCacheIntactWithoutAssumingAChannel(bool malformed)
+    {
+        var known = await Make().Item1.LoadLibraryAsync(T);
+        var cached = SnapshotCache.Serialize(known);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith(DistributionReader.ProfilePath)
+            ? malformed ? Ok("{") : Status(HttpStatusCode.ServiceUnavailable) : Route(r)).Item1.LoadLibraryAsync(T);
+        var choice = SnapshotPolicy.Choose(current, cached);
+
+        Assert.Null(choice.ToCache);
+        Assert.NotNull(choice.Show);
+        Assert.False(choice.Show.Stale);
+        Assert.Equal(Availability.NotAvailable, choice.Show.ProductReleases["alpha"].Availability);
+        Assert.Empty(ArtifactCatalog.Choices(choice.Show));
+        var alpha = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(choice.Show).Sections).Lines, l => l.ProductId == "alpha");
+        Assert.Equal("Catálogo indisponível.", alpha.Detail);
+        Assert.Equal("v1.2.3", Assert.Single(SnapshotCache.Load(cached)!.ProductReleases["alpha"].Value!).Tag);
+    }
+
+    [Fact]
+    public async Task ValidCurrentProfileWithNoChannelReplacesOldCatalogWithoutReusingIt()
+    {
+        var previous = await Make().Item1.LoadLibraryAsync(T);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith(DistributionReader.ProfilePath)
+            ? Ok("""{"status":"current","entries":[]}""") : Route(r)).Item1.LoadLibraryAsync(T);
+        var decision = SnapshotPolicy.Choose(current, SnapshotCache.Serialize(previous));
+
+        Assert.NotNull(decision.ToCache);
+        Assert.Null(SnapshotCache.Load(decision.ToCache)!.ReleaseChannels!["alpha"].Value);
+        Assert.Empty(ArtifactCatalog.Choices(decision.Show));
+    }
+
+    [Fact]
+    public async Task LibraryNeverExposesDevelopmentTimelineOrSourceVersionEvenFromOldCache()
+    {
+        var old = await Make().Item1.LoadAsync(T);
+        Assert.NotEmpty(old.Timeline.Now);
+        var cached = SnapshotCache.Load(SnapshotCache.Serialize(old));
+        var library = HubScreenBuilder.BuildLibrary(cached);
+        var section = Assert.Single(library.Sections);
+        Assert.Equal("Biblioteca", section.Title);
+        Assert.All(section.Lines, line => Assert.DoesNotContain("active", line.Text));
+        Assert.DoesNotContain(section.Lines, line => line.Text.Contains("4.5.6"));
+        Assert.NotNull(library.Banner);
+    }
+
+    [Fact]
+    public async Task CachedReleaseAndCurrentLocalInstallationAreReportedSeparately()
+    {
+        var live = await Make().Item1.LoadLibraryAsync(T);
+        var cached = SnapshotCache.Load(SnapshotCache.Serialize(live));
+        var screen = HubScreenBuilder.BuildLibrary(cached, id => id == "alpha"
+            ? new InstalledObservation(InstalledObservationState.Verified, "0.9", 9)
+            : new InstalledObservation(InstalledObservationState.NotFoundOrHidden));
+        Assert.Equal(HubScreenBuilder.StaleBanner, screen.Banner);
+        var lines = Assert.Single(screen.Sections).Lines;
+        var alpha = Assert.Single(lines, x => x.ProductId == "alpha");
+        Assert.Contains("v1.2.3", alpha.Detail);
+        Assert.Contains("último estado conhecido", alpha.Detail);
+        Assert.Contains("Instalado: 0.9", alpha.Detail);
+        var beta = Assert.Single(lines, x => x.ProductId == "beta");
+        Assert.Contains("Não encontrado ou não visível no Android", beta.Detail);
+        Assert.DoesNotContain("Instalado:", beta.Detail);
+    }
+
+    [Fact]
+    public async Task TheReleaseHistoryTracksTheSameCurrentObservationAsTheLibrary()
+    {
+        var snapshot = await Make().Item1.LoadLibraryAsync(T);
+        var local = new InstalledObservation(InstalledObservationState.Verified, "1.0.0", 1);
+        var library = HubScreenBuilder.BuildLibrary(snapshot, _ => local);
+        var line = Assert.Single(Assert.Single(library.Sections).Lines, x => x.ProductId == "alpha");
+        var history = ReleaseHistoryBuilder.Build(snapshot, "alpha", local.AsHistoryVersion());
+
+        Assert.Contains(local.StatusText, line.Detail);
+        Assert.Equal(local.StatusText, history.InstalledVersion.Note);
+        Assert.Equal("1.0.0", history.InstalledVersion.Value);
+        Assert.True(history.Changes.Comparable);
+
+        var unverified = new InstalledObservation(InstalledObservationState.Unverified);
+        var after = ReleaseHistoryBuilder.Build(snapshot, "alpha", unverified.AsHistoryVersion());
+        Assert.Equal("Instalação não verificada.", after.InstalledVersion.Note);
+        Assert.Null(after.InstalledVersion.Value);
+        Assert.False(after.Changes.Comparable);
+    }
+
+    [Fact]
     public async Task ReadsOnlyJsonFilesOfTheHandoffsFolderAndNeverWrites()
     {
         var (loader, fake) = Make();
