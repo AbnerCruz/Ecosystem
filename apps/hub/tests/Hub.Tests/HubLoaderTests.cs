@@ -280,6 +280,21 @@ public class HubLoaderTests
     }
 
     [Fact]
+    public async Task RefreshKeepsCachedHistoryOutOfTheResponseUsedForInstallationTrust()
+    {
+        var known = await Make().Item1.LoadLibraryAsync(T);
+        var current = await Make(r => r.RequestUri!.AbsolutePath.EndsWith("alpha-origin/releases")
+            ? Status(HttpStatusCode.ServiceUnavailable) : Route(r)).Item1.LoadLibraryAsync(T);
+
+        var result = await SnapshotPolicy.LoadLibraryAsync(() => SnapshotCache.Serialize(known),
+            _ => Task.FromResult(current), null, T);
+
+        Assert.Same(current, result.Fresh);
+        Assert.Equal(Availability.NotAvailable, result.Fresh!.ProductReleases["alpha"].Availability);
+        Assert.Equal(Availability.Stale, result.Choice.Show!.ProductReleases["alpha"].Availability);
+    }
+
+    [Fact]
     public async Task LibraryUsesCacheOnlyAsLastKnownWhenCurrentReleasesCannotBeRead()
     {
         var known = await Make().Item1.LoadLibraryAsync(T);

@@ -30,8 +30,6 @@ public sealed partial class MainActivity : Activity
     bool _destroyed;
     bool _startupFailed;
 
-    string CacheFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "hub-snapshot.json");
-
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
@@ -91,12 +89,7 @@ public sealed partial class MainActivity : Activity
         _releaseNotes = new ReleaseNotesDialogs(this, ObserveLibraryInstallation);
         _renderer = new ScreenRenderer(this, productsContent, id => _releaseNotes.ShowHistory(_snapshot, id, _refreshing));
 
-        // Mostra já o último estado conhecido (marcado como tal) e só então tenta a leitura atual.
-        var cached = SnapshotPolicy.Choose(null, ReadCache());
-        _snapshot = cached.Show;
-        if (_snapshot is not null) RenderLibrary();
-        ShowDownloadChoices(cached.Show);
-        Refresh();
+        Refresh(initial: true);
     }
 
     void AddGroup(LinearLayout parent, string name, LinearLayout group, bool expanded)
@@ -198,9 +191,11 @@ public sealed partial class MainActivity : Activity
         base.OnStop();
     }
 
-    async void Refresh()
+    async void Refresh(bool initial = false)
     {
-        if (_startupFailed || HubDownloads.Session.Status.Active || _destroyed) return;
+        if (_startupFailed || _destroyed) return;
+        var cacheOnly = HubDownloads.Session.Status.Active;
+        if (cacheOnly && !initial) return;
         _load?.Cancel();
         // Uma atualização anterior pode terminar depois da nova. Só a atualização
         // ainda ativa pode reabilitar controles ou publicar resultados.
@@ -212,21 +207,33 @@ public sealed partial class MainActivity : Activity
         {
             _refreshing = true;
             ClearInstallationTrust(); // nenhuma confiança da consulta anterior enquanto revalidamos
-            RenderLibrary();
+            if (!initial) RenderLibrary();
             _refresh!.Enabled = false;
             UpdateDownloadControls();
-            _status!.Text = "Atualizando…";
+            _status!.Text = cacheOnly ? "Carregando biblioteca salva…" : "Atualizando…";
             _releaseNotes?.Refresh(_snapshot, true);
 
-            HubSnapshot? fresh = null;
-            try { fresh = await Task.Run(() => new HubLoader(Http, Options).LoadLibraryAsync(ct), ct); }
-            catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception) { /* rede/catálogo falhou; política usa último estado bom */ }
+            bool Current() => !ct.IsCancellationRequested && !_destroyed && !_startupFailed
+                && ReferenceEquals(_load, request);
 
-            if (ct.IsCancellationRequested || _destroyed || _startupFailed || !ReferenceEquals(_load, request)) return;
+            void Preview(HubSnapshot cached)
+            {
+                if (!Current()) return;
+                _snapshot = cached;
+                RenderLibrary();
+                _releaseNotes?.Refresh(cached, true);
+                ShowDownloadChoices(cached);
+            }
 
-            var choice = SnapshotPolicy.Choose(fresh, ReadCache());
-            if (choice.ToCache is { } json) WriteCache(json);
+            // Resolva o caminho na UI. A leitura em segundo plano não acessa a Activity.
+            var cachePath = FilesDir?.AbsolutePath is { } dir
+                ? System.IO.Path.Combine(dir, "hub-snapshot.json") : null;
+            var (fresh, choice) = await SnapshotPolicy.LoadLibraryAsync(
+                () => cachePath is null ? null : File.ReadAllText(cachePath),
+                cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token),
+                initial ? Preview : null, ct);
+            if (!Current()) return;
+            if (cachePath is not null && choice.ToCache is { } json) WriteCache(cachePath, json);
             _snapshot = choice.Show;
             _refreshing = false;
             RenderLibrary();
@@ -235,6 +242,7 @@ public sealed partial class MainActivity : Activity
             _status.Text = HubScreenBuilder.LibraryStatus(choice.Show, DateTime.Now);
             UpdateDownloadControls();
 
+            if (cacheOnly) return;
             try { await RefreshInstallationTrust(fresh, ct); }
             catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception)
@@ -274,15 +282,9 @@ public sealed partial class MainActivity : Activity
         }
     }
 
-    string? ReadCache()
+    static void WriteCache(string path, string json)
     {
-        try { return File.Exists(CacheFile) ? File.ReadAllText(CacheFile) : null; }
-        catch (Exception) { return null; }
-    }
-
-    void WriteCache(string json)
-    {
-        try { File.WriteAllText(CacheFile, json); }
+        try { File.WriteAllText(path, json); }
         catch (Exception) { /* sem cache o Hub continua funcionando, só não mostra o último estado offline */ }
     }
 

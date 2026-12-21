@@ -27,6 +27,97 @@ public class SnapshotPolicyTests
     static Task<HubSnapshot> Down() => Load(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
     [Fact]
+    public async Task ColdStartReadsCacheOnceOffCallerAndShowsItBeforeNetwork()
+    {
+        var live = await Live();
+        var json = SnapshotCache.Serialize(live);
+        var reads = 0;
+        HubSnapshot? shown = null;
+        int callingThread = 0, readerThread = 0;
+        var token = T;
+        var result = await Task.Factory.StartNew(() =>
+        {
+            callingThread = Environment.CurrentManagedThreadId;
+            return SnapshotPolicy.LoadLibraryAsync(() =>
+            {
+                Interlocked.Increment(ref reads);
+                readerThread = Environment.CurrentManagedThreadId;
+                return json;
+            }, _ =>
+            {
+                Assert.True(shown?.Stale);
+                return Task.FromResult(live);
+            }, cached => shown = cached, token);
+        }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+
+        Assert.Equal(1, reads);
+        Assert.NotEqual(callingThread, readerThread);
+        Assert.True(shown?.Stale);
+        Assert.Same(live, result.Fresh);
+        Assert.False(result.Choice.Show!.Stale);
+        Assert.NotNull(result.Choice.ToCache);
+    }
+
+    [Fact]
+    public async Task RecreatedDuringTransferOnlyRestoresCacheWithoutGivingItAuthority()
+    {
+        var json = SnapshotCache.Serialize(await Live());
+        var result = await SnapshotPolicy.LoadLibraryAsync(() => json, null,
+            _ => throw new InvalidOperationException("Only one final render is expected."), T);
+        Assert.True(result.Choice.Show!.Stale);
+        Assert.Null(result.Choice.ToCache);
+        Assert.Null(result.Fresh);
+    }
+
+    [Fact]
+    public async Task FailedRefreshKeepsTheDisplayedCacheWithoutWritingOrAuthorizingIt()
+    {
+        var json = SnapshotCache.Serialize(await Live());
+        HubSnapshot? preview = null;
+        var result = await SnapshotPolicy.LoadLibraryAsync(() => json,
+            _ => throw new HttpRequestException(), s => preview = s, T);
+        Assert.NotNull(preview);
+        Assert.Same(preview, result.Choice.Show);
+        Assert.Null(result.Choice.ToCache);
+        Assert.Null(result.Fresh);
+    }
+
+    [Fact]
+    public async Task CancelDuringCacheReadPreventsBothPreviewAndNetwork()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(T);
+        var json = SnapshotCache.Serialize(await Live());
+        var callbacks = 0;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SnapshotPolicy.LoadLibraryAsync(() => { stop.Cancel(); return json; },
+                _ => { callbacks++; return Live(); }, _ => callbacks++, stop.Token));
+        Assert.Equal(0, callbacks);
+    }
+
+    [Fact]
+    public async Task MissingFileDoesNotBlockNetworkAndManualRefreshCanSkipPreview()
+    {
+        var live = await Live();
+        var result = await SnapshotPolicy.LoadLibraryAsync(() => throw new IOException(),
+            _ => Task.FromResult(live), null, T);
+        Assert.Same(live, result.Fresh);
+        Assert.NotNull(result.Choice.ToCache);
+    }
+
+    [Fact]
+    public async Task CanceledNetworkCannotPublishItsLateResult()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(T);
+        var live = await Live();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SnapshotPolicy.LoadLibraryAsync(() => null, _ =>
+            {
+                stop.Cancel();
+                return Task.FromResult(live);
+            }, null, stop.Token));
+    }
+
+    [Fact]
     public async Task LiveReadingIsShownAndSavedToTheCache()
     {
         var live = await Live();

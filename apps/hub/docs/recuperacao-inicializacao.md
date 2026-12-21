@@ -42,3 +42,19 @@ uma estrutura incompatível, a Biblioteca inicia sem estado anterior e pode
 usar a próxima leitura válida. A rejeição não apaga o arquivo nem autoriza
 instalações. Continuam aceitos os caches antigos sem canais, artefatos ou
 texto de lançamento. Um dado marcado indisponível pode ter valor nulo.
+
+## Abertura com biblioteca salva
+
+O Hub lê e interpreta o arquivo uma vez por atualização em segundo plano.
+A primeira abertura pode exibir a prévia marcada como antiga antes da consulta
+de rede. Na atualização manual a tela conserva o conteúdo já exibido durante a
+leitura. Se a Activity for recriada durante uma transferência, o Hub restaura
+apenas o catálogo salvo e mantém a transferência sob controle do serviço.
+Uma Activity cancelada não aplica a prévia ou o resultado posterior.
+O histórico de releases reaproveitado serve para exibição. A consulta de
+confiança recebe a resposta original, separada da projeção. A gravação final
+continua sob controle da solicitação vigente na UI.
+
+Na bancada, comparar as duas partidas do mesmo APK com e sem arquivo salvo,
+verificar o botão de entrada, a retomada de download e o cancelamento. Os testes
+do núcleo não medem o tempo até o primeiro quadro no Android.
