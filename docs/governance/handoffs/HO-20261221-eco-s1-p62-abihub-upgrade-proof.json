@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/p62-upgrade-proof-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
+  "commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1215",
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
@@ -27,22 +27,22 @@
     "docs/governance/handoffs/HO-20261221-eco-s1-p62-abihub-upgrade-proof.json"
   ],
   "work_completed": [
-    "P62 · A publicação automática do Abihub agora diferencia instalação limpa de atualização. Uma candidata que substitui o APK ativo exige recibo autenticado vinculado aos hashes anterior e candidato, além de versionCode crescente, pacote e assinante já verificados.",
-    "P62 · O receptor preserva a versão pública quando a prova de atualização está ausente, pertence a outros bytes ou foi fabricada. O registro rejeita pares incompletos e o contrato documenta preservação de dados e sessão com conta de teste sem persistir credenciais."
+    "P62 · A publicação automática do Abihub agora diferencia instalação limpa de atualização. Uma candidata que substitui o APK ativo exige nova decisão manual do registro protegido, ligada ao hash anterior, ao candidato, ao versionCode, ao pacote e ao assinante já verificados.",
+    "P62 · O receptor preserva a versão pública quando a decisão está ausente, aponta para outros bytes, repete a decisão ativa ou não corresponde à referência protegida. Não há gerador público de recibo nem alegação de assinatura ou anti-replay inexistente."
   ],
   "verification": [
     {
       "check": "python3 -m unittest discover -s apps/abi-site -p 'test_*.py'",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
-      "evidence": "106/106 testes passaram em 42,776 s. A regressão nova prova recusa sem recibo, com hash anterior divergente e com recibo fabricado; depois prova a troca apenas com recibo canônico dos dois APKs."
+      "tested_commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
+      "evidence": "106/106 testes passaram em 44,476 s. A regressão prova recusa sem decisão de atualização, com hash anterior divergente, referência de outra decisão e tentativa de reutilizar a decisão ativa; depois prova a troca com nova decisão manual protegida."
     },
     {
       "check": "git diff --check",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
+      "tested_commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
       "evidence": "Nenhum erro de whitespace no delta de implementação e documentação."
     },
     {
@@ -62,12 +62,12 @@
   ],
   "known_issues": [
     "A alfa 0.0.1-alpha.1 código 9 continua sendo a versão pública comprovada. Nenhum APK novo foi compilado, assinado ou publicado por esta mudança.",
-    "O recibo é um vínculo canônico dentro do registro autenticado, não uma assinatura criptográfica independente. A autoridade operacional continua sendo o registro separado do publicador.",
+    "Não existe assinatura criptográfica adicional nem ledger global de nonces. A autoridade operacional é a decisão manual, versionada e protegida pelo UID separado do publicador; o contrato não a chama de anti-replay.",
     "A prova real ainda precisa atualizar por cima do APK público v9, preservar dados locais e confirmar a sessão/entrada com conta de teste, conforme #1182."
   ],
   "blockers": [],
   "next_actions": [
-    "Gerar uma candidata Abihub com versionCode superior a 9 e estágio já autorizado, assinar na VPS sem retirar a chave, executar a prova de atualização sobre o APK público v9 e registrar o recibo para os hashes exatos.",
+    "Gerar uma candidata Abihub com versionCode superior a 9 e estágio já autorizado, assinar na VPS sem retirar a chave, executar a prova de atualização sobre o APK público v9 e registrar uma nova decisão manual para os hashes exatos.",
     "Executar CI e integração oficiais; somente depois permitir que o temporizador publique e confira por HTTPS os mesmos bytes e as três páginas."
   ],
   "decisions_required": [],
@@ -85,7 +85,7 @@
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "O registro autenticado continua sendo a única autoridade de aprovação; o recibo não cria uma segunda decisão."
+      "evidence": "O registro protegido continua sendo a única autoridade de aprovação; não existe recibo autogerado nem segunda decisão."
     },
     {
       "id": "NN-014",
@@ -104,7 +104,7 @@
     {
       "subject": "abihub-upgrade-publication-gate",
       "status": "product-specific",
-      "rationale": "O recibo está preso ao pacote, certificado, páginas e processo operacional do Abihub; não há segundo consumidor que justifique extração."
+      "rationale": "A decisão de atualização está presa ao pacote, certificado, páginas e processo operacional do Abihub; não há segundo consumidor que justifique extração."
     }
   ]
 }

@@ -40,17 +40,24 @@ Uma preparação limpa não autoriza substituir um APK ativo. Para toda atualiza
 o operador deve instalar a candidata **por cima dos bytes públicos atuais**, com o
 mesmo pacote e assinante e `versionCode` maior, e conferir na bancada autorizada a
 preservação dos dados locais e da sessão/entrada com uma conta de teste. Depois da
-prova, o registro autenticado acrescenta `upgrade_from_sha256` com o SHA-256 do APK
-ativo e `upgrade_receipt` exatamente como devolvido por
-`publish.upgrade_receipt(SHA_ANTERIOR, SHA_CANDIDATA)`. O recibo não contém conta,
-token ou dados pessoais.
+prova, o operador cria uma nova decisão manual no registro protegido. Ela traz
+`upgrade_from_sha256` com o SHA-256 do APK ativo e
+`upgrade_approval_reference` igual à referência opaca dessa própria decisão. O
+registro já liga a referência ao pacote, certificado, versionCode, hash candidato
+e evidências da bancada. A referência não contém conta, token ou dados pessoais e
+não pode ser calculada por uma função pública a partir dos hashes.
 
-O receptor reconfere o APK ativo e recusa a troca se o recibo estiver ausente,
-fabricado para outros bytes ou vinculado a uma versão diferente. Retirar o APK do
+O receptor reconfere o APK ativo e recusa a troca se a decisão manual estiver
+ausente, referenciar outro APK anterior ou repetir a decisão ativa. Retirar o APK do
 site não permite rebaixar aparelhos já atualizados; a correção seguinte continua
 exigindo código superior. A aprovação da primeira alfa pode omitir os dois campos,
 pois não substituía outra versão aprovada. Uma cópia limpa do site não transforma
 uma prova de instalação limpa em prova de atualização.
+
+Não há assinatura criptográfica adicional nem um ledger global de nonces: a
+autenticidade e a unicidade operacional dependem do registro pertencente ao UID
+separado. Portanto, este contrato não chama a referência de prova criptográfica
+nem de anti-replay.
 
 ## Diagnóstico separado de abertura e retomada sem rede
 
@@ -113,7 +120,7 @@ retirada. A página sem download não anuncia versão.
   Em caso de indisponibilidade ou resposta inconclusiva, o conector deve lançar
   uma exceção. Converter uma falha de consulta em `None` retiraria uma versão do ar.
   Ao recuperar a evidência, manter `starts` como tupla. Para uma atualização,
-  preservar também o par `upgrade_from_sha256`/`upgrade_receipt`; um campo sem o
+  preservar também o par `upgrade_from_sha256`/`upgrade_approval_reference`; um campo sem o
   outro é inválido. Nunca derivar
   a aprovação de um arquivo enviado, do resultado da CI ou de um sinal booleano.
 - `transfer(approval, files, external)` recebe apenas caminhos relativos e bytes

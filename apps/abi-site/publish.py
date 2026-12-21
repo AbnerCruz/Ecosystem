@@ -37,11 +37,12 @@ class Evidence:
     starts: tuple[str, str]
     probe_sha256: str
     site_sha256: str
-    # A clean install is not an update proof.  The trusted operator adds this
-    # pair only after exercising the exact candidate over the exact APK that is
-    # currently public.  The receiver binds it again to the live approval.
+    # A clean install is not an update proof. The independent operator writes
+    # this pair only after exercising the exact candidate over the exact APK
+    # currently public. The opaque reference is not derived by this module: it
+    # names that manual, versioned decision in the protected registry.
     upgrade_from_sha256: str | None = None
-    upgrade_receipt: str | None = None
+    upgrade_approval_reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -49,23 +50,6 @@ class Approval:
     """Only from the operator's authenticated record, never from the transferred tree."""
     reference: str
     evidence: Evidence
-
-
-def upgrade_receipt(previous_sha256, candidate_sha256):
-    """Canonical, non-secret receipt emitted by the authorized update bench.
-
-    The registry remains the authority for whether the observation was
-    approved.  This value only makes the observation unambiguously about the
-    two APK byte strings, instead of a version name or an arbitrary test run.
-    """
-    if (type(previous_sha256) is not str or type(candidate_sha256) is not str or
-            not re.fullmatch('[a-f0-9]{64}', previous_sha256) or
-            not re.fullmatch('[a-f0-9]{64}', candidate_sha256) or
-            previous_sha256 == candidate_sha256):
-        raise Refused('Invalid upgrade identity')
-    return (f'PASS upgrade package={PACKAGE} from={previous_sha256} '
-            f'to={candidate_sha256} cert={CERT} api=33 '
-            'data=preserved session=verified')
 
 
 def _sha(data):
@@ -147,14 +131,12 @@ def _validate_approval(digest, approval):
             not re.fullmatch('[a-f0-9]{64}', evidence.probe_sha256) or
             evidence.starts != launches(evidence.sha256)):
         raise Refused('Invalid pilot evidence')
-    pair = (evidence.upgrade_from_sha256, evidence.upgrade_receipt)
+    pair = (evidence.upgrade_from_sha256, evidence.upgrade_approval_reference)
     if pair != (None, None):
-        try:
-            expected_upgrade = upgrade_receipt(evidence.upgrade_from_sha256,
-                                               evidence.sha256)
-        except Refused as error:
-            raise Refused('Invalid update evidence') from error
-        if evidence.upgrade_receipt != expected_upgrade:
+        previous, reference = pair
+        if (type(previous) is not str or not re.fullmatch('[a-f0-9]{64}', previous)
+                or previous == evidence.sha256 or reference != approval.reference
+                or len(reference) > 128 or not reference.isprintable()):
             raise Refused('Invalid update evidence')
     return approval
 
@@ -386,8 +368,8 @@ def activate(base, incoming, approval, lookup, get):
             raise Refused('Not a newer release')
         if prior and prior != approval:
             if (evidence.upgrade_from_sha256 != prior.evidence.sha256 or
-                    evidence.upgrade_receipt != upgrade_receipt(
-                        prior.evidence.sha256, evidence.sha256)):
+                    evidence.upgrade_approval_reference != approval.reference or
+                    approval.reference == prior.reference):
                 raise Refused('No update proof from the active APK')
 
         if current != files:

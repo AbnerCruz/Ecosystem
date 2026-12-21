@@ -64,28 +64,29 @@ class RegistryTests(unittest.TestCase):
                     self.write(text)
                     self.lookup(DIGEST)
 
-    def test_upgrade_evidence_is_all_or_nothing_and_bound_to_candidate(self):
-        for previous, receipt in (
+    def test_upgrade_evidence_is_all_or_nothing_and_bound_to_manual_decision(self):
+        for previous, reference in (
             ('f' * 64, None),
-            (None, p.upgrade_receipt('f' * 64, DIGEST)),
-            ('f' * 64, 'PASS upgrade fabricated'),
+            (None, self.approval.reference),
+            ('f' * 64, 'another-decision'),
         ):
             self.data['evidence']['upgrade_from_sha256'] = previous
-            self.data['evidence']['upgrade_receipt'] = receipt
+            self.data['evidence']['upgrade_approval_reference'] = reference
             self.write()
-            with self.subTest(previous=previous, receipt=receipt), self.assertRaises(p.Refused):
+            with self.subTest(previous=previous, reference=reference), self.assertRaises(p.Refused):
                 self.lookup(DIGEST)
 
         previous = 'f' * 64
         self.data['evidence']['upgrade_from_sha256'] = previous
-        self.data['evidence']['upgrade_receipt'] = p.upgrade_receipt(previous, DIGEST)
+        self.data['evidence']['upgrade_approval_reference'] = self.approval.reference
         self.write()
         expected = p.Approval(self.approval.reference, replace(
             self.approval.evidence,
             upgrade_from_sha256=previous,
-            upgrade_receipt=p.upgrade_receipt(previous, DIGEST),
+            upgrade_approval_reference=self.approval.reference,
         ))
         self.assertEqual(expected, self.lookup(DIGEST))
+        self.assertFalse(hasattr(p, 'upgrade_receipt'))
 
     def test_unsafe_objects_and_paths(self):
         for bad in ('../anything', 'A' * 64, None, True):

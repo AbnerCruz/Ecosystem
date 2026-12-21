@@ -354,13 +354,13 @@ class PublicationTests(unittest.TestCase):
         self.evidence = replace(
             self.evidence,
             upgrade_from_sha256=DIGEST,
-            upgrade_receipt=p.upgrade_receipt(DIGEST, self.evidence.sha256),
+            upgrade_approval_reference='next-fixture',
         )
         self.records[self.evidence.sha256] = p.Approval('next-fixture', self.evidence)
         self.upload(p._read(self.work / 'public'))
         return previous
 
-    def test_update_requires_receipt_bound_to_live_and_candidate_bytes(self):
+    def test_update_requires_distinct_manual_decision_bound_to_active_bytes(self):
         self.review()
         self.publish()
         previous = p._read(self.live)
@@ -373,8 +373,9 @@ class PublicationTests(unittest.TestCase):
         for change in (
             {},
             {'upgrade_from_sha256': 'f' * 64,
-             'upgrade_receipt': p.upgrade_receipt('f' * 64, candidate.sha256)},
-            {'upgrade_from_sha256': DIGEST, 'upgrade_receipt': 'PASS upgrade fabricated'},
+             'upgrade_approval_reference': 'next-proof'},
+            {'upgrade_from_sha256': DIGEST,
+             'upgrade_approval_reference': 'unregistered-decision'},
         ):
             evidence = replace(candidate, **change)
             approval = p.Approval('next-proof', evidence)
@@ -386,10 +387,22 @@ class PublicationTests(unittest.TestCase):
                 p.activate(self.base, self.incoming, approval, self.records.get, self.get)
             self.assertEqual(previous, p._read(self.live))
 
+        replayed = replace(
+            candidate,
+            upgrade_from_sha256=DIGEST,
+            upgrade_approval_reference=self.record.reference,
+        )
+        replayed_approval = p.Approval(self.record.reference, replayed)
+        self.records[replayed.sha256] = replayed_approval
+        with self.assertRaisesRegex(p.Refused, 'No update proof'):
+            p.activate(self.base, self.incoming, replayed_approval,
+                       self.records.get, self.get)
+        self.assertEqual(previous, p._read(self.live))
+
         evidence = replace(
             candidate,
             upgrade_from_sha256=DIGEST,
-            upgrade_receipt=p.upgrade_receipt(DIGEST, candidate.sha256),
+            upgrade_approval_reference='next-proof',
         )
         approval = p.Approval('next-proof', evidence)
         self.records[evidence.sha256] = approval

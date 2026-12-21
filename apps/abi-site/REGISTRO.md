@@ -21,8 +21,12 @@ consulta interrompem a operação. O publicador continua responsável por valida
 a revisão da sonda, os arquivos, a aprovação atual e a resposta HTTPS externa.
 Registros da primeira versão podem omitir os campos opcionais de atualização.
 Uma versão que substitui o APK ativo deve registrar `upgrade_from_sha256` e
-`upgrade_receipt` canônico, vinculados aos bytes anterior e candidato. O registro
-é rejeitado se apenas um campo existir ou se o recibo não corresponder aos hashes.
+`upgrade_approval_reference`. A referência é opaca, escolhida pelo operador, e
+deve ser igual à referência da própria decisão protegida. O registro já liga essa
+decisão manual ao pacote, certificado, versionCode e bytes candidato; o receptor
+liga o hash anterior aos bytes ativos. Um campo sem o outro, uma referência de
+outra decisão ou o reaproveitamento da decisão ativa são rejeitados. Não existe
+função pública para fabricar uma aprovação a partir dos dois hashes.
 
 Este módulo não escreve decisões, não examina avisos do instalador e não inicia
 serviço. Os testes usam registros sintéticos, identidade simulada e HTTP local.

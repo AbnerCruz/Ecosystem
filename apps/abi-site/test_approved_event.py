@@ -46,13 +46,14 @@ class ApprovedEventTests(unittest.TestCase):
         os.environ['PILOT_CODE'] = str(version)
         work = self.work.with_name(f'bench-{version}')
         evidence = p.prepare(self.signed, work)
+        reference = f'approved-{version}'
         if upgrade_from is not None:
             evidence = replace(
                 evidence,
                 upgrade_from_sha256=upgrade_from,
-                upgrade_receipt=p.upgrade_receipt(upgrade_from, evidence.sha256),
+                upgrade_approval_reference=reference,
             )
-        self.records[evidence.sha256] = p.Approval(f'approved-{version}', evidence)
+        self.records[evidence.sha256] = p.Approval(reference, evidence)
         self.works[evidence.sha256] = work
         return evidence
 

@@ -40,9 +40,9 @@ python3 -EsB /CAMINHO/poll_once.py --registry DIRETORIO_DAS_DECISOES --owner-uid
   eventual recuperação. Não interrompa a troca entre publicação e leitura.
 
 O temporizador não converte prova de instalação limpa em prova de atualização.
-Quando já existe APK aprovado no site, a candidata precisa trazer no registro o
-recibo de upgrade vinculado ao SHA ativo. Sem ele, o ciclo falha antes da troca e
-preserva a versão pública. A aprovação da candidata deve ocorrer somente depois
+Quando já existe APK aprovado no site, a candidata precisa trazer no registro uma
+nova decisão manual, com referência opaca própria e o SHA ativo. Sem ela, o ciclo
+falha antes da troca e preserva a versão pública. A aprovação da candidata deve ocorrer somente depois
 de testar instalação por cima, versão crescente, dados e sessão preservados.
 
 A suíte usa cliente e autoridade simulados. Antes de ativar, comprove o
