@@ -210,4 +210,93 @@ public sealed class GameIdentityTests
             TempDirectory.Delete(root);
         }
     }
+
+    [Fact]
+    public void ForkIdentity_BlockedAfterPublication_KeepsLockedPackageId()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-r21-fork-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new ProjectStore(root);
+            var published = store.Create("Publicado");
+            var locked = published.Manifest.PackageId;
+            var gameId = published.Manifest.GameId;
+            GameIdentity.RecordPublication(published.Manifest, new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc));
+            published.WriteText(ProjectStore.ManifestFileName, published.Manifest.ToJson());
+
+            var other = store.Create("Conflito");
+            other.Manifest.PackageId = locked;
+            other.WriteText(ProjectStore.ManifestFileName, other.Manifest.ToJson());
+            Assert.Equal("Conflito", store.FindIdentityConflict(published.Manifest, "Publicado"));
+
+            var ex = Assert.Throws<ProjectException>(() => store.ForkIdentity(published));
+            Assert.Contains("depois da publicação", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(locked, ex.Message, StringComparison.Ordinal);
+            Assert.Equal(locked, published.Manifest.PackageId);
+            Assert.Equal(gameId, published.Manifest.GameId);
+            Assert.Equal(locked, store.Open("Publicado").Manifest.PackageId);
+            Assert.True(GameIdentity.IsPublished(store.Open("Publicado").Manifest));
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public void Duplicate_ClearsPublicationMarkOnCopy_KeepsSourcePublished()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-r21-dup-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new ProjectStore(root);
+            var original = store.Create("Nave");
+            GameIdentity.RecordPublication(original.Manifest, new DateTime(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc));
+            original.WriteText(ProjectStore.ManifestFileName, original.Manifest.ToJson());
+
+            var copy = store.Duplicate("Nave");
+            Assert.Equal("Nave-copia", copy.Name);
+            Assert.NotEqual(original.Manifest.PackageId, copy.Manifest.PackageId);
+            Assert.Null(copy.Manifest.PublishedPackageId);
+            Assert.Null(copy.Manifest.PublishedAtUtc);
+            Assert.False(GameIdentity.IsPublished(copy.Manifest));
+
+            var source = store.Open("Nave");
+            Assert.True(GameIdentity.IsPublished(source.Manifest));
+            Assert.Equal(original.Manifest.PackageId, source.Manifest.PublishedPackageId);
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public void ImportZip_DuplicateIdentity_ClearsPublicationMark()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-r21-zip-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new ProjectStore(root);
+            var original = store.Create("Game");
+            GameIdentity.RecordPublication(original.Manifest, new DateTime(2026, 10, 5, 9, 0, 0, DateTimeKind.Utc));
+            original.WriteText(ProjectStore.ManifestFileName, original.Manifest.ToJson());
+            using var zip = new MemoryStream();
+            original.ExportZip(zip);
+            zip.Position = 0;
+
+            var copy = store.ImportZip(zip);
+            Assert.Equal("Game_2", copy.Name);
+            Assert.NotEqual(original.Manifest.GameId, copy.Manifest.GameId);
+            Assert.NotEqual(original.Manifest.PackageId, copy.Manifest.PackageId);
+            Assert.Null(copy.Manifest.PublishedPackageId);
+            Assert.Null(copy.Manifest.PublishedAtUtc);
+            Assert.False(GameIdentity.IsPublished(copy.Manifest));
+            Assert.True(GameIdentity.IsPublished(store.Open("Game").Manifest));
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
 }

@@ -72,6 +72,14 @@ public static partial class GameIdentity
         manifest.PackageId = package;
     }
 
+    /// <summary>Removes the publication lock so a copy/fork can receive a new PackageId freely.</summary>
+    public static void ClearPublication(ProjectManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        manifest.PublishedPackageId = null;
+        manifest.PublishedAtUtc = null;
+    }
+
     /// <summary>
     /// Marks the current PackageId as published, locking it against later changes.
     /// Idempotent when the same PackageId is already recorded.

@@ -18,19 +18,6 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
-### 20261221-cursor-lunet-l1-r21 — 2026-12-21 (UTC) — Cursor → próximos agentes — pronto para revisão
-- Responde a: —
-- Item: L1 / LUN-R21 (identidade do jogo e do publicador). Issue de frente #1098 (dossiê); ROADMAP.md intocado (#1089).
-- Base: `doug/lunet-l1-r21-identidade-jogo-20261221` a partir de `447fb25a7` (main).
-- Trabalho / arquivos:
-  - `ProjectManifest`: `DeveloperId`, `PublishedPackageId`, `PublishedAtUtc` (opcionais, retrocompatíveis).
-  - `GameIdentity`: validação + imutabilidade de PackageId após publicação + `RecordPublication`.
-  - `ApkView.SetPackage` apenas (não `BuildAsync`).
-  - `GameIdentityTests` + handoff `HO-20261221-lunet-l1-r21-identidade-jogo`.
-- Verificação: `dotnet test` em apps/lunet2d — 1585 ok; consistency Check — 22 ok; integration-gates após commit.
-- Bloqueios: nenhum de código. known_issues: headless ≠ aparelho (ADD-0035).
-- Próximo passo: PR pronto; integração pelo fluxo governado.
-
 ### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-geometria.
 - Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.
