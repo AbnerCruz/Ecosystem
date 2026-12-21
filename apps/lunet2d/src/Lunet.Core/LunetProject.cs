@@ -178,6 +178,13 @@ public sealed class LunetProject
         .Select(f => new ProjectSource(f, ReadText(f)))
         .ToList();
 
+    /// <summary>Arquivos <c>.cs</c> em <c>Tests/</c> (LUN-R06); vazios quando a pasta não existe.</summary>
+    public IReadOnlyList<ProjectSource> LoadTestSources() => ListFiles()
+        .Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && f.StartsWith("Tests/", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(f => f, StringComparer.Ordinal)
+        .Select(f => new ProjectSource(f, ReadText(f)))
+        .ToList();
+
     /// <summary>Grava o projeto inteiro (sem cache) como ZIP.</summary>
     public void ExportZip(Stream destination)
     {
