@@ -56,7 +56,7 @@ internal static class PilotIdentityUi
             return "Entrada cancelada.";
         }
         return await PilotAccountSession.SignOutAsync(context, CancellationToken.None)
-            ? "Sessão encerrada." : "Sessão local encerrada. Revogação remota não confirmada.";
+            ? "Sessão encerrada." : Hub.Core.AccountStatus.LocalSignOut;
     });
 
     private static async Task RunAsync(Func<Task<string?>> action)
@@ -155,10 +155,8 @@ public sealed partial class MainActivity
                 return;
             }
             var saved = PilotAccountSession.HasSavedSession(this);
-            var status = saved ? "Sessão guardada neste aparelho." : "Entre ou crie sua Conta Abi.";
-            _pilotStatus.Text = PilotIdentityUi.Message is { } message ? status + " " + message : status;
             var trusted = PilotAccountSession.CanEnter(this);
-            if (!trusted) _pilotStatus.Text = status + " Vínculo da Conta Abi indisponível.";
+            _pilotStatus.Text = Hub.Core.AccountStatus.Describe(saved, trusted, PilotIdentityUi.Message);
             _pilotEnter.Enabled = !saved && trusted;
             _pilotLeave.Enabled = saved;
         }
