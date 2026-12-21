@@ -22,7 +22,11 @@ O empacotamento do #1183 é independente.
 2. Conferir o pacote, o certificado, o código e o nome da versão, o SHA-256 do APK,
    as duas partidas a frio, a revisão do verificador e o hash da árvore gerada.
    As versões 6 e 7 têm o mesmo nome visível. A candidata seguinte ao incidente
-   deve ter código 7 e hash medido após a assinatura.
+   deve ter código 7 e hash medido após a assinatura. A preparação e o registro
+   recusam indicadores de desenvolvimento (dev, development, debug e snapshot)
+   inclusive em versão assinada com depuração desligada. Um APK que contenha
+   esses marcadores exige nova compilação a partir da configuração de release,
+   assinatura e provas sobre os novos bytes. Conferir também a origem do build.
 3. O JSON de saída descreve `Evidence`. O registro de aprovação deve cobrir todos
    os campos e vir de uma fonte autenticada independente. O operador deve avaliar
    também os avisos de instalação, a retomada e a variação de rede previstas no

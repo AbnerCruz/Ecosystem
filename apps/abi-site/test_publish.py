@@ -59,6 +59,19 @@ class PublicationTests(unittest.TestCase):
         self.history.append((path, status, hashlib.sha256(data).hexdigest()))
         return status, data
 
+    def test_development_manifest_never_generates_site(self):
+        with patch.dict(os.environ, PILOT_NAME='0.0.1-dev.21'):
+            with self.assertRaises(p.Refused):
+                p.prepare(self.signed, self.work)
+        self.assertFalse((self.work / 'public').exists())
+
+    def test_registry_cannot_approve_development_name(self):
+        self.review()
+        for name in ('0.0.1-dev.21', '1.0+DEV42', '1.0-debug', '2.0-SNAPSHOT', '1.0-development'):
+            evidence = replace(self.evidence, version_name=name)
+            with self.subTest(name=name), self.assertRaises(p.Refused):
+                p._validate_approval(DIGEST, replace(self.record, evidence=evidence))
+
     def review(self):
         self.evidence = p.prepare(self.signed, self.work)
         self.record = p.Approval('registered-fixture-only', self.evidence)

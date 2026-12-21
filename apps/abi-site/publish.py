@@ -79,6 +79,13 @@ def _build(work):
                                    cwd=work, text=True)
 
 
+def _eligible_name(name):
+    # An operator approval cannot override an explicit development marker.
+    return (type(name) is str and bool(name.strip()) and
+            not re.search(r'(?<![a-z])(?:dev(?:elopment)?|debug|snapshot)(?![a-z])',
+                          name, re.IGNORECASE | re.ASCII))
+
+
 def prepare(signed, work):
     """Trusted Android bench. Return evidence for review, with only work/public eligible."""
     work.mkdir(mode=0o700)
@@ -93,7 +100,7 @@ def prepare(signed, work):
                                        cwd=work, text=True).strip()
 
     code, name = manifest('version-code'), manifest('version-name')
-    if not re.fullmatch('[1-9][0-9]*', code) or int(code) <= 6 or not name or digest == V6:
+    if not re.fullmatch('[1-9][0-9]*', code) or int(code) <= 6 or not _eligible_name(name) or digest == V6:
         raise Refused('Non-eligible pilot version')
     if apk.read_bytes() != payload:
         raise Refused('Input changed during manifest check')
@@ -112,8 +119,8 @@ def _validate_approval(digest, approval):
     evidence = approval.evidence
     if (type(evidence) is not Evidence or evidence.package != PACKAGE or
             evidence.certificate != CERT or type(evidence.version_code) is not int or
-            evidence.version_code <= 6 or type(evidence.version_name) is not str or
-            not evidence.version_name.strip() or evidence.sha256 != digest or
+            evidence.version_code <= 6 or not _eligible_name(evidence.version_name) or
+            evidence.sha256 != digest or
             digest == V6 or not re.fullmatch('[a-f0-9]{64}', digest) or
             not re.fullmatch('[a-f0-9]{64}', evidence.probe_sha256) or
             evidence.starts != launches(evidence.sha256)):
