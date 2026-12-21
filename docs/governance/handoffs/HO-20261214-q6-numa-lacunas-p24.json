@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-q6-numa-lacunas-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T20:37:40Z",
+  "timestamp": "2026-12-21T13:14:00Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -11,7 +11,7 @@
   "component": "urbe",
   "state": "review",
   "branch": "cursor/q6-numa-lacunas-p24-cb52",
-  "base_commit": "54ae34c0ef7cb48cc4f1a0285ee2794b8aad2a77",
+  "base_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b",
   "commit": "f37b5322da20f4646f43c5d7fb32d2af9cf95ea0",
   "pr": null,
   "files_changed": [
@@ -22,38 +22,41 @@
     "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPorCentoTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/PublicationMissingImageTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportBinaryKeepBothTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportAttachmentsUiTests.cs",
+    "apps/urbe/csharp/PATCHNOTES.md",
     "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
     "docs/governance/handoffs/HO-20261214-q6-numa-lacunas-p24.json"
   ],
   "work_completed": [
-    "Q6, empilhada na F4 (#1133). Três lacunas da matriz, fora de Semantics, Typed e Sync: 20 por cento de 150 vale 30; imagem, PDF ou áudio que já existe com outros bytes fica ao lado; publicação não exporta quando uma imagem do vault falta.",
-    "A matriz P24 ganhou essas linhas como coberto com o teste citado. Não há bump de UrbeBetaVersion: o integrador incrementa no candidato."
+    "Q6 empilhada na F4 (#1133) depois da reconciliação com a main. 20 por cento de 150 vale 30; anexo com outros bytes fica ao lado; publicação não exporta se falta imagem do vault.",
+    "Sem bump de UrbeBetaVersion."
   ],
   "verification": [
     {
-      "check": "Testes novos de cálculo, importação e publicação (vermelho e depois verde)",
+      "check": "Testes Q6 e importação após portar o keep-both de anexo ao plano da main",
       "kind": "automated",
       "result": "passed",
-      "evidence": "MathPorCentoTests 4/4, PublicationMissingImageTests 2/2, ImportBinaryKeepBothTests 2/2; consistency 22/22; integration-gates ok. Headless não é aparelho. SHA tip da Q6 após rebase na F4 sem beta.75.",
-      "tested_commit": "f37b5322da20f4646f43c5d7fb32d2af9cf95ea0"
+      "evidence": "MathPorCentoTests, MathPercentOfTests e PublicationMissingImageTests no filtro 10/10. Import* no cliente 23/23, inclusive cópia ao lado com original intacto. Check.cs 22/22. Headless não é aparelho.",
+      "tested_commit": null
     },
     {
-      "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
+      "check": "CI oficial do head",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Ainda não há SHA publicado desta frente."
+      "evidence": "Aguardando o push e o PR."
     }
   ],
   "known_issues": [
-    "Sem bump de UrbeBetaVersion nesta frente; rebaseada sobre a F4 após a retirada da beta.75 manual.",
-    "Nada foi testado em aparelho físico. O cancelamento da exportação sem imagem é o caminho do estúdio; o teste novo é de Core, não de toque.",
+    "Sem bump de UrbeBetaVersion.",
+    "Nada em aparelho físico. O diálogo de imagem ausente não tem teste de interface; o teste novo é de Core.",
+    "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main.",
     "Integral com limite infinito e dependência revogada continuam fora.",
-    "Sync, Semantics e TypedData não foram tocados.",
-    "O diálogo de imagem indisponível não tem teste de interface."
+    "Sync, Semantics e TypedData não foram tocados."
   ],
   "blockers": [],
   "next_actions": [
-    "Publicar o head, esperar o CI do estado combinado e deixar o integrador oficial seguir depois do #1133."
+    "Abrir o PR empilhado no #1133 e esperar o CI do estado combinado."
   ],
   "decisions_required": [],
   "normative_sources": [

@@ -2,66 +2,66 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f4-numa-auditoria-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T20:25:20Z",
+  "timestamp": "2026-12-21T13:12:23Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
   },
   "task_id": "ECO-1107",
   "component": "urbe",
-  "state": "verifying",
+  "state": "review",
   "branch": "doug/f4-numa-auditoria-p24-20261214",
-  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
-  "commit": null,
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1133",
   "files_changed": [
-    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
-    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
-    "apps/urbe/csharp/src/Urbe.Client/MainView.History.cs",
-    "apps/urbe/csharp/src/Urbe.Client/PluginHost.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
-    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportKeepBothTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
-    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/PATCHNOTES.md",
-    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
     "docs/governance/handoffs/HO-20261214-f4-numa-auditoria-p24.json"
   ],
   "work_completed": [
-    "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md, com estado coberto, parcial ou ausente e a busca ou o teste que sustentam a linha. Áreas: editor, arquivos, leitura/estudo, matemática, publicações, audiovisual, plugins/temas, histórico/backup/importação/exportação. Variáveis, tabelas e sync ficam registrados e não foram editados.",
-    "Três lacunas diárias, cada uma com teste que falhou antes e passou depois: plugin que reescreve nota guarda o texto anterior em Versões anteriores; importar documento com o mesmo caminho e outro texto grava a cópia ao lado sem substituir a nota; 20% de 150 vale 30.",
-    "Versão preparada 2.0.0-beta.75. A beta.74 já está reservada no PR #1132.",
-    "Retira a preparação manual da beta.75: csproj e PATCHNOTES-HISTORY voltam ao da main; PATCHNOTES descreve a mudança sem número fixo."
+    "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md.",
+    "Cálculo: 20% de 150 vale 30, com MathPercentOfTests.",
+    "Reconciliação com a main atual: keep-both de importação (#1172) e histórico de plugin pelo caminho de mutação já estão na main; conflitos ficaram com a main. O teste de plugin afirma by=plugin:revisor.",
+    "Sem reserva de UrbeBetaVersion: csproj e PATCHNOTES-HISTORY seguem a main. PATCHNOTES mantém a versão canônica da main e acrescenta a linha do cálculo."
   ],
   "verification": [
     {
-      "check": "Testes novos de matemática, importação e plugin (vermelho e depois verde)",
+      "check": "Após merge da main: MathPercentOfTests, CalculatorTests, ImportKeepBothTests, teste de plugin, importação UI, patchnotes, mutação de plugin",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Antes do código: MathPercentOfTests 3 falhas (Não entendi a partir de de 150; Falta fechar um parêntese); ImportKeepBothTests 2 falhas (coleção vazia); Plugin_RewriteKeepsThePreviousTextUnderThePluginName falhou (a plugin rewrite did not keep a previous version). Depois: MathPercentOfTests 4/4, CalculatorTests no mesmo filtro, ImportKeepBothTests 3/3 e o teste de plugin 1/1. Lote de evidência da matriz: 222 testes de Core nas classes citadas no relatório, 0 falhas. .NET 10.0.405. Headless não é aparelho.",
-      "tested_commit": "f0156dbfd6d819f3f416d62f16eecc728fc03423"
+      "evidence": "Core filtrado 67/67. Cliente filtrado 11/11. Urbe.Core.Tests completo 2075/2075. Check.cs 22/22. Headless não é aparelho.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     },
     {
-      "check": "CI oficial do head (csharp-portable, consistency, ecosystem/integration)",
+      "check": "Urbe.Client.Tests completo nesta VM",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "Urbe.Client.Tests: 781 passaram, 4 pulados. Falhou VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames; o mesmo teste falha em origin/main nesta VM. Headless não é aparelho.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
+    },
+    {
+      "check": "CI oficial do head após reconciliação",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Ainda não há SHA do head publicado. O pré-voo local de consistência e o portão de integração entram no registro quando rodarem."
+      "evidence": "Aguardando o push desta reconciliação.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     }
   ],
   "known_issues": [
-    "Retirada a reserva manual de UrbeBetaVersion/VersionCode e o número fixo em PATCHNOTES (Mai no #1133; o integrador define a versão no combinado).",
-    "Nada foi testado em aparelho físico, nem instalação, atualização ou teclado Android. O teste de plugin é Avalonia headless no Linux.",
-    "Importar imagem, PDF ou áudio que já existe continua sem cópia ao lado: o plano não recebe os bytes antigos para saber se diferem.",
-    "A frase por cento por extenso não foi acrescentada; só N% de quantidade.",
-    "Plugin que cria nota nova não tem texto anterior para guardar. Nota sem id no registro também não entra em Versões anteriores.",
-    "O teste de cliente que confere mundo.json (Vault_OpenedByTheCityKeepsItsIdsAndDatesAndTheCityFilesAreNeverRewritten) não foi reexecutado. O teste de Core que deixa mapa.json intacto foi executado.",
-    "NUM-R de sync, grants, banco tipado e mensagens continuam ausentes ou parciais na matriz. Não foram corrigidos porque caem em F1, F2, F5 ou noutra frente.",
-    "beta.74 está reservada pelo PR #1132. Esta frente prepara a beta.75."
+    "Sem bump de UrbeBetaVersion; a versão canônica continua a da main.",
+    "Nada foi testado em aparelho físico. Headless não é aparelho.",
+    "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main (mede reticências). Não foi alterado.",
+    "Importar imagem/PDF/áudio que já existe continua sem cópia ao lado na main; Q6 trata isso à parte.",
+    "A frase por cento por extenso fica na Q6.",
+    "NUM-R de sync, grants, banco tipado e mensagens continuam fora desta frente."
   ],
   "blockers": [],
   "next_actions": [
-    "Publicar o head, esperar csharp-portable, consistency e ecosystem/integration no estado combinado com a main, e só então deixar o integrador oficial seguir."
+    "Esperar o CI do estado combinado com a main e deixar o integrador oficial seguir."
   ],
   "decisions_required": [],
   "normative_sources": [

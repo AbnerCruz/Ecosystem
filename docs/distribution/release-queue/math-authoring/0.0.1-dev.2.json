@@ -1,0 +1,7 @@
+{
+  "product": "math-authoring",
+  "version": "0.0.1-dev.2",
+  "head": "79b8485e3bf53b7373ea3693c3e5b6878bfba335",
+  "workflow": "product-package-release.yml",
+  "tag": "math-authoring-v0.0.1-dev.2"
+}

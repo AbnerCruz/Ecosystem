@@ -437,7 +437,9 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-workspace-drag.png");
                 window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
                 var moved = Path.Combine(vault, "Matemática", "Herói.md");
-                for (int i = 0; i < 300 && !File.Exists(moved); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                // The storage verifies the destination before deleting the source.
+                var source = Path.Combine(vault, "Personagens", "Herói.md");
+                for (int i = 0; i < 300 && (!File.Exists(moved) || File.Exists(source)); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(File.Exists(moved));
                 Assert.False(File.Exists(Path.Combine(vault, "Personagens", "Herói.md")));
                 Assert.False(view.Editor.IsVisible);   // the drop opened nothing

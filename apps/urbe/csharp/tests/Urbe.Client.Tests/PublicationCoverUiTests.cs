@@ -51,8 +51,14 @@ public sealed partial class HeadlessUiTests
                 { for (int k = 0; k < 30; k++) { Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); } window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "cover-phone.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
                 // the cover has no move button, and the piece after it moves down only if there is somewhere to go
                 Assert.False(Has("Mover fonte para baixo") || Has("Mover fonte para cima"));
-                for (int j = 0; j < 80 && !File.ReadAllText(target).Contains("\"cover\""); j++) await Pump();
-                Assert.Contains("\"cover\"", File.ReadAllText(target));
+                string? saved = null;
+                for (int j = 0; j < 80 && saved?.Contains("\"cover\"") != true; j++)
+                {
+                    await Pump();
+                    try { saved = File.ReadAllText(target); }
+                    catch (IOException) { saved = null; }
+                }
+                Assert.Contains("\"cover\"", saved ?? "");
                 // the notes are untouched
                 Assert.Equal("# Águas\n\nContos de Lia Vale\n", File.ReadAllText(Path.Combine(vault, "Capa.md")));
                 Click(Named("Deixar de ser a capa"));

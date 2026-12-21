@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p30-http-proof",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T21:41:03Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s1-p30-http-proof-1217",
+  "base_commit": "94eee24295838f84e41b6baa063274edf7efc351",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/p30-http.py",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p30-http-proof.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO — compilação local do código exato de #1151 sem bin/obj versionados. Prova HTTP confere conteúdo e autoria antes de repetir o envio, prontidão e instalação, duas identidades sintéticas, idempotência e revogação. Checagens explícitas também com Python otimizado."
+  ],
+  "verification": [
+    {
+      "check": "Linux x64, SDK .NET 10.0.405, fonte 94eee242",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Em apps/institution, dotnet publish src/Institution.Server -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/linux-x64. SHA-256 de institution 558e8fd927a93dee4f71b9afaee5ec00c5c6aa8b330d527b38174648cd76bfab. Script original aprovado com o executável e também via DLL Release."
+    },
+    {
+      "check": "python3 tests/p30-http.py out/linux-x64/institution e python3 -O tests/p30-http.py out/linux-x64/institution",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O teste revisado passou nas duas modalidades. Controles temporários em -O falharam como esperado ao exigir corpo incorreto, HTTP 200 após revogação ou installed falso após reinício. Um 503 inicial simulado em /ready foi seguido por execução HTTP real aprovada. SharedConversationAuthorityTests passou 1/1."
+    }
+  ],
+  "known_issues": [
+    "O restore extra em modo travado falhou NU1004 com lockfiles linux-arm64. A compilação usou o restore padrão do workflow em cópia descartável. Nenhum lockfile alterado na entrega.",
+    "Um serviço em loopback e duas identidades HTTP. Sem comprovação de duas interfaces reais, Android, estado de entrega, remoção de participante ou adoção operacional da DEC-0077."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai avalia incorporação da prova ao #1151 e encaminha pelo integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente teste da autoridade existente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste HTTP local Linux em fonte identificada. Sem execução Android ou produção."
+    }
+  ]
+}

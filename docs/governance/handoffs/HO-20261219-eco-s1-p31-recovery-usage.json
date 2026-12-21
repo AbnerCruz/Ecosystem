@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261219-eco-s1-p31-recovery-usage",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-19T19:01:43Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "local/s1-p31-usage",
+  "base_commit": "6146eaf3acf4056b2f5e98980fdb095abb994ac8",
+  "commit": "a0fb1b8386bec0ee591bf2cbfc1ff81c6e83b1e7",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/tests/Institution.Tests/RecoveryUsageTests.cs",
+    "docs/governance/handoffs/HO-20261219-eco-s1-p31-recovery-usage.json"
+  ],
+  "work_completed": [
+    "P31 / M11. Uma chamada cujo uso ficou incerto entra no resumo da execução junto da liquidação na mesma transação. O custo reportado continua separado da reserva.",
+    "Se o worker ainda detém a execução e sabe que não chamou o adaptador, libera suas reservas na interrupção. A retomada usa a política vigente."
+  ],
+  "verification": [
+    {
+      "check": "RecoveryUsageTests, .NET SDK 10.0.405 Release em Linux",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a0fb1b8386bec0ee591bf2cbfc1ff81c6e83b1e7",
+      "evidence": "4/4 com ScriptedModel e SQLite temporário. Antes, o resumo contava só uma de duas chamadas. Agora registra duas, uma sem medição, com 120 tokens medidos e 0,00014 USD sintético informado. Desligamento e falha de notificação antes do envio conservam 10.000 disponíveis em vez de 7.619 e a retomada termina com 9.880."
+    },
+    {
+      "check": "Controles focais de orçamento, cancelamento, entrega, autoridade e falhas",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a0fb1b8386bec0ee591bf2cbfc1ff81c6e83b1e7",
+      "evidence": "10/10 nas classes AtomicBudgetTests, BudgetTests, DurableCancellationTests e DurableFinalReplyTests. Mais 3/3 para custo desconhecido, classificação de falha de provedor e fencing. Sem testes omitidos nessas seleções."
+    }
+  ],
+  "known_issues": [
+    "Se o processo morrer sem gravar o resultado nem a liquidação, a reserva pendente por si só não prova envio. Sem conversão de reservas históricas, retentativa nova ou garantia de custo externo único. Prova de processo de #1175 não repetida.",
+    "Provedor de teste local. A restauração travada de Institution.Core previa linux-arm64 e ILLink. Restauração local com cache e lock temporário, seis dependências de Core e 22 dos testes conferidas por versão e SHA-512 nos locks originais."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai revisa a candidata de P31 pelo fluxo oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/15-Mai.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Somente dados descartáveis e chamadas sintéticas. Nenhuma credencial, cobrança real ou alteração de orçamento por conta."
+    }
+  ]
+}

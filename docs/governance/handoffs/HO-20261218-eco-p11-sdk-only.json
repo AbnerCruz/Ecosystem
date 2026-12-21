@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-p11-sdk-only",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T23:38:31Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/p11-platform-identity-only",
+  "base_commit": "33bbe91388f0ea77202395f5238c7624836415e1",
+  "commit": "9b04ee1c3e02b7b11502f87644e9918dee392715",
+  "pr": null,
+  "files_changed": [
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261218-eco-p11-sdk-only.json",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/Ecosystem.Identity.Client.csproj",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/OidcDiscovery.cs",
+    "platform/eco-sync/tools/IdentityPackage.props",
+    "platform/eco-sync/tools/pack-identity.py"
+  ],
+  "work_completed": [
+    "SDK interno de plataforma Ecosystem.Identity.Client [0.1.0], empacotador determinístico, hashes e ADR-0057. Nenhuma mudança em aplicativos."
+  ],
+  "verification": [
+    {
+      "check": "Empacotamento offline com SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9b04ee1c3e02b7b11502f87644e9918dee392715",
+      "evidence": "pack-identity.py em diretório vazio. SHA-256 do pacote 303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81 e do props 9a72b316e998584e0f96a8ad938c738b2182a26ef87e6eb7bc1a38b012c5f1a7. git diff --exit-code dos cinco arquivos de plataforma contra 3b40052c e 69ae8c45 sem diferenças. Prova externa em 3b40052cd52943187c210b2a649064a0bcf7ec05. R100 para a plataforma. cmp do nupkg aprovado passou. Hub portátil com cache novo, build Release, PKCE e cancelamento passaram. Props adulterado recusado antes do restore. DLL em cache e pacote na origem adulterados recusados com MSB3952. Hub portátil, Ecosystem.Identity.Client [0.1.0]. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854709895 Prova externa em 69ae8c45ed4055fbfda8f061683ff79b4d7fa933. Fixture externa 25719d7b86171cf62c65012b8960c0d57f0f7188. project.assets.json confirmou package sem projeto Identity ou Hub. Release, NumaAccount --scope e session.py com sessão sintética separada e servidor loopback passaram. Sem instalação Android. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7854819742"
+    }
+  ],
+  "known_issues": [
+    "Provas de consumo externas e portáteis. Sem login instalado, configuração operacional ou publicação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão e integração oficial apenas da plataforma. Clientes seguem em separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0074.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Nenhum APK, serviço ou dispositivo alterado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ECO-DP-01 autoriza somente o SDK interno. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7853944126"
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Hub e Numa consumiram o mesmo pacote local. ADR-0057 registra custo de atualização e responsabilidades próprias por cliente."
+    }
+  ]
+}

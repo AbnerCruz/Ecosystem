@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261215-eco-1107-p30-prova-autoridade",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-15T10:24:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-prova-autoridade-20261215",
+  "base_commit": "6493a41a66d33076fc5cf3cb09406ecb0d4aa29a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/Institution.Tests/SharedConversationAuthorityTests.cs",
+    "docs/governance/handoffs/HO-20261215-eco-1107-p30-prova-autoridade.json"
+  ],
+  "work_completed": [
+    "Adiciona verificação versionada do runtime Institution e banco real de teste com dois principais, cursores compartilhados, autoria, repetição do recibo após reabrir a autoridade, ausência de acesso de terceiro e revogação de credencial local.",
+    "Não aplica DEC-0077 ao produto, não altera produção, contrato, aplicativos ou runtime."
+  ],
+  "verification": [
+    {
+      "check": "Prova focal Institution/SQLite",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Teste escrito; não executado localmente no ambiente somente leitura."
+    }
+  ],
+  "known_issues": [
+    "Teste de núcleo: não demonstra duas superfícies reais, credencial Eco/audience, revogação por conversa, HTTP ou serviço operacional."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar institution-ci e revisar prova focal; preencher ADR/contrato vigente antes de compor prova entre duas superfícies Eco autorizadas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Nenhuma autoridade nova; consumidor de teste usa runtime existente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste não executado não conta como prova aprovada."
+    }
+  ]
+}

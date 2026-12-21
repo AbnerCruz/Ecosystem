@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-sync-p13-post-p12",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T20:52:54Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p13-after-1165",
+  "base_commit": "525ec67f458561e7558f6558a5ba2116448d7dc6",
+  "commit": "8b0feb0690d3e6d987d119ab7ce390ea6d3ac715",
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/BackupSet.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedRecovery.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Wire.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/BackupSetTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-sync-p13-post-p12.json"
+  ],
+  "work_completed": [
+    "Reaplicação por blobs do delta P13, sem trazer handoffs de outra ancestralidade. Recuperação offline em destino novo, com recibo independente, interseção de concessões e união de revogações."
+  ],
+  "verification": [
+    {
+      "check": "git diff --exit-code 54f33c27 HEAD -- platform/eco-sync",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Árvore Eco Sync idêntica à origem 54f33c27 após #1165 em 525ec67f. Os 22 testes focais do antecedente estão registrados em #1113, comentário 7852432089."
+    }
+  ],
+  "known_issues": [
+    "Exige serviço parado, diretórios privados, recibo protegido separadamente e autoridade atual íntegra. Perda total da autoridade não coberta."
+  ],
+  "blockers": [
+    "Revisão e CI pendentes. DEC-0074 pendente para implantação."
+  ],
+  "next_actions": [
+    "Registrar suíte focal do SHA final no PR e encaminhar à Mai para revisão. Sem reconciliação automática de clientes."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Operação offline em destino ausente. Recibo divergente e histórico incompleto bloqueiam recuperação ou abertura."
+    }
+  ]
+}

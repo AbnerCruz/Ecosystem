@@ -31,12 +31,14 @@ public sealed partial class HeadlessUiTests
                 for (int i = 0; i < 200 && !view.Dialogs.IsOpen; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 await Settle(window, view);
                 var texts = view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
-                Assert.Contains(texts, t => t.Contains("1 anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto.", StringComparison.Ordinal));
+                Assert.Contains(texts, t => t.Contains("2 anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto.", StringComparison.Ordinal));
+                Assert.Contains(texts, t => t.Contains("anexo já existe com outro conteúdo", StringComparison.Ordinal));
                 ClickButtonWithText(view.Dialogs, "Continuar");
                 await import;
                 Assert.Equal(png, File.ReadAllBytes(Path.Combine(vault, "Viagem", "foto.png")));
                 Assert.Equal("# Diário\n\n![[Viagem/foto.png]]\n", File.ReadAllText(Path.Combine(vault, "Viagem", "Diário.md")));
                 Assert.Equal(new byte[] { 7, 7 }, File.ReadAllBytes(Path.Combine(vault, "Bairro", "velha.png")));   // never over a file
+                Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Path.Combine(vault, "Bairro", "velha (importado).png")));
                 Assert.False(File.Exists(Path.Combine(vault, "Viagem", "programa.exe")));
                 // the Explorer lists it among the vault's files
                 var files = (HashSet<string>)typeof(MainView).GetField("_attachments", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(view)!;

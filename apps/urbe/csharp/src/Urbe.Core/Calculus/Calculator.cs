@@ -81,6 +81,9 @@ public static partial class Calculator
 
     private static CalcLine Line(string line, Scope scope)
     {
+        // a "@Nome" that is still here was not replaced by its number (Semantics.SemanticText does that when it resolves to one)
+        if (Regex.Match(line, @"(?<![\p{L}\p{N}_@\\/])@([\p{L}_][\p{L}\p{N}_]*)") is { Success: true } reference)
+            throw new MathError("@" + reference.Groups[1].Value + ": sem valor numérico (veja o Inspetor semântico).");
         var names = scope.FunctionNames;
         // f(x) = …, g(x; y) = …
         if (FunctionDefinition().Match(line) is { Success: true } fd && !MathFunctions.IsFunction(fd.Groups[1].Value))

@@ -1,0 +1,24 @@
+[Unit]
+Description=Check verified Abihub releases and reconcile the Abi website
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=abi-publisher
+Group=abi-publisher
+UMask=0027
+EnvironmentFile=/etc/abi-site/publisher.conf
+ExecStart=/usr/bin/python3 -EsB /opt/abi-site/poll_once.py --registry ${REGISTRY} --owner-uid ${OWNER_UID} --base ${SITE_PARENT} --journal ${JOURNAL} --bench ${BENCH} --reader ${READER} --after-version-code ${FLOOR}
+TimeoutStartSec=infinity
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/abi-site/live /var/lib/abi-site/journal
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=

@@ -13,7 +13,7 @@ public sealed class ImportBinaryKeepBothTests
     {
         var inspection = await Inspect("Fotos/capa.png", Png);
         var plan = ImportDocuments.Plan(inspection, new Dictionary<string, string>(), null,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Fotos/capa.png" });
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Fotos/capa.png" }, folders: null);
         Assert.Contains("Fotos/capa.png", plan.Kept);
         var copy = Assert.Single(plan.Attachments);
         Assert.Equal("Fotos/capa (importado).png", copy.Path);
@@ -25,7 +25,7 @@ public sealed class ImportBinaryKeepBothTests
     {
         var inspection = await Inspect("capa.png", Png);
         var plan = ImportDocuments.Plan(inspection, new Dictionary<string, string>(), null,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "capa.png" },
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "capa.png" }, folders: null,
             new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["capa.png"] = Png });
         Assert.Empty(plan.Attachments);
         Assert.Empty(plan.Kept);

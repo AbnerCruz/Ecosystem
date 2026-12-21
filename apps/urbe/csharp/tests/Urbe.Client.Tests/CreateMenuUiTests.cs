@@ -13,13 +13,14 @@ namespace Urbe.Client.Tests;
 /// <summary>Nova pasta, Importar, the backups and the vault's maintenance, driven through the real native UI against a real folder vault.</summary>
 public sealed partial class HeadlessUiTests
 {
-    private static async Task<(MainView View, Window Window, string Vault, string Dir)> OpenCreateVault()
+    private static async Task<(MainView View, Window Window, string Vault, string Dir)> OpenCreateVault(Action<string>? seed = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), "urbe-create-" + Guid.NewGuid().ToString("N"));
         var vault = Path.Combine(dir, "vault");
         Directory.CreateDirectory(Path.Combine(vault, "Bairro"));
         File.WriteAllText(Path.Combine(vault, "Comece.md"), "# Comece\n\n[[Um]]\n");
         File.WriteAllText(Path.Combine(vault, "Bairro", "Um.md"), "# Um\n");
+        seed?.Invoke(vault);
         var storage = new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json"));
         var view = new MainView(storage);
         var window = new Window { Width = 1280, Height = 760, Content = view };
@@ -154,6 +155,111 @@ public sealed partial class HeadlessUiTests
     private static ImportSelection Files(bool directory, params (string Path, string Text)[] files) =>
         new(files.Select(f => new ImportSource(f.Path, _ => ValueTask.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(f.Text))))).ToList(), directory);
 
+    [Theory]
+    [InlineData("Comece.md")]
+    [InlineData("FOTO.png")]
+    public async Task Import_RejectsChildUnderFileBeforeWritingAnyNote(string parent) =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var (view, window, vault, dir) = await OpenCreateVault(root =>
+                File.WriteAllText(Path.Combine(root, "foto.png"), "original"));
+            try
+            {
+                var original = File.ReadAllText(Path.Combine(vault, "Comece.md"));
+                view.ImportPicker = folder => Task.FromResult<ImportSelection?>(Files(folder,
+                    ("A.md", "primeira"), (parent + "/sub/filha.md", "filha")));
+                await PickFromNotesMenu(view, "Importar arquivos", async () =>
+                {
+                    ClickButtonWithText(view.Dialogs, "Pasta inteira");
+                    await UntilDialogSays(view, "Não foi possível importar");
+                    ClickButtonWithText(view.Dialogs, "Ok");
+                });
+                Assert.False(File.Exists(Path.Combine(vault, "A.md")));
+                Assert.Equal(original, File.ReadAllText(Path.Combine(vault, "Comece.md")));
+                Assert.Equal("original", File.ReadAllText(Path.Combine(vault, "foto.png")));
+                window.Close();
+                return true;
+            }
+            finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
+
+    [Fact]
+    public async Task Import_LeavesExistingAndIncomingFoldersFreeForTheirContents() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var (view, window, vault, dir) = await OpenCreateVault(root =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "Comece (importado).md"));
+                Directory.CreateDirectory(Path.Combine(root, "Comece (importado 2).md"));
+                File.WriteAllText(Path.Combine(root, "Comece (importado 2).md", "guardado.md"), "intacto");
+            });
+            try
+            {
+                view.ImportPicker = folder => Task.FromResult<ImportSelection?>(Files(folder,
+                    ("Comece.md", "nova"), ("comece (IMPORTADO 3).md/Sub/filha.md", "filha")));
+                await PickFromNotesMenu(view, "Importar arquivos", async () =>
+                {
+                    ClickButtonWithText(view.Dialogs, "Pasta inteira");
+                    await UntilDialogSays(view, "Continuar");
+                    ClickButtonWithText(view.Dialogs, "Continuar");
+                    for (int i = 0; i < 100 && view.NoticeText?.StartsWith("Importação concluída") != true; i++)
+                    {
+                        await Task.Delay(20);
+                        Dispatcher.UIThread.RunJobs();
+                        if (view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Não foi possível importar")) break;
+                    }
+                    Assert.True(File.Exists(Path.Combine(vault, "Comece (importado 4).md")), view.NoticeText);
+                });
+                Assert.True(Directory.Exists(Path.Combine(vault, "Comece (importado).md")));
+                Assert.Equal("intacto", File.ReadAllText(Path.Combine(vault, "Comece (importado 2).md", "guardado.md")));
+                Assert.Equal("# Comece\n\n[[Um]]\n", File.ReadAllText(Path.Combine(vault, "Comece.md")));
+                Assert.Equal("nova", File.ReadAllText(Path.Combine(vault, "Comece (importado 4).md")));
+                Assert.Equal("filha", File.ReadAllText(Path.Combine(vault, "comece (IMPORTADO 3).md", "Sub", "filha.md")));
+                return true;
+            }
+            finally { window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Import_ExplainsSkippedAttachmentSeparatelyFromNoteCopies(bool mixed) =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var (view, window, vault, dir) = await OpenCreateVault(root =>
+            {
+                File.WriteAllText(Path.Combine(root, "foto.png"), "original");
+                if (mixed) File.WriteAllText(Path.Combine(root, "mapa.png"), "mapa original");
+            });
+            try
+            {
+                view.ImportPicker = folder => Task.FromResult<ImportSelection?>(mixed
+                    ? Files(folder, ("foto.png", "recebida"), ("mapa.png", "recebido"), ("Comece.md", "texto"))
+                    : Files(folder, ("foto.png", "recebida"), ("Outra.md", "texto")));
+                string message = "";
+                await PickFromNotesMenu(view, "Importar arquivos", async () =>
+                {
+                    ClickButtonWithText(view.Dialogs, "Pasta inteira");
+                    await UntilDialogSays(view, "Continuar");
+                    message = string.Join(" ", view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+                    ClickButtonWithText(view.Dialogs, "Continuar");
+                });
+                Assert.Contains(mixed ? "2 anexos já existem" : "1 anexo já existe", message);
+                Assert.Contains("(importado)", message);
+                Assert.Equal("original", File.ReadAllText(Path.Combine(vault, "foto.png")));
+                Assert.Equal("recebida", File.ReadAllText(Path.Combine(vault, "foto (importado).png")));
+                Assert.Equal(mixed ? 4 : 2, Directory.GetFiles(vault, "*.png").Length);
+                if (mixed)
+                {
+                    Assert.Equal("mapa original", File.ReadAllText(Path.Combine(vault, "mapa.png")));
+                    Assert.Equal("recebido", File.ReadAllText(Path.Combine(vault, "mapa (importado).png")));
+                }
+                Assert.Equal("texto", File.ReadAllText(Path.Combine(vault, mixed ? "Comece (importado).md" : "Outra.md")));
+                return true;
+            }
+            finally { window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
+
     [Fact]
     public async Task Import_WritesNewDocumentsIntoTheVaultAndKeepsWhatIsThereOnConflict() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
@@ -178,11 +284,12 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("# Novo\n", File.ReadAllText(Path.Combine(vault, "Novo.md")));
                 Assert.Equal("# Dentro\n", File.ReadAllText(Path.Combine(vault, "Pacote", "Dentro.md")));
                 Assert.Equal("# Comece\n\n[[Um]]\n", File.ReadAllText(Path.Combine(vault, "Comece.md")));   // different content: kept
+                Assert.Equal("# OUTRO\n", File.ReadAllText(Path.Combine(vault, "Comece (importado).md")));
                 Assert.False(File.Exists(Path.Combine(vault, "foto.bin")));
                 Assert.False(Directory.Exists(Path.Combine(vault, ".obsidian")));
-                Assert.Equal(notes + 2, view.Documents.List().Count);
+                Assert.Equal(notes + 3, view.Documents.List().Count);
                 Assert.Contains("Pacote", view.Library!.Folders);
-                Assert.StartsWith("Importação concluída. 2 arquivo(s) gravado(s); 1 preservado(s)", view.NoticeText);
+                Assert.StartsWith("Importação concluída. 3 arquivo(s) gravado(s); 1 preservado(s)", view.NoticeText);
                 window.Close();
                 return true;
             }

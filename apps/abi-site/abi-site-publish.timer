@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the Abihub approval registry at startup and after each cycle
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+AccuracySec=10s
+Unit=abi-site-publish.service
+
+[Install]
+WantedBy=timers.target

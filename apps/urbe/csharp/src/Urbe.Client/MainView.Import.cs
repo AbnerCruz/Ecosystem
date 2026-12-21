@@ -101,22 +101,46 @@ public sealed partial class MainView
             return;
         }
 
+        IEnumerable<string>? folders = _library?.Folders;
+        try
+        {
+            if (_vault is not null && await _vault.ListFolderPathsAsync() is { } currentFolders)
+                folders = currentFolders;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            await Dialogs.AlertAsync("Não foi possível conferir as pastas", StorageProblems.Explain(ex));
+            return;
+        }
         var currentBinaries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         if (_vault is not null)
         {
-            var target = folder is { Length: > 0 } ? folder : null;
             foreach (var file in inspection.Files.Values)
             {
-                var path = target is null ? file.Path : target + "/" + file.Path;
+                var path = string.IsNullOrEmpty(folder) ? file.Path : folder + "/" + file.Path;
                 if (!IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)) || !_attachments.Contains(path)) continue;
                 if (await _vault.ReadFileAsync(path, 32L * 1024 * 1024) is { Bytes: { } bytes }) currentBinaries[path] = bytes;
             }
         }
-        var plan = ImportDocuments.Plan(inspection, _contents, folder is { Length: > 0 } ? folder : null, _attachments, currentBinaries);
+        ImportDocumentsPlan plan;
+        try { plan = ImportDocuments.Plan(inspection, _contents, folder, _attachments, folders, currentBinaries); }
+        catch (InvalidDataException ex)
+        {
+            await Dialogs.AlertAsync("Não foi possível importar", ex.Message);
+            return;
+        }
+        var copies = plan.Kept.Count(p => IUrbeVaultStorage.WritableExtensions.Contains(System.IO.Path.GetExtension(p)));
+        var attachmentCopies = plan.Kept.Count(p => IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(p)));
         var description = $"{inspection.DocumentCount} documento(s) e {inspection.AssetCount} arquivo(s). Os documentos serão incorporados ao vault atual, mantendo suas pastas e referências."
             + (plan.Attachments.Count > 0 ? $" {plan.Attachments.Count} anexo(s) (imagens, PDFs, áudio, vídeo) vêm junto." : "")
             + (plan.Skipped.Count > 0 ? $" {plan.Skipped.Count} arquivo(s) de tipos que o Numa não grava (ou metadados) ficam de fora." : "")
-            + (plan.Kept.Count > 0 ? $" {plan.Kept.Count} arquivo(s) já existem com outro conteúdo: o atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome." : "");
+            + (copies > 0 ? $" {copies} nota(s) com nome em uso serão gravadas com “ (importado)” no nome, sem substituir o conteúdo atual." : "")
+            + (attachmentCopies switch
+            {
+                0 => "",
+                1 => " 1 anexo já existe com outro conteúdo. O arquivo atual fica, e o que chegou é gravado ao lado, com “ (importado)” no nome.",
+                var count => $" {count} anexos já existem com outro conteúdo. Os arquivos atuais ficam, e o que chegou é gravado ao lado, com “ (importado)” no nome."
+            });
         if (await Dialogs.ChooseAsync("Documentos para incorporar", [new DialogItem("Continuar")], description) is null)
         {
             ShowLifeNotice("Importação cancelada.");
@@ -128,9 +152,11 @@ public sealed partial class MainView
             foreach (var (path, content) in plan.New)
             {
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
-                await WriteVaultFileAsync(path, content, exists: false);
+                // the one mutation path (NUM-R16): verified write, document, event; the plan holds only paths that are not in the vault
+                await Mutations.ApplyAsync(new Urbe.Core.Mutation.NoteMutation(path, content, Urbe.Core.Mutation.MutationActor.Person, Urbe.Core.Mutation.MutationMode.Create));
                 written++;
             }
+            if (plan.New.Count > 0) RefreshNotes();
             foreach (var (path, bytes) in plan.Attachments)
             {
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
@@ -350,6 +376,7 @@ public sealed partial class MainView
 public sealed record ImportDocumentsPlan(IReadOnlyList<(string Path, string Content)> New, IReadOnlyList<string> Kept,
     IReadOnlyList<string> Skipped, int Unchanged)
 {
+    public int SkippedAttachments { get; init; }
     /// <summary>UC-63: the new attachments (pictures, PDFs, audio, video) to create beside the documents.</summary>
     public IReadOnlyList<(string Path, byte[] Bytes)> Attachments { get; init; } = [];
 }
@@ -357,25 +384,40 @@ public sealed record ImportDocumentsPlan(IReadOnlyList<(string Path, string Cont
 public static class ImportDocuments
 {
     /// <summary>The selection's text documents (under the target folder when one is chosen) against the
-    /// vault's: new ones are written, identical ones are left alone, and a different text or attachment is kept
-    /// beside the current file as “nome (importado).ext” so neither copy is dropped. An attachment whose bytes
-    /// match the vault, when those bytes are supplied, is left alone. Other files and hidden metadata are skipped.</summary>
+    /// vault's: new ones are written, identical ones are left alone, and a different text is kept beside the
+    /// current note as “nome (importado).md” so neither copy is dropped. Attachments the app writes (pictures,
+    /// PDFs, audio, video) are created when new. An identical attachment is left alone when the vault bytes are
+    /// supplied; a different attachment is kept beside the current file. Other files and hidden metadata are skipped.</summary>
     public static ImportDocumentsPlan Plan(ImportInspection inspection, IReadOnlyDictionary<string, string> current, string? targetFolder,
-        IReadOnlySet<string>? attachments = null, IReadOnlyDictionary<string, byte[]>? currentBinaries = null)
+        IReadOnlySet<string>? attachments = null, IEnumerable<string>? folders = null,
+        IReadOnlyDictionary<string, byte[]>? currentBinaries = null)
     {
         var files = new HashSet<string>(attachments ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
         var made = new List<(string, byte[])>();
         var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in current) existing[pair.Key] = pair.Value;
+        string Destination(string path) => string.IsNullOrEmpty(targetFolder) ? path : targetFolder + "/" + path;
         var taken = new HashSet<string>(existing.Keys, StringComparer.OrdinalIgnoreCase);
-        foreach (var path in files) taken.Add(path);
+        var directories = new HashSet<string>(folders ?? [], StringComparer.OrdinalIgnoreCase);
+        // Reserve parent directories even when their first child sorts after a conflicting note.
+        void ReservePath(string path)
+        {
+            taken.Add(path);
+            for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
+                directories.Add(path[..slash]);
+        }
+        foreach (var path in existing.Keys) ReservePath(path);
+        foreach (var path in files) ReservePath(path);
+        foreach (var incoming in inspection.Files.Values) ReservePath(Destination(incoming.Path));
+        taken.UnionWith(directories);
+        int skippedAttachments = 0;
         var added = new List<(string, string)>();
         var kept = new List<string>();
         var skipped = new List<string>();
         int unchanged = 0;
         foreach (var file in inspection.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
-            var path = string.IsNullOrEmpty(targetFolder) ? file.Path : targetFolder + "/" + file.Path;
+            var path = Destination(file.Path);
             if (path.Split('/').Any(s => s.StartsWith('.'))) { skipped.Add(path); continue; }
             if (IUrbeVaultStorage.BinaryExtensions.Contains(System.IO.Path.GetExtension(path)))
             {
@@ -384,12 +426,13 @@ public static class ImportDocuments
                 {
                     if (currentBinaries is not null && currentBinaries.TryGetValue(path, out var previous) && previous.AsSpan().SequenceEqual(incoming))
                         unchanged++;
-                    else if (incoming.Length > 32L * 1024 * 1024) skipped.Add(path);
+                    else if (incoming.Length > 32L * 1024 * 1024) { skipped.Add(path); skippedAttachments++; }
                     else
                     {
                         kept.Add(path);
                         var copy = FreeImportName(path, taken);
                         taken.Add(copy);
+                        files.Add(copy);
                         made.Add((copy, incoming));
                     }
                 }
@@ -403,7 +446,7 @@ public static class ImportDocuments
                 continue;
             }
             var text = new UTF8Encoding(false, true).GetString(file.Bytes.Span);
-            if (existing.TryGetValue(path, out var old))
+            if (existing.TryGetValue(path, out var old) || directories.Contains(path))
             {
                 if (old == text) unchanged++;
                 else
@@ -417,10 +460,19 @@ public static class ImportDocuments
             else
             {
                 added.Add((path, text));
-                taken.Add(path);
             }
         }
-        return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made };
+        // Refuse the entire batch before writing a sibling if a file blocks a required directory.
+        foreach (var path in added.Select(n => n.Item1).Concat(made.Select(a => a.Item1)))
+            for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
+            {
+                var parent = path[..slash];
+                if (existing.ContainsKey(parent) || files.Contains(parent))
+                    throw new InvalidDataException($"“{parent}” é um arquivo. Renomeie a pasta de origem ou escolha outro destino. Nenhum arquivo foi importado.");
+            }
+        if (made.Any(a => directories.Contains(a.Item1)))
+            throw new InvalidDataException("Uma pasta tem o mesmo nome de um anexo. Escolha outro destino. Nenhum arquivo foi importado.");
+        return new ImportDocumentsPlan(added, kept, skipped, unchanged) { Attachments = made, SkippedAttachments = skippedAttachments };
     }
 
     /// <summary>"Pasta/Nota (importado).md", free among the vault and the copies already planned.</summary>

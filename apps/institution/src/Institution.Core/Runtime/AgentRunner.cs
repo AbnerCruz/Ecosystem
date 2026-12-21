@@ -41,6 +41,14 @@ public sealed class AgentRunner(Platform p)
         try { db.Read(c => { Authz.EnsureActive(c, null, actor); return 0; }); }
         catch (DomainException ex) { Wait(lease, ex.Code + ": " + ex.Message); return; }
 
+        // The final provider result was settled and safely checkpointed before delivery.
+        // Resume delivery with the original idempotency key, even if the provider is now offline.
+        if (cp["final_reply"]?.GetValue<string>() is { } finalReply)
+        {
+            CompleteWithReply(lease, actor, cp, finalReply);
+            return;
+        }
+
         var agent = db.Read(c => Db.Row(c, null, "SELECT a.*, p.name FROM agents a JOIN principals p ON p.id=a.id WHERE a.id=$i", ("$i", agentId)))!;
         var providerId = agent["provider_id"] as string;
         var provider = providerId == null ? null : db.Read(c => Db.Row(c, null, "SELECT * FROM providers WHERE id=$i", ("$i", providerId)));
@@ -68,6 +76,7 @@ public sealed class AgentRunner(Platform p)
         var maxOut = int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048;
         var estIn = (messages.ToJsonString().Length + tools.ToJsonString().Length) / 3 + 64;
 
+        if (stop.IsCancellationRequested) return;
         List<Platform.Hold>? holds = null; string? why = null;
         Fenced(lease, (c, tx) =>
         {
@@ -80,36 +89,60 @@ public sealed class AgentRunner(Platform p)
             Journal.Event(c, tx, p.Clock, "execution.running", actor, lease.ExecutionId, agent["home_org_id"] as string, new JsonObject { ["step"] = step });
         });
         if (holds == null) { Wait(lease, why!); return; }
-        p.NotifyEvents();
 
         ModelReply reply;
+        bool dispatched = false;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
         p.Running[lease.ExecutionId] = cts;
         try
         {
+            p.NotifyEvents();
             var adapter = ChatCompletionsAdapter.Resolve(p, provider);
+            cts.Token.ThrowIfCancellationRequested();
+            dispatched = true;
             reply = await adapter.CompleteAsync(model, messages, tools, maxOut, cts.Token);
         }
         catch (OperationCanceledException)
         {
-            Fenced(lease, (c, tx) => p.Settle(c, tx, lease.ExecutionId, holds, provider, null, null, null));
-            if (stop.IsCancellationRequested) return; // shutdown: lease expires, another worker resumes
+            var active = FencedModelSettlement(lease, (c, tx, _) =>
+            {
+                if (dispatched) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
+                else p.ReleaseHolds(c, tx, holds);
+            });
+            if (!active || stop.IsCancellationRequested) return; // cancelled, or shutdown: lease expires and another worker resumes
             Finish(lease, "cancelled"); return;
         }
-        catch (ProviderException ex) { HandleProviderFailure(lease, provider, holds, ex); return; }
+        catch (ProviderException ex) { HandleProviderFailure(lease, provider, holds, ex, dispatched); return; }
+        catch
+        {
+            // Preserve the worker's retry policy. An unexpected adapter exception after dispatch
+            // leaves usage uncertain, whereas a local failure before dispatch cost nothing.
+            FencedModelSettlement(lease, (c, tx, _) =>
+            {
+                if (dispatched) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
+                else p.ReleaseHolds(c, tx, holds);
+            });
+            throw;
+        }
         finally { p.Running.TryRemove(lease.ExecutionId, out _); }
 
         var msg = reply.Message;
         var calls = msg["tool_calls"] as JsonArray;
-        Fenced(lease, (c, tx) =>
+        var activeReply = FencedModelSettlement(lease, (c, tx, active) =>
         {
             p.Settle(c, tx, lease.ExecutionId, holds, provider, reply.InputTokens, reply.OutputTokens, reply.ReportedCost);
-            var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", lease.ExecutionId)) as string);
+            var usage = CountCall(c, tx, lease.ExecutionId, reply.InputTokens is null || reply.OutputTokens is null);
             usage["input_tokens"] = (usage["input_tokens"]?.GetValue<long>() ?? 0) + (reply.InputTokens ?? 0);
             usage["output_tokens"] = (usage["output_tokens"]?.GetValue<long>() ?? 0) + (reply.OutputTokens ?? 0);
-            usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
             if (reply.ReportedCost != null) usage["reported_cost"] = Platform.DecS(Platform.Dec(usage["reported_cost"]?.ToString() ?? "0") + reply.ReportedCost.Value);
-            if (reply.InputTokens == null) usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+            if (!active)
+            {
+                // Cancellation is terminal. Account for a measured reply without persisting its text,
+                // advancing the checkpoint, invoking tools, or trying to deliver a message.
+                Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
+                    ("$u", J.S(usage)), ("$n", now()), ("$i", lease.ExecutionId));
+                return;
+            }
             messages.Add(msg.DeepClone());
             cp["messages"] = messages;
             if (calls is { Count: > 0 })
@@ -118,6 +151,8 @@ public sealed class AgentRunner(Platform p)
                     ["id"] = tc?["id"]?.ToString() ?? $"call_{step}_{i}", ["fn"] = tc?["function"]?["name"]?.ToString(), ["args"] = tc?["function"]?["arguments"]?.ToString() ?? "{}",
                     ["key"] = $"{lease.ExecutionId}:{step}:{i}", ["state"] = "intent",
                 }).ToArray());
+            else
+                cp["final_reply"] = msg["content"]?.ToString() ?? "";
             Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, usage=$u, step=step+1, updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$u", J.S(usage)), ("$n", now()), ("$i", lease.ExecutionId));
             Platform.LogExec(c, tx, lease.ExecutionId, "model_reply", new JsonObject
             {
@@ -126,16 +161,21 @@ public sealed class AgentRunner(Platform p)
             }, now());
         });
         p.NotifyEvents();
+        if (!activeReply) return;
 
         if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, stop); return; }
 
-        // No tool calls: the run ends. A message-triggered run answers in its conversation, authored by the agent itself.
-        var text = msg["content"]?.ToString() ?? "";
+        CompleteWithReply(lease, actor, cp, cp["final_reply"]!.GetValue<string>());
+    }
+
+    private void CompleteWithReply(Lease lease, Actor actor, JsonObject cp, string text)
+    {
+        // A message-triggered run answers in its conversation, authored by the agent itself.
         var input = cp["input"] as JsonObject ?? new();
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
-            try { p.Execute(actor, "messages.send", new JsonObject { ["conversation_id"] = conv, ["body"] = text }, $"{lease.ExecutionId}:final"); }
-            catch (DomainException ex) { Fenced(lease, (c, tx) => Platform.LogExec(c, tx, lease.ExecutionId, "error", new JsonObject { ["reply_failed"] = ex.Message }, now())); }
+            try { p.SendFinalReply(actor, lease, conv, text); }
+            catch (DomainException ex) { Fenced(lease, (c, tx) => Platform.LogExec(c, tx, lease.ExecutionId, "error", new JsonObject { ["reply_failed"] = ex.Message }, Ids.Ts(p.Clock.Now))); }
         }
         Complete(lease, "completed", text, null);
     }
@@ -298,16 +338,35 @@ public sealed class AgentRunner(Platform p)
         return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
     }
 
-    private void HandleProviderFailure(Lease lease, Dictionary<string, object?> provider, List<Platform.Hold> holds, ProviderException ex)
+    private static JsonObject CountCall(SqliteConnection c, SqliteTransaction tx, string id, bool unknown)
+    {
+        var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", id)) as string);
+        usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
+        if (unknown) usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+        return usage;
+    }
+
+    private void SettleUnreported(SqliteConnection c, SqliteTransaction tx, string id, List<Platform.Hold> holds, Dictionary<string, object?> provider)
+    {
+        p.Settle(c, tx, id, holds, provider, null, null, null);
+        // Count the attempt once across all scopes. Keep reported_cost for provider measurements.
+        var usage = CountCall(c, tx, id, unknown: true);
+        Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
+            ("$u", J.S(usage)), ("$n", Ids.Ts(p.Clock.Now)), ("$i", id));
+    }
+
+    private void HandleProviderFailure(Lease lease, Dictionary<string, object?> provider, List<Platform.Hold> holds, ProviderException ex, bool dispatched)
     {
         var now = p.Clock.Now;
-        Fenced(lease, (c, tx) =>
+        var active = FencedModelSettlement(lease, (c, tx, running) =>
         {
-            if (ex.Kind == ProviderFailure.UnknownOutcome) p.Settle(c, tx, lease.ExecutionId, holds, provider, null, null, null);
+            if (dispatched && ex.Kind == ProviderFailure.UnknownOutcome) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
             else p.ReleaseHolds(c, tx, holds);
+            if (!running) return;
             Db.Exec(c, tx, "UPDATE providers SET last_error=$e, updated_at=$n WHERE id=$i", ("$e", ex.Kind + ": " + Platform.Truncate(ex.Message, 300)), ("$n", Ids.Ts(now)), ("$i", provider["id"]));
             Platform.LogExec(c, tx, lease.ExecutionId, "provider_error", new JsonObject { ["kind"] = ex.Kind.ToString(), ["message"] = Platform.Truncate(p.Secrets.Scrub(ex.Message), 600) }, Ids.Ts(now));
         });
+        if (!active) return;
         switch (ex.Kind)
         {
             case ProviderFailure.Auth: Wait(lease, "provider_auth: credentials rejected (401/403); update the secret or provider"); break;
@@ -327,6 +386,24 @@ public sealed class AgentRunner(Platform p)
                 break;
         }
     }
+
+    // The cancellation command keeps the fence and owner on a cancelled job. Its holder may
+    // reconcile that in-flight model reservation, but cannot make any further progress.
+    // A different fence/owner, a different execution, or any other terminal state still refuses the write.
+    private bool FencedModelSettlement(Lease lease, Action<SqliteConnection, SqliteTransaction, bool> settle)
+        => p.Db.Write((c, tx) =>
+        {
+            var states = Db.Row(c, tx, """
+                SELECT j.state AS job_state, e.state AS execution_state
+                FROM jobs j JOIN executions e ON e.id=json_extract(j.payload,'$.execution_id')
+                WHERE j.id=$j AND j.fence=$f AND j.lease_owner=$w AND e.id=$i
+                """, ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker), ("$i", lease.ExecutionId));
+            var active = states?["job_state"] as string == "leased" && states["execution_state"] as string == "running";
+            var cancelled = states?["job_state"] as string == "cancelled" && states["execution_state"] as string == "cancelled";
+            if (!active && !cancelled) throw new FenceLostException();
+            settle(c, tx, active);
+            return active;
+        });
 
     // -------- state transitions (all fenced) --------
     private void Fenced(Lease lease, Action<SqliteConnection, SqliteTransaction> f) => p.Db.Write((c, tx) =>

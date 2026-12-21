@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-p60-m1-windows",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:13:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "P60-11",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/m1-pacote-windows-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/desktop-packaging/package-windows.py",
+    "tests/desktop-packaging/test-package-windows.py",
+    "docs/governance/handoffs/HO-20261214-p60-m1-windows.json"
+  ],
+  "work_completed": [
+    "Reaproveita o candidato edb9ebf5b em tests/desktop-packaging, sem alterações no produto ou no fluxo de releases.",
+    "Exige caminho explícito para um checkout Git limpo da candidata a validar; não escolhe a main ou a edição anterior automaticamente."
+  ],
+  "verification": [
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-windows.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5/5 no Linux: ZIP reproduzível com fixtures, rejeição de PE inválido e arquitetura errada, ausência de fonte explícita, destino preexistente preservado e symlink rejeitado."
+    }
+  ],
+  "known_issues": [
+    "Não há compilação cruzada da candidata do Dinâmico confirmada nesta entrega, nem execução no Windows, assinatura, instalação ou publicação. As fixtures não são executáveis de produto."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar compilação cruzada de uma candidata do Numa Dinâmico identificada por SHA. Depois verificar o ZIP e executar no Windows real em ambiente autorizado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Fixtures Linux não são execução Windows nem assinatura."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Cinco testes locais no script relocalizado; a prova completa segue pendente."
+    }
+  ],
+  "cost": "Sem serviços pagos ou publicação.",
+  "reuse_assessment": [
+    {
+      "subject": "numa-windows-packaging",
+      "status": "product-specific",
+      "rationale": "A ferramenta publica o projeto desktop do Numa e verifica o PE x64; não há outro consumidor."
+    }
+  ]
+}

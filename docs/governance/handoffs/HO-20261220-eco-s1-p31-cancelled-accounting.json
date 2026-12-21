@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p31-cancelled-accounting",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T01:48:44Z",
+  "agent": {
+    "id": "ko-s1-mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "ko/s1-p31-cancelled-model-accounting",
+  "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
+  "commit": "d9621c083700db990d43721dda887e18c4a2bf6e",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/tests/Institution.Tests/DurableCancellationTests.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p31-cancelled-accounting.json"
+  ],
+  "work_completed": [
+    "S1 P31: liquidar ou liberar a reserva de chamada de modelo já em curso quando o cancelamento mantém o identificador da execução, proprietário e fence; preservar estado terminal, sem checkpoint, ferramentas ou resposta tardia; fence obsoleto continua recusado."
+  ],
+  "verification": [
+    {
+      "check": "Regressão de cancelamento e reservas (extensão da suite Institution.Tests)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d9621c083700db990d43721dda887e18c4a2bf6e",
+      "evidence": "SDK 10.0.405 Release, build 0 erros e 3 avisos preexistentes. Cinco regressões falharam na base sem a correção (FenceLostException). Suite completa final: 86 total, 81 passed, 0 failed, 5 skipped por ausência de bubblewrap. Cobertura de resposta medida, falha desconhecida, cancelamento após despacho, 429 sem custo, cancelamento pré-despacho e fence obsoleto; valida saldos, registros de uso, estado terminal e ausência de entrega/reexecução. Blobs do commit conferidos por git hash-object contra os arquivos testados."
+    }
+  ],
+  "known_issues": [
+    "Ambiente sintético com SQLite; cinco testes de sandbox/extensão não executados por falta de bubblewrap.",
+    "Não corrige reserva órfã por encerramento abrupto antes da liquidação nem comprova cobrança externa.",
+    "CI e revisão independente ainda pendentes; sem validação ou alteração de produção."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI do PR e do estado combinado; auditar recuperação de reservas após morte abrupta como frente separada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/15-Mai.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com tarefa, branch, commit testado, resultado e próximo passo."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Liquidação exclusivamente sob lease_owner, fence e id de execução correspondentes; transições permanecem restritas."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes automatizados de regressão e suite completa com skips explicitados; sem declarar S1 completo."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Correção local do runner existente, sem componente ou runtime novo."
+    }
+  ]
+}
