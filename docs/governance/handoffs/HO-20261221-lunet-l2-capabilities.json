@@ -1,0 +1,131 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l2-capabilities",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T15:25:00Z",
+  "agent": {
+    "id": "cursor-lunet-l2",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-1098",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l2-capabilities-host-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1224",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2Capabilities.cs",
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2CapabilityServices.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostL2Tests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostTests.cs",
+    "docs/contracts/capabilities/lunet.assets.import.json",
+    "docs/contracts/capabilities/lunet.assets.list.json",
+    "docs/contracts/capabilities/lunet.build.apk.json",
+    "docs/contracts/capabilities/lunet.build.record.read.json",
+    "docs/contracts/capabilities/lunet.project.create.json",
+    "docs/contracts/capabilities/lunet.project.read.json",
+    "docs/contracts/capabilities/lunet.project.write.json",
+    "docs/contracts/capabilities/lunet.run.headless.json",
+    "docs/contracts/capabilities/lunet.test.run.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l2-capabilities.json",
+    "ecosystem.json"
+  ],
+  "work_completed": [
+    "L2 (LUN-R28–R31): 9 contratos lunet.*.json e registro no LunetCapabilityHost em processo (sem MCP).",
+    "OCAP: symlink escape e symlink interno que resolve para lunet.json ou .lunet/** recusados em write/import; requiresEntitlement só booleano JSON (senão INVALID_INPUT); true → UNAVAILABLE até L4.",
+    "host-api.v1: falta de grant devolve CAPABILITY_UNAVAILABLE; project.create recusado em sessão presa a projeto; proveniência por chamada (identity, capability, target, timestamp, result).",
+    "AgentsChat.md permanece igual à main para evitar conflito com outros PRs."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1570 testes passaram (inclui symlink interno para lunet.json/.lunet, import via alias/rootlink/meta, requiresEntitlement não booleano e CAPABILITY_UNAVAILABLE sem grant)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root <work> --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=critical; critical_classes=[architecture]; requires_owner=false (ADD-0035). Motivo: provides/permissions em ecosystem.json."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). APK/signer/test/headless reais só com executor injetado; senão UNAVAILABLE.",
+    "Autoridade comercial de entitlement (L4) ainda indisponível: requiresEntitlement=true devolve UNAVAILABLE."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0024-host-api-publica-product-shell.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/product-plans/lunet2d/13-Mensagens-Eco-e-capabilities.md",
+    "docs/contracts/schemas/capability-contract.schema.json",
+    "docs/contracts/host-api.v1.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Contratos em docs/contracts/capabilities e provides em ecosystem.json."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Host em processo do Lunet; sem Hub/rede."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Nove contratos versionados com erros tipados inclusive UNAVAILABLE/FORBIDDEN/INVALID_INPUT."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com evidência e known_issues."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0012 e ADR-0024 Aceitos em normative_sources; alteração de provides classificada architecture pelo gate."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem grant → CAPABILITY_UNAVAILABLE (host-api.v1); deny-by-default. Escrita recusa lunet.json/.lunet/** no path pedido e no alvo real."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: CI/headless ≠ aparelho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Capabilities locais; sem exigir Hub na distribuição."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-l2-capabilities-host",
+      "status": "product-specific",
+      "rationale": "Adapters e OCAP do Product Shell Lunet; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": ["architecture"],
+    "reason": "Alinha ao --integration-gates: ecosystem.json muda provides/permissions de lunet2d (classe architecture). ADD-0035: requires_owner=false; gate=ok quando verde."
+  }
+}

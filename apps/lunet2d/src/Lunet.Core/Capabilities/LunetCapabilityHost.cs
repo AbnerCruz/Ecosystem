@@ -78,6 +78,14 @@ public sealed record LunetHostResponse(JsonElement? Output, string? HostError, s
     public static LunetHostResponse CapabilityFailure(string code) => new(null, null, code);
 }
 
+/// <summary>Proveniência por chamada (LUN-R31): ator/sessão, capability, alvo, timestamp e resultado.</summary>
+public sealed record LunetCapabilityProvenanceEntry(
+    string Identity,
+    string Capability,
+    string? Target,
+    DateTimeOffset TimestampUtc,
+    string Result);
+
 public sealed class LunetHostException(string code) : Exception(code)
 {
     public string Code { get; } = code;
@@ -88,8 +96,11 @@ public sealed class LunetCapabilityInvocation
     public LunetHostContext Context { get; }
     public JsonElement Input { get; }
 
-    internal LunetCapabilityInvocation(LunetHostContext context, JsonElement input)
-        => (Context, Input) = (context, input);
+    /// <summary>Projeto autorizado (OCAP) quando a sessão foi aberta via OpenForProject.</summary>
+    public LunetProject? Project { get; }
+
+    internal LunetCapabilityInvocation(LunetHostContext context, JsonElement input, LunetProject? project = null)
+        => (Context, Input, Project) = (context, input, project);
 }
 
 /// <summary>Definição confiável de capability dentro do Host em processo do Lunet.</summary>
@@ -144,6 +155,8 @@ public sealed class LunetHostCapability
 /// <summary>Host API v1 em processo do Product Shell Lunet. Não depende de outro Product nem conhece transporte interprocesso concreto.</summary>
 public sealed class LunetCapabilityHost
 {
+    private static readonly string[] L2Permissions = ["fs.read", "fs.write", "execute.code"];
+
     private readonly LunetHostCapability[] _capabilities;
     private readonly IReadOnlySet<string> _declaredPermissions;
 
@@ -159,22 +172,35 @@ public sealed class LunetCapabilityHost
         _declaredPermissions = declaredPermissions.ToFrozenSet(StringComparer.Ordinal);
     }
 
-    public static LunetCapabilityHost CreateDefault() => new(
-        [LunetTextInspectionCapability.Definition()],
-        []);
+    /// <summary>Host padrão: text.inspect + capabilities L2 (LUN-R28–R31). Executores ausentes devolvem UNAVAILABLE.</summary>
+    public static LunetCapabilityHost CreateDefault() => CreateDefault(LunetL2CapabilityServices.None);
 
-    public LunetHostSession Open(string identity, LunetHostContext context, IEnumerable<string> grants)
+    public static LunetCapabilityHost CreateDefault(LunetL2CapabilityServices l2Services)
+    {
+        ArgumentNullException.ThrowIfNull(l2Services);
+        var caps = new List<LunetHostCapability> { LunetTextInspectionCapability.Definition() };
+        caps.AddRange(LunetL2Capabilities.Definitions(l2Services));
+        return new(caps, L2Permissions);
+    }
+
+    public LunetHostSession Open(string identity, LunetHostContext context, IEnumerable<string> grants,
+        LunetProject? project = null)
     {
         if (string.IsNullOrWhiteSpace(identity)) throw new LunetHostException("IDENTITY_REQUIRED");
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(grants);
 
         var captured = grants.Where(_declaredPermissions.Contains).ToArray();
-        return new LunetHostSession(identity, context, _capabilities, captured);
+        return new LunetHostSession(identity, context, _capabilities, captured, project);
     }
 
+    /// <summary>Sessão local do IDE: Context + OCAP do projeto e grants das permissões declaradas do Host.</summary>
     public LunetHostSession OpenForProject(LunetProject project) =>
-        Open("lunet-local-user", LunetHostContext.ForProject(project), []);
+        Open("lunet-local-user", LunetHostContext.ForProject(project), _declaredPermissions, project);
+
+    /// <summary>Sessão com grants seletivos (ex.: Mai) ainda amarrada ao projeto autorizado.</summary>
+    public LunetHostSession OpenForProject(LunetProject project, IEnumerable<string> grants) =>
+        Open("lunet-local-user", LunetHostContext.ForProject(project), grants, project);
 }
 
 public sealed class LunetHostSession : IDisposable
@@ -184,6 +210,8 @@ public sealed class LunetHostSession : IDisposable
     private readonly LunetHostContext _context;
     private readonly LunetHostCapability[] _capabilities;
     private readonly HashSet<string> _grants;
+    private readonly LunetProject? _project;
+    private readonly List<LunetCapabilityProvenanceEntry> _provenance = [];
     private bool _closed;
     private CancellationTokenSource? _active;
     private IReadOnlySet<string> _activePermissions = new HashSet<string>(StringComparer.Ordinal);
@@ -193,16 +221,28 @@ public sealed class LunetHostSession : IDisposable
         string identity,
         LunetHostContext context,
         LunetHostCapability[] capabilities,
-        IEnumerable<string> grants)
+        IEnumerable<string> grants,
+        LunetProject? project = null)
     {
         _identity = identity;
         _context = context;
         _capabilities = capabilities;
         _grants = new HashSet<string>(grants, StringComparer.Ordinal);
+        _project = project;
     }
 
     public string Identity => _identity;
     public LunetHostContext Context => _context;
+
+    /// <summary>Registro estruturado de cada invoke (LUN-R31).</summary>
+    public IReadOnlyList<LunetCapabilityProvenanceEntry> Provenance
+    {
+        get
+        {
+            lock (_gate)
+                return _provenance.ToArray();
+        }
+    }
 
     public IReadOnlyList<string> Grants
     {
@@ -257,27 +297,57 @@ public sealed class LunetHostSession : IDisposable
     {
         LunetHostCapability selected;
         CancellationTokenSource operation;
+        var target = ExtractTarget(input);
+        string resultCode;
 
         lock (_gate)
         {
-            if (_closed) return LunetHostResponse.HostFailure("SESSION_CLOSED");
+            if (_closed)
+            {
+                RecordProvenance(capability, target, "SESSION_CLOSED");
+                return LunetHostResponse.HostFailure("SESSION_CLOSED");
+            }
 
-            var available = _capabilities
-                .Where(c => c.Id == capability && Available(c))
-                .OrderByDescending(c => c.Version)
-                .ToArray();
-            if (available.Length == 0)
+            var byId = _capabilities.Where(c => c.Id == capability).ToArray();
+            if (byId.Length == 0)
+            {
+                RecordProvenance(capability, target, "CAPABILITY_UNAVAILABLE");
                 return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
+            }
 
-            selected = available.FirstOrDefault(c => Compatible(c.Version, minimumVersion))!;
+            var inContext = byId.Where(c => c.Scope.Contains(_context)).OrderByDescending(c => c.Version).ToArray();
+            if (inContext.Length == 0)
+            {
+                RecordProvenance(capability, target, "CAPABILITY_UNAVAILABLE");
+                return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
+            }
+
+            // host-api.v1: falta de grant, ausência ou scope → CAPABILITY_UNAVAILABLE (não revela a causa).
+            var granted = inContext.Where(c => c.RequiredPermissions.All(_grants.Contains)).ToArray();
+            if (granted.Length == 0)
+            {
+                RecordProvenance(capability, target, "CAPABILITY_UNAVAILABLE");
+                return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
+            }
+
+            selected = granted.FirstOrDefault(c => Compatible(c.Version, minimumVersion))!;
             if (selected is null)
+            {
+                RecordProvenance(capability, target, "VERSION_UNSUPPORTED");
                 return LunetHostResponse.HostFailure("VERSION_UNSUPPORTED");
+            }
 
             if (!selected.ValidateInput(input))
+            {
+                RecordProvenance(capability, target, "INVALID_INPUT");
                 return LunetHostResponse.CapabilityFailure("INVALID_INPUT");
+            }
 
             if (_active is not null)
+            {
+                RecordProvenance(capability, target, "CAPABILITY_UNAVAILABLE");
                 return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
+            }
 
             operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _active = operation;
@@ -288,28 +358,50 @@ public sealed class LunetHostSession : IDisposable
         try
         {
             var output = await selected.Handler(
-                new LunetCapabilityInvocation(_context, input),
+                new LunetCapabilityInvocation(_context, input, _project),
                 operation.Token).ConfigureAwait(false);
 
             lock (_gate)
             {
-                if (_activeRevoked) return LunetHostResponse.HostFailure("REVOKED");
+                if (_activeRevoked)
+                {
+                    resultCode = "REVOKED";
+                    RecordProvenance(capability, target, resultCode);
+                    return LunetHostResponse.HostFailure("REVOKED");
+                }
                 if (_closed || operation.IsCancellationRequested)
+                {
+                    resultCode = "CANCELLED";
+                    RecordProvenance(capability, target, resultCode);
                     return LunetHostResponse.HostFailure("CANCELLED");
+                }
             }
 
             if (!selected.ValidateOutput(output))
+            {
+                RecordProvenance(capability, target, "PROVIDER_CONTRACT_VIOLATION");
                 return LunetHostResponse.HostFailure("PROVIDER_CONTRACT_VIOLATION");
+            }
 
+            RecordProvenance(capability, target, "OK");
             return LunetHostResponse.Success(output);
         }
         catch (OperationCanceledException)
         {
             lock (_gate)
-                return LunetHostResponse.HostFailure(_activeRevoked ? "REVOKED" : "CANCELLED");
+                resultCode = _activeRevoked ? "REVOKED" : "CANCELLED";
+            RecordProvenance(capability, target, resultCode);
+            return LunetHostResponse.HostFailure(resultCode);
+        }
+        catch (LunetHostException ex)
+        {
+            // Erros tipados da capability (UNAVAILABLE, FORBIDDEN, NOT_FOUND, …) — canal distinto do Host (HAPI-006).
+            RecordProvenance(capability, target, ex.Code);
+            return LunetHostResponse.CapabilityFailure(ex.Code);
         }
         catch (Exception)
         {
+            RecordProvenance(capability, target, "EXECUTION_FAILED");
             return LunetHostResponse.CapabilityFailure("EXECUTION_FAILED");
         }
         finally
@@ -325,6 +417,33 @@ public sealed class LunetHostSession : IDisposable
             }
             operation.Dispose();
         }
+    }
+
+    private void RecordProvenance(string capability, string? target, string result)
+    {
+        lock (_gate)
+        {
+            _provenance.Add(new LunetCapabilityProvenanceEntry(
+                _identity,
+                capability,
+                target,
+                DateTimeOffset.UtcNow,
+                result));
+        }
+    }
+
+    private static string? ExtractTarget(JsonElement input)
+    {
+        if (input.ValueKind != JsonValueKind.Object) return null;
+        foreach (var name in new[] { "path", "fileName", "buildId", "name", "gameId" })
+        {
+            if (input.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String)
+            {
+                var value = el.GetString();
+                if (!string.IsNullOrWhiteSpace(value)) return name + "=" + value;
+            }
+        }
+        return null;
     }
 
     /// <summary>Operação cancel da Host API: cancela a invocação ativa sem fechar a sessão.</summary>
