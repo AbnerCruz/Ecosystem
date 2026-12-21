@@ -52,7 +52,7 @@ storage do produto. Publicá-lo como vault seria afirmar durabilidade que ele n�
 
 ## Provas exigidas para avançar
 
-1. contrato automatizado cria, salva, reabre e recusa conflito sem alterar os bytes;
+1. contrato automatizado e Chromium real criam, salvam, reabrem OPFS e recusam conflito sem alterar os bytes;
 2. `dotnet publish` do head e testes Core/Client verdes no CI;
 3. E2E Chromium editando pela UI e reabrindo o mesmo perfil;
 4. ensaio de fechamento abrupto, quota, exportação/recuperação e browsers suportados;
