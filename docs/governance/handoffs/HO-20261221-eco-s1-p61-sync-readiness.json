@@ -7,12 +7,12 @@
     "id": "codex-p61",
     "kind": "ai-agent"
   },
-  "task_id": "ECO-1107-P61",
+  "task_id": "ECO-1107",
   "component": "eco-sync",
   "state": "verifying",
   "branch": "codex/p61-sync-readiness-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
+  "commit": "c9e8ca581c940a61372fdf42c854ecb4066b8cd8",
   "pr": null,
   "files_changed": [
     "docs/distribution/eco-services-p61.md",
@@ -35,7 +35,7 @@
       "check": "git diff --check",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
+      "tested_commit": "c9e8ca581c940a61372fdf42c854ecb4066b8cd8",
       "evidence": "Nenhum erro de whitespace no conjunto de nove arquivos do commit."
     },
     {
@@ -58,7 +58,7 @@
   "decisions_required": [],
   "normative_sources": [
     "AGENTS.md",
-    "MANIFEST.md §0.1",
+    "MANIFEST.md",
     "docs/governance/addenda/ADD-0038-fundacao-eco.md",
     "docs/governance/protocolo-estudo-desenvolvimento.md",
     "docs/governance/definition-of-done.md",
@@ -94,7 +94,7 @@
   "reuse_assessment": [
     {
       "subject": "eco-sync-operational-readiness",
-      "status": "component-owned",
+      "status": "product-specific",
       "rationale": "A sonda pertence ao serviço Eco Sync e consulta suas duas autoridades reais. Não foi extraída uma abstração compartilhada sem segundo consumidor."
     }
   ]
