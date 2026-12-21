@@ -13,7 +13,7 @@
   "branch": "codex/p60-windows-artifact-20261221",
   "base_commit": "af2c19631bdb5ca715d23015ba3b7a8a8c3cbec2",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1220",
   "files_changed": [
     ".github/workflows/numa-dinamico-plataformas.yml",
     "docs/governance/handoffs/HO-20261221-numa-p60-windows-artifact.json"
