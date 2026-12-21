@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r40-migracao-backup",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:10:35Z",
+  "timestamp": "2026-12-21T13:10:56Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-r40",
     "kind": "ai-agent"
@@ -36,21 +36,22 @@
       "check": "dotnet test tests/Institution.Tests (SchemaMigrationTests + suíte)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10",
+      "tested_commit": "dbcfba4b83683e26310d582c19c535ae68e9b563",
       "evidence": "Após correção da corrida: 3 execuções locais, 93 passed / 5 skipped (bwrap). SchemaMigrationTests 5/5. O commit testado é o SHA após o push desta correção."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "22/22 checks PASS (CHK-ADR inclui ADR-0058 Proposto)."
+      "evidence": "22/22 checks PASS (CHK-ADR inclui ADR-0058 Proposto).",
+      "tested_commit": "dbcfba4b83683e26310d582c19c535ae68e9b563"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Reexecutar após o commit da correção.",
-      "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10"
+      "result": "passed",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] após isolamento do teto de schema por instância.",
+      "tested_commit": "dbcfba4b83683e26310d582c19c535ae68e9b563"
     }
   ],
   "known_issues": [
