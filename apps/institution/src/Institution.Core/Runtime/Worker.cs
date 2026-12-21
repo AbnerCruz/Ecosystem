@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Institution.Core.Application;
 using Institution.Core.Storage;
+using Microsoft.Data.Sqlite;
 
 namespace Institution.Core.Runtime;
 
@@ -152,20 +153,43 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             var creator = (string)t["created_by"]!;
             var actor = p.ActorFor(creator, null, correlation, depth);
             // Triggers act with their creator's current authority (recomputed now; revoked authority stops them).
-            p.Db.Write((c, tx) =>
+            var fired = p.Db.Write((c, tx) =>
             {
-                Authz.Require(c, tx, p.Clock, actor, "triggers.fire", Platform.OrgOf(c, tx, "agents", (string)t["agent_id"]!, "home_org_id"));
+                var agent = (string)t["agent_id"]!;
+                Authz.Require(c, tx, p.Clock, actor, "triggers.fire", Platform.OrgOf(c, tx, "agents", agent, "home_org_id"));
+                // A grant to schedule an agent is not a grant to observe another conversation.
+                // Check the current message authority in this same transaction, including for wildcard rules.
+                if (!CanObserveConversationEvent(c, tx, actor, agent, input["event"] as JsonObject))
+                    return false;
                 var trig = new Ctx(p, actor with { Kind = "service" }, c, tx);
-                p.EnqueueRun(trig, (string)t["agent_id"]!, null, $"trigger:{t["kind"]}:{t["id"]}", input, dedupe);
-                return 0;
+                p.EnqueueRun(trig, agent, null, $"trigger:{t["kind"]}:{t["id"]}", input, dedupe);
+                return true;
             });
-            p.NotifyEvents();
+            if (fired) p.NotifyEvents();
         }
         catch (DomainException ex)
         {
             p.Db.Write((c, tx) => { Journal.Audit(c, tx, p.Clock, null, "triggers.fire", null, new JsonObject { ["trigger"] = (string)t["id"]! }, "error:" + ex.Code); return 0; });
         }
         after?.Invoke();
+    }
+
+    private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject? ev)
+    {
+        var type = ev?["type"]?.GetValue<string>();
+        if (type is not ("conversation.created" or "message.created")) return true;
+        var subject = ev?["subject_id"]?.GetValue<string>();
+        // Resolve the actual conversation from its canonical rows, rather than trusting an event payload.
+        var conversation = type == "conversation.created"
+            ? Db.Scalar(c, tx, "SELECT id FROM conversations WHERE id=$s", ("$s", subject)) as string
+            : Db.Scalar(c, tx, "SELECT conversation_id FROM messages WHERE id=$s", ("$s", subject)) as string;
+        if (conversation is null) return false;
+
+        bool Member(string principal) => Db.Scalar(c, tx,
+            "SELECT 1 FROM participants WHERE conversation_id=$c AND principal_id=$p",
+            ("$c", conversation), ("$p", principal)) is not null;
+        // The institutional owner can observe conversations, but its agent cannot inherit that privilege.
+        return Member(agent) && (creator.IsOwner || Member(creator.PrincipalId));
     }
 
     public void Dispose() { _lock?.Dispose(); }
