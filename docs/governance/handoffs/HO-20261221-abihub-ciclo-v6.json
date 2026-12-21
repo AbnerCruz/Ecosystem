@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-ciclo-v6",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T08:43:16.378Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abi-site-approval-reader",
+  "base_commit": "d32fbcfac767667c536559ef7e4290fea7bf4a3e",
+  "commit": "502d805cb729ed3c99cb17a122594e569db804c8",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1198",
+  "files_changed": [
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/reconcile.py",
+    "apps/abi-site/test_reconcile.py",
+    "docs/governance/handoffs/HO-20261221-abihub-ciclo-v6.json"
+  ],
+  "work_completed": [
+    "O ciclo de publicação reconhece a v6 conhecida antes de ler o cursor ou procurar aprovações. Também recupera a retirada interrompida sem APK, exigindo as três páginas originais sob trava. Encerra o ciclo após a retirada, sem promover ou avançar o cursor."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -v em apps/abi-site",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "502d805cb729ed3c99cb17a122594e569db804c8",
+      "evidence": "4 regressões reproduzidas na base. 83/83 passaram em 41,577 s com diretórios temporários, Android simulado e HTTP local. Inclui cursor corrompido, registro vazio, página modificada e resposta externa obsoleta."
+    },
+    {
+      "check": "GET externo HTTPS em 21/12/2026",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "502d805cb729ed3c99cb17a122594e569db804c8",
+      "evidence": "Em leitura, / e /atualizacoes/ retornaram 200 sem link APK e /Abihub.apk 404 com zero bytes. TLS válido. Não há arquivo público para comparar."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1198/checks"
+    }
+  ],
+  "known_issues": [
+    "Caso a confirmação externa da retirada falhe, a árvore limpa permanece e precisa de reconferência. Nenhum agendador foi ativado na VPS."
+  ],
+  "blockers": [
+    "A alfa continua sem comprovação de lançamento conectado e instalação normal exigida por #1182."
+  ],
+  "next_actions": [
+    "Verificar a candidata exata em Android compatível, registrar aprovação vinculada aos hashes e validar o ciclo pelo receptor autorizado antes da promoção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A identificação da v6 usa o receptor existente. O registro continua sendo a autoridade para qualquer promoção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Bancada local separada da leitura pública e da instalação no Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem chave, credencial de produção ou mudança remota do site."
+    }
+  ]
+}
