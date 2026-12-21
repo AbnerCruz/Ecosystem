@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-lunet-l2-capabilities",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:10:00Z",
+  "timestamp": "2026-12-21T14:12:00Z",
   "agent": {
     "id": "cursor-lunet-l2",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-l2-capabilities-host-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
+  "commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/AgentsChat.md",
@@ -44,25 +44,29 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter FullyQualifiedName~LunetCapabilityHost",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
       "evidence": "11 testes (host + L2) passaram."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
       "evidence": "1561 testes passaram (suíte Lunet completa)."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
       "evidence": "22 checks locais passaram, inclusive CHK-REGISTRY com os novos contratos."
     },
     {
-      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root <work> --files <diff>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit com --base-root da main e --combined-root do trabalho; esperado gate=ok com ADR-0012/0024 em normative_sources."
+      "result": "passed",
+      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
+      "evidence": "gate=ok; criticality=critical (architecture: provides/permissions em ecosystem.json); requires_owner=false (ADD-0035)."
     }
   ],
   "known_issues": [
