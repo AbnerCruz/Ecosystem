@@ -76,6 +76,8 @@ EOF
         self.assertNotEqual(0, self.invoke(signer=no_v2).returncode)
         wrong_cert = self.command("wrong-cert", "#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Signer #1 certificate SHA-256 digest: 00'\n")
         self.assertNotEqual(0, self.invoke(signer=wrong_cert).returncode)
+        multiple = self.command("multiple", f"#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Signer #1 certificate SHA-256 digest: {CERT.lower()}'; echo 'Signer #2 certificate SHA-256 digest: {CERT.lower()}'\n")
+        self.assertNotEqual(0, self.invoke(signer=multiple).returncode)
 
     def test_rejects_invalid_or_mismatched_version_code(self):
         self.assertNotEqual(0, self.invoke(code="0").returncode)

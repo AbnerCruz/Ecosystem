@@ -53,7 +53,9 @@ grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$signers
   echo "APK Signature Scheme v2 verification failed" >&2; exit 5;
 }
 expected=$(tr -d '[:space:]:\r' < "$expected_certificate_file" | tr '[:lower:]' '[:upper:]')
-actual=$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$signers" | head -1 | tr -d '[:space:]:\r' | tr '[:lower:]' '[:upper:]')
+mapfile -t signer_digests < <(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$signers")
+[[ "${#signer_digests[@]}" -eq 1 ]] || { echo "Expected exactly one APK signer" >&2; exit 5; }
+actual=$(tr -d '[:space:]:\r' <<<"${signer_digests[0]}" | tr '[:lower:]' '[:upper:]')
 [[ -n "$expected" && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; exit 5; }
 
 sha256sum "$apk"
