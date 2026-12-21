@@ -59,6 +59,8 @@ public sealed class ApkView : UserControl
     {
         package = package.Trim();
         if (!OfflineGameApkBuilder.ValidPackage(package)) throw new ArgumentException("Use o formato com.exemplo.meujogo (letras minúsculas, números e pontos).");
+        // LUN-R21: after publication the Android PackageId is locked (GameIdentity).
+        GameIdentity.EnsureCanChangePackageId(Project.Manifest, package);
         SaveManifest(m => m.PackageId = package);
     }
 

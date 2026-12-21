@@ -12,6 +12,15 @@ public sealed class ProjectManifest
     public string Name { get; set; } = "";
     public string GameId { get; set; } = Guid.NewGuid().ToString("D");
     public string PackageId { get; set; } = "";
+    /// <summary>Optional stable publisher identity (LUN-R21). Absent on older manifests.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeveloperId { get; set; }
+    /// <summary>PackageId locked when this game was published; null means not yet published (LUN-R21).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PublishedPackageId { get; set; }
+    /// <summary>UTC instant of the publication that locked <see cref="PublishedPackageId"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? PublishedAtUtc { get; set; }
     public string Version { get; set; } = "0.1.0";
     public string FrameworkVersion { get; set; } = "0.1.0";
     public string EntryPoint { get; set; } = "Game.cs";

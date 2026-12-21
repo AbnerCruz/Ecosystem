@@ -1,0 +1,104 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l1-r21-identidade-jogo",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:10:00Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-r21",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-21",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l1-r21-identidade-jogo-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/ProjectManifest.cs",
+    "apps/lunet2d/src/Lunet.Core/GameIdentity.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/GameIdentityTests.cs",
+    "apps/lunet2d/AgentsChat.md",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r21-identidade-jogo.json"
+  ],
+  "work_completed": [
+    "LUN-R21 (L1): identidade de jogo/publicador — DeveloperId e marca de publicação (PublishedPackageId/PublishedAtUtc) em ProjectManifest, retrocompatíveis.",
+    "GameIdentity encapsula validação de GameId/PackageId/DeveloperId, bloqueio de troca de PackageId após publicação e RecordPublication idempotente.",
+    "ApkView.SetPackage aplica EnsureCanChangePackageId e recusa alteração pós-publicação com ProjectException clara (BuildAsync intocado).",
+    "GameIdentityTests cobre retrocompatibilidade, troca antes/depois da publicação (Core e ApkView.SetPackage) e validações."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1585 testes passaram (incluindo GameIdentityTests)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Rodar após o commit do handoff e atualizar este registro."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): a imutabilidade do PackageId e o feedback em ApkView.SetPackage não foram validados no aparelho; não alegar DEVICE.",
+    "RecordPublication ainda não é chamado automaticamente por BuildAsync (frente R16 paralela); a marca de publicação é API de domínio pronta para o fluxo de publicação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo integrador automático quando CI do Product estiver verde.",
+    "Frentes L1 paralelas (R14/R15/R16/R17/R19) podem consumir GameIdentity.RecordPublication quando o fluxo de publicação local existir."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-unica-avalonia.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "PackageId publicado tem uma marca canônica no manifesto (PublishedPackageId); GameIdentity é a regra de domínio única."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Nenhuma dependência de Hub, conta ou rede; identidade local no lunet.json."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless/CI não é aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e consistency check registrados com evidência."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Sem exigir distribuição do Hub; metadados ficam no projeto local."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-game-identity",
+      "status": "product-specific",
+      "rationale": "Regra de PackageId/DeveloperId do Lunet; sem segundo consumidor fora do Product."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "Fatia L1 autorizada (LUN-R21): metadados e regra de domínio local, sem governança, versão, distribuição ou chave de assinatura."
+  }
+}
