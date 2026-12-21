@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-abihub-publicacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T00:02:48Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-abihub-publication",
+  "base_commit": "e96a93b999760d3c749068150e1f20ec0520fbb8",
+  "commit": "d9672c4200a28153256fb7092fa2799e5b7bf62a",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/abihub_proof.py",
+    "apps/abi-site/build.py",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_launch.py",
+    "apps/abi-site/test_publish.py",
+    "docs/governance/handoffs/HO-20261220-eco-s1-abihub-publicacao.json"
+  ],
+  "work_completed": [
+    "Pedido em #1113, comentário 7896162990, e incidente #1182. Ramo sobre o #1184, independente do empacotamento do #1183. O verificador Android da base foi preservado.",
+    "O preparo vincula pacote, versão, certificado, SHA-256 do APK, duas partidas, hash do verificador e conteúdo do site. Envio e recebimento conferem a aprovação independente. O receptor verifica a cópia temporária e a leitura externa após a troca atômica.",
+    "Em falha, o retorno exige aprovação vigente e nova conferência. Sem versão elegível, a página continua disponível sem o download. A v6 é inelegível."
+  ],
+  "verification": [
+    {
+      "check": "cd apps/hub && python3 -B -m unittest discover -s ../abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d9672c4200a28153256fb7092fa2799e5b7bf62a",
+      "evidence": "22 testes na composição com o verificador do #1184, incluindo os 18 cenários do CLI Android simulado. Reaproveitados após confirmar igualdade byte a byte de todos os arquivos executáveis, testes e script. Somente documentação e registro foram ajustados para revisão. HTTP em loopback e diretórios descartáveis em Linux. Casos de prova ausente, hash trocado, envio parcial, v6, concorrência, revisão do verificador, revogação e retorno."
+    },
+    {
+      "check": "git diff --check e conferência do conjunto de arquivos sobre #1184",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d9672c4200a28153256fb7092fa2799e5b7bf62a",
+      "evidence": "Árvore-base f9845cb84f70461a2c6af28a89c3043bfb042b1d. Verificador Android inalterado no blob 7712ffe7c4cf6977fb2b83baafbf1563fd8eb416. Nenhum delta nos arquivos do #1183 ou em workflows."
+    }
+  ],
+  "known_issues": [
+    "Sem teste de APK assinado real, Android instalado ou leitura do site público nesta etapa. A variação de rede, a retomada, os avisos de instalação e a jornada de cadastro têm verificações próprias.",
+    "Os conectores operacionais de aprovação, transferência e leitura externa não fazem parte deste PR. Sem eles não há ativação automática. Uma interrupção abrupta do executor exige reconferência externa."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar a composição empilhada sobre o #1184. Para a entrega real, o operador autorizado precisa conferir o APK final assinado no Android e confirmar os mesmos bytes pelo GET público antes de anunciar disponibilidade."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro da base, dos arquivos, do resultado e das evidências locais."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão, assinatura ou fluxo de release."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Android simulado e HTTP em loopback distintos da validação real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Commit do código vinculado à composição local verificada."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso do gerador do site e da prova de duas partidas do produto."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-verified-publication",
+      "status": "product-specific",
+      "rationale": "O verificador, a identidade e as páginas servidas são próprios do Abihub. Não há serviço ou infraestrutura nova."
+    }
+  ]
+}
