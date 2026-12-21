@@ -123,6 +123,29 @@ class PublicationTests(unittest.TestCase):
                                              self.records.get, self.get))
         self.assertEqual([404, 200], [s for path, s, _ in self.history if path == '/Abihub.apk'])
 
+    def test_first_public_code_nine_can_start_from_blank_without_update_pair(self):
+        self.signed.write_bytes(b'first public alpha fixture')
+        os.environ['PILOT_CODE'] = '9'
+        evidence = p.prepare(self.signed, self.work)
+        approval = p.Approval('public-alpha-9', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        self.assertEqual(evidence.sha256,
+                         p.activate(self.base, self.incoming, approval,
+                                    self.records.get, self.get))
+
+    def test_blank_site_does_not_turn_code_above_nine_into_clean_install(self):
+        self.signed.write_bytes(b'candidate after public alpha fixture')
+        os.environ['PILOT_CODE'] = '10'
+        evidence = p.prepare(self.signed, self.work)
+        approval = p.Approval('candidate-10-without-upgrade', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        with self.assertRaisesRegex(p.Refused, 'Missing update evidence'):
+            p.activate(self.base, self.incoming, approval,
+                       self.records.get, self.get)
+        self.assert_offline_download()
+
     def upload(self, files):
         self.incoming.mkdir()
         for name, data in files.items():

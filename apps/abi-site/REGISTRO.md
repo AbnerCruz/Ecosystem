@@ -27,6 +27,8 @@ decisão manual ao pacote, certificado, versionCode e bytes candidato; o recepto
 liga o hash anterior aos bytes ativos. Um campo sem o outro, uma referência de
 outra decisão ou o reaproveitamento da decisão ativa são rejeitados. Não existe
 função pública para fabricar uma aprovação a partir dos dois hashes.
+O código 9 é a primeira alfa pública canônica; qualquer decisão com
+`version_code > 9` é inválida sem os dois campos, inclusive se o site estiver vazio.
 
 Este módulo não escreve decisões, não examina avisos do instalador e não inicia
 serviço. Os testes usam registros sintéticos, identidade simulada e HTTP local.

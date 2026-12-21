@@ -123,7 +123,7 @@ class ManualReleaseTests(unittest.TestCase):
 
     def test_pending_higher_version_is_never_overwritten(self):
         c = self.c
-        newer = c.next_record(10)
+        newer = c.next_record(10, upgrade_from=self.digest)
         def reject(path, limit):
             return (200, b'stale') if (c.live / p.APK).read_bytes() != (
                 self.bench / p.APK).read_bytes() else c.get(path, limit)

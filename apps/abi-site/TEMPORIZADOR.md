@@ -44,6 +44,8 @@ Quando já existe APK aprovado no site, a candidata precisa trazer no registro u
 nova decisão manual, com referência opaca própria e o SHA ativo. Sem ela, o ciclo
 falha antes da troca e preserva a versão pública. A aprovação da candidata deve ocorrer somente depois
 de testar instalação por cima, versão crescente, dados e sessão preservados.
+O piso não desaparece quando o download é retirado: acima do código 9, o registro
+continua obrigado a identificar o APK anterior e a nova decisão manual.
 
 A suíte usa cliente e autoridade simulados. Antes de ativar, comprove o
 canal externo e as permissões da instalação real numa área separada.

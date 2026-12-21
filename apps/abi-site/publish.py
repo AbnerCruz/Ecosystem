@@ -132,6 +132,11 @@ def _validate_approval(digest, approval):
             evidence.starts != launches(evidence.sha256)):
         raise Refused('Invalid pilot evidence')
     pair = (evidence.upgrade_from_sha256, evidence.upgrade_approval_reference)
+    # Code 9 is the canonical first public alpha. A later code is an update
+    # even if the site was withdrawn or is temporarily blank; removing the APK
+    # must never turn a candidate back into a clean-install decision.
+    if evidence.version_code > 9 and pair == (None, None):
+        raise Refused('Missing update evidence after the public alpha')
     if pair != (None, None):
         previous, reference = pair
         if (type(previous) is not str or not re.fullmatch('[a-f0-9]{64}', previous)

@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/p62-upgrade-proof-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
+  "commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1215",
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
@@ -28,21 +28,21 @@
   ],
   "work_completed": [
     "P62 · A publicação automática do Abihub agora diferencia instalação limpa de atualização. Uma candidata que substitui o APK ativo exige nova decisão manual do registro protegido, ligada ao hash anterior, ao candidato, ao versionCode, ao pacote e ao assinante já verificados.",
-    "P62 · O receptor preserva a versão pública quando a decisão está ausente, aponta para outros bytes, repete a decisão ativa ou não corresponde à referência protegida. Não há gerador público de recibo nem alegação de assinatura ou anti-replay inexistente."
+    "P62 · O receptor preserva a versão pública quando a decisão está ausente, aponta para outros bytes, repete a decisão ativa ou não corresponde à referência protegida. O código 9 é o piso público: toda candidata superior exige decisão de atualização mesmo se o site estiver vazio ou o APK tiver sido retirado. Não há gerador público de recibo nem alegação de assinatura ou anti-replay inexistente."
   ],
   "verification": [
     {
       "check": "python3 -m unittest discover -s apps/abi-site -p 'test_*.py'",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
-      "evidence": "106/106 testes passaram em 44,476 s. A regressão prova recusa sem decisão de atualização, com hash anterior divergente, referência de outra decisão e tentativa de reutilizar a decisão ativa; depois prova a troca com nova decisão manual protegida."
+      "tested_commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
+      "evidence": "108/108 testes passaram em 48,638 s. A regressão prova recusa sem decisão de atualização, com hash anterior divergente, referência de outra decisão, tentativa de reutilizar a decisão ativa e código 10 sem par sobre site vazio; prova também que o código 9 pode ser a primeira publicação sem par e que a troca válida exige nova decisão manual protegida."
     },
     {
       "check": "git diff --check",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "b7ef27958884d45f450d0077dc290305fa7d3f48",
+      "tested_commit": "9f1168b6cb26e72228a8d3f5fe2c695fd458fe94",
       "evidence": "Nenhum erro de whitespace no delta de implementação e documentação."
     },
     {

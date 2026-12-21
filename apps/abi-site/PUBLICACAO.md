@@ -54,6 +54,11 @@ exigindo código superior. A aprovação da primeira alfa pode omitir os dois ca
 pois não substituía outra versão aprovada. Uma cópia limpa do site não transforma
 uma prova de instalação limpa em prova de atualização.
 
+O `versionCode` 9 é a primeira alfa pública canônica. Todo código superior a 9
+exige os dois campos de atualização mesmo quando o site estiver limpo, o APK tiver
+sido retirado ou a decisão anterior estiver revogada. A ausência temporária do
+download não reinicia a história do canal.
+
 Não há assinatura criptográfica adicional nem um ledger global de nonces: a
 autenticidade e a unicidade operacional dependem do registro pertencente ao UID
 separado. Portanto, este contrato não chama a referência de prova criptográfica
