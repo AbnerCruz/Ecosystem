@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-consumir-marcador-download",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:48:24Z",
+  "agent": {
+    "id": "codex-hub-review",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/p42-consume-download-marker-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": "10bf51e9d34d4cab1c97e1f61cc41105128ccd4d",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1212",
+  "files_changed": [
+    "apps/hub/src/Hub.Core/ArtifactTransferSession.cs",
+    "apps/hub/src/Hub.Android/ArtifactDownloadService.cs",
+    "apps/hub/tests/Hub.Tests/ArtifactTransferSessionTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-consumir-marcador-download.json"
+  ],
+  "work_completed": [
+    "P42 · A recuperação de um download interrompido agora informa se realmente consumiu o estado ocioso; o host Android remove o marcador durável somente nesse caso. Assim, uma única interrupção não volta a ser anunciada em todas as aberturas futuras do Abihub.",
+    "A recuperação não remove o marcador de uma transferência ainda ativa e continua sem reutilizar o APK verificado de outra tentativa."
+  ],
+  "verification": [
+    {
+      "check": "ArtifactTransferSessionTests.ProcessRecoveryDoesNotReuseVerifiedFileOrResumeAndCannotOverwriteActiveState",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A regressão exige sucesso apenas na primeira transição Idle → Finished e recusa consumo repetido ou durante nova transferência. O executor desta revisão não possui dotnet; o teste deve ser executado pelo hub-ci do PR."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Diff sem erros de whitespace na branch baseada em 447fb25a."
+    }
+  ],
+  "known_issues": [
+    "Sem SDK .NET/Android neste executor; compilação e teste permanecem para o CI oficial. Isso não é validação em aparelho.",
+    "A Biblioteca ainda só possui confiança de instalação aprovada para Lunet2D; instalar ou atualizar Numa exige identidade, certificado e decisão canônica próprios, que esta correção não inventa."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar hub-ci e consistency no PR e revisar o estado combinado com a main.",
+    "Após P60 publicar um APK Numa elegível, registrar a identidade/certificado pelo fluxo de decisão e provar instalação e atualização reais pelo Abihub sem declarar CI como DEVICE."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/distribution/direct-releases.md",
+    "docs/architecture/distribution.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O marcador continua sendo a única evidência durável de uma transferência sem resultado e passa a ser consumido uma única vez."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "A mudança é local ao Hub e não cria dependência de runtime ou distribuição nos Products."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O handoff distingue regressão automatizada de validação Android em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Conclusão fica em revisão até o CI oficial executar a suíte."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-download-recovery",
+      "status": "product-specific",
+      "rationale": "A projeção e o marcador pertencem ao serviço Android de download do Abihub; não há segundo consumidor que justifique extração."
+    }
+  ]
+}

@@ -150,11 +150,14 @@ public sealed class ArtifactTransferSessionTests
     [Fact]
     public void ProcessRecoveryDoesNotReuseVerifiedFileOrResumeAndCannotOverwriteActiveState()
     {
-        var session = new ArtifactTransferSession(); session.RecoverInterrupted();
+        var session = new ArtifactTransferSession();
+        Assert.True(session.RecoverInterrupted());
         Assert.False(session.Status.Active);
         Assert.Equal(ArtifactDownloadError.Interrupted, session.Status.Result!.Error);
         Assert.Null(session.Status.Result.LocalPath); Assert.Null(session.Status.Choice);
-        var operation = Queue(session); session.RecoverInterrupted();
+        Assert.False(session.RecoverInterrupted());
+        var operation = Queue(session);
+        Assert.False(session.RecoverInterrupted());
         Assert.True(session.Status.Active); Assert.Equal(operation, session.Status.Operation);
     }
 }
