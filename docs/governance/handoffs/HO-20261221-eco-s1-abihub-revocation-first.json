@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-abihub-revocation-first",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T05:42:06.141Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abi-site-approval-reader",
+  "base_commit": "d64b83b79a3a1128696ecbf13690c0b1a869f7cc",
+  "commit": "b520765c3df46aff478f9facd1dc3c71b38e2300",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1198",
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/reconcile.py",
+    "apps/abi-site/test_launch.py",
+    "apps/abi-site/test_reconcile.py",
+    "apps/hub/tools/check-pilot-launch.sh",
+    "docs/governance/handoffs/HO-20261221-eco-s1-abihub-revocation-first.json"
+  ],
+  "work_completed": [
+    "P11 / #1182. Consultar e reconfirmar a revogação do APK ativo antes de ler cursor ou outros registros. A falha de consulta do próprio ativo continua sem autorizar a retirada.",
+    "Na recusa por timeout com destino exato, medir tempo e quadros do mesmo processo sem novo lançamento, sem expor a tela e sem emitir recibo."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site, bash -n e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b520765c3df46aff478f9facd1dc3c71b38e2300",
+      "evidence": "74 testes passaram em 30,392 s. Antes, quatro falhas de retirada e cinco casos de diagnóstico falharam. HTTP local com troca real em diretório temporário e Android simulado."
+    },
+    {
+      "check": "CI oficial sobre o head e combinação com a base",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1198/checks"
+    }
+  ],
+  "known_issues": [
+    "A contagem indica renderização, sem provar interação. A nova revisão exige nova preparação da candidata. Nenhuma alteração em produção."
+  ],
+  "blockers": [
+    "A alfa 9 não comprovou duas partidas conectadas nem conclusão pelo instalador. O registro independente e a leitura externa autenticada não foram ativados."
+  ],
+  "next_actions": [
+    "Rever o resultado combinado e rodar a sonda com os mesmos bytes assinados em Android 13 compatível, preservando a recusa por timeout."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Revogação exige resposta explícita e segunda consulta sob a trava do destino."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais usam Android simulado. A comprovação da release fica separada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes de recusa e retirada passaram, sem alegação de publicação ou integração."
+    }
+  ]
+}
