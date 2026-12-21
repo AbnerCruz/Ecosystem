@@ -1134,6 +1134,13 @@ static class Checks
         if (!text.Contains("pull_request_target:")) c.R.Fail(id, $"{wf}: precisa rodar em pull_request_target (definição da main, não a do PR)");
         if (!File.Exists(c.P(".github/integrator/simulate.sh")) || !(File.Exists(c.P(".github/workflows/consistency.yml")) && File.ReadAllText(c.P(".github/workflows/consistency.yml")).Contains("bash .github/integrator/simulate.sh")))
             c.R.Fail(id, "consistency.yml precisa rodar .github/integrator/simulate.sh (efeito do integrador no git, ADR-0015)");
+        foreach (var duplicatePrPush in new[] { "consistency.yml", "institution-ci.yml" })
+        {
+            var path = c.P($".github/workflows/{duplicatePrPush}");
+            var workflow = File.Exists(path) ? File.ReadAllText(path) : "";
+            if (!Regex.IsMatch(workflow, @"(?m)^  push:\r?\n    branches: \[main\](?:\r?\n|$)"))
+                c.R.Fail(id, $".github/workflows/{duplicatePrPush}: push precisa ficar limitado à main; branches de PR já são cobertas por pull_request e não podem duplicar a fila");
+        }
         if (!text.Contains("--integration-plan")) c.R.Fail(id, $"{wf}: precisa decidir a fila com --integration-plan (lógica testada)");
         if (!Regex.IsMatch(sh, @"--integration-gates --base-root \. ")) c.R.Fail(id, $"{script}: a classificação precisa usar a política e as regras da main (--integration-gates --base-root .)");
         if (!sh.Contains("cd ../work && dotnet run \"$trusted/tests/consistency/Check.cs\"")) c.R.Fail(id, $"{script}: falta o checker confiável (checks da main sobre a árvore candidata)");
@@ -2992,6 +2999,10 @@ static class SelfTest
             r => Replace(r, ".github/workflows/lunet2d-ci.yml", "  workflow_call:\n", "  workflow_call_removido:\n")),
         new("CI deixa de simular o integrador", "CHK-INTEGRATION",
             r => Replace(r, ".github/workflows/consistency.yml", "        run: bash .github/integrator/simulate.sh\n", "        run: echo pulado\n")),
+        new("consistency volta a duplicar push de branch e pull_request", "CHK-INTEGRATION",
+            r => Replace(r, ".github/workflows/consistency.yml", "    branches: [main]\n", "    branches: [feature]\n")),
+        new("institution-ci volta a duplicar push de branch e pull_request", "CHK-INTEGRATION",
+            r => Replace(r, ".github/workflows/institution-ci.yml", "    branches: [main]\n", "    branches: [feature]\n")),
         new("política de integração ausente", "CHK-INTEGRATION",
             r => File.Delete(Path.Combine(r, "docs", "governance", "integration-policy.json"))),
         new("control plane fora das zonas críticas (o checker poderia se autoaprovar)", "CHK-INTEGRATION",

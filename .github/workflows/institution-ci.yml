@@ -2,6 +2,7 @@ name: institution-ci
 
 on:
   push:
+    branches: [main]
     paths:
       - 'apps/institution/**'
       - '.github/workflows/institution-ci.yml'

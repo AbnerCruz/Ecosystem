@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p63-reduzir-fila-actions",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:35:00Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "P63-1",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/p63-main-only-push-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/consistency.yml",
+    ".github/workflows/institution-ci.yml",
+    "tests/consistency/Check.cs",
+    "docs/governance/handoffs/HO-20261221-p63-reduzir-fila-actions.json"
+  ],
+  "work_completed": [
+    "Restringe os eventos push de consistency e institution-ci à main, preservando pull_request, workflow_call e workflow_dispatch.",
+    "Evita que cada push de uma branch com PR gere um segundo par de jobs para o mesmo head SHA.",
+    "Acrescenta guarda e self-tests no checker confiável para impedir a regressão dos dois workflows."
+  ],
+  "verification": [
+    {
+      "check": "inspeção estrutural dos gatilhos e self-tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os dois workflows contêm branches: [main] sob push; os casos de self-test substituem main por feature e devem ser detectados por CHK-INTEGRATION."
+    },
+    {
+      "check": "consistency no head exato",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O executor local não possui SDK .NET 10; o workflow do PR executará Check.cs, os self-tests e a simulação do integrador."
+    }
+  ],
+  "known_issues": [
+    "A mudança evita novos jobs duplicados, mas não cancela os jobs antigos já enfileirados.",
+    "workflow_run ainda pode produzir rajadas para o integrador; essa causa é auditada em frente separada e não é alterada aqui."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar consistency no head exato e confirmar que cada push de branch com PR produz apenas o evento pull_request.",
+    "Integrar pelo fluxo oficial; não cancelar jobs obrigatórios, releases, deploys ou heads atuais."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "Não altera produto, dados, versão, estágio, release, deploy ou produção; apenas elimina eventos de CI duplicados."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Os eventos pull_request e workflow_call continuam presentes; o integrador ainda testa o estado combinado e main continua coberta por push."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O comportamento esperado ganhou guarda estrutural e dois self-tests no checker confiável."
+    }
+  ],
+  "cost": "Reduz consumo de GitHub Actions; não cria serviço, runner ou custo externo.",
+  "reuse_assessment": [
+    {
+      "subject": "main-only-push-for-pr-workflows",
+      "status": "possible-candidate",
+      "rationale": "O padrão serve a workflows que já cobrem branches de desenvolvimento por pull_request e precisam de push somente em main; não foi aplicado em massa sem auditoria."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": ["control-plane"],
+    "reason": "Altera consistency.yml e o próprio checker confiável; a política exige revisão do proprietário no head exato antes da integração."
+  }
+}
