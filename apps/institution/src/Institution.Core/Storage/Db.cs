@@ -19,7 +19,7 @@ public sealed class Db
         _cs = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, DefaultTimeout = 30 }.ToString();
         using var c = Open();
         Exec(c, null, "PRAGMA journal_mode=WAL;");
-        Migrations.Apply(c);
+        Migrations.Apply(c, path);
     }
 
     public SqliteConnection Open()
@@ -96,19 +96,87 @@ public sealed class Db
 
 public static class Migrations
 {
-    public const int Current = 1;
+    /// <summary>Highest schema this build can open or produce. Fresh installs land here; existing DBs upgrade step by step.</summary>
+    public const int Current = 2;
 
-    public static void Apply(SqliteConnection c)
+    /// <summary>Test-only: force Apply to treat a lower ceiling as current (e.g. seed a v1 file).</summary>
+    internal static int? OverrideCurrent;
+
+    /// <summary>Test-only: invoked with the target step number immediately before that step's transaction begins.</summary>
+    internal static Action<int>? BeforeApplyingStep;
+
+    internal static int EffectiveCurrent => OverrideCurrent ?? Current;
+
+    public static string PreMigrationBackupDir(string dbPath) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "backups", "pre-migration");
+
+    public static string PreMigrationBackupPath(string dbPath, int fromVersion, int toVersion) =>
+        Path.Combine(PreMigrationBackupDir(dbPath), $"institution-pre-v{fromVersion}-to-v{toVersion}.db");
+
+    public static void Apply(SqliteConnection c, string dbPath)
     {
         Db.Exec(c, null, "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)");
+        var target = EffectiveCurrent;
         var v = Convert.ToInt32(Db.Scalar(c, null, "SELECT COALESCE(MAX(version),0) FROM schema_version"));
-        if (v > Current) throw new InvalidOperationException($"Database schema {v} is newer than this build ({Current}). Roll forward or restore a backup.");
-        if (v < 1)
+        if (v > target)
+            throw new InvalidOperationException($"Database schema {v} is newer than this build ({target}). Roll forward or restore a backup.");
+        if (v == target) return;
+
+        // Existing user data (schema >= 1): consistent online snapshot before any pending step.
+        // Fresh install (v == 0) has nothing to preserve — no pre-migration backup.
+        string? backupPath = null;
+        if (v >= 1)
         {
+            backupPath = PreMigrationBackupPath(dbPath, v, target);
+            Directory.CreateDirectory(PreMigrationBackupDir(dbPath));
+            if (File.Exists(backupPath)) File.Delete(backupPath);
+            Db.Exec(c, null, "VACUUM INTO $f", ("$f", backupPath));
+        }
+
+        while (v < target)
+        {
+            var next = v + 1;
+            BeforeApplyingStep?.Invoke(next);
             using var tx = c.BeginTransaction();
-            Db.Exec(c, tx, V1);
-            Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES (1)");
-            tx.Commit();
+            try
+            {
+                ApplyStep(c, tx, next, backupPath);
+                Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES ($v)", ("$v", next));
+                tx.Commit();
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { /* connection may already be broken */ }
+                throw;
+            }
+            v = next;
+        }
+    }
+
+    static void ApplyStep(SqliteConnection c, SqliteTransaction tx, int version, string? backupPath)
+    {
+        switch (version)
+        {
+            case 1:
+                Db.Exec(c, tx, V1);
+                break;
+            case 2:
+                // Synthetic V2 (MAI-R40): bookkeeping for upgrades; proves 1→2 without rewriting V1 tables.
+                Db.Exec(c, tx, """
+CREATE TABLE schema_upgrade_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_version INTEGER NOT NULL,
+  to_version INTEGER NOT NULL,
+  backup_path TEXT,
+  applied_at TEXT NOT NULL
+);
+""");
+                Db.Exec(c, tx,
+                    "INSERT INTO schema_upgrade_log(from_version,to_version,backup_path,applied_at) VALUES(1,2,$b,$t)",
+                    ("$b", backupPath), ("$t", DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")));
+                break;
+            default:
+                throw new InvalidOperationException($"No migration step defined for schema version {version}.");
         }
     }
 
