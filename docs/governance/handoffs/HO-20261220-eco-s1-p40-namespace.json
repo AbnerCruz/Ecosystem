@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p40-namespace",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T01:47:24.988Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/s1-p40-exclusive-release-namespaces",
+  "base_commit": "af2ffc0f8bae0cdb8a94cc08f091bf16522b8ec2",
+  "commit": "e43c8c535f594a15d20332c2810dcc490c4db760",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1189",
+  "files_changed": [
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/docs/catalogo-de-releases.md",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p40-namespace.json"
+  ],
+  "work_completed": [
+    "Contraprova: catálogo direto do Hub aceitava dois Products com o mesmo namespace de publicação ou com prefixos aninhados. Como o leitor filtra por StartsWith, uma release poderia pertencer a ambos.",
+    "Leitor rejeita namespace ambíguo por comparação ordinal, sem mudar a política de instalação, o arquivo de publicação vigente ou o catálogo histórico. Canal externo continua independente.",
+    "Regressão de integração do loader com dois casos e verificação do canal externo; documentação do comportamento fail-closed."
+  ],
+  "verification": [
+    {
+      "check": "Contraprova com namespaces iguais e aninhados, Hub.Tests",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "576fc19a7c7bb9f592f3284b4b40b654c8ff6e3e",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/50709637443/job/156476961312 — dois casos LibraryRefusesOneTagNamespaceForMultipleProducts falharam por Assert.True expected True, actual False (linha 272). Falha esperada antes da correção."
+    },
+    {
+      "check": "Hub-ci e consistency no estado final corrigido",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1189/checks"
+    }
+  ],
+  "known_issues": [
+    "Não há alegação de instalação, distribuição ou validação de aparelho. Não há ambiguidade observada no manifesto vigente; a contraprova usa dados sintéticos."
+  ],
+  "blockers": [
+    "PR filho de #1145, que depende de #1114; integrar somente na ordem de dependência aprovada."
+  ],
+  "next_actions": [
+    "Conferir CI no head e estado combinado com main após integração da base #1145, sem alterar a autoridade de confiança."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/eco/12-Hub.md",
+    "docs/distribution/automatic-releases.json",
+    "docs/distribution/current.profile.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Leitura da declaração já vigente, sem nova dependência de serviço ou Product."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Fixtures sintéticas, sem segredos, dados do usuário, operação de produção ou distribuição."
+    }
+  ]
+}
