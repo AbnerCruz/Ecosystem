@@ -11,8 +11,8 @@
   "component": "urbe",
   "state": "review",
   "branch": "cursor/q6-numa-lacunas-p24-cb52",
-  "base_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b",
-  "commit": "9f2ab5beedf2b8c74b3171f1b51127f749581e4b",
+  "base_commit": "cc2c5bf0218f0f104f34db1b8a09bfb6bf15d851",
+  "commit": "928ee26ad4369462e329e2bf2e0d74a6fbbd9cd1",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1209",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -25,12 +25,14 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportAttachmentsUiTests.cs",
     "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
     "docs/governance/handoffs/HO-20261214-q6-numa-lacunas-p24.json"
   ],
   "work_completed": [
     "Q6 empilhada na F4 (#1133) depois da reconciliação com a main. 20 por cento de 150 vale 30; anexo com outros bytes fica ao lado; publicação não exporta se falta imagem do vault.",
-    "Notas da Q6 alinhadas à beta.80 preparada na F4, para o teste das notas embutidas."
+    "A F4 entrou na main como beta.80. A Q6 prepara a beta.81 no csproj e nas notas; a beta.80 foi para o histórico."
   ],
   "verification": [
     {
@@ -49,7 +51,7 @@
     }
   ],
   "known_issues": [
-    "As notas seguem a beta.80 da F4. Se a F4 integrar antes, o combinado da Q6 sobe a versão e as notas precisam acompanhar.",
+    "Beta.81 preparada neste PR para as notas acompanharem o csproj no estado combinado.",
     "Nada em aparelho físico. O diálogo de imagem ausente não tem teste de interface; o teste novo é de Core.",
     "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main.",
     "Integral com limite infinito e dependência revogada continuam fora.",
@@ -57,7 +59,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Esperar o CI da Q6 depois do merge da F4. Se a F4 integrar antes, alinhar as notas ao número que o combinado passar a exigir."
+    "Retargetar o PR para a main e esperar o CI do estado combinado."
   ],
   "decisions_required": [],
   "normative_sources": [
