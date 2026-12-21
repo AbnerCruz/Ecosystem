@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-abihub-app-link",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T00:42:34Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/s1-p11-abihub-await-link",
+  "base_commit": "4202968f13bdd75d3827c7d1790437b8de247e2c",
+  "commit": "7657738b37fdb866ab6c235377a360fecb8a1b1b",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/test_launch.py",
+    "apps/hub/tools/check-pilot-launch.sh",
+    "docs/governance/handoffs/HO-20261221-eco-s1-abihub-app-link.json"
+  ],
+  "work_completed": [
+    "Correção localizada da bancada de #1182 e #1113, conforme #1184, comentário 7897764879. Empilhada sobre #1185. Após conferir o APK instalado, a sonda aguarda a verificação do domínio do piloto pelo Android antes das partidas. Consulta somente pm get-app-links por até 60 segundos.",
+    "O prazo da associação e a falha de consulta têm diagnósticos próprios. Permanecem as duas partidas COLD, a espera de 12 segundos por partida, o controle habilitado e o vínculo à revisão da sonda."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest -v test_launch.LaunchTests.test_app_link_before_cold_starts test_launch.LaunchTests.test_cli test_publish.PublicationTests.test_registered_same_apk_and_receipts_from_a_different_probe_do_not_qualify test_publish.PublicationTests.test_preparation_cli_returns_evidence_only test_build.SiteBuildTests.test_site_without_apk_never_calls_android_tools",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7657738b37fdb866ab6c235377a360fecb8a1b1b",
+      "evidence": "Na base 4202968f, a sonda pulava a consulta e iniciava duas vezes mesmo sem associação. Após a correção, passaram os cinco testes focais, com 24 cenários de CLI simulada. A confirmação veio na primeira ou oitava consulta antes das duas partidas. Sem verificação, com outro domínio ou pacote, aprovação manual ou erro de consulta, houve zero partidas e nenhuma saída public/."
+    },
+    {
+      "check": "bash -n apps/hub/tools/check-pilot-launch.sh e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7657738b37fdb866ab6c235377a360fecb8a1b1b",
+      "evidence": "Sonda SHA-256 62620d3106ab271c2cd41a2b356ac968f422ea0bbf4bea209b9ee723d13b2d33. A comparação das árvores preservou o protocolo de recibos e o aplicativo."
+    },
+    {
+      "check": "prepare e send_approved com o mesmo APK sintético e a revisão anterior do verificador",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7657738b37fdb866ab6c235377a360fecb8a1b1b",
+      "evidence": "O preparo registrou o SHA-256 novo. O envio recusou a revisão 102b6810852185e2d059c41d56accaeabeca0a3223a844df1e6522a97f55c623 antes de transferência ou GET."
+    }
+  ],
+  "known_issues": [
+    "Ferramentas Android simuladas e espera simulada. A verificação do domínio no emulador, as duas partidas da v7 assinada e o ensaio separado sem rede permanecem sem prova nesta rodada.",
+    "Alterações em apps/hub/tools/** exigem avaliar o efeito na distribuição do Hub antes da integração. Sem mudança de workflow, versão, assinatura ou ambiente operacional."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar sobre #1185. Na bancada autorizada, gerar recibos novos com a sonda desta revisão e o APK assinado exato. Conservar a verificação sem rede separada da evidência de publicação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro da base, dos arquivos, do resultado e das evidências locais."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão, assinatura ou fluxo de release."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Android simulado e HTTP em loopback distintos da validação real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Commit do código vinculado à composição local verificada."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso da sonda, ferramentas simuladas e vínculo de aprovação à revisão já existente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-app-link",
+      "status": "product-specific",
+      "rationale": "O pacote, o domínio e a tela pertencem ao piloto. A correção usa a sonda existente e a verificação de revisão do #1185."
+    }
+  ]
+}
