@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "doug/lunet-l1-followup-pipeline-20261221",
   "base_commit": "e715ab51242ab0fbabff4a525fee3073dccf3fd5",
-  "commit": null,
-  "pr": null,
+  "commit": "ee85d4a104f663c91bf55a943034c927d6fdd193",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1235",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/GameBuildPipeline.cs",
     "apps/lunet2d/src/Lunet.Core/OfflineGameApkBuilder.cs",
