@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261219-eco-s1-p31-precommit",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-19T00:50:14Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p31-precommit-recovery",
+  "base_commit": "32a73e6332d916852ef461e4261d100edb4397a6",
+  "commit": "bbc31ff067e2cbcb2d47cf396c481d9e57aa233e",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1174",
+  "files_changed": [
+    "apps/institution/tests/Institution.Tests/DurablePrecommitTests.cs",
+    "docs/governance/handoffs/HO-20261219-eco-s1-p31-precommit.json"
+  ],
+  "work_completed": [
+    "Teste de interrupção transacional antes de persistir model_reply e retomada da mesma execução após expirar a concessão."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests.DurablePrecommitTests (.NET 10 Release)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1 em bbc31ff0. Duas chamadas sintéticas, uma resposta visível e um registro model_reply. #1113 comentário 7857289219. CI de Instituição 50417915251 e consistência 50417915454 verdes no mesmo SHA."
+    }
+  ],
+  "known_issues": [
+    "Falha transacional simulada em SQLite, sem encerramento físico do processo. Não garante chamada ou cobrança única no provedor."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir consistência do handoff e aguardar o fluxo oficial de integração."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Banco local e adaptador sintético. Sem garantia de execução única no provedor."
+    }
+  ]
+}

@@ -7,38 +7,46 @@ from tempfile import TemporaryDirectory
 import hashlib
 import subprocess
 
+from abihub_proof import APK, CERT, PROBE, manifest_version, download_markup, launches
+
 
 def check_release(payload, digest):
     # Only accept receipts from this run of the checked-in probe, after signing.
-    cert = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
-    probe = Path(__file__).resolve().parents[1] / 'hub/tools/check-pilot-launch.sh'
     with TemporaryDirectory() as work:
-        candidate = Path(work) / 'Abihub.apk'
+        candidate = Path(work) / APK
         candidate.write_bytes(payload)
         try:
             signer = subprocess.check_output(
                 ['apksigner', 'verify', '--print-certs', str(candidate)], text=True)
-            if f'Signer #1 certificate SHA-256 digest: {cert}' not in signer.splitlines() or 'Signer #2' in signer:
+            if f'Signer #1 certificate SHA-256 digest: {CERT}' not in signer.splitlines() or 'Signer #2' in signer:
                 raise SystemExit('Unexpected signer')
+            name = subprocess.check_output(
+                ['apkanalyzer', 'manifest', 'version-name', str(candidate)], text=True).strip()
+            code = subprocess.check_output(
+                ['apkanalyzer', 'manifest', 'version-code', str(candidate)], text=True).strip()
+            try:
+                _, label = manifest_version(name, code)
+            except ValueError:
+                raise SystemExit('Non-eligible pilot version') from None
             lines = subprocess.check_output(
-                ['bash', str(probe), str(candidate), digest], text=True).splitlines()
+                ['bash', str(PROBE), str(candidate), digest], text=True).splitlines()
         except (OSError, subprocess.CalledProcessError) as exc:
             raise SystemExit('Abihub signature or launch check failed') from exc
-    proof = [line for line in lines if line.startswith('PASS launch ')]
-    identity = f'package=io.ecosystem.hub.pilot sha256={digest} cert={cert} api=33'
-    if proof != [f'PASS launch {n} {identity}' for n in (1, 2)]:
+    proof = tuple(line for line in lines if line.startswith('PASS launch '))
+    if proof != launches(digest):
         raise SystemExit('Missing or mismatched Abihub launch receipts')
     print(*proof, sep='\n')
+    return label
 
 
 root=Path('public')
 if root.exists(): raise SystemExit('Choose a clean build directory')
-apk=Path('Abihub.apk')
+apk=Path(APK)
 release=apk.is_file()
 if release:
     payload = apk.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
-    check_release(payload, digest)
+    label = check_release(payload, digest)
 root.mkdir()
 if release:
     (root / apk.name).write_bytes(payload)
@@ -54,7 +62,7 @@ def page(path,title,body):
     dest=root/path/'index.html'
     dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_text(f'''<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · Abi</title><link rel="stylesheet" href="/abi.css"><body><header><a class="logo" href="/">Abi</a><nav><a href="/apps/">Aplicativos</a><a href="/docs/">Guias</a><a href="/atualizacoes/">Atualizações</a></nav></header><main>{body}</main><footer><a href="/">Abi</a><a href="/docs/conta/">Conta Abi</a><a href="/docs/abihub/">Instalação do Abihub</a></footer></body></html>''')
-cta='<a class="cta" href="/Abihub.apk" download>Baixar Abihub ↓</a>' if release else '<a class="cta" href="/atualizacoes/">Acompanhar o lançamento →</a>'
+cta, notes = download_markup(digest, label=label) if release else download_markup()
 art='<svg viewBox="0 0 320 320" aria-hidden="true">'+''.join(f'<g transform="translate(160 160) rotate({i*72})"><rect x="-41" y="-146" width="82" height="119" rx="39" fill="{c}"/></g>' for i,c in enumerate(['#b8f8a2','#62d7a7','#ede59e','#79c9c1','#f1f5de']))+'<circle cx="160" cy="160" r="19" fill="#fff"/></svg>'
 cards='';guides=''
 for name,kind,intro,detail,source in products:
@@ -70,5 +78,4 @@ page('apps','Aplicativos','<h1>Aplicativos</h1><p>Conheça os projetos. As insta
 page('docs','Guias','<article><h1>Guias</h1><p><a href="/docs/abihub/">Instalar o Abihub</a></p><p><a href="/docs/conta/">Criar uma Conta Abi</a></p><h2>Documentação dos projetos</h2><ul>'+guides+'</ul></article>')
 page('docs/abihub','Instalação',f'<article><h1>Instalar o Abihub</h1><p>O piloto é destinado a celulares ARM64 com Android 12 ou superior.</p>{cta}<ol><li>Quando o download estiver disponível, baixe o APK neste site e abra o arquivo.</li><li>Se o Android pedir permissão para instalar pelo navegador, libere apenas para essa instalação. Depois, remova a permissão nas configurações.</li><li>Abra o Abihub e toque em “Entrar ou criar Conta Abi”.</li></ol><a href="/docs/conta/">Guia da Conta Abi →</a></article>')
 page('docs/conta','Conta Abi','<article><h1>Conta Abi</h1><ol><li>Inicie o acesso pelo Abihub. O navegador abre a página de login em <strong>conta.abicruz.com.br</strong>.</li><li>Escolha o cadastro, informe seus dados e crie uma senha de pelo menos 12 caracteres, diferente do nome de usuário.</li><li>Conclua o cadastro e volte ao aplicativo.</li></ol><h2>Guarde a senha</h2><p>O piloto ainda não confirma o e-mail nem envia links de recuperação. Se houver muitas tentativas de cadastro, tente novamente mais tarde.</p></article>')
-notes=f'<h2>Abihub · Piloto Android</h2><p>Cadastro e login da Conta Abi. A recuperação por e-mail ainda não está disponível.</p>{cta}<p>SHA-256 do APK</p><code>{digest}</code>' if release else '<p>O primeiro APK assinado do Abihub ainda não está disponível neste site.</p>'
 page('atualizacoes','Atualizações','<article><h1>Atualizações</h1>'+notes+'</article>')

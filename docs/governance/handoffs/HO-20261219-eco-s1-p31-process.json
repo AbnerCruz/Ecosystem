@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261219-eco-s1-p31-process",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-19T15:30:13Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p31-process-precommit",
+  "base_commit": "6ddccdffd4719ff256af98ab0b8dad7f46091101",
+  "commit": "e0ef7fd4dfba0581f44a63defad202e071d43234",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/Institution.Tests/DurableProcessTests.cs",
+    "docs/governance/handoffs/HO-20261219-eco-s1-p31-process.json"
+  ],
+  "work_completed": [
+    "Interrupção física do worker filho após retorno do modelo e antes da gravação, com retomada após expirar a concessão."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests.DurableProcessTests (.NET 10 Release)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1 em e0ef7fd4. SQLite descartável, mesma execução e mesmo job com duas aquisições, uma resposta visível e segunda drenagem vazia. Cache local e arquivo de lock temporário em obj."
+    }
+  ],
+  "known_issues": [
+    "Duas chamadas sintéticas. Sem garantia de chamada ou cobrança única no provedor."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir consistência do handoff e aguardar o fluxo oficial de integração."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Banco local e adaptador sintético. Sem garantia de execução única no provedor."
+    }
+  ]
+}

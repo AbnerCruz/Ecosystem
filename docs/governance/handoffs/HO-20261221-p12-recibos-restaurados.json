@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p12-recibos-restaurados",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T11:44:14.819Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "eco-sync",
+  "state": "review",
+  "branch": "ko/s1-p12-history-identity",
+  "base_commit": "687ca5210d3797a765cf39ffbc5601d6778b77eb",
+  "commit": "ad913bae80ca24e969bab92b1d92fd5d9abff10c",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1193",
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/SpaceHistoryTests.cs",
+    "docs/governance/handoffs/HO-20261221-p12-recibos-restaurados.json"
+  ],
+  "work_completed": [
+    "Em P12, incluir recibos ao consultar histórico individual e listar espaços sem proprietário. Após restauração parcial, um recibo remanescente exige atribuição explícita. Uma coluna space ausente na tabela de recibos impede a atribuição."
+  ],
+  "verification": [
+    {
+      "check": "SQLite em memória com DDL do SyncStore e consultas do SyncDatabaseHistory",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ad913bae80ca24e969bab92b1d92fd5d9abff10c",
+      "evidence": "Reprodução anterior falhou para recibos isolados, recibos de outro espaço na listagem e coluna ausente. Depois 6/6 cenários passaram, incluindo espaço vazio, cabeçalho e log incompatível. git diff --check limpo."
+    },
+    {
+      "check": "Eco Sync e consistência",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1193/checks"
+    }
+  ],
+  "known_issues": [
+    "Marcador de schema identifica formato, não autentica origem do banco. Prova operacional OIDC, backup/restauração e implantação continuam pendentes."
+  ],
+  "blockers": [
+    "DEC-0074: implantação operacional fora do escopo desta rodada."
+  ],
+  "next_actions": [
+    "Conferir os dois casos adicionais no CI .NET e validar estado combinado da main antes da integração automática."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0074.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Nenhumas credenciais reais ou alterações de produção. CI somente em laboratório."
+    }
+  ]
+}

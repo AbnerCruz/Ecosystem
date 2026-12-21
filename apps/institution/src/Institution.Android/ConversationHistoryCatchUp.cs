@@ -39,22 +39,25 @@ internal static class ConversationHistoryCatchUp
         while (current())
         {
             var response = await readPage(after);
-            if (!current() || response is not JsonObject page || page["items"] is not JsonArray { Count: > 0 } items)
-                return;
+            if (!current()) return;
+            if (response is not JsonObject page || page["items"] is not JsonArray items ||
+                page["has_more"] is not JsonValue more || !more.TryGetValue<bool>(out var hasMore) ||
+                (items.Count == 0 && hasMore))
+                throw new System.Text.Json.JsonException("Invalid conversation page");
 
             // Validate a whole page first: a stale or malformed page must not advance past unseen messages.
             var next = after;
             foreach (var item in items)
             {
                 if (item is not JsonObject message || message["seq"] is not JsonValue value ||
-                    !value.TryGetValue<long>(out var sequence) || sequence <= next)
-                    return;
+                    !value.TryGetValue<long>(out var sequence) || sequence <= next || !IsBubbleRenderable(message))
+                    throw new System.Text.Json.JsonException("Invalid conversation row");
                 next = sequence;
             }
 
             foreach (var item in items) append(item!);
             after = next;
-            if (page["has_more"] is not JsonValue more || !more.TryGetValue<bool>(out var hasMore) || !hasMore)
+            if (!hasMore)
                 return;
         }
     }

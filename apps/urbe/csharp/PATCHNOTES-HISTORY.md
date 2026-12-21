@@ -2,6 +2,12 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.78 — 18/12/2026
+- Com um cofre aberto, vá a **Notas → Pastas → + → Tabela de dados** para criar ou abrir tabelas, sem precisar procurar na paleta de comandos. As tabelas continuam locais neste aparelho.
+
+## 2.0.0-beta.77 — 15/12/2026
+- Formulários `formulario` adicionam linhas à tabela a partir de uma nota. A validação mantém os campos preenchidos em caso de erro; o bloco `dados` mostra as linhas salvas localmente.
+
 ## 2.0.0-beta.76 — 15/12/2026
 - O Inspetor permite editar o valor de uma variável sem alterar as notas que a utilizam. Preserva a âncora e as quebras de linha do arquivo.
 

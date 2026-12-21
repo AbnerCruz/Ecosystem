@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p31-cancel-lease",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-18T21:32:58Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s1-p31-cancel-lease",
+  "base_commit": "b64325b73d5ced03abafa022181012db67d2fe9b",
+  "commit": "655c0b96e86298cf85222b9e8fa9e34bcf5e0367",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/DurableCancellationTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p31-cancel-lease.json"
+  ],
+  "work_completed": [
+    "O tratamento de erro tardio só reagenda ou registra falha se o job ainda estiver leased pelo mesmo worker com o mesmo fence."
+  ],
+  "verification": [
+    {
+      "check": "DurableCancellationTests e RecoveryTests, .NET 10 Release",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Dois casos falharam antes, com reentrada na primeira tentativa e estado failed na quinta. Após a correção, 6/6 em 0,552 s sem omissões, incluindo troca de worker. #1113 comentário 7853932032."
+    }
+  ],
+  "known_issues": [
+    "Sem provedor externo, efeitos reais, produção ou aceite integral do P31."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI, manter rascunho até diagnóstico e revisão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Banco local e adaptador sintético. Sem garantia de execução única no provedor."
+    }
+  ]
+}
