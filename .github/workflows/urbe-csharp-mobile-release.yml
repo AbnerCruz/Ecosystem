@@ -2,7 +2,7 @@ name: urbe-csharp-mobile-release
 run-name: urbe-csharp-mobile-release ${{ inputs.source_sha || github.sha }}
 # ART-1: re-run beta.7 after C# expression compile fix; no prior tag was published.
 
-# UC-25/UC-27 — Urbe 2 native Android beta releases only; desktop is later.
+# UC-24/UC-25/UC-27 — one native Android + Windows release set.
 # No WASM, Pages or JS product is distributed by this workflow.
 # DEC-0048 / ADD-0025 ("Urbe Beta 2.0"): from 2.0.0-beta.10 this channel publishes the NATIVE client
 # (Avalonia, src/Urbe.Android, DEC-0043/ADR-0032); the frozen Blazor UI (Urbe.App) is no longer published.
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -64,8 +64,6 @@ jobs:
 
       - name: Verify canonical Android version and beta signing key
         id: version
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -87,29 +85,14 @@ jobs:
           print(f'Urbe C# {version} / versionCode {code} / {tag}')
           PY
           (cd ../tools && sha256sum -c urbe-dev.keystore.sha256)
-          tag="urbe-csharp-v$(python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          root=ET.parse('src/Urbe.Android/Urbe.Android.csproj').getroot()
-          print(root.findtext('.//UrbeBetaVersion'))
-          PY
-          )"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Esta versão já foi publicada; tags/releases existentes são imutáveis."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Test C# Core
-        if: steps.version.outputs.skip != 'true'
         run: dotnet test --project tests/Urbe.Core.Tests -c Release
 
       - name: Install Android workload
-        if: steps.version.outputs.skip != 'true'
         run: dotnet workload install android
 
       - name: Build and sign Android beta APK
-        if: steps.version.outputs.skip != 'true'
         env:
           KEYSTORE: ${{ github.workspace }}/apps/urbe/tools/urbe-dev.keystore
         run: |
@@ -126,7 +109,6 @@ jobs:
             -p:AndroidSigningKeyPass=urbe-dev
 
       - name: Verify artifact and stable beta certificate
-        if: steps.version.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           SHA: ${{ inputs.source_sha || github.sha }}
@@ -158,7 +140,6 @@ jobs:
           (cd artifacts/mobile-release && sha256sum *.apk > SHA256SUMS.txt)
 
       - name: Verify the APK is the native client of the beta channel
-        if: steps.version.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           EXPECTED_APP_LABEL: ${{ steps.version.outputs.app_label }}
@@ -174,7 +155,6 @@ jobs:
           echo "$badging" | grep -Fxq "application-label:'$EXPECTED_APP_LABEL'" || { echo "::error::Nome do app errado (esperado: $EXPECTED_APP_LABEL)"; exit 1; }
 
       - name: Preserve verified Android beta APK as workflow artifact
-        if: steps.version.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: urbe-csharp-v${{ steps.version.outputs.version }}-android
@@ -184,58 +164,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish numbered Android prerelease, never a Web build
-        if: steps.version.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
-          SHA: ${{ inputs.source_sha || github.sha }}
-        run: |
-          set -euo pipefail
-          cat > artifacts/mobile-release/release-notes.md <<'EOF'
-          # Urbe Beta 2.0 — nativo ($VERSION, Android)
-
-          O Urbe nativo: suas notas Markdown numa pasta real, com o Explorer como base e o editor por cima.
-          Atualiza no lugar, no mesmo canal (app.urbe.csharp). A simulação visual (cidade) saiu do produto (ADD-0028).
-
-          - Explorer, editor Visual e Fonte, fórmulas, comentários e tags; estúdio de páginas; HTML, PDF, áudio e vídeo;
-          - Conexões de cada nota num desenho calmo (Mais ações → Conexões);
-          - Assistente (IA) com o provedor que você conectar; plugins nativos (Relógio);
-          - UC-89: agentes com permissões unificadas, multichat, histórico isolado e delegação segura entre especialistas;
-          - UX da IA: configurações simplificadas, conversas novas ao abrir agentes e atividade de ferramentas auditável;
-          - UC-90: correção de crash em planos malformados e do segundo envio; formulários nativos com rascunhos, templates e validação;
-          - Ferramentas eficientes: reutilização por versão, leituras de trechos exatos, prevenção de gravações idênticas e evidências sem duplicação no contexto;
-          - backup, exportação e restauração; lixeira e versões anteriores das notas.
-
-          No Windows: baixe o Urbe-CSharp-$VERSION-Windows-x64.zip, extraia e abra o Urbe.exe (não precisa instalar nada).
-
-          Faça backup antes de instalar. As notas ficam na pasta que você escolhe; pode ser preciso escolhê-la de novo.
-          Beta: a validação no aparelho ainda está em andamento.
-
-          O canal beta usa um certificado de desenvolvimento público e fixo para permitir atualizações da mesma família de APKs. Não é uma identidade de publicação privada.
-          Commit de origem: __COMMIT_SHA__
-          EOF
-          # Markdown code ticks in release notes must never execute shell commands.
-          sed -i -e "s/__COMMIT_SHA__/$SHA/g" \
-            -e "s/\$VERSION/$VERSION/g" artifacts/mobile-release/release-notes.md
-          gh release create "$TAG" \
-            "artifacts/mobile-release/Urbe-CSharp-$VERSION-Android.apk" \
-            "artifacts/mobile-release/SHA256SUMS.txt" \
-            --repo "$GITHUB_REPOSITORY" --target "$SHA" \
-            $(python3 ../../../.github/integrator/release-metadata.py flags "$VERSION") --title "Urbe $VERSION — nativo" \
-            --notes-file artifacts/mobile-release/release-notes.md
-
-  # Owner (15/10/2026): "Cadê o Urbe beta 2.0 desktop". The same native client for Windows (Urbe.Desktop,
-  # self-contained, one Urbe.exe) attached to the same release; a release that already exists without it gets it
-  # added (assets already there are never replaced).
+  # The same native client for Windows (Urbe.Desktop, self-contained, one
+  # Urbe.exe). It is preserved as a workflow artifact; nothing becomes public
+  # until the publish job has both verified platform sets.
   windows:
     needs: android
     if: always() && needs.android.result == 'success' && needs.android.outputs.tag != ''
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: apps/urbe/csharp
@@ -257,27 +195,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Is the Windows build already in the release?
-        id: need
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.android.outputs.tag }}
-          VERSION: ${{ needs.android.outputs.version }}
-        run: |
-          set -euo pipefail
-          asset="Urbe-CSharp-$VERSION-Windows-x64.zip"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $TAG não existe"; exit 1
-          fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$asset"; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Build the Windows client (self-contained, one Urbe.exe)
-        if: steps.need.outputs.skip != 'true'
         shell: pwsh
         env:
           VERSION: ${{ needs.android.outputs.version }}
@@ -288,16 +206,169 @@ jobs:
           $hash = (Get-FileHash "artifacts/windows-release/Urbe-CSharp-$env:VERSION-Windows-x64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  Urbe-CSharp-$env:VERSION-Windows-x64.zip" | Out-File -Encoding ascii artifacts/windows-release/SHA256SUMS-Windows.txt
 
-      - name: Attach to the release
-        if: steps.need.outputs.skip != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.android.outputs.tag }}
-          VERSION: ${{ needs.android.outputs.version }}
+      - name: Preserve verified Windows package as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbe-csharp-v${{ needs.android.outputs.version }}-windows
+          path: |
+            apps/urbe/csharp/artifacts/windows-release/Urbe-CSharp-${{ needs.android.outputs.version }}-Windows-x64.zip
+            apps/urbe/csharp/artifacts/windows-release/SHA256SUMS-Windows.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [android, windows]
+    if: needs.android.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: apps/urbe/csharp
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.android.outputs.tag }}
+      VERSION: ${{ needs.android.outputs.version }}
+      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: urbe-csharp-v${{ needs.android.outputs.version }}-*
+          path: apps/urbe/csharp/artifacts/native-release
+          merge-multiple: true
+
+      - name: Build the source-bound release manifest and verify both platforms
         run: |
           set -euo pipefail
-          gh release upload "$TAG" \
-            "artifacts/windows-release/Urbe-CSharp-$VERSION-Windows-x64.zip" \
-            "artifacts/windows-release/SHA256SUMS-Windows.txt" \
-            --repo "$GITHUB_REPOSITORY"
+          python3 tools/verify-native-release.py manifest \
+            artifacts/native-release "$VERSION" "$TAG" "$SOURCE_SHA" \
+            ../tools/urbe-dev.certificate.sha256
+          python3 tools/verify-native-release.py candidate \
+            artifacts/native-release "$VERSION" "$TAG" "$SOURCE_SHA"
+
+      - name: Write release notes from the verified candidate
+        run: |
+          set -euo pipefail
+          cat > artifacts/native-release/release-notes.md <<'EOF'
+          # Urbe Beta 2.0 — nativo ($VERSION, Android e Windows)
+
+          O Urbe nativo: suas notas Markdown numa pasta real, com o Explorer como base e o editor por cima.
+          Atualiza no lugar, no mesmo canal (app.urbe.csharp). A simulação visual (cidade) saiu do produto (ADD-0028).
+
+          - Explorer, editor Visual e Fonte, fórmulas, comentários e tags; estúdio de páginas; HTML, PDF, áudio e vídeo;
+          - Conexões de cada nota num desenho calmo (Mais ações → Conexões);
+          - Assistente (IA) com o provedor que você conectar; plugins nativos (Relógio);
+          - agentes com permissões unificadas, multichat, histórico isolado e delegação segura entre especialistas;
+          - backup, exportação e restauração; lixeira e versões anteriores das notas.
+
+          No Windows: baixe o Urbe-CSharp-$VERSION-Windows-x64.zip, extraia e abra o Urbe.exe (não precisa instalar nada).
+
+          Faça backup antes de instalar. As notas ficam na pasta que você escolhe; pode ser preciso escolhê-la de novo.
+          Beta: a validação no aparelho ainda está em andamento.
+
+          O canal beta usa um certificado de desenvolvimento público e fixo para permitir atualizações da mesma família de APKs. Não é uma identidade de publicação privada.
+          Commit de origem: __COMMIT_SHA__
+          EOF
+          sed -i -e "s/__COMMIT_SHA__/$SOURCE_SHA/g" \
+            -e "s/\$VERSION/$VERSION/g" artifacts/native-release/release-notes.md
+
+      - name: Verify an immutable existing release or reserve a private draft
+        id: release
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/observed
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --json tagName,targetCommitish,isDraft,isPrerelease,assets \
+              > artifacts/release.json 2>/dev/null; then
+            manifest="Urbe-CSharp-$VERSION-manifest.json"
+            # Read the exact manifest name without allowing shell data to become a path.
+            has_manifest="$(python3 - "$manifest" <<'PY'
+          import json, sys
+          with open('artifacts/release.json', encoding='utf-8') as source:
+              assets = json.load(source)['assets']
+          print('yes' if any(a.get('name') == sys.argv[1] for a in assets) else 'no')
+          PY
+          )"
+            patterns=(
+              --pattern "Urbe-CSharp-$VERSION-Android.apk" \
+              --pattern "Urbe-CSharp-$VERSION-Windows-x64.zip" \
+              --pattern "SHA256SUMS.txt" --pattern "SHA256SUMS-Windows.txt"
+            )
+            [[ "$has_manifest" == no ]] || patterns+=(--pattern "$manifest")
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --dir artifacts/observed "${patterns[@]}"
+            draft="$(python3 - <<'PY'
+          import json
+          with open('artifacts/release.json', encoding='utf-8') as source:
+              print('true' if json.load(source)['isDraft'] else 'false')
+          PY
+          )"
+            if [[ "$has_manifest" == yes ]]; then
+              target="$(python3 - <<'PY'
+          import json
+          with open('artifacts/release.json', encoding='utf-8') as source:
+              print(json.load(source)['targetCommitish'])
+          PY
+          )"
+              state=published
+              if [[ "$draft" != false ]]; then
+                state=draft
+                target="$SOURCE_SHA"
+                cmp "artifacts/native-release/$manifest" "artifacts/observed/$manifest"
+              fi
+              python3 tools/verify-native-release.py remote artifacts/observed \
+                "$VERSION" "$TAG" "$target" artifacts/release.json "$state"
+              [[ "$draft" == false ]] || echo "promote=true" >> "$GITHUB_OUTPUT"
+            else
+              [[ "$draft" == false ]] || { echo "::error::Rascunho parcial sem manifesto"; exit 1; }
+              python3 tools/verify-native-release.py legacy artifacts/observed \
+                "$VERSION" "$TAG" artifacts/release.json
+            fi
+            echo "existing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create a private draft with the complete verified set
+        if: steps.release.outputs.existing != 'true'
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            "artifacts/native-release/Urbe-CSharp-$VERSION-Android.apk" \
+            "artifacts/native-release/Urbe-CSharp-$VERSION-Windows-x64.zip" \
+            "artifacts/native-release/SHA256SUMS.txt" \
+            "artifacts/native-release/SHA256SUMS-Windows.txt" \
+            "artifacts/native-release/Urbe-CSharp-$VERSION-manifest.json" \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft \
+            $(python3 ../../../.github/integrator/release-metadata.py flags "$VERSION") \
+            --title "Urbe $VERSION — nativo" \
+            --notes-file artifacts/native-release/release-notes.md
+
+      - name: Read back every draft asset before publication
+        if: steps.release.outputs.existing != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf artifacts/observed
+          mkdir artifacts/observed
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,targetCommitish,isDraft,isPrerelease,assets \
+            > artifacts/release.json
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir artifacts/observed \
+            --pattern "Urbe-CSharp-$VERSION-Android.apk" \
+            --pattern "Urbe-CSharp-$VERSION-Windows-x64.zip" \
+            --pattern "SHA256SUMS.txt" --pattern "SHA256SUMS-Windows.txt" \
+            --pattern "Urbe-CSharp-$VERSION-manifest.json"
+          cmp "artifacts/native-release/Urbe-CSharp-$VERSION-manifest.json" \
+            "artifacts/observed/Urbe-CSharp-$VERSION-manifest.json"
+          python3 tools/verify-native-release.py remote artifacts/observed \
+            "$VERSION" "$TAG" "$SOURCE_SHA" artifacts/release.json draft
+
+      - name: Publish only the complete read-back draft
+        if: steps.release.outputs.existing != 'true' || steps.release.outputs.promote == 'true'
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
