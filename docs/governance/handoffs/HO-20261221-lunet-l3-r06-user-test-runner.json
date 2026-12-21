@@ -51,8 +51,8 @@
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Executado no commit final antes do PR; esperado gate=ok, requires_owner=false (mudança de produto Lunet, sem extreme/constitution)."
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; critical_classes=[]; products=[lunet2d]; handoff reconhecido."
     }
   ],
   "known_issues": [
