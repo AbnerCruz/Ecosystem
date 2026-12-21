@@ -63,6 +63,54 @@ EOF
             text=True, capture_output=True, env=env, timeout=10,
         )
 
+    def range_signer(self, *, normal=(CERT.lower(),), api27=(CERT,), v2="true",
+                     normal_exit=0, api27_exit=0):
+        def certs(digests):
+            return "\n".join(f"Signer #{i} certificate SHA-256 digest: {digest}"
+                             for i, digest in enumerate(digests, 1))
+
+        return self.command("range-signer", f"""#!/bin/sh
+apk=$(dirname "$0")/candidate.apk
+case "$*" in
+  "verify --verbose --print-certs $apk")
+    cat <<'EOF'
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+{certs(normal)}
+EOF
+    exit {normal_exit} ;;
+  "verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 $apk")
+    cat <<'EOF'
+Verified using v2 scheme (APK Signature Scheme v2): {v2}
+{certs(api27)}
+EOF
+    exit {api27_exit} ;;
+  *) exit 64 ;;
+esac
+""")
+
+    def test_accepts_v3_when_api27_independently_verifies_v2(self):
+        result = self.invoke(signer=self.range_signer())
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("candidate.apk", result.stdout)
+
+    def test_requires_successful_normal_and_api27_verification(self):
+        for options in (dict(v2="false"), dict(v2="true-ish"),
+                        dict(normal_exit=1), dict(api27_exit=1)):
+            with self.subTest(options=options):
+                result = self.invoke(signer=self.range_signer(**options))
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual("", result.stdout)
+
+    def test_requires_one_approved_signer_in_both_ranges(self):
+        for scope in ("normal", "api27"):
+            for digests in ((), (CERT, CERT), ("0" * 64,)):
+                with self.subTest(scope=scope, digests=digests):
+                    signer = self.range_signer(**{scope: digests})
+                    result = self.invoke(signer=signer)
+                    self.assertEqual(5, result.returncode, result.stderr)
+                    self.assertEqual("", result.stdout)
+
     def test_accepts_exact_release_identity(self):
         result = self.invoke()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)

@@ -48,14 +48,26 @@ grep -Fxq "native-code: '$expected_abi'" <<<"$badging" || { echo "Unexpected nat
 debuggable=$($apkanalyzer manifest debuggable "$apk" | tr -d '\r')
 [[ "$debuggable" == false ]] || { echo "Release APK is debuggable" >&2; exit 4; }
 
-signers=$($apksigner verify --verbose --print-certs "$apk")
-grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$signers" || {
+signer_digest() {
+  local -a digests
+  mapfile -t digests < <(grep -F 'certificate SHA-256 digest:' <<<"$1")
+  [[ "${#digests[@]}" -eq 1 && "${digests[0]}" == 'Signer #1 certificate SHA-256 digest: '* ]] || {
+    echo "Expected exactly one APK signer" >&2; exit 5;
+  }
+  tr -d '[:space:]:\r' <<<"${digests[0]#*: }" | tr '[:lower:]' '[:upper:]'
+}
+
+signers=$("$apksigner" verify --verbose --print-certs "$apk")
+expected=$(tr -d '[:space:]:\r' < "$expected_certificate_file" | tr '[:lower:]' '[:upper:]')
+actual=$(signer_digest "$signers")
+[[ "$expected" =~ ^[0-9A-F]{64}$ && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; exit 5; }
+
+# With minSdk >= 28, apksig can skip v2 when it finds v3. API 27 checks v2 independently.
+v2_signers=$("$apksigner" verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 "$apk")
+grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$v2_signers" || {
   echo "APK Signature Scheme v2 verification failed" >&2; exit 5;
 }
-expected=$(tr -d '[:space:]:\r' < "$expected_certificate_file" | tr '[:lower:]' '[:upper:]')
-mapfile -t signer_digests < <(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$signers")
-[[ "${#signer_digests[@]}" -eq 1 ]] || { echo "Expected exactly one APK signer" >&2; exit 5; }
-actual=$(tr -d '[:space:]:\r' <<<"${signer_digests[0]}" | tr '[:lower:]' '[:upper:]')
-[[ -n "$expected" && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; exit 5; }
+v2_actual=$(signer_digest "$v2_signers")
+[[ "$v2_actual" == "$actual" ]] || { echo "Unexpected v2 signing certificate" >&2; exit 5; }
 
 sha256sum "$apk"
