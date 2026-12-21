@@ -42,12 +42,12 @@ jobs:
         run: dotnet run ../../platform/text-inspection/tools/Projection.cs -- --check
       - name: Self-test Text Inspection projection enforcement
         run: dotnet run ../../platform/text-inspection/tools/Projection.cs -- --self-test
+      - name: Exercise signed pilot launch checks with a simulated Android CLI
+        run: python3 -B -m unittest discover -s ../abi-site -v
       - name: Test Text Inspection Core
         run: cd ../../platform/text-inspection && dotnet test --project tests/Ecosystem.TextInspection.Tests/Ecosystem.TextInspection.Tests.csproj
       - name: Test (Hub.Core)
         run: dotnet test --project tests/Hub.Tests
-      - name: Exercise signed pilot launch checks with a simulated Android CLI
-        run: python3 -B -m unittest discover -s ../abi-site -v
 
   android:
     runs-on: ubuntu-latest
