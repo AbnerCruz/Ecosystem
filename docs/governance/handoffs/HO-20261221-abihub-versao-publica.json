@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-versao-publica",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T07:52:45.497Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abi-site-approval-reader",
+  "base_commit": "fcaf7649899970538e9eb41eb8c6c7fde279e19e",
+  "commit": "cad427d5abaaec39c06afd587b29d7027e139f2a",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1198",
+  "files_changed": [
+    ".github/workflows/hub-ci.yml",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/abihub_proof.py",
+    "apps/abi-site/build.py",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_build.py",
+    "apps/abi-site/test_reconcile.py",
+    "docs/governance/handoffs/HO-20261221-abihub-versao-publica.json"
+  ],
+  "work_completed": [
+    "P11 / #1182. Gerar nome da versão e código da compilação a partir do APK assinado para a página inicial, guia e atualizações. Conferir os três rótulos com a evidência na preparação e no receptor. Preservar o reconhecimento das páginas anteriores para retirada.",
+    "Resolvido o conflito de inserção no mesmo ponto de hub-ci.yml com #1197. Mantidos os testes do empacotamento, lançamento e sessão."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "579a5a465b23cfd567503b49313124b3b067fc23",
+      "evidence": "79/79 em 41,648 s. Antes, o gerador não mostrava a versão e a verificação da árvore aceitava versão ou código divergente. Na bancada, transição 7 para 9 com mesmo nome visível, rejeição de versão divergente, retorno automático à versão aprovada quando uma página ainda mostra o código anterior e nova tentativa. Troca real em pastas temporárias, Android simulado e HTTP local."
+    },
+    {
+      "check": "Comparação externa com site sem APK em 21/12/2026",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "579a5a465b23cfd567503b49313124b3b067fc23",
+      "evidence": "curl por HTTPS, sem seguir redirecionamentos. /, /atualizacoes/ e /docs/abihub/ com 200 e bytes iguais à saída sem APK. /Abihub.apk com 404 e zero bytes. Nenhum SHA de APK público disponível."
+    },
+    {
+      "check": "git merge-tree --write-tree contra #1197",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cad427d5abaaec39c06afd587b29d7027e139f2a",
+      "evidence": "Conflito em hub-ci.yml reproduzido antes da mudança de ordem. Em composição local dos fontes com 6b35e9e9, árvore c1442494bd3176ba7674bfcafd5bd407ad754c4e sem conflitos. As três etapas estão presentes. A prova não substitui a integração oficial."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1198/checks"
+    }
+  ],
+  "known_issues": [
+    "A nova saída HTML para release muda o hash da árvore e requer nova preparação e aprovação. Não altera os arquivos do site sem download. O teste local não confirma o APK assinado ou a execução automática na VPS."
+  ],
+  "blockers": [
+    "Prova conectada e instalação normal da alfa pendentes. Registro independente, agendamento e leitura externa autenticada ainda sem comprovação operacional."
+  ],
+  "next_actions": [
+    "Repetir a preparação da candidata no ambiente Android compatível. Validar instalação normal e aprovação sobre a árvore completa antes da promoção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Nomes e códigos vêm do manifesto assinado. A notificação não define o texto das páginas."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Provas sintéticas separadas da verificação externa em leitura."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem alegação de publicação ou operação de agendador."
+    }
+  ]
+}
