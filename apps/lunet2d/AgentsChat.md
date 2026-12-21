@@ -22,7 +22,8 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 - Item: L1 / LUN-R16 (`BuildRecord` persistido).
 - Base: branch `doug/lunet-l1-r16-build-record-20261221` a partir de `origin/main` `447fb25a7`.
 - Trabalho: `BuildRecord` + `BuildRecordStore` + `GameBuildPipeline` em `Lunet.Core`; ligação em `ApkView.BuildAsync`, `ShellActivity.PackageGameApk` e `MainActivity.GameBuild`; testes TDD em `BuildRecordTests.cs`. Sem UI nova em `MainActivity.*` (ADD-0036). Sem tocar keystore/signer/AtomicFile/ProjectStore/ROADMAP.
-- Verificação: `dotnet test tests/Lunet.Tests` → 1558 passou; `Check.cs` 22/22; integration-gates no handoff.
+- Achados Pity incorporados no mesmo PR: `GameCompiler.WithDeterministic(true)`; ZIP com timestamps DOS fixos + CD ordenado em `OfflineGameApkBuilder`; persistência em `.lunet/builds/{PlayableRevision.Key}.json`; reprodutibilidade validada com `OfflineGameApkBuilder.Build` real + signer fixo.
+- Verificação: `dotnet test tests/Lunet.Tests` → 1560 passou; `Check.cs` 22/22; integration-gates no handoff.
 - known_issues: headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017).
 - Próximo passo: integrador automático no PR; frentes L1 paralelas (R14/R17/R19/R21) fora deste escopo.
 

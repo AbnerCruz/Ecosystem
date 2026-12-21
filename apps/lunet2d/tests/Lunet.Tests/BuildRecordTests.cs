@@ -1,5 +1,9 @@
+using System.Buffers.Binary;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using Lunet.Compiler;
 using Lunet.Core;
 
 namespace Lunet.Tests;
@@ -13,9 +17,15 @@ public sealed class BuildRecordTests : IDisposable
     public BuildRecordTests() => Directory.CreateDirectory(_root);
 
     [Fact]
-    public void PersistsAndReloadsBuildRecordFromDisk()
+    public void PersistsAndReloadsBuildRecordKeyedByPlayableRevision()
     {
         var project = Store.Create("PersistGame");
+        const string toolchain = "toolchain-persist";
+        var staging = Path.Combine(Staging, "persist");
+        Directory.CreateDirectory(staging);
+        var sourceRevision = GameBuildPipeline.CaptureSourceRevision(
+            project, toolchain, staging, TestContext.Current.CancellationToken);
+
         var diagnostics = new[]
         {
             new BuildDiagnostic("Warning", "CS0219", "unused", "Game.cs", 3, 9),
@@ -23,8 +33,8 @@ public sealed class BuildRecordTests : IDisposable
         var apk = "apk-bytes-v1"u8.ToArray();
         var record = BuildRecord.Create(
             artifact: apk,
-            sourceRevision: "ABC123",
-            toolchainVersion: "toolchain-test",
+            sourceRevision: sourceRevision,
+            toolchainVersion: toolchain,
             signerFingerprint: "DEADBEEF",
             gameId: project.Manifest.GameId,
             packageId: project.Manifest.PackageId,
@@ -36,10 +46,16 @@ public sealed class BuildRecordTests : IDisposable
         var store = new BuildRecordStore(project);
         store.Save(record);
 
-        var path = Path.Combine(project.Directory, BuildRecordStore.RelativeFilePath.Replace('/', Path.DirectorySeparatorChar));
-        Assert.True(File.Exists(path));
+        var keyed = Path.Combine(project.Directory,
+            BuildRecordStore.RelativePathFor(sourceRevision).Replace('/', Path.DirectorySeparatorChar));
+        var latest = Path.Combine(project.Directory,
+            BuildRecordStore.LatestRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(keyed));
+        Assert.True(File.Exists(latest));
+        Assert.Contains(Path.Combine(".lunet", "builds"), keyed, StringComparison.Ordinal);
+        Assert.Contains(sourceRevision, keyed, StringComparison.OrdinalIgnoreCase);
 
-        var loaded = store.Load();
+        var loaded = store.Load(sourceRevision);
         Assert.Equal(record.ArtifactSha256, loaded.ArtifactSha256);
         Assert.Equal(record.SourceRevision, loaded.SourceRevision);
         Assert.Equal(record.ToolchainVersion, loaded.ToolchainVersion);
@@ -51,6 +67,7 @@ public sealed class BuildRecordTests : IDisposable
         Assert.Equal(record.BuiltAtUtc, loaded.BuiltAtUtc);
         Assert.Equal(record.Diagnostics, loaded.Diagnostics);
         Assert.True(record.CanonicalEquals(loaded));
+        Assert.True(record.CanonicalEquals(store.Load()));
     }
 
     [Fact]
@@ -58,29 +75,35 @@ public sealed class BuildRecordTests : IDisposable
     {
         var project = Store.Create("SameGame");
         project.WriteText("Content/Data/level.json", "{\"n\":1}");
+        project.Manifest.PackageId = "com.lunet.games.reprotest";
+        project.WriteText(ProjectStore.ManifestFileName, project.Manifest.ToJson());
         const string toolchain = "toolchain-repro-1";
-        using var cert = CreateTestCertificate();
-        var fingerprint = GameBuildPipeline.CertificateFingerprint(cert.RawData);
-        var assembly = "game-dll-bytes"u8.ToArray();
-        var apkPayload = BuildDeterministicApkProxy(assembly, project);
 
-        var first = RunRecordedBuild(project, assembly, apkPayload, fingerprint, toolchain,
+        using var rsa = RSA.Create(2048);
+        using var cert = CreateTestCertificate(rsa);
+        var signer = new FixedTestSigner(rsa, cert);
+        var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
+        var template = MinimalApkTemplate.Create();
+
+        var first = RunFullOfflineBuild(project, signer, template, toolchain,
             builtAtUtc: new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero));
-        // Later wall-clock must not affect the canonical core.
-        var second = RunRecordedBuild(project, assembly, apkPayload, fingerprint, toolchain,
+        var second = RunFullOfflineBuild(project, signer, template, toolchain,
             builtAtUtc: new DateTimeOffset(2026, 12, 21, 18, 30, 0, TimeSpan.Zero));
 
-        Assert.NotEqual(first.BuiltAtUtc, second.BuiltAtUtc);
-        Assert.Equal(first.ArtifactSha256, second.ArtifactSha256);
-        Assert.Equal(first.SourceRevision, second.SourceRevision);
-        Assert.Equal(first.SignerFingerprint, second.SignerFingerprint);
-        Assert.Equal(first.Diagnostics, second.Diagnostics);
-        Assert.True(first.CanonicalEquals(second));
-        Assert.Equal(first.CanonicalDigest(), second.CanonicalDigest());
+        Assert.NotEqual(first.Record.BuiltAtUtc, second.Record.BuiltAtUtc);
+        Assert.Equal(first.Apk, second.Apk);
+        Assert.Equal(first.Record.ArtifactSha256, second.Record.ArtifactSha256);
+        Assert.Equal(first.Record.SourceRevision, second.Record.SourceRevision);
+        Assert.Equal(first.Record.SignerFingerprint, second.Record.SignerFingerprint);
+        Assert.Equal(fingerprint, first.Record.SignerFingerprint);
+        Assert.Equal(first.Record.Diagnostics, second.Record.Diagnostics);
+        Assert.True(first.Record.CanonicalEquals(second.Record));
+        Assert.Equal(first.Record.CanonicalDigest(), second.Record.CanonicalDigest());
 
-        var reloaded = new BuildRecordStore(project).Load();
-        Assert.True(second.CanonicalEquals(reloaded));
-        Assert.Equal(second.BuiltAtUtc, reloaded.BuiltAtUtc);
+        var store = new BuildRecordStore(project);
+        Assert.True(second.Record.CanonicalEquals(store.Load(second.Record.SourceRevision)));
+        Assert.True(File.Exists(Path.Combine(project.Directory,
+            BuildRecordStore.RelativePathFor(second.Record.SourceRevision).Replace('/', Path.DirectorySeparatorChar))));
     }
 
     [Fact]
@@ -88,24 +111,27 @@ public sealed class BuildRecordTests : IDisposable
     {
         var project = Store.Create("ChangingGame");
         project.WriteText("Content/Data/level.json", "before");
+        project.Manifest.PackageId = "com.lunet.games.changetest";
+        project.WriteText(ProjectStore.ManifestFileName, project.Manifest.ToJson());
         const string toolchain = "toolchain-change-1";
-        using var cert = CreateTestCertificate();
-        var fingerprint = GameBuildPipeline.CertificateFingerprint(cert.RawData);
 
-        var assemblyBefore = "dll-before"u8.ToArray();
-        var apkBefore = BuildDeterministicApkProxy(assemblyBefore, project);
-        var before = RunRecordedBuild(project, assemblyBefore, apkBefore, fingerprint, toolchain);
+        using var rsa = RSA.Create(2048);
+        using var cert = CreateTestCertificate(rsa);
+        var signer = new FixedTestSigner(rsa, cert);
+        var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
+        var template = MinimalApkTemplate.Create();
+
+        var before = RunFullOfflineBuild(project, signer, template, toolchain);
 
         project.WriteText("Game.cs", project.ReadText("Game.cs") + "\n// changed for LUN-R16");
         project.WriteText("Content/Data/level.json", "after");
-        var assemblyAfter = "dll-after-changed"u8.ToArray();
-        var apkAfter = BuildDeterministicApkProxy(assemblyAfter, project);
-        var after = RunRecordedBuild(project, assemblyAfter, apkAfter, fingerprint, toolchain);
+        var after = RunFullOfflineBuild(project, signer, template, toolchain);
 
-        Assert.NotEqual(before.SourceRevision, after.SourceRevision);
-        Assert.NotEqual(before.ArtifactSha256, after.ArtifactSha256);
-        Assert.False(before.CanonicalEquals(after));
-        Assert.Equal(fingerprint, after.SignerFingerprint);
+        Assert.NotEqual(before.Record.SourceRevision, after.Record.SourceRevision);
+        Assert.NotEqual(before.Record.ArtifactSha256, after.Record.ArtifactSha256);
+        Assert.NotEqual(before.Apk, after.Apk);
+        Assert.False(before.Record.CanonicalEquals(after.Record));
+        Assert.Equal(fingerprint, after.Record.SignerFingerprint);
     }
 
     [Fact]
@@ -127,62 +153,73 @@ public sealed class BuildRecordTests : IDisposable
         Assert.DoesNotContain(files.Keys, k => k.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
     }
 
-    private BuildRecord RunRecordedBuild(
+    [Fact]
+    public void GameCompilerEmitIsByteIdenticalForSameNameAndSources()
+    {
+        var project = Store.Create("DeterministicCompiler");
+        var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToArray();
+        var name = GameBuildPipeline.StableAssemblyName(project);
+        var compiler = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly));
+        var a = compiler.Compile(name, sources);
+        var b = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly)).Compile(name, sources);
+        Assert.True(a.Success, string.Join("\n", a.Diagnostics));
+        Assert.True(b.Success, string.Join("\n", b.Diagnostics));
+        Assert.Equal(a.Assembly, b.Assembly);
+    }
+
+    [Fact]
+    public void WriteStoredEntryUsesFixedDosTimestamps()
+    {
+        MethodInfo writeStored = typeof(OfflineGameApkBuilder).GetMethod(
+            "WriteStoredEntry", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("WriteStoredEntry missing.");
+        using var stream = new MemoryStream();
+        var central = (byte[])(writeStored.Invoke(null, [stream, "assets/game/Game.dll", new byte[] { 1, 2, 3, 4 }])
+            ?? throw new InvalidOperationException("central missing"));
+        var local = stream.ToArray();
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(10))); // DOS time
+        Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(12))); // DOS date 1980-01-01
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(12)));
+        Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(14)));
+    }
+
+    private (byte[] Apk, BuildRecord Record) RunFullOfflineBuild(
         LunetProject project,
-        byte[] assembly,
-        byte[] apk,
-        string signerFingerprint,
+        IGameApkSigner signer,
+        byte[] template,
         string toolchain,
         DateTimeOffset? builtAtUtc = null)
     {
         var staging = Path.Combine(Staging, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
-        var files = GameBuildPipeline.CollectPackageFiles(project, assembly, TestContext.Current.CancellationToken);
-        Assert.True(files.ContainsKey("game/Game.dll"));
+        var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToArray();
+        var compiled = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly))
+            .Compile(GameBuildPipeline.StableAssemblyName(project), sources);
+        Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
+        Assert.NotNull(compiled.Assembly);
+
+        var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly!, TestContext.Current.CancellationToken);
+        var apk = OfflineGameApkBuilder.Build(
+            template, files, project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
         var sourceRevision = GameBuildPipeline.CaptureSourceRevision(
             project, toolchain, staging, TestContext.Current.CancellationToken);
-        return GameBuildPipeline.CompleteBuild(
-            project,
-            apk,
-            sourceRevision,
-            toolchain,
-            signerFingerprint,
-            diagnostics: [new BuildDiagnostic("Info", "LUNET", "build ok")],
-            reproducible: true,
-            builtAtUtc: builtAtUtc);
+        var diagnostics = compiled.Diagnostics
+            .Select(d => new BuildDiagnostic(d.Severity.ToString(), d.Id, d.Message, d.FilePath, d.Line, d.Column))
+            .ToArray();
+        var record = GameBuildPipeline.CompleteBuild(
+            project, apk, sourceRevision, toolchain,
+            GameBuildPipeline.CertificateFingerprint(signer),
+            diagnostics, reproducible: true, builtAtUtc: builtAtUtc);
+        return (apk, record);
     }
 
-    /// <summary>
-    /// Stand-in for OfflineGameApkBuilder output: same package inputs + same assembly
-    /// yield the same artifact bytes without requiring the Android runtime template.
-    /// </summary>
-    private static byte[] BuildDeterministicApkProxy(byte[] assembly, LunetProject project)
+    private static X509Certificate2 CreateTestCertificate(RSA rsa)
     {
-        var files = GameBuildPipeline.CollectPackageFiles(project, assembly);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData("lunet-apk-proxy-v1"u8);
-        foreach (var (name, data) in files.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-        {
-            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(name));
-            hash.AppendData(data);
-        }
-        // Expand to a non-trivial "apk" blob while remaining deterministic.
-        var digest = hash.GetHashAndReset();
-        var apk = new byte[digest.Length + assembly.Length + 16];
-        digest.CopyTo(apk, 0);
-        assembly.CopyTo(apk, digest.Length);
-        return apk;
-    }
-
-    private static X509Certificate2 CreateTestCertificate()
-    {
-        using var rsa = RSA.Create(2048);
         var request = new CertificateRequest(
             "CN=Lunet BuildRecord Test",
             rsa,
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1);
-        // Fixed not-before/not-after so fingerprint stays stable across calls in this process.
         return request.CreateSelfSigned(
             new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
@@ -197,5 +234,146 @@ public sealed class BuildRecordTests : IDisposable
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+    }
+
+    private sealed class FixedTestSigner(RSA rsa, X509Certificate2 certificate) : IGameApkSigner
+    {
+        public byte[] CertificateDer => certificate.RawData;
+        public byte[] PublicKeyDer => rsa.ExportSubjectPublicKeyInfo();
+        public byte[] Sign(byte[] signedData) =>
+            rsa.SignData(signedData, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+    }
+}
+
+/// <summary>
+/// Tiny offline APK template with binary AXML + resources.arsc that OfflineGameApkBuilder can patch.
+/// </summary>
+internal static class MinimalApkTemplate
+{
+    public static byte[] Create()
+    {
+        var manifest = BuildManifestAxml();
+        var resources = BuildResourcesArsc();
+        using var ms = new MemoryStream();
+        var centrals = new List<byte[]>();
+        centrals.Add(WriteStored(ms, "AndroidManifest.xml", manifest));
+        centrals.Add(WriteStored(ms, "resources.arsc", resources));
+        // Keep one non-replaced entry so oldCentral is exercised and still timestamp-normalized.
+        centrals.Add(WriteStored(ms, "assets/host.txt", "lunet-host"u8.ToArray()));
+        int cdOffset = checked((int)ms.Position);
+        foreach (var c in centrals) ms.Write(c);
+        int cdSize = checked((int)ms.Position - cdOffset);
+        var eocd = new byte[22];
+        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(0), 0x06054b50);
+        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(8), (ushort)centrals.Count);
+        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(10), (ushort)centrals.Count);
+        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(12), (uint)cdSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(16), (uint)cdOffset);
+        ms.Write(eocd);
+        return ms.ToArray();
+    }
+
+    private static byte[] WriteStored(Stream output, string name, byte[] data)
+    {
+        MethodInfo writeStored = typeof(OfflineGameApkBuilder).GetMethod(
+            "WriteStoredEntry", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("WriteStoredEntry missing.");
+        return (byte[])(writeStored.Invoke(null, [output, name, data])
+            ?? throw new InvalidOperationException("central missing"));
+    }
+
+    private static byte[] BuildResourcesArsc()
+    {
+        var arsc = new byte[512];
+        const int nameAt = 128;
+        BinaryPrimitives.WriteUInt16LittleEndian(arsc.AsSpan(nameAt - 12), 0x0200);
+        Encoding.Unicode.GetBytes("io.lunet.game.smoke").CopyTo(arsc.AsSpan(nameAt));
+        return arsc;
+    }
+
+    private static byte[] BuildManifestAxml()
+    {
+        // Strings required by OfflineGameApkBuilder patchers + orientation patcher.
+        string[] strings =
+        [
+            "io.lunet.game.smoke",
+            "io.lunet.game.smoke.mono.MonoRuntimeProvider.__mono_init__",
+            "Lunet Game",
+            "activity",
+            "screenOrientation",
+        ];
+        var stringData = new MemoryStream();
+        var offsets = new uint[strings.Length];
+        for (int i = 0; i < strings.Length; i++)
+        {
+            offsets[i] = (uint)stringData.Position;
+            WriteUtf16String(stringData, strings[i]);
+        }
+        while ((stringData.Length & 3) != 0) stringData.WriteByte(0);
+
+        const int poolHeaderSize = 28;
+        int offsetsBytes = 4 * strings.Length;
+        int stringsStart = poolHeaderSize + offsetsBytes;
+        int poolSize = stringsStart + (int)stringData.Length;
+
+        // activity start element with one screenOrientation int attribute.
+        const int attrSize = 20;
+        const int elementHeader = 16;
+        const int attributeStart = 20;
+        int elementSize = 16 + attributeStart + attrSize; // 56
+        var element = new byte[elementSize];
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(0), 0x0102); // START_ELEMENT
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(2), (ushort)elementHeader);
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(4), elementSize);
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(8), 1); // line
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(12), -1); // comment
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(16), -1); // ns
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(20), 3); // name = activity
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(24), (ushort)attributeStart);
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(26), (ushort)attrSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(28), 1); // attributeCount
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(30), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(32), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(34), 0);
+        int a = 16 + attributeStart;
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(a), -1); // attr ns
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(a + 4), 4); // screenOrientation
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(a + 8), -1); // raw
+        BinaryPrimitives.WriteUInt16LittleEndian(element.AsSpan(a + 12), 8); // size
+        element[a + 14] = 0;
+        element[a + 15] = 0x10; // TYPE_INT_DEC
+        BinaryPrimitives.WriteInt32LittleEndian(element.AsSpan(a + 16), 1); // portrait
+
+        int total = 8 + poolSize + elementSize;
+        var axml = new byte[total];
+        BinaryPrimitives.WriteUInt16LittleEndian(axml.AsSpan(0), 0x0003); // RES_XML_TYPE
+        BinaryPrimitives.WriteUInt16LittleEndian(axml.AsSpan(2), 8);
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(4), total);
+
+        int pool = 8;
+        BinaryPrimitives.WriteUInt16LittleEndian(axml.AsSpan(pool), 0x0001); // string pool
+        BinaryPrimitives.WriteUInt16LittleEndian(axml.AsSpan(pool + 2), (ushort)poolHeaderSize);
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 4), poolSize);
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 8), strings.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 12), 0); // styles
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 16), 0); // flags (UTF-16)
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 20), stringsStart);
+        BinaryPrimitives.WriteInt32LittleEndian(axml.AsSpan(pool + 24), 0); // stylesStart
+        for (int i = 0; i < offsets.Length; i++)
+            BinaryPrimitives.WriteUInt32LittleEndian(axml.AsSpan(pool + poolHeaderSize + 4 * i), offsets[i]);
+        stringData.ToArray().CopyTo(axml.AsSpan(pool + stringsStart));
+        element.CopyTo(axml.AsSpan(pool + poolSize));
+        return axml;
+    }
+
+    private static void WriteUtf16String(Stream s, string value)
+    {
+        // char count (u16 LE) + UTF-16LE chars + 0x0000 terminator
+        s.WriteByte((byte)value.Length);
+        s.WriteByte((byte)(value.Length >> 8));
+        var bytes = Encoding.Unicode.GetBytes(value);
+        s.Write(bytes);
+        s.WriteByte(0);
+        s.WriteByte(0);
     }
 }

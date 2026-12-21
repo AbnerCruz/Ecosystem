@@ -77,7 +77,7 @@ public static class GameBuildPipeline
 
     /// <summary>
     /// Creates the <see cref="BuildRecord"/> for a finished APK and persists it under the project
-    /// (<c>.lunet/builds/record.json</c>).
+    /// as <c>.lunet/builds/{PlayableRevision.Key}.json</c> (plus <c>latest.json</c>).
     /// </summary>
     public static BuildRecord CompleteBuild(
         LunetProject project,
@@ -107,5 +107,13 @@ public static class GameBuildPipeline
 
         new BuildRecordStore(project).Save(record);
         return record;
+    }
+
+    /// <summary>Stable assembly name for package builds (same GameId ⇒ same name; pairs with deterministic emit).</summary>
+    public static string StableAssemblyName(LunetProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var id = project.Manifest.GameId.Replace('.', '_').Replace('-', '_');
+        return "LunetGame_" + id;
     }
 }

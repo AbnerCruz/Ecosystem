@@ -123,8 +123,9 @@ public sealed partial class MainActivity
             // Use the same Roslyn compiler and allowed game references as Run/Preview.
             stage = "Compilação do código C#";
             var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToList();
+            // Stable assembly name + deterministic emit (LUN-R16) so ArtifactSha256 is reproducible.
             var result = await Task.Run(() => SharedCompiler.Value.Compile(
-                "LunetGame" + Guid.NewGuid().ToString("N"), sources), ct);
+                GameBuildPipeline.StableAssemblyName(project), sources), ct);
             if (!result.Success || result.Assembly is null)
             {
                 _problems = result.Diagnostics;
