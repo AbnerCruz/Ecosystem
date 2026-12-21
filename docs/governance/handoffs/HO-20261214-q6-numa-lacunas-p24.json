@@ -30,7 +30,7 @@
   ],
   "work_completed": [
     "Q6 empilhada na F4 (#1133) depois da reconciliação com a main. 20 por cento de 150 vale 30; anexo com outros bytes fica ao lado; publicação não exporta se falta imagem do vault.",
-    "Sem bump de UrbeBetaVersion."
+    "Notas da Q6 alinhadas à beta.80 preparada na F4, para o teste das notas embutidas."
   ],
   "verification": [
     {
@@ -43,12 +43,13 @@
     {
       "check": "CI oficial do head",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Aguardando o push e o PR."
+      "result": "passed",
+      "evidence": "No head 1653d50a4 os 9 checks do PR passaram. Headless não é aparelho.",
+      "tested_commit": "1653d50a48331c8232cc01a4bbcbc9343ddf6deb"
     }
   ],
   "known_issues": [
-    "Sem bump de UrbeBetaVersion.",
+    "As notas seguem a beta.80 da F4. Se a F4 integrar antes, o combinado da Q6 sobe a versão e as notas precisam acompanhar.",
     "Nada em aparelho físico. O diálogo de imagem ausente não tem teste de interface; o teste novo é de Core.",
     "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main.",
     "Integral com limite infinito e dependência revogada continuam fora.",
@@ -56,7 +57,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Abrir o PR empilhado no #1133 e esperar o CI do estado combinado."
+    "Esperar o CI da Q6 depois do merge da F4. Se a F4 integrar antes, alinhar as notas ao número que o combinado passar a exigir."
   ],
   "decisions_required": [],
   "normative_sources": [

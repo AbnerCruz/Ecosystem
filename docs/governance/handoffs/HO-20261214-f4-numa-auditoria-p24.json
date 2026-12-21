@@ -19,6 +19,8 @@
     "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
     "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
     "docs/governance/handoffs/HO-20261214-f4-numa-auditoria-p24.json"
   ],
@@ -26,7 +28,7 @@
     "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md.",
     "Cálculo: 20% de 150 vale 30, com MathPercentOfTests.",
     "Reconciliação com a main atual: keep-both de importação (#1172) e histórico de plugin pelo caminho de mutação já estão na main; conflitos ficaram com a main. O teste de plugin afirma by=plugin:revisor.",
-    "Sem reserva de UrbeBetaVersion: csproj e PATCHNOTES-HISTORY seguem a main. PATCHNOTES mantém a versão canônica da main e acrescenta a linha do cálculo."
+    "O combinado com a main 447fb25a7 falhou: o integrador subiu UrbeBetaVersion para 2.0.0-beta.80 e PATCHNOTES ainda dizia 2.0.0-beta.79. Csproj, notas e histórico preparam a beta.80; a beta.79 foi para o histórico."
   ],
   "verification": [
     {
@@ -46,13 +48,27 @@
     {
       "check": "CI oficial do head após reconciliação",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Aguardando o push desta reconciliação.",
-      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
+      "result": "passed",
+      "evidence": "No head 1faef3e11 os checks do PR passaram. Headless não é aparelho.",
+      "tested_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b"
+    },
+    {
+      "check": "Estado combinado com a main 447fb25a7",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "csharp-portable: EmbeddedPatchnotesComeFromCanonicalPreparedVersion esperava 2.0.0-beta.80 e as notas diziam 2.0.0-beta.79. android-runtime-smoke: device offline e teclado não abriu na fase de atualização; a jornada anterior passou. Execução https://github.com/AbnerCruz/Ecosystem/actions/runs/50812655428. Emulador não é aparelho.",
+      "tested_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b"
+    },
+    {
+      "check": "Notas embutidas depois de preparar a beta.80",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion 1/1. Check.cs 22/22. Headless não é aparelho."
     }
   ],
   "known_issues": [
-    "Sem bump de UrbeBetaVersion; a versão canônica continua a da main.",
+    "A beta.80 fica preparada neste PR para as notas acompanharem o csproj. O rascunho #1190 também prepara a beta.80.",
+    "Nada foi testado em aparelho físico. Headless e emulador não são aparelho.",
     "Nada foi testado em aparelho físico. Headless não é aparelho.",
     "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main (mede reticências). Não foi alterado.",
     "Importar imagem/PDF/áudio que já existe continua sem cópia ao lado na main; Q6 trata isso à parte.",
@@ -61,7 +77,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Esperar o CI do estado combinado com a main e deixar o integrador oficial seguir."
+    "Enviar a beta.80 alinhada e esperar o CI do estado combinado."
   ],
   "decisions_required": [],
   "normative_sources": [
