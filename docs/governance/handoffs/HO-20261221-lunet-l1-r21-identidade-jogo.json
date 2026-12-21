@@ -14,7 +14,7 @@
   "branch": "doug/lunet-l1-r21-identidade-jogo-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1218",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ProjectManifest.cs",
     "apps/lunet2d/src/Lunet.Core/GameIdentity.cs",
