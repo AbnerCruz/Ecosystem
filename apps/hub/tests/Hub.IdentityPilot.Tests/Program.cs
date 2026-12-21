@@ -26,8 +26,16 @@ await login.BeginAsync(_ => Task.FromResult(new PilotBrowserLogin.Binding(sessio
 if (!login.Waiting || request is null || !profile.IsSameOrigin(request) ||
     !request.Query.Contains("code_challenge_method=S256") || !request.Query.Contains("client_id=synthetic-hub"))
     throw new InvalidOperationException("Hub PKCE request missing");
-await login.CancelPendingAsync();
+if (await login.CancelPendingAsync() != PilotBrowserLogin.CancelResult.Cancelled)
+    throw new InvalidOperationException("Live attempt not cancelled");
 if (login.Waiting || session.State != SessionState.SignedOut) throw new InvalidOperationException("Pending login retained");
+var clock = new ManualClock();
+var expiring = new PilotBrowserLogin(clock);
+await expiring.BeginAsync(_ => Task.FromResult(new PilotBrowserLogin.Binding(session, profile)), _ => { }, default);
+clock.Elapsed = TimeSpan.FromMinutes(3);
+if (expiring.Waiting || await expiring.CancelPendingAsync() != PilotBrowserLogin.CancelResult.Expired ||
+    await expiring.CancelPendingAsync() != PilotBrowserLogin.CancelResult.None)
+    throw new InvalidOperationException("Expired login was not discarded exactly once");
 Console.WriteLine("PASS Hub pilot package: PKCE and cancellation, offline");
 
 // Exercise the actual pilot and AccountSession with an in-memory issuer, including a new process.
@@ -54,6 +62,8 @@ if (await login.CompleteAsync(callback.Replace("state=", "state=other"), () => p
 var completed = await login.CompleteAsync(callback, () => profile, default)
     ?? throw new InvalidOperationException("Valid browser return rejected");
 new PilotSessionLifetime().AcceptReturn(new(completed, profile), store, () => profile);
+if (await login.CancelPendingAsync() != PilotBrowserLogin.CancelResult.None)
+    throw new InvalidOperationException("Stale cancel action reported a consumed login as cancelled");
 if (login.Waiting || store.Load() != "first" ||
     await login.CompleteAsync(callback, () => profile, default) != null || fake.Calls != 1)
     throw new InvalidOperationException("Login must persist once and consume the callback");
@@ -62,7 +72,18 @@ var restarted = new PilotSessionLifetime();
 if (!await restarted.ResumeAsync(profile, store, Open, () => profile, default) ||
     store.Load() != "rotated" || fake.Calls != 2)
     throw new InvalidOperationException("Relaunch did not rotate the saved session");
-if (!await restarted.SignOutAsync(store, Open, default) || store.Load() != null || fake.Calls != 3 ||
+// Stop discovery before it returns. A new process must already see a signed-out store.
+var discovery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var leaving = restarted.SignOutAsync(profile, store, async (pending, _) =>
+{
+    await discovery.Task;
+    return new PilotBrowserLogin.Binding(new AccountSession(client, endpoints, pending), profile);
+}, default);
+if (leaving.IsCompleted || store.Load() is not null ||
+    await new PilotSessionLifetime().ResumeAsync(profile, store, Open, () => profile, default))
+    throw new InvalidOperationException("Local credential remained restorable during discovery");
+discovery.SetResult();
+if (!await leaving || store.Load() != null || fake.Calls != 3 ||
     await restarted.ResumeAsync(profile, store, Open, () => profile, default))
     throw new InvalidOperationException("Sign-out did not revoke and clear the session");
 
@@ -78,6 +99,63 @@ catch (SessionException e) when (e.Code == "pilot_installation_changed") { }
 if (store.Load() != null || fake.Calls != 4)
     throw new InvalidOperationException("Installation change left a saved session");
 Console.WriteLine("PASS Hub offline: callback, single exchange, relaunch, rotation, sign-out and trust loss");
+
+// No network or issuer call is allowed until local removal succeeds.
+foreach (var failure in new[] { "discovery", "cancelled", "changed-profile" })
+{
+    store.Save("rotated");
+    IRefreshTokenStore? temporary = null;
+    var confirmed = await restarted.SignOutAsync(profile, store, (pending, _) =>
+    {
+        temporary = pending;
+        return failure switch
+        {
+            "discovery" => throw new HttpRequestException(),
+            "cancelled" => throw new OperationCanceledException(),
+            _ => Task.FromResult(new PilotBrowserLogin.Binding(new AccountSession(client, endpoints, pending),
+                profile with { ClientId = "changed" }))
+        };
+    }, default);
+    if (confirmed || temporary is null || temporary.Load() != null || store.Load() != null || fake.Calls != 4)
+        throw new InvalidOperationException("Unexpected revocation result or retained credential");
+}
+
+var attempted = false;
+Task<PilotBrowserLogin.Binding> UnexpectedOpen(IRefreshTokenStore _, CancellationToken ct)
+{
+    attempted = true;
+    throw new InvalidOperationException("Unexpected discovery");
+}
+var unreadable = new FaultyStore(failRead: true);
+if (await restarted.SignOutAsync(profile, unreadable, UnexpectedOpen, default) || !unreadable.Cleared)
+    throw new InvalidOperationException("Unreadable session not cleared or falsely confirmed");
+try
+{
+    await restarted.SignOutAsync(profile, new FaultyStore(failRead: false), UnexpectedOpen, default);
+    throw new InvalidOperationException("Failed local removal was hidden");
+}
+catch (SessionException e) when (e.Code == "local_session_clear_failed") { }
+if (!await restarted.SignOutAsync(profile, store, UnexpectedOpen, default) || attempted)
+    throw new InvalidOperationException("Sign-out without a usable credential contacted the issuer");
+Console.WriteLine("PASS Hub offline: durable sign-out before discovery, cancellation, profile change and store failures");
+
+sealed class ManualClock : TimeProvider
+{
+    internal TimeSpan Elapsed { get; set; }
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override long GetTimestamp() => Elapsed.Ticks;
+}
+
+sealed class FaultyStore(bool failRead) : IRefreshTokenStore
+{
+    internal bool Cleared { get; private set; }
+    public string? Load() => failRead ? throw new SessionException("local_session_read_failed") : "rotated";
+    public void Save(string? value)
+    {
+        if (!failRead) throw new SessionException("local_session_clear_failed");
+        Cleared = value is null;
+    }
+}
 
 sealed class SyntheticIssuer : HttpMessageHandler
 {

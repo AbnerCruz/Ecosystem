@@ -48,13 +48,17 @@ internal static class PilotIdentityUi
             ? "Sessão ativa." : "Sessão encerrada. Entre novamente.";
     });
 
+    internal static Task CancelEntryAsync() => RunAsync(async () =>
+        (await PilotAccountSession.CancelPendingAsync()) switch
+        {
+            PilotBrowserLogin.CancelResult.Cancelled => "Entrada cancelada.",
+            PilotBrowserLogin.CancelResult.Expired => "Entrada expirada. Tente novamente.",
+            _ => Message
+        });
+
     internal static Task SignOutAsync(Context context) => RunAsync(async () =>
     {
-        if (PilotAccountSession.Waiting)
-        {
-            await PilotAccountSession.CancelPendingAsync();
-            return "Entrada cancelada.";
-        }
+        if (PilotAccountSession.Waiting) return Awaiting;
         return await PilotAccountSession.SignOutAsync(context, CancellationToken.None)
             ? "Sessão encerrada." : Hub.Core.AccountStatus.LocalSignOut;
     });
@@ -110,6 +114,7 @@ public sealed partial class MainActivity
     private TextView? _pilotStatus;
     private Button? _pilotEnter;
     private Button? _pilotLeave;
+    private bool _cancelEntry;
 
     protected override void OnResume()
     {
@@ -124,7 +129,12 @@ public sealed partial class MainActivity
         _pilotEnter = HomeStyle.ActionButton(this, "Entrar ou criar Conta Abi", primary: true);
         _pilotLeave = HomeStyle.ActionButton(this, "Encerrar sessão");
         _pilotEnter.Click += async (_, _) => await PilotIdentityUi.BeginAsync(this);
-        _pilotLeave.Click += async (_, _) => await PilotIdentityUi.SignOutAsync(this);
+        _pilotLeave.Click += async (_, _) =>
+        {
+            // Use the action actually shown, even if the browser attempt expired meanwhile.
+            if (_cancelEntry) await PilotIdentityUi.CancelEntryAsync();
+            else await PilotIdentityUi.SignOutAsync(this);
+        };
         content.AddView(_pilotStatus);
         content.AddView(_pilotEnter);
         content.AddView(_pilotLeave);
@@ -138,6 +148,7 @@ public sealed partial class MainActivity
             return;
 
         _pilotEnter.Enabled = _pilotLeave.Enabled = false;
+        _cancelEntry = false;
         _pilotLeave.Text = "Encerrar sessão";
         if (PilotIdentityUi.Busy)
         {
@@ -150,6 +161,7 @@ public sealed partial class MainActivity
             if (PilotAccountSession.Waiting)
             {
                 _pilotStatus.Text = "Aguardando retorno do navegador.";
+                _cancelEntry = true;
                 _pilotLeave.Text = "Cancelar entrada";
                 _pilotLeave.Enabled = true;
                 return;

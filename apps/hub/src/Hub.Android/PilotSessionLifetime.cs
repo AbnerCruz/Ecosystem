@@ -52,25 +52,37 @@ internal sealed class PilotSessionLifetime
         return true;
     }
 
-    internal async Task<bool> SignOutAsync(IRefreshTokenStore store,
-        Func<CancellationToken, Task<PilotBrowserLogin.Binding>> open, CancellationToken ct)
+    internal async Task<bool> SignOutAsync(PilotIdentityConfiguration profile, IRefreshTokenStore store,
+        Func<IRefreshTokenStore, CancellationToken, Task<PilotBrowserLogin.Binding>> open, CancellationToken ct)
     {
         _active?.Session.Invalidate();
         _active = null;
+        // A process killed during discovery must not leave a resumable session.
+        // Keep only a temporary copy for the existing issuer revocation flow.
+        var pending = new MemoryRefreshTokenStore();
         try
         {
-            if (store.Load() is null) return true;
-            var binding = await open(ct);
-            await binding.Session.SignOutAsync(ct);
-            return true;
+            try { pending.Save(store.Load()); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                store.Save(null); // an unreadable envelope still needs removal
+                return false;
+            }
+            if (pending.Load() is null) return true;
+            store.Save(null); // propagate wipe failure, never report success or start discovery
+            try
+            {
+                var binding = await open(pending, ct);
+                if (binding.Profile != profile) return false;
+                await binding.Session.SignOutAsync(ct);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return false; // local sign-out succeeded, remote revocation unconfirmed
+            }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Even failed discovery, lost domain verification or an unreadable envelope
-            // must allow sign-out. A wipe failure propagates to the UI for a retry.
-            store.Save(null);
-            return false;
-        }
+        finally { pending.Save(null); }
     }
 }
 #endif

@@ -74,11 +74,19 @@ internal sealed class PilotBrowserLogin(TimeProvider clock)
         finally { _gate.Release(); }
     }
 
-    // Cancels a pending browser attempt only. An exchange already holding the gate must finish.
-    internal async Task CancelPendingAsync()
+    internal enum CancelResult { None, Cancelled, Expired }
+
+    // A stale cancel tap must never turn into sign-out after a callback or timeout.
+    internal async Task<CancelResult> CancelPendingAsync()
     {
         await _gate.WaitAsync();
-        try { _pending = null; }
+        try
+        {
+            if (_pending is null) return CancelResult.None;
+            var result = Waiting ? CancelResult.Cancelled : CancelResult.Expired;
+            _pending = null;
+            return result;
+        }
         finally { _gate.Release(); }
     }
 }

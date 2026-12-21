@@ -41,7 +41,8 @@ internal static class PilotAccountSession
         // A disabled link may prevent *network* operations, never a local wipe.
         await Browser.CancelPendingAsync();
         var profile = VerifyLocalInstallation(context);
-        return await Lifetime.SignOutAsync(OpenStore(context, profile), token => OpenAsync(context, token), ct);
+        return await Lifetime.SignOutAsync(profile, OpenStore(context, profile),
+            (pending, token) => OpenAsync(context, token, pending), ct);
     }
 
     private static AndroidKeystoreRefreshTokenStore OpenStore(Context context, PilotIdentityConfiguration profile) =>
@@ -73,7 +74,7 @@ internal static class PilotAccountSession
         return true;
     }
 
-    internal static Task CancelPendingAsync() => Browser.CancelPendingAsync();
+    internal static Task<PilotBrowserLogin.CancelResult> CancelPendingAsync() => Browser.CancelPendingAsync();
 
     private static PilotIdentityConfiguration VerifyInstallation(Context context)
     {
@@ -115,7 +116,8 @@ internal static class PilotAccountSession
         return profile;
     }
 
-    private static async Task<PilotBrowserLogin.Binding> OpenAsync(Context context, CancellationToken ct)
+    private static async Task<PilotBrowserLogin.Binding> OpenAsync(Context context, CancellationToken ct,
+        IRefreshTokenStore? revocationStore = null)
     {
         var owner = context.ApplicationContext ?? throw new SessionException("pilot_context_missing");
         var profile = VerifyInstallation(owner);
@@ -126,7 +128,7 @@ internal static class PilotAccountSession
             throw new SessionException("pilot_issuer_endpoint_not_trusted");
         if (VerifyInstallation(owner) != profile) throw new SessionException("pilot_installation_changed");
         return new(new AccountSession(Http, endpoints,
-            OpenStore(owner, profile)), profile);
+            revocationStore ?? OpenStore(owner, profile)), profile);
     }
 }
 #endif
