@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-l2-capabilities-host-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
-  "pr": null,
+  "commit": "c15f20c48cbc9b77e25f1a667a506de25778eb57",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1224",
   "files_changed": [
     "apps/lunet2d/AgentsChat.md",
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
