@@ -265,6 +265,7 @@ public sealed class AgentRunner(Platform p)
                 var st = p.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM approvals WHERE id=$i", ("$i", apr)) as string);
                 if (st == "pending") { Wait(lease, "approval: waiting for decision on " + apr); return; }
                 if (st == "rejected") { output = new JsonObject { ["error"] = "approval_rejected", ["approval_id"] = apr }; status = "rejected"; goto record; }
+                if (st == "expired") { output = new JsonObject { ["error"] = "approval_expired", ["approval_id"] = apr }; status = "expired"; goto record; }
                 if (st == "approved") args["approval_id"] = apr;
             }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))
@@ -331,11 +332,23 @@ public sealed class AgentRunner(Platform p)
         p.NotifyEvents();
     }
 
+    /// <summary>
+    /// MAI-R03: a Mode.External command whose attempt was "started" but never recorded may already have
+    /// taken effect. Built-ins with real outside-DB effects (exec.run, files.write, web.fetch/search,
+    /// artifacts.create, …) record their idempotency key only after the effect, so a resumed call must
+    /// never re-run them silently. Mode.Query reads (files.read, …) never reach this path: the caller
+    /// already requires Mode.External. Custom tools keep their declared kind/effects.
+    /// </summary>
     private bool IsExternalEffect(string command, JsonObject args)
     {
-        if (command != "tools.invoke") return false;
-        var name = args["name"]?.ToString();
-        return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
+        if (command == "tools.invoke")
+        {
+            var name = args["name"]?.ToString();
+            return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
+        }
+        // Conservative for every Mode.External builtin: the Mode gate already excludes Query/Mutate.
+        // An allowlist of names alone would miss a future Mode.External agent tool and silently re-run it.
+        return true;
     }
 
     private static JsonObject CountCall(SqliteConnection c, SqliteTransaction tx, string id, bool unknown)
@@ -348,6 +361,10 @@ public sealed class AgentRunner(Platform p)
 
     private void SettleUnreported(SqliteConnection c, SqliteTransaction tx, string id, List<Platform.Hold> holds, Dictionary<string, object?> provider)
     {
+        // Cancel/recovery may already have settled these holds; do not recount usage.
+        if (holds.Count > 0 && !holds.Any(h =>
+                Db.Scalar(c, tx, "SELECT 1 FROM reservations WHERE id=$i AND state='held'", ("$i", h.ReservationId)) is not null))
+            return;
         p.Settle(c, tx, id, holds, provider, null, null, null);
         // Count the attempt once across all scopes. Keep reported_cost for provider measurements.
         var usage = CountCall(c, tx, id, unknown: true);
@@ -422,6 +439,7 @@ public sealed class AgentRunner(Platform p)
             Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
             Platform.LogExec(c, tx, lease.ExecutionId, "waiting", new JsonObject { ["reason"] = reason }, Ids.Ts(p.Clock.Now));
             Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
+            p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "waiting", reason);
         });
         p.NotifyEvents();
     }
@@ -446,6 +464,7 @@ public sealed class AgentRunner(Platform p)
             Db.Exec(c, tx, "UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
             Platform.LogExec(c, tx, lease.ExecutionId, state, new JsonObject { ["result"] = result is null ? null : Platform.Truncate(result, 4000), ["error"] = error }, Ids.Ts(p.Clock.Now));
             Journal.Event(c, tx, p.Clock, "execution." + state, null, lease.ExecutionId, null, new JsonObject { ["error"] = error });
+            if (state == "failed") p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", error);
         });
         p.NotifyEvents();
     }

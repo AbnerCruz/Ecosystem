@@ -22,6 +22,16 @@ O backup é feito também pelo app, em Gestão → Backup, com senha opcional (A
 
 Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Para voltar, use `rollback.sh`. Se o banco já tiver sido migrado, restaure o backup pré-atualização.
 
+### Migração de esquema (R40)
+
+Ao abrir um `institution.db` cujo `schema_version` é menor que o da build, a Instituição:
+
+1. cria um snapshot consistente (`VACUUM INTO`) em `backups/pre-migration/institution-pre-v{from}-to-v{to}.db` **antes** de aplicar qualquer passo;
+2. aplica cada versão N → N+1 numa transação própria (idempotente na reabertura);
+3. rejeita banco ou backup com esquema **mais novo** que a build, com diagnóstico explícito.
+
+Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o backup pré-migração continua legível para restauração manual.
+
 ## Smoke test com provedor real (A07/A12). Pendente: precisa de uma chave sua
 
 1. Em Recursos, adicione um provedor com a sua chave e use "Testar conexão". Esse teste lista os modelos e não tem custo.

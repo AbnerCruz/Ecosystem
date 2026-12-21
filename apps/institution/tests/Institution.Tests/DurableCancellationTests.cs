@@ -209,9 +209,14 @@ public sealed class DurableCancellationTests
             adapter.Release.TrySetResult(ScriptedModel.Text("stale reply"));
             await Assert.ThrowsAsync<FenceLostException>(() => running.WaitAsync(TimeSpan.FromSeconds(10)));
         }
-        Assert.Empty((JsonArray)lab.Do("resources.usage", new() { ["execution_id"] = id })!);
-        Assert.Null(lab.Exec(id)["usage"]!["model_calls"]);
+        // R12: reclaiming the expired lease settled the in-flight hold as uncertain usage.
+        // The obsolete fence still cannot account; cancel remains terminal.
+        var usage = (JsonArray)lab.Do("resources.usage", new() { ["execution_id"] = id })!;
+        Assert.Contains(usage, e => e!["kind"]!.ToString() == "consumption_unknown");
+        Assert.Equal(1, lab.Exec(id)["usage"]!["unknown_usage_calls"]!.GetValue<long>());
         Assert.Equal("cancelled", lab.Exec(id)["state"]!.ToString());
+        var account = Assert.Single((JsonArray)lab.Do("resources.list", new())!)!;
+        Assert.Equal(0m, decimal.Parse(account["reserved"]!.ToString(), System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private sealed class PendingModel : IModelAdapter
