@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r12-reservas-orfas",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:11:41Z",
+  "timestamp": "2026-12-21T13:26:11Z",
   "agent": {
     "id": "cursor-mai-f1-r12",
     "kind": "ai-agent",
@@ -17,6 +17,8 @@
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1206",
   "files_changed": [
     "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
     "apps/institution/src/Institution.Core/Runtime/Worker.cs",
     "apps/institution/tests/Institution.Tests/DurableCancellationTests.cs",
     "apps/institution/tests/Institution.Tests/OrphanReservationTests.cs",
@@ -28,7 +30,8 @@
     "FATO OBSERVADO: lease ativo com hold válido não é tocado por outro worker (TryClaim retorna null).",
     "FATO OBSERVADO: suite Institution.Tests 90 passed / 5 skipped (bubblewrap) / 0 failed; Check.cs 22 PASS; integration-gates criticality=routine.",
     "INFERÊNCIA: liquidar como uso incerto (nunca liberar como gratuito) é a escolha conservadora correta quando o processo pode ter morrido após despachar o provedor — alinhada a P31 UnknownOutcome.",
-    "PROPOSTA (fora desta fatia): DP-MAI-05 — 'sem conta aplicável = ilimitado implícito' em Commands.Resources.cs:152 permanece intocado."
+    "PROPOSTA (fora desta fatia): DP-MAI-05 — 'sem conta aplicável = ilimitado implícito' em Commands.Resources.cs:152 permanece intocado.",
+    "FATO OBSERVADO (revisão #1206): CancelExecution com state=running e sem runner local chama ReconcileOrphanedHolds na mesma transação; Settle/ReleaseHolds idempotentes para state!='held'; teste de cancel imediato com worker morto simulado."
   ],
   "verification": [
     {

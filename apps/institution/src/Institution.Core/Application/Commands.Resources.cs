@@ -183,6 +183,9 @@ public sealed partial class Platform
         var now = Ids.Ts(Clock.Now);
         foreach (var h in holds)
         {
+            // Idempotent: cancel/recovery may already have settled the same hold.
+            var state = Db.Scalar(c, tx, "SELECT state FROM reservations WHERE id=$i", ("$i", h.ReservationId)) as string;
+            if (state != "held") continue;
             var spend = known ? actual.GetValueOrDefault(h.Unit) : h.Amount;
             var acc = Must(c, tx, "resource_accounts", h.AccountId);
             Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, balance=$b, version=version+1 WHERE id=$i",
@@ -202,6 +205,8 @@ public sealed partial class Platform
     {
         foreach (var h in holds)
         {
+            var state = Db.Scalar(c, tx, "SELECT state FROM reservations WHERE id=$i", ("$i", h.ReservationId)) as string;
+            if (state != "held") continue;
             var acc = Must(c, tx, "resource_accounts", h.AccountId);
             Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i", ("$r", DecS(Dec(acc["reserved"]) - h.Amount)), ("$i", h.AccountId));
             Db.Exec(c, tx, "UPDATE reservations SET state='released', settled_at=$n WHERE id=$i", ("$n", Ids.Ts(Clock.Now)), ("$i", h.ReservationId));
@@ -245,7 +250,7 @@ public sealed partial class Platform
         {
             ["held"] = holds.Count,
             ["policy"] = "uncertain_usage",
-            ["note"] = "orphaned held reservation settled as uncertain after lease recovery",
+            ["note"] = "orphaned held reservation settled as uncertain after lease recovery or cancel",
         }, now);
     }
 }

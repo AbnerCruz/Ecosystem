@@ -162,4 +162,61 @@ public sealed class OrphanReservationTests
         stop.Cancel();
         await run;
     }
+
+    [Fact]
+    public async Task Cancel_of_running_execution_with_held_reservation_reconciles_immediately()
+    {
+        using var lab = new Inst();
+        var adapter = new PendingModel();
+        lab.P.ModelAdapterFactory = _ => adapter;
+        lab.Do("resources.create_account", new() { ["scope"] = "instance", ["unit"] = "tokens", ["amount"] = "10000" });
+        var id = lab.Do("executions.start", new() { ["agent_id"] = lab.Agent("A"), ["prompt"] = "hi" })!["execution_id"]!.ToString();
+        JsonNode Account() => ((JsonArray)lab.Do("resources.list", new())!)[0]!;
+        object? Query(string sql) => lab.P.Db.Read(c => Db.Scalar(c, null, sql));
+
+        var lease = lab.W.TryClaim()!;
+        var running = new AgentRunner(lab.P).RunStepAsync(lease, default);
+        try
+        {
+            await adapter.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(1L, Query("SELECT count(*) FROM reservations WHERE state='held'"));
+            Assert.NotEqual("0", Account()["reserved"]!.ToString());
+
+            // Simulate a dead worker: DB still running/held, but no in-process runner will settle.
+            // Without CancelExecution reconciling, TryClaim would never reclaim a cancelled job.
+            Assert.True(lab.P.Running.TryRemove(id, out _));
+            lab.Do("executions.cancel", new() { ["id"] = id });
+
+            // Immediate: cancel itself reconciles — does not wait for lease expiry or TryClaim.
+            Assert.Equal("cancelled", lab.Exec(id)["state"]!.ToString());
+            Assert.Equal(0L, Query("SELECT count(*) FROM reservations WHERE state='held'"));
+            Assert.Equal("0", Account()["reserved"]!.ToString());
+            var entries = (JsonArray)lab.Do("resources.usage", new() { ["execution_id"] = id })!;
+            Assert.Contains(entries, e => e!["kind"]!.ToString() == "consumption_unknown");
+            Assert.Equal(1, lab.Exec(id)["usage"]!["unknown_usage_calls"]!.GetValue<long>());
+        }
+        finally
+        {
+            adapter.Release.TrySetCanceled();
+            try { await running.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (FenceLostException) { /* obsolete fence after cancel reconcile */ }
+            catch (OperationCanceledException) { }
+        }
+
+        Assert.Equal(0L, Query("SELECT count(*) FROM reservations WHERE state='held'"));
+        Assert.Equal("0", Account()["reserved"]!.ToString());
+        Assert.Equal("cancelled", lab.Exec(id)["state"]!.ToString());
+    }
+
+    private sealed class PendingModel : IModelAdapter
+    {
+        public readonly TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<ModelReply> Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public AdapterCapabilities Capabilities { get; } = new(true, false, false, null, false);
+        public Task<ModelReply> CompleteAsync(string model, JsonArray messages, JsonArray? tools, int maxTokens, CancellationToken ct)
+        {
+            Entered.TrySetResult(true);
+            return Release.Task;
+        }
+    }
 }
