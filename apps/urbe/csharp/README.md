@@ -1,4 +1,4 @@
-# Urbe C# — Android e Windows, nativo (beta 2.0)
+# Numa C# — Android, Desktop e Web em Avalonia
 
 **Direção atual (DEC-0051 / ADR-0034, 22/10/2026):** o Urbe nativo são as notas Markdown numa pasta real, com o **Explorer como base**. Editor, busca, assistente, páginas e configurações abrem por cima dele. A base passa a ser a **Área de trabalho**, com o Explorer como barra lateral (DEC-0053, ADD-0030). **A simulação visual (mundo, cidade, vida) saiu do produto** e está congelada no ramo `urbe-simulacao-congelada`. Ver `../docs/csharp/PRODUCT-DIRECTION.md`.
 
@@ -8,14 +8,19 @@
 | `src/Urbe.Client` | Interface Avalonia: Explorer, editor, painéis e diálogos |
 | `src/Urbe.Desktop` | Head Desktop (Windows; Linux para desenvolvimento e testes) |
 | `src/Urbe.Android` | Head Android (`app.urbe.csharp`), vault por SAF |
+| `src/Urbe.Browser` | Head Web Avalonia.Browser, vault privado à origem em OPFS (DEC-0075-B / ADR-0058) |
 
-**Sem web:** não há WebView na interface, nem versão Web/PWA (ADR-0032). A casca Blazor antiga (`Urbe.UI`, `Urbe.App`, `Urbe.Web`) foi retirada (UC-34).
+**Web sem segunda UI:** DEC-0075-B adiciona um head Avalonia.Browser da mesma interface. Não há Razor/Blazor, WebView
+como interface, service worker ou PWA. A casca antiga (`Urbe.UI`, `Urbe.App`, `Urbe.Web`) continua retirada (UC-34).
+O primeiro vertical Web cria, salva e reabre Markdown em OPFS; não é paridade nem release (ADR-0058).
 
 **Verificação:**
 
 ```bash
 dotnet test --project tests/Urbe.Core.Tests
 dotnet test --project tests/Urbe.Client.Tests
+node tests/browser-vault-contract.mjs
+dotnet publish src/Urbe.Browser -c Release -o artifacts/browser
 ```
 
 O build Android roda no CI (`urbe-csharp-mobile-release.yml`).
