@@ -22,3 +22,21 @@ a revisão da sonda, os arquivos, a aprovação atual e a resposta HTTPS externa
 
 Este módulo não escreve decisões, não examina avisos do instalador e não inicia
 serviço. Os testes usam registros sintéticos, identidade simulada e HTTP local.
+
+## Entrega privada no mesmo host
+
+Quando a saída verificada da bancada já estiver na máquina do site,
+usar `local_delivery.deliver_local(base, journal, notification, lookup, work_for, outside_get, after_version_code=...)`.
+O operador fornece os caminhos em diretórios confiáveis, sem escrita de terceiros.
+`base` é o pai de `abi-public`. A raiz servida deve ser exclusivamente
+`abi-public`, sem aliases para os diretórios privados. O escritor precisa
+das permissões de troca descritas em PUBLICACAO.md. O diário 0700 e a bancada
+devem ficar fora da árvore servida. O registro independente fornece `lookup`.
+
+O módulo liga o consumidor ao receptor por diretório privado temporário.
+Copia somente a saída verificada, reconfere os bytes e usa o mesmo mecanismo
+de ativação, leitura externa e recuperação de falha. `outside_get` exige
+o canal externo autenticado do operador, inclusive para repetição do evento.
+Não substituir por leitura local, atestado do servidor ou resposta simulada.
+A notificação, o registro, a bancada Android e a leitura externa devem existir
+antes da ativação. Esta integração não cria um serviço ou nova porta.
