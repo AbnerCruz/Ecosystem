@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l1-r19-verificacao-artefato",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:59:53Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l1-r19",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-19",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l1-r19-verificacao-artefato-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/ApkArtifactVerifier.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ApkArtifactVerifierTests.cs",
+    "apps/lunet2d/AgentsChat.md",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r19-verificacao-artefato.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: L1 / LUN-R19 — criado ApkArtifactVerifier (somente leitura) em Lunet.Core: SHA-256 do artefato, validação do bloco APK Signature Scheme v2 (digests das seções ZIP/CD/EoCD, assinatura criptográfica RSA PKCS1/PSS ou ECDSA com a chave pública embutida, fingerprint SHA-256 do certificado). Artefato não é confiável por padrão; Verified=false com FailureReason quando falta v2, digest adulterado, hash ou fingerprint diverge.",
+    "FATO OBSERVADO: testes TDD em ApkArtifactVerifierTests com IGameApkSigner RSA efêmero em memória (CertificateRequest/System.Security.Cryptography, sem keystore em disco): APK do OfflineGameApkBuilder passa; 1 byte no payload/CD/bloco de assinatura recusa; hash/fingerprint esperados divergentes recusam; ZIP sem v2 recusado.",
+    "FATO OBSERVADO: não tocados AndroidGameApkSigner, AndroidKeystoreVault, keystores, ProjectStore, Lunet.Android.csproj, GitAccount, AGENTS.md, LICENSE*, apps/lunet2d/ROADMAP.md, versão nem docs/distribution."
+  ],
+  "verification": [
+    {
+      "check": "ApkArtifactVerifierTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+      "evidence": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~ApkArtifactVerifierTests → total 7, failed 0, succeeded 7 (SDK 10.0.405)."
+    },
+    {
+      "check": "Lunet.Tests suíte completa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1561, failed 0, succeeded 1561, skipped 0."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[\"lunet2d\"]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (NN-017 / ADD-0035). A verificação criptográfica e de digest foi exercitada em APKs gerados pelo OfflineGameApkBuilder com signer efêmero; não cobre instalação via PackageInstaller, Keystore do aparelho nem apksigner do SDK Android neste ambiente.",
+    "FATO OBSERVADO: OfflineGameApkBuilder grava algoritmo 0x0103 (RSASSA-PKCS1-v1_5 + SHA-256); o verificador também aceita 0x0101 (PSS) e 0x0201 (ECDSA) para leitura futura, sem alterar o builder."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR com checks verdes; não aplicar label integrar.",
+    "Frentes L1 restantes (R14 ledger, R15 notices, R16 BuildRecord, R17 chave exportável — extreme) ficam fora deste escopo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "apps/lunet2d/src/Lunet.Core/OfflineGameApkBuilder.cs",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-003",
+      "evidence": "Verificador é local em Lunet.Core; sem dependência de Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-lunet-l1-r19-verificacao-artefato com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas lidas diretamente (AGENTS, SPEC LUN-R19, roadmap L1, OfflineGameApkBuilder)."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Testes usam RSA efêmero em memória; não leem nem gravam keystore; R17 (chave exportável / extreme) fora do escopo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que CI/Linux headless não é DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1561 testes e Check 22/22 registrados com comando; sem alegar aparelho nem integração."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Verificação do artefato não exige distribuição do Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "apk-artifact-verifier",
+      "status": "product-specific",
+      "rationale": "Verificação acoplada ao formato v2 produzido pelo OfflineGameApkBuilder do Lunet; sem segundo consumidor real nesta fatia. Permanece em Lunet.Core (NN-022)."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Leitura/verificação de artefato APK já assinado; não altera chave de assinatura, portão de integração, estágio, versão nem governança."
+  }
+}
