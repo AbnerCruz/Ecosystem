@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p63-institution-ci-sem-duplicatas",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T16:05:27.557Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "P63-1",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/p63-institution-ci-sem-duplicatas",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/institution-ci.yml",
+    "docs/governance/handoffs/HO-20261221-p63-institution-ci-sem-duplicatas.json"
+  ],
+  "work_completed": [
+    "Separa do #1230 a eliminação dos gatilhos duplicados da Instituição, sem modificar o portão de integração.",
+    "Preserva PR, chamadas reutilizáveis, disparos manuais, main, tags de qualquer nome e filtros de caminhos."
+  ],
+  "verification": [
+    {
+      "check": "Diff exato contra a main",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Blob 22ddd048394b26caef5e3f2312d22812d9bbf885 já exercitado na matriz da proposta 1aed9064; únicas linhas novas no workflow são os filtros de branch e tags. A rotina de release não inclui esses caminhos."
+    },
+    {
+      "check": "CI oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir consistency e institution-ci no novo head antes da fila de integração."
+    }
+  ],
+  "known_issues": [
+    "Não remove as duplicatas disparadas por consistency; esse ajuste continua sujeito à revisão crítica no #1230.",
+    "Não cancela execuções já iniciadas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar o CI oficial no head exato e deixar a avaliação combinada ao integrador.",
+    "Conferir o primeiro push de branch de trabalho com PR da Instituição após integrar, sem criar push de teste artificial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-014",
+      "evidence": "Nenhuma verificação obrigatória foi retirada: pull_request e workflow_call preservados; política, checker e integrador intocados."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Não altera produto, estágio, chaves, publicação, deploy ou dados."
+    }
+  ],
+  "cost": "Não cria runner nem serviço; evita um job direto duplicado por mudança da Instituição com PR.",
+  "criticality": {
+    "declared": "routine",
+    "reason": "Apenas institution-ci e handoff; o integrador aplica a classe efetiva conforme política vigente, sem dispensas."
+  }
+}
