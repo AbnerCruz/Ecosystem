@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p61-mai-operational-cycle",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:08:12Z",
+  "agent": {
+    "id": "codex-p61-services",
+    "kind": "ai-agent"
+  },
+  "task_id": "P61-2",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p61-mai-operational-proof-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/institution-ci.yml",
+    "apps/institution/docs/OPERACAO.md",
+    "apps/institution/tests/p61-operational.py",
+    "docs/governance/handoffs/HO-20261221-p61-mai-operational-cycle.json"
+  ],
+  "work_completed": [
+    "O CI da Mai passa a executar o binário Linux self-contained real em uma raiz descartável e somente em loopback.",
+    "A prova cobre liveness/readiness, bootstrap, identidade persistente, backup online, restauração em raiz vazia e despacho pausado após recuperação.",
+    "Arquivo corrompido e destino ocupado são recusados sem substituir estado ativo; o arquivo de segredos é excluído do backup.",
+    "O runbook separa explicitamente essa prova de systemd, TLS, Qnax, backup fora do host e rollback de migração em produção."
+  ],
+  "verification": [
+    {
+      "check": "P61 operational probe contra binário self-contained Linux já presente na bancada",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "python3 apps/institution/tests/p61-operational.py apps/institution/src/Institution.Server/bin/Release/net10.0/linux-x64/institution → PASS P61 operational: live/ready, online backup, fail-closed restore, identity and paused worker"
+    },
+    {
+      "check": "Sintaxe Python e whitespace do diff",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "python3 -m py_compile apps/institution/tests/p61-operational.py; git diff --check"
+    },
+    {
+      "check": "institution-ci no head exato",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O CI compilará um binário novo do head e repetirá a prova antes da integração."
+    }
+  ],
+  "known_issues": [
+    "A prova é Linux/loopback descartável; não é Qnax, systemd, TLS, rede pública nem DEVICE.",
+    "O backup continua local ao host nesta fatia; retenção e cópia off-host não foram implementadas.",
+    "O rollback de binário após migração de schema continua dependente do runbook e de backup prévio; esta prova cobre restauração de dados em raiz nova, não downgrade de produção.",
+    "Nenhum provedor/modelo real foi usado; worker, identidade e persistência são reais, mas inferência paga segue fora do escopo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar institution-ci e consistency no estado combinado com a main.",
+    "Em fatia independente, provar o pacote systemd/rollback num host descartável antes de qualquer alegação de operação em VPS.",
+    "Definir e provar cópia de backup fora do host sem introduzir serviço pago ou segredo no repositório."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/eco/README.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/definition-of-done.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O backup é projeção verificável do banco autoritativo e a restauração cria uma única raiz de dados nova; destino ocupado falha fechado."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, arquivos, prova, limites e próxima ação estão registrados neste handoff."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Manifesto, plano P61 e fontes normativas do Product foram consultados diretamente."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A prova usa loopback, diretório temporário e nenhuma credencial externa; backup confirma ausência de secrets.json."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Linux/CI não é apresentado como VPS, TLS, Qnax ou teste em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Conclusão limitada ao ciclo executado pelo binário real; lacunas operacionais permanecem em known_issues."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-operational-recovery-probe",
+      "status": "product-specific",
+      "rationale": "A prova exercita CLI, banco, backup e identidade específicos da Mai; não cria biblioteca nem contrato compartilhado."
+    }
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
+}
