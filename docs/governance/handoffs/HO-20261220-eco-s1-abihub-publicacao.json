@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261220-eco-s1-abihub-publicacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T00:02:48Z",
+  "timestamp": "2026-12-21T00:12:26Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/s1-p11-abihub-publication",
   "base_commit": "e96a93b999760d3c749068150e1f20ec0520fbb8",
-  "commit": "d9672c4200a28153256fb7092fa2799e5b7bf62a",
-  "pr": null,
+  "commit": "8fcb0762ff642c6bea30f49e65f4408ccd40040c",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1185",
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
     "apps/abi-site/abihub_proof.py",
@@ -26,7 +26,8 @@
   "work_completed": [
     "Pedido em #1113, comentário 7896162990, e incidente #1182. Ramo sobre o #1184, independente do empacotamento do #1183. O verificador Android da base foi preservado.",
     "O preparo vincula pacote, versão, certificado, SHA-256 do APK, duas partidas, hash do verificador e conteúdo do site. Envio e recebimento conferem a aprovação independente. O receptor verifica a cópia temporária e a leitura externa após a troca atômica.",
-    "Em falha, o retorno exige aprovação vigente e nova conferência. Sem versão elegível, a página continua disponível sem o download. A v6 é inelegível."
+    "Em falha, o retorno exige aprovação vigente e nova conferência. Sem versão elegível, a página continua disponível sem o download. A v6 é inelegível.",
+    "O receptor consulta primeiro a aprovação da versão ativa. Se o registro confirmar que ela perdeu a aprovação, o receptor reconhece a árvore gerada, troca pela página limpa, guarda os bytes em diretório privado e verifica a retirada antes de encerrar a tentativa. Consulta indisponível ou árvore desconhecida impede a nova operação sem modificar o site."
   ],
   "verification": [
     {
@@ -42,11 +43,26 @@
       "result": "passed",
       "tested_commit": "d9672c4200a28153256fb7092fa2799e5b7bf62a",
       "evidence": "Árvore-base f9845cb84f70461a2c6af28a89c3043bfb042b1d. Verificador Android inalterado no blob 7712ffe7c4cf6977fb2b83baafbf1563fd8eb416. Nenhum delta nos arquivos do #1183 ou em workflows."
+    },
+    {
+      "check": "cd apps/hub && python3 -B -m unittest discover -s ../abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8fcb0762ff642c6bea30f49e65f4408ccd40040c",
+      "evidence": "Em a2ecd531, o teste de revogação anterior à tentativa de atualização recebeu HTTP 200 para o APK retirado do registro. Após a correção, passaram 26 testes locais. O APK respondeu 404 e a home limpa, 200. A árvore anterior foi preservada em diretório privado. Também cobertos o GET sem confirmação na repetição da mesma versão, a indisponibilidade ou resposta inválida do registro e uma página desconhecida. HTTP em loopback, ferramentas Android simuladas e troca atômica em Linux."
+    },
+    {
+      "check": "Comparação da saída de build.py com a2ecd531 e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8fcb0762ff642c6bea30f49e65f4408ccd40040c",
+      "evidence": "Saídas idênticas byte a byte nos 17 arquivos da página sem APK e nos 18 da versão sintética com APK. Com máscara 0022 na bancada, os diretórios ficaram com modo 0755 e os arquivos com 0644. A troca exige também proprietário e grupo iguais. Não houve inspeção do servidor."
     }
   ],
   "known_issues": [
     "Sem teste de APK assinado real, Android instalado ou leitura do site público nesta etapa. A variação de rede, a retomada, os avisos de instalação e a jornada de cadastro têm verificações próprias.",
-    "Os conectores operacionais de aprovação, transferência e leitura externa não fazem parte deste PR. Sem eles não há ativação automática. Uma interrupção abrupta do executor exige reconferência externa."
+    "Os conectores operacionais de aprovação, transferência e leitura externa não fazem parte deste PR. Sem eles não há ativação automática. Uma interrupção abrupta do executor exige reconferência externa.",
+    "O conector de aprovação deve devolver None apenas para uma negativa confirmada e lançar exceção se a consulta falhar. A conferência do APK ativo ocorre na entrada de activate. Não há monitoramento contínuo."
   ],
   "blockers": [],
   "next_actions": [
