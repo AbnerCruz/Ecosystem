@@ -69,24 +69,18 @@
       "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
     },
     {
-      "check": "Estado combinado com a main d5522266e",
-      "kind": "automated",
-      "result": "failed",
-      "evidence": "csharp-portable: EmbeddedPatchnotesComeFromCanonicalPreparedVersion esperava 2.0.0-beta.81 e as notas diziam 2.0.0-beta.80. Execução https://github.com/AbnerCruz/Ecosystem/actions/runs/50895588929. Headless não é aparelho.",
-      "tested_commit": "39148bb733b17b29a8d3b9ba5178a20e525c8d8e"
-    },
-    {
-      "check": "CI oficial do head de4b79b66 depois da beta.81",
-      "kind": "automated",
-      "result": "failed",
-      "evidence": "csharp-portable: EditorTabs_NormalNavigationReusesOneTabAndPreservesTheNoteBeingLeft, IOException ao ler Comece.md ainda aberto pela gravação. Demais urbe-checks deste head passaram (checks, e2e, android-runtime-smoke, csharp-client-native android e windows). Execução https://github.com/AbnerCruz/Ecosystem/actions/runs/50898801616. Headless não é aparelho.",
-      "tested_commit": "de4b79b661d32704b2871298eb8406415a1d6695"
-    },
-    {
-      "check": "EditorTabs e BrokenLinks depois da leitura com ReadWhenWritten",
+      "check": "Notas e csproj alinhados na beta.81 depois do combinado",
       "kind": "automated",
       "result": "passed",
-      "evidence": "EditorTabs_* 5/5. Connections_ListBrokenAndAmbiguousLinksWithWhy e BrokenLink_DeletingTheTarget passaram. Core BrokenLinks 6/6. EmbeddedPatchnotes 1/1. Check.cs 22/22. Suíte Client local: 788 testes, 782 ok, 4 skipped, 2 falhas já conhecidas nesta VM (VideoRender e TagStyles na suíte paralela; TagStyles passou sozinho). EditorTabs_NormalNavigation passou 3/3 e na suíte completa."
+      "evidence": "O combinado em 39148bb73 falhou com notas em beta.80 e csproj em beta.81 (execução 50895588929). Em 599828c34 as notas, o histórico e o csproj ficaram em 2.0.0-beta.81; EmbeddedPatchnotes 1/1.",
+      "tested_commit": "599828c34a117acc98d3a1fd14b4c6b59f0f90ce"
+    },
+    {
+      "check": "EditorTabs lê a nota só depois da gravação soltar o arquivo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O head de4b79b66 falhou em csharp-portable com IOException em Comece.md (execução 50898801616). Em c457e13ea o teste usa ReadWhenWritten. EditorTabs_* 5/5; BrokenLinks Core 6/6 e Client BrokenLink/Connections passaram. Check.cs 22/22.",
+      "tested_commit": "c457e13ead7b9148dd5701cba1ba143dc65cc2d9"
     },
     {
       "check": "Integração do #1139 na main",
