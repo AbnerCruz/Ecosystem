@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p61-sync-readiness",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:50:15Z",
+  "agent": {
+    "id": "codex-p61",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107-P61",
+  "component": "eco-sync",
+  "state": "verifying",
+  "branch": "codex/p61-sync-readiness-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
+  "pr": null,
+  "files_changed": [
+    "docs/distribution/eco-services-p61.md",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/EcoAccessTokenResolver.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Principals.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OidcPrincipalTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OperationalHealthTests.cs",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p61-sync-readiness.json"
+  ],
+  "work_completed": [
+    "P61: Eco Sync agora distingue processo vivo de instância pronta. Readiness confere o schema do histórico e a disponibilidade da autoridade persistente de grants/revogações; falha com 503 sem vazar diagnóstico, enquanto liveness permanece 200.",
+    "P61: procedimento único registra o estado comprovável de Conta, Sync e Mai, além da ordem de migração, restauração para raiz nova, rollback e limites de portabilidade, sem afirmar ou alterar produção."
+  ],
+  "verification": [
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
+      "evidence": "Nenhum erro de whitespace no conjunto de nove arquivos do commit."
+    },
+    {
+      "check": "Eco Sync tests + consistency",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O executor local não possui dotnet. O CI oficial precisa compilar e executar OperationalHealthTests, OidcPrincipalTests e as verificações de consistência no head do PR."
+    }
+  ],
+  "known_issues": [
+    "Não houve implantação, acesso à VPS, teste de host limpo, teste de Qnax ou alteração da Conta Abi/Mai em execução.",
+    "O executável padrão do Sync continua deliberadamente restrito a tokens estáticos em loopback; P61 integral ainda depende da decisão conjunta DEC-0074 aplicada a IdP, banco e hospedagem.",
+    "Readiness prova dependências locais do processo Sync, não saúde interna do IdP, TLS externo, backup fora do host ou retomada conjunta Conta-Sync-Mai."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar CI do Eco Sync e consistência; corrigir qualquer falha do head antes da integração.",
+    "Depois, montar composição descartável em host Linux limpo para exercitar backup, migração, restore, rollback e reinício do worker com dados sintéticos, sem tocar produção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md §0.1",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/responses/DEC-0074.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md",
+    "platform/eco-sync/README.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Readiness consulta as autoridades existentes de histórico e autorização; não cria banco, cache ou segunda fonte de estado."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, base, commit, arquivos, verificações pendentes e próximo passo estão registrados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A sonda é somente leitura, não recebe token e não revela grant, caminho, issuer ou erro interno."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Nenhuma verificação local/CI é apresentada como teste na VPS ou em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A regressão cobre falha fechada da autoridade; a ausência do SDK local e a necessidade de CI permanecem explícitas."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "eco-sync-operational-readiness",
+      "status": "component-owned",
+      "rationale": "A sonda pertence ao serviço Eco Sync e consulta suas duas autoridades reais. Não foi extraída uma abstração compartilhada sem segundo consumidor."
+    }
+  ]
+}
