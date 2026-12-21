@@ -28,7 +28,17 @@ internal static class HubDownloads
     }
     internal static void Recover(Context context)
     {
-        if (File.Exists(Marker(context))) Session.RecoverInterrupted();
+        lock (MarkerGate)
+        {
+            var marker = Marker(context);
+            if (!File.Exists(marker) || !Session.RecoverInterrupted()) return;
+            // O marcador descreve somente uma tentativa sem resultado recuperável.
+            // Depois de projetar esse estado na sessão, consumi-lo evita anunciar a
+            // mesma interrupção em toda abertura futura do aplicativo.
+            try { File.Delete(marker); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 }
 
