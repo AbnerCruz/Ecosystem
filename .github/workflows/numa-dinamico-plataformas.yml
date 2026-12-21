@@ -97,6 +97,8 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $firstOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-a'
           $secondOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-b'
           python tests/desktop-packaging/package-windows.py $firstOutput --checkout $env:GITHUB_WORKSPACE
@@ -109,6 +111,8 @@ jobs:
       - name: Verify checksum, executable and sustained opening
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
           $review = Join-Path $env:RUNNER_TEMP 'numa-windows-review-a'
           $archive = Join-Path $review 'Numa-Windows-x64.zip'
           $checksum = (Get-Content (Join-Path $review 'SHA256SUMS-Windows.txt') -Raw).Trim().Split()[0]
