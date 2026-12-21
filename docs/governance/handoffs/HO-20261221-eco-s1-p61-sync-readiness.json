@@ -12,7 +12,7 @@
   "state": "verifying",
   "branch": "codex/p61-sync-readiness-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "c9e8ca581c940a61372fdf42c854ecb4066b8cd8",
+  "commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
   "pr": null,
   "files_changed": [
     "docs/distribution/eco-services-p61.md",
@@ -35,7 +35,7 @@
       "check": "git diff --check",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "c9e8ca581c940a61372fdf42c854ecb4066b8cd8",
+      "tested_commit": "9a2577b6c95dce62e8f3f9609103ec43cd276e1e",
       "evidence": "Nenhum erro de whitespace no conjunto de nove arquivos do commit."
     },
     {
