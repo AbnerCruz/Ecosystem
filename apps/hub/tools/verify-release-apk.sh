@@ -57,17 +57,43 @@ signer_digest() {
   tr -d '[:space:]:\r' <<<"${digests[0]#*: }" | tr '[:lower:]' '[:upper:]'
 }
 
-signers=$("$apksigner" verify --verbose --print-certs "$apk")
+# Only emit fixed label classes and numeric fields. Never forward certificate data or tool stderr.
+signer_failure() {
+  local pass=$1 rc=$2 version
+  version=$("$apksigner" version 2>/dev/null) || version=unavailable
+  [[ "$version" =~ ^[0-9]{1,4}([.][0-9]{1,4}){1,3}$ ]] || version=unavailable
+  printf 'apksigner=%s pass=%s verify_rc=%s\n' "$version" "$pass" "$rc" >&2
+  LC_ALL=C awk '
+    BEGIN { n = "unavailable" }
+    /^Number of signers: [0-9]+$/ && length($4) <= 9 { n = $4 }
+    /certificate SHA-256 digest:/ {
+      total++
+      if (/^Signer #1 certificate SHA-256 digest: /) first++
+      else if (/^Signer #[0-9]+ certificate SHA-256 digest: /) numbered++
+      else if (/^Signer \(minSdkVersion=/) sdk++
+      else if (/^Source Stamp Signer certificate SHA-256 digest: /) stamp++
+      else other++
+    }
+    END {
+      print "Number of signers: " n
+      printf "certificate SHA-256: total=%d signer#1=%d other-numbered=%d sdk=%d stamp=%d other=%d\n", total, first, numbered, sdk, stamp, other
+    }
+  ' <<<"$3" >&2
+  exit "$((rc == 0 ? 5 : rc))"
+}
+
+signers=$("$apksigner" verify --verbose --print-certs "$apk" 2>/dev/null) || signer_failure normal "$?" "$signers"
 expected=$(tr -d '[:space:]:\r' < "$expected_certificate_file" | tr '[:lower:]' '[:upper:]')
-actual=$(signer_digest "$signers")
-[[ "$expected" =~ ^[0-9A-F]{64}$ && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; exit 5; }
+actual=$(signer_digest "$signers") || signer_failure normal 0 "$signers"
+[[ "$expected" =~ ^[0-9A-F]{64}$ && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; signer_failure normal 0 "$signers"; }
 
 # With minSdk >= 28, apksig can skip v2 when it finds v3. API 27 checks v2 independently.
-v2_signers=$("$apksigner" verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 "$apk")
+v2_signers=$("$apksigner" verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 "$apk" 2>/dev/null) ||
+  signer_failure API27 "$?" "$v2_signers"
 grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$v2_signers" || {
-  echo "APK Signature Scheme v2 verification failed" >&2; exit 5;
+  echo "APK Signature Scheme v2 verification failed" >&2; signer_failure API27 0 "$v2_signers";
 }
-v2_actual=$(signer_digest "$v2_signers")
-[[ "$v2_actual" == "$actual" ]] || { echo "Unexpected v2 signing certificate" >&2; exit 5; }
+v2_actual=$(signer_digest "$v2_signers") || signer_failure API27 0 "$v2_signers"
+[[ "$v2_actual" == "$actual" ]] || { echo "Unexpected v2 signing certificate" >&2; signer_failure API27 0 "$v2_signers"; }
 
 sha256sum "$apk"

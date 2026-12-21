@@ -72,6 +72,7 @@ EOF
         return self.command("range-signer", f"""#!/bin/sh
 apk=$(dirname "$0")/candidate.apk
 case "$*" in
+  version) echo 0.9 ;;
   "verify --verbose --print-certs $apk")
     cat <<'EOF'
 Verified using v2 scheme (APK Signature Scheme v2): false
@@ -82,6 +83,7 @@ EOF
   "verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 $apk")
     cat <<'EOF'
 Verified using v2 scheme (APK Signature Scheme v2): {v2}
+Number of signers: {len(api27)}
 {certs(api27)}
 EOF
     exit {api27_exit} ;;
@@ -110,6 +112,55 @@ esac
                     result = self.invoke(signer=signer)
                     self.assertEqual(5, result.returncode, result.stderr)
                     self.assertEqual("", result.stdout)
+
+    def test_signer_diagnostics_are_scoped_and_redacted(self):
+        signer = self.command("labels", f"""#!/bin/sh
+if [ "$1" = version ]; then echo 0.9; exit 0; fi
+echo 'private verifier trace' >&2
+cat <<'EOF'
+Number of signers: 1
+Signer #1 certificate DN: CN=private
+Signer (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: {CERT}
+Source Stamp Signer certificate SHA-256 digest: {CERT}
+private label certificate SHA-256 digest: {CERT}
+Signer #1 public key SHA-256 digest: {CERT}
+EOF
+""")
+        result = self.invoke(signer=signer)
+        self.assertEqual(5, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertEqual([
+            "Expected exactly one APK signer",
+            "apksigner=0.9 pass=normal verify_rc=0",
+            "Number of signers: 1",
+            "certificate SHA-256: total=3 signer#1=0 other-numbered=0 sdk=1 stamp=1 other=1",
+        ], result.stderr.splitlines())
+
+        result = self.invoke(signer=self.range_signer(api27=(CERT, CERT)))
+        self.assertEqual(5, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertEqual([
+            "Expected exactly one APK signer",
+            "apksigner=0.9 pass=API27 verify_rc=0",
+            "Number of signers: 2",
+            "certificate SHA-256: total=2 signer#1=1 other-numbered=1 sdk=0 stamp=0 other=0",
+        ], result.stderr.splitlines())
+
+    def test_verifier_error_keeps_status_and_discards_unstructured_output(self):
+        signer = self.command("error", """#!/bin/sh
+if [ "$1" = version ]; then echo '0.9 /private'; exit 0; fi
+echo 'Number of signers: 1 /private'
+echo 'private verifier error' >&2
+exit 17
+""")
+        result = self.invoke(signer=signer)
+        self.assertEqual(17, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertEqual([
+            "apksigner=unavailable pass=normal verify_rc=17",
+            "Number of signers: unavailable",
+            "certificate SHA-256: total=0 signer#1=0 other-numbered=0 sdk=0 stamp=0 other=0",
+        ], result.stderr.splitlines())
 
     def test_accepts_exact_release_identity(self):
         result = self.invoke()
