@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-p61-mai-operational-cycle",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:08:12Z",
+  "timestamp": "2026-12-21T14:10:30Z",
   "agent": {
     "id": "codex-p61-services",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/p61-mai-operational-proof-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
-  "pr": null,
+  "commit": "386c462f74cb2eaf9f560fbc543384c5ecd2bd75",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1225",
   "files_changed": [
     ".github/workflows/institution-ci.yml",
     "apps/institution/docs/OPERACAO.md",
