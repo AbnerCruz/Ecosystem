@@ -40,6 +40,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Check unsigned Hub pilot target order and reject partial packaging
         run: python3 tools/test-pilot-packaging.py -v
+      - name: Check fail-closed Release APK inspection
+        run: python3 tools/test-release-apk.py -v
       - name: Check Text Inspection projections
         run: dotnet run ../../platform/text-inspection/tools/Projection.cs -- --check
       - name: Self-test Text Inspection projection enforcement
@@ -78,25 +80,32 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install Android workload
         run: dotnet workload install android
-      - name: Build APK (depuração)
-        run: >
-          dotnet build apps/hub/src/Hub.Android/Hub.Android.csproj -c Debug
-          -p:AndroidSdkDirectory="$ANDROID_HOME"
-          -p:GITHUB_RUN_NUMBER=${{ github.run_number }}
-      - name: Collect APK
+      - name: Build complete Release APK candidate
+        env:
+          HUB_VERSION_CODE: ${{ github.run_number }}
         run: |
-          apk=$(find apps/hub/src/Hub.Android/bin -name '*-Signed.apk' | head -n1)
-          test -n "$apk" || { echo "APK assinado não encontrado"; find apps/hub/src/Hub.Android/bin -name '*.apk'; exit 1; }
+          set -euo pipefail
+          dotnet publish apps/hub/src/Hub.Android/Hub.Android.csproj -c Release \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidCreatePackagePerAbi=false \
+            -p:EmbedAssembliesIntoApk=true \
+            -p:GITHUB_RUN_NUMBER="$HUB_VERSION_CODE"
+      - name: Collect the single Release APK
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          test "${#apks[@]}" -eq 1 || { echo "Expected one signed Release APK, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
           mkdir -p dist
-          cp "$apk" dist/hub-debug.apk
-          ls -l dist/hub-debug.apk
-      - name: Verificar o certificado (chave de desenvolvimento estável, DEC-0029-A)
+          cp "${apks[0]}" dist/hub-release-candidate.apk
+      - name: Verify Release identity, ABI, certificate and bytes
         run: |
-          expected=$(tr -d '[:space:]' < apps/hub/tools/hub-dev.keystore.sha256)
-          keytool -printcert -jarfile dist/hub-debug.apk | grep -E "Owner|SHA256"
-          keytool -printcert -jarfile dist/hub-debug.apk | grep -q "SHA256: $expected" || { echo "APK não está assinado com a chave de desenvolvimento estável do Hub"; exit 1; }
+          apps/hub/tools/verify-release-apk.sh \
+            dist/hub-release-candidate.apk io.ecosystem.hub \
+            "$(tr -d '[:space:]' < apps/hub/VERSION)" "${{ github.run_number }}" \
+            apps/hub/tools/hub-dev.keystore.sha256 arm64-v8a
       - uses: actions/upload-artifact@v6
         with:
-          name: hub-debug-apk
-          path: dist/hub-debug.apk
+          name: hub-release-candidate-apk
+          path: dist/hub-release-candidate.apk
           if-no-files-found: error

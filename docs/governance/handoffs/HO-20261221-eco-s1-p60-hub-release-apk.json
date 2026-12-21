@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p60-hub-release-apk",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:04:51Z",
+  "agent": {
+    "id": "codex-p60-android",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/p60-hub-android-release-20261221",
+  "base_commit": "3ce9322265af14d546c8116576118d1d3a3c6fc3",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/hub-ci.yml",
+    ".github/workflows/hub-release.yml",
+    "apps/hub/README.md",
+    "apps/hub/tools/test-release-apk.py",
+    "apps/hub/tools/verify-release-apk.sh",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p60-hub-release-apk.json"
+  ],
+  "work_completed": [
+    "P60/P62 · O CI e a publicação normal do Hub deixaram de usar um APK Debug como substituto do arquivo distribuível: ambos passam pelo publish Release completo.",
+    "A inspeção compartilhada falha fechada para pacote, versionName, versionCode, ABI arm64, modo não depurável, assinatura APK v2, certificado aprovado, ZIP íntegro e SHA-256.",
+    "A seleção do artefato recusa zero ou múltiplos APKs Release em vez de publicar o primeiro arquivo encontrado em qualquer configuração."
+  ],
+  "verification": [
+    {
+      "check": "python3 apps/hub/tools/test-release-apk.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "3/3 casos passaram: identidade exata aceita; deriva de pacote, versão, ABI, debuggable, esquema v2 e certificado recusada; versionCode inválido ou divergente recusado."
+    },
+    {
+      "check": "bash -n apps/hub/tools/verify-release-apk.sh e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sintaxe shell e whitespace do delta passaram na bancada."
+    },
+    {
+      "check": "hub-ci no head exato",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O workflow deverá compilar e inspecionar o APK Release real após a abertura do PR."
+    }
+  ],
+  "known_issues": [
+    "Esta fatia não instala nem abre o APK em aparelho ou emulador; ela impede a antiga equivalência falsa entre build Debug e APK de publicação, mas não prova lifecycle/UI Android.",
+    "Não altera nem publica o piloto assinado do site. O empacotamento privado da Conta Abi continua sujeito ao roteiro e à aprovação do arquivo exato em #1182."
+  ],
+  "blockers": [
+    "A base contém a composição #1197 e deve primeiro chegar à main; depois a branch será reconciliada e o PR aberto sem duplicar o trabalho de Conta/Biblioteca."
+  ],
+  "next_actions": [
+    "Após #1197 integrar, reconciliar com a main, abrir o PR e exigir hub-ci/consistency verdes no head exato.",
+    "Manter a prova de atualização sobre os bytes públicos como gate separado; este PR não substitui #1215 nem a bancada de #1182."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/architecture/distribution.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/definition-of-done.md",
+    "apps/hub/docs/empacotamento-piloto.md",
+    "https://github.com/AbnerCruz/Ecosystem/issues/1182"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "VERSION, VERSION_CODE e hub-dev.keystore.sha256 permanecem as autoridades únicas lidas pelos dois workflows."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A mudança fica no pipeline seletivo do Hub e não cria release de outro Product."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O handoff separa inspeção automatizada do APK de qualquer alegação de teste em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A conclusão depende do build Release real e dos checks do PR; os testes locais não são apresentados como integração concluída."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "O APK do Hub é empacotado diretamente e não altera a capacidade de nenhum Product ser distribuído sem ele."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "android-release-apk-verification",
+      "status": "product-specific",
+      "rationale": "A verificação fica no Hub porque seus IDs, versão, certificado e pipeline são próprios; não há segundo consumidor que justifique extração compartilhada."
+    }
+  ]
+}

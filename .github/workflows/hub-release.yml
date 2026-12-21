@@ -61,7 +61,7 @@ jobs:
         run: dotnet test --project tests/Hub.Tests
       - name: Install Android workload
         run: dotnet workload install android
-      - name: Build APK
+      - name: Build complete Release APK
         # O versionCode Android precisa ser monotônico entre releases. O candidato DEVICE de P5-4
         # chegou a usar versionCode 108; usar o run_number cru (15, 16, ...) fez o Android tratar
         # releases posteriores como downgrade e responder "pacote parece ser inválido".
@@ -70,20 +70,24 @@ jobs:
           version_code=$(tr -d '[:space:]' < apps/hub/VERSION_CODE)
           echo "HUB_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
           echo "Hub Android versionCode: $version_code"
-          dotnet build apps/hub/src/Hub.Android/Hub.Android.csproj -c Debug \
+          dotnet publish apps/hub/src/Hub.Android/Hub.Android.csproj -c Release \
             -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidCreatePackagePerAbi=false \
+            -p:EmbedAssembliesIntoApk=true \
             -p:GITHUB_RUN_NUMBER="$version_code"
       - name: Reunir os arquivos da release
         env:
           RUN_NUMBER: ${{ github.run_number }}
           COMMIT: ${{ inputs.source_sha || github.sha }}
         run: |
-          apk=$(find apps/hub/src/Hub.Android/bin -name '*-Signed.apk' | head -n1)
-          test -n "$apk" || { echo "APK assinado não encontrado"; find apps/hub/src/Hub.Android/bin -name '*.apk'; exit 1; }
-          expected=$(tr -d '[:space:]' < apps/hub/tools/hub-dev.keystore.sha256)
-          keytool -printcert -jarfile "$apk" | grep -E "Owner|SHA256"
-          keytool -printcert -jarfile "$apk" | grep -q "SHA256: $expected" || { echo "APK não está assinado com a chave de desenvolvimento estável do Hub"; exit 1; }
+          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          test "${#apks[@]}" -eq 1 || { echo "Expected one signed Release APK, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
+          apk=${apks[0]}
           version=$(tr -d '[:space:]' < apps/hub/VERSION)
+          apps/hub/tools/verify-release-apk.sh \
+            "$apk" io.ecosystem.hub "$version" "$HUB_VERSION_CODE" \
+            apps/hub/tools/hub-dev.keystore.sha256 arm64-v8a
           name="ecosystem-hub-${version}"
           mkdir -p out
           cp "$apk" "out/${name}.apk"
