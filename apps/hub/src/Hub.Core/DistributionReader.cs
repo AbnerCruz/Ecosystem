@@ -27,6 +27,10 @@ public static class DistributionReader
                     !prefix.StartsWith(product.Name + "-", StringComparison.Ordinal) ||
                     !prefix.EndsWith("-v", StringComparison.Ordinal) ||
                     !prefix.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-') ||
+                    // GitHubReader.ForChannel matches by ordinal prefix; equal or nested
+                    // namespaces would assign a release to more than one Product.
+                    prefixes.Values.Any(previous => prefix.StartsWith(previous, StringComparison.Ordinal)
+                        || previous.StartsWith(prefix, StringComparison.Ordinal)) ||
                     !prefixes.TryAdd(product.Name, prefix)) return null;
             }
             return prefixes;
