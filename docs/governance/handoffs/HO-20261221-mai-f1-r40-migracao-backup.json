@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r40-migracao-backup",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:07:30Z",
+  "timestamp": "2026-12-21T13:10:00Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-r40",
     "kind": "ai-agent"
@@ -14,7 +14,7 @@
   "branch": "doug/mai-f1-r40-migracao-backup-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1204",
   "files_changed": [
     "apps/institution/src/Institution.Core/Storage/Db.cs",
     "apps/institution/tests/Institution.Tests/SchemaMigrationTests.cs",
