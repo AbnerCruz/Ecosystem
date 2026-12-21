@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261220-eco-s1-p24-reconciliacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-20T22:16:27Z",
+  "timestamp": "2026-12-21T01:51:13Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/s1-p24-reconciliacao-20261220",
   "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
-  "commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-  "pr": null,
+  "commit": "90238257916ec468a79f95266f5338c105a12d4b",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1190",
   "files_changed": [
     "apps/urbe/AGENTSCHAT.md",
     "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
@@ -33,99 +33,36 @@
     "Preservados MainView.Import e a mutação única de PluginHost da main. O teste de importação confere a cópia e a nota original no cofre e no modelo. O teste de plugin relê a revisão persistida com autor plugin:revisor.",
     "Notas incorporadas alinhadas à versão apurada pelo preparo oficial. A entrada da beta.79 foi para o histórico.",
     "A abertura do cofre agenda a gravação de notas e identidade. Os testes de pasta, prévia e importação recusada aguardam a primeira gravação antes de comparar os arquivos e preservam as verificações de conteúdo e data.",
-    "O teste de nova pasta compara a listagem completa antes e depois. Nenhum filtro de metadados ou alteração dos limites de desempenho."
+    "O teste de nova pasta compara a listagem completa antes e depois. Nenhum filtro de metadados ou alteração dos limites de desempenho.",
+    "Bundle local P24-reconciliacao.bundle recuperado e árvore original bc4a1fe2 verificada: 12 hashes de blob e árvore raiz 8e0f294773080caaa58d0ae4376293762ce07055 reproduzidos publicamente no commit 90238257. A correção de identidade do handoff separa evidência histórica de bancada de verificação no histórico remoto."
   ],
   "verification": [
     {
-      "check": "Preparo isolado e build Release",
+      "check": "Reprodução byte a byte da composição de bancada, publicação de árvore e diff",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "lifecycle.py prepare da main para Urbe produziu 2.0.0-beta.80, código 2000080, sem mudança de estágio. O preparo no commit testado manteve apps/urbe idêntico. SDK 10.0.405, restore pelo cache local, build Urbe.Portable.slnx sem erros ou avisos."
+      "tested_commit": "90238257916ec468a79f95266f5338c105a12d4b",
+      "evidence": "Git apply --check e git diff --check limpos; 12/12 SHA de blob local e remoto e árvore raiz 8e0f294773080caaa58d0ae4376293762ce07055 exatamente iguais ao bundle bc4a1fe2068a13e5fc30639adad019a08f1f7d44."
     },
     {
-      "check": "P24 e regressões dos jobs 151992029416 e 156375013565",
+      "check": "CI Numa dinâmico",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "10/10 MathPercentOfTests e 3/3 focais do cliente. EmbeddedPatchnotesComeFromCanonicalPreparedVersion, Import_WritesNewDocumentsIntoTheVaultAndKeepsWhatIsThereOnConflict e Plugin_RewritePersistsOnePreviousVersionWithStableActor. Pelo menu Importar arquivos, Comece.md reteve bytes e ID e Comece (importado).md recebeu o novo texto e ID distinto."
+      "tested_commit": "90238257916ec468a79f95266f5338c105a12d4b",
+      "evidence": "Run GitHub Actions 50709377773 concluiu success para head 90238257 em #1190."
     },
     {
-      "check": "Bloco de cálculo no editor Visual",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "Sonda local com MainView, EditorMode.Visual e Skia headless em 412 × 900. O bloco exibiu 30 para 20% de 150, 35 para 20% de 150 + 10% de 50, erro para 20% + 5 de 150 e 2x para derivada de x^2. Markdown original intacto."
-    },
-    {
-      "check": "Controle de renderização Linux em duas árvores",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "3/3 VideoRenderTests afetados passaram sob DejaVu Sans nas duas árvores, com a mesma configuração Fontconfig local. Com Noto Sans na candidata, dois passaram e restou uma medição diferente da esperada."
-    },
-    {
-      "check": "Suíte portátil de Core em Release",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "Urbe.Core.Tests com 2081 aprovados, 0 falhas e 0 omitidos. A comparação dos diretórios de produto e dos testes de Core com 7085a9bc confirmou os mesmos blobs."
-    },
-    {
-      "check": "Testes do cliente na árvore reconciliada",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "7085a9bc0bc36826ebda08e34c92adde179e3fb5",
-      "evidence": "Build Release sem erros ou avisos. Passaram os 5 casos de notas da versão, importação com colisão, autor do plugin, importação recusada e prévia de arquivos. Os dois últimos falharam também na base 044b3d35 antes de aguardar a gravação inicial do cofre."
-    },
-    {
-      "check": "Recursos de leitura empacotados",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "7085a9bc0bc36826ebda08e34c92adde179e3fb5",
-      "evidence": "node tools/readers-build/verify.mjs conferiu 13 arquivos contra o manifesto do pacote."
-    },
-    {
-      "check": "Suíte completa inicial de Urbe.Client.Tests com fontes da bancada",
+      "check": "Consistency",
       "kind": "automated",
       "result": "failed",
-      "tested_commit": "449555dbbc8feaf5ef6f4722fdd442d72384b82e",
-      "evidence": "775 de 786 passaram. Falhas em 3 casos de vídeo, 3 PDF, 3 comparações de arquivos do cofre, uma edição do assistente e um limite de tempo de operação com 2.000 notas. Sem omissões."
+      "tested_commit": "90238257916ec468a79f95266f5338c105a12d4b",
+      "evidence": "Run 50709377696: somente CHK-HANDOFFS falhou por SHAs de bancada ausentes no histórico remoto; 21 outros checks passaram. Este commit de metadados corrige a distinção sem reatribuir os resultados de bancada; esperar a nova CI."
     },
     {
-      "check": "Criação de pasta no mesmo cofre do teste de importação",
+      "check": "Suíte Urbe para composição recuperada",
       "kind": "automated",
-      "result": "passed",
-      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-      "evidence": "NewFolder_IsAFolderInTheVaultAndInTheExplorer passou sem filtro de metadados. Os 1148 blobs rastreados de apps/urbe/csharp e apps/urbe/tutorial foram conferidos contra o commit. Build do cliente em Release com zero erros e avisos."
-    },
-    {
-      "check": "Urbe.Client.Tests completo em Release",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-      "evidence": "786/786 em 8m58s, zero falhas e omissões. Perfil Fontconfig local com DejaVu Sans e os mesmos testes e limites para vídeo, PDF, assistente e desempenho. O teste do cofre de 2.000 notas passou com o limite original de 10 s para exibir a confirmação."
-    },
-    {
-      "check": "Configurações → Versões e novidades",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-      "evidence": "Em Linux headless, a sonda abriu Notas da versão instalada e Histórico compacto (offline). O texto da interface coincidiu integralmente com os dois arquivos. A versão de teste veio do projeto Android preparado. A beta.80 traz o cálculo e a beta.79 abre o histórico. Zero consultas a catálogo ou downloads."
-    },
-    {
-      "check": "Leitores da suíte portátil",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-      "evidence": "tests/browser/readers.mjs nos dados exportados pela suíte do cliente. PPTX, posição e paginação EPUB e OCR offline passaram com Chromium 156.0.8078.79, Node 24.22.3 e Playwright 1.62.1 já instalados. Só documentos locais em loopback."
-    },
-    {
-      "check": "Urbe.Portable.slnx e Urbe.Core.Tests na mesma revisão do cliente",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "61985ca7b86b38ba1cb3427179fd7a9225c52338",
-      "evidence": "Release do SDK 10.0.405 com 0 erros e 0 avisos. Os hashes das três DLLs Urbe.Core, Urbe.Client e Urbe.Client.Tests permaneceram iguais após a compilação da solução. Com os 1691 arquivos de apps/urbe, tests/fixtures e ecosystem.json conferidos contra o Git, o Core passou 2081/2081, sem omissões."
+      "result": "pending",
+      "evidence": "Run 50709377654 ainda em andamento na última leitura. SDK .NET indisponível nesta execução de recuperação."
     }
   ],
   "known_issues": [
@@ -133,11 +70,25 @@
     "Na bancada, a fonte padrão OpenAI Sans WOFF2 deu zero glifos pelo Skia. Os mesmos três casos de vídeo falharam na base 044b3d35 e em 449555db. Com DejaVu Sans, os três passaram em ambos. Sem alterações no renderizador, testes de vídeo ou configurações globais.",
     "Em 044b3d35 também falharam Publications_CreateFromNoteComposeAndExportUsingActualVaultDocuments e Assistant_ASecondWriteThatFailsKeepsTheFirstUndoableAndThePersonsText no ambiente padrão. NewFolder passou isolado nessa base, mas em 449555db a listagem inicial já continha identity.json, excluído só da comparação final.",
     "Ambiente local com Node 24 e Playwright 1.62.1. O workflow usa Node 22 e pacote 1.56.1. O resultado do navegador é evidência local. Não houve CI combinado nesta rodada.",
-    "Na conferência final do Core, faltavam referências fora de apps/urbe/csharp e apps/urbe/tutorial na cópia de teste. Isso afetou 51 casos. A mesma execução com as entradas rastreadas do commit, sem nova compilação, passou inteira."
+    "Na conferência final do Core, faltavam referências fora de apps/urbe/csharp e apps/urbe/tutorial na cópia de teste. Isso afetou 51 casos. A mesma execução com as entradas rastreadas do commit, sem nova compilação, passou inteira.",
+    "Os commits de prova de bancada 61985ca7b86b38ba1cb3427179fd7a9225c52338 e anteriores são preservados no bundle e não existem no histórico remoto; o registro integral original permanece no bundle bc4a1fe2. Os resultados abaixo são observações históricas e não provas de execução CI no head publicado.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; passed): Preparo isolado e build Release. lifecycle.py prepare da main para Urbe produziu 2.0.0-beta.80, código 2000080, sem mudança de estágio. O preparo no commit testado manteve apps/urbe idêntico. SDK 10.0.405, restore pelo cache local, build Urbe.Portable.slnx sem erros ou avisos.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; passed): P24 e regressões dos jobs 151992029416 e 156375013565. 10/10 MathPercentOfTests e 3/3 focais do cliente. EmbeddedPatchnotesComeFromCanonicalPreparedVersion, Import_WritesNewDocumentsIntoTheVaultAndKeepsWhatIsThereOnConflict e Plugin_RewritePersistsOnePreviousVersionWithStableActor. Pelo menu Importar arquivos, Comece.md reteve bytes e ID e Comece (importado).md recebeu o novo texto e ID distinto.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; passed): Bloco de cálculo no editor Visual. Sonda local com MainView, EditorMode.Visual e Skia headless em 412 × 900. O bloco exibiu 30 para 20% de 150, 35 para 20% de 150 + 10% de 50, erro para 20% + 5 de 150 e 2x para derivada de x^2. Markdown original intacto.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; passed): Controle de renderização Linux em duas árvores. 3/3 VideoRenderTests afetados passaram sob DejaVu Sans nas duas árvores, com a mesma configuração Fontconfig local. Com Noto Sans na candidata, dois passaram e restou uma medição diferente da esperada.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; passed): Suíte portátil de Core em Release. Urbe.Core.Tests com 2081 aprovados, 0 falhas e 0 omitidos. A comparação dos diretórios de produto e dos testes de Core com 7085a9bc confirmou os mesmos blobs.",
+    "Bancada histórica (somente no bundle recuperado, 7085a9bc; passed): Testes do cliente na árvore reconciliada. Build Release sem erros ou avisos. Passaram os 5 casos de notas da versão, importação com colisão, autor do plugin, importação recusada e prévia de arquivos. Os dois últimos falharam também na base 044b3d35 antes de aguardar a gravação inicial do cofre.",
+    "Bancada histórica (somente no bundle recuperado, 7085a9bc; passed): Recursos de leitura empacotados. node tools/readers-build/verify.mjs conferiu 13 arquivos contra o manifesto do pacote.",
+    "Bancada histórica (somente no bundle recuperado, 449555db; failed): Suíte completa inicial de Urbe.Client.Tests com fontes da bancada. 775 de 786 passaram. Falhas em 3 casos de vídeo, 3 PDF, 3 comparações de arquivos do cofre, uma edição do assistente e um limite de tempo de operação com 2.000 notas. Sem omissões.",
+    "Bancada histórica (somente no bundle recuperado, 61985ca7; passed): Criação de pasta no mesmo cofre do teste de importação. NewFolder_IsAFolderInTheVaultAndInTheExplorer passou sem filtro de metadados. Os 1148 blobs rastreados de apps/urbe/csharp e apps/urbe/tutorial foram conferidos contra o commit. Build do cliente em Release com zero erros e avisos.",
+    "Bancada histórica (somente no bundle recuperado, 61985ca7; passed): Urbe.Client.Tests completo em Release. 786/786 em 8m58s, zero falhas e omissões. Perfil Fontconfig local com DejaVu Sans e os mesmos testes e limites para vídeo, PDF, assistente e desempenho. O teste do cofre de 2.000 notas passou com o limite original de 10 s para exibir a confirmação.",
+    "Bancada histórica (somente no bundle recuperado, 61985ca7; passed): Configurações → Versões e novidades. Em Linux headless, a sonda abriu Notas da versão instalada e Histórico compacto (offline). O texto da interface coincidiu integralmente com os dois arquivos. A versão de teste veio do projeto Android preparado. A beta.80 traz o cálculo e a beta.79 abre o histórico. Zero consultas a catálogo ou downloads.",
+    "Bancada histórica (somente no bundle recuperado, 61985ca7; passed): Leitores da suíte portátil. tests/browser/readers.mjs nos dados exportados pela suíte do cliente. PPTX, posição e paginação EPUB e OCR offline passaram com Chromium 156.0.8078.79, Node 24.22.3 e Playwright 1.62.1 já instalados. Só documentos locais em loopback.",
+    "Bancada histórica (somente no bundle recuperado, 61985ca7; passed): Urbe.Portable.slnx e Urbe.Core.Tests na mesma revisão do cliente. Release do SDK 10.0.405 com 0 erros e 0 avisos. Os hashes das três DLLs Urbe.Core, Urbe.Client e Urbe.Client.Tests permaneceram iguais após a compilação da solução. Com os 1691 arquivos de apps/urbe, tests/fixtures e ecosystem.json conferidos contra o Git, o Core passou 2081/2081, sem omissões."
   ],
   "blockers": [],
   "next_actions": [
-    "Mai revisa esta composição como sucessora dos PRs #1133 e #1179. Se a base mudar, conferir novamente o número preparado de versão antes da integração oficial."
+    "Rever a nova CI de consistency e Urbe do candidato #1190; se aprovada, Mai revisa como sucessora de #1133/#1179 e usa mecanismo oficial para preparo do número da versão."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -161,7 +112,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "Provas identificadas no commit de código e separadas da integração e de DEVICE."
+      "evidence": "Provas de bancada preservadas como histórico separado, verificações remotas referem o head publicado e não constituem integração nem DEVICE."
     }
   ],
   "reuse_assessment": [
