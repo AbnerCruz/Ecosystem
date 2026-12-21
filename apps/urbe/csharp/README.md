@@ -20,6 +20,7 @@ O primeiro vertical Web cria, salva e reabre Markdown em OPFS; não é paridade 
 dotnet test --project tests/Urbe.Core.Tests
 dotnet test --project tests/Urbe.Client.Tests
 node tests/browser-vault-contract.mjs
+node tests/browser-vault-opfs.mjs
 dotnet publish src/Urbe.Browser -c Release -o artifacts/browser
 ```
 
