@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-sqlite-synchronous-full",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:14:49Z",
+  "timestamp": "2026-12-21T13:51:33Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-sqlite-sync",
     "kind": "ai-agent"
@@ -22,8 +22,8 @@
   ],
   "work_completed": [
     "FATO: em Db.Open() a conexão passou de PRAGMA synchronous=NORMAL para FULL (único ponto em apps/institution que configurava NORMAL na abertura).",
-    "FATO: teste SqliteSynchronousFullTests prova que Open/Read/Write operam com PRAGMA synchronous == 2 (FULL). Suíte local: 94 total, 89 passed, 5 skipped (bubblewrap).",
-    "FATO: linha 6 de Db.cs (comentário C12 / #1203) e Migrations (R40 / #1204) não foram editadas; diff cirúrgico só no pragma + teste + handoff.",
+    "FATO: teste SqliteSynchronousFullTests prova que Open/Read/Write operam com PRAGMA synchronous == 2 (FULL). Suíte local após merge da main 447fb25a7: 94 total, 89 passed, 5 skipped (bubblewrap).",
+    "FATO: reconciliação com #1203 (já na main): merge automático de Db.cs manteve o comentário ADR-0052 na linha 6 e o pragma FULL; Migrations intacto.",
     "INFERÊNCIA: FULL reduz a janela em que um pré-checkpoint state=started (antes de Mode.External) pode sumir em queda de energia pré-checkpoint WAL; não prova kill -9/reboot reais neste host.",
     "FATO: bin/, obj/ e packages.lock.json sujos pelo dotnet test foram revertidos e não entram no commit (C6)."
   ],
@@ -32,29 +32,29 @@
       "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
-      "evidence": "SDK 10.0.405. 94 total: 89 passed, 5 skipped (bubblewrap ausente). SqliteSynchronousFullTests 1/1."
+      "tested_commit": "9633b5d9fd1558855c9550c51b5688e906d1447e",
+      "evidence": "SDK 10.0.405. Após merge da main 447fb25a7: 94 total: 89 passed, 5 skipped (bubblewrap). SqliteSynchronousFullTests 1/1."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
-      "evidence": "22/22 checks PASS."
+      "tested_commit": "9633b5d9fd1558855c9550c51b5688e906d1447e",
+      "evidence": "22/22 checks PASS no estado combinado após merge da main."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
-      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] (--base-root worktree origin/main, --combined-root branch)."
+      "tested_commit": "9633b5d9fd1558855c9550c51b5688e906d1447e",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution]; Check.cs --integration: FRESH contra origin/main 447fb25a7."
     }
   ],
   "known_issues": [
     "Linux/CI headless: não é aparelho Android nem host systemd real (NN-017 / ADD-0035). Aceite B (kill -9 / queda de energia real) não foi executado aqui.",
     "5 testes de sandbox/extensão pulados: bubblewrap ausente neste host.",
     "O relatório da Pity em /workspace/pesquisas/2026-12-21-mai-estudo-completo/relatorio.md não estava montado neste ambiente; o ajuste seguiu o escopo explícito da tarefa (Db.cs:29 → FULL + teste).",
-    "INFERÊNCIA: conflito potencial na integração com #1203 (linha 6 de Db.cs) e #1204 (Migrations/construtor de Db); este PR não toca esses hunks."
+    "INFERÊNCIA: #1204 (R40/Migrations em Db.cs) ainda aberto; se entrar antes deste PR, reconciliação semântica no mesmo arquivo."
   ],
   "blockers": [],
   "next_actions": [
