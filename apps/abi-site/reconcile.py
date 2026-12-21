@@ -1,6 +1,5 @@
 """Poll the operator registry for approved Abihub releases after restart or rotation."""
-from dataclasses import asdict
-import json
+import fcntl
 import os
 from pathlib import Path
 import re
@@ -9,6 +8,35 @@ import approval_registry as registry
 import approved_event as events
 from local_delivery import deliver_local
 import publish as p
+
+
+def _adopt(fd, base, current, lookup, work_for, get):
+    """First verified receipt for the already served floor. No transfer or swap."""
+    evidence = current.evidence
+    digest = evidence.sha256
+    live = Path(base) / 'abi-public'
+    bench = Path(work_for(current)) / 'public'
+    site_path, bench_path = live.resolve(strict=True), bench.resolve(strict=True)
+    if (bench_path.is_relative_to(site_path) or site_path.is_relative_to(bench_path)
+            or bench_path != bench.absolute()):
+        raise p.Refused('Independent bench required')
+    if p._current_approval(digest, lookup) != current:
+        raise p.Refused('Floor approval changed')
+    expected = p._checked(bench, evidence)
+    # Lock in the same order as publication. Never regenerate or replace the live tree.
+    directory = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        p._checked(live, evidence)
+        observed = p._outside(get, expected)
+        p._checked(live, evidence)
+        p._checked(bench, evidence)
+        if observed != digest or p._current_approval(digest, lookup) != current:
+            raise p.Refused('Floor approval changed during readback')
+        events._write_cursor(fd, events._release_cursor(evidence, 'verified'))
+        return observed
+    finally:
+        os.close(directory)
 
 
 def reconcile(base, journal, digests, lookup, work_for, outside_get, *, after_version_code):
@@ -39,31 +67,34 @@ def reconcile(base, journal, digests, lookup, work_for, outside_get, *, after_ve
 
         cursor = events._read_cursor(fd)
         candidates = {}
+        at_floor = current is not None and current.evidence.version_code == after_version_code
         for digest in digests:
             decision = lookup(digest)
             if decision is None:
                 continue
             code = p._validate_approval(digest, decision).evidence.version_code
+            if at_floor and code == after_version_code and decision != current:
+                raise p.Refused('Ambiguous release at historical floor')
             if code <= after_version_code:
                 continue
             if code in candidates and candidates[code] != decision:
                 raise p.Refused('Ambiguous approved release')
             candidates[code] = decision
 
+        latest = candidates[max(candidates)] if candidates else None
+        if at_floor and latest is None and cursor is None:
+            return _adopt(fd, base, current, lookup, work_for, outside_get)
+
         if (current and cursor and cursor['phase'] == 'verified' and cursor['sha256'] == active
-                and candidates and candidates[max(candidates)] == current):
-            fingerprint = p._sha(json.dumps(asdict(current.evidence), sort_keys=True,
-                                            separators=(',', ':')).encode())
-            if (cursor['version_code'] != current.evidence.version_code
-                    or cursor['evidence_sha256'] != fingerprint
+                and (latest == current or (latest is None and at_floor))):
+            if (cursor != events._release_cursor(current.evidence, 'verified')
                     or p._current_approval(active, lookup) != current):
                 raise p.Refused('Current evidence changed')
             p._checked(live, current.evidence)
             return None
 
-    if not candidates:
+    if latest is None:
         return None
-    latest = candidates[max(candidates)]
     event = events.ApprovedReleaseEvent(latest.evidence.sha256, latest.reference)
     return deliver_local(base, journal, event, lookup, work_for, outside_get,
                          after_version_code=after_version_code)

@@ -100,6 +100,13 @@ def _write_cursor(directory_fd, cursor):
             pass
 
 
+def _release_cursor(evidence, phase):
+    return {'version_code': evidence.version_code, 'sha256': evidence.sha256,
+            'evidence_sha256': p._sha(json.dumps(asdict(evidence), sort_keys=True,
+                                                 separators=(',', ':')).encode()),
+            'phase': phase}
+
+
 def consume_approved(journal, notification, lookup, work_for, transfer, get, *, after_version_code):
     """Consume one authenticated registry notification with at-least-once delivery.
 
@@ -128,10 +135,7 @@ def consume_approved(journal, notification, lookup, work_for, transfer, get, *, 
                 raise p.Refused('Approval changed during event delivery')
             return record
 
-        target = {'version_code': evidence.version_code, 'sha256': digest,
-                  'evidence_sha256': p._sha(json.dumps(asdict(evidence), sort_keys=True,
-                                                       separators=(',', ':')).encode()),
-                  'phase': 'pending'}
+        target = _release_cursor(evidence, 'pending')
         cursor = _read_cursor(journal_fd)
         duplicate = cursor is not None and target['version_code'] == cursor['version_code']
         if cursor is not None:
