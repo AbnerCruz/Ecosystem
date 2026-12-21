@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p25-vinculo-da-fila",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T08:44:03.323Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-reconciliacao-20261220",
+  "base_commit": "a211735290bb8113dc38f439a75f8c575b7e8517",
+  "commit": "e4a79fd56f133c65c126c296b22ce79afd0d93de",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1192",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncAccountOwnershipTests.cs",
+    "docs/governance/handoffs/HO-20261221-p25-vinculo-da-fila.json"
+  ],
+  "work_completed": [
+    "O leitor de sync.json distingue campo space ausente de null explícito. Rejeita vínculo ausente ou estruturalmente inválido antes de reconstruir a cópia de trabalho, tanto na abertura local quanto por conta. Mantidos o formato e a escrita v1."
+  ],
+  "verification": [
+    {
+      "check": "TypedSyncAccountOwnershipTests, xUnit em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "e4a79fd56f133c65c126c296b22ce79afd0d93de",
+      "evidence": "Na base, 7 regressões falharam. Cinco casos permitiam abertura local indevida, incluindo ausência do campo. Após correção, 25/25 passaram, com recuperação do diário e preservação da fila e da tabela."
+    },
+    {
+      "check": "dotnet run --project tests/Urbe.Core.Tests -c Release --no-restore",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "e4a79fd56f133c65c126c296b22ce79afd0d93de",
+      "evidence": "2.098/2.098 passaram em apps/urbe/csharp. SDK 10.0.405, sem transporte real."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1192/checks"
+    }
+  ],
+  "known_issues": [
+    "Validação estrutural. A substituição por outro valor válido, inclusive null explícito, não pode ser distinguida pelo leitor v1. Não há evidência de envio indevido em produção."
+  ],
+  "blockers": [
+    "Prova Android e desktop com concessão e revogação continua pendente."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo governado com #1190 e validar o bloqueio e a restauração no cliente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/governance/communication.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O diário continua fonte da fila. A detecção ocorre antes de reconstruir working."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes do núcleo separados de testes de UI, integração e dispositivo."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Apenas pastas temporárias e valores sintéticos sem rede."
+    }
+  ]
+}
