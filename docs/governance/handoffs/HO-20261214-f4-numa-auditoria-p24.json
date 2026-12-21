@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/f4-numa-auditoria-p24-20261214",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
-  "commit": null,
+  "commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1133",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -34,20 +34,21 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Core filtrado 67/67. Cliente filtrado 11/11. Urbe.Core.Tests completo 2075/2075. Check.cs 22/22. Headless não é aparelho.",
-      "tested_commit": null
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     },
     {
       "check": "Urbe.Client.Tests completo nesta VM",
       "kind": "automated",
       "result": "partial",
       "evidence": "781 passaram, 4 pulados (LibreOffice/poppler). 1 falha VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames também falha em origin/main nesta VM (fonte local). Não é regressão desta frente.",
-      "tested_commit": null
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     },
     {
       "check": "CI oficial do head após reconciliação",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Aguardando o push desta reconciliação."
+      "evidence": "Aguardando o push desta reconciliação.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     }
   ],
   "known_issues": [
