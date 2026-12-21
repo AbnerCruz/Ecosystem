@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-numa-web-opfs-vertical",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:01:56Z",
+  "agent": {
+    "id": "codex-p60-platforms",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1113",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p60-numa-web-vertical-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/urbe-checks.yml",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/csharp/README.md",
+    "apps/urbe/csharp/Urbe.Portable.slnx",
+    "apps/urbe/csharp/src/Urbe.Browser/BrowserVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Browser/Program.cs",
+    "apps/urbe/csharp/src/Urbe.Browser/Urbe.Browser.csproj",
+    "apps/urbe/csharp/src/Urbe.Browser/wwwroot/index.html",
+    "apps/urbe/csharp/src/Urbe.Browser/wwwroot/main.js",
+    "apps/urbe/csharp/src/Urbe.Browser/wwwroot/numa-vault.js",
+    "apps/urbe/csharp/tests/browser-vault-contract.mjs",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "apps/urbe/docs/csharp/ROADMAP.md",
+    "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
+    "docs/adr/0058-numa-web-avalonia-browser-e-vault-opfs.md",
+    "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+    "docs/governance/addenda/ADD-0040-numa-web-sem-reabrir-blazor.md",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261221-numa-web-opfs-vertical.json"
+  ],
+  "work_completed": [
+    "Aplica a consequência normativa de DEC-0075-B em ADD-0040/ADR-0058 e reconcilia os contratos que ainda proibiam qualquer alvo Web.",
+    "Adiciona o head Urbe.Browser em Avalonia.Browser sobre o mesmo Urbe.Client e Urbe.Core, sem restaurar Blazor, Razor, service worker ou PWA.",
+    "Adiciona BrowserVaultStorage sobre OPFS: compare-and-write sob Web Locks, fechamento e releitura antes de concluir, com conflito entre abas recusado.",
+    "Entrega o vertical create/save/reopen para Markdown e os sidecars necessários, adiciona contrato Node e build/publish sem release ao urbe-checks.",
+    "Não muda estágio, produção, canal, assinatura, chaves ou serviços."
+  ],
+  "verification": [
+    {
+      "check": "Contrato OPFS create/save/reopen/conflict",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "node apps/urbe/csharp/tests/browser-vault-contract.mjs: browser vault contract: create/save/reopen/conflict passed"
+    },
+    {
+      "check": "Whitespace e sintaxe JavaScript",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "git diff --check e node --check nos módulos do head sem erro"
+    },
+    {
+      "check": "Build/publish .NET 10 Browser e regressões Core/Client",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O executor local não possui dotnet; o workflow urbe-checks executará build da solução, testes e dotnet publish do head."
+    },
+    {
+      "check": "Create/save/reopen pela UI em navegador real",
+      "kind": "human",
+      "result": "pending",
+      "evidence": "O vertical ainda não foi publicado; validação só depois de build, E2E e decisão de distribuição separados.",
+      "object": "apps/urbe/csharp/src/Urbe.Browser",
+      "critical": true
+    }
+  ],
+  "known_issues": [
+    "OPFS é privado à origem: não é pasta visível, não é Eco Sync e limpar dados do site remove o vault.",
+    "A primeira fatia não implementa anexos, importação/exportação, lixeira, movimentos ou matriz Safari/Firefox/mobile.",
+    "Base64 lê o conjunto atual de arquivos em memória; escala, quota, fechamento abrupto e backup precisam de incrementos próprios antes de release.",
+    "iOS e macOS assinado continuam bloqueados por conta Apple autorizada conforme DEC-0075-B."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Corrigir qualquer falha real do urbe-checks no SHA do PR e só então adicionar E2E Chromium pela UI com perfil persistente.",
+    "Implementar exportação/backup e as operações restantes do IUrbeVaultStorage antes de considerar distribuição Web.",
+    "Validar quota, encerramento abrupto, browsers declarados e origem de produção; não publicar este candidato."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/responses/DEC-0075.md",
+    "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+    "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
+    "apps/urbe/docs/csharp/ROADMAP.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-002",
+      "evidence": "O head referencia Urbe.Client/Urbe.Core; não cria domínio nem UI paralelos."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Nenhum segredo, credencial, rede ou serviço foi adicionado; OPFS fica local à origem."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A mudança estrutural já foi escolhida pelo proprietário em DEC-0075-B e recebe ADR-0058."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Build e navegador real permanecem pendentes; o handoff não declara plataforma pronta nem validada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Workflow só compila/testa; não publica artefato nem muda estágio."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Armazenamento e head vivem em apps/urbe; nenhum contrato de plataforma foi contaminado."
+    }
+  ]
+}
