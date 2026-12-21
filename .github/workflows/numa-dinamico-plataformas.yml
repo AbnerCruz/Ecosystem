@@ -101,8 +101,12 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $firstOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-a'
           $secondOutput = Join-Path $env:RUNNER_TEMP 'numa-windows-review-b'
-          python tests/desktop-packaging/package-windows.py $firstOutput --checkout $env:GITHUB_WORKSPACE
-          python tests/desktop-packaging/package-windows.py $secondOutput --checkout $env:GITHUB_WORKSPACE
+          # A single canonical absolute build path prevents the .NET bundle from
+          # embedding two different random temporary roots. The packager removes
+          # it after each invocation and refuses a stale or in-repository root.
+          $buildRoot = Join-Path $env:RUNNER_TEMP 'numa-windows-canonical-build'
+          python tests/desktop-packaging/package-windows.py $firstOutput --checkout $env:GITHUB_WORKSPACE --build-root $buildRoot
+          python tests/desktop-packaging/package-windows.py $secondOutput --checkout $env:GITHUB_WORKSPACE --build-root $buildRoot
           $first = (Get-FileHash (Join-Path $firstOutput 'Numa-Windows-x64.zip') -Algorithm SHA256).Hash
           $second = (Get-FileHash (Join-Path $secondOutput 'Numa-Windows-x64.zip') -Algorithm SHA256).Hash
           if ($first -ne $second) { throw "The two packages built from the same head differ" }

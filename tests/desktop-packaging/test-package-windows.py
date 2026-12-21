@@ -3,6 +3,7 @@ import importlib.util
 import os
 from pathlib import Path
 import struct
+import shutil
 import tempfile
 import time
 import unittest
@@ -81,6 +82,21 @@ class WindowsPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checkout explícito"):
             package.package(self.root / "new-output")
         self.assertFalse((self.root / "new-output").exists())
+
+    def test_canonical_build_root_is_explicit_external_new_and_reusable(self):
+        repo = self.root / "checkout"
+        repo.mkdir()
+        with self.assertRaisesRegex(ValueError, "fora do checkout"):
+            package.reserve_build_root(repo / "artifacts", repo)
+        existing = self.root / "existing-build"
+        existing.mkdir()
+        with self.assertRaisesRegex(ValueError, "já existe"):
+            package.reserve_build_root(existing, repo)
+        canonical = self.root / "canonical-build"
+        self.assertEqual(package.reserve_build_root(canonical, repo), canonical)
+        self.assertTrue(canonical.is_dir())
+        shutil.rmtree(canonical)
+        self.assertEqual(package.reserve_build_root(canonical, repo), canonical)
 
     @unittest.skipIf(os.name == "nt", "symlink creation can need local privilege")
     def test_publish_tree_symlink_is_not_archived(self):

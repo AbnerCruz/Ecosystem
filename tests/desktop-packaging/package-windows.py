@@ -8,7 +8,6 @@ import shutil
 import stat
 import struct
 import subprocess
-import tempfile
 import time
 import zipfile
 
@@ -66,7 +65,22 @@ def deterministic_zip(source, archive, epoch):
                 shutil.copyfileobj(payload, output)
 
 
-def package(destination, checkout=None):
+def reserve_build_root(build_root, repo):
+    if build_root is None:
+        raise ValueError("indique uma raiz de build canônica e descartável")
+    build_root = Path(build_root).absolute()
+    repo = Path(repo).resolve()
+    if build_root.resolve() == repo or repo in build_root.resolve().parents:
+        raise ValueError("a raiz de build deve ficar fora do checkout")
+    if os.path.lexists(build_root):
+        raise ValueError(f"a raiz de build já existe: {build_root}")
+    if not build_root.parent.is_dir():
+        raise ValueError("a pasta que receberá a raiz de build deve existir")
+    build_root.mkdir()
+    return build_root
+
+
+def package(destination, checkout=None, build_root=None):
     destination = Path(destination).absolute()
     if os.path.lexists(destination):
         raise ValueError(f"a saída já existe: {destination}")
@@ -92,8 +106,8 @@ def package(destination, checkout=None):
     epoch = int(run("git", "show", "-s", "--format=%ct", commit,
                     cwd=repo, capture=True))
     sdk = run("dotnet", "--version", cwd=project_root, capture=True).strip()
-    with tempfile.TemporaryDirectory(prefix="numa-win-x64-") as temp:
-        work = Path(temp)
+    work = reserve_build_root(build_root, repo)
+    try:
         build = work / "build"
         published = work / "publish"
         run("dotnet", "publish", PROJECT, "-c", "Release", "-r", RID,
@@ -116,6 +130,8 @@ def package(destination, checkout=None):
         destination.mkdir()  # Reserve the directory without replacing a prior result.
         shutil.move(archive, destination / ASSET)
         shutil.move(checksum, destination / CHECKSUM)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     print(f"Pacote local sem assinatura: {destination / ASSET}")
 
 
@@ -124,8 +140,10 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path, help="novo diretório de saída")
     parser.add_argument("--checkout", type=Path, required=True,
                         help="raiz Git da candidata a validar, sem mudanças locais")
+    parser.add_argument("--build-root", type=Path, required=True,
+                        help="caminho externo novo, estável entre builds e removido ao terminar")
     args = parser.parse_args()
     try:
-        package(args.destination, args.checkout)
+        package(args.destination, args.checkout, args.build_root)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"package-windows: {error}\n")

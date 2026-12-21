@@ -22,6 +22,7 @@
     "FATO OBSERVADO: a main já contém um empacotador Windows x64 determinístico e testes de formato com fixtures, enquanto a pipeline oficial só publica Windows depois do Android e não executa uma prova Windows sobre o head de cada PR.",
     "Adicionado job Windows ao workflow de revisão criado no PR #1213. O job executa os testes do empacotador, constrói o head exato duas vezes em diretórios externos ao checkout e exige arquivos ZIP idênticos por SHA-256.",
     "O job confere o checksum externo, extrai o pacote, exige Urbe.exe e verifica que o processo permanece aberto por oito segundos num executor Windows. O resultado fica apenas como artefato temporário do Actions.",
+    "A primeira execução real mostrou que dois publishes em raízes temporárias aleatórias geravam ZIPs distintos. O empacotador agora exige a mesma raiz de build canônica externa e descartável nas duas invocações, sem normalizar nem ignorar diferenças de payload.",
     "A mudança está explicitamente empilhada sobre #1213 para não duplicar a criação do workflow Linux nem disputar sua integração. Não altera o workflow público, versão, estágio, assinatura, tag ou release."
   ],
   "verification": [
@@ -41,7 +42,7 @@
       "check": "duplo publish, igualdade byte a byte e abertura sustentada no Windows",
       "kind": "automated",
       "result": "pending",
-      "evidence": "A bancada local não possui .NET 10 nem Windows; o job numa-dinamico-plataformas executará a prova no head exato do PR."
+      "evidence": "O run 50817440175 recusou corretamente os ZIPs diferentes. A causa observável eram raízes aleatórias distintas no duplo publish; o novo head usa uma raiz canônica externa limpa nas duas invocações. Novo CI é a autoridade para igualdade e smoke."
     }
   ],
   "known_issues": [
