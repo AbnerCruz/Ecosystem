@@ -27,6 +27,7 @@
     "apps/urbe/csharp/src/Urbe.Browser/wwwroot/main.js",
     "apps/urbe/csharp/src/Urbe.Browser/wwwroot/numa-vault.js",
     "apps/urbe/csharp/tests/browser-vault-contract.mjs",
+    "apps/urbe/csharp/tests/browser-vault-opfs.mjs",
     "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
     "apps/urbe/docs/csharp/ROADMAP.md",
     "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
@@ -49,6 +50,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "node apps/urbe/csharp/tests/browser-vault-contract.mjs: browser vault contract: create/save/reopen/conflict passed"
+    },
+    {
+      "check": "OPFS real em Chromium — create/save/reload/conflict",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Registrado em apps/urbe/csharp/tests/browser-vault-opfs.mjs; o urbe-checks instala e executa Chromium. O executor local não possui o browser Playwright instalado."
     },
     {
       "check": "Whitespace e sintaxe JavaScript",
