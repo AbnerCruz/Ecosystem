@@ -108,25 +108,36 @@ public sealed class ApkView : UserControl
                 return null;
             }
             Say("Empacotando o jogo e os recursos e assinando…", LunetTokens.Color.TextSecondary);
-            var apk = await Task.Run(() =>
+            var packaged = await Task.Run(() =>
             {
-                var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
-                {
-                    ["game/Game.dll"] = compiled.Assembly,
-                    ["game/lunet.json"] = System.Text.Encoding.UTF8.GetBytes(project.Manifest.ToJson()),
-                };
-                foreach (var relative in project.ListFiles())
-                {
-                    if (!relative.StartsWith("Content/", StringComparison.Ordinal) && !relative.StartsWith("Assets/", StringComparison.Ordinal)) continue;
-                    ct.ThrowIfCancellationRequested();
-                    files.Add("game/" + relative, project.ReadBytes(relative));
-                }
+                var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly, ct);
                 ct.ThrowIfCancellationRequested();
-                return pack(project, files);
+                var result = pack(project, files);
+                // Single BuildRecord write for the shell path (PackageGameApk does not persist).
+                var toolchain = GameBuildPipeline.PackageToolchainIdentity(
+                    typeof(Lunet.Compiler.GameCompiler).Assembly,
+                    typeof(Lunet.Game).Assembly);
+                var staging = Path.Combine(Path.GetTempPath(), "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var sourceRevision = GameBuildPipeline.CaptureSourceRevision(project, toolchain, staging, ct);
+                    var diagnostics = compiled.Diagnostics
+                        .Select(d => new BuildDiagnostic(d.Severity.ToString(), d.Id, d.Message, d.FilePath, d.Line, d.Column))
+                        .ToArray();
+                    GameBuildPipeline.CompleteBuild(
+                        project, result.Apk, sourceRevision, toolchain, result.SignerFingerprint, diagnostics);
+                }
+                finally
+                {
+                    try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                return result;
             }, ct);
-            _apk = apk;
-            Say($"APK pronto ({apk.Length / 1024} KB). Salve o arquivo e abra-o no aparelho para instalar.", LunetTokens.Color.Success);
-            return apk;
+            _apk = packaged.Apk;
+            Say($"APK pronto ({packaged.Apk.Length / 1024} KB). Salve o arquivo e abra-o no aparelho para instalar.", LunetTokens.Color.Success);
+            return packaged.Apk;
         }
         catch (OperationCanceledException) { Say("Geração cancelada.", LunetTokens.Color.TextSecondary); return null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException or ProjectException)

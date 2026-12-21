@@ -29,6 +29,10 @@ public static class OfflineGameApkBuilder
     private static readonly byte[] SigMagic = Encoding.ASCII.GetBytes("APK Sig Block 42");
     private const int MaxGameFile = 128 * 1024 * 1024;
     private const long MaxGameTotal = 512L * 1024 * 1024;
+    /// <summary>Fixed DOS time 00:00:00 — reproducible APK bytes (LUN-R16).</summary>
+    private const ushort FixedDosTime = 0;
+    /// <summary>Fixed DOS date 1980-01-01 — reproducible APK bytes (LUN-R16).</summary>
+    private const ushort FixedDosDate = 0x0021;
 
     /// <summary>
     /// Package ID is the project's explicit PackageId, never a hidden global identifier.
@@ -105,15 +109,25 @@ public static class OfflineGameApkBuilder
         if (count != U16(template, eocd + 10)) throw new InvalidDataException("Contagem ZIP inconsistente.");
 
         using var unsigned = new MemoryStream();
-        unsigned.Write(template, 0, localEnd);
+        // Copy template locals, then force fixed DOS timestamps on preserved entries' local headers (LUN-R16).
+        var locals = template.AsSpan(0, localEnd).ToArray();
+        foreach (var central in oldCentral)
+            NormalizeLocalTimestamps(locals, (int)U32(central, 42));
+        unsigned.Write(locals);
         var newCentral = new List<byte[]>();
+        // Canonical ordinal order of injected/replaced entries (LUN-R16).
         foreach (var (name, data) in replacement.OrderBy(x => x.Key, StringComparer.Ordinal))
             newCentral.Add(WriteStoredEntry(unsigned, name, data));
         int directoryOffset = checked((int)unsigned.Position);
-        foreach (var item in oldCentral) unsigned.Write(item);
-        foreach (var item in newCentral) unsigned.Write(item);
+        // Central directory: every entry, timestamps normalized, sorted by name (LUN-R16).
+        var allCentral = oldCentral
+            .Select(NormalizeCentralTimestamps)
+            .Concat(newCentral)
+            .OrderBy(CentralEntryName, StringComparer.Ordinal)
+            .ToList();
+        foreach (var item in allCentral) unsigned.Write(item);
         int directorySize = checked((int)unsigned.Position - directoryOffset);
-        int entryCount = oldCentral.Count + newCentral.Count;
+        int entryCount = allCentral.Count;
         if (entryCount > ushort.MaxValue) throw new InvalidDataException("Muitos arquivos no APK.");
         var end = new byte[22];
         W32(end, 0, EocdMagic);
@@ -218,8 +232,9 @@ public static class OfflineGameApkBuilder
         W32(local, 0, LocalMagic);
         W16(local, 4, 20);
         W16(local, 6, 0x800); // UTF-8
-        W16(local, 10, 0); // STORED, never compress resources.arsc
-        W16(local, 12, 0x0021); // DOS date Jan 1 1980
+        W16(local, 8, 0); // STORED, never compress resources.arsc
+        W16(local, 10, FixedDosTime);
+        W16(local, 12, FixedDosDate);
         W32(local, 14, crc);
         W32(local, 18, (uint)data.Length);
         W32(local, 22, (uint)data.Length);
@@ -236,7 +251,9 @@ public static class OfflineGameApkBuilder
         W16(central, 4, 20);
         W16(central, 6, 20);
         W16(central, 8, 0x800);
-        W16(central, 14, 0x0021);
+        W16(central, 10, 0); // STORED
+        W16(central, 12, FixedDosTime);
+        W16(central, 14, FixedDosDate);
         W32(central, 16, crc);
         W32(central, 20, (uint)data.Length);
         W32(central, 24, (uint)data.Length);
@@ -244,6 +261,30 @@ public static class OfflineGameApkBuilder
         W32(central, 42, (uint)offset);
         encoded.CopyTo(central, 46);
         return central;
+    }
+
+    /// <summary>Forces preserved template central entries to the fixed DOS timestamp (LUN-R16).</summary>
+    private static byte[] NormalizeCentralTimestamps(byte[] central)
+    {
+        var copy = (byte[])central.Clone();
+        W16(copy, 12, FixedDosTime);
+        W16(copy, 14, FixedDosDate);
+        return copy;
+    }
+
+    /// <summary>Forces a preserved template local file header to the fixed DOS timestamp (LUN-R16).</summary>
+    private static void NormalizeLocalTimestamps(byte[] locals, int localOffset)
+    {
+        if (localOffset < 0 || localOffset + 14 > locals.Length) return;
+        if (U32(locals, localOffset) != LocalMagic) return;
+        W16(locals, localOffset + 10, FixedDosTime);
+        W16(locals, localOffset + 12, FixedDosDate);
+    }
+
+    private static string CentralEntryName(byte[] central)
+    {
+        int n = U16(central, 28);
+        return Encoding.UTF8.GetString(central, 46, n);
     }
 
     private static byte[] PatchManifest(byte[] bytes, string packageId, string title, string orientation)

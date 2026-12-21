@@ -268,8 +268,9 @@ public sealed class ShellActivity : AvaloniaActivity
     private bool _paused;
 
     /// <summary>The previous screen's packing (MainActivity.GameBuild): runtime template from the app's assets, the
-    /// game's own signing key from the Android Keystore, so a new APK installs over the previous one.</summary>
-    private byte[] PackageGameApk(LunetProject project, IReadOnlyDictionary<string, byte[]> files)
+    /// game's own signing key from the Android Keystore, so a new APK installs over the previous one.
+    /// Returns APK + public signer fingerprint; <see cref="Lunet.Client.Views.ApkView"/> persists the single BuildRecord (LUN-R16).</summary>
+    private GameApkBuildResult PackageGameApk(LunetProject project, IReadOnlyDictionary<string, byte[]> files)
     {
         if (!Guid.TryParse(project.Manifest.GameId, out var gameId)) throw new InvalidDataException("GameId inválido em lunet.json.");
         using var template = Assets!.Open("templates/game-runtime.apk");
@@ -278,8 +279,10 @@ public sealed class ShellActivity : AvaloniaActivity
         if (buffer.Length < 1024) throw new InvalidDataException("Runtime Android do Lunet ausente no pacote.");
         try
         {
-            return OfflineGameApkBuilder.Build(buffer.ToArray(), files, project.Manifest.PackageId, project.Name,
-                new AndroidGameApkSigner(gameId), project.Manifest.Orientation);
+            var signer = new AndroidGameApkSigner(gameId);
+            var apk = OfflineGameApkBuilder.Build(buffer.ToArray(), files, project.Manifest.PackageId, project.Name,
+                signer, project.Manifest.Orientation);
+            return new GameApkBuildResult(apk, GameBuildPipeline.CertificateFingerprint(signer));
         }
         catch (Java.Lang.Exception e) { throw new InvalidOperationException("Assinatura no aparelho falhou: " + e.Message, e); }
     }

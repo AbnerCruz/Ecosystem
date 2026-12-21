@@ -63,12 +63,15 @@ public sealed class GameCompiler
             // unoptimized code for the whole game. The PDB still maps exceptions to file and line.
             .WithOptimizationLevel(OptimizationLevel.Release)
             .WithNullableContextOptions(NullableContextOptions.Enable)
+            // LUN-R16: stable MVID/content for the same assemblyName+sources so ArtifactSha256 is reproducible.
+            .WithDeterministic(true)
             .WithConcurrentBuild(false);
 
         var compilation = CSharpCompilation.Create(assemblyName, trees, _references.GetReferences(), options);
 
         using var assembly = new MemoryStream();
         using var symbols = new MemoryStream();
+        // WithDeterministic on compilation options is enough for stable assembly MVID/IL (LUN-R16).
         var emit = compilation.Emit(assembly, symbols, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
 
         var diagnostics = emit.Diagnostics
