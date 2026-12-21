@@ -14,7 +14,7 @@
   "branch": "doug/mai-f1-r49-aprovacao-atomica-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
   "commit": "f202a81229ea2302aab50e4299beba8a661fa863",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1205",
   "files_changed": [
     "apps/institution/SPEC.md",
     "apps/institution/src/Institution.Core/Application/Platform.cs",
