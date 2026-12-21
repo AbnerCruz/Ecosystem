@@ -18,6 +18,14 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261221-cursor-lunet-l2 — 2026-12-21 (UTC) — Cursor → integrador — pronto para revisão
+- Item: L2 LUN-R28–R31 (capabilities do Lunet para a Mai) sobre `LunetCapabilityHost`.
+- Base: branch `doug/lunet-l2-capabilities-host-20261221` a partir de `447fb25a7`.
+- Trabalho: 9 contratos `lunet.*.json`; registro/execução no Host em processo com OCAP e `UNAVAILABLE`; testes `LunetCapabilityHostL2Tests`; provides em `ecosystem.json`; handoff `HO-20261221-lunet-l2-capabilities`. Sem MCP externo; arquivos das frentes paralelas e ROADMAP local intocados.
+- Verificação: `dotnet test` Lunet 1561 ok; `Check.cs` 22 ok; integration-gates a confirmar no PR.
+- Limitações: headless/CI ≠ aparelho (ADD-0035). APK/signer/test/headless reais só com executor injetado; senão `UNAVAILABLE`.
+- Próximo passo: CI do Product + integração automática.
+
 ### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-geometria.
 - Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.

@@ -1,0 +1,135 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l2-capabilities",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:10:00Z",
+  "agent": {
+    "id": "cursor-lunet-l2",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-1098",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l2-capabilities-host-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/AgentsChat.md",
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2Capabilities.cs",
+    "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2CapabilityServices.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostL2Tests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostTests.cs",
+    "docs/contracts/capabilities/lunet.assets.import.json",
+    "docs/contracts/capabilities/lunet.assets.list.json",
+    "docs/contracts/capabilities/lunet.build.apk.json",
+    "docs/contracts/capabilities/lunet.build.record.read.json",
+    "docs/contracts/capabilities/lunet.project.create.json",
+    "docs/contracts/capabilities/lunet.project.read.json",
+    "docs/contracts/capabilities/lunet.project.write.json",
+    "docs/contracts/capabilities/lunet.run.headless.json",
+    "docs/contracts/capabilities/lunet.test.run.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l2-capabilities.json",
+    "ecosystem.json"
+  ],
+  "work_completed": [
+    "L2 (LUN-R28–R31): publicou 9 contratos lunet.*.json em docs/contracts/capabilities e registrou as capabilities no LunetCapabilityHost em processo (sem servidor MCP).",
+    "OCAP por projeto: sessão OpenForProject amarra LunetProject; gameId estrangeiro e path com escape são FORBIDDEN; sem grant → CAPABILITY_UNAVAILABLE.",
+    "UNAVAILABLE explícito quando ProjectStore, signer/APK, executor de teste, headless ou .lunet/builds/ estão ausentes; lunet.build.record.read lê JSON bruto em .lunet/builds/ sem tipos do PR paralelo R16."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter FullyQualifiedName~LunetCapabilityHost",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "11 testes (host + L2) passaram."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1561 testes passaram (suíte Lunet completa)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks locais passaram, inclusive CHK-REGISTRY com os novos contratos."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Rodar após o commit com --base-root da main e --combined-root do trabalho; esperado gate=ok com ADR-0012/0024 em normative_sources."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Empacotamento APK real, signer no dispositivo e execução headless com GameHost não foram exercitados nesta fatia: sem executor injetado devolvem UNAVAILABLE."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR.",
+    "Fatias posteriores podem injetar executores reais de APK/teste/headless via LunetL2CapabilityServices sem mudar os contratos 1.0.0."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0024-host-api-publica-product-shell.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/product-plans/lunet2d/13-Mensagens-Eco-e-capabilities.md",
+    "docs/contracts/schemas/capability-contract.schema.json",
+    "docs/contracts/host-api.v1.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Contratos em docs/contracts/capabilities e provides em ecosystem.json; provider derivado do manifest."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Host em processo do Lunet; sem dependência de Hub, conta ou rede."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Nove contratos com inputs/outputs/errors/permissions/lifecycle versionados."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este handoff registra escopo, evidência e known_issues."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Publicação de contratos e registro no Host alinhados a ADR-0012 e ADR-0024 (Aceitos)."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Capabilities L2 exigem fs.read/fs.write/execute.code; grants deny-by-default."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que CI/headless não é aparelho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Capabilities locais; distribuição do Lunet não exige Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-l2-capabilities-host",
+      "status": "product-specific",
+      "rationale": "Adapters e OCAP do Product Shell Lunet; sem segundo consumidor real — não extrair."
+    }
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
+}

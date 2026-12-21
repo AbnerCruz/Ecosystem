@@ -1,0 +1,71 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.run.headless",
+  "description": "Executa o jogo do projeto autorizado em modo headless. Sem backend/executor headless devolve UNAVAILABLE — não substitui por biblioteca alternativa.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        },
+        {
+          "name": "frames",
+          "type": "integer",
+          "required": false,
+          "description": "Quantidade de frames a simular."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto executado."
+        },
+        {
+          "name": "frames",
+          "type": "integer",
+          "required": true,
+          "description": "Frames efetivamente simulados."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Status da execução (ex.: completed)."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "Entrada inválida."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Execução fora do projeto autorizado."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Executor headless indisponível neste Host."
+        },
+        {
+          "code": "CANCELLED",
+          "description": "Execução cancelada."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha na execução headless."
+        }
+      ],
+      "requiredPermissions": ["execute.code"],
+      "lifecycle": "long-running"
+    }
+  ]
+}
