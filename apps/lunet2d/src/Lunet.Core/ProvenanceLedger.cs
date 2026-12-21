@@ -182,23 +182,63 @@ public sealed class ProvenanceLedger
             };
         }
 
+        string license = string.IsNullOrWhiteSpace(receipt.License)
+            ? ProvenanceLedgerEntry.UnknownMarker
+            : receipt.License.Trim();
         string attribution = receipt.Attribution ?? "";
-        bool noticeRequired = !string.IsNullOrWhiteSpace(attribution);
-        string noticeText = noticeRequired ? ComposeNotice(receipt) : "";
+        // R15: licenses that require attribution/notice flip NoticeRequired even when the
+        // creator left Attribution empty — ThirdPartyNotices then refuses the build.
+        bool noticeRequired = LicenseRequiresNotice(license) || !string.IsNullOrWhiteSpace(attribution);
+        // Notice text is the explicit attribution/aviso. Do not invent one from title/license
+        // alone, or a CC-BY asset without Attribution would silently pass validation.
+        string noticeText = !string.IsNullOrWhiteSpace(attribution) ? ComposeNotice(receipt) : "";
         return new ProvenanceLedgerEntry
         {
             AssetPath = path,
             AssetId = receipt.Id ?? "",
             Version = receipt.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Sha256 = sha,
-            License = string.IsNullOrWhiteSpace(receipt.License)
-                ? ProvenanceLedgerEntry.UnknownMarker
-                : receipt.License.Trim(),
+            License = license,
             Origin = $"library:{receipt.Id}@v{receipt.Version}",
             Attribution = attribution,
             NoticeRequired = noticeRequired,
             NoticeText = noticeText,
         };
+    }
+
+    /// <summary>
+    /// True for redistributable licenses that require attribution or a notice in the binary
+    /// (CC-BY*, MIT, Apache-2.0, BSD-*, ISC, MPL-*, LGPL-*, GPL-*, …). CC0 / unknown / private
+    /// use do not require a notice by themselves.
+    /// </summary>
+    public static bool LicenseRequiresNotice(string? license)
+    {
+        if (string.IsNullOrWhiteSpace(license)) return false;
+        string n = license.Trim();
+        if (n.Equals(ProvenanceLedgerEntry.UnknownMarker, StringComparison.OrdinalIgnoreCase)) return false;
+        if (n.Equals("CC0", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("CC0-", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("CC0 ", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (n.Contains("CC-BY", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("CC BY", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.Equals("MIT", StringComparison.OrdinalIgnoreCase) ||
+            n.Equals("ISC", StringComparison.OrdinalIgnoreCase) ||
+            n.Equals("Apache-2.0", StringComparison.OrdinalIgnoreCase) ||
+            n.Equals("Apache 2.0", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("Apache-2.", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.StartsWith("BSD-", StringComparison.OrdinalIgnoreCase) ||
+            n.Equals("BSD", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.StartsWith("MPL-", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("MPL ", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.Contains("LGPL", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("GPL", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return false;
     }
 
     private static string ComposeNotice(LibraryAssetVersion receipt)
@@ -250,9 +290,13 @@ public sealed class ProvenanceLedger
             {
                 manifest = JsonSerializer.Deserialize<LibraryAssetVersion>(File.ReadAllText(file), ForkJsonOptions);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                continue; // Corrupt receipt: skip; do not invent provenance.
+                string name = Path.GetFileName(file);
+                throw new InvalidDataException(
+                    $"Recibo de proveniência corrompido em .lunet/asset-forks/{name}. " +
+                    "Corrija ou remova o arquivo antes de gerar o ledger/APK.",
+                    ex);
             }
             if (manifest?.Files is null || manifest.Files.Length == 0) continue;
             var paths = new HashSet<string>(

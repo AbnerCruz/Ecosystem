@@ -145,6 +145,83 @@ public sealed class ProvenanceAndNoticesTests : IDisposable
     }
 
     [Fact]
+    public void CcByWithoutAttribution_SetsNoticeRequiredAndDocumentRefuses()
+    {
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("CC-BY-4.0"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("MIT"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice("CC0"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice(ProvenanceLedgerEntry.UnknownMarker));
+
+        var source = Projects.Create("CcBySource");
+        source.WriteBytes("Content/Art/crest.png", [10, 20, 30]);
+        source.WriteText("Content/Art/crest.sprite.json", "{\"frames\":[1]}");
+        var published = Library.Publish(
+            source,
+            "Content/Art/crest.sprite.json",
+            "Crest",
+            "Autor",
+            "CC-BY-4.0",
+            attribution: "");
+
+        var game = Projects.Create("CcByGame");
+        Library.ImportToProject(published.Id, published.Version, game, TestContext.Current.CancellationToken);
+
+        var ledger = ProvenanceLedger.Generate(game, TestContext.Current.CancellationToken);
+        Assert.All(ledger.Assets, entry =>
+        {
+            Assert.Equal("CC-BY-4.0", entry.License);
+            Assert.True(entry.NoticeRequired);
+            Assert.True(string.IsNullOrWhiteSpace(entry.Attribution));
+            Assert.True(string.IsNullOrWhiteSpace(entry.NoticeText));
+        });
+
+        var ex = Assert.Throws<ThirdPartyNoticeException>(() =>
+            ThirdPartyNotices.GenerateDocument(ledger, runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp")));
+        Assert.Contains(ex.AssetPath, ledger.Assets.Select(a => a.AssetPath));
+        Assert.Contains(ex.AssetPath, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CorruptForkReceipt_FailsNamingTheFile()
+    {
+        var game = Projects.Create("CorruptForkGame");
+        game.WriteText("Content/Data/ok.json", "{}");
+        string forks = Path.Combine(game.Directory, ".lunet", "asset-forks");
+        Directory.CreateDirectory(forks);
+        const string corruptName = "broken-receipt.json";
+        File.WriteAllText(Path.Combine(forks, corruptName), "{ not-valid-json :::");
+
+        var ex = Assert.Throws<InvalidDataException>(() =>
+            ProvenanceLedger.Generate(game, TestContext.Current.CancellationToken));
+        Assert.Contains(corruptName, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("corrompido", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AndroidPackagedSharpGltfLicense_IncludedViaInjectableOpener()
+    {
+        string androidAssetsRoot = Path.Combine(_root, "android-assets");
+        string licenseDir = Path.Combine(androidAssetsRoot, "licenses", "SharpGLTF");
+        Directory.CreateDirectory(licenseDir);
+        const string androidNotice = "MIT License\nCopyright (c) Android-packaged SharpGLTF\n";
+        File.WriteAllText(
+            Path.Combine(licenseDir, "LICENSE.txt"),
+            androidNotice);
+
+        var emptyLedger = new ProvenanceLedger { Assets = [] };
+        // No filesystem third-party root: only the Android packaged asset path.
+        string emptyFs = Path.Combine(_root, "no-third-party-fs");
+        Directory.CreateDirectory(emptyFs);
+        string document = ThirdPartyNotices.GenerateDocument(
+            emptyLedger,
+            runtimeThirdPartyRoot: emptyFs,
+            androidAssets: ThirdPartyNotices.DirectoryAssetOpener(androidAssetsRoot));
+
+        Assert.Contains(ThirdPartyNotices.AndroidSharpGltfLicensePath, document, StringComparison.Ordinal);
+        Assert.Contains("Android-packaged SharpGLTF", document, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ThirdPartyTxt_ContainsAssetAndRuntimeNotices_AndSurvivesOfflineApkBuild()
     {
         var source = Projects.Create("NoticesSource");

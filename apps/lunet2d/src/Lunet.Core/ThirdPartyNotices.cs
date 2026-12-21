@@ -17,9 +17,17 @@ public sealed class ThirdPartyNoticeException : InvalidOperationException
 }
 
 /// <summary>
+/// Opens a packaged Android asset by relative path (for example
+/// <c>licenses/SharpGLTF/LICENSE.txt</c>). Returns null when the asset is absent.
+/// Injected in tests; on device the Android head supplies an Assets opener.
+/// </summary>
+public delegate Stream? AndroidAssetOpener(string relativePath);
+
+/// <summary>
 /// Builds the combined third-party notices document for a game APK (LUN-R15):
 /// asset notices from <see cref="ProvenanceLedger"/> plus runtime notices under
-/// <c>apps/lunet2d/third-party/**</c> (injectable for tests). Refuses the build when
+/// <c>apps/lunet2d/third-party/**</c> and/or packaged Android assets under
+/// <c>licenses/**</c> (injectable for tests). Refuses the build when
 /// <see cref="ProvenanceLedgerEntry.NoticeRequired"/> is true and the notice text is empty.
 /// </summary>
 public static class ThirdPartyNotices
@@ -30,17 +38,27 @@ public static class ThirdPartyNotices
     /// <summary>Final ZIP entry path inside a signed game APK.</summary>
     public const string ApkAssetPath = "assets/game/THIRD-PARTY.txt";
 
+    /// <summary>Well-known SharpGLTF license path inside the Android APK asset tree.</summary>
+    public const string AndroidSharpGltfLicensePath = "licenses/SharpGLTF/LICENSE.txt";
+
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    private static readonly string[] AndroidPackagedLicensePaths =
+    [
+        AndroidSharpGltfLicensePath,
+    ];
 
     /// <summary>
     /// Validates the ledger then returns the full UTF-8 text of <c>THIRD-PARTY.txt</c>.
     /// </summary>
-    public static string GenerateDocument(ProvenanceLedger ledger, string? runtimeThirdPartyRoot = null)
+    public static string GenerateDocument(
+        ProvenanceLedger ledger,
+        string? runtimeThirdPartyRoot = null,
+        AndroidAssetOpener? androidAssets = null)
     {
         ArgumentNullException.ThrowIfNull(ledger);
         Validate(ledger);
-        string runtimeRoot = runtimeThirdPartyRoot ?? ResolveDefaultThirdPartyRoot();
-        var runtimeNotices = CollectRuntimeNotices(runtimeRoot);
+        var runtimeNotices = CollectAllRuntimeNotices(runtimeThirdPartyRoot, androidAssets);
         return Render(ledger, runtimeNotices);
     }
 
@@ -50,9 +68,10 @@ public static class ThirdPartyNotices
     /// </summary>
     public static KeyValuePair<string, byte[]> CreatePackageEntry(
         ProvenanceLedger ledger,
-        string? runtimeThirdPartyRoot = null)
+        string? runtimeThirdPartyRoot = null,
+        AndroidAssetOpener? androidAssets = null)
     {
-        string text = GenerateDocument(ledger, runtimeThirdPartyRoot);
+        string text = GenerateDocument(ledger, runtimeThirdPartyRoot, androidAssets);
         return new KeyValuePair<string, byte[]>(PackageEntryPath, Utf8.GetBytes(text));
     }
 
@@ -95,6 +114,91 @@ public static class ThirdPartyNotices
         }
         throw new DirectoryNotFoundException(
             "Pasta apps/lunet2d/third-party não encontrada a partir do runtime atual.");
+    }
+
+    /// <summary>
+    /// Builds an <see cref="AndroidAssetOpener"/> that reads relative paths from a filesystem
+    /// tree (test stand-in for <c>Context.Assets.Open</c> on Android).
+    /// </summary>
+    public static AndroidAssetOpener DirectoryAssetOpener(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        string full = Path.GetFullPath(root);
+        return relative =>
+        {
+            if (string.IsNullOrWhiteSpace(relative)) return null;
+            string normalized = relative.Replace('\\', '/').Trim().TrimStart('/');
+            if (normalized.Split('/').Any(p => p is "" or "." or "..")) return null;
+            string path = Path.Combine(full, normalized.Replace('/', Path.DirectorySeparatorChar));
+            if (!path.StartsWith(full, StringComparison.Ordinal) || !File.Exists(path)) return null;
+            return File.OpenRead(path);
+        };
+    }
+
+    private static IReadOnlyList<(string RelativePath, string Text)> CollectAllRuntimeNotices(
+        string? runtimeThirdPartyRoot,
+        AndroidAssetOpener? androidAssets)
+    {
+        var byKey = new Dictionary<string, (string RelativePath, string Text)>(StringComparer.OrdinalIgnoreCase);
+
+        string? root = runtimeThirdPartyRoot;
+        if (root is null)
+        {
+            try { root = ResolveDefaultThirdPartyRoot(); }
+            catch (DirectoryNotFoundException) { root = null; }
+        }
+        if (root is not null)
+        {
+            foreach (var notice in CollectRuntimeNotices(root))
+                byKey[NormalizeNoticeKey(notice.RelativePath)] = notice;
+        }
+
+        foreach (var notice in CollectAndroidPackagedNotices(androidAssets))
+        {
+            string key = NormalizeNoticeKey(notice.RelativePath);
+            // Filesystem third-party wins when both exist; Android fill gaps (device APK).
+            byKey.TryAdd(key, notice);
+        }
+
+        return byKey.Values
+            .OrderBy(n => n.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static string NormalizeNoticeKey(string relativePath)
+    {
+        string n = relativePath.Replace('\\', '/');
+        // sharpgltf/LICENSE.txt and licenses/SharpGLTF/LICENSE.txt are the same component.
+        if (n.EndsWith("sharpgltf/LICENSE.txt", StringComparison.OrdinalIgnoreCase) ||
+            n.EndsWith("SharpGLTF/LICENSE.txt", StringComparison.OrdinalIgnoreCase))
+            return "sharpgltf/LICENSE.txt";
+        return n;
+    }
+
+    private static IReadOnlyList<(string RelativePath, string Text)> CollectAndroidPackagedNotices(
+        AndroidAssetOpener? androidAssets)
+    {
+        if (androidAssets is null) return [];
+        var result = new List<(string, string)>();
+        foreach (var relative in AndroidPackagedLicensePaths)
+        {
+            Stream? stream = null;
+            try
+            {
+                stream = androidAssets(relative);
+                if (stream is null) continue;
+                using var reader = new StreamReader(stream, Utf8, detectEncodingFromByteOrderMarks: true);
+                stream = null; // ownership transferred to reader
+                string text = reader.ReadToEnd();
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                result.Add((relative.Replace('\\', '/'), text.TrimEnd() + "\n"));
+            }
+            finally
+            {
+                stream?.Dispose();
+            }
+        }
+        return result;
     }
 
     private static IReadOnlyList<(string RelativePath, string Text)> CollectRuntimeNotices(string root)

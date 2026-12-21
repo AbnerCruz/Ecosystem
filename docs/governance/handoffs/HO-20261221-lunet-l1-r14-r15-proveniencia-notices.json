@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-lunet-l1-r14-r15-proveniencia-notices",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:08:00Z",
+  "timestamp": "2026-12-21T14:30:00Z",
   "agent": {
     "id": "cursor-doug-lunet-l1-r14-r15",
     "kind": "ai-agent"
@@ -12,47 +12,44 @@
   "state": "review",
   "branch": "doug/lunet-l1-r14-r15-proveniencia-notices-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "d8632eac3114d2e2f262000e0c0ca29a68af1bf2",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1223",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ProvenanceLedger.cs",
     "apps/lunet2d/src/Lunet.Core/ThirdPartyNotices.cs",
     "apps/lunet2d/tests/Lunet.Tests/ProvenanceAndNoticesTests.cs",
-    "apps/lunet2d/AgentsChat.md",
     "docs/governance/handoffs/HO-20261221-lunet-l1-r14-r15-proveniencia-notices.json"
   ],
   "work_completed": [
     "FATO OBSERVADO: Criado ProvenanceLedger (LUN-R14) em Lunet.Core: modelo JSON por build/release com AssetPath, AssetId, Version, Sha256, License, Origin, Attribution, NoticeRequired e NoticeText; gerador determinístico sobre Content/Assets empacotados; leitura somente leitura de .lunet/asset-forks/*.json; License/Version ausentes marcados como unknown sem bloquear (DP-LUN-12).",
-    "FATO OBSERVADO: Criado ThirdPartyNotices (LUN-R15): inventário runtime (apps/lunet2d/third-party/**, diretório injetável nos testes) + notices dos assets do ledger; CreatePackageEntry produz game/THIRD-PARTY.txt para OfflineGameApkBuilder; recusa com ThirdPartyNoticeException nomeando o asset quando NoticeRequired e NoticeText vazio.",
-    "FATO OBSERVADO: ProvenanceAndNoticesTests cobre ledger exato com 3 assets (inclui recibo de fork), remoção de asset, recusa R15 e empacotamento íntegro de THIRD-PARTY.txt via OfflineGameApkBuilder (template APK mínimo).",
-    "FATO OBSERVADO: Sem fiação no GameBuildPipeline/ApkView (após R16); sem tocar ROADMAP, AGENTS.md, ProjectStore, ProjectManifest, keystore, third-party/**, LICENSE*."
+    "FATO OBSERVADO: Criado ThirdPartyNotices (LUN-R15): inventário runtime (apps/lunet2d/third-party/** + licenses/SharpGLTF via AndroidAssetOpener injetável) + notices dos assets; CreatePackageEntry produz game/THIRD-PARTY.txt; recusa com ThirdPartyNoticeException quando NoticeRequired e NoticeText vazio.",
+    "FATO OBSERVADO: Revisão Pity no PR #1223 corrigida: (1) NoticeRequired derivado da licença (CC-BY*/MIT/Apache/BSD/ISC/MPL/LGPL/GPL) independentemente de Attribution — CC-BY sem atribuição recusa; (2) recibo JSON corrompido em asset-forks falha nomeando o arquivo; (3) suporte a licenses/SharpGLTF/LICENSE.txt via DirectoryAssetOpener; (4) AgentsChat.md revertido para a main (fora deste PR).",
+    "FATO OBSERVADO: ProvenanceAndNoticesTests 8/8 (ledger 3 assets, remoção, recusa manual, CC-BY sem atribuição, recibo corrompido, Android SharpGLTF, APK íntegro, root default).",
+    "FATO OBSERVADO: Sem fiação no GameBuildPipeline/ApkView (após R16); sem tocar ROADMAP, AGENTS.md, AgentsChat.md, ProjectStore, ProjectManifest, keystore, third-party/**, LICENSE*."
   ],
   "verification": [
     {
       "check": "Lunet.Tests (inclui ProvenanceAndNoticesTests)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "d8632eac3114d2e2f262000e0c0ca29a68af1bf2",
-      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1559, failed 0, succeeded 1559. SDK 10.0.405. ProvenanceAndNoticesTests: 5/5."
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1562, failed 0, succeeded 1562. SDK 10.0.405. ProvenanceAndNoticesTests: 8/8."
     },
     {
       "check": "consistency Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "d8632eac3114d2e2f262000e0c0ca29a68af1bf2",
       "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "d8632eac3114d2e2f262000e0c0ca29a68af1bf2",
       "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[\"lunet2d\"]."
     }
   ],
   "known_issues": [
     "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (NN-017 / ADD-0035). Empacotamento com Android Keystore, fingerprint real no dispositivo e instalação do APK com THIRD-PARTY.txt não foram validados neste host.",
-    "FATO OBSERVADO: CreatePackageEntry está pronto para injeção; a fiação no GameBuildPipeline/heads entra após integrar LUN-R16 (BuildRecord)."
+    "FATO OBSERVADO: CreatePackageEntry está pronto para injeção; a fiação no GameBuildPipeline/heads (incluindo AndroidAssetOpener) entra após integrar LUN-R16 (BuildRecord)."
   ],
   "blockers": [],
   "next_actions": [
@@ -96,7 +93,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "1559 testes e Check 22/22 registrados com comando; sem alegar aparelho."
+      "evidence": "1562 testes e Check 22/22 registrados com comando; sem alegar aparelho."
     },
     {
       "id": "NN-023",
