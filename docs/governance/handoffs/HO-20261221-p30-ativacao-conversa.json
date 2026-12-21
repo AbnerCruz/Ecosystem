@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p30-ativacao-conversa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T09:40:34.436Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "ko/s1-p30-event-conversation-scope",
+  "base_commit": "bf1634115815f2c22855c8b31d8bf6914f1d7cf9",
+  "commit": "dbf31f05744d8f13f846542d1b0e1b146f389098",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1194",
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEventScopeTests.cs",
+    "docs/governance/handoffs/HO-20261221-p30-ativacao-conversa.json"
+  ],
+  "work_completed": [
+    "O evento execution.queued da ativação padrão podia encaminhar o identificador da mensagem a agentes fora da conversa. O worker consulta o gatilho original da execução, recusa projeção divergente e exige no mesmo enfileiramento a autorização atual do criador da regra e a participação do agente."
+  ],
+  "verification": [
+    {
+      "check": "ConversationEventScopeTests e Institution.Tests em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "dbf31f05744d8f13f846542d1b0e1b146f389098",
+      "evidence": "Duas regressões em sete na base com execution.queued e curinga. Após a mudança, 82 passaram, 0 falharam e 5 foram ignorados por ausência de bubblewrap. Exercitados agente externo, agendador externo, destinatário legítimo e execução manual com texto semelhante a um gatilho."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1194/checks"
+    }
+  ],
+  "known_issues": [
+    "SQLite sintético. Sem alteração de execuções persistidas, auditoria de outros tipos de evento ou implantação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI com bubblewrap e validação combinada pelo integrador. Auditar separadamente a revogação após enfileiramento."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro de tarefa, branch, commit, verificação e próximo passo."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Grant de agendador não concede visibilidade; autorização por participação na conversa canônica antes do enfileiramento."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Regressão falhou na base; suite passou após mudança com skips explicitados."
+    }
+  ]
+}
