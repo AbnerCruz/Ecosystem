@@ -71,7 +71,9 @@ A regra de dados do §3 continua protegendo `.md`, gravações e metadados **atu
 - **A simulação visual saiu do produto:** mundo, cidade, mapa, minimapa, vida, decorações, visual das construções e foco de ligações, com todas as funcionalidades que só existem por eles. Ela está **congelada** no ramo `urbe-simulacao-congelada` (commit `9c13dc2e`). Não reintroduza nenhuma parte dela, nem por paridade com a 1.8.4.
 - **A base do app passa a ser a Área de trabalho** (DEC-0053, `docs/governance/addenda/ADD-0030-urbe-area-de-trabalho.md`): projetos (pastas do topo) como caixas de vidro com catálogo em grid, e o Explorer como barra lateral em árvore (gaveta no celular). Até a primeira fatia (UC-84), o Explorer ocupa a tela. Editor e painéis abrem por cima. Na abertura, o app volta para a última nota.
 - **Notas:** id, datas e pastas ficam em `.urbe/notas.json` (`NoteLibrary`, `Urbe.Core`). Num vault vindo da cidade, vêm uma vez do `.urbe/mapa.json`. Os arquivos da cidade (`.urbe/mapa.json`, `.urbe/mundo.json`) **nunca são apagados nem reescritos**.
-- A interface continua **nativa, sem WebView/HTML/CSS** (Avalonia: `csharp/src/Urbe.Client`, `Urbe.Desktop`, `Urbe.Android`). Regras de domínio só em `Urbe.Core`. A casca Blazor foi retirada (UC-34).
+- A interface continua **Avalonia, sem WebView/HTML/CSS como camada de UI** (`Urbe.Client`; heads Desktop, Android e,
+  por DEC-0075-B, Browser). O head Web é canvas Avalonia, não Blazor/PWA (ADD-0040/ADR-0058). Regras de domínio só em
+  `Urbe.Core`. A casca Blazor continua retirada (UC-34).
 - A 1.8.4-beta (`apps/urbe/`, intocada) segue como referência **fora da simulação**: editor, Explorer, lixeira, histórico, importação, páginas e assistente.
 - O substituto da simulação são **conexões calmas** (DEC-0052, `docs/governance/addenda/ADD-0029-urbe-conexoes-no-lugar-da-simulacao.md`): primeiro o UC-71 (conexões da nota aberta), depois o UC-72 (constelação do vault). Nunca a base do app.
 - A direção é o Urbe como **produtor de artefatos** sobre o editor Visual (UC-35).
@@ -86,7 +88,9 @@ A regra de dados do §3 continua protegendo `.md`, gravações e metadados **atu
 
 ## 11. Mandato de execução de TODOS os agentes Urbe — 10/10/2026
 
-**Ordem expressa do proprietário para TODOS os agentes**, atualizada pelo §9 (DEC-0051): o objetivo é o Urbe nativo em Android/Windows **C#** sobre o `Urbe.Core`, sem a simulação visual. Este mandato vale para desenvolvimento, planejamento, revisão, integrador e qualquer agente futuro.
+**Ordem expressa do proprietário para TODOS os agentes**, atualizada pelo §9 (DEC-0051) e DEC-0075-B: o objetivo é
+uma interface Avalonia **C#** sobre o `Urbe.Core`, em Android/Windows e no head Avalonia.Browser, sem a simulação visual
+e sem reabrir Blazor/PWA. Este mandato vale para desenvolvimento, planejamento, revisão, integrador e qualquer agente futuro.
 
 **Para toda ordem genérica `continue o Urbe`:** ler primeiro `AGENTS.md` da raiz (§1.2), este arquivo, `docs/csharp/ROADMAP.md`, o estado de `main`, Issues, PRs e CI. Avançar uma lacuna concreta do **cliente Avalonia** sem reabrir decisões e sem iniciar UI alternativa.
 
@@ -105,7 +109,7 @@ Cada incremento indica as provas automatizadas e o que ainda exige aparelho fís
 
 **Proibições:**
 
-- nova versão Web ou WebView na interface;
+- nova UI Web/Blazor/PWA ou WebView na interface; o único alvo Web permitido é o head Avalonia.Browser de DEC-0075-B;
 - reintroduzir a simulação ou parte dela (DEC-0051);
 - duplicar storage ou domínio;
 - publicar como beta utilizável uma prévia que não salva dados;
