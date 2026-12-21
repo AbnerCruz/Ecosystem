@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "cursor/q6-numa-lacunas-p24-cb52",
   "base_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b",
-  "commit": "f37b5322da20f4646f43c5d7fb32d2af9cf95ea0",
+  "commit": "9f2ab5beedf2b8c74b3171f1b51127f749581e4b",
   "pr": null,
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
@@ -38,7 +38,7 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "MathPorCentoTests, MathPercentOfTests e PublicationMissingImageTests no filtro 10/10. Import* no cliente 23/23, inclusive cópia ao lado com original intacto. Check.cs 22/22. Headless não é aparelho.",
-      "tested_commit": null
+      "tested_commit": "9f2ab5beedf2b8c74b3171f1b51127f749581e4b"
     },
     {
       "check": "CI oficial do head",
