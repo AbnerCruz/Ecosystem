@@ -75,13 +75,16 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
             return new SyncPushResult.Rejected(SyncRejection.Invalid, "o servidor recusou a requisição (" + (int)status + "): " + ErrorMessage(response));
         Require200(response);
         var json = ReadJson(response);
-        var outcome = Str(json, "outcome");
-        switch (outcome)
+        SyncReceipt Receipt(SyncReceiptOutcome result, string expected) =>
+            new(request.OpId, request.NoteId, result, expected, ReceiptSequence(json, request.OpId, request.NoteId, expected));
+
+        switch (Str(json, "outcome"))
         {
-            case "accepted": return new SyncPushResult.Accepted(Receipt(json, request, SyncReceiptOutcome.Accepted));
-            case "duplicate": return new SyncPushResult.Duplicate(Receipt(json, request, SyncReceiptOutcome.Accepted));
+            case "accepted": return new SyncPushResult.Accepted(Receipt(SyncReceiptOutcome.Accepted, revision));
+            case "duplicate": return new SyncPushResult.Duplicate(Receipt(SyncReceiptOutcome.Accepted, revision));
             case "conflict":
-                return new SyncPushResult.Conflict(Receipt(json, request, SyncReceiptOutcome.Conflict), Str(json, "canonicalRevision"));
+                var canonical = Str(json, "canonicalRevision");
+                return new SyncPushResult.Conflict(Receipt(SyncReceiptOutcome.Conflict, canonical), canonical);
             case "rejected":
                 var reason = Str(json, "reason") switch
                 {
@@ -158,16 +161,15 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
             return new RecordPushResult.Rejected(SyncRejection.Invalid, "o servidor recusou a requisição (" + (int)status + "): " + ErrorMessage(response));
         Require200(response);
         var json = ReadJson(response);
-        (long Seq, string Revision) Receipt()
-        {
-            if (json["receipt"] is not JsonObject r) throw new SyncProtocolException("Resposta sem recibo.");
-            return (r["seq"]?.GetValue<long>() ?? throw new SyncProtocolException("Recibo sem 'seq'."), Str(r, "revision"));
-        }
+        long Sequence(string expected) => ReceiptSequence(json, push.OpId, push.RecordId, expected);
         switch (Str(json, "outcome"))
         {
-            case "accepted": { var (seq, rev) = Receipt(); return new RecordPushResult.Accepted(seq, rev); }
-            case "duplicate": { var (seq, rev) = Receipt(); return new RecordPushResult.Duplicate(seq, rev); }
-            case "conflict": return new RecordPushResult.Conflict(Str(json, "canonicalRevision"));
+            case "accepted": return new RecordPushResult.Accepted(Sequence(push.Revision), push.Revision);
+            case "duplicate": return new RecordPushResult.Duplicate(Sequence(push.Revision), push.Revision);
+            case "conflict":
+                var canonical = Str(json, "canonicalRevision");
+                Sequence(canonical);
+                return new RecordPushResult.Conflict(canonical);
             case "rejected":
                 var reason = Str(json, "reason") switch
                 {
@@ -230,9 +232,16 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
     private static string Str(JsonObject o, string name) =>
         o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : throw new SyncProtocolException("Resposta sem '" + name + "'.");
 
-    private static SyncReceipt Receipt(JsonObject json, SyncPushRequest request, SyncReceiptOutcome outcome)
+    // A mismatched reply must leave the operation retryable. A conflict identifies
+    // the current server revision, while success echoes the submitted revision.
+    private static long ReceiptSequence(JsonObject json, Guid opId, string recordId, string expectedRevision)
     {
         if (json["receipt"] is not JsonObject r) throw new SyncProtocolException("Resposta sem recibo.");
-        return new SyncReceipt(request.OpId, request.NoteId, outcome, Str(r, "revision"), r["seq"]?.GetValue<long>() ?? throw new SyncProtocolException("Recibo sem 'seq'."));
+        if (Str(r, "opId") != opId.ToString("D") || Str(r, "recordId") != recordId ||
+            Str(r, "revision") != expectedRevision)
+            throw new SyncProtocolException("Recibo incompatível com a operação de sincronização.");
+        if (r["seq"] is not JsonValue value || !value.TryGetValue<long>(out var seq) || seq < 0)
+            throw new SyncProtocolException("Sequência inválida no recibo de sincronização.");
+        return seq;
     }
 }
