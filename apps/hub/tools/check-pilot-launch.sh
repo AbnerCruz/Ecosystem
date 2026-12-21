@@ -88,7 +88,16 @@ for attempt in 1 2; do
     [[ "$(grep '^Status:' <<<"$start")" == 'Status: ok' &&
        "$(grep '^LaunchState:' <<<"$start")" == 'LaunchState: COLD' &&
        "$(grep '^Activity:' <<<"$start")" == "Activity: $launcher" ]] || {
-        echo "Cold start of the expected launcher not confirmed (attempt $attempt)." >&2
+        # Log only a closed set of states. The foreground app may be unrelated.
+        observed=$(grep '^LaunchState:' <<<"$start" || true)
+        case "$observed" in
+            'LaunchState: COLD'|'LaunchState: WARM'|'LaunchState: HOT') observed=${observed#*: } ;;
+            *) observed=unknown ;;
+        esac
+        ok=false; target=false
+        [[ "$(grep '^Status:' <<<"$start")" == 'Status: ok' ]] && ok=true
+        [[ "$(grep '^Activity:' <<<"$start")" == "Activity: $launcher" ]] && target=true
+        echo "Launch refused attempt=$attempt expected=COLD observed=$observed status_ok=$ok target_ok=$target" >&2
         exit 12
     }
     # am start may return Status: ok even when the app dies during startup.

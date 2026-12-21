@@ -108,10 +108,17 @@ def launch(activity, cold):
     disconnected()
     result = shell('am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c',
                    'android.intent.category.LAUNCHER', '-n', activity).splitlines()
-    states = [s for s in result if s.startswith('LaunchState:')]
-    require('Status: ok' in result and 'Activity: ' + activity in result
-            and states == ['LaunchState: ' + ('COLD' if cold else 'HOT')],
-            'Unexpected start or resume state')
+    def field(prefix):
+        values = [line[len(prefix):] for line in result if line.startswith(prefix.rstrip())]
+        return values[0] if len(values) == 1 and prefix + values[0] in result else None
+
+    expected = 'COLD' if cold else 'HOT'
+    ok = field('Status: ') == 'ok'
+    target = field('Activity: ') == activity
+    state = field('LaunchState: ')
+    observed = state if state in ('COLD', 'WARM', 'HOT') else 'unknown'
+    require(ok and target and state == expected,
+            f'Unexpected launch expected={expected} observed={observed} status_ok={ok} target_ok={target}')
 
 
 def observe():

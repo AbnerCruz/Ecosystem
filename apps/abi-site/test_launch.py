@@ -152,6 +152,9 @@ class LaunchTests(unittest.TestCase):
                     expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
                                 'disabled': 1, 'inert': 1, 'no_button': 1, 'stale': 1, 'restart': 1}
                     self.assertEqual(expected.get(case, 0), starts)
+                    if case in ('timeout', 'unknown', 'warm', 'different_activity'):
+                        self.assertIn(b'expected=COLD', proc.stderr)
+                        self.assertNotIn(b'OtherActivity', proc.stderr)
                     if case.startswith('net_'):
                         self.assertFalse((work / 'installed').exists())
                         self.assertIn(b'default network', proc.stderr)

@@ -38,6 +38,8 @@ case "$*" in
         echo resume >>log
         mv away returned
         state=HOT
+        if [[ "$CASE" == duplicate_status ]]; then echo 'Status: timeout'; fi
+        if [[ "$CASE" == duplicate_activity ]]; then echo 'Activity: other.app/PRIVATE_SENTINEL'; fi
         if [[ "$CASE" == relaunched ]]; then state=COLD; fi
         printf 'Status: ok\nLaunchState: %s\nActivity: %s/%s.MainActivity\n' "$state" "$pkg" "$pkg"
     else
@@ -88,6 +90,9 @@ class OfflineTests(unittest.TestCase):
                 self.assertNotEqual(0, proc.returncode)
                 self.assertFalse(proc.stdout)
                 self.assertNotIn(b'Traceback', proc.stderr)
+                if case in ('duplicate_status', 'duplicate_activity', 'relaunched'):
+                    self.assertIn(b'expected=HOT', proc.stderr)
+                    self.assertNotIn(b'PRIVATE_SENTINEL', proc.stderr)
                 if case in ('old', 'bad_hash', 'wrong_cert', 'bad_package', 'debug', 'phone',
                             'wrong_sdk', 'online', 'unknown_network'):
                     self.assertFalse((work / 'installed').exists())
@@ -106,6 +111,6 @@ class OfflineTests(unittest.TestCase):
 
     def test_cold_and_resume_fail_closed(self):
         for case in ('warm', 'reused_pid', 'died', 'stale', 'enabled', 'missing_status',
-                     'stayed', 'reconnected', 'relaunched', 'changed'):
+                     'stayed', 'reconnected', 'relaunched', 'changed', 'duplicate_status', 'duplicate_activity'):
             with self.subTest(case=case):
                 self.observe(case)

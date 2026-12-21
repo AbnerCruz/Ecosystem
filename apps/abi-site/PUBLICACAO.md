@@ -51,6 +51,8 @@ desabilitado e aviso de vínculo indisponível. Depois confirma a ida à tela
 inicial do Android e a volta ao mesmo processo com a interface ainda utilizável
 sem login. Descarte o emulador após o ensaio.
 
+Nas duas sondas, uma partida recusada registra apenas a classe esperada e observada, se o status foi positivo e se a atividade coincidiu. Valores desconhecidos e campos duplicados não validam a partida. Não publicar a saída bruta de `am start` ou o conteúdo da tela.
+
 A saída `OFFLINE ONLY` identifica o APK e a versão. Não cria site nem recibos.
 O teste observa a conectividade em instantes específicos. Uma saída Android
 inconclusiva, inclusive estado de retomada diferente de `HOT`, exige investigar
