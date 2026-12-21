@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-q6-numa-lacunas-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:14:00Z",
+  "timestamp": "2026-12-21T13:14:22Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "cursor/q6-numa-lacunas-p24-cb52",
   "base_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b",
   "commit": "9f2ab5beedf2b8c74b3171f1b51127f749581e4b",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1209",
   "files_changed": [
     "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
     "apps/urbe/csharp/src/Urbe.Core/PublicationAssets.cs",
