@@ -38,9 +38,13 @@ Primeiro vem o painel **Conexões** da nota aberta, depois a **constelação** d
 
 ## 2. Tecnologia
 
-C# nativo em **Android e Windows**, sem WebView, HTML ou CSS como interface (ADR-0032). Android vem primeiro. Não há versão Web/PWA do cliente C#.
+C# Avalonia em **Android, Windows e Web**, sem WebView, HTML ou CSS como camada de interface (ADR-0032 e ADR-0058).
+Android continua primeiro. DEC-0075-B adicionou o head Web em Avalonia.Browser; ele não é Blazor nem PWA e começa com
+vault privado à origem em OPFS. iOS e macOS assinado aguardam conta Apple autorizada.
 
-O domínio fica em `Urbe.Core`: vault, notas, Markdown, editor visual, páginas e livros, matemática, assistente. A interface fica em `Urbe.Client` (Avalonia), com os heads `Urbe.Android` e `Urbe.Desktop`. A casca Blazor antiga foi retirada (UC-34).
+O domínio fica em `Urbe.Core`: vault, notas, Markdown, editor visual, páginas e livros, matemática, assistente. A interface
+fica em `Urbe.Client` (Avalonia), com os heads `Urbe.Android`, `Urbe.Desktop` e `Urbe.Browser`. A casca Blazor antiga
+continua retirada (UC-34).
 
 A experiência de usuário segue [`UX.md`](UX.md) (ADD-0026) e o desempenho vem primeiro (ADD-0024).
 
