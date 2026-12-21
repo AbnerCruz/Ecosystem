@@ -17,8 +17,10 @@ case "$0" in
   echo "Signer #1 certificate SHA-256 digest: $PIN"
   exit;;
  */apkanalyzer)
-  [[ "$1" == manifest ]]
+  [[ "$1" == manifest && -f "$3" ]]
   case "$2" in
+   version-code) echo "${PILOT_CODE:-7}";;
+   version-name) echo "same-visible-version";;  # v6 and v7 shared the displayed name.
    application-id) if [[ "$CASE" == bad_package ]]; then echo io.ecosystem.hub; else echo "$pkg"; fi;;
    debuggable) if [[ "$CASE" == debug ]]; then echo true; else echo false; fi
      if [[ "$CASE" == bad_analyzer ]]; then exit 9; fi;;

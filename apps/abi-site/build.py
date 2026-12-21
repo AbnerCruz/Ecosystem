@@ -7,33 +7,32 @@ from tempfile import TemporaryDirectory
 import hashlib
 import subprocess
 
+from abihub_proof import APK, CERT, PROBE, launches
+
 
 def check_release(payload, digest):
     # Only accept receipts from this run of the checked-in probe, after signing.
-    cert = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
-    probe = Path(__file__).resolve().parents[1] / 'hub/tools/check-pilot-launch.sh'
     with TemporaryDirectory() as work:
-        candidate = Path(work) / 'Abihub.apk'
+        candidate = Path(work) / APK
         candidate.write_bytes(payload)
         try:
             signer = subprocess.check_output(
                 ['apksigner', 'verify', '--print-certs', str(candidate)], text=True)
-            if f'Signer #1 certificate SHA-256 digest: {cert}' not in signer.splitlines() or 'Signer #2' in signer:
+            if f'Signer #1 certificate SHA-256 digest: {CERT}' not in signer.splitlines() or 'Signer #2' in signer:
                 raise SystemExit('Unexpected signer')
             lines = subprocess.check_output(
-                ['bash', str(probe), str(candidate), digest], text=True).splitlines()
+                ['bash', str(PROBE), str(candidate), digest], text=True).splitlines()
         except (OSError, subprocess.CalledProcessError) as exc:
             raise SystemExit('Abihub signature or launch check failed') from exc
-    proof = [line for line in lines if line.startswith('PASS launch ')]
-    identity = f'package=io.ecosystem.hub.pilot sha256={digest} cert={cert} api=33'
-    if proof != [f'PASS launch {n} {identity}' for n in (1, 2)]:
+    proof = tuple(line for line in lines if line.startswith('PASS launch '))
+    if proof != launches(digest):
         raise SystemExit('Missing or mismatched Abihub launch receipts')
     print(*proof, sep='\n')
 
 
 root=Path('public')
 if root.exists(): raise SystemExit('Choose a clean build directory')
-apk=Path('Abihub.apk')
+apk=Path(APK)
 release=apk.is_file()
 if release:
     payload = apk.read_bytes()
