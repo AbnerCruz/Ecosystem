@@ -56,6 +56,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     const string JournalName = "sync.json", ConfirmedName = "confirmed", WorkingName = "working", NextName = "working.next", RebuildName = "rebuild";
     const int MaxNotices = 200;
     const string AccountSpacePrefix = "eco-account/1:";
+    const int SpaceKeyLength = 32;
 
     readonly object _gate = new();
     readonly string _root;
@@ -481,7 +482,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     /// <summary>The device's storage failed (not the data's rules): the transaction is kept and tried again, never noted as refused.</summary>
     static bool IsStorageFailure(DataStoreException e) => e.Code is DataErrorCode.Io or DataErrorCode.Locked or DataErrorCode.Corrupt;
 
-    static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..32];
+    static string SpaceKey(string space) => Sha256Hex("numa.data.space/1\n" + space)[..SpaceKeyLength];
 
     /// <summary>Consecutive parts whose bodies fit under <paramref name="max"/> bytes (a single operation above it stays alone).</summary>
     static List<List<DataOp>> Split(List<DataOp> ops, long max)
@@ -573,18 +574,36 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             var n = TypedJson.ParseOrCorrupt(File.ReadAllText(path, Encoding.UTF8));
             // Rebuild replaces the working copy. Only an explicit empty array in a known
             // journal can establish that there are no queued edits to replay.
-            if (n is not JsonObject || n["format"] is not JsonValue version ||
+            if (n is not JsonObject journal || n["format"] is not JsonValue version ||
                 !version.TryGetValue<string>(out var format) || format != Format ||
                 n["pending"] is not JsonArray pending)
                 throw new DataStoreException(DataErrorCode.Corrupt,
                     "Diário de sincronização incompleto ou incompatível. A cópia local foi preservada.");
             j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
             j.Cursor = n["cursor"]?.GetValue<string>();
-            j.Space = n["space"]?.GetValue<string>();
+            j.Space = ReadSpace(journal);
             foreach (var p in pending) j.Pending.Add(ReadPending(p));
             foreach (var x in n["notices"]?.AsArray() ?? [])
                 j.Notices.Add(new TypedSyncNotice(x!["txId"]!.GetValue<string>(), x["code"]!.GetValue<string>(), x["message"]!.GetValue<string>()));
             return j;
+        }
+
+        static string? ReadSpace(JsonObject journal)
+        {
+            // V1 writes an explicit null before first binding. Treating a missing
+            // field as null would let a local sync claim another account's queue.
+            if (journal.TryGetPropertyValue("space", out var node))
+            {
+                if (node is null) return null;
+                if (node is JsonValue value && value.TryGetValue<string>(out var space))
+                {
+                    var key = space.StartsWith(AccountSpacePrefix, StringComparison.Ordinal)
+                        ? space[AccountSpacePrefix.Length..] : space;
+                    if (key.Length == SpaceKeyLength && key.All(char.IsAsciiHexDigitLower)) return space;
+                }
+            }
+            throw new DataStoreException(DataErrorCode.Corrupt,
+                "Espaço ausente ou inválido no diário de sincronização. A cópia local foi preservada.");
         }
 
         // Rebuild drops refused local transactions. A damaged entry is not a refusal:

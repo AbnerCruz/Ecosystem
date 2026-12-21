@@ -64,6 +64,30 @@ public sealed class TypedSyncAccountOwnershipTests
     }
 
     [Fact]
+    public void BoundLocalV1QueueKeepsItsSpaceOnReopen()
+    {
+        var path = Directory.CreateTempSubdirectory("p25-local-space-").FullName;
+        try
+        {
+            using (var store = SyncedTypedDataStore.Open(path))
+                store.Commit([DataOp.CreateType(new TypeDef("Item", 1, [new FieldDef("amount", FieldKind.Number)]))]);
+
+            var journal = Path.Combine(path, "sync.json");
+            var document = JsonNode.Parse(File.ReadAllText(journal))!.AsObject();
+            Assert.True(document.TryGetPropertyValue("space", out var unbound));
+            Assert.Null(unbound);
+            document["space"] = "0123456789abcdef0123456789abcdef";
+            File.WriteAllText(journal, document.ToJsonString());
+
+            using var reopened = SyncedTypedDataStore.Open(path);
+            Assert.True(reopened.Sync(new NoNetwork(), "another-space").OtherSpace);
+            Assert.Equal(1, reopened.PendingCount);
+            Assert.NotNull(reopened.GetType("Item"));
+        }
+        finally { Directory.Delete(path, recursive: true); }
+    }
+
+    [Fact]
     public void MissingAccountJournalCannotTurnPendingTablesIntoAnEmptyLocalStore()
     {
         var path = Directory.CreateTempSubdirectory("p25-missing-journal-").FullName;
@@ -104,6 +128,13 @@ public sealed class TypedSyncAccountOwnershipTests
     [InlineData("unknown-kind")]
     [InlineData("missing-format")]
     [InlineData("unknown-format")]
+    [InlineData("missing-space")]
+    [InlineData("empty-space")]
+    [InlineData("wrong-space-type")]
+    [InlineData("truncated-account-space")]
+    [InlineData("unknown-space-prefix")]
+    [InlineData("non-hex-space")]
+    [InlineData("uppercase-space")]
     public void IncompleteOrUnknownJournalCannotEraseOfflineEdits(string damage)
     {
         var path = Directory.CreateTempSubdirectory("p25-invalid-journal-").FullName;
@@ -133,10 +164,24 @@ public sealed class TypedSyncAccountOwnershipTests
                 case "unknown-kind": ops[0]!["kind"] = "FutureOperation"; break;
                 case "missing-format": document.Remove("format"); break;
                 case "unknown-format": document["format"] = "numa.data.sync-journal/2"; break;
+                case "missing-space": document.Remove("space"); break;
+                case "empty-space": document["space"] = ""; break;
+                case "wrong-space-type": document["space"] = 42; break;
+                case "truncated-account-space": document["space"] = document["space"]!.GetValue<string>()[..^1]; break;
+                case "unknown-space-prefix": document["space"] = "eco-account/2:" + new string('a', 32); break;
+                case "non-hex-space": document["space"] = new string('x', 32); break;
+                case "uppercase-space": document["space"] = new string('A', 32); break;
             }
             var damaged = document.ToJsonString();
             File.WriteAllText(journal, damaged);
 
+            // A missing binding must not turn the account queue into a local queue
+            // that Sync could bind to an unrelated destination.
+            var localError = Assert.Throws<DataStoreException>(() =>
+            {
+                using var unexpected = SyncedTypedDataStore.Open(path);
+            });
+            Assert.Equal(DataErrorCode.Corrupt, localError.Code);
             var error = Assert.Throws<DataStoreException>(() =>
             {
                 using var unexpected = SyncedTypedDataStore.OpenForAccount(path, Owner);
