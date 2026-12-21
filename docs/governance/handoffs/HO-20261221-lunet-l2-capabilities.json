@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-l2-capabilities-host-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
+  "commit": "094154da809a00157f7c7f718859908f8015f51e",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1224",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
