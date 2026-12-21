@@ -422,6 +422,7 @@ public sealed class AgentRunner(Platform p)
             Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
             Platform.LogExec(c, tx, lease.ExecutionId, "waiting", new JsonObject { ["reason"] = reason }, Ids.Ts(p.Clock.Now));
             Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
+            p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "waiting", reason);
         });
         p.NotifyEvents();
     }
@@ -446,6 +447,7 @@ public sealed class AgentRunner(Platform p)
             Db.Exec(c, tx, "UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
             Platform.LogExec(c, tx, lease.ExecutionId, state, new JsonObject { ["result"] = result is null ? null : Platform.Truncate(result, 4000), ["error"] = error }, Ids.Ts(p.Clock.Now));
             Journal.Event(c, tx, p.Clock, "execution." + state, null, lease.ExecutionId, null, new JsonObject { ["error"] = error });
+            if (state == "failed") p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", error);
         });
         p.NotifyEvents();
     }

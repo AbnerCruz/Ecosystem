@@ -108,7 +108,12 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
                         """, ("$s", failed ? "failed" : "queued"), ("$r", Ids.Ts(p.Clock.Now.AddSeconds(15 * lease.Attempts))),
                         ("$e", Platform.Truncate(ex.Message, 500)), ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker));
                     if (changed != 1) return 0;
-                    if (failed) Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", "internal: " + Platform.Truncate(ex.Message, 300)), ("$i", lease.ExecutionId));
+                    if (failed)
+                    {
+                        var err = "internal: " + Platform.Truncate(ex.Message, 300);
+                        Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", err), ("$i", lease.ExecutionId));
+                        p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", err);
+                    }
                     return 0;
                 });
             }
