@@ -81,7 +81,10 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
           COMMIT: ${{ inputs.source_sha || github.sha }}
         run: |
-          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -path '*/publish/*-Signed.apk' -type f | sort)
+          if test "${#apks[@]}" -eq 0; then
+            mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          fi
           test "${#apks[@]}" -eq 1 || { echo "Expected one signed Release APK, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
           apk=${apks[0]}
           version=$(tr -d '[:space:]' < apps/hub/VERSION)

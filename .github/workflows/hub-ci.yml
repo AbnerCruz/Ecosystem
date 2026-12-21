@@ -94,7 +94,10 @@ jobs:
       - name: Collect the single Release APK
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -path '*/publish/*-Signed.apk' -type f | sort)
+          if test "${#apks[@]}" -eq 0; then
+            mapfile -t apks < <(find apps/hub/src/Hub.Android/bin/Release -name '*-Signed.apk' -type f | sort)
+          fi
           test "${#apks[@]}" -eq 1 || { echo "Expected one signed Release APK, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
           mkdir -p dist
           cp "${apks[0]}" dist/hub-release-candidate.apk
