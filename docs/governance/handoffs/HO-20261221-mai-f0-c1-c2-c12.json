@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f0-c1-c2-c12",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:05:00Z",
+  "agent": {
+    "id": "cursor-doug-mai-f0",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f0-c1-c2-c12-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": "7ec8e8175aca0d0dfa8c6248ce40c69eab4b002a",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1203",
+  "files_changed": [
+    "apps/institution/README.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/RELATORIO-DE-TESTES.md",
+    "apps/institution/src/Institution.Core/Storage/Db.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f0-c1-c2-c12.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: C1 — baseline da suíte em addcf51ca com `dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo`: total 93, 88 passou, 5 pulados (bubblewrap ausente). README, ROADMAP e RELATORIO-DE-TESTES atualizados para 93 com comando/SHA/data.",
+    "FATO OBSERVADO: C2 — README deixou de dizer que DEC-0070 está pendente; alinhado a decisions.json (status decided, consequencesApplied true, 03/12/2026, opção A) e ROADMAP [x].",
+    "FATO OBSERVADO: C12 — comentário em Db.cs:6 deixou de citar ADR-0001 (registro de ADRs do Ecosystem) e aponta ADR-0052 (SQLite/estado do Product). Nenhuma outra linha de Db.cs alterada."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests baseline F0",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+      "evidence": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo → total 93, failed 0, succeeded 88, skipped 5 (SandboxTests×3, ExtensionTests×2: bubblewrap not available). SDK 10.0.405."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates (pré-commit, lista F0)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Após incluir este handoff: criticality=routine, requires_owner=false, critical_classes=[]. Bloqueio prévio era só ausência de handoff (NN-008)."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: 5 testes pulados neste host por ausência de bubblewrap; não equivale a falha da suíte.",
+    "FATO OBSERVADO: Linux/CI e headless com ScriptedModel não são aparelho Android (NN-017/ADD-0035). Toque, Keystore, desempenho percebido e rede móvel não foram validados nesta frente.",
+    "FATO OBSERVADO: A07/A12 com provedor real continua dependente de credencial (ROADMAP).",
+    "INFERÊNCIA: o caminho apps/institution/RELATORIO-DE-TESTES.md citado no mandato não existe; a autoridade observada é apps/institution/docs/RELATORIO-DE-TESTES.md (e o link do README)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR; F1 (confiabilidade) permanece fora deste escopo.",
+    "Não misturar remoção de bin/obj rastreados (C6/DP-MAI-07) nesta higiene."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/governance/decisions.json",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/institution/README.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Contagem de testes e status da DEC-0070 deixam de contradizer decisions.json/ROADMAP/execução real."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-mai-f0-c1-c2-c12 com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas lidas diretamente (ADR-0052, decisions.json, 09-Confronto, communication, multi-agent)."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que CI/Linux não é DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Baseline 93 e Check 22/22 registrados com comando e SHA; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-f0-doc-hygiene",
+      "status": "product-specific",
+      "rationale": "Correção documental e de comentário local do Product Mai/Instituição; sem abstração nova nem segundo consumidor."
+    }
+  ]
+}
