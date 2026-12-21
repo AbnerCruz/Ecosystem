@@ -80,6 +80,51 @@ wait_for_app_link() {
 wait_for_app_link
 launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
 [[ "$launcher" == "$pkg/"*MainActivity ]] || exit 6
+# A diagnostic only. Never restart the timed-out process or issue a receipt here.
+observe_timeout() {
+    local wait_ms=unknown value frames
+    value=$(grep '^WaitTime:' <<<"$start" || true)
+    if [[ "$value" =~ ^WaitTime:\ ([0-9]{1,9})$ ]]; then wait_ms=${BASH_REMATCH[1]}; fi
+    frames=$(timeout -k 1 12 python3 -EsB - "$pkg" "$previous_pid" <<'PY'
+import re
+import subprocess
+import sys
+import time
+
+package, previous = sys.argv[1:]
+
+def shell(*args):
+    return subprocess.check_output(['adb', 'shell', *args], timeout=2,
+                                   stderr=subprocess.DEVNULL, text=True)
+
+def pid():
+    return shell('pidof', package).strip()
+
+def measure(current):
+    lines = shell('dumpsys', 'gfxinfo', package).splitlines()
+    headers = [line.strip() for line in lines if 'Graphics info for pid' in line]
+    counts = [line.strip() for line in lines if 'Total frames rendered:' in line]
+    if (headers != [f'** Graphics info for pid {current} [{package}] **']
+            or len(counts) != 1 or pid() != current):
+        raise ValueError()
+    match = re.fullmatch(r'Total frames rendered: ([0-9]{1,9})', counts[0])
+    if not match:
+        raise ValueError()
+    return match[1]
+
+try:
+    current = pid()
+    if not re.fullmatch('[1-9][0-9]*', current) or current == previous:
+        raise ValueError()
+    first = measure(current)
+    time.sleep(2)
+    print(first + ',' + measure(current))
+except (OSError, ValueError, subprocess.SubprocessError):
+    sys.exit(1)
+PY
+    ) || frames=unknown,unknown
+    echo "Timeout observation wait_ms=$wait_ms frames=$frames" >&2
+}
 previous_pid=''
 for attempt in 1 2; do
     adb shell am force-stop "$pkg"
@@ -98,6 +143,9 @@ for attempt in 1 2; do
         [[ "$(grep '^Status:' <<<"$start")" == 'Status: ok' ]] && ok=true
         [[ "$(grep '^Activity:' <<<"$start")" == "Activity: $launcher" ]] && target=true
         echo "Launch refused attempt=$attempt expected=COLD observed=$observed status_ok=$ok target_ok=$target" >&2
+        if [[ "$target" == true && "$(grep '^Status:' <<<"$start")" == 'Status: timeout' ]]; then
+            observe_timeout
+        fi
         exit 12
     }
     # am start may return Status: ok even when the app dies during startup.

@@ -14,40 +14,46 @@ import publish as p
 def reconcile(base, journal, digests, lookup, work_for, outside_get, *, after_version_code):
     if type(after_version_code) is not int or after_version_code < 6:
         raise p.Refused('Historical floor required')
-    candidates = {}
-    for digest in digests:
-        decision = lookup(digest)
-        if decision is None:
-            continue
-        code = p._validate_approval(digest, decision).evidence.version_code
-        if code <= after_version_code:
-            continue
-        if code in candidates and candidates[code] != decision:
-            raise p.Refused('Ambiguous approved release')
-        candidates[code] = decision
-
     with events._journal(journal) as fd:
-        cursor = events._read_cursor(fd)
+        # An explicitly revoked APK must come down even when unrelated records
+        # or a damaged version cursor prevent any subsequent promotion.
+        current = None
         live = Path(base) / 'abi-public'
-        if (live / p.APK).is_file():
-            active = p._sha((live / p.APK).read_bytes())
+        apk = live / p.APK
+        if live.is_symlink() or apk.is_symlink():
+            raise p.Refused('Unexpected site link')
+        if apk.is_file():
+            active = p._sha(apk.read_bytes())
             current = lookup(active)
             if current is None:
-                # Recheck the authoritative negative under the destination lock.
                 with p._destination(Path(base), outside_get) as args:
                     p._active_approval(*args, lookup, outside_get)
                 raise p.Refused('Active decision changed during poll')
             p._validate_approval(active, current)
-            if (cursor and cursor['phase'] == 'verified' and cursor['sha256'] == active
-                    and candidates and candidates[max(candidates)] == current):
-                fingerprint = p._sha(json.dumps(asdict(current.evidence), sort_keys=True,
-                                                separators=(',', ':')).encode())
-                if (cursor['version_code'] != current.evidence.version_code
-                        or cursor['evidence_sha256'] != fingerprint
-                        or p._current_approval(active, lookup) != current):
-                    raise p.Refused('Current evidence changed')
-                p._checked(live, current.evidence)
-                return None
+
+        cursor = events._read_cursor(fd)
+        candidates = {}
+        for digest in digests:
+            decision = lookup(digest)
+            if decision is None:
+                continue
+            code = p._validate_approval(digest, decision).evidence.version_code
+            if code <= after_version_code:
+                continue
+            if code in candidates and candidates[code] != decision:
+                raise p.Refused('Ambiguous approved release')
+            candidates[code] = decision
+
+        if (current and cursor and cursor['phase'] == 'verified' and cursor['sha256'] == active
+                and candidates and candidates[max(candidates)] == current):
+            fingerprint = p._sha(json.dumps(asdict(current.evidence), sort_keys=True,
+                                            separators=(',', ':')).encode())
+            if (cursor['version_code'] != current.evidence.version_code
+                    or cursor['evidence_sha256'] != fingerprint
+                    or p._current_approval(active, lookup) != current):
+                raise p.Refused('Current evidence changed')
+            p._checked(live, current.evidence)
+            return None
 
     if not candidates:
         return None
@@ -60,10 +66,15 @@ def reconcile(base, journal, digests, lookup, work_for, outside_get, *, after_ve
 def poll_registry(parent_fd, name, owner_uid, base, journal, work_for, outside_get, *, after_version_code):
     """One timer tick. Enumerate only digest names. Never trust listing contents as approval."""
     with registry.open_registry(parent_fd, name, owner_uid=owner_uid) as lookup:
-        fd = os.open(name, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
-        try:
-            names = [n[:-5] for n in os.listdir(fd) if re.fullmatch('[0-9a-f]{64}[.]json', n)]
-        finally:
-            os.close(fd)
-        return reconcile(base, journal, names, lookup, work_for, outside_get,
+        def digests():
+            fd = os.open(name, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+            try:
+                names = os.listdir(fd)
+            finally:
+                os.close(fd)
+            for filename in names:
+                if re.fullmatch('[0-9a-f]{64}[.]json', filename):
+                    yield filename[:-5]
+
+        return reconcile(base, journal, digests(), lookup, work_for, outside_get,
                          after_version_code=after_version_code)

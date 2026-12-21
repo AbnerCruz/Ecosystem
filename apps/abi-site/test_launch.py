@@ -76,12 +76,31 @@ case "$*" in
    activity="$pkg/$pkg.MainActivity"
    case "$CASE" in
      timeout) status=timeout;;
+     frame_*)
+       if [[ "$(wc -l < count)" == 2 ]]; then
+          status=timeout
+          state="UNKNOWN (-1)"
+          printf 'WaitTime: 10653\r\n'
+          if [[ "$CASE" == frame_duplicate ]]; then echo 'WaitTime: PRIVATE'; fi
+       fi;;
+     cold_duplicate_activity) echo "Activity: $pkg/$pkg.OtherActivity";;
+     cold_duplicate_status) echo "Status: timeout";;
      warm) if [[ "$(wc -l < count)" == 2 ]]; then state=WARM; fi;;
      unknown) state="UNKNOWN (0)";;
      different_activity) activity="$pkg/$pkg.OtherActivity";;
    esac
    printf 'Status: %s\r\nLaunchState: %s\r\nActivity: %s\r\n' "$status" "$state" "$activity";;
+ "shell dumpsys gfxinfo $pkg")
+   echo sample >>samples
+   echo PRIVATE
+   if [[ "$CASE" == frame_error ]]; then echo PRIVATE >&2; exit 1; fi
+   echo "** Graphics info for pid 4244 [$pkg] **"
+   if [[ "$CASE" == frame_duplicate ]]; then echo 'Total frames rendered: 1'; fi
+   if [[ "$CASE" == frame_wrong ]]; then echo "** Graphics info for pid 4245 [$pkg] **"; fi
+   if [[ "$CASE" != frame_present && "$(wc -l < samples)" == 1 ]]; then echo 'Total frames rendered: 0'
+   else echo 'Total frames rendered: 12'; fi;;
  "shell pidof $pkg")
+   if [[ "$CASE" == frame_restart && -f samples ]]; then echo 5555; exit; fi
    if [[ "$CASE" == died && "$(wc -l < count)" == 2 ]]; then exit 1; fi
    if [[ "$CASE" == restart && -f captured ]]; then echo 5555
    elif [[ "$CASE" == reused_pid ]]; then echo 4242
@@ -110,6 +129,10 @@ class LaunchTests(unittest.TestCase):
         self.check_cases(('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
                           'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
                           'wrong_sdk', 'died', 'disabled', 'inert', 'no_button', 'stale', 'restart'))
+
+    def test_timeout_measurements_never_authorize_a_release(self):
+        self.check_cases(('frame_late', 'frame_present', 'frame_duplicate', 'frame_wrong', 'frame_error',
+                          'frame_restart', 'cold_duplicate_status', 'cold_duplicate_activity'))
 
     def test_network_before_install(self):
         self.check_cases(('net_late', 'net_error', 'net_absent', 'net_ambiguous'))
@@ -151,7 +174,19 @@ class LaunchTests(unittest.TestCase):
                     self.assertFalse(out.exists())
                     expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
                                 'disabled': 1, 'inert': 1, 'no_button': 1, 'stale': 1, 'restart': 1}
-                    self.assertEqual(expected.get(case, 0), starts)
+                    if case.startswith('frame_'):
+                        self.assertEqual(2, starts)
+                        self.assertNotIn(b'PRIVATE', proc.stderr + proc.stdout)
+                        self.assertNotIn(b'PASS launch', proc.stdout)
+                        wait = 'unknown' if case == 'frame_duplicate' else '10653'
+                        frames = {'frame_late': '0,12', 'frame_present': '12,12'}.get(case, 'unknown,unknown')
+                        self.assertIn(f'wait_ms={wait} frames={frames}'.encode(), proc.stderr)
+                    elif case in ('cold_duplicate_status', 'cold_duplicate_activity'):
+                        self.assertEqual(1, starts)
+                        self.assertNotIn(b'OtherActivity', proc.stderr)
+                        self.assertFalse((work / 'samples').exists())
+                    else:
+                        self.assertEqual(expected.get(case, 0), starts)
                     if case in ('timeout', 'unknown', 'warm', 'different_activity'):
                         self.assertIn(b'expected=COLD', proc.stderr)
                         self.assertNotIn(b'OtherActivity', proc.stderr)

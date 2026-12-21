@@ -110,3 +110,43 @@ class ReconcileTests(unittest.TestCase):
         decision.write_text(json.dumps(dict(status='approved', **asdict(c.records[DIGEST]))))
         self.assertEqual(DIGEST, tick())
         self.assertIsNone(tick())
+
+    def assert_revocation_first(self):
+        c = self.c
+        c.records[DIGEST] = None
+        c.history.clear()
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertEqual({'/' + p.APK, *p.PAGES}, {row[0] for row in c.history})
+
+    def test_revocation_precedes_malformed_unrelated_record(self):
+        self.poll()
+        self.c.records['a' * 64] = object()
+        self.assert_revocation_first()
+
+    def test_revocation_precedes_conflicting_candidates(self):
+        self.poll()
+        self.c.next_record(8)
+        other = self.c.next_record(9)
+        self.c.records[other.sha256] = replace(self.c.records[other.sha256],
+                                               evidence=replace(other, version_code=8))
+        self.assert_revocation_first()
+
+    def test_revocation_precedes_corrupt_cursor_without_resetting_it(self):
+        self.poll()
+        cursor = self.c.journal / 'cursor.json'
+        cursor.write_text('{')
+        self.assert_revocation_first()
+        self.assertEqual('{', cursor.read_text())
+
+    def test_registry_listing_failure_does_not_prevent_revocation(self):
+        self.poll()
+        def broken():
+            raise OSError('listing unavailable')
+        c = self.c
+        c.records[DIGEST] = None
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            reconcile(c.base, c.journal, iter(broken, None), c.records.get, c.locate, c.get,
+                      after_version_code=6)
+        self.assertEqual(c.blank, p._read(c.live))

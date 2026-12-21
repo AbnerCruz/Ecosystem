@@ -61,6 +61,17 @@ inconclusiva, inclusive estado de retomada diferente de `HOT`, exige investigar
 a bancada antes de concluir que o app fechou. A prova de instalação conectada,
 o cadastro e a avaliação dos avisos de instalação continuam separados.
 
+Na sonda conectada, se o Android devolver um único status de timeout
+para a atividade esperada, a recusa continua com código 12. Antes de sair,
+a sonda registra o tempo informado em milissegundos e tenta obter dois
+contadores de quadros do mesmo processo novo, separados por dois segundos.
+Uma leitura de zero seguida de valor positivo indica renderização observada
+apenas na segunda amostra. Um valor positivo na primeira leitura não prova
+que a entrada já estava utilizável. Dados ambíguos ou troca de processo deixam
+a medição inconclusiva. O diagnóstico não relança o app nem emite aprovação.
+A revisão da sonda faz parte da evidência. Reexecutar a preparação antes de
+usar a nova revisão.
+
 ## Contrato das chamadas
 
 - O evento de aprovação chama `send_approved(work, evidence, lookup, transfer, get)`.
