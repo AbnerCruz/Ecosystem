@@ -41,7 +41,8 @@
     }
   ],
   "known_issues": [
-    "Não há alegação de instalação, distribuição ou validação de aparelho. Não há ambiguidade observada no manifesto vigente; a contraprova usa dados sintéticos."
+    "Não há alegação de instalação, distribuição ou validação de aparelho. Não há ambiguidade observada no manifesto vigente; a contraprova usa dados sintéticos.",
+    "Fixtures sintéticas; nenhum dado real de usuário, segredo, operação de produção ou distribuição."
   ],
   "blockers": [
     "PR filho de #1145, que depende de #1114; integrar somente na ordem de dependência aprovada."
@@ -55,16 +56,25 @@
     "AGENTS.md",
     "docs/eco/12-Hub.md",
     "docs/distribution/automatic-releases.json",
-    "docs/distribution/current.profile.json"
+    "docs/distribution/current.profile.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
   ],
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "Leitura da declaração já vigente, sem nova dependência de serviço ou Product."
+      "evidence": "Biblioteca projeta os namespaces de automatic-releases.json, sem criar autoridade concorrente; namespaces ambíguos são rejeitados."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff registra PR, base, commit, arquivos, contraprova e próximos passos."
     },
     {
       "id": "NN-018",
-      "evidence": "Fixtures sintéticas, sem segredos, dados do usuário, operação de produção ou distribuição."
+      "evidence": "Dois testes reproduziram a falha no commit anterior à correção; evidência de CI final permanece pendente, sem declarar o trabalho integrado."
+    },
+    {
+      "id": "NN-021",
+      "evidence": "Ausência de catálogo direto não vira canal presumido; estados indisponíveis são preservados."
     }
   ]
 }
