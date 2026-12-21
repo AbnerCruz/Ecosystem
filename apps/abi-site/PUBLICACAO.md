@@ -26,7 +26,10 @@ O empacotamento do #1183 é independente.
 
 - O evento de aprovação chama `send_approved(work, evidence, lookup, transfer, get)`.
   `lookup(sha256)` consulta a aprovação vigente e retorna `Approval(reference, evidence)`
-  ou `None`. Ao recuperar a evidência, manter `starts` como tupla. Nunca derivar
+  ou `None` quando o registro autenticado confirma que não há aprovação vigente.
+  Em caso de indisponibilidade ou resposta inconclusiva, o conector deve lançar
+  uma exceção. Converter uma falha de consulta em `None` retiraria uma versão do ar.
+  Ao recuperar a evidência, manter `starts` como tupla. Nunca derivar
   a aprovação de um arquivo enviado, do resultado da CI ou de um sinal booleano.
 - `transfer(approval, files, external)` recebe apenas caminhos relativos e bytes
   conferidos de `work/public`. A transferência deve usar uma área privada nova.
@@ -49,9 +52,20 @@ o APK. A v6 nunca pode servir de retorno. Uma falha de leitura após a troca exi
 reconferir a versão anterior aprovada ou manter a página sem APK. Se a leitura
 externa da recuperação falhar, o estado público continua sem confirmação.
 
+Antes de avaliar a nova candidata, `activate` consulta a aprovação do APK ativo.
+Se o registro confirmar a revogação e a árvore corresponder à saída do gerador,
+o receptor troca o site pela versão limpa em uma operação atômica. Ele guarda a
+árvore retirada em diretório privado fora da raiz servida e dos caminhos de retorno.
+Confere as três páginas e o HTTP 404 ou 410 do APK, encerra a tentativa e exige
+uma nova operação para ativar a próxima versão. Se o GET falhar, a versão retirada
+permanece em custódia. Uma árvore desconhecida ou falha de consulta ao registro
+interrompe a operação antes da troca.
+
 A troca depende de Linux, diretórios no mesmo volume, escritor exclusivo e
 `renameat2(RENAME_EXCHANGE)` com as permissões existentes. O receptor recusa
 arquivos estranhos, referências por link e alterações de proprietário ou modos.
+Para um site com diretórios `0755` e arquivos `0644`, conferir se o escritor
+autorizado cria a árvore com esses mesmos modos, proprietário e grupo.
 Após interrupção abrupta, reconferir o estado externo antes de declarar sucesso.
 
 Este módulo não instala serviços nem assina o APK. Os conectores autenticados de

@@ -14,7 +14,7 @@ import sys
 from tempfile import TemporaryDirectory, mkdtemp
 from types import MappingProxyType
 
-from abihub_proof import APK, CERT, PACKAGE, PROBE, launches
+from abihub_proof import APK, CERT, PACKAGE, PROBE, download_markup, launches
 
 BUILD = Path(__file__).resolve().with_name('build.py')
 PAGES = {'/': 'index.html', '/docs/abihub/': 'docs/abihub/index.html',
@@ -105,9 +105,7 @@ def prepare(signed, work):
     return Evidence(PACKAGE, int(code), name, CERT, digest, starts, probe_hash, _site_hash(files))
 
 
-def _approved(digest, lookup):
-    # Pass only the digest. The independent reader must not mint a record from our data.
-    approval = lookup(digest)
+def _validate_approval(digest, approval):
     if (type(approval) is not Approval or type(approval.reference) is not str
             or not approval.reference.strip()):
         raise Refused('Missing registered approval')
@@ -125,7 +123,7 @@ def _approved(digest, lookup):
 
 def _current_approval(digest, lookup):
     # The old probe and the cold-start probe emit identical PASS lines.
-    approval = _approved(digest, lookup)
+    approval = _validate_approval(digest, lookup(digest))
     if approval.evidence.probe_sha256 != _sha(PROBE.read_bytes()):
         raise Refused('Different Android launch probe')
     return approval
@@ -207,6 +205,16 @@ def _exchange(live, staged):
         raise OSError(ctypes.get_errno(), 'Atomic site exchange failed')
 
 
+def _withdraw(live, clean, blank, current, get):
+    """Keep the rejected tree in private custody, outside both staging and rollback."""
+    if _read(live, current) != current or _read(clean, blank) != blank:
+        raise Refused('Site changed before withdrawal')
+    archive = Path(mkdtemp(prefix='.abi-withdrawn-', dir=live.parent)) / 'site'
+    clean.rename(archive)
+    _exchange(live, archive)
+    _outside(get, blank)
+
+
 @contextmanager
 def _destination(base, get):
     """Private sibling staging on the same filesystem as the dedicated Abi static root."""
@@ -225,15 +233,12 @@ def _destination(base, get):
                     or any(current[k] != blank[k] for k in blank if k not in PAGES.values())):
                 raise Refused('Unrecognized site, leave it untouched')
             if _sha(current.get(APK, b'')) == V6:
-                # Retain the rejected APK privately. Never put it in a rollback slot.
-                archive = Path(mkdtemp(prefix='.abi-withdrawn-', dir=base)) / 'site'
-                clean.rename(archive)
-                _exchange(live, archive)
+                _withdraw(live, clean, blank, current, get)
                 current = blank
                 _build(work)
                 if _read(clean) != blank:
                     raise Refused('Clean fallback changed')
-            if current == blank:
+            elif current == blank:
                 _outside(get, blank)
             yield live, clean, blank, current
     finally:
@@ -259,9 +264,37 @@ def _restore_previous(live, staged, previous, prior, lookup, get):
         return False
 
 
+def _active_approval(live, clean, blank, current, lookup, get):
+    if current == blank:
+        return None
+    if not current.get(APK):
+        raise Refused('Unrecognized current site')
+    digest = _sha(current[APK])
+    # Only an authoritative negative permits withdrawal. A failed lookup must raise.
+    record = lookup(digest)
+    if record is None:
+        # With no approved tree hash, recognize the exact generated pages independently.
+        # _destination already checked all other paths and static content.
+        button, notes = download_markup()
+        release_button, release_notes = download_markup(digest)
+        for name in PAGES.values():
+            old, new = ((notes, release_notes) if name == PAGES['/atualizacoes/']
+                        else (button, release_button))
+            if (blank[name].count(old.encode()) != 1 or
+                    current[name] != blank[name].replace(old.encode(), new.encode())):
+                raise Refused('Unrecognized site, leave it untouched')
+        _withdraw(live, clean, blank, current, get)
+        raise Refused('Active approval withdrawn, clean site confirmed')
+    prior = _validate_approval(digest, record)
+    if prior.evidence.site_sha256 != _site_hash(current):
+        raise Refused('Unverified previous release')
+    return prior
+
+
 def activate(base, incoming, approval, lookup, get):
     """Operator receiver. Approval arrives via the trusted control channel, not incoming."""
     with _destination(base, get) as (live, clean, blank, current):
+        prior = _active_approval(live, clean, blank, current, lookup, get)
         if type(approval) is not Approval or type(approval.evidence) is not Evidence:
             raise Refused('No operator record')
         evidence = approval.evidence
@@ -275,15 +308,8 @@ def activate(base, incoming, approval, lookup, get):
         if (files.keys() != blank.keys() | {APK} or
                 any(files[k] != blank[k] for k in blank if k not in PAGES.values())):
             raise Refused('Not the expected site')
-        prior = None
-        if current != blank:
-            if not current.get(APK):
-                raise Refused('Withdraw the unapproved download first')
-            prior = _approved(_sha(current[APK]), lookup)
-            if prior.evidence.site_sha256 != _site_hash(current):
-                raise Refused('Unverified previous release')
-            if prior != approval and prior.evidence.version_code >= evidence.version_code:
-                raise Refused('Not a newer release')
+        if prior and prior != approval and prior.evidence.version_code >= evidence.version_code:
+            raise Refused('Not a newer release')
 
         if current != files:
             staged = clean.parent / 'next'

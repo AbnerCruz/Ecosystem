@@ -292,7 +292,7 @@ class PublicationTests(unittest.TestCase):
             with self.subTest(echo=echo), self.assertRaises(p.Refused):
                 self.publish(lambda record, files, external: echo)
 
-    def test_approved_previous_release_or_no_download_if_revoked(self):
+    def prepare_update(self):
         self.review()
         self.publish()
         previous = p._read(self.live)
@@ -303,6 +303,66 @@ class PublicationTests(unittest.TestCase):
         self.evidence = p.prepare(self.signed, self.work)
         self.records[self.evidence.sha256] = p.Approval('next-fixture', self.evidence)
         self.upload(p._read(self.work / 'public'))
+        return previous
+
+    def test_revoked_before_update_withdraws_active_release_and_keeps_it_private(self):
+        previous = self.prepare_update()
+        del self.records[DIGEST]
+        self.history.clear()
+        with self.assertRaisesRegex(p.Refused, 'clean site confirmed'):
+            p.activate(self.base, self.incoming, self.records[self.evidence.sha256],
+                       self.records.get, self.get)
+        self.assertEqual(404, self.get('/Abihub.apk', len(PAYLOAD))[0])
+        self.assertIn(('/', 200, hashlib.sha256(self.blank['index.html']).hexdigest()), self.history)
+        self.assertEqual([404, 404], [s for path, s, _ in self.history if path == '/Abihub.apk'])
+        self.assert_offline_download()
+        archive, = self.base.glob('.abi-withdrawn-*/site')
+        self.assertEqual(0, archive.parent.stat().st_mode & 0o077)
+        self.assertEqual(previous, p._read(archive))
+
+    def test_revoked_same_release_retry_does_not_restore_after_unconfirmed_get(self):
+        self.review()
+        self.publish()
+        self.records.clear()
+
+        def stale(path, limit):
+            if path == '/Abihub.apk':
+                return 200, PAYLOAD
+            return self.get(path, limit)
+
+        with self.assertRaisesRegex(p.Refused, 'withdrawal unconfirmed'):
+            p.activate(self.base, self.incoming, self.record, self.records.get, stale)
+        self.assert_offline_download()
+        archive, = self.base.glob('.abi-withdrawn-*/site/Abihub.apk')
+        self.assertEqual(PAYLOAD, archive.read_bytes())
+
+    def test_unavailable_or_invalid_registry_does_not_revoke_active_release(self):
+        previous = self.prepare_update()
+        inode = self.live.stat().st_ino
+        for lookup, error in ((Mock(side_effect=TimeoutError), TimeoutError),
+                              (Mock(return_value=False), p.Refused)):
+            with self.subTest(error=error), self.assertRaises(error):
+                p.activate(self.base, self.incoming, self.records[self.evidence.sha256],
+                           lookup, self.get)
+            lookup.assert_called_once_with(DIGEST)
+            self.assertEqual(inode, self.live.stat().st_ino)
+            self.assertEqual(previous, p._read(self.live))
+            self.assertFalse(list(self.base.glob('.abi-withdrawn-*')))
+
+    def test_revocation_leaves_unrecognized_site_untouched(self):
+        self.prepare_update()
+        del self.records[DIGEST]
+        page = self.live / p.PAGES['/docs/abihub/']
+        page.write_bytes(page.read_bytes() + b'<footer>operator notice</footer>')
+        previous = p._read(self.live)
+        with self.assertRaisesRegex(p.Refused, 'Unrecognized site'):
+            p.activate(self.base, self.incoming, self.records[self.evidence.sha256],
+                       self.records.get, self.get)
+        self.assertEqual(previous, p._read(self.live))
+        self.assertFalse(list(self.base.glob('.abi-withdrawn-*')))
+
+    def test_approved_previous_release_or_no_download_if_revoked(self):
+        previous = self.prepare_update()
         for revoke in (False, True):
             def stale(path, limit):
                 result = self.get(path, limit)

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import hashlib
 import subprocess
 
-from abihub_proof import APK, CERT, PROBE, launches
+from abihub_proof import APK, CERT, PROBE, download_markup, launches
 
 
 def check_release(payload, digest):
@@ -53,7 +53,7 @@ def page(path,title,body):
     dest=root/path/'index.html'
     dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_text(f'''<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · Abi</title><link rel="stylesheet" href="/abi.css"><body><header><a class="logo" href="/">Abi</a><nav><a href="/apps/">Aplicativos</a><a href="/docs/">Guias</a><a href="/atualizacoes/">Atualizações</a></nav></header><main>{body}</main><footer><a href="/">Abi</a><a href="/docs/conta/">Conta Abi</a><a href="/docs/abihub/">Instalação do Abihub</a></footer></body></html>''')
-cta='<a class="cta" href="/Abihub.apk" download>Baixar Abihub ↓</a>' if release else '<a class="cta" href="/atualizacoes/">Acompanhar o lançamento →</a>'
+cta, notes = download_markup(digest if release else None)
 art='<svg viewBox="0 0 320 320" aria-hidden="true">'+''.join(f'<g transform="translate(160 160) rotate({i*72})"><rect x="-41" y="-146" width="82" height="119" rx="39" fill="{c}"/></g>' for i,c in enumerate(['#b8f8a2','#62d7a7','#ede59e','#79c9c1','#f1f5de']))+'<circle cx="160" cy="160" r="19" fill="#fff"/></svg>'
 cards='';guides=''
 for name,kind,intro,detail,source in products:
@@ -69,5 +69,4 @@ page('apps','Aplicativos','<h1>Aplicativos</h1><p>Conheça os projetos. As insta
 page('docs','Guias','<article><h1>Guias</h1><p><a href="/docs/abihub/">Instalar o Abihub</a></p><p><a href="/docs/conta/">Criar uma Conta Abi</a></p><h2>Documentação dos projetos</h2><ul>'+guides+'</ul></article>')
 page('docs/abihub','Instalação',f'<article><h1>Instalar o Abihub</h1><p>O piloto é destinado a celulares ARM64 com Android 12 ou superior.</p>{cta}<ol><li>Quando o download estiver disponível, baixe o APK neste site e abra o arquivo.</li><li>Se o Android pedir permissão para instalar pelo navegador, libere apenas para essa instalação. Depois, remova a permissão nas configurações.</li><li>Abra o Abihub e toque em “Entrar ou criar Conta Abi”.</li></ol><a href="/docs/conta/">Guia da Conta Abi →</a></article>')
 page('docs/conta','Conta Abi','<article><h1>Conta Abi</h1><ol><li>Inicie o acesso pelo Abihub. O navegador abre a página de login em <strong>conta.abicruz.com.br</strong>.</li><li>Escolha o cadastro, informe seus dados e crie uma senha de pelo menos 12 caracteres, diferente do nome de usuário.</li><li>Conclua o cadastro e volte ao aplicativo.</li></ol><h2>Guarde a senha</h2><p>O piloto ainda não confirma o e-mail nem envia links de recuperação. Se houver muitas tentativas de cadastro, tente novamente mais tarde.</p></article>')
-notes=f'<h2>Abihub · Piloto Android</h2><p>Cadastro e login da Conta Abi. A recuperação por e-mail ainda não está disponível.</p>{cta}<p>SHA-256 do APK</p><code>{digest}</code>' if release else '<p>O primeiro APK assinado do Abihub ainda não está disponível neste site.</p>'
 page('atualizacoes','Atualizações','<article><h1>Atualizações</h1>'+notes+'</article>')
