@@ -33,3 +33,12 @@ nem confirma integridade de estado. Não apaga cache automaticamente.
 
 Sem stack trace do relato original de fechamento imediato do Hub, esta
 mudança não deve ser apresentada como correção comprovada daquela causa.
+
+## Biblioteca com cache incompleto
+
+Antes de projetar o estado anterior, o leitor confere os campos dos produtos,
+as coleções da linha do tempo e as entradas do catálogo. Se o JSON contiver
+uma estrutura incompatível, a Biblioteca inicia sem estado anterior e pode
+usar a próxima leitura válida. A rejeição não apaga o arquivo nem autoriza
+instalações. Continuam aceitos os caches antigos sem canais, artefatos ou
+texto de lançamento. Um dado marcado indisponível pode ter valor nulo.

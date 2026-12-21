@@ -189,7 +189,8 @@ public static class SnapshotCache
         try
         {
             var s = JsonSerializer.Deserialize<HubSnapshot>(cached);
-            return s is null || s.Products is null || s.Timeline is null || s.ProductReleases is null ? null : s with
+            if (s is null || !HasRequiredData(s)) return null;
+            return s with
             {
                 Products = s.Products.Select(p => p.AsStale()).ToList(), Stale = true,
                 ProductReleases = s.ProductReleases.ToDictionary(p => p.Key, p => p.Value.AsStale()),
@@ -198,4 +199,20 @@ public static class SnapshotCache
         }
         catch (JsonException) { return null; }
     }
+
+    // JSON válido pode conter membros obrigatórios ausentes ou nulos. Não deixar uma
+    // projeção parcial chegar à tela nem contaminar a escolha do próximo catálogo.
+    static bool HasRequiredData(HubSnapshot s) =>
+        s.Products is not null && s.Products.All(p => p is
+            { Name: not null, Type: not null, Status: not null, Version: not null,
+              Repository: not null, PublicUrl: not null } && !string.IsNullOrWhiteSpace(p.Id)) &&
+        s.Timeline is { Past: not null, Now: not null, Next: not null, Notes: not null } t &&
+        t.Past.All(e => e is not null) && t.Now.All(e => e is not null) &&
+        t.Next.All(e => e is not null) && t.Notes.All(n => n is not null) &&
+        s.ProductReleases is not null && s.ProductReleases.Values.All(history =>
+            history is not null && (history.Value is null || history.Value.All(release =>
+                release is not null && !string.IsNullOrWhiteSpace(release.Tag) &&
+                (release.Artifacts is null || release.Artifacts.All(asset => asset is not null))))) &&
+        (s.ReleaseChannels is null || s.ReleaseChannels.Values.All(channel =>
+            channel is not null && (channel.Value is null || channel.Value.Repository is not null)));
 }

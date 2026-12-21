@@ -489,6 +489,42 @@ public class HubLoaderTests
         Assert.Equal(Availability.Stale, cached.ReleaseChannels!["alpha"].Availability);
     }
 
+    [Theory]
+    [InlineData("product")]
+    [InlineData("name")]
+    [InlineData("id")]
+    [InlineData("channel")]
+    [InlineData("history")]
+    [InlineData("release")]
+    [InlineData("tag")]
+    [InlineData("asset")]
+    [InlineData("timeline")]
+    public async Task InvalidNestedCacheCannotBlockStartupOrFreshCatalog(string field)
+    {
+        var live = await Make().Item1.LoadAsync(T);
+        var node = System.Text.Json.Nodes.JsonNode.Parse(SnapshotCache.Serialize(live))!;
+        var products = node["Products"]!;
+        var history = node["ProductReleases"]!;
+        var releases = history["alpha"]!["Value"]!;
+        switch (field)
+        {
+            case "product": products[0] = null; break;
+            case "name": products[0]!.AsObject().Remove("Name"); break;
+            case "id": products[0]!["Id"] = null; break;
+            case "channel": node["ReleaseChannels"]!["alpha"] = null; break;
+            case "history": history["alpha"] = null; break;
+            case "release": releases[0] = null; break;
+            case "tag": releases[0]!["Tag"] = null; break;
+            case "asset": releases[0]!["Artifacts"] = System.Text.Json.Nodes.JsonNode.Parse("[null]"); break;
+            case "timeline": node["Timeline"]!["Past"] = null; break;
+        }
+        var broken = node.ToJsonString();
+        Assert.Null(SnapshotPolicy.Choose(null, broken).Show);
+        var refreshed = SnapshotPolicy.Choose(live, broken);
+        Assert.Same(live, refreshed.Show);
+        Assert.NotNull(SnapshotCache.Load(refreshed.ToCache));
+    }
+
     [Fact]
     public async Task Phase3CacheWithoutChannelOrArtifactFieldsStillLoads()
     {
