@@ -9,10 +9,16 @@ O empacotamento do #1183 é independente.
 ## Preparar e aprovar
 
 1. Na bancada Android 13 ARM64 autorizada, selecionar um emulador limpo em
-   `ANDROID_SERIAL` e usar as versões confiáveis de Bash, adb, apkanalyzer e apksigner.
+   `ANDROID_SERIAL` e usar versões confiáveis de Bash, GNU timeout, adb, apkanalyzer e apksigner.
    Depois da assinatura, executar na raiz do checkout
    `python3 -EsB apps/abi-site/publish.py ARQUIVO_ASSINADO PASTA_PRIVADA_NOVA`.
    A entrada equivalente em Python é `prepare(signed, work)`.
+   Manter a rede disponível durante a instalação. Após conferir os bytes instalados,
+   a sonda consulta `pm get-app-links` por até 60 segundos. Só o estado
+   `conta.abicruz.com.br: verified` do pacote piloto permite iniciar as duas partidas.
+   O código 13 da sonda indica prazo esgotado e o 14 indica falha de consulta.
+   Nenhum dos dois comprova fechamento do app. A prova sem rede é separada e
+   não gera recibos para publicação.
 2. Conferir o pacote, o certificado, o código e o nome da versão, o SHA-256 do APK,
    as duas partidas a frio, a revisão do verificador e o hash da árvore gerada.
    As versões 6 e 7 têm o mesmo nome visível. A candidata seguinte ao incidente

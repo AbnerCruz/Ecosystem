@@ -27,7 +27,7 @@ case "$0" in
    *) exit 71;;
   esac
   exit;;
- */sleep) [[ "$*" == 12 ]]; exit;;
+ */sleep) [[ "$*" == 12 || "$*" == 2 ]]; exit;;
  */adb) ;;
  *) exit 72;;
 esac
@@ -39,10 +39,28 @@ case "$*" in
  "install "*) cp -- "$2" installed; echo Success;;
  "shell pm path $pkg") echo "package:/data/app/~~TEST==/$pkg-TEST==/base.apk";;
  "exec-out cat /data/app/~~TEST==/$pkg-TEST==/base.apk")
+   echo bytes >>events
    if [[ "$CASE" == different_bytes ]]; then echo "another APK"; else cat installed; fi;;
+ "shell pm get-app-links $pkg")
+   echo link >>events
+   host=conta.abicruz.com.br
+   state=verified
+   case "$CASE" in
+     link_late) if [[ "$(grep -c '^link$' events)" -le 7 ]]; then state=none; fi;;
+     link_timeout) state=none;;
+     link_other) host=other.conta.abicruz.com.br;;
+     link_manual) state=approved;;
+     link_package) pkg=io.ecosystem.hub;;
+     link_error) exit 1;;
+   esac
+   printf '  %s:\r\n    ID: fixture\r\n    Domain verification state:\r\n      %s: %s\r\n' "$pkg" "$host" "$state"
+   if [[ "$CASE" == link_manual ]]; then
+     printf '    User 0:\n      Selection state:\n        Enabled:\n          %s\n' "$host"
+   fi;;
  "shell cmd package resolve-activity "*) echo "$pkg/$pkg.MainActivity";;
  "shell am force-stop $pkg") ;;
  "shell am start -W "*)
+   echo start >>events
    echo start >>count
    status=ok
    state=COLD
@@ -80,9 +98,16 @@ esac
 
 class LaunchTests(unittest.TestCase):
     def test_cli(self):
-        for case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
-                     'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
-                     'wrong_sdk', 'died', 'disabled', 'inert', 'no_button', 'stale', 'restart', 'matches'):
+        self.check_cases(('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
+                          'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
+                          'wrong_sdk', 'died', 'disabled', 'inert', 'no_button', 'stale', 'restart'))
+
+    def test_app_link_before_cold_starts(self):
+        self.check_cases(('matches', 'link_late', 'link_timeout', 'link_other', 'link_manual',
+                          'link_package', 'link_error'))
+
+    def check_cases(self, cases):
+        for case in cases:
             with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
                 work = Path(tmp)
                 for name in ('apksigner', 'apkanalyzer', 'sleep', 'adb'):
@@ -99,16 +124,26 @@ class LaunchTests(unittest.TestCase):
                 out = work / 'public'
                 count = work / 'count'
                 starts = len(count.read_text().splitlines()) if count.exists() else 0
-                if case == 'matches':
+                if case in ('matches', 'link_late'):
                     self.assertEqual(0, proc.returncode, proc.stderr)
                     self.assertEqual(2, starts)
                     self.assertEqual(PAYLOAD, (out / 'Abihub.apk').read_bytes())
                     self.assertEqual(2, proc.stdout.count(DIGEST.encode()))
+                    polls = 8 if case == 'link_late' else 1
+                    self.assertEqual(['bytes'] + ['link'] * polls + ['start', 'start'],
+                                     (work / 'events').read_text().splitlines())
                 else:
                     self.assertNotEqual(0, proc.returncode)
                     self.assertFalse(out.exists())
                     expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
                                 'disabled': 1, 'inert': 1, 'no_button': 1, 'stale': 1, 'restart': 1}
                     self.assertEqual(expected.get(case, 0), starts)
+                    if case.startswith('link_'):
+                        self.assertNotIn(b'PASS launch', proc.stdout)
+                        self.assertIn(b'App Link query failed' if case == 'link_error'
+                                      else b'App Link verification timeout', proc.stderr)
+                        self.assertNotIn(b'Cold start', proc.stderr)
                     if case in ('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'wrong_sdk'):
                         self.assertFalse((work / 'installed').exists())
+                    if case == 'different_bytes':
+                        self.assertEqual(['bytes'], (work / 'events').read_text().splitlines())

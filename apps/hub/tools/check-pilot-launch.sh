@@ -28,6 +28,35 @@ installed=$(adb shell pm path "$pkg" | tr -d '\r')
 [[ "$installed" =~ ^package:/data/app/[[:alnum:]_./~+=-]+/base\.apk$ ]] || exit 10
 digest=$(adb exec-out cat "${installed#package:}" | sha256sum | cut -d' ' -f1)
 [[ "$digest" == "$expected" ]] || { echo 'Installed APK differs.' >&2; exit 11; }
+# Android verifies App Links asynchronously after install. Only observe the
+# package's domain state, never a user's link selection or a forced approval.
+wait_for_app_link() {
+    local deadline=$((SECONDS + 60)) poll remaining links row section
+    for poll in {1..30}; do
+        remaining=$((deadline - SECONDS))
+        (( remaining > 0 )) || break
+        links=$(timeout -k 1 "$remaining" adb shell pm get-app-links "$pkg" | tr -d '\r') || {
+            case $? in
+                124|137) break ;;
+                *) echo 'App Link query failed before launch.' >&2; exit 14 ;;
+            esac
+        }
+        section=''
+        while read -r row; do
+            case "$row" in
+                "$pkg:") section=package ;;
+                'Domain verification state:') if [[ "$section" == package ]]; then section=domains; fi ;;
+                *:) section='' ;;
+                'conta.abicruz.com.br: verified') if [[ "$section" == domains ]]; then return 0; fi ;;
+            esac
+        done <<<"$links"
+        (( poll < 30 && SECONDS + 2 < deadline )) || break
+        sleep 2
+    done
+    echo 'App Link verification timeout before launch.' >&2
+    exit 13
+}
+wait_for_app_link
 launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
 [[ "$launcher" == "$pkg/"*MainActivity ]] || exit 6
 previous_pid=''
