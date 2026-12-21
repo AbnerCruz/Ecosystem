@@ -12,6 +12,7 @@ public sealed partial class HeadlessUiTests
     private sealed class ParallelModel : System.Net.Http.HttpMessageHandler
     {
         public int Started;
+        public readonly TaskCompletionSource<bool> FirstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly TaskCompletionSource<bool> BothStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly TaskCompletionSource<bool> Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -20,6 +21,7 @@ public sealed partial class HeadlessUiTests
             if (request.Method == System.Net.Http.HttpMethod.Get)
                 return new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("""{"data":[]}""") };
             if (System.Threading.Interlocked.Increment(ref Started) >= 2) BothStarted.TrySetResult(true);
+            else FirstStarted.TrySetResult(true);
             await Release.Task.WaitAsync(token);
             return new(System.Net.HttpStatusCode.OK)
             {
