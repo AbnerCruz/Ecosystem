@@ -72,3 +72,41 @@ class ReconcileTests(unittest.TestCase):
         c.records[DIGEST] = replace(record, evidence=replace(record.evidence, version_code=10))
         with self.assertRaises(p.Refused):
             self.poll()
+
+    def test_registry_tick_reads_only_complete_decisions_and_retries_after_partial(self):
+        import json
+        import os
+        from dataclasses import asdict
+        from unittest.mock import patch
+        import approval_registry
+        from reconcile import poll_registry
+
+        c = self.c
+        parent = c.journal.with_name('authority')
+        decisions = parent / 'decisions'
+        parent.mkdir(mode=0o700)
+        decisions.mkdir(mode=0o700)
+        fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, fd)
+        owner = os.geteuid()
+        proxy = self.enterContext(patch.object(approval_registry, 'os', wraps=os))
+        proxy.geteuid.return_value = owner + 1
+        for key in ('O_DIRECTORY', 'O_RDONLY', 'O_NOFOLLOW', 'O_NONBLOCK'):
+            setattr(proxy, key, getattr(os, key))
+
+        def tick():
+            return poll_registry(fd, 'decisions', owner, c.base, c.journal, c.locate,
+                                 c.get, after_version_code=6)
+
+        temp = decisions / 'incoming.tmp'
+        temp.write_text('{')
+        temp.chmod(0o640)
+        self.assertIsNone(tick())
+        decision = decisions / (DIGEST + '.json')
+        temp.rename(decision)
+        with self.assertRaises(p.Refused):
+            tick()
+        self.assertEqual(c.blank, p._read(c.live))
+        decision.write_text(json.dumps(dict(status='approved', **asdict(c.records[DIGEST]))))
+        self.assertEqual(DIGEST, tick())
+        self.assertIsNone(tick())
