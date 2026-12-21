@@ -50,8 +50,9 @@ public class LunetHostApiConformanceTests
             ("invalid-context", "host", "INVALID_CONTEXT"),
             ("unknown-capability", "host", "CAPABILITY_UNAVAILABLE"),
             ("incompatible-version", "host", "VERSION_UNSUPPORTED"),
-            ("missing-permission", "host", "CAPABILITY_UNAVAILABLE"),
-            ("grant-escalation", "host", "CAPABILITY_UNAVAILABLE"),
+            // L2/R31: sem grant → FORBIDDEN (capability); CAPABILITY_UNAVAILABLE só para ausente/fora de Context.
+            ("missing-permission", "capability", "FORBIDDEN"),
+            ("grant-escalation", "capability", "FORBIDDEN"),
             ("invalid-input", "capability", "INVALID_INPUT"),
             ("invalid-output", "host", "PROVIDER_CONTRACT_VIOLATION"),
             ("cancellation", "host", "CANCELLED"),

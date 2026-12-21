@@ -2,7 +2,7 @@
   "$schema": "../schemas/capability-contract.schema.json",
   "schemaVersion": 1,
   "capability": "lunet.assets.import",
-  "description": "Importa bytes de asset para o projeto autorizado. Entitlement comercial, quando exigido no input, é verificado separadamente do grant de fs.write; sem autoridade comercial devolve FORBIDDEN/UNAVAILABLE — derivação privada não implica compra.",
+  "description": "Importa bytes de asset para o projeto autorizado. Quando requiresEntitlement=true, a autoridade comercial ainda não existe nesta fatia (L4): devolve UNAVAILABLE; string opaca em entitlementProof nunca autoriza. Symlinks que escapam a raiz são FORBIDDEN.",
   "compatibility": "semver",
   "versions": [
     {
@@ -73,11 +73,11 @@
         },
         {
           "code": "FORBIDDEN",
-          "description": "Importação fora do projeto, sem grant, ou sem entitlement quando exigido."
+          "description": "Importação fora do projeto autorizado, path com symlink de escape, ou sem grant."
         },
         {
           "code": "UNAVAILABLE",
-          "description": "Projeto não ligado ou autoridade de entitlement indisponível quando exigida."
+          "description": "Projeto não ligado, ou requiresEntitlement=true sem autoridade comercial (L4 ainda indisponível)."
         },
         {
           "code": "EXECUTION_FAILED",

@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-lunet-l2-capabilities",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:12:00Z",
+  "timestamp": "2026-12-21T14:35:00Z",
   "agent": {
     "id": "cursor-lunet-l2",
     "kind": "ai-agent"
@@ -13,15 +13,15 @@
   "state": "review",
   "branch": "doug/lunet-l2-capabilities-host-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "c15f20c48cbc9b77e25f1a667a506de25778eb57",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1224",
   "files_changed": [
-    "apps/lunet2d/AgentsChat.md",
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2Capabilities.cs",
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2CapabilityServices.cs",
     "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostL2Tests.cs",
     "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetHostApiConformanceTests.cs",
     "docs/contracts/capabilities/lunet.assets.import.json",
     "docs/contracts/capabilities/lunet.assets.list.json",
     "docs/contracts/capabilities/lunet.build.apk.json",
@@ -35,47 +35,38 @@
     "ecosystem.json"
   ],
   "work_completed": [
-    "L2 (LUN-R28–R31): publicou 9 contratos lunet.*.json em docs/contracts/capabilities e registrou as capabilities no LunetCapabilityHost em processo (sem servidor MCP).",
-    "OCAP por projeto: sessão OpenForProject amarra LunetProject; gameId estrangeiro e path com escape são FORBIDDEN; sem grant → CAPABILITY_UNAVAILABLE.",
-    "UNAVAILABLE explícito quando ProjectStore, signer/APK, executor de teste, headless ou .lunet/builds/ estão ausentes; lunet.build.record.read lê JSON bruto em .lunet/builds/ sem tipos do PR paralelo R16."
+    "L2 (LUN-R28–R31): 9 contratos lunet.*.json e registro no LunetCapabilityHost em processo (sem MCP).",
+    "Correção Pity: symlink escape bloqueado (read/write/list/import); write recusa lunet.json e .lunet/**; requiresEntitlement → UNAVAILABLE até L4 (prova opaca recusada).",
+    "R31: sem grant → FORBIDDEN; project.create recusado em sessão presa a projeto; proveniência por chamada (identity, capability, target, timestamp, result).",
+    "AgentsChat.md revertido à main para evitar conflito com outros PRs."
   ],
   "verification": [
-    {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter FullyQualifiedName~LunetCapabilityHost",
-      "kind": "automated",
-      "result": "passed",
-      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
-      "evidence": "11 testes (host + L2) passaram."
-    },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
-      "evidence": "1561 testes passaram (suíte Lunet completa)."
+      "evidence": "1566 testes passaram (inclui TDD de symlink, metadados protegidos, entitlement, create em sessão presa, proveniência e FORBIDDEN sem grant)."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
-      "evidence": "22 checks locais passaram, inclusive CHK-REGISTRY com os novos contratos."
+      "evidence": "22 checks locais passaram."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root <work> --files <diff>",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "fbbd9432d949c15f3c7468675c8df3b5eea78032",
-      "evidence": "gate=ok; criticality=critical (architecture: provides/permissions em ecosystem.json); requires_owner=false (ADD-0035)."
+      "evidence": "gate=ok; criticality=critical; critical_classes=[architecture]; requires_owner=false (ADD-0035). Motivo: provides/permissions em ecosystem.json."
     }
   ],
   "known_issues": [
-    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Empacotamento APK real, signer no dispositivo e execução headless com GameHost não foram exercitados nesta fatia: sem executor injetado devolvem UNAVAILABLE."
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). APK/signer/test/headless reais só com executor injetado; senão UNAVAILABLE.",
+    "Autoridade comercial de entitlement (L4) ainda indisponível: requiresEntitlement=true devolve UNAVAILABLE."
   ],
   "blockers": [],
   "next_actions": [
-    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR.",
-    "Fatias posteriores podem injetar executores reais de APK/teste/headless via LunetL2CapabilityServices sem mudar os contratos 1.0.0."
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -95,45 +86,47 @@
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "Contratos em docs/contracts/capabilities e provides em ecosystem.json; provider derivado do manifest."
+      "evidence": "Contratos em docs/contracts/capabilities e provides em ecosystem.json."
     },
     {
       "id": "NN-003",
-      "evidence": "Host em processo do Lunet; sem dependência de Hub, conta ou rede."
+      "evidence": "Host em processo do Lunet; sem Hub/rede."
     },
     {
       "id": "NN-006",
-      "evidence": "Nove contratos com inputs/outputs/errors/permissions/lifecycle versionados."
+      "evidence": "Nove contratos versionados com erros tipados inclusive UNAVAILABLE/FORBIDDEN."
     },
     {
       "id": "NN-008",
-      "evidence": "Este handoff registra escopo, evidência e known_issues."
+      "evidence": "Handoff com evidência e known_issues."
     },
     {
       "id": "NN-011",
-      "evidence": "Publicação de contratos e registro no Host alinhados a ADR-0012 e ADR-0024 (Aceitos)."
+      "evidence": "ADR-0012 e ADR-0024 Aceitos em normative_sources; alteração de provides classificada architecture pelo gate."
     },
     {
       "id": "NN-016",
-      "evidence": "Capabilities L2 exigem fs.read/fs.write/execute.code; grants deny-by-default."
+      "evidence": "Sem grant → FORBIDDEN; deny-by-default."
     },
     {
       "id": "NN-017",
-      "evidence": "known_issues declara que CI/headless não é aparelho."
+      "evidence": "known_issues: CI/headless ≠ aparelho."
     },
     {
       "id": "NN-023",
-      "evidence": "Capabilities locais; distribuição do Lunet não exige Hub."
+      "evidence": "Capabilities locais; sem exigir Hub na distribuição."
     }
   ],
   "reuse_assessment": [
     {
       "subject": "lunet-l2-capabilities-host",
       "status": "product-specific",
-      "rationale": "Adapters e OCAP do Product Shell Lunet; sem segundo consumidor real — não extrair."
+      "rationale": "Adapters e OCAP do Product Shell Lunet; sem segundo consumidor real."
     }
   ],
   "criticality": {
-    "declared": "routine"
+    "declared": "critical",
+    "classes": ["architecture"],
+    "reason": "Alinha ao --integration-gates: ecosystem.json muda provides/permissions de lunet2d (classe architecture). ADD-0035: requires_owner=false; gate=ok quando verde."
   }
 }

@@ -17,6 +17,11 @@ public class LunetCapabilityHostL2Tests
 
     private static JsonElement Obj(object value) => JsonSerializer.SerializeToElement(value);
 
+    private static LunetHostContext ProductContext() => new([
+        new("ecosystem", "ecosystem"),
+        new("product", "lunet2d")
+    ]);
+
     [Fact]
     public void DefaultHostRegistersAndDiscoversAllNineL2Capabilities()
     {
@@ -47,17 +52,18 @@ public class LunetCapabilityHostL2Tests
         {
             var store = new ProjectStore(root);
             var host = LunetCapabilityHost.CreateDefault(new LunetL2CapabilityServices { ProjectStore = store });
-            var seed = store.Create("Seed");
-            using var session = host.OpenForProject(seed);
-
-            var created = await session.InvokeAsync("lunet.project.create", V1,
-                Obj(new { name = "NovoJogo", orientation = "landscape" }),
-                TestContext.Current.CancellationToken);
-            Assert.True(created.Succeeded, created.Error);
-            Assert.Equal("NovoJogo", created.Output!.Value.GetProperty("name").GetString());
-            var newId = created.Output.Value.GetProperty("gameId").GetString()!;
+            using (var createSession = host.Open("lunet-local-user", ProductContext(),
+                       ["fs.read", "fs.write", "execute.code"]))
+            {
+                var created = await createSession.InvokeAsync("lunet.project.create", V1,
+                    Obj(new { name = "NovoJogo", orientation = "landscape" }),
+                    TestContext.Current.CancellationToken);
+                Assert.True(created.Succeeded, created.Error);
+                Assert.Equal("NovoJogo", created.Output!.Value.GetProperty("name").GetString());
+            }
 
             var createdProject = store.Open("NovoJogo");
+            var newId = createdProject.Manifest.GameId;
             using var projectSession = host.OpenForProject(createdProject);
 
             var write = await projectSession.InvokeAsync("lunet.project.write", V1,
@@ -197,7 +203,7 @@ public class LunetCapabilityHostL2Tests
     }
 
     [Fact]
-    public async Task OcapRefusesForeignGameIdAndPathEscape()
+    public async Task OcapRefusesForeignGameIdPathEscapeAndMissingGrantIsForbidden()
     {
         var root = TempRoot();
         try
@@ -224,7 +230,183 @@ public class LunetCapabilityHostL2Tests
             Assert.DoesNotContain(noGrant.Discover(), c => c.Capability.StartsWith("lunet.", StringComparison.Ordinal));
             var denied = await noGrant.InvokeAsync("lunet.project.read", V1, Empty(),
                 TestContext.Current.CancellationToken);
-            Assert.Equal("CAPABILITY_UNAVAILABLE", denied.HostError);
+            Assert.Null(denied.HostError);
+            Assert.Equal("FORBIDDEN", denied.CapabilityError);
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public async Task SymlinkEscapeIsForbiddenForReadWriteAndImport()
+    {
+        var root = TempRoot();
+        var outside = Path.Combine(Path.GetTempPath(), "lunet-l2-outside-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(outside);
+            File.WriteAllText(Path.Combine(outside, "secret.txt"), "leak");
+
+            var project = new ProjectStore(root).Create("Symlinks");
+            Directory.CreateDirectory(Path.Combine(project.Directory, "Assets"));
+            var linkPath = Path.Combine(project.Directory, "Assets", "link");
+            File.CreateSymbolicLink(linkPath, Path.Combine(outside, "secret.txt"));
+
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+
+            var read = await session.InvokeAsync("lunet.project.read", V1,
+                Obj(new { path = "Assets/link" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", read.CapabilityError);
+
+            var write = await session.InvokeAsync("lunet.project.write", V1,
+                Obj(new { path = "Assets/link", content = "overwrite" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", write.CapabilityError);
+            Assert.Equal("leak", File.ReadAllText(Path.Combine(outside, "secret.txt")));
+
+            var import = await session.InvokeAsync("lunet.assets.import", V1,
+                Obj(new
+                {
+                    fileName = "link",
+                    contentBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("via-import")),
+                    directory = "Assets"
+                }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", import.CapabilityError);
+
+            var list = await session.InvokeAsync("lunet.assets.list", V1, Empty(),
+                TestContext.Current.CancellationToken);
+            Assert.True(list.Succeeded, list.Error);
+            Assert.DoesNotContain(list.Output!.Value.GetProperty("assets").EnumerateArray(),
+                a => a.GetProperty("path").GetString() == "Assets/link");
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+            TempDirectory.Delete(outside);
+        }
+    }
+
+    [Fact]
+    public async Task WriteRefusesProtectedInternalMetadata()
+    {
+        var root = TempRoot();
+        try
+        {
+            var project = new ProjectStore(root).Create("Meta");
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+
+            var manifest = await session.InvokeAsync("lunet.project.write", V1,
+                Obj(new { path = "lunet.json", content = "{}" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", manifest.CapabilityError);
+
+            var builds = await session.InvokeAsync("lunet.project.write", V1,
+                Obj(new { path = ".lunet/builds/latest.json", content = "{\"x\":1}" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", builds.CapabilityError);
+            Assert.False(project.Files.FileExists(".lunet/builds/latest.json"));
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public async Task EntitlementRequiresStructuredAuthorityUntilL4()
+    {
+        var root = TempRoot();
+        try
+        {
+            var project = new ProjectStore(root).Create("Paid");
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+
+            var opaque = await session.InvokeAsync("lunet.assets.import", V1,
+                Obj(new
+                {
+                    fileName = "paid.png",
+                    contentBase64 = Convert.ToBase64String([1, 2, 3]),
+                    requiresEntitlement = true,
+                    entitlementProof = "x"
+                }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("UNAVAILABLE", opaque.CapabilityError);
+            Assert.False(project.Exists("Assets/paid.png"));
+
+            var missing = await session.InvokeAsync("lunet.assets.import", V1,
+                Obj(new
+                {
+                    fileName = "paid2.png",
+                    contentBase64 = Convert.ToBase64String([1, 2, 3]),
+                    requiresEntitlement = true
+                }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("UNAVAILABLE", missing.CapabilityError);
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public async Task ProjectCreateForbiddenInsideBoundProjectSession()
+    {
+        var root = TempRoot();
+        try
+        {
+            var store = new ProjectStore(root);
+            var host = LunetCapabilityHost.CreateDefault(new LunetL2CapabilityServices { ProjectStore = store });
+            var seed = store.Create("Seed");
+            using var bound = host.OpenForProject(seed);
+
+            var denied = await bound.InvokeAsync("lunet.project.create", V1,
+                Obj(new { name = "Outro" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", denied.CapabilityError);
+            Assert.DoesNotContain("Outro", store.List());
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public async Task ProvenanceRecordsActorCapabilityTargetAndResult()
+    {
+        var root = TempRoot();
+        try
+        {
+            var project = new ProjectStore(root).Create("Prov");
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+
+            var ok = await session.InvokeAsync("lunet.project.write", V1,
+                Obj(new { path = "a.txt", content = "1" }),
+                TestContext.Current.CancellationToken);
+            Assert.True(ok.Succeeded, ok.Error);
+
+            var denied = await session.InvokeAsync("lunet.project.write", V1,
+                Obj(new { path = "lunet.json", content = "{}" }),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("FORBIDDEN", denied.CapabilityError);
+
+            Assert.Equal(2, session.Provenance.Count);
+            var first = session.Provenance[0];
+            Assert.Equal(session.Identity, first.Identity);
+            Assert.Equal("lunet.project.write", first.Capability);
+            Assert.Equal("path=a.txt", first.Target);
+            Assert.Equal("OK", first.Result);
+            Assert.True(first.TimestampUtc <= DateTimeOffset.UtcNow.AddSeconds(1));
+
+            var second = session.Provenance[1];
+            Assert.Equal("lunet.project.write", second.Capability);
+            Assert.Equal("path=lunet.json", second.Target);
+            Assert.Equal("FORBIDDEN", second.Result);
         }
         finally
         {
@@ -260,17 +442,14 @@ public class LunetCapabilityHostL2Tests
             var create = await session.InvokeAsync("lunet.project.create", V1,
                 Obj(new { name = "SemStore" }),
                 TestContext.Current.CancellationToken);
-            Assert.Equal("UNAVAILABLE", create.CapabilityError);
+            Assert.Equal("FORBIDDEN", create.CapabilityError);
 
-            var entitlement = await session.InvokeAsync("lunet.assets.import", V1,
-                Obj(new
-                {
-                    fileName = "paid.png",
-                    contentBase64 = Convert.ToBase64String([1, 2, 3]),
-                    requiresEntitlement = true
-                }),
+            using var unbound = LunetCapabilityHost.CreateDefault()
+                .Open("lunet-local-user", ProductContext(), ["fs.write"]);
+            var noStore = await unbound.InvokeAsync("lunet.project.create", V1,
+                Obj(new { name = "SemStore" }),
                 TestContext.Current.CancellationToken);
-            Assert.Equal("FORBIDDEN", entitlement.CapabilityError);
+            Assert.Equal("UNAVAILABLE", noStore.CapabilityError);
         }
         finally
         {
