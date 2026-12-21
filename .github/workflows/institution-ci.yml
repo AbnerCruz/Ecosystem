@@ -46,6 +46,9 @@ jobs:
       - name: Testes de aceitação
         if: steps.present.outputs.yes == 'true'
         run: dotnet build tests/Institution.Tests && dotnet run --no-build --project tests/Institution.Tests
+      - name: P61 — rollback pós-migração fail-closed
+        if: steps.present.outputs.yes == 'true'
+        run: bash tests/test-rollback.sh
       - name: Pacotes self-contained
         if: steps.present.outputs.yes == 'true'
         run: |
