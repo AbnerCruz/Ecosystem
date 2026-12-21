@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Institution.Core.Storage;
 
 /// <summary>
-/// SQLite state store (ADR-0001 of this Product). One process, WAL, busy timeout,
+/// SQLite state store (ADR-0052). One process, WAL, busy timeout,
 /// and a single writer gate: every mutation runs in one IMMEDIATE transaction that
 /// also writes its events (outbox) — never two independent writes.
 /// </summary>
