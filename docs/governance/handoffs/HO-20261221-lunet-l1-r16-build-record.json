@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "doug/lunet-l1-r16-build-record-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
-  "pr": null,
+  "commit": "cdd6f3082483bb7a3ce96fb9477670ae336882e0",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1219",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/BuildRecord.cs",
     "apps/lunet2d/src/Lunet.Core/BuildRecordStore.cs",
