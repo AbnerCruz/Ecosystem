@@ -2,16 +2,17 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-numa-q5-referencia-quebrada",
   "category": "HANDOFF",
-  "timestamp": "2026-12-14T19:37:10Z",
+  "timestamp": "2026-12-21T20:29:00Z",
   "agent": {
     "id": "doug",
-    "kind": "ai-agent"
+    "kind": "ai-agent",
+    "session": "bc-c84881d6-3308-5091-84e6-6c24dcfa504d"
   },
   "task_id": "ECO-1107",
   "component": "urbe",
-  "state": "verifying",
+  "state": "review",
   "branch": "doug/q5-numa-referencia-quebrada-20261214",
-  "base_commit": "98b59f92e7072252e89ac8454b93791c6d96d4ab",
+  "base_commit": "92ebbfe4f9a77f9deeaef10ebd7519db913b548c",
   "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1139",
   "files_changed": [
@@ -26,31 +27,46 @@
     "docs/governance/handoffs/HO-20261214-numa-q5-referencia-quebrada.json"
   ],
   "work_completed": [
-    "FATO: fatia de links quebrados de 66372dda5 (commit 07bf56ce2) empilhada sobre a F1 98b59f92e. Wiki [[alvo]] e destino Markdown que não levam a uma nota, ou wiki cujo nome responde a mais de uma, entram em Conexões com o motivo. A leitura continua mostrando o nome escrito; não vira vazio.",
+    "FATO: fatia de links quebrados de 66372dda5 (commit 07bf56ce2). Wiki [[alvo]] e destino Markdown que não levam a uma nota, ou wiki cujo nome responde a mais de uma, entram em Conexões com o motivo. A leitura continua mostrando o nome escrito.",
     "Jornada headless: com [[Alvo]] resolvido o painel não lista quebra; apagar Alvo mantém 'Alvo' na leitura e cria o item; restaurar tira o item. A nota que cita o alvo não é reescrita pelo diagnóstico.",
-    "FATO: não há painel separado na candidata. O painel é Conexões, seção Links quebrados. WikiTargets.cs e LinkGraph.cs não mudaram entre a base da candidata e 66372dda5.",
-    "UrbeBetaVersion não foi alterado. PATCHNOTES.md não foi reescrito; a descrição está no corpo do PR."
+    "FATO: não há painel separado na candidata. O painel é Conexões, seção Links quebrados. WikiTargets.cs e LinkGraph.cs não mudaram.",
+    "FATO: o #1137 (F1) integrou em 2026-12-15. Em 2026-12-21 a main 92ebbfe4f entrou neste branch por merge, sem force-push. MainView.cs auto-mesclou; o gancho Show(graph, index.Unresolved(note.Path), SemanticDiagnosticsOfOpenNote()) permanece.",
+    "UrbeBetaVersion não foi alterado por esta fatia. PATCHNOTES.md não foi reescrito por esta fatia; a descrição está no corpo do PR."
   ],
   "verification": [
     {
       "check": "Urbe.Core.Tests BrokenLinks e suíte completa, Release, .NET 10.0.405",
       "kind": "automated",
       "result": "passed",
-      "evidence": "BrokenLinks: 6/6. Suíte completa: 2017 testes, 0 falhas.",
-      "tested_commit": "8e4ddea20330e3553f79e6e2b2f6bedfc19be43e"
+      "evidence": "BrokenLinks: 6/6. Suíte completa: 2081 testes, 0 falhas, no estado combinado com a main 92ebbfe4f.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
     },
     {
-      "check": "Client headless BrokenLink e SemanticReferences",
+      "check": "Client headless BrokenLink, Connections e Semantic",
       "kind": "automated",
       "result": "passed",
-      "evidence": "3 testes, 0 falhas: lista de ausente/ambíguo, jornada apagar/restaurar, e a leitura semântica da F1 no mesmo painel. Avalonia headless no Linux. Não é aparelho.",
-      "tested_commit": "8e4ddea20330e3553f79e6e2b2f6bedfc19be43e"
+      "evidence": "3 testes BrokenLink/SemanticReferences, 0 falhas. Mais 6 testes Connections_* e SemanticInspector/SemanticReferences, 0 falhas. Avalonia headless no Linux. Não é aparelho.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
     },
     {
-      "check": "CI oficial do head",
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks passaram no estado combinado 2dbc27ec.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
+    },
+    {
+      "check": "integration-gates contra origin/main 92ebbfe4f",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[urbe]. Arquivos do diff: só a fatia Q5 e este handoff.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
+    },
+    {
+      "check": "CI oficial do head contra a main",
       "kind": "automated",
       "result": "pending",
-      "evidence": "PR rascunho empilhado na F1 até o #1137 integrar. O CI do head ainda não é o estado combinado com a main."
+      "evidence": "O CI verde de 57f033b1e foi contra a F1 antiga. Depois do merge da main o head precisa de CI novo."
     }
   ],
   "known_issues": [
@@ -59,11 +75,13 @@
     "FATO: ciclo de @Nome já é diagnóstico da F1 (inspetor e Conexões). Esta fatia não acrescenta outro ciclo.",
     "INFERÊNCIA: o sublinhado do editor para @Nome sem destino é o da F1. Link wiki quebrado não ganhou dica flutuante nova; o motivo está na linha do painel.",
     "O clique numa linha de link quebrado não abre outra nota: o alvo não existe. Notas vizinhas do mesmo painel continuam abrindo ao toque.",
-    "PR empilhado. A base só vira main depois que o #1137 integrar."
+    "FATO: nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha isolado (título com reticências). O mesmo teste já falhava em handoffs da main nesta VM. A fatia Q5 não toca vídeo.",
+    "INFERÊNCIA: TagStyles_ChosenInPersonalizationAndWrittenToTheVault falhou uma vez na suíte Client paralela (788 testes, 2 falhas, 4 pulados) e passou sozinho. A fatia Q5 não toca tags."
   ],
   "blockers": [],
   "next_actions": [
-    "Quando o #1137 entrar na main, fazer merge da main neste branch, apontar a base do PR para main e tirá-lo de rascunho. Sem force-push e sem label integrar."
+    "Aguardar o CI do head contra a main. Sem force-push e sem label integrar.",
+    "Integração pelo integrador automático quando o estado combinado estiver verde."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -71,6 +89,7 @@
     "apps/urbe/AGENTS.md",
     "docs/governance/communication.md",
     "docs/governance/definition-of-done.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
     "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
     "apps/urbe/docs/csharp/SEMANTICS.md"
   ],
@@ -89,7 +108,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "Contagens e SHA 8e4ddea20 no verification."
+      "evidence": "Contagens e SHA 2dbc27ec no verification."
     }
   ],
   "reuse_assessment": [
