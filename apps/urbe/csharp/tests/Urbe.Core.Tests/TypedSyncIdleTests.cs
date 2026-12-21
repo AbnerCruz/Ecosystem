@@ -13,6 +13,7 @@ public sealed class TypedSyncIdleTests
         public string? Seen;
         public RecordPush? Accepted;
         public bool Echo;
+        public Func<RecordDelta, RecordDelta> Transform = delta => delta;
         public long MaxBodyBytes() => 1048576;
         public RecordPushResult PushRecord(RecordPush push)
         {
@@ -24,9 +25,66 @@ public sealed class TypedSyncIdleTests
         {
             Seen = cursor;
             return new RecordPage(Echo && Accepted is { } p
-                ? [new RecordDelta(1, recordType, p.RecordId, p.Revision, null, false, p.Body)]
+                ? [Transform(new RecordDelta(1, recordType, p.RecordId, p.Revision, null, false, p.Body))]
                 : [], Next, false);
         }
+    }
+
+    [Theory]
+    [InlineData("malformed")]
+    [InlineData("revision")]
+    [InlineData("substitution")]
+    [InlineData("missing")]
+    [InlineData("deleted")]
+    public void WrongEchoKeepsPendingEditAndPullCursorAcrossRestart(string damage)
+    {
+        var path = Directory.CreateTempSubdirectory().FullName;
+        var feed = new Feed();
+        SyncedTypedDataStore Open() => SyncedTypedDataStore.OpenForAccount(path, Owner);
+        try
+        {
+            using (var store = Open())
+            {
+                Assert.False(store.SyncForAccount(feed, Owner).Interrupted);
+                store.Commit([DataOp.CreateType(new TypeDef("Item", 1, [new FieldDef("amount", FieldKind.Number)]))]);
+                feed.Echo = true;
+                feed.Next = "two";
+                feed.Transform = delta =>
+                {
+                    var altered = delta.Body!.Replace("amount", "price", StringComparison.Ordinal);
+                    return damage switch
+                    {
+                        "malformed" => delta with { Body = "{" },
+                        "revision" => delta with { Revision = "wrong" },
+                        "substitution" => delta with { Body = altered, Revision = SyncRevision.HashContent(altered) },
+                        "missing" => delta with { Body = null },
+                        _ => delta with { Deleted = true, Body = null }
+                    };
+                };
+                var result = store.SyncForAccount(feed, Owner);
+                Assert.NotNull(store.GetType("Item"));
+                Assert.Equal(1, result.Pending);
+                Assert.True(result.Interrupted);
+                Assert.Empty(store.Notices);
+            }
+
+            feed.Transform = delta => delta;
+            using (var reopened = Open())
+            {
+                Assert.Equal(1, reopened.PendingCount);
+                Assert.NotNull(reopened.GetType("Item"));
+                var retry = reopened.SyncForAccount(feed, Owner);
+                Assert.Equal("one", feed.Seen);
+                Assert.False(retry.Interrupted);
+                Assert.Equal(0, retry.Pushed);
+                Assert.Equal(1, retry.Applied);
+                Assert.Equal(0, retry.Pending);
+            }
+            using var final = Open();
+            Assert.Equal(0, final.PendingCount);
+            Assert.NotNull(final.GetType("Item"));
+        }
+        finally { Directory.Delete(path, true); }
     }
 
     [Fact]

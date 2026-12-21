@@ -374,9 +374,15 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 {
                     foreach (var d in page.Deltas)
                     {
-                        if (d.RecordType != RecordType || d.Deleted || d.Body is null) continue;
-                        pulled++;
+                        if (d.RecordType != RecordType) continue;
                         var mine = _journal.Pending.FirstOrDefault(p => p.TxId == d.RecordId);
+                        // TxId identifies the operation ids, not their values. Only the exact
+                        // transaction we queued may settle it and advance the pull cursor.
+                        if (mine is not null && (d.Deleted || d.Body is null ||
+                            d.Body != Body(mine.Ops) || d.Revision != Sha256Hex(d.Body)))
+                            throw new SyncProtocolException("Transação recebida não confere com a alteração pendente.");
+                        if (d.Deleted || d.Body is null) continue;
+                        pulled++;
                         var mineAt = mine is null ? -1 : _journal.Pending.IndexOf(mine);
                         if (mine is null) rebuild = true;
                         else _journal.Pending.Remove(mine);

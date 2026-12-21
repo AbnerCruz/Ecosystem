@@ -691,3 +691,8 @@
 ### 2026-11-21 — Codex — CST-151 / CST-184 / beta.68
 - Feito: a projeção de notas para Publicações remove os selos visíveis de autoria. O parser de falas do podcast aplica a mesma limpeza. A nota original e a proveniência do manifesto de pacote preservam a autoria.
 - Entrega: PR #1014, com teste de saída HTML e roteiro de podcast.
+
+### 2026-12-21 — Codex — ECO-1107 P25 / NUM-R06 / #1192
+- Em revisão. O cliente confere o conteúdo e a revisão de uma transação pendente antes de retirá-la da fila. O contrato de transporte continua opaco. A conferência usa o formato de transação do Numa em `TypedDataSync.cs`.
+- Cinco regressões reproduzidas no núcleo com armazenamento real em pasta temporária e transporte simulado. Após a correção, 58 testes focais passaram, incluindo reabertura, cursor preservado e confirmação posterior sem novo envio.
+- Próximo passo é repetir a jornada com concessão verificada e revogação entre dispositivos.
