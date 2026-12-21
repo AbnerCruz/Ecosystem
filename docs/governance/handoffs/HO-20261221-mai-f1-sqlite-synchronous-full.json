@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-sqlite-synchronous-full",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:14:45Z",
+  "timestamp": "2026-12-21T13:15:30Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-sqlite-sync",
     "kind": "ai-agent"
@@ -47,7 +47,7 @@
       "kind": "automated",
       "result": "passed",
       "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
-      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] (escalada no handoff; paths Storage fora das globs da main)."
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] (--base-root worktree origin/main, --combined-root branch)."
     }
   ],
   "known_issues": [
