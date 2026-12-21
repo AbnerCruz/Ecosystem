@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p11-rollback-readback",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T02:39:26Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "ko/s1-p11-rollback-readback",
+  "base_commit": "d4a00267019f9d89fc3a25cf36b6f532ebff28b4",
+  "commit": "61ec9be4aca919a053a39b7f757c4552b8589975",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_publish.py",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p11-rollback-readback.json"
+  ],
+  "work_completed": [
+    "Reconsulta a aprovação da versão restaurada após a leitura externa. Se revogada durante a recuperação, retorna ao site sem download."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Antes da correção a regressão preservou o download revogado. Depois 46/46 testes em 17,110 s em loopback, ferramentas Android simuladas. Arquivos de base comparados com Git de #1195."
+    }
+  ],
+  "known_issues": [
+    "Sem prova em Android ou conexão ao registro operacional."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI e composição com #1195 pelo integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/abi-site/PUBLICACAO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Teste de regressão com HTTP local, sem declarar publicação de APK."
+    }
+  ]
+}
