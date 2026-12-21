@@ -331,11 +331,23 @@ public sealed class AgentRunner(Platform p)
         p.NotifyEvents();
     }
 
+    /// <summary>
+    /// MAI-R03: a Mode.External command whose attempt was "started" but never recorded may already have
+    /// taken effect. Built-ins with real outside-DB effects (exec.run, files.write, web.fetch/search,
+    /// artifacts.create, …) record their idempotency key only after the effect, so a resumed call must
+    /// never re-run them silently. Mode.Query reads (files.read, …) never reach this path: the caller
+    /// already requires Mode.External. Custom tools keep their declared kind/effects.
+    /// </summary>
     private bool IsExternalEffect(string command, JsonObject args)
     {
-        if (command != "tools.invoke") return false;
-        var name = args["name"]?.ToString();
-        return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
+        if (command == "tools.invoke")
+        {
+            var name = args["name"]?.ToString();
+            return p.Db.Read(c => Db.Scalar(c, null, "SELECT v.kind || ':' || v.effects FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version WHERE t.name=$n", ("$n", name)) as string) is string s && (s.StartsWith("http") || s.EndsWith("external"));
+        }
+        // Conservative for every Mode.External builtin: the Mode gate already excludes Query/Mutate.
+        // An allowlist of names alone would miss a future Mode.External agent tool and silently re-run it.
+        return true;
     }
 
     private static JsonObject CountCall(SqliteConnection c, SqliteTransaction tx, string id, bool unknown)

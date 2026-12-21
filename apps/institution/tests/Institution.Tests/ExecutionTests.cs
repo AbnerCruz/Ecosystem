@@ -303,6 +303,141 @@ public class RecoveryTests
         Assert.Contains(((JsonArray)t.Exec(e)["log"]!), l => l!["kind"]!.ToString() == "recovered");
     }
 
+    [Fact] // MAI-R03: a built-in external effect cut between effect and record is marked indeterminate, never re-run
+    public async Task Crash_after_builtin_external_effect_is_not_repeated_on_resume()
+    {
+        using var t = new Inst();
+        var ag = t.Agent("W", null, "files.*");
+        var a = t.As(ag);
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        t.Model.Then(Calls_(("files.write", new JsonObject { ["path"] = "nota.txt", ["content"] = "v1" })));
+        var w = new Worker(t.P, "wrk_r03"); var lease = w.TryClaim()!;
+        await new AgentRunner(t.P).RunStepAsync(lease, default);
+        Assert.Equal("v1", t.Do("files.read", new() { ["path"] = "nota.txt" }, a)!["content"]!.ToString());
+        // Emulate the crash window: the write happened, the result was never recorded.
+        RewindToolToStarted(t, e, "files__write", "{\"path\":\"nota.txt\",\"content\":\"v1\"}");
+        // Someone changes the file in the meantime: a silent repeat would overwrite it back to "v1".
+        t.Do("files.write", new() { ["path"] = "nota.txt", ["content"] = "editado depois" }, a);
+        t.Model.Then(Text("done"));
+        await t.Drain();
+        Assert.Equal("editado depois", t.Do("files.read", new() { ["path"] = "nota.txt" }, a)!["content"]!.ToString());
+        AssertIndeterminateReported(t, e, "files.write");
+        // Boundary (D-05-03, owner decision pending): the run is not paused for a decision; it completes after reporting.
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+    }
+
+    [Fact] // MAI-R03: exec.run (bwrap) cut between effect and record is not repeated
+    public async Task Crash_after_exec_run_is_not_repeated_on_resume()
+    {
+        Assert.SkipUnless(Sandbox.Detect().Mode == "bwrap", "bubblewrap not available on this host");
+        using var t = new Inst();
+        var ag = t.Agent("Shell", null, "exec.run", "files.*");
+        t.Grant(ag, "exec.run", "instance");
+        var a = t.As(ag);
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        var args = new JsonObject { ["argv"] = new JsonArray("sh", "-c", "echo once >> tally.txt") };
+        t.Model.Then(Calls_(("exec.run", args)));
+        var w = new Worker(t.P, "wrk_r03_exec"); var lease = w.TryClaim()!;
+        await new AgentRunner(t.P).RunStepAsync(lease, default);
+        Assert.Equal("once\n", t.Do("files.read", new() { ["path"] = "tally.txt" }, a)!["content"]!.ToString());
+        RewindToolToStarted(t, e, "exec__run", args.ToJsonString());
+        t.Do("files.write", new() { ["path"] = "tally.txt", ["content"] = "once\nedited\n" }, a);
+        t.Model.Then(Text("done"));
+        await t.Drain();
+        Assert.Equal("once\nedited\n", t.Do("files.read", new() { ["path"] = "tally.txt" }, a)!["content"]!.ToString());
+        AssertIndeterminateReported(t, e, "exec.run");
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+    }
+
+    [Fact] // MAI-R03: web.fetch against an in-process local HTTP server is received at most once
+    public async Task Crash_after_web_fetch_hits_local_server_at_most_once()
+    {
+        using var t = new Inst();
+        var hits = 0;
+        using var listener = new HttpListener();
+        var prefix = $"http://127.0.0.1:{FreeTcpPort()}/";
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+        var serve = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try { ctx = await listener.GetContextAsync(); }
+                catch (HttpListenerException) { break; }
+                catch (ObjectDisposedException) { break; }
+                Interlocked.Increment(ref hits);
+                var buf = System.Text.Encoding.UTF8.GetBytes("probe-body");
+                ctx.Response.StatusCode = 200;
+                ctx.Response.ContentType = "text/plain";
+                await ctx.Response.OutputStream.WriteAsync(buf);
+                ctx.Response.Close();
+            }
+        });
+        // SSRF refuses loopback URLs; the handler forwards a public URL to the local listener.
+        t.P.HttpHandlerFactory = () => new LocalForwardHandler(prefix);
+        var ag = t.Agent("Net", null, "web.*");
+        t.Grant(ag, "web.fetch", "instance");
+        var e = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "x" })!["execution_id"]!.ToString();
+        var fetchArgs = new JsonObject { ["url"] = "https://example.com/r03-probe" };
+        t.Model.Then(Calls_(("web.fetch", fetchArgs)));
+        var w = new Worker(t.P, "wrk_r03_web"); var lease = w.TryClaim()!;
+        await new AgentRunner(t.P).RunStepAsync(lease, default);
+        Assert.Equal(1, Volatile.Read(ref hits));
+        RewindToolToStarted(t, e, "web__fetch", fetchArgs.ToJsonString());
+        t.Model.Then(Text("done"));
+        await t.Drain();
+        Assert.Equal(1, Volatile.Read(ref hits));
+        AssertIndeterminateReported(t, e, "web.fetch");
+        Assert.Equal("completed", t.Exec(e)["state"]!.ToString());
+        listener.Stop();
+        try { await serve; } catch { /* listener closed */ }
+    }
+
+    private static void RewindToolToStarted(Inst t, string executionId, string fn, string argsJson)
+    {
+        t.P.Db.Write((c, tx) =>
+        {
+            var cp = J.O(Institution.Core.Storage.Db.Scalar(c, tx, "SELECT checkpoint FROM executions WHERE id=$i", ("$i", executionId)) as string);
+            var msgs = (JsonArray)cp["messages"]!; var toolMsg = msgs.Last()!; msgs.Remove(toolMsg);
+            var call = ((JsonObject)msgs.Last()!["tool_calls"]![0]!);
+            cp["pending"] = new JsonArray(new JsonObject { ["id"] = call["id"]!.ToString(), ["fn"] = fn, ["args"] = argsJson, ["key"] = $"{executionId}:0:0", ["state"] = "started" });
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE executions SET checkpoint=$c, state='running' WHERE id=$i", ("$c", J.S(cp)), ("$i", executionId));
+            Institution.Core.Storage.Db.Exec(c, tx, "UPDATE jobs SET state='leased', lease_owner='dead', lease_until='2000-01-01T00:00:00.000Z' WHERE json_extract(payload,'$.execution_id')=$i", ("$i", executionId));
+            return 0;
+        });
+    }
+
+    private static void AssertIndeterminateReported(Inst t, string executionId, string tool)
+    {
+        var log = (JsonArray)t.Exec(executionId)["log"]!;
+        Assert.Contains(log, l => l!["kind"]!.ToString() == "tool_result" && l["data"]?["status"]?.ToString() == "indeterminate" && l["data"]?["tool"]?.ToString() == tool);
+        var events = (JsonArray)t.Do("events.list", new())!;
+        Assert.Single(events, ev => ev!["type"]!.ToString() == "execution.reconcile_required" && ev["subject_id"]?.ToString() == executionId && ev["payload"]?["tool"]?.ToString() == tool);
+    }
+
+    private static int FreeTcpPort()
+    {
+        var l = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        var port = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return port;
+    }
+
+    private sealed class LocalForwardHandler(string localPrefix) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var http = new HttpClient();
+            using var resp = await http.GetAsync(localPrefix, cancellationToken);
+            var body = await resp.Content.ReadAsByteArrayAsync(cancellationToken);
+            var copy = new HttpResponseMessage(resp.StatusCode) { Content = new ByteArrayContent(body) };
+            if (resp.Content.Headers.ContentType is { } ct) copy.Content.Headers.ContentType = ct;
+            return copy;
+        }
+    }
+
     [Fact] // A18: server restart keeps history and resumes queued work
     public async Task Restart_preserves_state_and_resumes()
     {

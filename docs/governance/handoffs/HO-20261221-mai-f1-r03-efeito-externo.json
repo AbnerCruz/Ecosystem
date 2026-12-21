@@ -1,0 +1,109 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f1-r03-efeito-externo",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:12:00Z",
+  "agent": {
+    "id": "cursor-cloud-doug-mai-f1-r03",
+    "kind": "ai-agent"
+  },
+  "task_id": "MAI-03",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f1-r03-efeito-externo-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/tests/Institution.Tests/DurableProcessTests.cs",
+    "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f1-r03-efeito-externo.json"
+  ],
+  "work_completed": [
+    "FATO: IsExternalEffect passou a tratar todo comando Mode.External embutido (além de tools.invoke http/external) como efeito externo na retomada com state=started: marca indeterminate, emite execution.reconcile_required e não reexecuta.",
+    "FATO: avaliação de allowlist — Mode.Query (files.read etc.) já fica fora pelo gate Mode.External no caller; Mode.Mutate usa idempotência. Manter return true para builtins Mode.External evita reexecução silenciosa de um futuro comando External omitido numa lista.",
+    "FATO: testes TDD — files.write (rewind), web.fetch com HttpListener local via handler (SSRF bloqueia loopback na URL), kill -9 real de processo filho no padrão DurableProcessTests; exec.run SkipUnless bwrap.",
+    "FATO: D-05-03 não decidida — comportamento atual preservado (reportar e seguir até completed).",
+    "FATO: comentário sem menção a numa.notes.write (inexistente na main)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test apps/institution/tests/Institution.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405 Release. 97 total: 91 passed, 0 failed, 6 skipped (5 sandbox/bwrap preexistentes + Crash_after_exec_run sem bwrap neste host). Não é aparelho Android."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks PASS com o handoff presente; gate integration-gates=ok, criticality=routine, requires_owner=false."
+    },
+    {
+      "check": "Check.cs --integration-gates --base-root . --combined-root .",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; components ecosystem+institution; products=[institution]; criticality=routine; requires_owner=false; critical_classes=[]."
+    }
+  ],
+  "known_issues": [
+    "FATO: D-05-03 permanece aberta (docs/product-plans/institution/05 §7): política de pausa vs. seguir após indeterminate. Este PR mantém reportar, emitir execution.reconcile_required e completar a execução — não decide o padrão.",
+    "FATO: Crash_after_exec_run_is_not_repeated_on_resume foi skipped neste host (bubblewrap ausente). O teste existe e roda onde bwrap estiver disponível; CI Linux com bwrap deve exercitá-lo.",
+    "FATO: Linux/CI headless e kill de processo filho no mesmo host NÃO são validação em aparelho Android (NN-017 / ADD-0035).",
+    "FATO: web.fetch no teste usa URL pública (example.com) com HttpMessageHandler que encaminha ao HttpListener em 127.0.0.1 — necessário porque Egress.ResolvePublic recusa loopback; o contador do listener prova no máximo uma chamada.",
+    "INFERÊNCIA: a prova B (SIGKILL) cobre web.fetch em voo; files.write e exec.run ficam na prova A por rewind de checkpoint no mesmo processo.",
+    "PROPOSTA (não aplicada): allowlist nominativa de builtins — rejeitada em favor do gate Mode.External + return true, para não omitir um futuro Mode.External."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar CI do PR e o integrador no estado combinado com a main; sem label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "docs/product-plans/institution/08-Matriz-de-capacidades-e-validacao.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/product-plans/institution/05-Dominio-estados-e-falhas.md",
+    "docs/governance/definition-of-done.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Checkpoint/execução permanece a autoridade do estado da chamada; indeterminate é registro no log/evento, não segunda fonte."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-mai-f1-r03-efeito-externo com evidência e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas listadas consultadas diretamente (planos 08/09, SPEC, communication, multi-agent)."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "D-05-03 não decidida; comportamento de produto existente preservado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que CI/Linux/kill local não é aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suíte Institution + Check.cs + integration-gates com evidência no verification[]."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-external-effect-resume",
+      "status": "product-specific",
+      "rationale": "Regra de retomada do AgentRunner da Mai; sem segundo consumidor real fora de Institution."
+    }
+  ]
+}
