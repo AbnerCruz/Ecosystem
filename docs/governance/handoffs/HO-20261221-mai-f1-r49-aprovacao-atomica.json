@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r49-aprovacao-atomica",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:09:00Z",
+  "timestamp": "2026-12-21T13:22:00Z",
   "agent": {
     "id": "cursor-agent",
     "kind": "ai-agent"
@@ -13,58 +13,50 @@
   "state": "review",
   "branch": "doug/mai-f1-r49-aprovacao-atomica-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
-  "commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1205",
   "files_changed": [
     "apps/institution/SPEC.md",
     "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
     "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
     "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
     "apps/institution/tests/Institution.Tests/AtomicApprovalTests.cs",
     "docs/governance/handoffs/HO-20261221-mai-f1-r49-aprovacao-atomica.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: ConsumeApproval faz UPDATE com state=approved AND used_at IS NULL AND expires_at > now e exige rowsAffected == 1 antes do efeito (Mutate na mesma IMMEDIATE; External consome antes do handler).",
-    "FATO OBSERVADO: ExpireDueApprovals marca pending com expires_at vencido como state=expired (sem migração de esquema), encerra job/execução waiting em failed com error=approval_expired e bloqueia missão aberta ligada com result=approval_expired; approvals.decide recusa expiradas.",
-    "FATO OBSERVADO: agents.update recusa instruções quando o ator é o próprio agente (forbidden); dono ou outro principal com grant continua podendo revisar.",
-    "FATO OBSERVADO: AtomicApprovalTests cobre corrida (1 efeito), expiração de uso, espera expirada+missão blocked, autoalteração recusada, reuso e mismatch.",
-    "INFERÊNCIA: varredor periódico em Worker.Tick permanece opcional; a chamada pública ExpireDueApprovals e o gate em approvals.decide bastam para o aceite A desta fatia sem editar AgentRunner/Worker (#1202).",
-    "PROPOSTA: se a operação exigir varredura contínua, um único Tick.ExpireDueApprovals pode ser acrescentado depois que #1202 integrar."
+    "FATO OBSERVADO: ConsumeApproval exige rowsAffected == 1 com (expires_at IS NULL OR expires_at > now); Mutate/External/Query com RequiresApproval consomem antes do efeito/leitura.",
+    "FATO OBSERVADO: Mode.Query com RequiresApproval chama ConsumeApproval via Db.Write antes do Read (fecha bypass de approval_id forjado).",
+    "FATO OBSERVADO: Worker.Tick chama ExpireDueApprovals mesmo com dispatch pausado; AgentRunner trata st==expired sem executar a ferramenta.",
+    "FATO OBSERVADO: AtomicApprovalTests (9) cobre corrida, Query inválida/replay/expirada, expires_at NULL, Tick de expiração, autoinstrução, reuso e mismatch.",
+    "FATO OBSERVADO: edição em AgentRunner/Worker é cirúrgica (uma linha cada) para não conflitar com #1202 além do necessário."
   ],
   "verification": [
     {
       "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "SDK 10.0.405. 99 total: 94 passed, 5 skipped (bubblewrap ausente). AtomicApprovalTests 6/6.",
-      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
+      "evidence": "SDK 10.0.405. 102 total: 97 passed, 5 skipped (bubblewrap ausente). AtomicApprovalTests 9/9."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "22/22 checks PASS.",
-      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
-    },
-    {
-      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
-      "kind": "automated",
-      "result": "passed",
-      "evidence": "gate=ok, criticality=routine, requires_owner=false, critical_classes=[].",
-      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
+      "evidence": "22/22 checks PASS."
     }
   ],
   "known_issues": [
     "Linux/CI com ScriptedModel e SQLite descartável — não é aparelho Android nem provedor real (NN-017).",
     "5 testes de sandbox/ferramenta pulados sem bwrap neste host.",
     "Comando External: aprovação consumida antes do efeito; falha do handler após o commit não devolve a aprovação (at-most-once).",
-    "ExpireDueApprovals não é chamado pelo Worker.Tick nesta fatia (AgentRunner/Worker reservados a #1202); testes e approvals.decide exercitam o caminho.",
-    "state=expired é valor novo em coluna TEXT já existente — sem migração; listagens que filtram só pending continuam corretas."
+    "state=expired é valor novo em coluna TEXT já existente — sem migração.",
+    "Edições mínimas em Worker.Tick e AgentRunner (st==expired) podem exigir reconciliação semântica com #1202 na integração."
   ],
   "blockers": [],
   "next_actions": [
     "Revisar e deixar o integrador incorporar quando CI estiver verde.",
-    "Manter AgentRunner.cs e Worker.cs fora deste PR (#1202)."
+    "Ao integrar com #1202, preservar RequireEventAuthority e a linha ExpireDueApprovals / st==expired."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -81,11 +73,11 @@
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "Uso da aprovação: uma UPDATE condicionada com rowsAffected == 1; expiração usa expires_at existente."
+      "evidence": "Uso da aprovação: UPDATE condicionada com rowsAffected == 1; Query também consome."
     },
     {
       "id": "NN-008",
-      "evidence": "Handoff com branch, base_commit, verificação e known_issues."
+      "evidence": "Handoff atualizado com branch, verificação e known_issues."
     },
     {
       "id": "NN-017",
@@ -93,11 +85,11 @@
     },
     {
       "id": "NN-018",
-      "evidence": "Testes TDD dos três itens R49 + Check.cs; sem alegação DEVICE."
+      "evidence": "Testes TDD dos pontos da revisão + Check.cs; sem alegação DEVICE."
     },
     {
       "id": "NN-011",
-      "evidence": "Sem mudança de schema/boundary; endurecimento M05/R49 e recusa de autoalteração de instruções."
+      "evidence": "Sem migração de schema; correções locais de consumo/expiração e tratamento expired."
     }
   ],
   "reuse_assessment": [

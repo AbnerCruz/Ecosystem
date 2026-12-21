@@ -122,7 +122,8 @@ public sealed partial class Platform
 
         // Central authorization (recomputed on every call, including resumed runs).
         // When a grant requires approval, absence of approval_id raises ApprovalRequiredException here;
-        // present approval_id is verified and consumed atomically in the write/effect path (R49).
+        // present approval_id is verified and consumed atomically before Mutate/Query/External (R49).
+        var needsApproval = false;
         Db.Read(c =>
         {
             if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
@@ -130,8 +131,11 @@ public sealed partial class Platform
             {
                 var target = def.Target?.Invoke(c, null, clean);
                 var g = Authz.Require(c, null, Clock, actor, name, target);
-                if (g is { RequiresApproval: true } && approvalId == null)
-                    CheckApprovalRequired(g.Scope, name, clean);
+                if (g is { RequiresApproval: true })
+                {
+                    needsApproval = true;
+                    if (approvalId == null) CheckApprovalRequired(g.Scope, name, clean);
+                }
             }
             else Authz.EnsureActive(c, null, actor);
             return 0;
@@ -186,7 +190,7 @@ public sealed partial class Platform
                         ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
                 }),
-                Mode.Query => Db.Read(c => def.Handler(new Ctx(this, actor, c, null), clean)),
+                Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval),
                 _ => RunExternal(def, actor, clean, approvalId, idempotencyKey),
             };
         }
@@ -197,6 +201,14 @@ public sealed partial class Platform
         }
         if (def.Mode != Mode.Query) NotifyEvents();
         return result;
+    }
+
+    /// <summary>R49: Query with RequiresApproval consumes the approval in a Write before serving the read.</summary>
+    private JsonNode? RunQuery(CommandDef def, Actor actor, JsonObject args, string? approvalId, bool needsApproval)
+    {
+        if (needsApproval)
+            Db.Write((c, tx) => { ConsumeApproval(c, tx, actor, def.Name, args, approvalId!); return 0; });
+        return Db.Read(c => def.Handler(new Ctx(this, actor, c, null), args));
     }
 
     private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem)
@@ -233,15 +245,18 @@ public sealed partial class Platform
             throw new DomainException("approval_mismatch", "Approval is bound to another identity, action or parameters", 403);
         if (a["used_at"] != null || (string)a["state"]! == "used")
             throw new DomainException("approval_replayed", "Approval already used", 403);
+        if ((string)a["state"]! == "expired")
+            throw new DomainException("approval_expired", "Approval expired", 403);
         if ((string)a["state"]! != "approved")
             throw new DomainException("approval_pending", $"Approval {approvalId} is {(string)a["state"]!}", 409);
         if (a["expires_at"] is string exp && string.CompareOrdinal(exp, now) <= 0)
             throw new DomainException("approval_expired", "Approval expired", 403);
 
-        // Pity/R49: consume only when still approved, unused and within expires_at; require exactly one row.
+        // R49: consume only when still approved and unused; NULL expires_at means no deadline (SQLite NULL > now is false).
         var n = Db.Exec(c, tx, """
             UPDATE approvals SET used_at=$n, state='used'
-            WHERE id=$i AND state='approved' AND used_at IS NULL AND expires_at > $now
+            WHERE id=$i AND state='approved' AND used_at IS NULL
+              AND (expires_at IS NULL OR expires_at > $now)
               AND requester_id=$r AND action=$a AND params_hash=$h
             """,
             ("$n", now), ("$i", approvalId), ("$r", actor.PrincipalId), ("$a", action), ("$h", hash), ("$now", now));

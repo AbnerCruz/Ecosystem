@@ -265,6 +265,7 @@ public sealed class AgentRunner(Platform p)
                 var st = p.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM approvals WHERE id=$i", ("$i", apr)) as string);
                 if (st == "pending") { Wait(lease, "approval: waiting for decision on " + apr); return; }
                 if (st == "rejected") { output = new JsonObject { ["error"] = "approval_rejected", ["approval_id"] = apr }; status = "rejected"; goto record; }
+                if (st == "expired") { output = new JsonObject { ["error"] = "approval_expired", ["approval_id"] = apr }; status = "expired"; goto record; }
                 if (st == "approved") args["approval_id"] = apr;
             }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))

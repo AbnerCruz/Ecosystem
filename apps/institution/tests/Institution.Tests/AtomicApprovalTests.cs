@@ -155,6 +155,82 @@ public class AtomicApprovalTests
     }
 
     [Fact]
+    public void Query_mode_rejects_forged_replayed_and_expired_approval_ids()
+    {
+        using var t = new Inst();
+        var h = t.Org("H");
+        var ag = t.Agent("Reader", h);
+        t.Grant(ag, "organizations.get", "org:" + h, approval: true);
+        var a = t.As(ag);
+
+        Ex.Throws(() => t.Do("organizations.get", new() { ["id"] = h, ["approval_id"] = "apr_forged" }, a), "approval_invalid");
+
+        var ar = Assert.Throws<ApprovalRequiredException>(() => t.Do("organizations.get", new() { ["id"] = h }, a));
+        var apr = t.P.RequestApproval(a, ar.Action, ar.Scope, ar.Args, "query");
+        t.Do("approvals.decide", new() { ["id"] = apr, ["decision"] = "approved" });
+        t.Do("organizations.get", new() { ["id"] = h, ["approval_id"] = apr }, a);
+        Ex.Throws(() => t.Do("organizations.get", new() { ["id"] = h, ["approval_id"] = apr }, a), "approval_replayed");
+
+        var ar2 = Assert.Throws<ApprovalRequiredException>(() => t.Do("organizations.get", new() { ["id"] = h }, a));
+        var apr2 = t.P.RequestApproval(a, ar2.Action, ar2.Scope, ar2.Args, "query-exp");
+        t.Do("approvals.decide", new() { ["id"] = apr2, ["decision"] = "approved" });
+        t.Clock.Advance(TimeSpan.FromDays(8));
+        Ex.Throws(() => t.Do("organizations.get", new() { ["id"] = h, ["approval_id"] = apr2 }, a), "approval_expired");
+    }
+
+    [Fact]
+    public void Approval_with_null_expires_at_can_still_be_consumed()
+    {
+        using var t = new Inst();
+        var h = t.Org("H");
+        var ag = t.Agent("A", h);
+        t.Grant(ag, "organizations.create", "org:" + h, approval: true);
+        var a = t.As(ag);
+        var args = new JsonObject { ["name"] = "SemPrazo", ["parent_id"] = h };
+        var ar = Assert.Throws<ApprovalRequiredException>(() => t.Do("organizations.create", (JsonObject)args.DeepClone(), a));
+        var apr = t.P.RequestApproval(a, ar.Action, ar.Scope, ar.Args, "null-expiry");
+        t.Do("approvals.decide", new() { ["id"] = apr, ["decision"] = "approved" });
+        t.P.Db.Write((c, tx) => Db.Exec(c, tx, "UPDATE approvals SET expires_at=NULL WHERE id=$i", ("$i", apr)));
+
+        t.Do("organizations.create", new() { ["name"] = "SemPrazo", ["parent_id"] = h, ["approval_id"] = apr }, a);
+        var used = t.P.Db.Read(c => Db.Row(c, null, "SELECT used_at, state, expires_at FROM approvals WHERE id=$i", ("$i", apr)))!;
+        Assert.NotNull(used["used_at"]);
+        Assert.Equal("used", (string)used["state"]!);
+        Assert.Null(used["expires_at"]);
+    }
+
+    [Fact]
+    public void Worker_Tick_expires_pending_approval_and_ends_wait()
+    {
+        using var t = new Inst();
+        var h = t.Org("H");
+        var ag = t.Agent("A", h, "organizations.*");
+        t.Grant(ag, "organizations.*", "org:" + h);
+        t.Grant(ag, "missions.*", "org:" + h);
+        var mid = t.Id("missions.create", new() { ["title"] = "Tick", ["organization_id"] = h, ["assignee_id"] = ag });
+        var exe = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "pede", ["mission_id"] = mid })!["execution_id"]!.ToString();
+
+        t.P.Db.Write((c, tx) =>
+        {
+            Db.Exec(c, tx, "UPDATE executions SET state='waiting', wait_reason=$r, updated_at=$n WHERE id=$i",
+                ("$r", "approval: waiting"), ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
+            Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i",
+                ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
+            return 0;
+        });
+
+        var actor = t.P.ActorFor(ag, exe);
+        var apr = t.P.RequestApproval(actor, "organizations.create", "org:" + h, new() { ["name"] = "X", ["parent_id"] = h }, "tick");
+        t.Clock.Advance(TimeSpan.FromDays(8));
+        t.W.Tick();
+
+        Assert.Equal("expired", t.P.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM approvals WHERE id=$i", ("$i", apr)) as string));
+        Assert.Equal("failed", t.Exec(exe)["state"]!.ToString());
+        Assert.Equal("approval_expired", t.Exec(exe)["error"]!.ToString());
+        Assert.Equal("blocked", t.Do("missions.get", new() { ["id"] = mid })!["state"]!.ToString());
+    }
+
+    [Fact]
     public void External_command_consumes_approval_before_effect_so_concurrent_fetch_runs_once()
     {
         using var t = new Inst();
