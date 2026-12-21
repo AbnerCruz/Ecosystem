@@ -120,6 +120,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     /// <summary>Fires due schedule triggers and event triggers (by event cursor). Each firing is deduplicated.</summary>
     public void Tick()
     {
+        // R49: pending approvals past expires_at end their waits even when dispatch is paused.
+        p.ExpireDueApprovals();
         var now = p.Clock.Now;
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))

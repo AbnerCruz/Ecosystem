@@ -331,6 +331,59 @@ public sealed partial class Platform
             LogExec(c, tx, execId, "resumed", new JsonObject { ["why"] = why }, Ids.Ts(Clock.Now));
         }
     }
+
+    /// <summary>
+    /// R49: pending approvals with <c>expires_at &lt;= now</c> become <c>expired</c> (no schema change — TEXT state),
+    /// waiting jobs/executions end explicitly, and a linked open mission is set to <c>blocked</c> with cause <c>approval_expired</c>.
+    /// </summary>
+    internal int ExpireDueApprovals(SqliteConnection c, SqliteTransaction tx)
+    {
+        var now = Ids.Ts(Clock.Now);
+        var due = Db.Rows(c, tx, """
+            SELECT id, execution_id FROM approvals
+            WHERE state='pending' AND expires_at IS NOT NULL AND expires_at <= $n
+            """, ("$n", now));
+        var count = 0;
+        foreach (var a in due)
+        {
+            var id = (string)a["id"]!;
+            var marked = Db.Exec(c, tx, "UPDATE approvals SET state='expired', version=version+1 WHERE id=$i AND state='pending'", ("$i", id));
+            if (marked != 1) continue;
+            count++;
+            Journal.Event(c, tx, Clock, "approval.expired", null, id, null, new JsonObject { ["execution_id"] = a["execution_id"] as string });
+            if (a["execution_id"] is string ex) EndWaitingForExpiredApproval(c, tx, ex, id, now);
+        }
+        return count;
+    }
+
+    private void EndWaitingForExpiredApproval(SqliteConnection c, SqliteTransaction tx, string execId, string approvalId, string now)
+    {
+        var ended = Db.Exec(c, tx, """
+            UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n
+            WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'
+            """, ("$n", now), ("$i", execId));
+        if (ended > 0)
+        {
+            Db.Exec(c, tx, """
+                UPDATE executions SET state='failed', error=$e, wait_reason=$w, updated_at=$n, version=version+1
+                WHERE id=$i AND state='waiting'
+                """, ("$e", "approval_expired"), ("$w", "approval_expired:" + approvalId), ("$n", now), ("$i", execId));
+            LogExec(c, tx, execId, "approval_expired", new JsonObject { ["approval_id"] = approvalId }, now);
+            Journal.Event(c, tx, Clock, "execution.failed", null, execId, null, new JsonObject { ["error"] = "approval_expired", ["approval_id"] = approvalId });
+        }
+
+        var mid = Db.Scalar(c, tx, "SELECT mission_id FROM executions WHERE id=$i", ("$i", execId)) as string;
+        if (mid == null) return;
+        var m = Db.Row(c, tx, "SELECT state, organization_id FROM missions WHERE id=$i", ("$i", mid));
+        if (m == null) return;
+        var st = (string)m["state"]!;
+        if (!OpenMissionStates.Contains(st) || st == "blocked") return;
+        Db.Exec(c, tx, """
+            UPDATE missions SET state='blocked', result=$r, updated_at=$n, version=version+1 WHERE id=$i
+            """, ("$r", "approval_expired"), ("$n", now), ("$i", mid));
+        Journal.Event(c, tx, Clock, "mission.blocked", null, mid, m["organization_id"] as string,
+            new JsonObject { ["note"] = "approval_expired", ["approval_id"] = approvalId, ["execution_id"] = execId });
+    }
 }
 
 public static class Scheduling

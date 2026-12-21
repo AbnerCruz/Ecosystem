@@ -121,6 +121,9 @@ public sealed partial class Platform
         }
 
         // Central authorization (recomputed on every call, including resumed runs).
+        // When a grant requires approval, absence of approval_id raises ApprovalRequiredException here;
+        // present approval_id is verified and consumed atomically before Mutate/Query/External (R49).
+        var needsApproval = false;
         Db.Read(c =>
         {
             if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
@@ -128,7 +131,11 @@ public sealed partial class Platform
             {
                 var target = def.Target?.Invoke(c, null, clean);
                 var g = Authz.Require(c, null, Clock, actor, name, target);
-                if (g is { RequiresApproval: true }) CheckApproval(c, actor, name, g.Scope, clean, approvalId);
+                if (g is { RequiresApproval: true })
+                {
+                    needsApproval = true;
+                    if (approvalId == null) CheckApprovalRequired(g.Scope, name, clean);
+                }
             }
             else Authz.EnsureActive(c, null, actor);
             return 0;
@@ -175,14 +182,15 @@ public sealed partial class Platform
                             return ConfirmLegacyMessageReceipt(ctx, clean, J.P((string)prior["result"]!));
                         }
                     }
+                    // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
+                    if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var r = def.Handler(ctx, clean);
-                    if (approvalId != null) Db.Exec(c, tx, "UPDATE approvals SET used_at=$n, state='used' WHERE id=$i AND used_at IS NULL", ("$n", Ids.Ts(Clock.Now)), ("$i", approvalId));
                     Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), auditArgs, "ok");
                     if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
                         ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
                 }),
-                Mode.Query => Db.Read(c => def.Handler(new Ctx(this, actor, c, null), clean)),
+                Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval),
                 _ => RunExternal(def, actor, clean, approvalId, idempotencyKey),
             };
         }
@@ -195,13 +203,23 @@ public sealed partial class Platform
         return result;
     }
 
+    /// <summary>R49: Query with RequiresApproval consumes the approval in a Write before serving the read.</summary>
+    private JsonNode? RunQuery(CommandDef def, Actor actor, JsonObject args, string? approvalId, bool needsApproval)
+    {
+        if (needsApproval)
+            Db.Write((c, tx) => { ConsumeApproval(c, tx, actor, def.Name, args, approvalId!); return 0; });
+        return Db.Read(c => def.Handler(new Ctx(this, actor, c, null), args));
+    }
+
     private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem)
     {
+        // R49: mark the approval used (rowsAffected == 1) before any external side effect.
+        if (approvalId != null)
+            Db.Write((c, tx) => { ConsumeApproval(c, tx, actor, def.Name, args, approvalId); return 0; });
         using var c = Db.Open();
         var r = def.Handler(new Ctx(this, actor, c, null), args);
         Db.Write((wc, tx) =>
         {
-            if (approvalId != null) Db.Exec(wc, tx, "UPDATE approvals SET used_at=$n, state='used' WHERE id=$i AND used_at IS NULL", ("$n", Ids.Ts(Clock.Now)), ("$i", approvalId));
             Journal.Audit(wc, tx, Clock, actor, def.Name, null, args, "ok");
             if (idem != null) Db.Exec(wc, tx, "INSERT OR IGNORE INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
                 ("$k", idem), ("$p", actor.PrincipalId), ("$c", def.Name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
@@ -210,21 +228,48 @@ public sealed partial class Platform
         return r;
     }
 
-    private void CheckApproval(SqliteConnection c, Actor actor, string action, string scope, JsonObject args, string? approvalId)
+    private static void CheckApprovalRequired(string scope, string action, JsonObject args)
+        => throw new ApprovalRequiredException(action, scope, args, Ids.Sha256(action + "\n" + J.Canonical(args)));
+
+    /// <summary>
+    /// Verifies hash/status/expiry and consumes the approval in one UPDATE that must affect exactly one row (R49).
+    /// Call inside the same IMMEDIATE transaction as a mutate effect, or in a committed write before an external effect.
+    /// </summary>
+    private void ConsumeApproval(SqliteConnection c, SqliteTransaction tx, Actor actor, string action, JsonObject args, string approvalId)
     {
         var hash = Ids.Sha256(action + "\n" + J.Canonical(args));
-        if (approvalId != null)
-        {
-            var a = Db.Row(c, null, "SELECT * FROM approvals WHERE id=$i", ("$i", approvalId));
-            if (a == null) throw new DomainException("approval_invalid", "Unknown approval", 403);
-            if ((string)a["requester_id"]! != actor.PrincipalId || (string)a["action"]! != action || (string)a["params_hash"]! != hash)
-                throw new DomainException("approval_mismatch", "Approval is bound to another identity, action or parameters", 403);
-            if (a["used_at"] != null) throw new DomainException("approval_replayed", "Approval already used", 403);
-            if ((string)a["state"]! != "approved") throw new DomainException("approval_pending", $"Approval {approvalId} is {(string)a["state"]!}", 409);
-            if (a["expires_at"] is string e && string.CompareOrdinal(e, Ids.Ts(Clock.Now)) <= 0) throw new DomainException("approval_expired", "Approval expired", 403);
-            return;
-        }
-        throw new ApprovalRequiredException(action, scope, args, hash);
+        var now = Ids.Ts(Clock.Now);
+        var a = Db.Row(c, tx, "SELECT * FROM approvals WHERE id=$i", ("$i", approvalId));
+        if (a == null) throw new DomainException("approval_invalid", "Unknown approval", 403);
+        if ((string)a["requester_id"]! != actor.PrincipalId || (string)a["action"]! != action || (string)a["params_hash"]! != hash)
+            throw new DomainException("approval_mismatch", "Approval is bound to another identity, action or parameters", 403);
+        if (a["used_at"] != null || (string)a["state"]! == "used")
+            throw new DomainException("approval_replayed", "Approval already used", 403);
+        if ((string)a["state"]! == "expired")
+            throw new DomainException("approval_expired", "Approval expired", 403);
+        if ((string)a["state"]! != "approved")
+            throw new DomainException("approval_pending", $"Approval {approvalId} is {(string)a["state"]!}", 409);
+        if (a["expires_at"] is string exp && string.CompareOrdinal(exp, now) <= 0)
+            throw new DomainException("approval_expired", "Approval expired", 403);
+
+        // R49: consume only when still approved and unused; NULL expires_at means no deadline (SQLite NULL > now is false).
+        var n = Db.Exec(c, tx, """
+            UPDATE approvals SET used_at=$n, state='used'
+            WHERE id=$i AND state='approved' AND used_at IS NULL
+              AND (expires_at IS NULL OR expires_at > $now)
+              AND requester_id=$r AND action=$a AND params_hash=$h
+            """,
+            ("$n", now), ("$i", approvalId), ("$r", actor.PrincipalId), ("$a", action), ("$h", hash), ("$now", now));
+        if (n != 1)
+            throw new DomainException("approval_replayed", "Approval already used", 403);
+    }
+
+    /// <summary>Marks pending approvals past <c>expires_at</c> as expired and ends their waiting runs (R49).</summary>
+    public int ExpireDueApprovals()
+    {
+        var n = Db.Write(ExpireDueApprovals);
+        if (n > 0) NotifyEvents();
+        return n;
     }
 
     /// <summary>Creates (or reuses a pending) approval request bound to exact action+params+identity.</summary>

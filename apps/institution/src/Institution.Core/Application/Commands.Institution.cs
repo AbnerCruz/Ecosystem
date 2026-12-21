@@ -222,6 +222,9 @@ public sealed partial class Platform
                 var id = J.Req(a, "id"); var row = Must(x.C, x.Tx, "agents", id); CheckVersion(row, a);
                 if (J.Opt(a, "provider_id") is string pid) Must(x.C, x.Tx, "providers", pid);
                 var instr = J.Opt(a, "instructions");
+                // R49: an agent cannot rewrite its own instructions even with agents.update on its org.
+                if (instr != null && id == x.Actor.PrincipalId)
+                    throw new DomainException("forbidden", "An agent cannot rewrite its own instructions", 403);
                 Db.Exec(x.C, x.Tx, """
                     UPDATE agents SET description=COALESCE($d,description), instructions=COALESCE($in,instructions),
                       instructions_version=instructions_version + (CASE WHEN $in IS NULL OR $in=instructions THEN 0 ELSE 1 END),
@@ -321,9 +324,14 @@ public sealed partial class Platform
         Add(new("approvals.decide", "Approve or reject a pending approval.", Sch.Obj(["id", "decision"], ("id", Sch.Str()), ("decision", Sch.Enum("", "approved", "rejected")), ("note", Sch.Str(max: 2000))),
             Mode.Mutate, Auth.Owner, (x, a) =>
             {
+                // R49: expire overdue pending approvals (and their waits) before accepting a decision.
+                ExpireDueApprovals(x.C, x.Tx!);
                 var ap = Must(x.C, x.Tx, "approvals", J.Req(a, "id"));
+                if ((string)ap["state"]! == "expired") throw new DomainException("approval_expired", "Approval expired", 403);
                 if ((string)ap["state"]! != "pending") throw new DomainException("not_pending", "Approval is not pending", 409);
                 if ((string)ap["requester_id"]! == x.Actor.PrincipalId) throw new DomainException("forbidden", "Cannot decide own request", 403);
+                if (ap["expires_at"] is string exp && string.CompareOrdinal(exp, x.Now) <= 0)
+                    throw new DomainException("approval_expired", "Approval expired", 403);
                 Db.Exec(x.C, x.Tx, "UPDATE approvals SET state=$s, decided_by=$d, decided_at=$t, version=version+1 WHERE id=$i", ("$s", J.Req(a, "decision")), ("$d", x.Actor.PrincipalId), ("$t", x.Now), ("$i", ap["id"]));
                 x.Event("approval.decided", (string)ap["id"]!, null, new JsonObject { ["decision"] = J.Req(a, "decision"), ["execution_id"] = ap["execution_id"] as string });
                 if (ap["execution_id"] is string ex) ResumeExecution(x.C, x.Tx!, ex, "approval " + J.Req(a, "decision"));
