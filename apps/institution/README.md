@@ -7,8 +7,8 @@ O dono compõe livremente organizações, unidades, relações, agentes, autorid
 - **Servidor:** C# (.NET 10) com SQLite, em `src/Institution.Server`. O binário se chama `institution`.
 - **Cliente:** Android nativo, em `src/Institution.Android`.
 - **Núcleo:** `src/Institution.Core`. Inclui o domínio, a fila durável, o sandbox, o adaptador de modelos e o loop de agentes.
-- **Testes:** `tests/Institution.Tests`, uma suíte de aceitação com 44 testes.
-- **Decisão arquitetural:** [ADR-0052](../../docs/adr/0052-instituicao-produto-e-runtime-proprio.md). A decisão pendente é a DEC-0070.
+- **Testes:** `tests/Institution.Tests`, uma suíte de aceitação com 93 testes (verificado em 2026-12-21 no commit `addcf51ca` com `dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo`: 88 passou, 5 pulados por ausência de bubblewrap).
+- **Decisão arquitetural:** [ADR-0052](../../docs/adr/0052-instituicao-produto-e-runtime-proprio.md). DEC-0070 está `decided` (03/12/2026, opção A: loop próprio, sem extração; `consequencesApplied: true`).
 
 ## Começar
 
