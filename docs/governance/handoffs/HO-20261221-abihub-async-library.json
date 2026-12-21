@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-async-library",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T06:41:25.807Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "710fbac11dba534e6c50546a4d759efc9abbd657",
+  "commit": "0d52b4faf265777da2c6f6ce459ce6e23aff67f7",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/tests/Hub.Tests/SnapshotPolicyTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-async-library.json"
+  ],
+  "work_completed": [
+    "P40. A biblioteca lê e interpreta o cache uma única vez em segundo plano, exibe a prévia antes da rede e descarta resultados cancelados. Na recriação durante uma transferência restaura só o catálogo salvo. O histórico reaproveitado fica separado da resposta usada para validar instalações."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run --project tests/Hub.Tests --no-restore em Debug e Release a partir de apps/hub",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0d52b4faf265777da2c6f6ce459ce6e23aff67f7",
+      "evidence": "321/321 em cada configuração com xUnit v3 em processo e SDK 10.0.405. Sete casos novos cobrem leitura única fora da thread chamadora, recriação durante transferência, falha de rede, dois cancelamentos, arquivo ausente e resposta parcial."
+    },
+    {
+      "check": "CI no head e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1197/checks"
+    }
+  ],
+  "known_issues": [
+    "Sem teste em aparelho Android nesta revisão. A causa do timeout da alfa assinada a partir de cb99f3b6 ainda precisa ser isolada. A gravação final permanece na UI."
+  ],
+  "blockers": [
+    "Composição em rascunho sobre #1178. Nenhuma alteração na assinatura ou na publicação."
+  ],
+  "next_actions": [
+    "Medir duas partidas online do mesmo APK em Android 13 ARM64, com e sem cache, validar entrada e recriação durante transferência. Recolher diagnósticos em caso de timeout."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Cache nunca autoriza instalação e não substitui fonte atual."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste do núcleo separado da prova Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Casos reproduzíveis com dados sintéticos e nenhuma afirmação de publicação."
+    }
+  ]
+}
