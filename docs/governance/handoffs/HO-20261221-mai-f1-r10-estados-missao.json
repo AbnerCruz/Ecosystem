@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r10-estados-missao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:35:00Z",
+  "timestamp": "2026-12-21T13:15:00Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -31,20 +31,21 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "dotnet test tests/Institution.Tests: 92 passed, 5 skipped (bubblewrap ausente), 0 failed. Quatro novos casos R10 passaram via runner in-process (-method '*MissionFailure*'). Modelo scripted/FailingModel e SQLite local.",
-      "tested_commit": "b2ceed2d49a40cf198d92d47a4bee60fe4cf790f"
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
       "evidence": "22 checks PASS na árvore local com as mudanças.",
-      "tested_commit": "b2ceed2d49a40cf198d92d47a4bee60fe4cf790f"
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Será revalidado após o commit do handoff; classificação esperada routine (só institution + handoff)."
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[institution], handoff reconhecido. base-root=combined-root=. com a lista de arquivos do PR.",
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
     }
   ],
   "known_issues": [
