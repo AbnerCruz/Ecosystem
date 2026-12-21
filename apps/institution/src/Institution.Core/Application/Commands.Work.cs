@@ -210,8 +210,35 @@ public sealed partial class Platform
             // Cross-organization delegation needs explicit authority in the assignee's organization too.
             if (home != null && (morg == null || !Authz.Ancestors(x.C, x.Tx, home).Contains(morg))) x.Require("missions.assign", home);
         }
+        var prev = (string)m["state"]!;
+        var prevAssignee = m["assignee_id"] as string;
         Db.Exec(x.C, x.Tx, "UPDATE missions SET assignee_id=$a, updated_at=$n, version=version+1 WHERE id=$i", ("$a", assignee), ("$n", x.Now), ("$i", missionId));
         x.Event("mission.assigned", missionId, m["organization_id"] as string, new JsonObject { ["assignee_id"] = assignee });
+        // Reassignment after failure/block reopens from preserved progress (checkpoint stays on prior executions).
+        // Resume only the waiting run of the same assignee; a different agent gets a fresh wake via Refresh.
+        if (prev is "failed" or "blocked" or "waiting_approval")
+        {
+            if (prevAssignee == assignee)
+            {
+                var waiting = Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting' AND agent_id=$a", ("$m", missionId), ("$a", assignee));
+                if (waiting.Count > 0)
+                {
+                    foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned");
+                }
+                else
+                {
+                    SetMissionState(x, missionId, "ready", "reassigned after " + prev);
+                    Db.Exec(x.C, x.Tx, "UPDATE missions SET result=NULL WHERE id=$i", ("$i", missionId));
+                }
+            }
+            else
+            {
+                foreach (var e in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting'", ("$m", missionId)))
+                    CancelExecution(x, (string)e["id"]!, "mission reassigned to " + assignee);
+                SetMissionState(x, missionId, "ready", "reassigned after " + prev);
+                Db.Exec(x.C, x.Tx, "UPDATE missions SET result=NULL WHERE id=$i", ("$i", missionId));
+            }
+        }
         Refresh(x, missionId, wake: true);
     }
 
@@ -258,6 +285,49 @@ public sealed partial class Platform
         x.Event("mission." + state, id, OrgOf(x.C, x.Tx, "missions", id), new JsonObject { ["note"] = note });
         if (state == "done")
             foreach (var r in Db.Rows(x.C, x.Tx, "SELECT mission_id FROM mission_deps WHERE depends_on=$i", ("$i", id))) Refresh(x, (string)r["mission_id"]!);
+    }
+
+    /// <summary>
+    /// Propagates an execution outcome onto its mission (R10): failed → failed, approval wait → waiting_approval,
+    /// other waits → blocked, resume → in_progress. Cause is stored in missions.result (no schema change).
+    /// Checkpoint and progress on the execution are left untouched.
+    /// </summary>
+    internal void ApplyMissionFromExecution(SqliteConnection c, SqliteTransaction tx, string executionId, string outcome, string? cause)
+    {
+        var mid = Db.Scalar(c, tx, "SELECT mission_id FROM executions WHERE id=$i", ("$i", executionId)) as string;
+        if (string.IsNullOrEmpty(mid)) return;
+        var m = Db.Row(c, tx, "SELECT state, result FROM missions WHERE id=$i", ("$i", mid));
+        if (m == null) return;
+        var st = (string)m["state"]!;
+        if (st is "done" or "cancelled" or "review") return;
+
+        string target;
+        string? persistCause;
+        if (outcome == "failed")
+        {
+            target = "failed";
+            persistCause = cause;
+        }
+        else if (outcome == "waiting")
+        {
+            target = cause != null && cause.StartsWith("approval:", StringComparison.Ordinal) ? "waiting_approval" : "blocked";
+            persistCause = cause;
+        }
+        else if (outcome == "resumed")
+        {
+            if (st is not ("blocked" or "waiting_approval")) return;
+            target = "in_progress";
+            persistCause = null;
+        }
+        else return;
+
+        var prevCause = m["result"] as string;
+        if (target == st && string.Equals(prevCause, persistCause, StringComparison.Ordinal)) return;
+
+        Db.Exec(c, tx, "UPDATE missions SET state=$s, result=$r, updated_at=$n, version=version+1 WHERE id=$i",
+            ("$s", target), ("$r", persistCause), ("$n", Ids.Ts(Clock.Now)), ("$i", mid));
+        Journal.Event(c, tx, Clock, "mission." + target, null, mid, OrgOf(c, tx, "missions", mid),
+            new JsonObject { ["note"] = cause, ["execution_id"] = executionId, ["outcome"] = outcome });
     }
 
     internal static JsonObject GetMission(SqliteConnection c, SqliteTransaction? tx, string id)
@@ -333,6 +403,7 @@ public sealed partial class Platform
         {
             Db.Exec(c, tx, "UPDATE executions SET state='queued', wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));
             LogExec(c, tx, execId, "resumed", new JsonObject { ["why"] = why }, Ids.Ts(Clock.Now));
+            ApplyMissionFromExecution(c, tx, execId, "resumed", why);
         }
     }
 
