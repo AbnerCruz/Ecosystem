@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261214-f4-numa-auditoria-p24",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:09:58Z",
+  "timestamp": "2026-12-21T13:12:23Z",
   "agent": {
     "id": "doug",
     "kind": "ai-agent"
@@ -39,8 +39,8 @@
     {
       "check": "Urbe.Client.Tests completo nesta VM",
       "kind": "automated",
-      "result": "partial",
-      "evidence": "781 passaram, 4 pulados (LibreOffice/poppler). 1 falha VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames também falha em origin/main nesta VM (fonte local). Não é regressão desta frente.",
+      "result": "failed",
+      "evidence": "Urbe.Client.Tests: 781 passaram, 4 pulados. Falhou VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames; o mesmo teste falha em origin/main nesta VM. Headless não é aparelho.",
       "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
     },
     {
