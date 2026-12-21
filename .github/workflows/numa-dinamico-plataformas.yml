@@ -1,0 +1,77 @@
+name: numa-dinamico-plataformas
+
+# P60 review evidence only. This workflow creates no tag, release or public
+# asset and does not change the Urbe beta stage. macOS/iOS remain deferred by
+# DEC-0075-B; Web still requires its architecture/head instead of a probe.
+on:
+  pull_request:
+    paths:
+      - 'apps/urbe/csharp/**'
+      - '.github/workflows/numa-dinamico-plataformas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    name: Numa Linux x64 — package and open smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/urbe/csharp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify deterministic packager without rebuilding
+        run: bash tools/test-package-linux.sh
+
+      - name: Read the existing beta version without changing its stage
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 - <<'PY'
+          from xml.etree import ElementTree as ET
+          print(ET.parse('src/Urbe.Android/Urbe.Android.csproj').getroot().findtext('.//UrbeBetaVersion'))
+          PY
+          )"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z][A-Za-z0-9.-]*$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Publish and package the portable Linux head
+        run: bash tools/package-linux.sh '${{ steps.version.outputs.version }}' artifacts/linux-review
+
+      - name: Verify archive contents and opening under Xvfb
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb
+          mkdir -p artifacts/linux-smoke
+          tar -xzf "artifacts/linux-review/Urbe-CSharp-${{ steps.version.outputs.version }}-Linux-x64.tar.gz" -C artifacts/linux-smoke
+          (cd artifacts/linux-smoke && sha256sum -c MANIFEST.SHA256)
+          set +e
+          xvfb-run -a timeout 8s artifacts/linux-smoke/Urbe > artifacts/linux-review/open-smoke.log 2>&1
+          status=$?
+          set -e
+          if [[ "$status" -ne 124 ]]; then
+            echo "Urbe did not remain open for the smoke interval (status $status)" >&2
+            cat artifacts/linux-review/open-smoke.log >&2
+            exit 1
+          fi
+
+      - name: Preserve review artifact (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-linux-x64-review-${{ github.sha }}
+          path: |
+            apps/urbe/csharp/artifacts/linux-review/Urbe-CSharp-${{ steps.version.outputs.version }}-Linux-x64.tar.gz
+            apps/urbe/csharp/artifacts/linux-review/SHA256SUMS-Linux.txt
+            apps/urbe/csharp/artifacts/linux-review/open-smoke.log
+          if-no-files-found: error
+          retention-days: 14
