@@ -39,6 +39,7 @@ public sealed class SpaceHistoryTests : IDisposable
     [InlineData("DELETE FROM meta WHERE k='schema'")]
     [InlineData("UPDATE meta SET v='999' WHERE k='schema'")]
     [InlineData("DROP TABLE receipts")]
+    [InlineData("ALTER TABLE receipts RENAME COLUMN space TO other_space")]
     [InlineData("ALTER TABLE log RENAME COLUMN space TO other_space")]
     public void IncompleteOrUnsupportedHistoryCannotBeTreatedAsEmpty(string damage)
     {
@@ -50,6 +51,27 @@ public sealed class SpaceHistoryTests : IDisposable
         Assert.Null(history.Spaces());
         Assert.Equal(ProvisionResult.HistoryUnknown, authority.Provision("new-owner", "space-a", history));
         Assert.Null(authority.OwnerOf("space-a"));
+    }
+
+    [Fact]
+    public void ReceiptsSurvivingAPartialRestorePreventImplicitOwnership()
+    {
+        using (var store = new SyncStore(HistoryPath, 1024)) { }
+        Execute("""
+            INSERT INTO receipts(space,replica,op,fingerprint,outcome,record_id,seq) VALUES
+                ('space-a','rep','op1','fp1','accepted','id',1),
+                ('space-a','rep','op2','fp2','accepted','id',2)
+            """);
+        var history = new SyncDatabaseHistory(HistoryPath);
+        var authority = Authority;
+        Assert.True(history.HasHistory("space-a"));
+        Assert.False(history.HasHistory("space-b"));
+        Assert.Equal(new[] { "space-a" }, history.Spaces());
+        Assert.Equal(ProvisionResult.HistoryWithoutOwner, authority.Provision("new-owner", "space-a", history));
+        Assert.Null(authority.OwnerOf("space-a"));
+        Assert.Empty(authority.For("new-owner"));
+        Assert.Equal(new[] { "space-a" }, authority.Unowned(history));
+        Assert.Equal(ProvisionResult.Created, authority.Provision("new-owner", "space-b", history));
     }
 
     [Fact]

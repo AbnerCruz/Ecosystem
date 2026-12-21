@@ -68,7 +68,9 @@ da raiz privada. Não copiar bases entre diretórios nem permitir que terceiros 
 A consulta de histórico utilizada ao atribuir um proprietário exige as cinco tabelas do SyncStore
 e um marcador `meta.schema` suportado. Ausência, formato desconhecido ou erro ao consultar os
 registros significam histórico desconhecido (`HistoryUnknown`), não espaço vazio; o provisionamento
-não cria proprietário nesse caso. O marcador identifica o formato esperado, não autentica a origem
+não cria proprietário nesse caso. Se uma restauração parcial conservar apenas recibos de
+idempotência, o espaço continua na lista de espaços com histórico e requer atribuição explícita.
+O marcador identifica o formato esperado, não autentica a origem
 do arquivo: a raiz privada e a custódia continuam indispensáveis.
 O host verificado exige as duas bases provisionadas. Para uma instância nova, o operador inicializa
 explicitamente o histórico em `VerifiedSyncHost.HistoryPath` e a autorização em

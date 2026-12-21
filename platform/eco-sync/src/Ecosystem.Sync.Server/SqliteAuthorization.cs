@@ -253,7 +253,7 @@ public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
         try
         {
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p UNION ALL SELECT 1 FROM spaces WHERE space=$p AND head_seq > 0 LIMIT 1";
+            cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p UNION ALL SELECT 1 FROM receipts WHERE space=$p UNION ALL SELECT 1 FROM spaces WHERE space=$p AND head_seq > 0 LIMIT 1";
             cmd.Parameters.AddWithValue("$p", space);
             return cmd.ExecuteScalar() is not null;
         }
@@ -267,7 +267,7 @@ public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
         try
         {
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT space FROM log UNION SELECT space FROM records UNION SELECT space FROM spaces WHERE head_seq > 0 ORDER BY 1";
+            cmd.CommandText = "SELECT space FROM log UNION SELECT space FROM records UNION SELECT space FROM receipts UNION SELECT space FROM spaces WHERE head_seq > 0 ORDER BY 1";
             using var rd = cmd.ExecuteReader();
             var list = new List<string>();
             while (rd.Read())
