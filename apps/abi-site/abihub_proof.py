@@ -20,12 +20,30 @@ def launches(digest):
     return tuple(f'PASS launch {n} {identity}' for n in (1, 2))
 
 
-def download_markup(digest=None):
+def manifest_version(name, raw_code):
+    if not re.fullmatch('[1-9][0-9]{0,9}', raw_code):
+        raise ValueError('Invalid version code')
+    code = int(raw_code)
+    return code, release_label(name, code)
+
+
+def release_label(name, code):
+    # Only canonical manifest values can be rendered or recognized on withdrawal.
+    if (not eligible_name(name) or not re.fullmatch(r'[A-Za-z0-9._+-]{1,128}', name)
+            or type(code) is not int or not 6 < code <= 2147483647):
+        raise ValueError('Invalid release version')
+    return f'<small>Versão {name} · compilação {code}</small>'
+
+
+def download_markup(digest=None, *, label=None):
     """The only fragments that change between a clean site and a pilot release."""
     if digest is None:
         return ('<a class="cta" href="/atualizacoes/">Acompanhar o lançamento →</a>',
                 '<p>O primeiro APK assinado do Abihub ainda não está disponível neste site.</p>')
     button = f'<a class="cta" href="/{APK}" download>Baixar Abihub ↓</a>'
+    # Retain the exact prior fragments for withdrawal of legacy pages only.
+    if label:
+        button += '<br>' + label
     return button, ('<h2>Abihub · Piloto Android</h2><p>Cadastro e login da Conta Abi. '
                     'A recuperação por e-mail ainda não está disponível.</p>'
                     f'{button}<p>SHA-256 do APK</p><code>{digest}</code>')

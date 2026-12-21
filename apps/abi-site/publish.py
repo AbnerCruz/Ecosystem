@@ -14,7 +14,8 @@ import sys
 from tempfile import TemporaryDirectory, mkdtemp
 from types import MappingProxyType
 
-from abihub_proof import APK, CERT, PACKAGE, PROBE, eligible_name, download_markup, launches
+from abihub_proof import (APK, CERT, PACKAGE, PROBE, eligible_name, download_markup,
+                          launches, manifest_version, release_label)
 
 BUILD = Path(__file__).resolve().with_name('build.py')
 PAGES = {'/': 'index.html', '/docs/abihub/': 'docs/abihub/index.html',
@@ -92,8 +93,12 @@ def prepare(signed, work):
         return subprocess.check_output(['apkanalyzer', 'manifest', field, apk],
                                        cwd=work, text=True).strip()
 
-    code, name = manifest('version-code'), manifest('version-name')
-    if not re.fullmatch('[1-9][0-9]*', code) or int(code) <= 6 or not eligible_name(name) or digest == V6:
+    name = manifest('version-name')
+    try:
+        code, _ = manifest_version(name, manifest('version-code'))
+    except ValueError as error:
+        raise Refused('Non-eligible pilot version') from error
+    if digest == V6:
         raise Refused('Non-eligible pilot version')
     if apk.read_bytes() != payload:
         raise Refused('Input changed during manifest check')
@@ -102,7 +107,9 @@ def prepare(signed, work):
     files = _read(work / 'public')
     if starts != launches(digest) or files.get(APK) != payload or _sha(PROBE.read_bytes()) != probe_hash:
         raise Refused('No matching fresh launch proof')
-    return Evidence(PACKAGE, int(code), name, CERT, digest, starts, probe_hash, _site_hash(files))
+    evidence = Evidence(PACKAGE, code, name, CERT, digest, starts, probe_hash, _site_hash(files))
+    _check_labels(files, evidence)
+    return evidence
 
 
 def _validate_approval(digest, approval):
@@ -129,6 +136,18 @@ def _current_approval(digest, lookup):
     return approval
 
 
+def _check_labels(files, evidence):
+    try:
+        label = release_label(evidence.version_name, evidence.version_code)
+    except ValueError as error:
+        raise Refused('Invalid public version') from error
+    button, notes = download_markup(evidence.sha256, label=label)
+    for name in PAGES.values():
+        fragment = notes if name == PAGES['/atualizacoes/'] else button
+        if files.get(name, b'').count(fragment.encode()) != 1:
+            raise Refused('Site version differs from the approved manifest')
+
+
 def _checked(root, evidence, allowed=None):
     files = _read(root, allowed)
     if (not files.get(APK) or _sha(files[APK]) != evidence.sha256 or
@@ -136,6 +155,7 @@ def _checked(root, evidence, allowed=None):
             f'<code>{evidence.sha256}</code>'.encode() not in files[PAGES['/atualizacoes/']] or
             _site_hash(files) != evidence.site_sha256):
         raise Refused('Site differs from the approved builder output')
+    _check_labels(files, evidence)
     return files
 
 
@@ -218,7 +238,17 @@ def _withdraw(live, clean, blank, current, get):
 def _generated_release_pages(blank, current, digest):
     """Recognize only the exact three generated release pages."""
     button, notes = download_markup()
-    release_button, release_notes = download_markup(digest)
+    # Reconstruct, never trust or copy HTML. Only exact whole pages qualify.
+    label = None
+    if digest != V6:
+        match = re.search(r'<small>Versão ([A-Za-z0-9._+-]{1,128}) · compilação ([1-9][0-9]{0,9})</small>'.encode(),
+                          current[PAGES['/atualizacoes/']])
+        if match:
+            try:
+                label = release_label(match[1].decode('ascii'), int(match[2]))
+            except ValueError:
+                return False
+    release_button, release_notes = download_markup(digest, label=label)
     for name in PAGES.values():
         old, new = ((notes, release_notes) if name == PAGES['/atualizacoes/']
                     else (button, release_button))

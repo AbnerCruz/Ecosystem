@@ -30,6 +30,47 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(newest.sha256, self.poll())
         self.assertEqual(newest.sha256, p._sha((c.live / p.APK).read_bytes()))
         p._checked(c.live, newest)
+        for url, name in p.PAGES.items():
+            body = (c.live / name).read_bytes()
+            self.assertEqual((200, body), c.get(url, len(body)))
+            self.assertIn(f'Versão {newest.version_name} · compilação 9'.encode(), body)
+            self.assertNotIn('compilação 7'.encode(), body)
+
+    def test_fresh_approval_cannot_mislabel_the_frozen_download(self):
+        c = self.c
+        for change in ({'version_name': 'other'}, {'version_code': 11}):
+            with self.subTest(change=change), self.assertRaises(p.Refused):
+                p._checked(c.work / 'public', replace(c.records[DIGEST].evidence, **change))
+
+    def test_old_public_label_rolls_back_then_retries_the_entire_release(self):
+        c = self.c
+        self.poll()
+        prior = p._read(c.live)
+        newest = c.next_record(8)
+        get = c.get
+        def stale_version(path, limit):
+            status, data = get(path, limit)
+            if path == '/docs/abihub/':
+                data = data.replace('compilação 8'.encode(), 'compilação 7'.encode())
+            return status, data
+        c.get = stale_version
+        with self.assertRaisesRegex(p.Refused, 'External site differs'):
+            self.poll()
+        self.assertEqual(prior, p._read(c.live))
+        c.get = get
+        self.assertEqual(newest.sha256, self.poll())
+        p._checked(c.live, newest)
+
+    def test_revocation_cannot_replace_a_manually_edited_version_page(self):
+        c = self.c
+        self.poll()
+        page = c.live / 'index.html'
+        page.write_text(page.read_text().replace('compilação 7', 'compilação 8'))
+        custom = p._read(c.live)
+        c.records[DIGEST] = None
+        with self.assertRaisesRegex(p.Refused, 'Unrecognized site'):
+            self.poll()
+        self.assertEqual(custom, p._read(c.live))
 
     def test_same_code_conflict_stops_before_switch(self):
         c = self.c

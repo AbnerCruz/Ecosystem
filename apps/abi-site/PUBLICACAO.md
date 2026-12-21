@@ -74,6 +74,21 @@ usar a nova revisão.
 
 ## Contrato das chamadas
 
+A página inicial, o guia de instalação e a página de atualizações exibem
+`versionName` e `versionCode` ao lado do mesmo link `/Abihub.apk`. Assim é
+possível distinguir duas compilações mesmo que o nome visível seja igual.
+Ambos os dados vêm do manifesto dos bytes assinados. O gerador aceita para
+exibição nomes de 1 a 128 caracteres ASCII entre letras, dígitos, ponto,
+sublinhado, sinal de mais e hífen, sujeitos ao bloqueio de desenvolvimento.
+O código deve ser decimal canônico de 7 a 2147483647.
+
+A preparação e o receptor conferem os rótulos das três páginas contra a
+evidência. Uma página externa que ainda exiba a versão antiga reprova a
+troca mesmo que o APK esteja correto. O novo HTML muda o hash da árvore.
+Preparar e aprovar a saída completa antes de usá-la. Não editar uma saída
+aprovada. O reconhecimento das páginas antigas permanece disponível para
+retirada. A página sem download não anuncia versão.
+
 - O evento de aprovação chama `send_approved(work, evidence, lookup, transfer, get)`.
   `lookup(sha256)` consulta a aprovação vigente e retorna `Approval(reference, evidence)`
   ou `None` quando o registro autenticado confirma que não há aprovação vigente.

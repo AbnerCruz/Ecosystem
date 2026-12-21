@@ -30,13 +30,16 @@ class SiteBuildTests(unittest.TestCase):
         self.apk.write_bytes(PAYLOAD)
         self.site = Path('public')
 
-    def build(self, proof, signer=PIN, replace_input=False, version="0.0.1-alpha.1"):
+    def build(self, proof, signer=PIN, replace_input=False, version="0.0.1-alpha.1", code="9"):
         def tool(cmd, *, text):
             self.assertTrue(text)
             if cmd[0] == 'apksigner':
                 self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
                 return f'Signer #1 certificate SHA-256 digest: {signer}\n'
             if cmd[0] == 'apkanalyzer':
+                if cmd[1:3] == ['manifest', 'version-code']:
+                    self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
+                    return code + '\n'
                 self.assertEqual(['manifest', 'version-name'], cmd[1:3])
                 self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
                 return version + '\n'
@@ -83,6 +86,22 @@ class SiteBuildTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'Unexpected signer'):
             self.build(launches(), signer='0' * 64)
         self.assertFalse(self.site.exists())
+
+    def test_site_shows_the_verified_version_on_every_download_page(self):
+        self.build(launches(), version='0.0.1-alpha.1', code='9')
+        for page in ('index.html', 'docs/abihub/index.html', 'atualizacoes/index.html'):
+            body = (self.site / page).read_text()
+            self.assertEqual(1, body.count('Versão 0.0.1-alpha.1 · compilação 9'))
+            self.assertEqual(1, body.count('href="/Abihub.apk"'))
+
+    def test_unusable_manifest_labels_and_old_codes_stop_before_generation(self):
+        for version, code in [('0.0.1-alpha.1', '6'), ('1.0', '07'), ('1.0', '8.0'),
+                              ('1.0<script>', '9'), ('1.0\nextra', '9')]:
+            with self.subTest(version=version, code=code), tempfile.TemporaryDirectory() as folder, chdir(folder):
+                self.apk.write_bytes(PAYLOAD)
+                with self.assertRaisesRegex(SystemExit, 'version'):
+                    self.build(launches(), version=version, code=code)
+                self.assertFalse(self.site.exists())
 
     def test_only_the_checked_bytes_are_in_the_output(self):
         self.assertEqual(launches(), self.build(launches(), replace_input=True))

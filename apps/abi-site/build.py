@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import hashlib
 import subprocess
 
-from abihub_proof import APK, CERT, PROBE, eligible_name, download_markup, launches
+from abihub_proof import APK, CERT, PROBE, manifest_version, download_markup, launches
 
 
 def check_release(payload, digest):
@@ -22,8 +22,12 @@ def check_release(payload, digest):
                 raise SystemExit('Unexpected signer')
             name = subprocess.check_output(
                 ['apkanalyzer', 'manifest', 'version-name', str(candidate)], text=True).strip()
-            if not eligible_name(name):
-                raise SystemExit('Non-eligible pilot version')
+            code = subprocess.check_output(
+                ['apkanalyzer', 'manifest', 'version-code', str(candidate)], text=True).strip()
+            try:
+                _, label = manifest_version(name, code)
+            except ValueError:
+                raise SystemExit('Non-eligible pilot version') from None
             lines = subprocess.check_output(
                 ['bash', str(PROBE), str(candidate), digest], text=True).splitlines()
         except (OSError, subprocess.CalledProcessError) as exc:
@@ -32,6 +36,7 @@ def check_release(payload, digest):
     if proof != launches(digest):
         raise SystemExit('Missing or mismatched Abihub launch receipts')
     print(*proof, sep='\n')
+    return label
 
 
 root=Path('public')
@@ -41,7 +46,7 @@ release=apk.is_file()
 if release:
     payload = apk.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
-    check_release(payload, digest)
+    label = check_release(payload, digest)
 root.mkdir()
 if release:
     (root / apk.name).write_bytes(payload)
@@ -57,7 +62,7 @@ def page(path,title,body):
     dest=root/path/'index.html'
     dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_text(f'''<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · Abi</title><link rel="stylesheet" href="/abi.css"><body><header><a class="logo" href="/">Abi</a><nav><a href="/apps/">Aplicativos</a><a href="/docs/">Guias</a><a href="/atualizacoes/">Atualizações</a></nav></header><main>{body}</main><footer><a href="/">Abi</a><a href="/docs/conta/">Conta Abi</a><a href="/docs/abihub/">Instalação do Abihub</a></footer></body></html>''')
-cta, notes = download_markup(digest if release else None)
+cta, notes = download_markup(digest, label=label) if release else download_markup()
 art='<svg viewBox="0 0 320 320" aria-hidden="true">'+''.join(f'<g transform="translate(160 160) rotate({i*72})"><rect x="-41" y="-146" width="82" height="119" rx="39" fill="{c}"/></g>' for i,c in enumerate(['#b8f8a2','#62d7a7','#ede59e','#79c9c1','#f1f5de']))+'<circle cx="160" cy="160" r="19" fill="#fff"/></svg>'
 cards='';guides=''
 for name,kind,intro,detail,source in products:
