@@ -6,7 +6,58 @@ namespace HubApp;
 // One process-local browser round trip. Never persist the PKCE verifier or the callback URI.
 internal sealed class PilotBrowserLogin(TimeProvider clock)
 {
-    internal sealed record Binding(AccountSession Session, PilotIdentityConfiguration Profile);
+    internal sealed class Binding(AccountSession session, PilotIdentityConfiguration profile)
+    {
+        internal AccountSession Session { get; } = session;
+        internal PilotIdentityConfiguration Profile { get; } = profile;
+        private LoginStore? Login { get; init; }
+        internal bool IsBrowserLogin => Login is not null;
+
+        internal static Binding ForLogin(HttpClient client, IssuerEndpoints endpoints,
+            IRefreshTokenStore vault, PilotIdentityConfiguration profile)
+        {
+            if (vault.Load() is not null) throw new SessionException("pilot_session_already_present");
+            var login = new LoginStore(vault);
+            return new(new AccountSession(client, endpoints, login), profile) { Login = login };
+        }
+
+        internal void PersistLogin() =>
+            (Login ?? throw new SessionException("pilot_session_not_pending")).Persist();
+
+        internal void DiscardLogin() => Login?.Discard();
+    }
+
+    // AccountSession writes during the exchange. Keep that first write volatile
+    // until the final installation check. Later rotations go directly to the vault.
+    private sealed class LoginStore(IRefreshTokenStore vault) : IRefreshTokenStore
+    {
+        private readonly MemoryRefreshTokenStore _pending = new();
+        private bool _accepted;
+
+        public string? Load() => (_accepted ? vault : _pending).Load();
+        public void Save(string? value) => (_accepted ? vault : _pending).Save(value);
+        internal void Discard() => _pending.Save(null);
+
+        internal void Persist()
+        {
+            var value = _pending.Load();
+            if (string.IsNullOrWhiteSpace(value)) throw new SessionException("pilot_session_not_persisted");
+            if (vault.Load() is not null) throw new SessionException("pilot_session_already_present");
+            try
+            {
+                vault.Save(value);
+                if (vault.Load() != value) throw new SessionException("pilot_session_not_persisted");
+                _accepted = true;
+            }
+            catch
+            {
+                vault.Save(null);
+                throw;
+            }
+            finally { Discard(); }
+        }
+    }
+
     private sealed record Pending(Binding Owner, AuthorizationRequest Request, long Started);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile Pending? _pending;
@@ -22,6 +73,7 @@ internal sealed class PilotBrowserLogin(TimeProvider clock)
             _pending = null;
             var owner = await open(ct);
             ct.ThrowIfCancellationRequested();
+            if (!owner.IsBrowserLogin) throw new SessionException("pilot_login_store_required");
             if (owner.Session.State != SessionState.SignedOut)
                 throw new SessionException("pilot_session_already_present");
             var request = owner.Session.BeginLogin();
@@ -33,7 +85,7 @@ internal sealed class PilotBrowserLogin(TimeProvider clock)
         finally { _gate.Release(); }
     }
 
-    internal async Task<AccountSession?> CompleteAsync(string? address,
+    internal async Task<Binding?> CompleteAsync(string? address,
         Func<PilotIdentityConfiguration> verifyInstallation, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
@@ -69,7 +121,7 @@ internal sealed class PilotBrowserLogin(TimeProvider clock)
                 verifyInstallation() != profile) return null;
             var session = attempt.Owner.Session;
             await session.CompleteLoginAsync(attempt.Request, callback, ct);
-            return session;
+            return attempt.Owner;
         }
         finally { _gate.Release(); }
     }

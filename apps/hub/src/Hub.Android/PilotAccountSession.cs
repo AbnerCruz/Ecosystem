@@ -52,7 +52,7 @@ internal static class PilotAccountSession
     private static readonly PilotBrowserLogin Browser = new(TimeProvider.System);
 
     internal static Task BeginAsync(Activity activity, CancellationToken ct) =>
-        Browser.BeginAsync(token => OpenAsync(activity, token), url =>
+        Browser.BeginAsync(token => OpenAsync(activity, token, login: true), url =>
         {
             if (activity.IsFinishing || activity.IsDestroyed) throw new SessionException("pilot_activity_closed");
             activity.StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(url.AbsoluteUri)));
@@ -61,16 +61,9 @@ internal static class PilotAccountSession
     internal static async Task<bool> ReturnAsync(Context context, Intent? intent, CancellationToken ct)
     {
         if (intent?.Action != Intent.ActionView) return false;
-        PilotIdentityConfiguration? verified = null;
-        AndroidKeystoreRefreshTokenStore? store = null;
-        var session = await Browser.CompleteAsync(intent.DataString, () =>
-        {
-            verified = VerifyInstallation(context);
-            store = OpenStore(context, verified);
-            return verified;
-        }, ct);
-        if (session is null || verified is null || store is null) return false;
-        Lifetime.AcceptReturn(new(session, verified), store, () => VerifyInstallation(context));
+        var binding = await Browser.CompleteAsync(intent.DataString, () => VerifyInstallation(context), ct);
+        if (binding is null) return false;
+        Lifetime.AcceptReturn(binding, () => VerifyInstallation(context));
         return true;
     }
 
@@ -117,7 +110,7 @@ internal static class PilotAccountSession
     }
 
     private static async Task<PilotBrowserLogin.Binding> OpenAsync(Context context, CancellationToken ct,
-        IRefreshTokenStore? revocationStore = null)
+        IRefreshTokenStore? revocationStore = null, bool login = false)
     {
         var owner = context.ApplicationContext ?? throw new SessionException("pilot_context_missing");
         var profile = VerifyInstallation(owner);
@@ -127,6 +120,7 @@ internal static class PilotAccountSession
             .Any(endpoint => !profile.IsSameOrigin(endpoint)))
             throw new SessionException("pilot_issuer_endpoint_not_trusted");
         if (VerifyInstallation(owner) != profile) throw new SessionException("pilot_installation_changed");
+        if (login) return PilotBrowserLogin.Binding.ForLogin(Http, endpoints, OpenStore(owner, profile), profile);
         return new(new AccountSession(Http, endpoints,
             revocationStore ?? OpenStore(owner, profile)), profile);
     }

@@ -8,20 +8,23 @@ internal sealed class PilotSessionLifetime
 {
     private PilotBrowserLogin.Binding? _active;
 
-    internal void AcceptReturn(PilotBrowserLogin.Binding binding, IRefreshTokenStore store,
+    internal void AcceptReturn(PilotBrowserLogin.Binding binding,
         Func<PilotIdentityConfiguration> verify)
     {
         try
         {
             if (verify() != binding.Profile) throw new SessionException("pilot_installation_changed");
-            Accept(binding, store);
+            if (binding.Session.State != SessionState.SignedIn)
+                throw new SessionException("pilot_session_not_persisted");
+            binding.PersistLogin();
+            _active = binding;
         }
         catch
         {
             // Only a just-consumed login may be rolled back. Unrelated intents never get here.
             _active = null;
             binding.Session.Invalidate();
-            store.Save(null);
+            binding.DiscardLogin();
             throw;
         }
     }

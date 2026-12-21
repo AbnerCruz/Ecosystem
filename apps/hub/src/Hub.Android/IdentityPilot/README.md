@@ -29,6 +29,8 @@ Cada execução exige uma pasta `restore` ainda inexistente. Primeiro, o projeto
 
 Apenas no piloto Release com `EcoPilotAppLinkHost` fornecido o manifesto e a atividade permitem receber o retorno externo. O host precisa coincidir com o emissor aprovado. O Android deve verificar o domínio. A atividade reabre o Hub com um Intent explícito sem parâmetros de autorização somente após a troca válida e a conferência do cofre. Uma tentativa pendente pode ser cancelada. O retorno duplicado não reinicia o fluxo.
 
+A primeira credencial de renovação permanece em memória até a conferência final da instalação após a troca. Se o processo terminar antes dessa conferência, a entrada precisa ser reiniciada. O piloto preserva uma sessão que tenha surgido no cofre durante o login, confere a leitura após gravar e encaminha as renovações posteriores ao cofre.
+
 Ao voltar ao Hub, a tela reaproveita a sessão em memória ou pede a renovação pela credencial do Keystore. O estado local não comprova revogação remota em tempo real. O botão “Cancelar entrada” descarta apenas a tentativa aberta no navegador. Se o prazo de três minutos expirou, o toque informa a expiração. Uma tentativa já consumida deixa a sessão intacta.
 
 Ao encerrar a sessão, o piloto invalida o acesso em memória e remove a credencial persistida antes de consultar a rede. A cópia temporária serve apenas para tentar a revogação no mesmo perfil e é descartada ao fim da operação. Se o processo acabar durante a descoberta, a próxima abertura não restaura a sessão. A revogação no servidor pode continuar pendente. A saída não encerra os cookies do navegador.

@@ -18,20 +18,20 @@ foreach (var badIssuer in new[] { abiIssuer + "/other", abiIssuer.Replace("https
 using var http = new HttpClient(new NoNetwork());
 var issuer = new Uri("https://identity.invalid/");
 var profile = new PilotIdentityConfiguration(issuer, "synthetic-hub", new(issuer, "hub/account/callback"), "");
-var session = new AccountSession(http, new(new(issuer, "authorize"), new(issuer, "token"),
-    new(issuer, "revoke"), profile.ClientId, profile.Callback), new MemoryRefreshTokenStore());
+var initial = PilotBrowserLogin.Binding.ForLogin(http, new(new(issuer, "authorize"), new(issuer, "token"),
+    new(issuer, "revoke"), profile.ClientId, profile.Callback), new MemoryRefreshTokenStore(), profile);
 var login = new PilotBrowserLogin(TimeProvider.System);
 Uri? request = null;
-await login.BeginAsync(_ => Task.FromResult(new PilotBrowserLogin.Binding(session, profile)), url => request = url, default);
+await login.BeginAsync(_ => Task.FromResult(initial), url => request = url, default);
 if (!login.Waiting || request is null || !profile.IsSameOrigin(request) ||
     !request.Query.Contains("code_challenge_method=S256") || !request.Query.Contains("client_id=synthetic-hub"))
     throw new InvalidOperationException("Hub PKCE request missing");
 if (await login.CancelPendingAsync() != PilotBrowserLogin.CancelResult.Cancelled)
     throw new InvalidOperationException("Live attempt not cancelled");
-if (login.Waiting || session.State != SessionState.SignedOut) throw new InvalidOperationException("Pending login retained");
+if (login.Waiting || initial.Session.State != SessionState.SignedOut) throw new InvalidOperationException("Pending login retained");
 var clock = new ManualClock();
 var expiring = new PilotBrowserLogin(clock);
-await expiring.BeginAsync(_ => Task.FromResult(new PilotBrowserLogin.Binding(session, profile)), _ => { }, default);
+await expiring.BeginAsync(_ => Task.FromResult(initial), _ => { }, default);
 clock.Elapsed = TimeSpan.FromMinutes(3);
 if (expiring.Waiting || await expiring.CancelPendingAsync() != PilotBrowserLogin.CancelResult.Expired ||
     await expiring.CancelPendingAsync() != PilotBrowserLogin.CancelResult.None)
@@ -47,13 +47,21 @@ var endpoints = new IssuerEndpoints(new(issuer, "authorize"), new(issuer, "token
 Task<PilotBrowserLogin.Binding> Open(CancellationToken _) =>
     Task.FromResult(new PilotBrowserLogin.Binding(new AccountSession(client, endpoints, store), profile));
 
-async Task<string> StartAsync()
+async Task<string> StartAsync(IRefreshTokenStore? destination = null)
 {
     Uri? url = null;
-    await login.BeginAsync(Open, value => url = value, default);
+    await login.BeginAsync(_ => Task.FromResult(PilotBrowserLogin.Binding.ForLogin(client, endpoints, destination ?? store, profile)),
+        value => url = value, default);
     var state = url!.Query[1..].Split('&').Single(field => field.StartsWith("state=", StringComparison.Ordinal));
     return $"{profile.Callback}?{state}&iss={Uri.EscapeDataString(issuer.AbsoluteUri)}&code=synthetic";
 }
+
+try
+{
+    await login.BeginAsync(Open, _ => throw new InvalidOperationException("Started with the persistent store"), default);
+    throw new InvalidOperationException("Unstaged browser login accepted");
+}
+catch (SessionException e) when (e.Code == "pilot_login_store_required") { }
 
 var callback = await StartAsync();
 if (await login.CompleteAsync(callback.Replace("state=", "state=other"), () => profile, default) != null ||
@@ -61,7 +69,10 @@ if (await login.CompleteAsync(callback.Replace("state=", "state=other"), () => p
     throw new InvalidOperationException("Unrelated return consumed the pending login");
 var completed = await login.CompleteAsync(callback, () => profile, default)
     ?? throw new InvalidOperationException("Valid browser return rejected");
-new PilotSessionLifetime().AcceptReturn(new(completed, profile), store, () => profile);
+if (store.Load() is not null ||
+    await new PilotSessionLifetime().ResumeAsync(profile, store, Open, () => profile, default) || fake.Calls != 1)
+    throw new InvalidOperationException("Unverified return survived process loss");
+new PilotSessionLifetime().AcceptReturn(completed, () => profile);
 if (await login.CancelPendingAsync() != PilotBrowserLogin.CancelResult.None)
     throw new InvalidOperationException("Stale cancel action reported a consumed login as cancelled");
 if (login.Waiting || store.Load() != "first" ||
@@ -89,10 +100,10 @@ if (!await leaving || store.Load() != null || fake.Calls != 3 ||
 
 var next = await login.CompleteAsync(await StartAsync(), () => profile, default)
     ?? throw new InvalidOperationException("Unable to start a second session");
-if (store.Load() != "first") throw new InvalidOperationException("Missing session before final verification");
+if (store.Load() is not null) throw new InvalidOperationException("Session stored before final verification");
 try
 {
-    restarted.AcceptReturn(new(next, profile), store, () => profile with { ClientId = "changed" });
+    restarted.AcceptReturn(next, () => profile with { ClientId = "changed" });
     throw new InvalidOperationException("Changed installation accepted");
 }
 catch (SessionException e) when (e.Code == "pilot_installation_changed") { }
@@ -138,6 +149,59 @@ catch (SessionException e) when (e.Code == "local_session_clear_failed") { }
 if (!await restarted.SignOutAsync(profile, store, UnexpectedOpen, default) || attempted)
     throw new InvalidOperationException("Sign-out without a usable credential contacted the issuer");
 Console.WriteLine("PASS Hub offline: durable sign-out before discovery, cancellation, profile change and store failures");
+
+// Never replace a session that appeared while the browser was open.
+var competing = await login.CompleteAsync(await StartAsync(), () => profile, default)
+    ?? throw new InvalidOperationException("Missing browser exchange");
+store.Save("existing");
+try
+{
+    restarted.AcceptReturn(competing, () => profile);
+    throw new InvalidOperationException("A different saved session was replaced");
+}
+catch (SessionException e) when (e.Code == "pilot_session_already_present") { }
+if (store.Load() != "existing") throw new InvalidOperationException("Existing session lost");
+try
+{
+    await StartAsync();
+    throw new InvalidOperationException("Login started over a saved session");
+}
+catch (SessionException e) when (e.Code == "pilot_session_already_present") { }
+store.Save(null);
+
+// Simulate a write that completed with the wrong bytes. Never report a linked session.
+var damaged = new DamagedStore();
+var badWrite = await login.CompleteAsync(await StartAsync(damaged), () => profile, default)
+    ?? throw new InvalidOperationException("Missing exchange for readback");
+try
+{
+    restarted.AcceptReturn(badWrite, () => profile);
+    throw new InvalidOperationException("Corrupt persistence accepted");
+}
+catch (SessionException e) when (e.Code == "pilot_session_not_persisted") { }
+if (!damaged.Cleared || damaged.Load() != null)
+    throw new InvalidOperationException("Failed write remained restorable");
+
+// The very same accepted instance must persist rotations, even without a restart.
+var accepted = await login.CompleteAsync(await StartAsync(), () => profile, default)
+    ?? throw new InvalidOperationException("Missing accepted exchange");
+restarted.AcceptReturn(accepted, () => profile);
+accepted.Session.Invalidate();
+if (await accepted.Session.GetAccessTokenAsync(default) is null || store.Load() != "rotated")
+    throw new InvalidOperationException("Rotation did not reach the persistent store");
+Console.WriteLine("PASS Hub offline: deferred persistence, competing session, readback and live rotation");
+
+sealed class DamagedStore : IRefreshTokenStore
+{
+    private string? _value;
+    internal bool Cleared { get; private set; }
+    public string? Load() => _value;
+    public void Save(string? value)
+    {
+        Cleared = value is null;
+        _value = Cleared ? null : "inconsistent";
+    }
+}
 
 sealed class ManualClock : TimeProvider
 {
