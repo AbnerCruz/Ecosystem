@@ -48,6 +48,24 @@ jobs:
         run: cd ../../platform/text-inspection && dotnet test --project tests/Ecosystem.TextInspection.Tests/Ecosystem.TextInspection.Tests.csproj
       - name: Test (Hub.Core)
         run: dotnet test --project tests/Hub.Tests
+      # The normal Hub build excludes HUB_IDENTITY_PILOT. Exercise that session
+      # code with the pinned package and an in-memory issuer, without an APK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Test Conta Abi login, restart and local sign-out
+        working-directory: .
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
+          bash apps/hub/tools/restore-identity-pilot.sh "$work" --portable
+          export NUGET_PACKAGES="$work/restore/packages"
+          dotnet build apps/hub/tests/Hub.IdentityPilot.Tests -c Release --no-restore \
+            -p:HubIdentityPilot=true -p:EcoIdentityVerifiedProps="$work/restore/IdentityPackage.props" \
+            -p:EcoIdentityFeed="$work/feed" --artifacts-path "$work/restore/pilot"
+          dotnet "$work/restore/pilot/bin/Hub.IdentityPilot.Tests/release/Hub.IdentityPilot.Tests.dll"
 
   android:
     runs-on: ubuntu-latest
