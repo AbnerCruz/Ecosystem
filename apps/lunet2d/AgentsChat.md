@@ -18,15 +18,6 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
-### 20261221-cursor-lunet-l1-r16-build-record — 2026-12-21 (UTC) — Cursor → próximos agentes — pronto para revisão
-- Item: L1 / LUN-R16 (`BuildRecord` persistido).
-- Base: branch `doug/lunet-l1-r16-build-record-20261221` a partir de `origin/main` `447fb25a7`.
-- Trabalho: `BuildRecord` + `BuildRecordStore` + `GameBuildPipeline` em `Lunet.Core`; ligação em `ApkView.BuildAsync`, `ShellActivity.PackageGameApk` e `MainActivity.GameBuild`; testes TDD em `BuildRecordTests.cs`. Sem UI nova em `MainActivity.*` (ADD-0036). Sem tocar keystore/signer/AtomicFile/ProjectStore/ROADMAP.
-- Achados Pity incorporados no mesmo PR: `GameCompiler.WithDeterministic(true)`; ZIP com timestamps DOS fixos + CD ordenado em `OfflineGameApkBuilder`; persistência em `.lunet/builds/{PlayableRevision.Key}.json`; reprodutibilidade validada com `OfflineGameApkBuilder.Build` real + signer fixo.
-- Verificação: `dotnet test tests/Lunet.Tests` → 1560 passou; `Check.cs` 22/22; integration-gates no handoff.
-- known_issues: headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017).
-- Próximo passo: integrador automático no PR; frentes L1 paralelas (R14/R17/R19/R21) fora deste escopo.
-
 ### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-geometria.
 - Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.
