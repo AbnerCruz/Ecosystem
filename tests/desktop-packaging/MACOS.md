@@ -33,5 +33,18 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-macos.py 
 
 Os testes usam Mach-O mínimos apenas como fixtures. Eles verificam arquitetura,
 layout do bundle, proveniência, determinismo, permissões, recusa de sidecars e
-de symlinks inesperados e a exigência de checkout explícito. Não compilam nem
-executam o Numa no macOS.
+de symlinks inesperados e a exigência de checkout explícito.
+
+O workflow `numa-dinamico-plataformas.yml` executa a prova real, sem publicar:
+
+- `osx-x64` em `macos-15-intel` e `osx-arm64` em `macos-15`, cada qual em
+  arquitetura nativa;
+- dois publishes do mesmo head, exigindo arquivos e checksums idênticos;
+- extração, validação de `Info.plist`, Mach-O/`LC_MAIN` e ausência de
+  `_CodeSignature` de distribuição;
+- abertura direta do executável por oito segundos no runner da mesma
+  arquitetura.
+
+Os arquivos ficam somente como artifacts temporários de revisão. Esse smoke
+não equivale a assinatura, notarização, instalação por Finder, Gatekeeper em
+máquina externa ou suporte de distribuição.
