@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r40-migracao-backup",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:05:07Z",
+  "timestamp": "2026-12-21T13:07:30Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-r40",
     "kind": "ai-agent"
@@ -35,8 +35,8 @@
       "check": "dotnet test tests/Institution.Tests (SchemaMigrationTests + suíte)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
-      "evidence": "98 total: 93 passed, 5 skipped (bwrap ausente). SchemaMigrationTests 5/5: upgrade com backup, idempotência, falha injetada, future schema, fresh install."
+      "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10",
+      "evidence": "98 total: 93 passed, 5 skipped (bwrap ausente). SchemaMigrationTests 5/5. tested_commit=75b40608004b6bfd511ae5578a3e6bad2c53ba10"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -47,8 +47,9 @@
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodado no commit do resultado deste PR; ver atualização do handoff."
+      "result": "passed",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution]; ADR-0058 Proposto não bloqueia (sem change_scope estrutural; paths fora da zona user-data da policy).",
+      "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10"
     }
   ],
   "known_issues": [
@@ -65,7 +66,9 @@
   "decisions_required": [],
   "criticality": {
     "declared": "critical",
-    "classes": ["user-data"],
+    "classes": [
+      "user-data"
+    ],
     "reason": "Altera o caminho de migração e backup de institution.db (dados do usuário da Mai), mesmo fora das globs atuais de user-data na policy da main."
   },
   "reuse_assessment": [
