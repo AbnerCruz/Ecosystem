@@ -8,7 +8,7 @@ Esta SPEC é derivada do contrato do MVP (`02-MVP-Plataforma-Institucional.md`).
 | M02 | Composição livre de organizações (árvore, move, estados) e relações arbitrárias | `organizations.*`, `relations.*`, `memberships.*` |
 | M03 | Agentes com instruções versionadas, modelo, ferramentas, ativação e estado | `agents.*` |
 | M04 | Autoridade por concessão (ação × escopo), delegação limitada, revogação em cascata, sem autoelevação | `Application/Authz.cs`, `grants.*` |
-| M05 | Aprovações ligadas ao hash exato dos parâmetros, de uso único e consumo atômico (`rowsAffected == 1`) antes do efeito, com rejeição de prazo vencido | `approvals.*`, `Platform.ConsumeApproval` |
+| M05 | Aprovações ligadas ao hash exato dos parâmetros, de uso único e consumo atômico (`rowsAffected == 1`) antes do efeito; prazo em `expires_at` encerra espera e pode bloquear missão; agente não reescreve as próprias instruções | `approvals.*`, `Platform.ConsumeApproval`, `Platform.ExpireDueApprovals`, `agents.update` |
 | M06 | Conversas entre humanos e agentes; mensagem acorda o agente | `conversations.*`, `messages.*` |
 | M07 | Missões com responsável, dependências sem ciclo, evidência, revisão humana | `missions.*` |
 | M08 | Execução durável com lease, fencing, retomada e cancelamento | `Runtime/Worker.cs`, `executions.*` |

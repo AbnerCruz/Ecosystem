@@ -238,15 +238,23 @@ public sealed partial class Platform
         if (a["expires_at"] is string exp && string.CompareOrdinal(exp, now) <= 0)
             throw new DomainException("approval_expired", "Approval expired", 403);
 
+        // Pity/R49: consume only when still approved, unused and within expires_at; require exactly one row.
         var n = Db.Exec(c, tx, """
             UPDATE approvals SET used_at=$n, state='used'
-            WHERE id=$i AND used_at IS NULL AND state='approved'
+            WHERE id=$i AND state='approved' AND used_at IS NULL AND expires_at > $now
               AND requester_id=$r AND action=$a AND params_hash=$h
-              AND (expires_at IS NULL OR expires_at > $now)
             """,
             ("$n", now), ("$i", approvalId), ("$r", actor.PrincipalId), ("$a", action), ("$h", hash), ("$now", now));
         if (n != 1)
             throw new DomainException("approval_replayed", "Approval already used", 403);
+    }
+
+    /// <summary>Marks pending approvals past <c>expires_at</c> as expired and ends their waiting runs (R49).</summary>
+    public int ExpireDueApprovals()
+    {
+        var n = Db.Write(ExpireDueApprovals);
+        if (n > 0) NotifyEvents();
+        return n;
     }
 
     /// <summary>Creates (or reuses a pending) approval request bound to exact action+params+identity.</summary>
