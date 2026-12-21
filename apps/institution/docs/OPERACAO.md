@@ -18,6 +18,12 @@ institution restore arquivo.tar.gz --data /pasta/vazia [--passphrase-file f]
 
 O backup é feito também pelo app, em Gestão → Backup, com senha opcional (AES-GCM, PBKDF2). A restauração só aceita uma pasta vazia e inicia com o despacho pausado. Os hashes do manifesto são verificados.
 
+O CI executa `tests/p61-operational.py` contra o binário Linux self-contained real. A prova sobe uma
+instância limpa somente em loopback, cria uma identidade, produz backup online, recusa arquivo
+corrompido e destino ocupado, restaura em outra raiz e confirma identidade preservada e worker
+pausado. Isso prova o ciclo descartável do binário; não prova `systemd`, TLS, Qnax, backup fora do
+host nem rollback de uma migração em produção.
+
 ## Atualização e rollback
 
 Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Para voltar, use `rollback.sh`. Se o banco já tiver sido migrado, restaure o backup pré-atualização.
