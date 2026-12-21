@@ -38,20 +38,23 @@
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit desta correção Pity; atualizar tested_commit."
+      "result": "passed",
+      "tested_commit": "6e5a8272565820dcd8c8befe1a2f95d3d33ee3f6",
+      "evidence": "1588 testes passaram (GameIdentityTests inclui ForkIdentity, Duplicate e ImportZip)."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit desta correção Pity."
+      "result": "passed",
+      "tested_commit": "6e5a8272565820dcd8c8befe1a2f95d3d33ee3f6",
+      "evidence": "22 checks locais passaram."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff origin/main...HEAD>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Esperado: gate=ok, criticality=critical (classe user-data por ProjectStore.cs), requires_owner=false (ADD-0035)."
+      "result": "passed",
+      "tested_commit": "6e5a8272565820dcd8c8befe1a2f95d3d33ee3f6",
+      "evidence": "gate=ok, criticality=critical, critical_classes=[user-data] (ProjectStore.cs), requires_owner=false (ADD-0035), products=[lunet2d]."
     }
   ],
   "known_issues": [
