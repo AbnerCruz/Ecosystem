@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-composicao-710e407",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T12:41:34.591Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "c12ff224796fe676f87147eee2710ba8c478f3f9",
+  "commit": "45732ca2983f1ccd27fe88112f9a552f648060df",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    ".github/workflows/hub-ci.yml",
+    "apps/hub/Directory.Build.props",
+    "apps/hub/PILOT_VERSION",
+    "apps/hub/README.md",
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/docs/empacotamento-piloto.md",
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/src/Hub.Android/AndroidKeystoreRefreshTokenStore.cs",
+    "apps/hub/src/Hub.Android/HomeStyle.cs",
+    "apps/hub/src/Hub.Android/Hub.Android.csproj",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.xml",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.Downloads.cs",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Ipc.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotIdentityConfiguration.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "apps/hub/src/Hub.Android/ReleaseNotesDialogs.cs",
+    "apps/hub/src/Hub.Android/ScreenRenderer.cs",
+    "apps/hub/src/Hub.Core/AccountStatus.cs",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/src/Hub.Core/LibraryInstallationBinding.cs",
+    "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Hub.IdentityPilot.Tests.csproj",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "apps/hub/tests/Hub.Tests/AccountStatusTests.cs",
+    "apps/hub/tests/Hub.Tests/AuthenticatedHostGatewayTests.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
+    "apps/hub/tests/Hub.Tests/LibraryHomeTests.cs",
+    "apps/hub/tests/Hub.Tests/SnapshotPolicyTests.cs",
+    "apps/hub/tools/check-pilot-launch.sh",
+    "apps/hub/tools/restore-identity-pilot.sh",
+    "apps/hub/tools/test-pilot-packaging.py",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p11-package-hub.json",
+    "docs/governance/handoffs/HO-20261220-eco-s1-abihub-launch.json",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p11-build-order.json",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p11-return.json",
+    "docs/governance/handoffs/HO-20261221-abihub-async-library.json",
+    "docs/governance/handoffs/HO-20261221-abihub-cache-atomico.json",
+    "docs/governance/handoffs/HO-20261221-abihub-cache-recovery.json",
+    "docs/governance/handoffs/HO-20261221-abihub-catalogo-duplicado.json",
+    "docs/governance/handoffs/HO-20261221-abihub-conferencia-entrada.json",
+    "docs/governance/handoffs/HO-20261221-abihub-home-library.json",
+    "docs/governance/handoffs/HO-20261221-abihub-saida-local.json",
+    "docs/governance/handoffs/HO-20261221-abihub-composicao-710e407.json"
+  ],
+  "work_completed": [
+    "P11/P40/P41 · Reconciliada a composição de #1197 com main 710e407. Três conflitos add/add no gerador e testes do site. Mantidos integralmente o site e o Eco Sync de main e o código do Hub de c12ff22, sem substituição de aplicação publicada."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests Release, teste de empacotamento e Hub.IdentityPilot.Tests portátil",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "45732ca2983f1ccd27fe88112f9a552f648060df",
+      "evidence": "Árvore 76b7c8fe2e9161ec0172c1f2f4bb52a420b362c2. Passaram 327 testes do núcleo e sete testes do empacotamento. Pacote local de identidade reconstruído e conferido. O piloto portátil passou offline na entrada PKCE, cancelamento, retorno, rotação, reabertura, saída, mudança de confiança e interrupção do armazenamento."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "45732ca2983f1ccd27fe88112f9a552f648060df",
+      "evidence": "22 verificações locais passaram. A execução de CI com o inventário das issues é separada."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR após a atualização da branch."
+    }
+  ],
+  "known_issues": [
+    "Não comprova instalação, interface Android, cadastro ou desempenho em aparelho. Esta revisão não é a compilação 9 publicada."
+  ],
+  "blockers": [
+    "Conferir distribuição antes de sair de rascunho. O canal automático de desenvolvimento permanece distinto da versão pública autorizada."
+  ],
+  "next_actions": [
+    "Exercitar a composição Android e manter os controles de #1182 sobre qualquer nova compilação candidata."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/hub/docs/empacotamento-piloto.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A reconciliação da branch não altera o site nem o canal vigente de versões."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais são distintos da validação no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem credenciais ou dados pessoais nos testes e no registro."
+    }
+  ]
+}
