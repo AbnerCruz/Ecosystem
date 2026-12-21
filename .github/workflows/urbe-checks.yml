@@ -1,6 +1,6 @@
 name: urbe-checks
 
-# Legado JS continua com seus checks; C# usa Core + cliente nativo (Avalonia) em Android/Windows, sem Web/PWA.
+# Legado JS continua com seus checks; C# usa Core + uma interface Avalonia em Android/Windows e Browser (DEC-0075-B).
 # A casca Blazor/MAUI congelada (Urbe.UI/Urbe.App/Urbe.Web) sai com a simulação (ADD-0028, UC-34): não é mais compilada aqui.
 # Releases Android C#: urbe-csharp-mobile-release.yml.
 
@@ -88,6 +88,10 @@ jobs:
         env:
           URBE_SNAPSHOT_DIR: ${{ github.workspace }}/apps/urbe/csharp/artifacts/native-snapshots
           URBE_READER_ENGINE_TEST_DIR: ${{ github.workspace }}/apps/urbe/csharp/artifacts/reader-engines
+      - name: Browser vault contract — create, save, reopen and conflict
+        run: node tests/browser-vault-contract.mjs
+      - name: Publish Avalonia.Browser head (no release)
+        run: dotnet publish src/Urbe.Browser/Urbe.Browser.csproj -c Release --no-restore -o artifacts/browser
       - uses: actions/setup-node@v6
         with:
           node-version: 22
