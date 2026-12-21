@@ -20,6 +20,16 @@ public static class GameBuildPipeline
             .Distinct(StringComparer.Ordinal)) + "|" + Environment.Version;
     }
 
+    /// <summary>
+    /// Canonical toolchain string for package BuildRecords on the shell path (ApkView).
+    /// Heads must not persist a second record with a different toolchain for the same build.
+    /// </summary>
+    public static string PackageToolchainIdentity(params Assembly[] extra)
+    {
+        // Core is always included by DefaultToolchainIdentity; callers may add Compiler/Game/host assemblies.
+        return DefaultToolchainIdentity(extra);
+    }
+
     /// <summary>SHA-256 fingerprint of a signer certificate DER (uppercase hex). Never accepts private keys.</summary>
     public static string CertificateFingerprint(ReadOnlySpan<byte> certificateDer)
     {
@@ -109,11 +119,21 @@ public static class GameBuildPipeline
         return record;
     }
 
-    /// <summary>Stable assembly name for package builds (same GameId ⇒ same name; pairs with deterministic emit).</summary>
+    /// <summary>
+    /// Stable assembly name shared by WorkspaceSession, ApkView and MainActivity.GameBuild
+    /// (same GameId ⇒ same name; pairs with deterministic emit for LUN-R16).
+    /// </summary>
     public static string StableAssemblyName(LunetProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        var id = project.Manifest.GameId.Replace('.', '_').Replace('-', '_');
+        return StableAssemblyName(project.Manifest.GameId);
+    }
+
+    /// <summary>Stable assembly name from a GameId (dots/dashes → underscores).</summary>
+    public static string StableAssemblyName(string gameId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+        var id = gameId.Replace('.', '_').Replace('-', '_');
         return "LunetGame_" + id;
     }
 }

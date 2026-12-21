@@ -109,7 +109,11 @@ public static class OfflineGameApkBuilder
         if (count != U16(template, eocd + 10)) throw new InvalidDataException("Contagem ZIP inconsistente.");
 
         using var unsigned = new MemoryStream();
-        unsigned.Write(template, 0, localEnd);
+        // Copy template locals, then force fixed DOS timestamps on preserved entries' local headers (LUN-R16).
+        var locals = template.AsSpan(0, localEnd).ToArray();
+        foreach (var central in oldCentral)
+            NormalizeLocalTimestamps(locals, (int)U32(central, 42));
+        unsigned.Write(locals);
         var newCentral = new List<byte[]>();
         // Canonical ordinal order of injected/replaced entries (LUN-R16).
         foreach (var (name, data) in replacement.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -266,6 +270,15 @@ public static class OfflineGameApkBuilder
         W16(copy, 12, FixedDosTime);
         W16(copy, 14, FixedDosDate);
         return copy;
+    }
+
+    /// <summary>Forces a preserved template local file header to the fixed DOS timestamp (LUN-R16).</summary>
+    private static void NormalizeLocalTimestamps(byte[] locals, int localOffset)
+    {
+        if (localOffset < 0 || localOffset + 14 > locals.Length) return;
+        if (U32(locals, localOffset) != LocalMagic) return;
+        W16(locals, localOffset + 10, FixedDosTime);
+        W16(locals, localOffset + 12, FixedDosDate);
     }
 
     private static string CentralEntryName(byte[] central)

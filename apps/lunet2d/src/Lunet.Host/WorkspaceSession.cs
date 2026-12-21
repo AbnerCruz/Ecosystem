@@ -97,7 +97,7 @@ public sealed class WorkspaceSession
         var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToList();
         var compiler = _compilers.GetValue(project, static _ => new GameCompiler(
             new LoadedAssembliesReferenceProvider(typeof(Game).Assembly, typeof(Lunet.Networking.NetworkSession).Assembly)));
-        return compiler.Compile("desktop_" + project.Manifest.GameId.Replace('.', '_').Replace('-', '_'), sources);
+        return compiler.Compile(GameBuildPipeline.StableAssemblyName(project), sources);
     }
 
     /// <summary>Compiles and starts the game with a CPU renderer of the given surface size; null when compilation fails.</summary>

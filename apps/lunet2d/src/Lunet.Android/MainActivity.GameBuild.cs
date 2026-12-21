@@ -145,7 +145,8 @@ public sealed partial class MainActivity
                     project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
                 stage = "BuildRecord (LUN-R16)";
                 var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
-                var toolchain = GameBuildPipeline.DefaultToolchainIdentity(
+                // Same PackageToolchainIdentity base as ApkView; host assemblies refine identity on this path only.
+                var toolchain = GameBuildPipeline.PackageToolchainIdentity(
                     typeof(GameCompiler).Assembly,
                     typeof(Game).Assembly,
                     typeof(MainActivity).Assembly,

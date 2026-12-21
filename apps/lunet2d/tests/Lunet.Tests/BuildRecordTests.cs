@@ -168,6 +168,27 @@ public sealed class BuildRecordTests : IDisposable
     }
 
     [Fact]
+    public void StableAssemblyNameUnifiesWorkspaceAndPackagePaths()
+    {
+        var project = Store.Create("NameUnify");
+        var expected = GameBuildPipeline.StableAssemblyName(project);
+        Assert.Equal(expected, GameBuildPipeline.StableAssemblyName(project.Manifest.GameId));
+        Assert.StartsWith("LunetGame_", expected, StringComparison.Ordinal);
+        Assert.DoesNotContain("desktop_", expected, StringComparison.Ordinal);
+
+        // WorkspaceSession must compile under the same deterministic name as MainActivity.GameBuild.
+        var workspace = new Lunet.Host.WorkspaceSession(Store, Path.Combine(_root, "ws-app"));
+        workspace.Open(project.Name);
+        var viaWorkspace = workspace.Compile(project);
+        var viaPackageName = new GameCompiler(new LoadedAssembliesReferenceProvider(
+            typeof(Lunet.Game).Assembly, typeof(Lunet.Networking.NetworkSession).Assembly))
+            .Compile(expected, project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToArray());
+        Assert.True(viaWorkspace.Success, string.Join("\n", viaWorkspace.Diagnostics));
+        Assert.True(viaPackageName.Success, string.Join("\n", viaPackageName.Diagnostics));
+        Assert.Equal(viaWorkspace.Assembly, viaPackageName.Assembly);
+    }
+
+    [Fact]
     public void WriteStoredEntryUsesFixedDosTimestamps()
     {
         MethodInfo writeStored = typeof(OfflineGameApkBuilder).GetMethod(
@@ -181,6 +202,62 @@ public sealed class BuildRecordTests : IDisposable
         Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(12))); // DOS date 1980-01-01
         Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(12)));
         Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(14)));
+    }
+
+    [Fact]
+    public void PreservedTemplateEntriesNormalizeLocalAndCentralTimestamps()
+    {
+        using var rsa = RSA.Create(2048);
+        using var cert = CreateTestCertificate(rsa);
+        var signer = new FixedTestSigner(rsa, cert);
+        var template = MinimalApkTemplate.CreateWithNonCanonicalHostTimestamps();
+        Assert.NotEqual(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(FindLocalHeader(template, "assets/host.txt").AsSpan(12)));
+
+        var project = Store.Create("LocalTs");
+        project.Manifest.PackageId = "com.lunet.games.localts";
+        project.WriteText(ProjectStore.ManifestFileName, project.Manifest.ToJson());
+        var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToArray();
+        var compiled = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly))
+            .Compile(GameBuildPipeline.StableAssemblyName(project), sources);
+        Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
+        var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly!, TestContext.Current.CancellationToken);
+        var apk = OfflineGameApkBuilder.Build(
+            template, files, project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
+
+        var local = FindLocalHeader(apk, "assets/host.txt");
+        var central = FindCentralHeader(apk, "assets/host.txt");
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(10)));
+        Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(12)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(12)));
+        Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(14)));
+    }
+
+    private static byte[] FindLocalHeader(byte[] apk, string entryName)
+    {
+        var name = Encoding.UTF8.GetBytes(entryName);
+        for (int i = 0; i + 30 + name.Length <= apk.Length; i++)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(apk.AsSpan(i)) != 0x04034b50) continue;
+            int n = BinaryPrimitives.ReadUInt16LittleEndian(apk.AsSpan(i + 26));
+            if (n != name.Length) continue;
+            if (!apk.AsSpan(i + 30, n).SequenceEqual(name)) continue;
+            return apk.AsSpan(i, 30 + n).ToArray();
+        }
+        throw new InvalidOperationException("Local header not found: " + entryName);
+    }
+
+    private static byte[] FindCentralHeader(byte[] apk, string entryName)
+    {
+        var name = Encoding.UTF8.GetBytes(entryName);
+        for (int i = 0; i + 46 + name.Length <= apk.Length; i++)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(apk.AsSpan(i)) != 0x02014b50) continue;
+            int n = BinaryPrimitives.ReadUInt16LittleEndian(apk.AsSpan(i + 28));
+            if (n != name.Length) continue;
+            if (!apk.AsSpan(i + 46, n).SequenceEqual(name)) continue;
+            return apk.AsSpan(i, 46 + n).ToArray();
+        }
+        throw new InvalidOperationException("Central header not found: " + entryName);
     }
 
     private (byte[] Apk, BuildRecord Record) RunFullOfflineBuild(
@@ -250,7 +327,15 @@ public sealed class BuildRecordTests : IDisposable
 /// </summary>
 internal static class MinimalApkTemplate
 {
-    public static byte[] Create()
+    public static byte[] Create() => CreateInternal(canonicalHostTimestamps: true);
+
+    /// <summary>
+    /// Same template as <see cref="Create"/>, but <c>assets/host.txt</c> carries a non-canonical
+    /// DOS timestamp in both Local File Header and Central Directory (Pity LUN-R16 check).
+    /// </summary>
+    public static byte[] CreateWithNonCanonicalHostTimestamps() => CreateInternal(canonicalHostTimestamps: false);
+
+    private static byte[] CreateInternal(bool canonicalHostTimestamps)
     {
         var manifest = BuildManifestAxml();
         var resources = BuildResourcesArsc();
@@ -259,7 +344,9 @@ internal static class MinimalApkTemplate
         centrals.Add(WriteStored(ms, "AndroidManifest.xml", manifest));
         centrals.Add(WriteStored(ms, "resources.arsc", resources));
         // Keep one non-replaced entry so oldCentral is exercised and still timestamp-normalized.
-        centrals.Add(WriteStored(ms, "assets/host.txt", "lunet-host"u8.ToArray()));
+        centrals.Add(canonicalHostTimestamps
+            ? WriteStored(ms, "assets/host.txt", "lunet-host"u8.ToArray())
+            : WriteStoredWithDos(ms, "assets/host.txt", "lunet-host"u8.ToArray(), dosTime: 0x1234, dosDate: 0x5678));
         int cdOffset = checked((int)ms.Position);
         foreach (var c in centrals) ms.Write(c);
         int cdSize = checked((int)ms.Position - cdOffset);
@@ -280,6 +367,56 @@ internal static class MinimalApkTemplate
             ?? throw new InvalidOperationException("WriteStoredEntry missing.");
         return (byte[])(writeStored.Invoke(null, [output, name, data])
             ?? throw new InvalidOperationException("central missing"));
+    }
+
+    /// <summary>STORED local+central with caller-chosen DOS timestamps (no 4-byte align padding).</summary>
+    private static byte[] WriteStoredWithDos(Stream output, string name, byte[] data, ushort dosTime, ushort dosDate)
+    {
+        var encoded = Encoding.UTF8.GetBytes(name);
+        uint crc = ZipCrc32(data);
+        int offset = checked((int)output.Position);
+        var local = new byte[30 + encoded.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(0), 0x04034b50);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(4), 20);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(6), 0x800);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(8), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(10), dosTime);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(12), dosDate);
+        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(14), crc);
+        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(18), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(22), (uint)data.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(26), (ushort)encoded.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(28), 0);
+        encoded.CopyTo(local.AsSpan(30));
+        output.Write(local);
+        output.Write(data);
+
+        var central = new byte[46 + encoded.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(0), 0x02014b50);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(4), 20);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(6), 20);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(8), 0x800);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(10), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(12), dosTime);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(14), dosDate);
+        BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(16), crc);
+        BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(20), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(24), (uint)data.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(central.AsSpan(28), (ushort)encoded.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(central.AsSpan(42), (uint)offset);
+        encoded.CopyTo(central.AsSpan(46));
+        return central;
+    }
+
+    private static uint ZipCrc32(ReadOnlySpan<byte> data)
+    {
+        uint crc = ~0u;
+        foreach (byte b in data)
+        {
+            crc ^= b;
+            for (int n = 0; n < 8; n++) crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xEDB88320u : 0u);
+        }
+        return ~crc;
     }
 
     private static byte[] BuildResourcesArsc()

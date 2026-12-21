@@ -7,10 +7,7 @@ using NativeAudio = Android.Media;
 using Avalonia;
 using Avalonia.Android;
 using Lunet.Client;
-using Lunet.Compiler;
 using Lunet.Core;
-using Lunet.Runtime;
-using Game = global::Lunet.Game;
 
 namespace Lunet.Android;
 
@@ -272,7 +269,7 @@ public sealed class ShellActivity : AvaloniaActivity
 
     /// <summary>The previous screen's packing (MainActivity.GameBuild): runtime template from the app's assets, the
     /// game's own signing key from the Android Keystore, so a new APK installs over the previous one.
-    /// Also returns the public signer fingerprint and persists a BuildRecord (LUN-R16).</summary>
+    /// Returns APK + public signer fingerprint; <see cref="Lunet.Client.Views.ApkView"/> persists the single BuildRecord (LUN-R16).</summary>
     private GameApkBuildResult PackageGameApk(LunetProject project, IReadOnlyDictionary<string, byte[]> files)
     {
         if (!Guid.TryParse(project.Manifest.GameId, out var gameId)) throw new InvalidDataException("GameId inválido em lunet.json.");
@@ -285,25 +282,7 @@ public sealed class ShellActivity : AvaloniaActivity
             var signer = new AndroidGameApkSigner(gameId);
             var apk = OfflineGameApkBuilder.Build(buffer.ToArray(), files, project.Manifest.PackageId, project.Name,
                 signer, project.Manifest.Orientation);
-            var fingerprint = GameBuildPipeline.CertificateFingerprint(signer);
-            var toolchain = GameBuildPipeline.DefaultToolchainIdentity(
-                typeof(GameCompiler).Assembly,
-                typeof(Game).Assembly,
-                typeof(ShellActivity).Assembly,
-                typeof(GameLoader).Assembly);
-            var staging = Path.Combine(CacheDir!.AbsolutePath, "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                var sourceRevision = GameBuildPipeline.CaptureSourceRevision(project, toolchain, staging);
-                GameBuildPipeline.CompleteBuild(project, apk, sourceRevision, toolchain, fingerprint);
-            }
-            finally
-            {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-            return new GameApkBuildResult(apk, fingerprint);
+            return new GameApkBuildResult(apk, GameBuildPipeline.CertificateFingerprint(signer));
         }
         catch (Java.Lang.Exception e) { throw new InvalidOperationException("Assinatura no aparelho falhou: " + e.Message, e); }
     }

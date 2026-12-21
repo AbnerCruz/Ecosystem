@@ -111,7 +111,10 @@ public sealed class ApkView : UserControl
                 var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly, ct);
                 ct.ThrowIfCancellationRequested();
                 var result = pack(project, files);
-                var toolchain = GameBuildPipeline.DefaultToolchainIdentity(typeof(Lunet.Compiler.GameCompiler).Assembly);
+                // Single BuildRecord write for the shell path (PackageGameApk does not persist).
+                var toolchain = GameBuildPipeline.PackageToolchainIdentity(
+                    typeof(Lunet.Compiler.GameCompiler).Assembly,
+                    typeof(Lunet.Game).Assembly);
                 var staging = Path.Combine(Path.GetTempPath(), "lunet-apk-rev-" + Guid.NewGuid().ToString("N"));
                 try
                 {
