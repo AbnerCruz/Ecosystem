@@ -73,3 +73,22 @@ tem uma atribuição por linha, sem comandos ou interpolação.
   Ative apenas o timer depois de conferir permissões, histórico e canal.
   Parar o timer impede o próximo ciclo. Aguarde a conclusão de qualquer
   execução iniciada antes de trocar código ou configuração.
+
+## Primeiro ciclo após uma publicação manual
+
+Use o maior código já tentado como piso. Para a estreia da alfa publicada
+manualmente em 21/12, esse código era 9. Reconcilie eventuais tentativas
+posteriores antes da instalação. Nunca reduza o piso para forçar um envio.
+
+Se a versão ativa estiver exatamente no piso, sem cursor e sem candidata
+mais nova, o primeiro ciclo exige sua decisão vigente no registro independente.
+Compare a cópia privada da bancada e a raiz servida com a evidência aprovada.
+O ciclo faz os quatro GETs externos, reconfere os arquivos e a decisão
+e só então grava o cursor verificado. A operação mantém o diretório
+público no lugar. Se a leitura falhar, o ciclo termina com erro e tenta
+outra vez no próximo disparo. Revogações explícitas mantêm prioridade.
+
+Uma candidata acima do piso segue o fluxo habitual. Uma aprovação antiga
+no piso nunca reinstala um APK retirado. Um cursor já existente, inclusive
+uma tentativa superior pendente, não é substituído por esta verificação.
+Se o diário anterior foi perdido, recupere o histórico antes de iniciar.
