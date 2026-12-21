@@ -81,7 +81,7 @@
   ],
   "criticality": {
     "declared": "critical",
-    "classes": ["control-plane"],
-    "reason": "Altera consistency.yml e o próprio checker confiável; a política exige revisão do proprietário no head exato antes da integração."
+    "classes": ["extreme", "control-plane"],
+    "reason": "Altera .github/workflows/consistency.yml e tests/consistency/Check.cs, caminhos da classe extreme que mudam o próprio portão de integração; a política exige revisão do proprietário no head exato antes da integração."
   }
 }
