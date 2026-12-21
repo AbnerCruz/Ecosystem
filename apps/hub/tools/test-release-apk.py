@@ -38,6 +38,7 @@ EOF
         self.signer = self.command("apksigner", f"""#!/bin/sh
 cat <<'EOF'
 Verified using v2 scheme (APK Signature Scheme v2): true
+Number of signers: 1
 Signer #1 certificate SHA-256 digest: {CERT.lower()}
 EOF
 """)
@@ -64,10 +65,12 @@ EOF
         )
 
     def range_signer(self, *, normal=(CERT.lower(),), api27=(CERT,), v2="true",
-                     normal_exit=0, api27_exit=0):
+                     normal_exit=0, api27_exit=0, normal_block=None, api27_block=None):
         def certs(digests):
-            return "\n".join(f"Signer #{i} certificate SHA-256 digest: {digest}"
-                             for i, digest in enumerate(digests, 1))
+            lines = [f"Number of signers: {len(digests)}"]
+            lines.extend(f"Signer #{i} certificate SHA-256 digest: {digest}"
+                         for i, digest in enumerate(digests, 1))
+            return "\n".join(lines)
 
         return self.command("range-signer", f"""#!/bin/sh
 apk=$(dirname "$0")/candidate.apk
@@ -77,19 +80,43 @@ case "$*" in
     cat <<'EOF'
 Verified using v2 scheme (APK Signature Scheme v2): false
 Verified using v3 scheme (APK Signature Scheme v3): true
-{certs(normal)}
+{certs(normal) if normal_block is None else normal_block}
 EOF
     exit {normal_exit} ;;
   "verify --verbose --print-certs --min-sdk-version 27 --max-sdk-version 27 $apk")
     cat <<'EOF'
 Verified using v2 scheme (APK Signature Scheme v2): {v2}
-Number of signers: {len(api27)}
-{certs(api27)}
+{certs(api27) if api27_block is None else api27_block}
 EOF
     exit {api27_exit} ;;
   *) exit 64 ;;
 esac
 """)
+
+    def test_build_tools_37_single_signer(self):
+        # Actual --verbose --print-certs labels on minSdk 29 with v2 + v3.
+        normal = f"Number of signers: 1\nV3.0 Signer: certificate SHA-256 digest: {CERT.lower()}"
+        api27 = f"Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {CERT}"
+        result = self.invoke(signer=self.range_signer(normal_block=normal, api27_block=api27))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("candidate.apk", result.stdout)
+
+        for first, second in (
+            (normal.replace("V3.0 Signer:", "Source Stamp Signer:"), api27),
+            (normal.replace("V3.0 Signer:", "Other Signer:"), api27),
+            (normal.replace("V3.0 Signer:", "V2 Signer:"), api27),
+            (normal.splitlines()[1], api27),
+            (normal.replace("signers: 1", "signers: 2"), api27),
+            (normal + "\n" + api27.splitlines()[1], api27),
+            (normal, api27.replace("signers: 1", "signers: 0")),
+            (normal, normal),
+            (normal, api27.replace(CERT, "0" * 64)),
+        ):
+            with self.subTest(first=first, second=second):
+                signer = self.range_signer(normal_block=first, api27_block=second)
+                result = self.invoke(signer=signer)
+                self.assertEqual(5, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
 
     def test_accepts_v3_when_api27_independently_verifies_v2(self):
         result = self.invoke(signer=self.range_signer())
@@ -178,11 +205,11 @@ exit 17
                 self.assertNotEqual(0, self.invoke(aapt=aapt).returncode)
         debug = self.command("debug", "#!/bin/sh\necho true\n")
         self.assertNotEqual(0, self.invoke(analyzer=debug).returncode)
-        no_v2 = self.command("no-v2", f"#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): false'; echo 'Signer #1 certificate SHA-256 digest: {CERT.lower()}'\n")
+        no_v2 = self.command("no-v2", f"#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): false'; echo 'Number of signers: 1'; echo 'Signer #1 certificate SHA-256 digest: {CERT.lower()}'\n")
         self.assertNotEqual(0, self.invoke(signer=no_v2).returncode)
-        wrong_cert = self.command("wrong-cert", "#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Signer #1 certificate SHA-256 digest: 00'\n")
+        wrong_cert = self.command("wrong-cert", "#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Number of signers: 1'; echo 'Signer #1 certificate SHA-256 digest: 00'\n")
         self.assertNotEqual(0, self.invoke(signer=wrong_cert).returncode)
-        multiple = self.command("multiple", f"#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Signer #1 certificate SHA-256 digest: {CERT.lower()}'; echo 'Signer #2 certificate SHA-256 digest: {CERT.lower()}'\n")
+        multiple = self.command("multiple", f"#!/bin/sh\necho 'Verified using v2 scheme (APK Signature Scheme v2): true'; echo 'Number of signers: 1'; echo 'Signer #1 certificate SHA-256 digest: {CERT.lower()}'; echo 'Signer #2 certificate SHA-256 digest: {CERT.lower()}'\n")
         self.assertNotEqual(0, self.invoke(signer=multiple).returncode)
 
     def test_rejects_invalid_or_mismatched_version_code(self):

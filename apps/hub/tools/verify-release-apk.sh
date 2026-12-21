@@ -49,12 +49,23 @@ debuggable=$($apkanalyzer manifest debuggable "$apk" | tr -d '\r')
 [[ "$debuggable" == false ]] || { echo "Release APK is debuggable" >&2; exit 4; }
 
 signer_digest() {
-  local -a digests
+  local -a digests counts
+  mapfile -t counts < <(grep -F 'Number of signers:' <<<"$1")
   mapfile -t digests < <(grep -F 'certificate SHA-256 digest:' <<<"$1")
-  [[ "${#digests[@]}" -eq 1 && "${digests[0]}" == 'Signer #1 certificate SHA-256 digest: '* ]] || {
+  # Build Tools 37 labels a single signer by scheme. Count all certificate lines first.
+  local pattern='^(Signer #1|V2 Signer:|V3\.0 Signer:) certificate SHA-256 digest: ([0-9A-Fa-f]{64})$'
+  [[ "${#counts[@]}" -eq 1 && "${counts[0]}" == 'Number of signers: 1' &&
+     "${#digests[@]}" -eq 1 && "${digests[0]}" =~ $pattern ]] || {
     echo "Expected exactly one APK signer" >&2; exit 5;
   }
-  tr -d '[:space:]:\r' <<<"${digests[0]#*: }" | tr '[:lower:]' '[:upper:]'
+  local label=${BASH_REMATCH[1]} digest=${BASH_REMATCH[2]}
+  case "$label" in
+    'V3.0 Signer:')
+      [[ "$2" == normal ]] && grep -Fxq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<<"$1" || exit 5 ;;
+    'V2 Signer:')
+      grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$1" || exit 5 ;;
+  esac
+  printf '%s\n' "${digest^^}"
 }
 
 # Only emit fixed label classes and numeric fields. Never forward certificate data or tool stderr.
@@ -84,7 +95,7 @@ signer_failure() {
 
 signers=$("$apksigner" verify --verbose --print-certs "$apk" 2>/dev/null) || signer_failure normal "$?" "$signers"
 expected=$(tr -d '[:space:]:\r' < "$expected_certificate_file" | tr '[:lower:]' '[:upper:]')
-actual=$(signer_digest "$signers") || signer_failure normal 0 "$signers"
+actual=$(signer_digest "$signers" normal) || signer_failure normal 0 "$signers"
 [[ "$expected" =~ ^[0-9A-F]{64}$ && "$actual" == "$expected" ]] || { echo "Unexpected signing certificate" >&2; signer_failure normal 0 "$signers"; }
 
 # With minSdk >= 28, apksig can skip v2 when it finds v3. API 27 checks v2 independently.
@@ -93,7 +104,7 @@ v2_signers=$("$apksigner" verify --verbose --print-certs --min-sdk-version 27 --
 grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$v2_signers" || {
   echo "APK Signature Scheme v2 verification failed" >&2; signer_failure API27 0 "$v2_signers";
 }
-v2_actual=$(signer_digest "$v2_signers") || signer_failure API27 0 "$v2_signers"
+v2_actual=$(signer_digest "$v2_signers" API27) || signer_failure API27 0 "$v2_signers"
 [[ "$v2_actual" == "$actual" ]] || { echo "Unexpected v2 signing certificate" >&2; signer_failure API27 0 "$v2_signers"; }
 
 sha256sum "$apk"
