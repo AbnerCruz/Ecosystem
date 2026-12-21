@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-fila-autorizacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T12:44:34.108Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "ko/s1-p30-revalidar-eventos",
+  "base_commit": "710e407dbf49d1347fa4d063bf639a09c05cb66a",
+  "commit": "a2df87a7ed91d6645f25f08a231cae84735dda7c",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/docs/MODELO-DE-AMEACAS.md",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEventScopeTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-fila-autorizacao.json"
+  ],
+  "work_completed": [
+    "P30 · Revalidar o criador da regra de evento, sua autorização de disparo e o acesso à conversa na aquisição de cada etapa, antes de reutilizar o histórico ou chamar o modelo. A execução fica em espera se a autorização foi revogada."
+  ],
+  "verification": [
+    {
+      "check": "ConversationEventScopeTests e Institution.Tests em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a2df87a7ed91d6645f25f08a231cae84735dda7c",
+      "evidence": "Reproduzidas duas chamadas indevidas ao modelo de teste, na primeira etapa e na retomada. Depois, passaram 11 de 11 testes do recorte. Na suíte de 97 casos passaram 92 e cinco foram ignorados por indisponibilidade do bubblewrap. SQLite local, modelo simulado."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a2df87a7ed91d6645f25f08a231cae84735dda7c",
+      "evidence": "22 verificações locais passaram. A execução de CI com o inventário das issues é separada."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR após a atualização da branch."
+    }
+  ],
+  "known_issues": [
+    "Limitado a regras de evento. Não cancela chamadas já despachadas e não comprova o servidor em produção. A restauração local usou o modo normal. O lock gerado localmente não faz parte do patch."
+  ],
+  "blockers": [
+    "Confirmar no CI os cinco testes com isolamento e a política de release antes da integração."
+  ],
+  "next_actions": [
+    "Rever separadamente ativação direta por mensagem e efeitos em andamento. Não implantar o servidor."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md",
+    "docs/eco/15-Mai.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "A autoridade vem das concessões e da participação atuais, sem aceitar o autor declarado pelo evento."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais são distintos da validação no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem credenciais ou dados pessoais nos testes e no registro."
+    }
+  ]
+}
