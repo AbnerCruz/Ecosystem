@@ -1,0 +1,31 @@
+name: abi-site-ci
+
+# Site-only edits do not trigger hub-ci. Use simulated Android tools and loopback only.
+on:
+  pull_request:
+    paths: ['apps/abi-site/**', '.github/workflows/abi-site-ci.yml']
+  push:
+    branches: [main]
+    paths: ['apps/abi-site/**', '.github/workflows/abi-site-ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: abi-site-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test site, publication and Abihub diagnostics with simulated Android tools
+        run: |
+          isolated=$(mktemp -d)
+          cp -R apps/abi-site "$isolated/site"
+          cd "$isolated"
+          python3 -B -m unittest discover -s site -v
