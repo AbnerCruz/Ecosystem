@@ -37,7 +37,7 @@
       "check": "dotnet test tests/Institution.Tests (SchemaMigrationTests + suíte)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "pending-push",
+      "tested_commit": "0db0fa346f11ea459f30ced1f1eee272ac0cfb74",
       "evidence": "3 reruns locais após mover o hook pós-DDL: 93 passed / 5 skipped (bwrap). SchemaMigrationTests prova Rollback desfaz schema_upgrade_log."
     },
     {
