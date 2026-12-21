@@ -556,6 +556,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
 
     sealed class Journal
     {
+        const string Format = "numa.data.sync-journal/1";
         string _path = "";
         public bool SaveIncomplete { get; private set; }
         public string ReplicaId { get; private set; } = "";
@@ -570,10 +571,17 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             var j = new Journal { _path = path, Space = initialSpace };
             if (!File.Exists(path)) { j.ReplicaId = "typed-" + Guid.NewGuid().ToString("N")[..20]; j.Save(); return j; }
             var n = TypedJson.ParseOrCorrupt(File.ReadAllText(path, Encoding.UTF8));
+            // Rebuild replaces the working copy. Only an explicit empty array in a known
+            // journal can establish that there are no queued edits to replay.
+            if (n is not JsonObject || n["format"] is not JsonValue version ||
+                !version.TryGetValue<string>(out var format) || format != Format ||
+                n["pending"] is not JsonArray pending)
+                throw new DataStoreException(DataErrorCode.Corrupt,
+                    "Diário de sincronização incompleto ou incompatível. A cópia local foi preservada.");
             j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
             j.Cursor = n["cursor"]?.GetValue<string>();
             j.Space = n["space"]?.GetValue<string>();
-            foreach (var p in n["pending"]?.AsArray() ?? [])
+            foreach (var p in pending)
                 j.Pending.Add(new PendingTx(p!["txId"]!.GetValue<string>(), p["ops"]!.AsArray().Select(o => TypedJson.OpFromJson(o!)).ToList(), p["pushed"]!.GetValue<bool>(), p["splittable"]?.GetValue<bool>() ?? false));
             foreach (var x in n["notices"]?.AsArray() ?? [])
                 j.Notices.Add(new TypedSyncNotice(x!["txId"]!.GetValue<string>(), x["code"]!.GetValue<string>(), x["message"]!.GetValue<string>()));
@@ -586,7 +594,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             SaveIncomplete = true;
             var o = new JsonObject
             {
-                ["format"] = "numa.data.sync-journal/1", ["replicaId"] = ReplicaId, ["cursor"] = Cursor, ["space"] = Space,
+                ["format"] = Format, ["replicaId"] = ReplicaId, ["cursor"] = Cursor, ["space"] = Space,
                 ["pending"] = new JsonArray(Pending.Select(p => (JsonNode)new JsonObject
                 {
                     ["txId"] = p.TxId, ["pushed"] = p.Pushed, ["splittable"] = p.Splittable,

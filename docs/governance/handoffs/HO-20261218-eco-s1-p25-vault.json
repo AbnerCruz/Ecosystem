@@ -38,6 +38,12 @@
   ],
   "verification": [
     {
+      "check": "P25 · Preservação da fila em diário incompleto ou de versão desconhecida",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sobre df140068, 5 falhas em 10 casos antes da correção e 10/10 depois. Projeto xUnit isolado com arquivos reais de Sync, armazenamento e dependências locais, TypedSyncAccountOwnershipTests e TypedSyncIdleTests. Os casos novos recusam pending ausente, nulo ou de tipo incorreto e format ausente ou desconhecido antes de substituir working. A restauração do diário v1 recupera a pendência original. O formato de escrita permaneceu o mesmo. A suíte completa do Urbe ainda requer pacotes ausentes no cache local."
+    },
+    {
       "check": "Reconciliação P25 · filiação e integridade textual",
       "kind": "automated",
       "result": "passed",
