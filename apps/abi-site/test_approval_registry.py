@@ -1,5 +1,5 @@
 """Local reader contract. All records and digests are synthetic fixtures."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import os
 from pathlib import Path
@@ -63,6 +63,29 @@ class RegistryTests(unittest.TestCase):
                 with self.subTest(text=text[:60]), self.assertRaises(p.Refused):
                     self.write(text)
                     self.lookup(DIGEST)
+
+    def test_upgrade_evidence_is_all_or_nothing_and_bound_to_candidate(self):
+        for previous, receipt in (
+            ('f' * 64, None),
+            (None, p.upgrade_receipt('f' * 64, DIGEST)),
+            ('f' * 64, 'PASS upgrade fabricated'),
+        ):
+            self.data['evidence']['upgrade_from_sha256'] = previous
+            self.data['evidence']['upgrade_receipt'] = receipt
+            self.write()
+            with self.subTest(previous=previous, receipt=receipt), self.assertRaises(p.Refused):
+                self.lookup(DIGEST)
+
+        previous = 'f' * 64
+        self.data['evidence']['upgrade_from_sha256'] = previous
+        self.data['evidence']['upgrade_receipt'] = p.upgrade_receipt(previous, DIGEST)
+        self.write()
+        expected = p.Approval(self.approval.reference, replace(
+            self.approval.evidence,
+            upgrade_from_sha256=previous,
+            upgrade_receipt=p.upgrade_receipt(previous, DIGEST),
+        ))
+        self.assertEqual(expected, self.lookup(DIGEST))
 
     def test_unsafe_objects_and_paths(self):
         for bad in ('../anything', 'A' * 64, None, True):

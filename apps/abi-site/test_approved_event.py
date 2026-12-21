@@ -41,11 +41,17 @@ class ApprovedEventTests(unittest.TestCase):
                                       self.locate, transfer or self.transfer, get or self.get,
                                       after_version_code=floor)
 
-    def next_record(self, version):
+    def next_record(self, version, upgrade_from=None):
         self.signed.write_bytes(f'release-{version}'.encode())
         os.environ['PILOT_CODE'] = str(version)
         work = self.work.with_name(f'bench-{version}')
         evidence = p.prepare(self.signed, work)
+        if upgrade_from is not None:
+            evidence = replace(
+                evidence,
+                upgrade_from_sha256=upgrade_from,
+                upgrade_receipt=p.upgrade_receipt(upgrade_from, evidence.sha256),
+            )
         self.records[evidence.sha256] = p.Approval(f'approved-{version}', evidence)
         self.works[evidence.sha256] = work
         return evidence

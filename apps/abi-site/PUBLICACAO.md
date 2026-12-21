@@ -34,6 +34,24 @@ O empacotamento do #1183 é independente.
    também os avisos de instalação, a retomada e a variação de rede previstas no
    #1182. A prova de abertura não certifica cadastro ou login.
 
+### Atualização sobre uma versão já publicada
+
+Uma preparação limpa não autoriza substituir um APK ativo. Para toda atualização,
+o operador deve instalar a candidata **por cima dos bytes públicos atuais**, com o
+mesmo pacote e assinante e `versionCode` maior, e conferir na bancada autorizada a
+preservação dos dados locais e da sessão/entrada com uma conta de teste. Depois da
+prova, o registro autenticado acrescenta `upgrade_from_sha256` com o SHA-256 do APK
+ativo e `upgrade_receipt` exatamente como devolvido por
+`publish.upgrade_receipt(SHA_ANTERIOR, SHA_CANDIDATA)`. O recibo não contém conta,
+token ou dados pessoais.
+
+O receptor reconfere o APK ativo e recusa a troca se o recibo estiver ausente,
+fabricado para outros bytes ou vinculado a uma versão diferente. Retirar o APK do
+site não permite rebaixar aparelhos já atualizados; a correção seguinte continua
+exigindo código superior. A aprovação da primeira alfa pode omitir os dois campos,
+pois não substituía outra versão aprovada. Uma cópia limpa do site não transforma
+uma prova de instalação limpa em prova de atualização.
+
 ## Diagnóstico separado de abertura e retomada sem rede
 
 Use outro emulador descartável Android 13 compatível com ARM64, limpo,
@@ -94,7 +112,9 @@ retirada. A página sem download não anuncia versão.
   ou `None` quando o registro autenticado confirma que não há aprovação vigente.
   Em caso de indisponibilidade ou resposta inconclusiva, o conector deve lançar
   uma exceção. Converter uma falha de consulta em `None` retiraria uma versão do ar.
-  Ao recuperar a evidência, manter `starts` como tupla. Nunca derivar
+  Ao recuperar a evidência, manter `starts` como tupla. Para uma atualização,
+  preservar também o par `upgrade_from_sha256`/`upgrade_receipt`; um campo sem o
+  outro é inválido. Nunca derivar
   a aprovação de um arquivo enviado, do resultado da CI ou de um sinal booleano.
 - `transfer(approval, files, external)` recebe apenas caminhos relativos e bytes
   conferidos de `work/public`. A transferência deve usar uma área privada nova.

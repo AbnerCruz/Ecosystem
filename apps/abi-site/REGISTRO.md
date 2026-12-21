@@ -19,6 +19,10 @@ campos de `publish.Evidence`, inclusive as duas partidas. Somente uma revogaçã
 explícita válida devolve `None`. Ausência, troca durante a leitura e erros de
 consulta interrompem a operação. O publicador continua responsável por validar
 a revisão da sonda, os arquivos, a aprovação atual e a resposta HTTPS externa.
+Registros da primeira versão podem omitir os campos opcionais de atualização.
+Uma versão que substitui o APK ativo deve registrar `upgrade_from_sha256` e
+`upgrade_receipt` canônico, vinculados aos bytes anterior e candidato. O registro
+é rejeitado se apenas um campo existir ou se o recibo não corresponder aos hashes.
 
 Este módulo não escreve decisões, não examina avisos do instalador e não inicia
 serviço. Os testes usam registros sintéticos, identidade simulada e HTTP local.

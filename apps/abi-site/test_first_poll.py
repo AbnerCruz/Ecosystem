@@ -39,7 +39,7 @@ class ManualReleaseTests(unittest.TestCase):
                              (cursor['version_code'], cursor['sha256'], cursor['phase']))
             self.assertIsNone(self.poll())
             self.assertEqual(self.urls, [r[0] for r in c.history])
-        newer = c.next_record(10)
+        newer = c.next_record(10, upgrade_from=self.digest)
         self.assertEqual(newer.sha256, self.poll())
         p._checked(c.live, newer)
 

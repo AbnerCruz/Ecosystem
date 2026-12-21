@@ -351,9 +351,50 @@ class PublicationTests(unittest.TestCase):
         self.incoming = self.incoming.with_name('incoming-next')
         os.environ['PILOT_CODE'] = '8'
         self.evidence = p.prepare(self.signed, self.work)
+        self.evidence = replace(
+            self.evidence,
+            upgrade_from_sha256=DIGEST,
+            upgrade_receipt=p.upgrade_receipt(DIGEST, self.evidence.sha256),
+        )
         self.records[self.evidence.sha256] = p.Approval('next-fixture', self.evidence)
         self.upload(p._read(self.work / 'public'))
         return previous
+
+    def test_update_requires_receipt_bound_to_live_and_candidate_bytes(self):
+        self.review()
+        self.publish()
+        previous = p._read(self.live)
+        self.signed.write_bytes(b'next release')
+        next_work = self.work.with_name('bench-next-proof')
+        next_incoming = self.incoming.with_name('incoming-next-proof')
+        os.environ['PILOT_CODE'] = '8'
+        candidate = p.prepare(self.signed, next_work)
+
+        for change in (
+            {},
+            {'upgrade_from_sha256': 'f' * 64,
+             'upgrade_receipt': p.upgrade_receipt('f' * 64, candidate.sha256)},
+            {'upgrade_from_sha256': DIGEST, 'upgrade_receipt': 'PASS upgrade fabricated'},
+        ):
+            evidence = replace(candidate, **change)
+            approval = p.Approval('next-proof', evidence)
+            self.records[evidence.sha256] = approval
+            self.incoming = next_incoming
+            if not self.incoming.exists():
+                self.upload(p._read(next_work / 'public'))
+            with self.subTest(change=change), self.assertRaises(p.Refused):
+                p.activate(self.base, self.incoming, approval, self.records.get, self.get)
+            self.assertEqual(previous, p._read(self.live))
+
+        evidence = replace(
+            candidate,
+            upgrade_from_sha256=DIGEST,
+            upgrade_receipt=p.upgrade_receipt(DIGEST, candidate.sha256),
+        )
+        approval = p.Approval('next-proof', evidence)
+        self.records[evidence.sha256] = approval
+        self.assertEqual(candidate.sha256,
+                         p.activate(self.base, self.incoming, approval, self.records.get, self.get))
 
     def test_revoked_before_update_withdraws_active_release_and_keeps_it_private(self):
         previous = self.prepare_update()
