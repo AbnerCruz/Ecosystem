@@ -1,0 +1,115 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f1-sqlite-synchronous-full",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:14:30Z",
+  "agent": {
+    "id": "cursor-cloud-mai-f1-sqlite-sync",
+    "kind": "ai-agent"
+  },
+  "task_id": "INST-5",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f1-sqlite-synchronous-full-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Storage/Db.cs",
+    "apps/institution/tests/Institution.Tests/SqliteSynchronousFullTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f1-sqlite-synchronous-full.json"
+  ],
+  "work_completed": [
+    "FATO: em Db.Open() a conexão passou de PRAGMA synchronous=NORMAL para FULL (único ponto em apps/institution que configurava NORMAL na abertura).",
+    "FATO: teste SqliteSynchronousFullTests prova que Open/Read/Write operam com PRAGMA synchronous == 2 (FULL). Suíte local: 94 total, 89 passed, 5 skipped (bubblewrap).",
+    "FATO: linha 6 de Db.cs (comentário C12 / #1203) e Migrations (R40 / #1204) não foram editadas; diff cirúrgico só no pragma + teste + handoff.",
+    "INFERÊNCIA: FULL reduz a janela em que um pré-checkpoint state=started (antes de Mode.External) pode sumir em queda de energia pré-checkpoint WAL; não prova kill -9/reboot reais neste host.",
+    "FATO: bin/, obj/ e packages.lock.json sujos pelo dotnet test foram revertidos e não entram no commit (C6)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "evidence": "SDK 10.0.405. 94 total: 89 passed, 5 skipped (bubblewrap ausente). SqliteSynchronousFullTests 1/1."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "evidence": "22/22 checks PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] (escalada no handoff; paths Storage fora das globs da main)."
+    }
+  ],
+  "known_issues": [
+    "Linux/CI headless: não é aparelho Android nem host systemd real (NN-017 / ADD-0035). Aceite B (kill -9 / queda de energia real) não foi executado aqui.",
+    "5 testes de sandbox/extensão pulados: bubblewrap ausente neste host.",
+    "O relatório da Pity em /workspace/pesquisas/2026-12-21-mai-estudo-completo/relatorio.md não estava montado neste ambiente; o ajuste seguiu o escopo explícito da tarefa (Db.cs:29 → FULL + teste).",
+    "INFERÊNCIA: conflito potencial na integração com #1203 (linha 6 de Db.cs) e #1204 (Migrations/construtor de Db); este PR não toca esses hunks."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático: estado combinado verde (ADD-0035); sem label integrar.",
+    "Próximas fatias F1 (efeito externo/indeterminate, blocked/failed, reservas) em PRs separados; reconciliar Db.cs se #1203/#1204 entrarem antes."
+  ],
+  "decisions_required": [],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data"
+    ],
+    "reason": "Altera a durabilidade de commits SQLite de institution.db (pré-checkpoints antes de efeitos externos), mesmo fora das globs atuais de user-data na policy da main."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "sqlite-synchronous-full-durability",
+      "status": "product-specific",
+      "rationale": "Pragma aplicado só na abertura de Db da Instituição; sem segundo consumidor real (NN-022)."
+    }
+  ],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/product-plans/institution/01-Auditoria-interna.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma única configuração de synchronous na abertura de Db; sem segunda autoridade de pragma."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-mai-f1-sqlite-synchronous-full com evidência e tested_commit."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara ausência de aparelho/kill real; CI/headless não alegados como DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste SqliteSynchronousFullTests + Check.cs + gates com evidência."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "reuse_assessment product-specific; sem extração para platform/."
+    }
+  ]
+}

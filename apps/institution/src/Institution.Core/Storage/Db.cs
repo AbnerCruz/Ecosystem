@@ -26,7 +26,7 @@ public sealed class Db
     {
         var c = new SqliteConnection(_cs);
         c.Open();
-        Exec(c, null, "PRAGMA busy_timeout=10000; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;");
+        Exec(c, null, "PRAGMA busy_timeout=10000; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;");
         return c;
     }
 
