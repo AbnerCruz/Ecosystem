@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p60-macos-lab",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:40:00Z",
+  "agent": {
+    "id": "codex-p60-platforms",
+    "kind": "ai-agent"
+  },
+  "task_id": "P60-12",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p60-macos-recover-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "tests/desktop-packaging/package-macos.py",
+    "tests/desktop-packaging/test-package-macos.py",
+    "tests/desktop-packaging/MACOS.md",
+    "docs/governance/handoffs/HO-20261221-p60-macos-lab.json"
+  ],
+  "work_completed": [
+    "Recupera a sonda macOS da Mai em 4e864588521ead418b9485670d3251dce02ea6d9 sem duplicar os empacotadores Linux e Windows já integrados.",
+    "Mantém a sonda em tests/desktop-packaging para não disparar release do Numa e exige a raiz explícita de um checkout Git limpo, como a sonda Windows vigente.",
+    "Gera bundle de laboratório autocontido arm64 ou x64, arquivo determinístico, proveniência e SHA-256, sem conta Apple, notarização, instalação ou publicação.",
+    "Documenta a fronteira da DEC-0075-B: esta sonda não substitui macOS assinado nem iOS, que continuam adiados até autorização da conta Apple."
+  ],
+  "verification": [
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-macos.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "5/5: Mach-O por arquitetura, layout e proveniência do .app, recusa de sidecar inesperado, arquivo determinístico e checkout explícito."
+    },
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-linux.py -v && PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-windows.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "4/4 Linux e 5/5 Windows continuam verdes após adicionar a terceira sonda de desktop."
+    }
+  ],
+  "known_issues": [
+    "A bancada não possui SDK .NET; esta rodada não gerou o bundle real nem executou Numa no macOS. As fixtures Mach-O não são executáveis de produto.",
+    "O bundle usa identidade reservada de laboratório e nenhuma assinatura de distribuição. Não é release nem artefato instalável suportado.",
+    "DEC-0075-B adia iOS e macOS assinado até existir conta Apple autorizada; portanto esta entrega reduz a lacuna de empacotamento, mas não fecha P60/P62 nessas plataformas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar a sonda em runner macOS sobre o SHA candidato e conferir o bundle e o hash sem publicar.",
+    "Manter iOS e macOS assinado fora da publicação enquanto a condição de DEC-0075-B não mudar.",
+    "Consolidar as evidências Android, Windows, Linux, macOS-lab e Web na matriz P60 sem chamar sonda de release."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/ROADMAP.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0075.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Branch, base, arquivos, testes, limites e próxima ação estão registrados neste handoff."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A sonda aplica DEC-0075-B e não cria head, identidade, canal ou decisão estrutural nova."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Nenhuma versão, arquivo de produto, tag ou release foi alterado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes de fixture não são apresentados como execução no macOS."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Quatorze regressões de empacotamento desktop passaram; execução real segue explicitamente pendente."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "O empacotador continua específico do Numa em tests/desktop-packaging; nenhuma abstração de plataforma foi criada."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "A sonda empacota o cliente standalone e não depende do Hub."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Apenas sonda e documentação em tests/ e handoff; sem workflow, chave, canal, versão ou produção."
+  },
+  "cost": "Sem serviço pago, conta Apple, runner contratado ou publicação.",
+  "reuse_assessment": [
+    {
+      "subject": "numa-macos-lab-package",
+      "status": "product-specific",
+      "rationale": "Empacota exclusivamente Urbe.Desktop/Numa; não há segundo consumidor nem contrato compartilhado."
+    }
+  ]
+}
