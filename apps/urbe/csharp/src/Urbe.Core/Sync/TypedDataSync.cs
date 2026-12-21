@@ -579,14 +579,32 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
                 n["pending"] is not JsonArray pending)
                 throw new DataStoreException(DataErrorCode.Corrupt,
                     "Diário de sincronização incompleto ou incompatível. A cópia local foi preservada.");
-            j.ReplicaId = n["replicaId"]?.GetValue<string>() ?? throw new DataStoreException(DataErrorCode.Corrupt, "Diário de sync sem replicaId.");
-            j.Cursor = n["cursor"]?.GetValue<string>();
+            j.ReplicaId = ReadText(journal["replicaId"]);
+            // Reject invalid wire tokens before a 400 response can drop an offline edit.
+            if (j.ReplicaId.Length is < 1 or > 64 ||
+                !j.ReplicaId.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or ':'))
+                throw InvalidMetadata();
+            j.Cursor = journal["cursor"] is { } cursor ? ReadText(cursor) : null;
             j.Space = ReadSpace(journal);
             foreach (var p in pending) j.Pending.Add(ReadPending(p));
-            foreach (var x in n["notices"]?.AsArray() ?? [])
-                j.Notices.Add(new TypedSyncNotice(x!["txId"]!.GetValue<string>(), x["code"]!.GetValue<string>(), x["message"]!.GetValue<string>()));
+            if (journal["notices"] is { } notices)
+            {
+                if (notices is not JsonArray items) throw InvalidMetadata();
+                foreach (var item in items)
+                {
+                    if (item is not JsonObject notice) throw InvalidMetadata();
+                    j.Notices.Add(new TypedSyncNotice(ReadText(notice["txId"]),
+                        ReadText(notice["code"]), ReadText(notice["message"])));
+                }
+            }
             return j;
         }
+
+        static string ReadText(JsonNode? node) =>
+            node is JsonValue value && value.TryGetValue<string>(out var text) ? text : throw InvalidMetadata();
+
+        static DataStoreException InvalidMetadata() => new(DataErrorCode.Corrupt,
+            "Metadados inválidos no diário de sincronização. A cópia local foi preservada.");
 
         static string? ReadSpace(JsonObject journal)
         {

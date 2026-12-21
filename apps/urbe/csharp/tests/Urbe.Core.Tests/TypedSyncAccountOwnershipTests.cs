@@ -128,6 +128,15 @@ public sealed class TypedSyncAccountOwnershipTests
     [InlineData("unknown-kind")]
     [InlineData("missing-format")]
     [InlineData("unknown-format")]
+    [InlineData("replica-number")]
+    [InlineData("replica-oversized")]
+    [InlineData("replica-empty")]
+    [InlineData("replica-invalid")]
+    [InlineData("cursor-number")]
+    [InlineData("notices-object")]
+    [InlineData("notice-null")]
+    [InlineData("notice-incomplete")]
+    [InlineData("notice-invalid-message")]
     [InlineData("missing-space")]
     [InlineData("empty-space")]
     [InlineData("wrong-space-type")]
@@ -164,6 +173,17 @@ public sealed class TypedSyncAccountOwnershipTests
                 case "unknown-kind": ops[0]!["kind"] = "FutureOperation"; break;
                 case "missing-format": document.Remove("format"); break;
                 case "unknown-format": document["format"] = "numa.data.sync-journal/2"; break;
+                case "replica-number": document["replicaId"] = 42; break;
+                case "replica-oversized": document["replicaId"] = new string('a', 65); break;
+                case "replica-empty": document["replicaId"] = ""; break;
+                case "replica-invalid": document["replicaId"] = "typed-123 4"; break;
+                case "cursor-number": document["cursor"] = 9; break;
+                case "notices-object": document["notices"] = new JsonObject(); break;
+                case "notice-null": document["notices"]!.AsArray().Add((JsonNode?)null); break;
+                case "notice-incomplete": document["notices"]!.AsArray().Add(new JsonObject()); break;
+                case "notice-invalid-message":
+                    document["notices"]!.AsArray().Add(new JsonObject { ["txId"] = "id", ["code"] = "code", ["message"] = false });
+                    break;
                 case "missing-space": document.Remove("space"); break;
                 case "empty-space": document["space"] = ""; break;
                 case "wrong-space-type": document["space"] = 42; break;
@@ -195,6 +215,29 @@ public sealed class TypedSyncAccountOwnershipTests
             using var restored = SyncedTypedDataStore.OpenForAccount(path, Owner);
             Assert.Equal(1, restored.PendingCount);
             Assert.NotNull(restored.GetType("Item"));
+        }
+        finally { Directory.Delete(path, recursive: true); }
+    }
+
+    [Fact]
+    public void V1PreservesValidReplicaAndNoticeMetadata()
+    {
+        var path = Directory.CreateTempSubdirectory("p25-metadata-").FullName;
+        try
+        {
+            using (SyncedTypedDataStore.OpenForAccount(path, Owner)) { }
+            var journal = Path.Combine(path, "sync.json");
+            var document = JsonNode.Parse(File.ReadAllText(journal))!;
+            var replica = "A.1_:-" + new string('b', 58);
+            document["replicaId"] = replica;
+            document["cursor"] = "opaque-1";
+            document["notices"]!.AsArray().Add(new JsonObject { ["txId"] = "tx-a", ["code"] = "conflict", ["message"] = "Aviso" });
+            var original = document.ToJsonString();
+            File.WriteAllText(journal, original);
+            using var restored = SyncedTypedDataStore.OpenForAccount(path, Owner);
+            Assert.Equal(replica, restored.ReplicaId);
+            Assert.Equal(new TypedSyncNotice("tx-a", "conflict", "Aviso"), Assert.Single(restored.Notices));
+            Assert.Equal(original, File.ReadAllText(journal));
         }
         finally { Directory.Delete(path, recursive: true); }
     }
