@@ -26,7 +26,7 @@ public sealed partial class HeadlessUiTests
                 view.OpenNoteByPath("Bairro/Um.md");
                 await Settle(window, view);
                 Assert.Equal(["Bairro/Um.md"], editor.Tabs);
-                Assert.Equal("# Texto que precisa ser salvo\n", File.ReadAllText(Path.Combine(vault, "Comece.md")));
+                Assert.Equal("# Texto que precisa ser salvo\n", await ReadWhenWritten(Path.Combine(vault, "Comece.md"), t => t == "# Texto que precisa ser salvo\n"));
                 view.OpenNoteByPath("Comece.md");
                 Assert.Equal(["Comece.md"], editor.Tabs);
                 return true;
@@ -54,7 +54,7 @@ public sealed partial class HeadlessUiTests
                 editor.Editor.Text = "# Um\n\neditado\n";
                 await editor.SwitchTabAsync("Comece.md");
                 Assert.Equal("Comece.md", editor.Current!.Path);
-                Assert.Equal("# Um\n\neditado\n", File.ReadAllText(Path.Combine(vault, "Bairro", "Um.md")));
+                Assert.Equal("# Um\n\neditado\n", await ReadWhenWritten(Path.Combine(vault, "Bairro", "Um.md"), t => t == "# Um\n\neditado\n"));
 
                 // × of the open tab: the last one left opens; × of the last closes the editor
                 await editor.CloseTabAsync("Comece.md");
