@@ -6,6 +6,11 @@ Aceito — **DEC-0043** (ordem do proprietário em 2026-10-10, [ADD-0020](../gov
 
 **Parcialmente substituído (2026-10-22):** a cidade em tela cheia como interface do Urbe saiu do produto por ordem do proprietário ([ADR-0034](0034-urbe-sem-simulacao-visual.md), DEC-0051, ADD-0028); a simulação fica congelada no ramo `urbe-simulacao-congelada`. Avalonia, os heads Android/Desktop e "sem WebView" continuam valendo.
 
+**Emendado por DEC-0075-B (2026-12-14):** Web voltou ao alvo por decisão do proprietário, com um head
+`Avalonia.Browser` da mesma interface C#, sem ressuscitar Blazor/PWA. A arquitetura e o armazenamento persistente do
+navegador estão em [ADR-0058](0058-numa-web-avalonia-browser-e-vault-opfs.md). Esta emenda substitui apenas a retirada
+do alvo Web; a UI única Avalonia e a proibição de HTML/CSS como camada de interface continuam valendo.
+
 ## Contexto
 
 FATO: o ADR-0025 (DEC-0035-A) escolheu Blazor WebAssembly PWA no Web e .NET MAUI Blazor Hybrid em Android/Windows. No Hybrid a interface é HTML/CSS renderizada numa WebView. O principal motivo da escolha foi o alvo Web/PWA e o editor sobre DOM.
