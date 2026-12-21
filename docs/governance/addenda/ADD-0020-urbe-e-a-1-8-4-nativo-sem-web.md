@@ -1,5 +1,8 @@
 # ADD-0020 — Ordem do proprietário: o Urbe é a 1.8.4-beta, em C# nativo, sem tecnologia web
 
+> **Emenda posterior:** DEC-0075-B (14/12/2026) recolocou Web no alvo por meio de `Avalonia.Browser`, sem reabrir
+> Blazor/PWA. Ver [ADD-0040](ADD-0040-numa-web-sem-reabrir-blazor.md) e [ADR-0058](../../adr/0058-numa-web-avalonia-browser-e-vault-opfs.md).
+
 **Data:** 2026-10-10. **Autoridade:** instrução explícita do proprietário nesta conversa. **Registro:** DEC-0043. **Escopo:** produto Urbe e o cliente C# (`apps/urbe/csharp`). **Arquitetura derivada:** [ADR-0032](../../adr/0032-urbe-ui-nativa-sem-webview.md).
 
 ## O que o proprietário disse (fatos, com as palavras dele)
