@@ -77,7 +77,11 @@ o cadastro e a avaliação dos avisos de instalação continuam separados.
 
 O site pode iniciar sem download. A operação `withdraw_v6(base, get)` retira
 o arquivo conhecido do incidente, mantém a home e verifica HTTP 404 ou 410 para
-o APK. A v6 nunca pode servir de retorno. Uma falha de leitura após a troca exige
+o APK. Se o operador já retirou o arquivo e a operação foi interrompida,
+reconhece exclusivamente a árvore sem APK que ainda contém as três páginas
+exatas da versão 6 geradas com o SHA-256 conhecido. Guarda as páginas antigas
+em custódia privada e substitui atomicamente pela árvore sem download. Páginas
+customizadas ou de outra versão não são substituídas por esse diagnóstico. A v6 nunca pode servir de retorno. Uma falha de leitura após a troca exige
 reconferir a versão anterior aprovada ou manter a página sem APK. Se a leitura
 externa da recuperação falhar, o estado público continua sem confirmação.
 

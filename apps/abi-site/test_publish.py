@@ -73,6 +73,43 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual((200, old), self.get('/Abihub.apk', len(old)))
         return old
 
+    def interrupted_v6_withdrawal(self):
+        # The operator has already moved the broken binary into private custody.
+        # The exact generated v6 HTML still promises the retired download.
+        button, notes = p.download_markup()
+        release_button, release_notes = p.download_markup(p.V6)
+        for name in p.PAGES.values():
+            old, new = ((notes, release_notes) if name == p.PAGES['/atualizacoes/']
+                        else (button, release_button))
+            (self.live / name).write_bytes(self.blank[name].replace(old.encode(), new.encode()))
+        return p._read(self.live)
+
+    def test_withdraw_already_moved_v6_repairs_only_exact_generated_pages(self):
+        previous = self.interrupted_v6_withdrawal()
+        p.withdraw_v6(self.base, self.get)
+        self.assert_offline_download()
+        archive, = self.base.glob('.abi-withdrawn-*/site')
+        self.assertEqual(previous, p._read(archive))
+        self.assertEqual(0, archive.parent.stat().st_mode & 0o077)
+        self.assertFalse((archive / p.APK).exists())
+
+    def test_interrupted_withdrawal_unknown_page_is_left_untouched(self):
+        self.interrupted_v6_withdrawal()
+        (self.live / 'index.html').write_bytes(b'operator custom page')
+        previous = p._read(self.live)
+        with self.assertRaises(p.Refused):
+            p.withdraw_v6(self.base, self.get)
+        self.assertEqual(previous, p._read(self.live))
+        self.assertFalse(list(self.base.glob('.abi-withdrawn-*')))
+
+    def test_activation_recovers_interrupted_v6_before_applying_approval(self):
+        self.interrupted_v6_withdrawal()
+        self.review()
+        self.upload(p._read(self.work / 'public'))
+        self.assertEqual(DIGEST, p.activate(self.base, self.incoming, self.record,
+                                             self.records.get, self.get))
+        self.assertEqual([404, 200], [s for path, s, _ in self.history if path == '/Abihub.apk'])
+
     def upload(self, files):
         self.incoming.mkdir()
         for name, data in files.items():

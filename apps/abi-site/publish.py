@@ -215,6 +215,19 @@ def _withdraw(live, clean, blank, current, get):
     _outside(get, blank)
 
 
+def _generated_release_pages(blank, current, digest):
+    """Recognize only the exact three generated release pages."""
+    button, notes = download_markup()
+    release_button, release_notes = download_markup(digest)
+    for name in PAGES.values():
+        old, new = ((notes, release_notes) if name == PAGES['/atualizacoes/']
+                    else (button, release_button))
+        if (blank[name].count(old.encode()) != 1 or
+                current[name] != blank[name].replace(old.encode(), new.encode())):
+            return False
+    return True
+
+
 @contextmanager
 def _destination(base, get):
     """Private sibling staging on the same filesystem as the dedicated Abi static root."""
@@ -232,7 +245,12 @@ def _destination(base, get):
                     or current.keys() - {APK} != blank.keys()
                     or any(current[k] != blank[k] for k in blank if k not in PAGES.values())):
                 raise Refused('Unrecognized site, leave it untouched')
-            if _sha(current.get(APK, b'')) == V6:
+            # Recovery after an operator has removed the known broken APK but
+            # was interrupted before replacing its pages. No arbitrary site is
+            # recognized by a missing APK or a single matching link.
+            interrupted_v6 = (APK not in current and current != blank and
+                              _generated_release_pages(blank, current, V6))
+            if _sha(current.get(APK, b'')) == V6 or interrupted_v6:
                 _withdraw(live, clean, blank, current, get)
                 current = blank
                 _build(work)
@@ -275,14 +293,8 @@ def _active_approval(live, clean, blank, current, lookup, get):
     if record is None:
         # With no approved tree hash, recognize the exact generated pages independently.
         # _destination already checked all other paths and static content.
-        button, notes = download_markup()
-        release_button, release_notes = download_markup(digest)
-        for name in PAGES.values():
-            old, new = ((notes, release_notes) if name == PAGES['/atualizacoes/']
-                        else (button, release_button))
-            if (blank[name].count(old.encode()) != 1 or
-                    current[name] != blank[name].replace(old.encode(), new.encode())):
-                raise Refused('Unrecognized site, leave it untouched')
+        if not _generated_release_pages(blank, current, digest):
+            raise Refused('Unrecognized site, leave it untouched')
         _withdraw(live, clean, blank, current, get)
         raise Refused('Active approval withdrawn, clean site confirmed')
     prior = _validate_approval(digest, record)
