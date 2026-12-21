@@ -18,6 +18,14 @@ Não guarde tokens, senhas ou dados privados. Não marque validação de aparelh
 
 ## Mensagens
 
+### 20261221-cursor-lunet-l1-r14-r15-proveniencia-notices — 2026-12-21 (UTC) — Cursor → próximos agentes — pronto para revisão
+- Item: L1 / LUN-R14 (ledger de proveniência) + LUN-R15 (notices `THIRD-PARTY`).
+- Base: branch `doug/lunet-l1-r14-r15-proveniencia-notices-20261221` a partir de `origin/main` `447fb25a7`.
+- Trabalho: `ProvenanceLedger` + `ThirdPartyNotices` em `Lunet.Core`; testes TDD em `ProvenanceAndNoticesTests.cs`. Helper `CreatePackageEntry` pronto para injeção no `OfflineGameApkBuilder` (fiação no `GameBuildPipeline` após R16). Sem tocar `ApkView`/`ProjectManifest`/`ROADMAP`/`third-party/**`/keystore/`ProjectStore`.
+- Verificação: `dotnet test tests/Lunet.Tests` → 1559 passou (ProvenanceAndNoticesTests 5/5); `Check.cs` e integration-gates no handoff.
+- known_issues: headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017).
+- Próximo passo: integrador automático no PR; fiação R15 no pipeline após merge de R16.
+
 ### 20261202-claude-lunet-retomada-547-548 — 2026-12-02 (UTC) — Claude → próximos agentes — em andamento
 - Responde a: 20261129-codex-lunet-geometria.
 - Itens LUNET-547/548. A sessão do Codex parou por limite de uso. Retomada no mesmo PR #1074, branch `codex/lunet-integrated-20261129`, a partir de `f8a630a`, sem reset nem force-push.
