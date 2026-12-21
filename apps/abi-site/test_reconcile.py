@@ -2,6 +2,7 @@
 import unittest
 from dataclasses import replace
 import test_approved_event as fixtures
+import test_publish as publication
 import publish as p
 from test_build import DIGEST
 from reconcile import reconcile
@@ -18,6 +19,53 @@ class ReconcileTests(unittest.TestCase):
         c = self.c
         return reconcile(c.base, c.journal, tuple(c.records), lookup or c.records.get,
                          c.locate, c.get, after_version_code=6)
+
+    def test_known_v6_precedes_registry_and_damaged_cursor(self):
+        c = self.c
+        publication.PublicationTests.old_site(c)
+        prior = p._read(c.live)
+        cursor = c.journal / 'cursor.json'
+        cursor.write_text('{')
+        c.history.clear()
+        self.assertIsNone(self.poll(lambda _: self.fail('v6 cannot need approval')))
+        self.assertEqual('{', cursor.read_text())
+        self.assertEqual(c.blank, p._read(c.live))
+        archive, = c.base.glob('.abi-withdrawn-*/site')
+        self.assertEqual(prior, p._read(archive))
+        self.assertEqual({'/' + p.APK, *p.PAGES}, {row[0] for row in c.history})
+
+    def test_interrupted_v6_without_candidates_repaired_once(self):
+        c = self.c
+        prior = publication.PublicationTests.interrupted_v6_withdrawal(c)
+        c.records.clear()
+        self.assertIsNone(self.poll())
+        self.assertEqual(c.blank, p._read(c.live))
+        archive, = c.base.glob('.abi-withdrawn-*/site')
+        self.assertEqual(prior, p._read(archive))
+        self.assertEqual({'/' + p.APK, *p.PAGES}, {row[0] for row in c.history})
+        c.history.clear()
+        self.assertIsNone(self.poll())
+        self.assertFalse(c.history)
+
+    def test_v6_notes_alone_cannot_replace_unknown_pages(self):
+        c = self.c
+        publication.PublicationTests.interrupted_v6_withdrawal(c)
+        (c.live / 'index.html').write_bytes(b'custom')
+        prior = p._read(c.live)
+        c.records.clear()
+        with self.assertRaisesRegex(p.Refused, 'Not the affected v6'):
+            self.poll()
+        self.assertEqual(prior, p._read(c.live))
+        self.assertFalse(list(c.base.glob('.abi-withdrawn-*')))
+
+    def test_v6_failed_external_withdrawal_halts_promotion(self):
+        c = self.c
+        publication.PublicationTests.interrupted_v6_withdrawal(c)
+        c.get = lambda *_: (200, b'stale APK')
+        with self.assertRaisesRegex(p.Refused, 'External APK withdrawal unconfirmed'):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertFalse((c.journal / 'cursor.json').exists())
 
     def test_newest_then_new_release_without_duplicate_download(self):
         c = self.c

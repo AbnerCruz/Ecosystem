@@ -55,7 +55,18 @@ releitura sob trava e confirmação externa. Em repouso verifica a cópia
 local e o diário sem baixar repetidamente o APK. Não emite nova confirmação
 externa em repouso. O módulo não provisiona o temporizador nem credenciais.
 
-O ciclo consulta primeiro a decisão do APK servido, sob a trava do diário.
+Sob a trava do diário, o ciclo trata primeiro a v6 do incidente #1182, ainda
+que o registro aberto não contenha decisões. O SHA-256 do arquivo conhecido
+ou, na ausência do APK, o hash da v6 na página de atualizações aciona
+`withdraw_v6`. O receptor reconfere o destino sob trava. Sem o APK, exige
+as três páginas exatas da v6 para concluir uma retirada interrompida.
+Guarda a árvore em custódia privada, exige 404 ou 410 no download e compara
+as três páginas externas. O ciclo encerra sem promover outra versão nem
+alterar o cursor. Uma falha na leitura externa deixa a retirada sem
+confirmação e exige reconferência. A próxima promoção passa pelos mesmos
+controles de aprovação e leitura externa.
+
+Para os demais APKs, o ciclo consulta a decisão da versão servida.
 Se o registro confirmar a revogação, o receptor consulta novamente sob a trava
 do destino, retira a versão reconhecida e verifica o site sem download.
 Essa operação precede a leitura do cursor e a listagem dos demais registros.

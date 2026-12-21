@@ -22,8 +22,14 @@ def reconcile(base, journal, digests, lookup, work_for, outside_get, *, after_ve
         apk = live / p.APK
         if live.is_symlink() or apk.is_symlink():
             raise p.Refused('Unexpected site link')
-        if apk.is_file():
-            active = p._sha(apk.read_bytes())
+        active = p._sha(apk.read_bytes()) if apk.is_file() else None
+        # The incident predates the registry. A digest in the notes is only a
+        # hint: withdraw_v6 checks the full tree again under the destination lock.
+        if active == p.V6 or (active is None and
+                              p.V6.encode() in p._read(live).get(p.PAGES['/atualizacoes/'], b'')):
+            p.withdraw_v6(Path(base), outside_get)
+            return None
+        if active is not None:
             current = lookup(active)
             if current is None:
                 with p._destination(Path(base), outside_get) as args:
