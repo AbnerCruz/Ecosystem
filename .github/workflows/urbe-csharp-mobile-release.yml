@@ -369,20 +369,13 @@ jobs:
           PY
           )"
             if [[ "$has_manifest" == yes ]]; then
-              target="$(python3 - <<'PY'
-          import json
-          with open('artifacts/release.json', encoding='utf-8') as source:
-              print(json.load(source)['targetCommitish'])
-          PY
-          )"
               state=published
               if [[ "$draft" != false ]]; then
                 state=draft
-                target="$SOURCE_SHA"
                 cmp "artifacts/native-release/$manifest" "artifacts/observed/$manifest"
               fi
               python3 tools/verify-native-release.py remote artifacts/observed \
-                "$VERSION" "$TAG" "$target" artifacts/release.json "$state"
+                "$VERSION" "$TAG" "$SOURCE_SHA" artifacts/release.json "$state"
               [[ "$draft" == false ]] || echo "promote=true" >> "$GITHUB_OUTPUT"
             else
               [[ "$draft" == false ]] || { echo "::error::Rascunho parcial sem manifesto"; exit 1; }

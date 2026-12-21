@@ -33,7 +33,7 @@
       "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/release-integrity/test-urbe-native-release.py -v",
       "kind": "automated",
       "result": "passed",
-      "evidence": "7/7: conjunto completo, bytes adulterados, ZIP/TAR/layout, PE x64, manifesto Linux, legado imutável e ordem do publisher verificados."
+      "evidence": "8/8: conjunto completo, bytes adulterados, ZIP/TAR/layout, PE x64, manifesto Linux adulterado, legado imutável e ordem do publisher verificados."
     },
     {
       "check": "bash apps/urbe/csharp/tools/test-package-linux.sh",

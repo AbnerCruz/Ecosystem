@@ -99,7 +99,8 @@ def _tar(directory, name):
                        or "\\" in member.name
                        or (path.parts and path.parts[0].endswith(":"))
                        for member, path in zip(members, paths))
-                or any(member.issym() or member.islnk() for member in members)):
+                or any(not member.isfile() and not member.isdir()
+                       for member in members)):
             raise ValueError(f"arquivo TAR inseguro: {name}")
         files = {
             normalized[index]: member for index, member in enumerate(members)

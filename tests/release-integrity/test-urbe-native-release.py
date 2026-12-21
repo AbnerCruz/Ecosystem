@@ -148,6 +148,23 @@ class NativeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "layout obrigatório"):
             release.verify_candidate(self.directory, VERSION, TAG, SOURCE)
 
+    def test_linux_internal_manifest_rejects_tampered_payload(self):
+        self.linux.unlink()
+        root = self.directory / "tampered-linux"
+        root.mkdir()
+        executable = root / "Urbe"
+        executable.write_bytes(b"#!/bin/sh\nexit 1\n")
+        executable.chmod(0o755)
+        (root / "MANIFEST.SHA256").write_text(
+            f"{'0' * 64}  ./Urbe\n", encoding="ascii"
+        )
+        with tarfile.open(self.linux, "w:gz") as archive:
+            archive.add(executable, arcname="./Urbe")
+            archive.add(root / "MANIFEST.SHA256", arcname="./MANIFEST.SHA256")
+        self._checksum(self.linux, "SHA256SUMS-Linux.txt")
+        with self.assertRaisesRegex(ValueError, "SHA-256 interno"):
+            release.verify_candidate(self.directory, VERSION, TAG, SOURCE)
+
     def test_published_legacy_release_is_verified_but_never_rewritten(self):
         (self.directory / f"Urbe-CSharp-{VERSION}-manifest.json").unlink()
         self.linux.unlink()
