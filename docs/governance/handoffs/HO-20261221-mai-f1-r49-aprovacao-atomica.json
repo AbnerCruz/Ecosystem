@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/mai-f1-r49-aprovacao-atomica-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
-  "commit": null,
+  "commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1205",
   "files_changed": [
     "apps/institution/SPEC.md",
@@ -36,19 +36,22 @@
       "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "SDK 10.0.405. 99 total: 94 passed, 5 skipped (bubblewrap ausente). AtomicApprovalTests 6/6."
+      "evidence": "SDK 10.0.405. 99 total: 94 passed, 5 skipped (bubblewrap ausente). AtomicApprovalTests 6/6.",
+      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "A confirmar no commit deste handoff."
+      "evidence": "22/22 checks PASS.",
+      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
       "result": "passed",
-      "evidence": "A confirmar com lista de arquivos do PR: criticality=routine esperada."
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, critical_classes=[].",
+      "tested_commit": "83955bb222ebe6917c06e7a69e3f00060df7f4dd"
     }
   ],
   "known_issues": [
