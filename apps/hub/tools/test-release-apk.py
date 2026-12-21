@@ -6,12 +6,19 @@ import subprocess
 import tempfile
 import unittest
 import zipfile
+from xml.etree import ElementTree
 
 SCRIPT = Path(__file__).with_name("verify-release-apk.sh")
+PROJECT = Path(__file__).parents[1] / "src" / "Hub.Android" / "Hub.Android.csproj"
 CERT = "71000BAC4BEFECDE53087225D6C604A9B15C066B3E70A1696AA14565F5D80C7A"
 
 
 class ReleaseApkVerification(unittest.TestCase):
+    def test_release_channel_uses_apksigner_for_v2_signature(self):
+        root = ElementTree.parse(PROJECT).getroot()
+        values = [node.text for node in root.iter("AndroidUseApkSigner")]
+        self.assertEqual(["true"], values)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

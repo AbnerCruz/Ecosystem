@@ -25,14 +25,15 @@
   "work_completed": [
     "P60/P62 · O CI e a publicação normal do Hub deixaram de usar um APK Debug como substituto do arquivo distribuível: ambos passam pelo publish Release completo.",
     "A inspeção compartilhada falha fechada para pacote, versionName, versionCode, ABI arm64, modo não depurável, assinatura APK v2, certificado aprovado, ZIP íntegro e SHA-256.",
-    "A seleção do artefato recusa zero ou múltiplos APKs Release em vez de publicar o primeiro arquivo encontrado em qualquer configuração."
+    "A seleção do artefato recusa zero ou múltiplos APKs Release em vez de publicar o primeiro arquivo encontrado em qualquer configuração.",
+    "Após o primeiro CI revelar assinatura somente v1, o canal de desenvolvimento passou a exigir AndroidUseApkSigner=true; o verificador v2 permaneceu estrito."
   ],
   "verification": [
     {
       "check": "python3 apps/hub/tools/test-release-apk.py -v",
       "kind": "automated",
       "result": "passed",
-      "evidence": "3/3 casos passaram: identidade exata aceita; deriva de pacote, versão, ABI, debuggable, esquema v2 e certificado recusada; versionCode inválido ou divergente recusado."
+      "evidence": "4/4 casos passaram: identidade exata aceita; deriva de pacote, versão, ABI, debuggable, esquema v2 e certificado recusada; versionCode inválido ou divergente recusado; o projeto exige apksigner para produzir assinatura v2."
     },
     {
       "check": "bash -n apps/hub/tools/verify-release-apk.sh e git diff --check",
@@ -66,8 +67,7 @@
     "docs/architecture/distribution.md",
     "docs/distribution/direct-releases.md",
     "docs/governance/definition-of-done.md",
-    "apps/hub/docs/empacotamento-piloto.md",
-    "https://github.com/AbnerCruz/Ecosystem/issues/1182"
+    "apps/hub/docs/empacotamento-piloto.md"
   ],
   "invariants": [
     {

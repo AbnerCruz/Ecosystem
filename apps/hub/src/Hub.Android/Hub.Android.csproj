@@ -23,6 +23,9 @@
     <!-- Assinatura estável do canal de DESENVOLVIMENTO (DEC-0029-A): sem ela cada build usa uma chave nova e o Android recusa atualizar
          uma versão sobre a outra. Chave PÚBLICA, só para desenvolvimento (ver docs/assinatura-de-desenvolvimento.md). -->
     <AndroidKeyStore>true</AndroidKeyStore>
+    <!-- Use Android's apksigner, not the legacy jarsigner path.  The latter
+         produces a v1-only APK which cannot satisfy the release verifier. -->
+    <AndroidUseApkSigner>true</AndroidUseApkSigner>
     <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)..\..\tools\hub-dev.keystore</AndroidSigningKeyStore>
     <AndroidSigningKeyAlias>hubdev</AndroidSigningKeyAlias>
     <AndroidSigningStorePass>pass:android</AndroidSigningStorePass>
