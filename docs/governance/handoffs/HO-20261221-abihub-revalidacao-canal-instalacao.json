@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-abihub-revalidacao-canal-instalacao",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:17:56Z",
+  "timestamp": "2026-12-21T14:19:20Z",
   "agent": {
     "id": "codex-p60-android",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "codex/p40-install-trust-revalidation-20261221",
   "base_commit": "3ce9322265af14d546c8116576118d1d3a3c6fc3",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1228",
   "files_changed": [
     "apps/hub/docs/modelo-de-instalacao.md",
     "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
