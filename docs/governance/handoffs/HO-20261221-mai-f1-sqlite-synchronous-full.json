@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-sqlite-synchronous-full",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:14:30Z",
+  "timestamp": "2026-12-21T13:14:45Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-sqlite-sync",
     "kind": "ai-agent"
@@ -32,21 +32,21 @@
       "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
       "evidence": "SDK 10.0.405. 94 total: 89 passed, 5 skipped (bubblewrap ausente). SqliteSynchronousFullTests 1/1."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
       "evidence": "22/22 checks PASS."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "53b05f8a3c36fe850975229967f2e0fb19d8c6a3",
+      "tested_commit": "314e368a9ce062248631985b91bff21c024e2dd8",
       "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution] (escalada no handoff; paths Storage fora das globs da main)."
     }
   ],
