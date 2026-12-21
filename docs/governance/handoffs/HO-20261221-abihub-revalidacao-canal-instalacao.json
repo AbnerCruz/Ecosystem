@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-revalidacao-canal-instalacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:17:56Z",
+  "agent": {
+    "id": "codex-p60-android",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/p40-install-trust-revalidation-20261221",
+  "base_commit": "3ce9322265af14d546c8116576118d1d3a3c6fc3",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/modelo-de-instalacao.md",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Core/LibraryInstallationBinding.cs",
+    "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-revalidacao-canal-instalacao.json"
+  ],
+  "work_completed": [
+    "P40/P42 · A revalidação de instalar/abrir passou a refazer a leitura pública completa da Biblioteca, inclusive automatic-releases, em vez de reconstruir um prefixo pelo ID do Product.",
+    "A ação só mantém confiança quando a escolha ainda existe exatamente uma vez no catálogo atual e coincide com repositório, prefixo, tag, URL, tamanho, hash, pacote e aprovação atuais.",
+    "O teste cobre explicitamente a seleção native-v contra a reconstrução legada v, além de cache, mudança, duplicidade, decisão retirada e assinante divergente."
+  ],
+  "verification": [
+    {
+      "check": "git diff --check e schema do handoff",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Whitespace do delta e contrato JSON passaram na bancada."
+    },
+    {
+      "check": "Hub.Tests e build Android no head exato",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A bancada não possui .NET/Android; hub-ci do PR deve compilar e executar os testes novos."
+    }
+  ],
+  "known_issues": [
+    "Não autoriza o Numa nem acrescenta pacote/certificado ao catálogo. Sem uma decisão de confiança válida, o fluxo continua bloqueado.",
+    "Não publica APK, não altera produção e não representa teste em aparelho."
+  ],
+  "blockers": [
+    "A base é a composição #1197; retargetar para main e remover este bloqueio somente depois da integração dessa composição."
+  ],
+  "next_actions": [
+    "Abrir PR empilhado sobre #1197, aguardar hub-ci/consistency e retargetar para main após a base integrar.",
+    "Manter qualquer futura aprovação de Numa como decisão separada; este código apenas aplica a decisão existente sem reconstruir um canal diferente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/architecture/distribution.md",
+    "apps/hub/docs/modelo-de-instalacao.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A revalidação consome a mesma projeção current + automatic-releases que seleciona o APK; não cria uma segunda regra de prefixo."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Ausência, cache, ambiguidade ou mudança de canal/aprovação nega a ação por padrão."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O handoff não apresenta testes de Core/CI como validação em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O estado permanece review e depende de build/testes do head exato antes de integração."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "android-installation-trust-revalidation",
+      "status": "product-specific",
+      "rationale": "A política continua no Hub.Core e é consumida apenas pelo host Android do Hub; não existe segundo consumidor que justifique extração."
+    }
+  ]
+}

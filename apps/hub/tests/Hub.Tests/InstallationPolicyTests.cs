@@ -74,6 +74,14 @@ public sealed class InstallationPolicyTests
     static Datum<string> Catalog(params AndroidProductTrust[] values) => Datum<string>.From(JsonSerializer.Serialize(values), "catalog");
     static Datum<string> Decision => Datum<string>.From(Decisions(), "decisions");
 
+    static Datum<string> DecisionFor(AndroidProductTrust trust) => Datum<string>.From(JsonSerializer.Serialize(new
+    {
+        decisions = new[] { new { id = trust.ApprovalDecision, status = "decided",
+            record = $"docs/governance/responses/{trust.ApprovalDecision}.md",
+            decision = "Alternativa A — " + trust.ApprovalOption
+                + " (escolhida pelo proprietário pelo portal; Issue https://github.com/acme/catalog/issues/1)." } }
+    }), "decisions");
+
     static HubSnapshot CurrentLibrary(ReleaseChannel? channel = null)
     {
         var missing = Datum<string>.Missing("ecosystem.json");
@@ -84,6 +92,68 @@ public sealed class InstallationPolicyTests
             new Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>> { ["alpha"] = Datum<IReadOnlyList<ReleaseInfo>>.From([], "releases") },
             Stale: false, new Dictionary<string, Datum<ReleaseChannel>>
             { ["alpha"] = Datum<ReleaseChannel>.From(channel ?? Choice.Channel, DistributionReader.ProfilePath) });
+    }
+
+    static HubSnapshot CurrentLibraryWith(params ArtifactChoice[] choices)
+    {
+        var first = choices[0];
+        var missing = Datum<string>.Missing("ecosystem.json");
+        var product = new ProductSummary(first.ProductId, Datum<string>.From(first.ProductName, "ecosystem.json"),
+            Datum<string>.From("product", "ecosystem.json"), Datum<string>.From("active", "ecosystem.json"),
+            missing, missing, missing);
+        var releases = choices.Select(c => new ReleaseInfo(c.Tag, null, true, "2026-12-21", "release", 1, [c.Asset])).ToArray();
+        return new HubSnapshot([product], new PastNowNext([], [], []),
+            new Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>>
+            { [first.ProductId] = Datum<IReadOnlyList<ReleaseInfo>>.From(releases, "api") },
+            Stale: false, new Dictionary<string, Datum<ReleaseChannel>>
+            { [first.ProductId] = Datum<ReleaseChannel>.From(first.Channel, "automatic-releases") });
+    }
+
+    [Fact]
+    public void ActionRevalidationUsesTheSameNativeNamespaceAndExactSelectionAsTheLibrary()
+    {
+        var native = Trust with { TagPrefix = "alpha-native-v", ApprovalOption = "" };
+        native = native with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(native) };
+        var selected = Choice with
+        {
+            Channel = Choice.Channel with { TagPrefix = native.TagPrefix },
+            Tag = "alpha-native-v2",
+            Asset = Choice.Asset with
+            {
+                Url = "https://github.com/acme/catalog/releases/download/alpha-native-v2/alpha.apk"
+            }
+        };
+        var current = CurrentLibraryWith(selected);
+
+        var approved = LibraryInstallationBinding.ResolveForAction(current, Catalog(native),
+            DecisionFor(native), Visible, selected);
+
+        Assert.Equal(native, approved);
+        Assert.True(InstallationPolicy.Evaluate(approved, selected, Package(), null, explicitConsent: true).Allowed);
+        Assert.False(InstallationPolicy.Evaluate(approved, selected,
+            Package() with { CurrentSigners = [new string('B', 64)] }, null, explicitConsent: true).Allowed);
+
+        var reconstructedLegacy = selected with
+        {
+            Channel = selected.Channel with { TagPrefix = "alpha-v" },
+            Tag = "alpha-v2",
+            Asset = selected.Asset with { Url = "https://github.com/acme/catalog/releases/download/alpha-v2/alpha.apk" }
+        };
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(current, Catalog(native),
+            DecisionFor(native), Visible, reconstructedLegacy));
+    }
+
+    [Fact]
+    public void ActionRevalidationDeniesStaleChangedDuplicatedOrUnapprovedSelection()
+    {
+        var current = CurrentLibraryWith(Choice);
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(current with { Stale = true }, Catalog(Trust), Decision, Visible, Choice));
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(current, Catalog(Trust), Decision, Visible,
+            Choice with { Asset = Choice.Asset with { Sha256 = new string('B', 64) } }));
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(CurrentLibraryWith(Choice, Choice), Catalog(Trust), Decision, Visible, Choice));
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(current, Catalog(Trust),
+            Datum<string>.From(Decisions("pending"), "decisions"), Visible, Choice));
+        Assert.Null(LibraryInstallationBinding.ResolveForAction(current, Catalog(Trust with { TagPrefix = "other-v" }), Decision, Visible, Choice));
     }
 
     [Fact] public void IndependentlyApprovedPackageIsObservedWithoutAnApkChoice()

@@ -48,19 +48,13 @@ public sealed partial class MainActivity
         var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
         var catalogTask = source.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
         var decisionTask = source.ReadTextAsync("docs/governance/decisions.json", ct);
-        var ecoTask = source.ReadTextAsync("ecosystem.json", ct);
-        var profileTask = source.ReadTextAsync(DistributionReader.ProfilePath, ct);
-        await Task.WhenAll(decisionTask, ecoTask, profileTask, catalogTask);
-        if (catalogTask.Result.Availability != Availability.Derived || catalogTask.Result.Value is null) return null;
-        var candidates = JsonSerializer.Deserialize<AndroidProductTrust[]>(catalogTask.Result.Value) ?? [];
-        var candidate = candidates.SingleOrDefault(x => x.ProductId == choice.ProductId);
-        if (candidate is null || !VisiblePackages.Contains(candidate.PackageId)) return null;
-        if (ecoTask.Result.Availability != Availability.Derived || profileTask.Result.Availability != Availability.Derived || ecoTask.Result.Value is null) return null;
-        var product = EcosystemReader.ReadProducts(ecoTask.Result.Value, _ => null).SingleOrDefault(p => p.Id == choice.ProductId);
-        if (product is null) return null;
-        var channel = DistributionReader.ReleaseChannelFor(product, profileTask.Result, Options.Repository);
-        return channel.Availability == Availability.Derived && channel.Value == choice.Channel
-            ? InstallationPolicy.Approved(candidate, decisionTask.Result) : null;
+        // A Biblioteca é a autoridade da seleção atual: ela aplica automatic-releases ao perfil
+        // e recusa namespaces duplicados/ausentes. Reconstruir só o perfil produziria `urbe-v`
+        // no lugar do canal nativo `urbe-csharp-v` e faria a revalidação divergir da seleção.
+        var libraryTask = new HubLoader(Http, Options).LoadLibraryAsync(ct);
+        await Task.WhenAll(decisionTask, catalogTask, libraryTask);
+        return LibraryInstallationBinding.ResolveForAction(libraryTask.Result, catalogTask.Result,
+            decisionTask.Result, VisiblePackages, choice);
     }
 
     async Task RefreshInstallationTrust(HubSnapshot? fresh, CancellationToken ct)

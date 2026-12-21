@@ -6,6 +6,8 @@
 
 A seleção deriva do Product e Distribution Profile declarados. A identidade Android deve apontar à autoridade de build do Product ou a um mapeamento explicitamente aprovado; o Hub não infere pacote pelo nome do arquivo nem mantém IDs de Products no código. Registrar a identidade aprovada, fonte e certificados por canal exige mudança rastreável; descobrir um assinante no próprio APK não significa aprová-lo.
 
+Antes de instalar **ou abrir**, o Hub refaz a leitura pública da Biblioteca, incluindo o namespace de tags de `automatic-releases`. A escolha anterior precisa continuar existindo exatamente — repositório, prefixo, tag, URL, tamanho e hash — e coincidir com uma única aprovação atual. Reconstruir o canal apenas pelo ID do Product não é revalidação: por exemplo, `urbe-v` não substitui o namespace publicado `urbe-csharp-v`. Falha, cache, duplicidade ou mudança em qualquer uma dessas fontes bloqueia a ação; não escolhe o valor antigo.
+
 No fluxo A, nenhum install fica disponível sem identidade e SHA-256 do certificado (ou linhagem explicitamente aprovada). No fluxo B, apresentar que a primeira instalação confia no canal declarado sem pin de assinante. Chaves públicas de desenvolvimento não asseguram autoria mesmo com pin; nunca apresentar esse canal como assinatura privada de produção. Rotação/chaves de produção são decisões separadas.
 
 ## Sequência de instalação proposta para A/B

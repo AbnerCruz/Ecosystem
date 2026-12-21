@@ -15,6 +15,41 @@ public sealed class LibraryInstallationBinding
         choices.Any(choice => choice.ProductId == productId && !choice.Stale
             && ArtifactDownloader.Ineligible(choice) is null);
 
+    /// <summary>
+    /// Revalida uma ação contra uma leitura pública nova da Biblioteca. A escolha anterior só continua
+    /// autorizável se ainda existir exatamente igual no namespace de publicação atual; cache, perfil
+    /// reconstruído sem automatic-releases ou aprovação de outro canal nunca viram permissão.
+    /// </summary>
+    public static AndroidProductTrust? ResolveForAction(HubSnapshot? current, Datum<string> catalog,
+        Datum<string> decisions, IReadOnlySet<string> visiblePackages, ArtifactChoice requested)
+    {
+        if (current is not { Stale: false, DistributionProfileUnavailable: false, ReleaseChannels: { } channels }
+            || requested.Stale || ArtifactDownloader.Ineligible(requested) is not null
+            || catalog is not { Availability: Availability.Derived, Value: { } json }
+            || decisions is not { Availability: Availability.Derived, Value: not null })
+            return null;
+
+        AndroidProductTrust?[] candidates;
+        try { candidates = JsonSerializer.Deserialize<AndroidProductTrust?[]>(json) ?? []; }
+        catch (JsonException) { return null; }
+        var matchingTrust = candidates.OfType<AndroidProductTrust>()
+            .Where(x => x.ProductId == requested.ProductId).Take(2).ToArray();
+        if (matchingTrust.Length != 1 || !visiblePackages.Contains(matchingTrust[0].PackageId)
+            || current.Products.Count(p => p.Id == requested.ProductId) != 1
+            || channels.GetValueOrDefault(requested.ProductId) is not
+                { Availability: Availability.Derived, Value: { } currentChannel }
+            || currentChannel != requested.Channel
+            || currentChannel.Repository.FullName != matchingTrust[0].Repository
+            || currentChannel.TagPrefix != matchingTrust[0].TagPrefix)
+            return null;
+
+        // Equality includes repository/prefix, tag, exact asset URL/size/hash and stale bit.
+        // Duplicated metadata is ambiguous and therefore denied.
+        var live = ArtifactCatalog.Choices(current).Where(choice => choice == requested).Take(2).ToArray();
+        if (live.Length != 1 || ArtifactDownloader.Ineligible(live[0]) is not null) return null;
+        return InstallationPolicy.Approved(matchingTrust[0], decisions);
+    }
+
     public static IReadOnlyDictionary<string, LibraryInstallationBinding> Resolve(HubSnapshot? snapshot,
         Datum<string> catalog, Datum<string> decisions, IReadOnlySet<string> visiblePackages,
         IReadOnlyList<ArtifactChoice> choices)
