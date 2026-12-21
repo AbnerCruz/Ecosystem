@@ -44,6 +44,8 @@ Use o mesmo APK assinado da bancada online e o SHA-256 que ela mediu, em hexadec
 python3 -EsB apps/abi-site/offline.py ARQUIVO_ASSINADO SHA256_ASSINADO
 ```
 
+O estado [legacy_failure](https://developer.android.com/training/app-links/verify-applinks) indica recusa do verificador antigo, sem explicar a causa. Só vale como ausência de vínculo na prova desconectada. A prova conectada continua exigindo verified.
+
 O comando instala o piloto e compara os bytes instalados. Exige ausência de
 rede padrão nos pontos de observação e domínio sem verificação. Mede duas
 aberturas a frio de 12 segundos com processos diferentes, botão de entrada

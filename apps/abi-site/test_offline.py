@@ -23,6 +23,8 @@ case "$*" in
  "shell pm get-app-links $pkg")
     state=none
     if [[ "$CASE" == verified ]]; then state=verified; fi
+    if [[ "$CASE" == legacy_failure ]]; then state=legacy_failure; fi
+    if [[ "$CASE" == manual ]]; then state=approved; fi
     if [[ "$CASE" == verifier_error ]]; then state=1024; fi
     if [[ "$CASE" == unrelated ]]; then
         printf '  %s:\n    Domain verification state:\n  other.package:\n    Domain verification state:\n      conta.abicruz.com.br: none\n' "$pkg"
@@ -81,7 +83,7 @@ class OfflineTests(unittest.TestCase):
                                   cwd=work, env=env, capture_output=True, timeout=12)
             self.assertFalse((work / 'public').exists())
             self.assertNotIn(b'PASS launch', proc.stdout + proc.stderr)
-            if case in ('offline', 'verifier_error'):
+            if case in ('offline', 'verifier_error', 'legacy_failure'):
                 self.assertEqual(0, proc.returncode, proc.stderr)
                 self.assertIn(DIGEST.encode(), proc.stdout)
                 events = (work / 'log').read_text().splitlines()
@@ -96,16 +98,17 @@ class OfflineTests(unittest.TestCase):
                 if case in ('old', 'bad_hash', 'wrong_cert', 'bad_package', 'debug', 'phone',
                             'wrong_sdk', 'online', 'unknown_network'):
                     self.assertFalse((work / 'installed').exists())
-                if case in ('different_bytes', 'verified', 'unrelated'):
+                if case in ('different_bytes', 'verified', 'manual', 'unrelated'):
                     self.assertFalse((work / 'count').exists())
 
     def test_no_publication_receipts(self):
         self.observe('offline')
         self.observe('verifier_error')
+        self.observe('legacy_failure')
 
     def test_preconditions(self):
         for case in ('phone', 'wrong_sdk', 'old', 'bad_hash', 'wrong_cert', 'bad_package',
-                     'debug', 'online', 'unknown_network', 'different_bytes', 'verified', 'unrelated'):
+                     'debug', 'online', 'unknown_network', 'different_bytes', 'verified', 'manual', 'unrelated'):
             with self.subTest(case=case):
                 self.observe(case)
 

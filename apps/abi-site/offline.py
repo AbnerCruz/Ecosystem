@@ -69,7 +69,9 @@ def unverified():
             and lines.index(host + states[0]) > lines.index('Domain verification state:'),
             'Ambiguous pilot domain status')
     state = states[0]
-    require(state == 'none' or (re.fullmatch('[0-9]+', state) and int(state) >= 1024),
+    # Android 13 Play may asynchronously report legacy_failure on a clean
+    # disconnected install. It is a rejection, never an online verification.
+    require(state in ('none', 'legacy_failure') or (re.fullmatch('[0-9]+', state) and int(state) >= 1024),
             'Expected an unverified pilot domain')
 
 
