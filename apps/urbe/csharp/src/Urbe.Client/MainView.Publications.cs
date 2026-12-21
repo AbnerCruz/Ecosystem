@@ -655,7 +655,14 @@ public sealed partial class MainView
             await Dialogs.AlertAsync("Fontes indisponíveis", "Resolva as notas ausentes antes de exportar: " + result.MissingDocumentIds.Count + " referência(s).");
             return null;
         }
-        return (project, result with { Html = await EmbedVaultImagesAsync(result.Html) });
+        var embedded = await EmbedVaultImagesAsync(result.Html);
+        if (embedded.Missing.Count > 0)
+        {
+            var names = string.Join(", ", embedded.Missing.Take(6));
+            await Dialogs.AlertAsync("Imagens indisponíveis", "Estas imagens não estão no vault: " + names + ". A exportação não foi feita.");
+            return null;
+        }
+        return (project, result with { Html = embedded.Html });
     }
 
     /// <summary>A file a note names (image, audio, video): the exact vault path, else the one file with that name (as ![[foto.png]] finds it).</summary>
@@ -666,14 +673,15 @@ public sealed partial class MainView
         : _attachments.FirstOrDefault(a => string.Equals(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(reference), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>CST-162: the publication's images read from the vault and carried inside the HTML (works offline, anywhere).</summary>
-    private async Task<string> EmbedVaultImagesAsync(string html)
+    private async Task<(string Html, IReadOnlyList<string> Missing)> EmbedVaultImagesAsync(string html)
     {
         var read = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         foreach (var reference in PublicationAssets.References(html))
         {
             read[reference] = await ReadVaultImageAsync(Uri.UnescapeDataString(reference));
         }
-        return PublicationAssets.Embed(html, r => read.GetValueOrDefault(r));
+        byte[]? Bytes(string reference) => read.GetValueOrDefault(reference);
+        return (PublicationAssets.Embed(html, Bytes), PublicationAssets.MissingImages(html, Bytes));
     }
 
     /// <summary>Uses the platform's print service; opening its dialog is not proof that a PDF was saved.</summary>

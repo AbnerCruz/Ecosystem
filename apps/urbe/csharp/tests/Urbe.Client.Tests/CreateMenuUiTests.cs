@@ -245,11 +245,15 @@ public sealed partial class HeadlessUiTests
                     ClickButtonWithText(view.Dialogs, "Continuar");
                 });
                 Assert.Contains(mixed ? "2 anexos já existem" : "1 anexo já existe", message);
-                Assert.Contains(mixed ? "não serão copiados" : "não será copiado", message);
-                Assert.Equal(mixed, message.Contains("(importado)"));
+                Assert.Contains("(importado)", message);
                 Assert.Equal("original", File.ReadAllText(Path.Combine(vault, "foto.png")));
-                Assert.Equal(mixed ? 2 : 1, Directory.GetFiles(vault, "*.png").Length);
-                if (mixed) Assert.Equal("mapa original", File.ReadAllText(Path.Combine(vault, "mapa.png")));
+                Assert.Equal("recebida", File.ReadAllText(Path.Combine(vault, "foto (importado).png")));
+                Assert.Equal(mixed ? 4 : 2, Directory.GetFiles(vault, "*.png").Length);
+                if (mixed)
+                {
+                    Assert.Equal("mapa original", File.ReadAllText(Path.Combine(vault, "mapa.png")));
+                    Assert.Equal("recebido", File.ReadAllText(Path.Combine(vault, "mapa (importado).png")));
+                }
                 Assert.Equal("texto", File.ReadAllText(Path.Combine(vault, mixed ? "Comece (importado).md" : "Outra.md")));
                 return true;
             }

@@ -22,6 +22,13 @@ public static partial class PublicationAssets
             .Concat(Img().Matches(html).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).Where(Local))
             .Where(p => Mimes.ContainsKey(Path.GetExtension(p))).Distinct(StringComparer.Ordinal).ToList();
 
+    /// <summary>Vault images named by the HTML that <paramref name="read"/> cannot supply. Export stops on this list.</summary>
+    public static IReadOnlyList<string> MissingImages(string html, Func<string, byte[]?> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        return References(html).Where(reference => read(reference) is null).ToList();
+    }
+
     public static string Embed(string html, Func<string, byte[]?> read)
     {
         string Picture(string reference, string alt) =>

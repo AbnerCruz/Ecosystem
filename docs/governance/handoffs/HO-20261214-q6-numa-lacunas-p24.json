@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-q6-numa-lacunas-p24",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:14:22Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "cursor/q6-numa-lacunas-p24-cb52",
+  "base_commit": "cc2c5bf0218f0f104f34db1b8a09bfb6bf15d851",
+  "commit": "2f2fc18a89f88bf11b22a1bf207f56c9008fc336",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1209",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/src/Urbe.Core/PublicationAssets.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Publications.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPorCentoTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/PublicationMissingImageTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportBinaryKeepBothTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportAttachmentsUiTests.cs",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
+    "docs/governance/handoffs/HO-20261214-q6-numa-lacunas-p24.json"
+  ],
+  "work_completed": [
+    "Q6 empilhada na F4 (#1133) depois da reconciliação com a main. 20 por cento de 150 vale 30; anexo com outros bytes fica ao lado; publicação não exporta se falta imagem do vault.",
+    "A F4 entrou na main como beta.80. A Q6 prepara a beta.81 no csproj e nas notas; a beta.80 foi para o histórico."
+  ],
+  "verification": [
+    {
+      "check": "Testes Q6 e importação após portar o keep-both de anexo ao plano da main",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "MathPorCentoTests, MathPercentOfTests e PublicationMissingImageTests no filtro 10/10. Import* no cliente 23/23, inclusive cópia ao lado com original intacto. Check.cs 22/22. Headless não é aparelho.",
+      "tested_commit": "9f2ab5beedf2b8c74b3171f1b51127f749581e4b"
+    },
+    {
+      "check": "CI oficial do head",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "No head 1653d50a4 os 9 checks do PR passaram. Headless não é aparelho.",
+      "tested_commit": "1653d50a48331c8232cc01a4bbcbc9343ddf6deb"
+    }
+  ],
+  "known_issues": [
+    "Beta.81 preparada neste PR para as notas acompanharem o csproj no estado combinado.",
+    "Nada em aparelho físico. O diálogo de imagem ausente não tem teste de interface; o teste novo é de Core.",
+    "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main.",
+    "Integral com limite infinito e dependência revogada continuam fora.",
+    "Sync, Semantics e TypedData não foram tocados."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Retargetar o PR para a main e esperar o CI do estado combinado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A cópia importada é outro arquivo. A imagem ausente não vira um sucesso de exportação."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base, arquivos e o que não foi testado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem contrato Eco, boundary ou formato novo. O histórico e o manifesto de publicação não mudam de esquema."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Provas automated. Aparelho em known_issues."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Coberto só onde o teste citado passou nesta sessão, depois de falhar."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "percent-phrase",
+      "status": "product-specific",
+      "rationale": "A leitura de por cento fica no calculador do Numa."
+    },
+    {
+      "subject": "import-binary-keep-both",
+      "status": "product-specific",
+      "rationale": "A cópia ao lado de um anexo é do vault do Numa."
+    },
+    {
+      "subject": "publication-missing-image",
+      "status": "product-specific",
+      "rationale": "A lista de imagens ausentes é da exportação do Numa."
+    }
+  ]
+}

@@ -2,6 +2,9 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.80 — 21/12/2026
+- No cálculo, `20% de 150` vale 30. `derivada de …` continua sendo derivada.
+
 ## 2.0.0-beta.79 — 18/12/2026
 - Ao importar uma nota com nome já existente, você pode manter a original e salvar a cópia com um nome livre.
 - A confirmação informa quais anexos não serão copiados. Se uma nota ou anexo ocupar o lugar de uma pasta necessária, o lote é recusado antes da gravação.
