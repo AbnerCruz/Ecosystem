@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r40-migracao-backup",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:10:00Z",
+  "timestamp": "2026-12-21T13:10:35Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-r40",
     "kind": "ai-agent"
@@ -28,7 +28,8 @@
     "FATO: cada passo N→N+1 é transacional; falha injetada antes do passo 2 preserva schema_version=1 e o backup legível; reabertura é idempotente; esquema futuro continua rejeitado com diagnóstico explícito.",
     "FATO: V2 sintético cria schema_upgrade_log (prova do mecanismo, sem reescrever tabelas V1). Linha 6 de Db.cs (comentário C12/ADR-0001) não foi editada; AgentRunner.cs e Worker.cs não tocados.",
     "FATO: ADR-0058 registrado como Proposto (migração de dados / NN-011); paths de institution Storage não estão na zona user-data da integration-policy.json da main — criticidade escalada no handoff.",
-    "INFERÊNCIA: aceite A de R40 fica coberto pelos testes SchemaMigrationTests; aceite B (instância real com dados) permanece fora deste ambiente Linux/CI."
+    "INFERÊNCIA: aceite A de R40 fica coberto pelos testes SchemaMigrationTests; aceite B (instância real com dados) permanece fora deste ambiente Linux/CI.",
+    "FATO: CI institution-ci falhou em SharedConversationAuthorityTests porque OverrideCurrent/BeforeApplyingStep eram estáticos e os testes rodam em paralelo; o teto de schema e o gancho de falha passaram a ser por instância de Db."
   ],
   "verification": [
     {
@@ -36,7 +37,7 @@
       "kind": "automated",
       "result": "passed",
       "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10",
-      "evidence": "98 total: 93 passed, 5 skipped (bwrap ausente). SchemaMigrationTests 5/5. tested_commit=75b40608004b6bfd511ae5578a3e6bad2c53ba10"
+      "evidence": "Após correção da corrida: 3 execuções locais, 93 passed / 5 skipped (bwrap). SchemaMigrationTests 5/5. O commit testado é o SHA após o push desta correção."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -47,8 +48,8 @@
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
       "kind": "automated",
-      "result": "passed",
-      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[user-data] products=[institution]; ADR-0058 Proposto não bloqueia (sem change_scope estrutural; paths fora da zona user-data da policy).",
+      "result": "pending",
+      "evidence": "Reexecutar após o commit da correção.",
       "tested_commit": "75b40608004b6bfd511ae5578a3e6bad2c53ba10"
     }
   ],

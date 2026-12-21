@@ -71,18 +71,16 @@ public sealed class SchemaMigrationTests
     public void Injected_failure_during_migration_keeps_db_and_pre_migration_backup_intact()
     {
         var dir = Directory.CreateTempSubdirectory("inst-mig-fail-").FullName;
-        var previous = Migrations.BeforeApplyingStep;
         try
         {
             var dbPath = Path.Combine(dir, "institution.db");
             SeedVersion1Database(dbPath, out var orgId, out var marker);
 
-            Migrations.BeforeApplyingStep = step =>
-            {
-                if (step == 2) throw new InvalidOperationException("injected migration failure");
-            };
-
-            var ex = Assert.Throws<InvalidOperationException>(() => new Db(dbPath));
+            var ex = Assert.Throws<InvalidOperationException>(() =>
+                new Db(dbPath, Migrations.Current, step =>
+                {
+                    if (step == 2) throw new InvalidOperationException("injected migration failure");
+                }));
             Assert.Contains("injected migration failure", ex.Message);
 
             var backupPath = Migrations.PreMigrationBackupPath(dbPath, 1, Migrations.Current);
@@ -103,17 +101,12 @@ public sealed class SchemaMigrationTests
                 Assert.Equal(marker, (string?)Db.Scalar(backup, null, "SELECT value FROM settings WHERE key=$k", ("$k", "mig.seed")));
             }
 
-            // After clearing the hook, a later open completes the upgrade from the intact v1 state.
-            Migrations.BeforeApplyingStep = null;
+            // A later open without the hook completes the upgrade from the intact v1 state.
             var recovered = new Db(dbPath);
             Assert.Equal(Migrations.Current, ReadSchemaVersion(recovered));
             Assert.Equal(orgId, recovered.Read(c => (string?)Db.Scalar(c, null, "SELECT id FROM organizations WHERE name=$n", ("$n", "Seed Org"))));
         }
-        finally
-        {
-            Migrations.BeforeApplyingStep = previous;
-            TryDelete(dir);
-        }
+        finally { TryDelete(dir); }
     }
 
     [Fact]
@@ -159,22 +152,16 @@ public sealed class SchemaMigrationTests
         marker = "r40-seed-" + Guid.NewGuid().ToString("N")[..8];
         var seededOrgId = orgId;
         var seededMarker = marker;
-        var previous = Migrations.OverrideCurrent;
-        try
+        var db = new Db(dbPath, schemaTarget: 1, beforeApplyingStep: null);
+        Assert.Equal(1, ReadSchemaVersion(db));
+        var now = "2026-12-21T12:00:00Z";
+        db.Write((c, tx) =>
         {
-            Migrations.OverrideCurrent = 1;
-            var db = new Db(dbPath);
-            Assert.Equal(1, ReadSchemaVersion(db));
-            var now = "2026-12-21T12:00:00Z";
-            db.Write((c, tx) =>
-            {
-                Db.Exec(c, tx, "INSERT INTO settings(key,value) VALUES($k,$v)", ("$k", "mig.seed"), ("$v", seededMarker));
-                Db.Exec(c, tx, "INSERT INTO organizations(id,name,description,state,metadata,created_by,created_at,updated_at,version) VALUES($i,$n,'', 'active','{}','owner',$t,$t,1)",
-                    ("$i", seededOrgId), ("$n", "Seed Org"), ("$t", now));
-                return 0;
-            });
-        }
-        finally { Migrations.OverrideCurrent = previous; }
+            Db.Exec(c, tx, "INSERT INTO settings(key,value) VALUES($k,$v)", ("$k", "mig.seed"), ("$v", seededMarker));
+            Db.Exec(c, tx, "INSERT INTO organizations(id,name,description,state,metadata,created_by,created_at,updated_at,version) VALUES($i,$n,'', 'active','{}','owner',$t,$t,1)",
+                ("$i", seededOrgId), ("$n", "Seed Org"), ("$t", now));
+            return 0;
+        });
     }
 
     static int ReadSchemaVersion(Db db) => db.Read(ReadSchemaVersion);

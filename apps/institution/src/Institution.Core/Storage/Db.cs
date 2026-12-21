@@ -13,13 +13,19 @@ public sealed class Db
     private readonly SemaphoreSlim _writer = new(1, 1);
     public string Path { get; }
 
-    public Db(string path)
+    public Db(string path) : this(path, schemaTarget: null, beforeApplyingStep: null) { }
+
+    /// <summary>
+    /// Test-only open that stops at <paramref name="schemaTarget"/> and/or injects a failure
+    /// before a step. Options are per instance so parallel tests cannot race the build ceiling.
+    /// </summary>
+    internal Db(string path, int? schemaTarget, Action<int>? beforeApplyingStep)
     {
         Path = path;
         _cs = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, DefaultTimeout = 30 }.ToString();
         using var c = Open();
         Exec(c, null, "PRAGMA journal_mode=WAL;");
-        Migrations.Apply(c, path);
+        Migrations.Apply(c, path, schemaTarget ?? Migrations.Current, beforeApplyingStep);
     }
 
     public SqliteConnection Open()
@@ -99,24 +105,17 @@ public static class Migrations
     /// <summary>Highest schema this build can open or produce. Fresh installs land here; existing DBs upgrade step by step.</summary>
     public const int Current = 2;
 
-    /// <summary>Test-only: force Apply to treat a lower ceiling as current (e.g. seed a v1 file).</summary>
-    internal static int? OverrideCurrent;
-
-    /// <summary>Test-only: invoked with the target step number immediately before that step's transaction begins.</summary>
-    internal static Action<int>? BeforeApplyingStep;
-
-    internal static int EffectiveCurrent => OverrideCurrent ?? Current;
-
     public static string PreMigrationBackupDir(string dbPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "backups", "pre-migration");
 
     public static string PreMigrationBackupPath(string dbPath, int fromVersion, int toVersion) =>
         Path.Combine(PreMigrationBackupDir(dbPath), $"institution-pre-v{fromVersion}-to-v{toVersion}.db");
 
-    public static void Apply(SqliteConnection c, string dbPath)
+    public static void Apply(SqliteConnection c, string dbPath) => Apply(c, dbPath, Current, null);
+
+    public static void Apply(SqliteConnection c, string dbPath, int target, Action<int>? beforeApplyingStep)
     {
         Db.Exec(c, null, "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)");
-        var target = EffectiveCurrent;
         var v = Convert.ToInt32(Db.Scalar(c, null, "SELECT COALESCE(MAX(version),0) FROM schema_version"));
         if (v > target)
             throw new InvalidOperationException($"Database schema {v} is newer than this build ({target}). Roll forward or restore a backup.");
@@ -136,7 +135,7 @@ public static class Migrations
         while (v < target)
         {
             var next = v + 1;
-            BeforeApplyingStep?.Invoke(next);
+            beforeApplyingStep?.Invoke(next);
             using var tx = c.BeginTransaction();
             try
             {
