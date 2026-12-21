@@ -9,7 +9,7 @@ namespace Ecosystem.Sync.Server;
 /// another process takes effect on the next request of the running server. No HTTP surface: provisioning is an operator
 /// action, the wire contract does not change.
 /// </summary>
-public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
+public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations, IReadinessProbe
 {
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS grants(
@@ -203,6 +203,17 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         cmd.Parameters.AddWithValue("$i", (object?)sessionId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$t", (object?)tokenId ?? DBNull.Value);
         return cmd.ExecuteScalar() is not null;
+    }
+
+    public bool IsReady()
+    {
+        try
+        {
+            using var c = Open();
+            Exec(c, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
+            return true;
+        }
+        catch (SqliteException) { return false; }
     }
 }
 

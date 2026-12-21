@@ -36,6 +36,21 @@ public static class EcoSyncServer
         var app = builder.Build();
         app.Lifetime.ApplicationStopped.Register(store.Dispose);
 
+        app.MapGet("/health/live", (HttpResponse response) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return Results.Json(new { status = "live" }, Wire.Json);
+        });
+        app.MapGet("/health/ready", (HttpResponse response) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            var ready = false;
+            try { ready = store.IsReady() && (resolver is not IReadinessProbe probe || probe.IsReady()); }
+            catch { /* Public probes fail closed and never expose paths or dependency diagnostics. */ }
+            return Results.Json(new { status = ready ? "ready" : "unavailable" }, Wire.Json,
+                statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+        });
+
         app.MapGet(Base + "/info", () => Results.Json(new InfoResponse(Wire.ContractName, Wire.ContractVersion, options.MaxBodyBytes, options.MaxPullLimit), Wire.Json));
 
         app.MapPost(Base + "/spaces/{space}/push", async (string space, HttpRequest http, CancellationToken ct) =>

@@ -18,6 +18,15 @@ public interface IPrincipalResolver
 }
 
 /// <summary>
+/// Optional operational probe for a resolver or another service dependency. It must not mutate state,
+/// create missing authorities or disclose diagnostics to the public health endpoint.
+/// </summary>
+public interface IReadinessProbe
+{
+    bool IsReady();
+}
+
+/// <summary>
 /// DEVELOPMENT AND TEST ONLY. Static tokens kept in memory, no hashing, no expiry, no rotation. It exists so the contract
 /// and the isolation can be exercised; it must never face a network that is not the developer's own loopback.
 /// </summary>

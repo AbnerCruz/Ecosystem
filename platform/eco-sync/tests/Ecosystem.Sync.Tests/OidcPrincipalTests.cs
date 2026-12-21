@@ -226,6 +226,7 @@ public sealed class OidcPrincipalTests
             var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
             using var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
                 { BaseAddress = new Uri(Assert.Single(addresses.Addresses)), Timeout = TimeSpan.FromSeconds(30) };
+            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("health/ready", Ct)).StatusCode);
             var unexpectedClient = i.Token("conta-a", client: "other-lab");
             Assert.Equal(HttpStatusCode.Unauthorized, (await W.Push(http, unexpectedClient, "space-a", W.Put("op1", "n1", "denied", null))).Status);
             var a = i.Token("conta-a");
@@ -257,6 +258,8 @@ public sealed class OidcPrincipalTests
             if (persistent)
             {
                 File.Move(path, path + ".offline");
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await http.GetAsync("health/ready", Ct)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("health/live", Ct)).StatusCode);
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, (await W.Pull(http, i.Token("conta-a", sid: "fresh"), "space-a")).Status);
                 Assert.False(File.Exists(path));
             }

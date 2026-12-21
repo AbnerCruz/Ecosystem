@@ -8,7 +8,7 @@ namespace Ecosystem.Sync.Server;
 /// per space and allocated inside the same transaction) and the receipt together: a crash leaves all of it or none.
 /// Writes are serialised by one writer connection; reads use their own connections (WAL readers never block the writer).
 /// </summary>
-public sealed class SyncStore : IDisposable
+public sealed class SyncStore : IDisposable, IReadinessProbe
 {
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -113,6 +113,30 @@ public sealed class SyncStore : IDisposable
         try { _writer.Dispose(); }
         finally { _writeLock.Release(); }
         SqliteConnection.ClearAllPools();
+    }
+
+    public bool IsReady()
+    {
+        try
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','spaces','records','log','receipts')";
+            if (Convert.ToInt64(cmd.ExecuteScalar()) != 5) return false;
+            cmd.CommandText = "SELECT v FROM meta WHERE k='schema'";
+            if (cmd.ExecuteScalar() is not string value || !int.TryParse(value, out var version) ||
+                version is < 1 or > SchemaVersion) return false;
+            cmd.CommandText = """
+                SELECT space, head_seq FROM spaces LIMIT 0;
+                SELECT space, type, id, revision, seq, author FROM records LIMIT 0;
+                SELECT space, seq, type, id, revision, author FROM log LIMIT 0;
+                SELECT space, replica, op, fingerprint, outcome, author FROM receipts LIMIT 0;
+                """;
+            cmd.ExecuteNonQuery();
+            return true;
+        }
+        catch (SqliteException) { return false; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     private static string ScopedReplica(string author, string replica) => author + "/" + replica; // replica ids have no '/', so the split is unambiguous

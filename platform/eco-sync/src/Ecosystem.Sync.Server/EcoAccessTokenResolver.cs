@@ -8,7 +8,7 @@ namespace Ecosystem.Sync.Server;
 /// Creates a non-listening resolver from trusted host configuration and independent authorization authorities.
 /// Signing keys are a pinned snapshot: a host must replace the resolver to apply a trusted rotation.
 /// </summary>
-public sealed class EcoAccessTokenResolver : IPrincipalResolver
+public sealed class EcoAccessTokenResolver : IPrincipalResolver, IReadinessProbe
 {
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
     private readonly TokenValidationParameters _parameters;
@@ -89,5 +89,12 @@ public sealed class EcoAccessTokenResolver : IPrincipalResolver
         ct.ThrowIfCancellationRequested();
         if (_revocations.IsRevoked(sub, sid, jti)) return null;
         return new Principal(sub, _grants.For(sub));
+    }
+
+    public bool IsReady()
+    {
+        if (_grants is IReadinessProbe grants && !grants.IsReady()) return false;
+        return ReferenceEquals(_grants, _revocations) ||
+               _revocations is not IReadinessProbe revocations || revocations.IsReady();
     }
 }

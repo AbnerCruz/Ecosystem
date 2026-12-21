@@ -47,6 +47,20 @@ ECO_SYNC_DEV_TOKENS='[{"token":"dev","principal":"eu","spaces":{"meu-espaco":"rw
 Backup, restauração e capacidade operacional pertencem a P13; nenhum runbook de produção é aprovado aqui.
 Autoria: cada revisão leva `author` (aditivo, opcional), carimbado pelo servidor a partir do token; recibos de idempotência são por principal.
 
+## Sondas operacionais (P61, sem implantação)
+
+O processo expõe duas sondas fora do contrato de dados versionado:
+
+- `GET /health/live`: responde enquanto o processo HTTP está vivo; não consulta nem recria dados.
+- `GET /health/ready`: responde `200 {"status":"ready"}` somente quando o histórico SQLite está legível, tem
+  esquema suportado e a autoridade persistente de grants/revogações está disponível. Caso contrário responde
+  `503 {"status":"unavailable"}`. As duas respostas usam `Cache-Control: no-store` e não revelam caminhos ou erros.
+
+Liveness não autoriza receber tráfego. Um supervisor só deve encaminhar requisições após readiness. As sondas não
+escolhem IdP, banco, TLS ou hospedagem, não tornam a entrada de desenvolvimento operacional e não comprovam Qnax.
+O procedimento conjunto e os limites de Conta, Sync e Mai estão em
+[`docs/distribution/eco-services-p61.md`](../../docs/distribution/eco-services-p61.md).
+
 ## Capacidade (medida local, indicativa)
 
 `CapacityTests` mede pushes de 1 KiB neste contêiner (4 CPUs, loopback, SQLite WAL com fsync por commit): ordem de
