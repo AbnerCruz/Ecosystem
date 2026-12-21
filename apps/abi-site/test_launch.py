@@ -35,6 +35,15 @@ case "$*" in
  "shell getprop ro.kernel.qemu") echo 1;;
  "shell getprop ro.build.version.sdk") if [[ "$CASE" == wrong_sdk ]]; then echo 34; else echo 33; fi;;
  "shell getprop ro.product.cpu.abilist") echo 'x86_64,arm64-v8a';;
+ "shell dumpsys connectivity")
+   echo poll >>network
+   case "$CASE" in
+     net_error) exit 1;;
+     net_ambiguous) printf 'Active default network: none\nActive default network: 100\n'; exit;;
+     net_absent) echo 'Active default network: none'; exit;;
+     net_late) if [[ "$(wc -l <network)" == 1 ]]; then echo 'Active default network: none'; exit; fi;;
+   esac
+   printf '  Active default network: 100\r\n';;
  "shell pm list packages $pkg") ;;
  "install "*) cp -- "$2" installed; echo Success;;
  "shell pm path $pkg") echo "package:/data/app/~~TEST==/$pkg-TEST==/base.apk";;
@@ -102,6 +111,9 @@ class LaunchTests(unittest.TestCase):
                           'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
                           'wrong_sdk', 'died', 'disabled', 'inert', 'no_button', 'stale', 'restart'))
 
+    def test_network_before_install(self):
+        self.check_cases(('net_late', 'net_error', 'net_absent', 'net_ambiguous'))
+
     def test_app_link_before_cold_starts(self):
         self.check_cases(('matches', 'link_late', 'link_timeout', 'link_other', 'link_manual',
                           'link_package', 'link_error'))
@@ -124,7 +136,9 @@ class LaunchTests(unittest.TestCase):
                 out = work / 'public'
                 count = work / 'count'
                 starts = len(count.read_text().splitlines()) if count.exists() else 0
-                if case in ('matches', 'link_late'):
+                if case in ('matches', 'link_late', 'net_late'):
+                    if case == 'net_late':
+                        self.assertEqual(['poll', 'poll'], (work / 'network').read_text().splitlines())
                     self.assertEqual(0, proc.returncode, proc.stderr)
                     self.assertEqual(2, starts)
                     self.assertEqual(PAYLOAD, (out / 'Abihub.apk').read_bytes())
@@ -138,6 +152,9 @@ class LaunchTests(unittest.TestCase):
                     expected = {'died': 2, 'warm': 2, 'reused_pid': 2, 'timeout': 1, 'unknown': 1, 'different_activity': 1,
                                 'disabled': 1, 'inert': 1, 'no_button': 1, 'stale': 1, 'restart': 1}
                     self.assertEqual(expected.get(case, 0), starts)
+                    if case.startswith('net_'):
+                        self.assertFalse((work / 'installed').exists())
+                        self.assertIn(b'default network', proc.stderr)
                     if case.startswith('link_'):
                         self.assertNotIn(b'PASS launch', proc.stdout)
                         self.assertIn(b'App Link query failed' if case == 'link_error'

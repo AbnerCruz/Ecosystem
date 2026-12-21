@@ -22,6 +22,27 @@ abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 [[ ",$abis," == *,arm64-v8a,* ]] || { echo 'ARM64 required' >&2; exit 7; }
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 [[ "$api" == 33 ]] || exit 9
+# Boot completion can precede Android selecting a default network. A missing
+# route at install time can prevent the automatic domain verification attempt.
+wait_for_network() {
+    local deadline=$((SECONDS + 60)) remaining poll routes
+    for poll in {1..30}; do
+        remaining=$((deadline - SECONDS))
+        (( remaining > 0 )) || break
+        routes=$(timeout -k 1 "$remaining" adb shell dumpsys connectivity |
+            tr -d '\r' | sed -n 's/^[[:space:]]*Active default network: //p') || {
+            echo 'Cannot query default network before installation.' >&2
+            exit 15
+        }
+        if [[ "$routes" =~ ^[1-9][0-9]*$ ]]; then return 0; fi
+        [[ "$routes" == none ]] || break
+        (( poll < 30 && SECONDS + 2 < deadline )) || break
+        sleep 2
+    done
+    echo 'No unambiguous default network before installation.' >&2
+    exit 15
+}
+wait_for_network
 adb install "$apk"
 # The pilot ships one APK. Bind both starts to the bytes installed by Android.
 installed=$(adb shell pm path "$pkg" | tr -d '\r')

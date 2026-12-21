@@ -13,7 +13,9 @@ O empacotamento do #1183 é independente.
    Depois da assinatura, executar na raiz do checkout
    `python3 -EsB apps/abi-site/publish.py ARQUIVO_ASSINADO PASTA_PRIVADA_NOVA`.
    A entrada equivalente em Python é `prepare(signed, work)`.
-   Manter a rede disponível durante a instalação. Após conferir os bytes instalados,
+   Manter a rede disponível durante a instalação. A sonda aguarda até 60 segundos
+   pela rede padrão antes de instalar (código 15 se ausente ou inconclusiva).
+   Uma rota ativa não comprova acesso à internet nem valida o domínio. Após conferir os bytes instalados,
    a sonda consulta `pm get-app-links` por até 60 segundos. Só o estado
    `conta.abicruz.com.br: verified` do pacote piloto permite iniciar as duas partidas.
    O código 13 da sonda indica prazo esgotado e o 14 indica falha de consulta.
