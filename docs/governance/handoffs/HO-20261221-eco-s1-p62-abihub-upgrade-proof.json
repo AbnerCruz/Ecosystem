@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p62-abihub-upgrade-proof",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:50:27.284Z",
+  "agent": {
+    "id": "codex-p62-release",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107-P62",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/p62-upgrade-proof-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_approval_registry.py",
+    "apps/abi-site/test_approved_event.py",
+    "apps/abi-site/test_first_poll.py",
+    "apps/abi-site/test_publish.py",
+    "apps/abi-site/test_reconcile.py",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p62-abihub-upgrade-proof.json"
+  ],
+  "work_completed": [
+    "P62 · A publicação automática do Abihub agora diferencia instalação limpa de atualização. Uma candidata que substitui o APK ativo exige recibo autenticado vinculado aos hashes anterior e candidato, além de versionCode crescente, pacote e assinante já verificados.",
+    "P62 · O receptor preserva a versão pública quando a prova de atualização está ausente, pertence a outros bytes ou foi fabricada. O registro rejeita pares incompletos e o contrato documenta preservação de dados e sessão com conta de teste sem persistir credenciais."
+  ],
+  "verification": [
+    {
+      "check": "python3 -m unittest discover -s apps/abi-site -p 'test_*.py'",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
+      "evidence": "106/106 testes passaram em 42,776 s. A regressão nova prova recusa sem recibo, com hash anterior divergente e com recibo fabricado; depois prova a troca apenas com recibo canônico dos dois APKs."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c26c1ee4bcb67b9805fd18699d39f1e883565c6f",
+      "evidence": "Nenhum erro de whitespace no delta de implementação e documentação."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O executor atual não possui dotnet no PATH; executar no CI do PR junto ao estado combinado com a main."
+    },
+    {
+      "check": "Atualização do APK público v9 para uma candidata superior no Android 13",
+      "kind": "device",
+      "result": "pending",
+      "evidence": "A mudança fecha o portão e vincula a futura evidência aos bytes, mas não inventa a prova de atualização nem uma conta de teste."
+    }
+  ],
+  "known_issues": [
+    "A alfa 0.0.1-alpha.1 código 9 continua sendo a versão pública comprovada. Nenhum APK novo foi compilado, assinado ou publicado por esta mudança.",
+    "O recibo é um vínculo canônico dentro do registro autenticado, não uma assinatura criptográfica independente. A autoridade operacional continua sendo o registro separado do publicador.",
+    "A prova real ainda precisa atualizar por cima do APK público v9, preservar dados locais e confirmar a sessão/entrada com conta de teste, conforme #1182."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Gerar uma candidata Abihub com versionCode superior a 9 e estágio já autorizado, assinar na VPS sem retirar a chave, executar a prova de atualização sobre o APK público v9 e registrar o recibo para os hashes exatos.",
+    "Executar CI e integração oficiais; somente depois permitir que o temporizador publique e confira por HTTPS os mesmos bytes e as três páginas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/adr/0019-releases-diretas-dos-products.md",
+    "docs/distribution/direct-releases.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md",
+    "https://github.com/AbnerCruz/Ecosystem/issues/1182#issuecomment-7913867958"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O registro autenticado continua sendo a única autoridade de aprovação; o recibo não cria uma segunda decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "O portão afeta apenas a publicação do Abihub e não cria releases de outros Products."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A suíte automatizada é registrada separadamente da prova Android ainda pendente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A troca exige artefato, aprovação, prova vinculada, leitura externa e evidência; código isolado não é declarado como release."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-upgrade-publication-gate",
+      "status": "product-specific",
+      "rationale": "O recibo está preso ao pacote, certificado, páginas e processo operacional do Abihub; não há segundo consumidor que justifique extração."
+    }
+  ]
+}
