@@ -38,6 +38,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Check unsigned Hub pilot target order and reject partial packaging
+        run: python3 tools/test-pilot-packaging.py -v
       - name: Check Text Inspection projections
         run: dotnet run ../../platform/text-inspection/tools/Projection.cs -- --check
       - name: Self-test Text Inspection projection enforcement
