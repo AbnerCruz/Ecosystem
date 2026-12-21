@@ -54,8 +54,7 @@
     "docs/distribution/direct-releases.md",
     "docs/architecture/distribution.md",
     "docs/governance/definition-of-done.md",
-    "docs/governance/communication.md",
-    "docs/governance/handoffs/HO-20261221-abihub-composicao-710e407.json"
+    "docs/governance/communication.md"
   ],
   "invariants": [
     {
