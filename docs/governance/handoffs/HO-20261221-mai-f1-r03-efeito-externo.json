@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r03-efeito-externo",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:13:30Z",
+  "timestamp": "2026-12-21T13:15:00Z",
   "agent": {
     "id": "cursor-cloud-doug-mai-f1-r03",
     "kind": "ai-agent"
@@ -14,7 +14,7 @@
   "branch": "doug/mai-f1-r03-efeito-externo-20261221",
   "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1208",
   "files_changed": [
     "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
     "apps/institution/tests/Institution.Tests/DurableProcessTests.cs",
