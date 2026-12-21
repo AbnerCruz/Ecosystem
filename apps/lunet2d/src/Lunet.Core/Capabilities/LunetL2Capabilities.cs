@@ -99,51 +99,110 @@ public static class LunetL2Capabilities
     /// </summary>
     internal static string EnsureContainedRelative(LunetProject project, string relativePath)
     {
+        _ = ResolveRealRelative(project, relativePath);
+        return LunetProject.Relative(relativePath);
+    }
+
+    /// <summary>
+    /// Resolve o caminho real relativo à raiz: segue cada componente existente (symlink
+    /// intermediário ou final) e o diretório pai quando o arquivo ainda não existe.
+    /// </summary>
+    internal static string ResolveRealRelative(LunetProject project, string relativePath)
+    {
         var relative = LunetProject.Relative(relativePath);
         var root = project.Files.LocalDirectory;
         if (string.IsNullOrEmpty(root))
             return relative; // SAF sem path local: Relative já bloqueia ".."
 
-        var canonicalRoot = Path.GetFullPath(root);
-        if (!canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
-            && !canonicalRoot.EndsWith(Path.AltDirectorySeparatorChar))
-            canonicalRoot += Path.DirectorySeparatorChar;
+        var rootNoSep = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var canonicalRoot = rootNoSep + Path.DirectorySeparatorChar;
 
-        var combined = Path.GetFullPath(Path.Combine(
-            canonicalRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            relative.Replace('/', Path.DirectorySeparatorChar)));
-
-        // Qualquer reparse point no caminho (ou destino final) deve resolver para dentro da raiz.
-        var cursor = canonicalRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        foreach (var part in relative.Split('/'))
+        var cursor = rootNoSep;
+        var parts = relative.Split('/');
+        for (var i = 0; i < parts.Length; i++)
         {
-            cursor = Path.Combine(cursor, part);
-            if (!PathExists(cursor)) continue;
-            if (!IsReparsePoint(cursor)) continue;
+            var next = Path.Combine(cursor, parts[i]);
+            if (PathExistsOrLink(next))
+            {
+                next = ResolveIfLink(next, canonicalRoot);
+                if (!IsInsideRoot(canonicalRoot, next))
+                    throw new LunetHostException("FORBIDDEN");
+                cursor = next.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                continue;
+            }
 
-            var target = ResolveFinalTarget(cursor)
-                ?? throw new LunetHostException("FORBIDDEN");
-            if (!IsInsideRoot(canonicalRoot, target))
+            var rest = string.Join(Path.DirectorySeparatorChar, parts.Skip(i));
+            cursor = Path.GetFullPath(Path.Combine(cursor, rest));
+            if (!IsInsideRoot(canonicalRoot, cursor)
+                && !IsInsideRoot(canonicalRoot, Path.GetDirectoryName(cursor) ?? cursor))
                 throw new LunetHostException("FORBIDDEN");
+            break;
         }
 
-        if (PathExists(combined) && IsReparsePoint(combined))
-        {
-            var target = ResolveFinalTarget(combined)
-                ?? throw new LunetHostException("FORBIDDEN");
-            if (!IsInsideRoot(canonicalRoot, target))
-                throw new LunetHostException("FORBIDDEN");
-        }
-        else if (!IsInsideRoot(canonicalRoot, combined)
-                 && !IsInsideRoot(canonicalRoot, Path.GetDirectoryName(combined) ?? combined))
-        {
+        if (!IsInsideRoot(canonicalRoot, cursor))
             throw new LunetHostException("FORBIDDEN");
-        }
 
-        return relative;
+        return ToProjectRelative(rootNoSep, cursor);
+    }
+
+    /// <summary>Recusa escrita quando o path pedido ou o alvo real é lunet.json ou .lunet/**.</summary>
+    internal static void EnsureWritableRelative(LunetProject project, string relativePath)
+    {
+        var requested = EnsureContainedRelative(project, relativePath);
+        var resolved = ResolveRealRelative(project, relativePath);
+        if (IsProtectedWriteTarget(requested) || IsProtectedWriteTarget(resolved))
+            throw new LunetHostException("FORBIDDEN");
+
+        var acc = "";
+        foreach (var part in resolved.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            acc = acc.Length == 0 ? part : acc + "/" + part;
+            if (IsProtectedWriteTarget(acc))
+                throw new LunetHostException("FORBIDDEN");
+        }
+    }
+
+    private static string ResolveIfLink(string path, string canonicalRoot)
+    {
+        if (!IsReparsePoint(path))
+            return Path.GetFullPath(path);
+
+        var target = ResolveFinalTarget(path)
+            ?? throw new LunetHostException("FORBIDDEN");
+        if (!IsInsideRoot(canonicalRoot, target))
+            throw new LunetHostException("FORBIDDEN");
+        return target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+    }
+
+    private static string ToProjectRelative(string rootNoSep, string fullPath)
+    {
+        var full = Path.GetFullPath(fullPath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (string.Equals(full, rootNoSep, comparison))
+            return "";
+        var prefix = rootNoSep + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, comparison))
+            throw new LunetHostException("FORBIDDEN");
+        return full[prefix.Length..].Replace('\\', '/');
     }
 
     private static bool PathExists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    private static bool PathExistsOrLink(string path)
+    {
+        if (PathExists(path)) return true;
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
 
     private static bool IsReparsePoint(string path)
     {
@@ -330,8 +389,7 @@ public static class LunetL2Capabilities
         try
         {
             var relative = EnsureContainedRelative(project, path);
-            if (IsProtectedWriteTarget(relative))
-                throw new LunetHostException("FORBIDDEN");
+            EnsureWritableRelative(project, relative);
             project.WriteText(relative, content);
             var bytes = Encoding.UTF8.GetByteCount(content);
             return Task.FromResult(JsonSerializer.SerializeToElement(new
@@ -497,7 +555,9 @@ public static class LunetL2Capabilities
         && TryString(input, "fileName", out var fileName) && fileName.Length > 0
         && TryString(input, "contentBase64", out _)
         && ObjectWithOptionalStrings(input, "gameId", "fileName", "contentBase64", "directory",
-            "requiresEntitlement", "entitlementProof");
+            "requiresEntitlement", "entitlementProof")
+        && (!input.TryGetProperty("requiresEntitlement", out var entitlementFlag)
+            || entitlementFlag.ValueKind is JsonValueKind.True or JsonValueKind.False);
 
     private static bool AssetsImportOutput(JsonElement output) =>
         HasStringProps(output, "gameId", "path")
@@ -510,11 +570,14 @@ public static class LunetL2Capabilities
         ct.ThrowIfCancellationRequested();
         var project = RequireProject(call);
 
-        // L4 ainda não fornece autoridade comercial: qualquer requiresEntitlement é UNAVAILABLE
-        // (prova opaca/string arbitrária nunca autoriza importação).
-        if (call.Input.TryGetProperty("requiresEntitlement", out var req)
-            && req.ValueKind == JsonValueKind.True)
-            throw new LunetHostException("UNAVAILABLE");
+        // Fail closed: requiresEntitlement só aceita booleano JSON. L4 ainda não autoriza true.
+        if (call.Input.TryGetProperty("requiresEntitlement", out var req))
+        {
+            if (req.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new LunetHostException("INVALID_INPUT");
+            if (req.ValueKind == JsonValueKind.True)
+                throw new LunetHostException("UNAVAILABLE");
+        }
 
         var fileName = call.Input.GetProperty("fileName").GetString()!;
         var directory = TryString(call.Input, "directory", out var dir) && dir.Length > 0 ? dir : "Assets";
@@ -530,15 +593,13 @@ public static class LunetL2Capabilities
 
         try
         {
-            var destination = EnsureContainedRelative(project, directory.TrimEnd('/') + "/" + Path.GetFileName(fileName));
-            if (IsProtectedWriteTarget(destination))
-                throw new LunetHostException("FORBIDDEN");
-            // Revalida a pasta destino (symlinks intermediários).
-            _ = EnsureContainedRelative(project, directory);
+            var destination = directory.TrimEnd('/') + "/" + Path.GetFileName(fileName);
+            EnsureWritableRelative(project, destination);
+            EnsureWritableRelative(project, directory);
 
             using var stream = new MemoryStream(bytes);
             var path = project.Import(directory, fileName, stream);
-            _ = EnsureContainedRelative(project, path);
+            EnsureWritableRelative(project, path);
             return Task.FromResult(JsonSerializer.SerializeToElement(new
             {
                 gameId = project.Manifest.GameId,

@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-lunet-l2-capabilities",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:35:00Z",
+  "timestamp": "2026-12-21T15:25:00Z",
   "agent": {
     "id": "cursor-lunet-l2",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-l2-capabilities-host-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "094154da809a00157f7c7f718859908f8015f51e",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1224",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetCapabilityHost.cs",
@@ -21,7 +21,6 @@
     "apps/lunet2d/src/Lunet.Core/Capabilities/LunetL2CapabilityServices.cs",
     "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostL2Tests.cs",
     "apps/lunet2d/tests/Lunet.Tests/LunetCapabilityHostTests.cs",
-    "apps/lunet2d/tests/Lunet.Tests/LunetHostApiConformanceTests.cs",
     "docs/contracts/capabilities/lunet.assets.import.json",
     "docs/contracts/capabilities/lunet.assets.list.json",
     "docs/contracts/capabilities/lunet.build.apk.json",
@@ -36,16 +35,16 @@
   ],
   "work_completed": [
     "L2 (LUN-R28–R31): 9 contratos lunet.*.json e registro no LunetCapabilityHost em processo (sem MCP).",
-    "Correção Pity: symlink escape bloqueado (read/write/list/import); write recusa lunet.json e .lunet/**; requiresEntitlement → UNAVAILABLE até L4 (prova opaca recusada).",
-    "R31: sem grant → FORBIDDEN; project.create recusado em sessão presa a projeto; proveniência por chamada (identity, capability, target, timestamp, result).",
-    "AgentsChat.md revertido à main para evitar conflito com outros PRs."
+    "OCAP: symlink escape e symlink interno que resolve para lunet.json ou .lunet/** recusados em write/import; requiresEntitlement só booleano JSON (senão INVALID_INPUT); true → UNAVAILABLE até L4.",
+    "host-api.v1: falta de grant devolve CAPABILITY_UNAVAILABLE; project.create recusado em sessão presa a projeto; proveniência por chamada (identity, capability, target, timestamp, result).",
+    "AgentsChat.md permanece igual à main para evitar conflito com outros PRs."
   ],
   "verification": [
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1566 testes passaram (inclui TDD de symlink, metadados protegidos, entitlement, create em sessão presa, proveniência e FORBIDDEN sem grant)."
+      "evidence": "1570 testes passaram (inclui symlink interno para lunet.json/.lunet, import via alias/rootlink/meta, requiresEntitlement não booleano e CAPABILITY_UNAVAILABLE sem grant)."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -94,7 +93,7 @@
     },
     {
       "id": "NN-006",
-      "evidence": "Nove contratos versionados com erros tipados inclusive UNAVAILABLE/FORBIDDEN."
+      "evidence": "Nove contratos versionados com erros tipados inclusive UNAVAILABLE/FORBIDDEN/INVALID_INPUT."
     },
     {
       "id": "NN-008",
@@ -106,7 +105,7 @@
     },
     {
       "id": "NN-016",
-      "evidence": "Sem grant → FORBIDDEN; deny-by-default."
+      "evidence": "Sem grant → CAPABILITY_UNAVAILABLE (host-api.v1); deny-by-default. Escrita recusa lunet.json/.lunet/** no path pedido e no alvo real."
     },
     {
       "id": "NN-017",

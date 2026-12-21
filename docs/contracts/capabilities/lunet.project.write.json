@@ -55,7 +55,7 @@
         },
         {
           "code": "FORBIDDEN",
-          "description": "Escrita fora do projeto autorizado (OCAP)."
+          "description": "Escrita fora do projeto autorizado (OCAP), em lunet.json/.lunet/**, ou cujo alvo real (symlink) resolve para esses metadados."
         },
         {
           "code": "UNAVAILABLE",

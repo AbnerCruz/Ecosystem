@@ -203,7 +203,7 @@ public class LunetCapabilityHostL2Tests
     }
 
     [Fact]
-    public async Task OcapRefusesForeignGameIdPathEscapeAndMissingGrantIsForbidden()
+    public async Task OcapRefusesForeignGameIdPathEscapeAndMissingGrantIsUnavailable()
     {
         var root = TempRoot();
         try
@@ -230,8 +230,8 @@ public class LunetCapabilityHostL2Tests
             Assert.DoesNotContain(noGrant.Discover(), c => c.Capability.StartsWith("lunet.", StringComparison.Ordinal));
             var denied = await noGrant.InvokeAsync("lunet.project.read", V1, Empty(),
                 TestContext.Current.CancellationToken);
-            Assert.Null(denied.HostError);
-            Assert.Equal("FORBIDDEN", denied.CapabilityError);
+            Assert.Equal("CAPABILITY_UNAVAILABLE", denied.HostError);
+            Assert.Null(denied.CapabilityError);
         }
         finally
         {
@@ -317,6 +317,70 @@ public class LunetCapabilityHostL2Tests
     }
 
     [Fact]
+    public async Task WriteAndImportRefuseInternalSymlinksToProtectedMetadata()
+    {
+        var root = TempRoot();
+        try
+        {
+            var project = new ProjectStore(root).Create("Alias");
+            var projectDir = project.Directory;
+            var manifestPath = Path.Combine(projectDir, "lunet.json");
+            var originalManifest = File.ReadAllText(manifestPath);
+            Directory.CreateDirectory(Path.Combine(projectDir, ".lunet", "builds"));
+            var latestPath = Path.Combine(projectDir, ".lunet", "builds", "latest.json");
+            File.WriteAllText(latestPath, """{"id":"keep"}""");
+            Directory.CreateDirectory(Path.Combine(projectDir, "Assets"));
+
+            File.CreateSymbolicLink(Path.Combine(projectDir, "Assets", "alias.json"),
+                Path.Combine("..", "lunet.json"));
+            File.CreateSymbolicLink(Path.Combine(projectDir, "Assets", "alias-local.json"),
+                manifestPath);
+            Directory.CreateSymbolicLink(Path.Combine(projectDir, "Assets", "rootlink"), projectDir);
+            Directory.CreateSymbolicLink(Path.Combine(projectDir, "Assets", "meta"),
+                Path.Combine("..", ".lunet"));
+
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+            var ct = TestContext.Current.CancellationToken;
+            var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("hijack"));
+
+            async Task AssertWriteRefused(string path)
+            {
+                var write = await session.InvokeAsync("lunet.project.write", V1,
+                    Obj(new { path, content = "{\"hack\":true}" }), ct);
+                Assert.Equal("FORBIDDEN", write.CapabilityError);
+            }
+
+            await AssertWriteRefused("Assets/alias.json");
+            await AssertWriteRefused("Assets/alias-local.json");
+            await AssertWriteRefused("Assets/rootlink/lunet.json");
+            await AssertWriteRefused("Assets/rootlink/.lunet/builds/latest.json");
+            await AssertWriteRefused("Assets/meta/builds/latest.json");
+
+            Assert.Equal(originalManifest, File.ReadAllText(manifestPath));
+            Assert.Equal("""{"id":"keep"}""", File.ReadAllText(latestPath));
+
+            async Task AssertImportRefused(string directory, string fileName)
+            {
+                var import = await session.InvokeAsync("lunet.assets.import", V1,
+                    Obj(new { fileName, contentBase64 = payload, directory }), ct);
+                Assert.Equal("FORBIDDEN", import.CapabilityError);
+            }
+
+            await AssertImportRefused("Assets", "alias.json");
+            await AssertImportRefused("Assets/rootlink", "lunet.json");
+            await AssertImportRefused("Assets/rootlink/.lunet/builds", "latest.json");
+            await AssertImportRefused("Assets/meta/builds", "latest.json");
+
+            Assert.Equal(originalManifest, File.ReadAllText(manifestPath));
+            Assert.Equal("""{"id":"keep"}""", File.ReadAllText(latestPath));
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Fact]
     public async Task EntitlementRequiresStructuredAuthorityUntilL4()
     {
         var root = TempRoot();
@@ -346,6 +410,33 @@ public class LunetCapabilityHostL2Tests
                 }),
                 TestContext.Current.CancellationToken);
             Assert.Equal("UNAVAILABLE", missing.CapabilityError);
+        }
+        finally
+        {
+            TempDirectory.Delete(root);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"true\"")]
+    [InlineData("\"True\"")]
+    [InlineData("1")]
+    public async Task EntitlementNonBooleanRequiresEntitlementIsRefused(string rawFlag)
+    {
+        var root = TempRoot();
+        try
+        {
+            var project = new ProjectStore(root).Create("PaidFlag");
+            using var session = LunetCapabilityHost.CreateDefault().OpenForProject(project);
+            var payload = Convert.ToBase64String([1, 2, 3]);
+            using var doc = JsonDocument.Parse(
+                $$"""{"fileName":"paid.png","contentBase64":"{{payload}}","requiresEntitlement":{{rawFlag}},"entitlementProof":"x"}""");
+
+            var denied = await session.InvokeAsync("lunet.assets.import", V1, doc.RootElement.Clone(),
+                TestContext.Current.CancellationToken);
+            Assert.False(denied.Succeeded);
+            Assert.Equal("INVALID_INPUT", denied.CapabilityError);
+            Assert.False(project.Exists("Assets/paid.png"));
         }
         finally
         {

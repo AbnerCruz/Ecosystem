@@ -322,12 +322,12 @@ public sealed class LunetHostSession : IDisposable
                 return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
             }
 
-            // Sem grant: FORBIDDEN (R31). CAPABILITY_UNAVAILABLE fica para capability ausente/fora de Context.
+            // host-api.v1: falta de grant, ausência ou scope → CAPABILITY_UNAVAILABLE (não revela a causa).
             var granted = inContext.Where(c => c.RequiredPermissions.All(_grants.Contains)).ToArray();
             if (granted.Length == 0)
             {
-                RecordProvenance(capability, target, "FORBIDDEN");
-                return LunetHostResponse.CapabilityFailure("FORBIDDEN");
+                RecordProvenance(capability, target, "CAPABILITY_UNAVAILABLE");
+                return LunetHostResponse.HostFailure("CAPABILITY_UNAVAILABLE");
             }
 
             selected = granted.FirstOrDefault(c => Compatible(c.Version, minimumVersion))!;
