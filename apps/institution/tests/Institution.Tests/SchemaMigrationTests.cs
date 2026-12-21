@@ -76,12 +76,18 @@ public sealed class SchemaMigrationTests
             var dbPath = Path.Combine(dir, "institution.db");
             SeedVersion1Database(dbPath, out var orgId, out var marker);
 
+            // Hook runs inside the transaction after ApplyStep's DDL and before Commit,
+            // so Rollback must undo schema_upgrade_log and leave schema_version at 1.
+            var sawPartialDdl = false;
             var ex = Assert.Throws<InvalidOperationException>(() =>
                 new Db(dbPath, Migrations.Current, step =>
                 {
-                    if (step == 2) throw new InvalidOperationException("injected migration failure");
+                    if (step != 2) return;
+                    sawPartialDdl = true;
+                    throw new InvalidOperationException("injected migration failure");
                 }));
             Assert.Contains("injected migration failure", ex.Message);
+            Assert.True(sawPartialDdl, "hook must run after ApplyStep so Rollback is exercised");
 
             var backupPath = Migrations.PreMigrationBackupPath(dbPath, 1, Migrations.Current);
             Assert.True(File.Exists(backupPath), "pre-migration backup must remain after a failed upgrade");
@@ -99,6 +105,7 @@ public sealed class SchemaMigrationTests
                 Assert.Equal(1, ReadSchemaVersion(backup));
                 Assert.Equal(orgId, (string?)Db.Scalar(backup, null, "SELECT id FROM organizations WHERE name=$n", ("$n", "Seed Org")));
                 Assert.Equal(marker, (string?)Db.Scalar(backup, null, "SELECT value FROM settings WHERE key=$k", ("$k", "mig.seed")));
+                Assert.Null(Db.Scalar(backup, null, "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_upgrade_log'"));
             }
 
             // A later open without the hook completes the upgrade from the intact v1 state.

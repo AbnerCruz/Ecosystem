@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r40-migracao-backup",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:10:56Z",
+  "timestamp": "2026-12-21T13:23:05Z",
   "agent": {
     "id": "cursor-cloud-mai-f1-r40",
     "kind": "ai-agent"
@@ -29,15 +29,16 @@
     "FATO: V2 sintético cria schema_upgrade_log (prova do mecanismo, sem reescrever tabelas V1). Linha 6 de Db.cs (comentário C12/ADR-0001) não foi editada; AgentRunner.cs e Worker.cs não tocados.",
     "FATO: ADR-0058 registrado como Proposto (migração de dados / NN-011); paths de institution Storage não estão na zona user-data da integration-policy.json da main — criticidade escalada no handoff.",
     "INFERÊNCIA: aceite A de R40 fica coberto pelos testes SchemaMigrationTests; aceite B (instância real com dados) permanece fora deste ambiente Linux/CI.",
-    "FATO: CI institution-ci falhou em SharedConversationAuthorityTests porque OverrideCurrent/BeforeApplyingStep eram estáticos e os testes rodam em paralelo; o teto de schema e o gancho de falha passaram a ser por instância de Db."
+    "FATO: CI institution-ci falhou em SharedConversationAuthorityTests porque OverrideCurrent/BeforeApplyingStep eram estáticos e os testes rodam em paralelo; o teto de schema e o gancho de falha passaram a ser por instância de Db.",
+    "FATO: gancho de falha injetada passou a correr após ApplyStep (DDL parcial na transação) e antes de Commit, para o teste exercer tx.Rollback() de verdade."
   ],
   "verification": [
     {
       "check": "dotnet test tests/Institution.Tests (SchemaMigrationTests + suíte)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "dbcfba4b83683e26310d582c19c535ae68e9b563",
-      "evidence": "Após correção da corrida: 3 execuções locais, 93 passed / 5 skipped (bwrap). SchemaMigrationTests 5/5. O commit testado é o SHA após o push desta correção."
+      "tested_commit": "pending-push",
+      "evidence": "3 reruns locais após mover o hook pós-DDL: 93 passed / 5 skipped (bwrap). SchemaMigrationTests prova Rollback desfaz schema_upgrade_log."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",

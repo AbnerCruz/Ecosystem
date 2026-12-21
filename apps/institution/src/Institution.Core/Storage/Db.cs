@@ -17,7 +17,8 @@ public sealed class Db
 
     /// <summary>
     /// Test-only open that stops at <paramref name="schemaTarget"/> and/or injects a failure
-    /// before a step. Options are per instance so parallel tests cannot race the build ceiling.
+    /// after a step's DDL (inside the open transaction, before Commit). Per-instance so parallel
+    /// tests cannot race the build ceiling.
     /// </summary>
     internal Db(string path, int? schemaTarget, Action<int>? beforeApplyingStep)
     {
@@ -135,11 +136,13 @@ public static class Migrations
         while (v < target)
         {
             var next = v + 1;
-            beforeApplyingStep?.Invoke(next);
             using var tx = c.BeginTransaction();
             try
             {
                 ApplyStep(c, tx, next, backupPath);
+                // Test hook after partial DDL is visible in the open transaction, before Commit —
+                // so a throw here exercises tx.Rollback() undoing that DDL.
+                beforeApplyingStep?.Invoke(next);
                 Db.Exec(c, tx, "INSERT INTO schema_version(version) VALUES ($v)", ("$v", next));
                 tx.Commit();
             }
