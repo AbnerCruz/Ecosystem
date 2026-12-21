@@ -17,8 +17,8 @@
   "files_changed": [
     ".github/workflows/numa-dinamico-plataformas.yml",
     "apps/urbe/AGENTSCHAT.md",
-    "apps/urbe/csharp/tools/package-linux.sh",
-    "apps/urbe/csharp/tools/test-package-linux.sh",
+    "apps/urbe/.github/ci/package-linux.sh",
+    "apps/urbe/.github/ci/test-package-linux.sh",
     "docs/governance/handoffs/HO-20261221-numa-p60-linux-artifact.json"
   ],
   "work_completed": [
@@ -32,7 +32,7 @@
       "check": "empacotador Linux determinístico",
       "kind": "automated",
       "result": "passed",
-      "evidence": "`bash apps/urbe/csharp/tools/test-package-linux.sh`: dois arquivos tar.gz comparados byte a byte; manifesto interno, checksum externo e permissão executável aprovados; versão insegura recusada."
+      "evidence": "Rodei `bash apps/urbe/.github/ci/test-package-linux.sh`: reempacotamento byte a byte, checksums, modo executável e versão inválida verificados. Os scripts servem exclusivamente ao workflow de artefato Linux para revisão."
     },
     {
       "check": "git diff --check",

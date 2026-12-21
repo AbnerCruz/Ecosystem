@@ -18,7 +18,7 @@ if [[ -z "$out_dir" ]]; then
 fi
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd -- "$script_dir/.." && pwd)"
+root_dir="$(cd -- "$script_dir/../../csharp" && pwd)"
 work_dir="$(mktemp -d)"
 trap 'rm -rf -- "$work_dir"' EXIT
 publish_dir="$work_dir/publish"

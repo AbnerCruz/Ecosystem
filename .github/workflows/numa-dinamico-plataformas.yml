@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - 'apps/urbe/csharp/**'
+      - 'apps/urbe/.github/ci/package-linux.sh'
+      - 'apps/urbe/.github/ci/test-package-linux.sh'
       - '.github/workflows/numa-dinamico-plataformas.yml'
   workflow_dispatch:
 
@@ -28,7 +30,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Verify deterministic packager without rebuilding
-        run: bash tools/test-package-linux.sh
+        run: bash ../.github/ci/test-package-linux.sh
 
       - name: Read the existing beta version without changing its stage
         id: version
@@ -44,7 +46,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Publish and package the portable Linux head
-        run: bash tools/package-linux.sh '${{ steps.version.outputs.version }}' artifacts/linux-review
+        run: bash ../.github/ci/package-linux.sh '${{ steps.version.outputs.version }}' artifacts/linux-review
 
       - name: Verify archive contents and opening under Xvfb
         shell: bash
