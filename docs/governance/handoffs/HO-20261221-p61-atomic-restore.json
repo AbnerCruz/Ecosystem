@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/p61-atomic-restore-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
-  "pr": null,
+  "commit": "c53d6ff9ddf2e67b6f5b9537c7c1730f87b92476",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1231",
   "files_changed": [
     "apps/institution/src/Institution.Core/Application/Commands.Operations.cs",
     "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
