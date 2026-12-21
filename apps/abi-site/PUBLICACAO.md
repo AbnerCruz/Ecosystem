@@ -28,6 +28,29 @@ O empacotamento do #1183 é independente.
    também os avisos de instalação, a retomada e a variação de rede previstas no
    #1182. A prova de abertura não certifica cadastro ou login.
 
+## Diagnóstico separado de abertura e retomada sem rede
+
+Use outro emulador descartável Android 13 compatível com ARM64, limpo,
+desbloqueado, sem contas e **já desconectado**. Selecione-o em `ANDROID_SERIAL`.
+Use o mesmo APK assinado da bancada online e o SHA-256 que ela mediu, em hexadecimal minúsculo.
+
+```sh
+python3 -EsB apps/abi-site/offline.py ARQUIVO_ASSINADO SHA256_ASSINADO
+```
+
+O comando instala o piloto e compara os bytes instalados. Exige ausência de
+rede padrão nos pontos de observação e domínio sem verificação. Mede duas
+aberturas a frio de 12 segundos com processos diferentes, botão de entrada
+desabilitado e aviso de vínculo indisponível. Depois confirma a ida à tela
+inicial do Android e a volta ao mesmo processo com a interface ainda utilizável
+sem login. Descarte o emulador após o ensaio.
+
+A saída `OFFLINE ONLY` identifica o APK e a versão. Não cria site nem recibos.
+O teste observa a conectividade em instantes específicos. Uma saída Android
+inconclusiva, inclusive estado de retomada diferente de `HOT`, exige investigar
+a bancada antes de concluir que o app fechou. A prova de instalação conectada,
+o cadastro e a avaliação dos avisos de instalação continuam separados.
+
 ## Contrato das chamadas
 
 - O evento de aprovação chama `send_approved(work, evidence, lookup, transfer, get)`.
