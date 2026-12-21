@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-l1-r14-r15-proveniencia-notices-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
+  "commit": "bdc6a0587476ff12261c6b32ba6499210e4989ec",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1223",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ProvenanceLedger.cs",
@@ -32,19 +32,22 @@
       "check": "Lunet.Tests (inclui ProvenanceAndNoticesTests)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1562, failed 0, succeeded 1562. SDK 10.0.405. ProvenanceAndNoticesTests: 8/8."
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1562, failed 0, succeeded 1562. SDK 10.0.405. ProvenanceAndNoticesTests: 8/8.",
+      "tested_commit": "bdc6a0587476ff12261c6b32ba6499210e4989ec"
     },
     {
       "check": "consistency Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS.",
+      "tested_commit": "bdc6a0587476ff12261c6b32ba6499210e4989ec"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[\"lunet2d\"]."
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[\"lunet2d\"].",
+      "tested_commit": "bdc6a0587476ff12261c6b32ba6499210e4989ec"
     }
   ],
   "known_issues": [
