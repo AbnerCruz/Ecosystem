@@ -38,22 +38,22 @@
       "check": "dotnet test apps/institution/tests/Institution.Tests (incl. OrphanReservationTests kill -9 e lease ativo)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "SDK 10.0.405. total 95, succeeded 90, failed 0, skipped 5 (bubblewrap). OrphanReservationTests: 2/2. DurableCancellationTests.Cancelled_job_refuses_accounting_from_an_obsolete_fence atualizado para esperar consumption_unknown do reclaim R12 e FenceLost do fence obsoleto.",
-      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
+      "evidence": "SDK 10.0.405. total 96, succeeded 91, failed 0, skipped 5 (bubblewrap). Inclui Cancel_of_running_execution_with_held_reservation_reconciles_immediately.",
+      "tested_commit": "87fb309c7fdf046e1766083678183edf82cf8fe4"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
       "evidence": "22 checks PASS.",
-      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
+      "tested_commit": "87fb309c7fdf046e1766083678183edf82cf8fe4"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
       "evidence": "criticality=routine; requires_owner=false; components institution+ecosystem (handoff); sem classes extreme.",
-      "tested_commit": "554120bb26d8445dc56e39f1273a6af0d5ffa071"
+      "tested_commit": "87fb309c7fdf046e1766083678183edf82cf8fe4"
     }
   ],
   "known_issues": [
