@@ -103,6 +103,8 @@ jobs:
       - name: Install content-test Chromium
         working-directory: apps/urbe
         run: npx playwright install --with-deps chromium
+      - name: Verify persistent browser vault in real Chromium OPFS
+        run: node tests/browser-vault-opfs.mjs
       - name: Verify actual EPUB, PPTX and offline OCR engines
         run: node tests/browser/readers.mjs
         env:
