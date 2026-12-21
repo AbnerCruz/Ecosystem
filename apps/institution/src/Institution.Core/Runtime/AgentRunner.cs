@@ -349,6 +349,10 @@ public sealed class AgentRunner(Platform p)
 
     private void SettleUnreported(SqliteConnection c, SqliteTransaction tx, string id, List<Platform.Hold> holds, Dictionary<string, object?> provider)
     {
+        // Cancel/recovery may already have settled these holds; do not recount usage.
+        if (holds.Count > 0 && !holds.Any(h =>
+                Db.Scalar(c, tx, "SELECT 1 FROM reservations WHERE id=$i AND state='held'", ("$i", h.ReservationId)) is not null))
+            return;
         p.Settle(c, tx, id, holds, provider, null, null, null);
         // Count the attempt once across all scopes. Keep reported_cost for provider measurements.
         var usage = CountCall(c, tx, id, unknown: true);

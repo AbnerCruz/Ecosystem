@@ -300,7 +300,11 @@ public sealed partial class Platform
     internal void CancelExecution(Ctx x, string id, string reason)
     {
         var e = Must(x.C, x.Tx, "executions", id);
-        if ((string)e["state"]! is "completed" or "failed" or "cancelled") return;
+        var state = (string)e["state"]!;
+        if (state is "completed" or "failed" or "cancelled") return;
+        // R12: cancelled jobs are never reclaimed by TryClaim. If a local runner is still
+        // tracked it will settle/release under the fence (P31); otherwise settle held now.
+        if (state == "running" && !Running.ContainsKey(id)) ReconcileOrphanedHolds(x.C, x.Tx!, id);
         Db.Exec(x.C, x.Tx, "UPDATE executions SET state='cancelled', error=$r, updated_at=$n, version=version+1 WHERE id=$i", ("$r", reason), ("$n", x.Now), ("$i", id));
         Db.Exec(x.C, x.Tx, "UPDATE jobs SET state='cancelled', updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i AND state IN ('queued','waiting','leased')", ("$n", x.Now), ("$i", id));
         LogExec(x.C, x.Tx!, id, "cancelled", new JsonObject { ["reason"] = reason }, x.Now);

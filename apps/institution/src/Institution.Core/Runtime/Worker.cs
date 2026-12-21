@@ -74,6 +74,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             var exec = J.O((string)r["payload"]!)["execution_id"]!.ToString();
             var prev = Db.Scalar(c, tx, "SELECT state FROM executions WHERE id=$i", ("$i", exec)) as string;
             if (prev is "running" or "acquired") Platform.LogExec(c, tx, exec, "recovered", new JsonObject { ["worker"] = Id, ["fence"] = (long)r["fence"]! }, now);
+            // R12: reclaiming a dead fence may leave held reservations; settle as uncertain (P31).
+            if (prev == "running") p.ReconcileOrphanedHolds(c, tx, exec);
             if (prev is not ("cancelled" or "completed" or "failed"))
                 Db.Exec(c, tx, "UPDATE executions SET state=CASE WHEN state='running' THEN 'running' ELSE 'acquired' END, updated_at=$n WHERE id=$i", ("$n", now), ("$i", exec));
             return new AgentRunner.Lease((string)r["id"]!, exec, (long)r["fence"]!, Id, (int)(long)r["attempts"]!);
