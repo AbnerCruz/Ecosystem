@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/p42-consume-download-marker-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
-  "pr": null,
+  "commit": "10bf51e9d34d4cab1c97e1f61cc41105128ccd4d",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1212",
   "files_changed": [
     "apps/hub/src/Hub.Core/ArtifactTransferSession.cs",
     "apps/hub/src/Hub.Android/ArtifactDownloadService.cs",
