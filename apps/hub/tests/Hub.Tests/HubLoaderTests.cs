@@ -236,6 +236,49 @@ public class HubLoaderTests
         Assert.False(InstallationPolicy.Evaluate(null, choice, null, null, explicitConsent: true).Allowed);
     }
 
+    [Theory]
+    [InlineData("alpha-native", "alpha-native-v", "alpha-native-v")]
+    [InlineData("alpha-v-native", "alpha-v", "alpha-v-native-v")]
+    public async Task LibraryRefusesOneTagNamespaceForMultipleProducts(string otherId, string firstPrefix, string otherPrefix)
+    {
+        var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok($"""
+                {"components":{
+                    "alpha":{"type":"product","status":"active","name":"Alpha"},
+                    "{{otherId}}":{"type":"product","status":"active","name":"Other"},
+                    "gamma":{"type":"product","status":"active","name":"Gamma","source":{"repository":"https://github.com/acme/gamma"}}
+                }}
+                """),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok($"""
+                {"status":"current","entries":[
+                    {"component":"alpha","channels":[{"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]},
+                    {"component":"{{otherId}}","channels":[{"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]},
+                    {"component":"gamma","channels":[{"kind":"github-release","role":"primary","locationFrom":"source.repository"}]}
+                ]}
+                """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" => Ok($"""
+                {"products":{
+                    "alpha":{"tagPrefix":"{{firstPrefix}}"},
+                    "{{otherId}}":{"tagPrefix":"{{otherPrefix}}"}
+                }}
+                """),
+            "/repos/acme/hubrepo/releases" => Ok($"""[{"tag_name":"{{otherPrefix}}1.0.0"}]"""),
+            "/repos/acme/gamma/releases" => Ok("""[{"tag_name":"v1.0.0"}]"""),
+            _ => Status(HttpStatusCode.NotFound),
+        });
+
+        var snapshot = await loader.LoadLibraryAsync(T);
+        Assert.True(snapshot.DistributionProfileUnavailable);
+        Assert.Equal(Availability.NotAvailable, snapshot.ReleaseChannels!["alpha"].Availability);
+        Assert.Equal(Availability.NotAvailable, snapshot.ReleaseChannels[otherId].Availability);
+        Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(snapshot, "alpha").State);
+        Assert.Equal(ReleaseHistoryState.Unavailable, ReleaseHistoryBuilder.Build(snapshot, otherId).State);
+        Assert.Equal("v1.0.0", Assert.Single(snapshot.ProductReleases["gamma"].Value!).Tag);
+        Assert.DoesNotContain(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+        Assert.Contains(transport.Urls, url => url.Contains("/repos/acme/gamma/releases"));
+    }
+
     [Fact]
     public async Task LibraryUsesCacheOnlyAsLastKnownWhenCurrentReleasesCannotBeRead()
     {
