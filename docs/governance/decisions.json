@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 60160)
-Total output lines: 2758
-
 {
   "$schema": "../contracts/schemas/decisions.schema.json",
   "schemaVersion": 1,
@@ -696,7 +693,1260 @@ Total output lines: 2758
       "component": "ecosystem",
       "blocking": false,
       "title": "Distribuição definitiva dos Products: de onde chegam builds, releases e Urbe Web ao usuário (reavaliação de DEC-0008 e DEC-0009)",
-      "context": "FATO: o código é desenvolvido só no Ecosystem (apps/urbe, apps/lunet2d). Os repositórios AbnerCruz/Urbe e AbnerCruz/Lunet2D são espelhos de distribuição (DEC-0008-A, DEC-0009-A, DEC-0016, DEC-0017-A): constroem e publicam as releases (APK, instalador Windows) e o Urbe Web com os pipelines e secrets que já tinham; os apps instalados do Urbe se atualizam por releases/latest desse repositório (Android e Electron) e o Lunet2D não tem atualizador instalado. Esse arranjo está agora descrito como dado em docs/distribution/current.profile.json e as consequências de cada caminho estão em docs/architecture/distribution.md §10. Nada foi alterado: nenhum canal, release, endpoint de atualização, Pages ou repositório. DEC-0008/DEC-0009 eram transitórias e esta …30160 tokens truncated…stes, sem modificar Urbe, criar Tool global ou registrar componente. A classificação formal e a exceção de stack devem preceder a incorporação.",
+      "context": "FATO: o código é desenvolvido só no Ecosystem (apps/urbe, apps/lunet2d). Os repositórios AbnerCruz/Urbe e AbnerCruz/Lunet2D são espelhos de distribuição (DEC-0008-A, DEC-0009-A, DEC-0016, DEC-0017-A): constroem e publicam as releases (APK, instalador Windows) e o Urbe Web com os pipelines e secrets que já tinham; os apps instalados do Urbe se atualizam por releases/latest desse repositório (Android e Electron) e o Lunet2D não tem atualizador instalado. Esse arranjo está agora descrito como dado em docs/distribution/current.profile.json e as consequências de cada caminho estão em docs/architecture/distribution.md §10. Nada foi alterado: nenhum canal, release, endpoint de atualização, Pages ou repositório. DEC-0008/DEC-0009 eram transitórias e esta decisão as reavalia. INFERÊNCIA: nenhum cenário exige pressa; o arranjo atual funciona e foi validado em aparelho.",
+      "question": "Para onde deve apontar a distribuição definitiva dos Products, mantendo o Ecosystem como fonte canônica de desenvolvimento?",
+      "alternatives": [
+        {
+          "option": "A — Manter o arranjo atual por mais tempo: Ecosystem = source; AbnerCruz/Urbe e AbnerCruz/Lunet2D = distribuição (releases, updaters, Urbe Web), com gatilhos explícitos de reavaliação (o Hub ou o Launcher passar a instalar/atualizar, ou existir uma plataforma first-party)",
+          "consequences": "Nada muda para ninguém: apps instalados, URLs, canais de atualização, chave Android, Electron updater e PWAs continuam como estão. Custos conhecidos: latência de 10–15 min do espelho e dois repositórios vivos. Os nomes dos eixos do perfil podem ser congelados (P2-9) com 'external-channel' para o estado real. DEC-0008 e DEC-0009 deixam de ser 'transitórias sem prazo' e passam a ter gatilhos de reavaliação."
+        },
+        {
+          "option": "B — Centralizar a distribuição no Ecosystem/GitHub (releases com tags prefixadas, Urbe Web em uma rota do Pages do Ecosystem), como itens próprios e planejados",
+          "consequences": "Um lugar só. Mas releases/latest passa a ser único: os atualizadores atuais do Urbe poderiam ler a release de outro produto; exige uma versão-ponte publicada antes no canal antigo (mudança de produto, item próprio, NN-013), levar a chave de assinatura Android e os secrets ao Ecosystem, e mudar URL e escopo do service worker do Urbe Web (PWAs instalados e links divulgados precisam de redirecionamento e prova prévia). Beta: reinstalar é aceitável (ADD-0006). Os repositórios antigos ficariam como espelho/legado, sem ser apagados."
+        },
+        {
+          "option": "C — Preparar a plataforma first-party como distribuição principal futura, de forma progressiva: registrar a direção (perfil 'first-party' como alvo), manter A até a plataforma existir e migrar um Product por vez, com ponte de atualização, redirecionamento e recuperação",
+          "consequences": "Na prática = A agora, mais a intenção registrada. Nenhum Service de distribuição é criado antes de haver consumidor real (NN-020, NN-022; ADD-0002 §8). Quando a plataforma existir, cada Product ganha um canal 'first-party-platform' no perfil e os repositórios antigos passam a espelho/canal alternativo/legado sem serem apagados; cada migração tem plano e evidência próprios."
+        }
+      ],
+      "consequences": "Não bloqueia nada: o arranjo atual continua funcionando. Define o destino que o perfil de distribuição descreve, desbloqueia o congelamento dos nomes dos eixos (P2-9) e a conclusão da Fase 2 (gate, P2-14). Em qualquer alternativa: nenhum repositório antigo é apagado ou arquivado, nenhum Pages desligado e nenhuma release removida por esta decisão; aposentar um canal é item próprio com plano de migração e evidência.",
+      "manifestCompatibility": "Respeita NN-003/NN-023 (Hub fora da distribuição), NN-013 (qualquer mudança de canal é item próprio, não migração), NN-014 (releases por produto), NN-015 (GitHub como canal de distribuição, não IPC), NN-020/NN-022 (sem Services especulativos) e ADD-0002.",
+      "recommendation": "A agora, com a direção C registrada como horizonte: preserva usuários e URLs, não exige código de produto e deixa B e C para quando houver um motivo concreto (Launcher/Hub ou plataforma first-party).",
+      "related": [
+        "docs/distribution/current.profile.json",
+        "docs/architecture/distribution.md",
+        "docs/migration/import-plan.md",
+        "docs/contracts/schemas/distribution-profile.schema.json",
+        "docs/governance/addenda/ADD-0002-product-shells-distribuicao-independente.md"
+      ],
+      "raisedBy": "claude-code (P2-12)",
+      "raisedAt": "2026-10-01",
+      "decision": "Alternativa C — C — Preparar a plataforma first-party como distribuição principal futura, de forma progressiva: registrar a direção (perfil 'first-party' como alvo), manter A até a plataforma existir e migrar um Product por vez, com ponte de atualização, redirecionamento e recuperação (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/31).",
+      "decidedAt": "2026-10-01",
+      "record": "docs/governance/responses/DEC-0021.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0022",
+      "status": "decided",
+      "component": "hub",
+      "blocking": true,
+      "title": "Tecnologia de UI e plataforma-alvo do Hub (Fase 3)",
+      "context": "A Fase 3 cria o Hub inicial em C#, somente leitura: mostra Lunet2D e Urbe, lê ecosystem.json e o GitHub (CI, releases, branches, PRs, tarefas) e apresenta Past / Now / Next. O gate é humano: no celular, o proprietário abre o Hub e entende o estado dos dois produtos sem abrir o GitHub. A tecnologia de UI e as plataformas-alvo estão registradas como não decididas. Fato: o Lunet2D já compila para Android em C# (net10.0-android) com CI próprio. O ADR-0013 (Proposto) fixa como proposta do agente a leitura de dados (somente leitura, not-available quando faltar fonte, Past/Now/Next derivado) em biblioteca independente de UI; só falta escolher a UI.",
+      "question": "Qual tecnologia de UI e plataforma-alvo o Hub inicial deve usar?",
+      "alternatives": [
+        {
+          "option": "Android nativo em C# (net10.0-android), a mesma pilha do Lunet2D",
+          "consequences": "Reaproveita SDK, build e CI já usados; cumpre o gate no celular; só Android — desktop/iOS exigiriam outra UI depois (a leitura de dados ficaria numa biblioteca independente de UI, então só a camada de UI seria refeita). Recomendação."
+        },
+        {
+          "option": "UI C# multiplataforma (.NET MAUI ou Avalonia), Android primeiro",
+          "consequences": "Abre caminho para desktop (e talvez iOS) com uma base de UI; introduz uma pilha e uma CI novas, e o custo de manter plataformas que o gate não exige."
+        },
+        {
+          "option": "Web/PWA em C# (Blazor WebAssembly) servida como site estático",
+          "consequences": "Abre no celular sem instalar; sobrepõe-se ao portal (que já é a superfície web) e não serve às fases 4–5 (instalar/abrir apps, IPC) sem outra camada nativa."
+        }
+      ],
+      "consequences": "Bloqueia a criação de apps/hub e as tarefas P3-3 a P3-8; a documentação da fase e o contrato de dados (ADR-0013 A) já avançam sem ela. Nenhum código é escrito antes da decisão.",
+      "manifestCompatibility": "Respeita NN-001 (o Hub consome as fontes, não cria estado), NN-003/NN-023 (Hub fora do caminho dos produtos), NN-015 (leitura de registro, não IPC), NN-016 (network.access declarado), NN-020/NN-022 (nenhum componente compartilhado novo) e ADR-0011.",
+      "recommendation": "A primeira alternativa: menor custo de pilha e CI, atende ao gate; a camada de dados independente de UI mantém a troca futura barata.",
+      "related": [
+        "docs/adr/0013-hub-read-only-fase-3.md",
+        "ROADMAP.md",
+        "ARCHITECTURE.md",
+        "apps/lunet2d/src/Lunet.Android/Lunet.Android.csproj"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-01",
+      "decision": "Alternativa A — Android nativo em C# (net10.0-android), a mesma pilha do Lunet2D (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/37).",
+      "decidedAt": "2026-10-01",
+      "record": "docs/governance/responses/DEC-0022.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0023",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Até onde a integração do trabalho dos agentes deve ser automática",
+      "context": "FATO: no teste com dois agentes simultâneos, a verificação e a reconciliação foram feitas por um terceiro agente, acionado pelo proprietário (ADR-0014). O proprietário pediu (ADD-0011) que o sistema permita essa colaboração sem precisar acionar um agente e corrigiu a mensagem com 'Automaticamente*' — enviada antes de esta pergunta existir, por isso não foi tratada como resposta. FATO: o integrador automático já está implementado (ADR-0015): a cada PR de agente e a cada mudança da main, ele monta o estado combinado (main ATUAL + PR), roda os checks do Ecosystem e o CI de cada Product tocado, confere o handoff (NN-008) e reporta no PR (status, comentário, label); conflito ou check vermelho volta ao agente autor, nunca a você. Enquanto esta decisão estiver pendente, ele funciona no modo seguro: verifica tudo sozinho e só leva à main o que você autorizar (label 'integrar', que ele integra exatamente no estado testado). FATO: merge na main de apps/urbe publica o Urbe Web e merge de apps/lunet2d gera release de desenvolvimento depois da sincronização da origem.",
+      "question": "O integrador deve também levar à main, sozinho, o que passou em todos os checks, ou cada PR continua esperando um toque seu?",
+      "alternatives": [
+        {
+          "option": "A — Integrar sozinho: todo PR cujo estado combinado com a main atual passou em todos os checks e tem handoff entra na main sem nenhum toque seu; o Urbe (regra própria) continua exigindo sua label 'integrar'",
+          "consequences": "Ninguém precisa verificar nem clicar: o trabalho dos agentes no Ecosystem e no Lunet2D entra assim que fica verde contra a main atual. A proteção deixa de ser a revisão humana por PR e passa a ser o processo: só entra o commit combinado testado, nunca por force; mudar qualquer política de integração nunca se autoaprova; tudo fica registrado no PR e no handoff. Aplicação: um agente muda ecosystem.mergePolicy para 'automatic' num PR — esse PR, por mudar a política, ainda pede a sua label 'integrar' uma última vez."
+        },
+        {
+          "option": "B — Só verificar automaticamente: o integrador faz toda a verificação e marca o PR como pronto (status verde, comentário, label 'pronto-para-integrar'); a entrada na main é sempre um toque seu (label 'integrar' ou o botão Merge)",
+          "consequences": "Nenhum agente precisa verificar; você dá um toque por PR, já sabendo que o estado combinado passou. Se a main mudar antes do seu toque, o integrador retesta sozinho. É o modo em que o integrador já está funcionando; escolher B só o torna permanente."
+        },
+        {
+          "option": "C — Desligar o integrador e voltar ao fluxo manual: um agente integrador verifica e integra quando você pede",
+          "consequences": "Nada novo para manter; você volta a precisar acionar um agente a cada rodada de trabalho paralelo (o que o ADD-0011 chama de insustentável)."
+        }
+      ],
+      "consequences": "Não bloqueia o trabalho dos agentes: o integrador já verifica tudo; a decisão define só se o último passo (entrar na main) precisa de um toque seu.",
+      "manifestCompatibility": "Respeita NN-001 (o integrador só lê fontes canônicas; a política fica em ecosystem.json), NN-008 (handoff obrigatório), NN-011 (decisão do proprietário), NN-014 (CI por Product), NN-016 (política explícita, deny-by-default enquanto pendente) e NN-018 (a main só recebe estado combinado testado). A respeita a regra de merge do Urbe pela label.",
+      "recommendation": "A, porque é o que 'Automaticamente*' (ADD-0011) pede e as proteções já estão provadas pelo self-test: só entra o estado combinado testado, o Urbe continua com sua label e nenhuma mudança de política se autoaprova. B se você prefere ver cada PR antes de entrar.",
+      "related": [
+        "docs/governance/addenda/ADD-0012-automatico-por-padrao-humano-para-o-critico.md",
+        "docs/governance/integration-policy.json",
+        "docs/adr/0015-integrador-automatico.md",
+        "docs/governance/addenda/ADD-0011-colaboracao-multiagente-sem-verificacao-manual.md"
+      ],
+      "raisedBy": "claude-code (integração multiagente)",
+      "raisedAt": "2026-10-01",
+      "decision": "Nenhuma das alternativas literais. O proprietário decidiu explicitamente, fora do portal, uma política que torna a pergunta binária insuficiente (ADD-0012): «Quero decidir e aprovar somente coisas críticas, se uma implementação funciona normalmente dentro dos padrões não deve precisar de mim.» Rotina (padrões atendidos, checks e CI verdes, handoff válido) integra sozinha, inclusive no Urbe e no Lunet2D; mudança crítica (classes em docs/governance/integration-policy.json) espera a autorização do proprietário. Nenhum clique no portal foi registrado para esta decisão; a pergunta e as alternativas acima ficam como histórico.",
+      "decidedAt": "2026-10-02",
+      "record": "docs/governance/addenda/ADD-0012-automatico-por-padrao-humano-para-o-critico.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0024",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "Alcance e estratégia da migração do Urbe para C#",
+      "context": "FATO: o proprietário pediu (2026-10-02, em conversa): «Na verdade eu quero que você migre para c#». O pedido não diz motivo, alcance nem plataforma. FATO: o Urbe é JavaScript sem build (~13 mil linhas em src/, 73 módulos, 56 testes Node, E2E em Chromium) com três superfícies — Web/PWA (Urbe Web), Electron (Windows) e Android (Capacitor) — e dados do usuário em vault de arquivos com compatibilidade como invariante (Urbe REQ-007/035/038). FATO: NN-005 e o MANIFEST dizem que C# é padrão para infraestrutura nova, que isso não autoriza reescrita geral do Urbe, e que migração exige ADR, roadmap específico, testes de compatibilidade e aprovação explícita; ADD-0002 §17 proíbe reescrever o Urbe em C# sem ADR próprio. Por isso nenhuma linha de C# foi escrita para o Urbe: o pedido virou o ADR-0016 (Proposto) e esta decisão. Enquanto estiver pendente, o Urbe segue sendo refatorado no stack atual (RM-F2-*).",
+      "question": "Qual deve ser o alcance e a estratégia da migração do Urbe para C#?",
+      "alternatives": [
+        {
+          "option": "A — Incremental pelo núcleo: a lógica pura (vault/migração, projeção do mundo, índice, math) passa para C# dentro de apps/urbe, servida à UI JavaScript atual (WebAssembly no Web; host no Electron/Android), com testes de paridade e fixtures; UI e casca migram só depois de provada a paridade",
+          "consequences": "Nunca há big-bang: o Urbe Web e as instalações atuais continuam funcionando e os dados não mudam de formato. Cada fatia tem ADR do produto e testes de compatibilidade; fatias em src/persistence/** são zona crítica e pedem sua autorização no PR. Migração completa leva muitas fatias e mantém dois stacks durante a transição."
+        },
+        {
+          "option": "B — Reescrita completa em C# (novo cliente, por exemplo Blazor WebAssembly para Web/PWA e hosts para Windows/Android), trocando o produto só quando houver paridade total",
+          "consequences": "Um código só ao final e total alinhamento com Lunet2D/Hub. Maior custo, prazo e risco: reconstruir UI, editor, mundo, páginas, IA e plugins (hoje JS full-trust); exige plano de migração das instalações, do Urbe Web e dos dados, e validação humana por superfície. Contraria hoje a posição do MANIFEST (§C# padrão) e vira exceção explícita aprovada por você."
+        },
+        {
+          "option": "C — Por superfície: Android (e talvez Windows) nativos em C#, como o Hub (DEC-0022-A), mantendo o Web/PWA em JavaScript",
+          "consequences": "Entrega nativa mais cedo onde o motivo for esse, sem tocar o Web. Dois códigos para o mesmo produto até convergirem, com risco de divergência de comportamento e de formato de dados; exige contrato de vault compartilhado."
+        },
+        {
+          "option": "D — Manter JavaScript no Urbe por enquanto e usar C# só em infraestrutura nova (Hub, serviços, ferramentas), reavaliando a migração quando houver benefício demonstrável",
+          "consequences": "Sem custo de migração; segue a posição atual do MANIFEST e a Urbe 2.0. Não atende ao pedido de migrar; fica registrado como a opção de não migrar agora."
+        }
+      ],
+      "consequences": "Bloqueia só o início de qualquer trabalho de C# no Urbe; não bloqueia a refatoração em JavaScript nem o restante do ecossistema. Depois da escolha: roadmap específico, ADR do produto por fatia, testes de paridade/compatibilidade, validação humana por superfície e plano para as instalações existentes.",
+      "manifestCompatibility": "B é exceção explícita a NN-005 / ADD-0002 §17 (precisa de ADR e da sua aprovação, que esta decisão é); A e C respeitam NN-005 se incrementais e testadas. Todas respeitam NN-002 (Urbe independente), NN-003/NN-023 (sem dependência do Hub), NN-013 (migração separada de refatoração), NN-014 (versão própria), NN-017 (validação humana por superfície) e NN-011 (decisão do proprietário).",
+      "recommendation": "Alternativa A, em fatias pequenas, porque cumpre NN-005 sem interromper o Urbe Web nem arriscar dados. Se o objetivo for abandonar o stack JavaScript de vez, B; se for ter app nativo, C. Informar o motivo ajuda a escolher.",
+      "related": [
+        "docs/adr/0016-migracao-do-urbe-para-csharp.md",
+        "MANIFEST.md",
+        "docs/architecture/refactoring.md",
+        "apps/urbe/docs/v2/ROADMAP.md"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-02",
+      "decision": "Alternativa B — B — Reescrita completa em C# (novo cliente, por exemplo Blazor WebAssembly para Web/PWA e hosts para Windows/Android), trocando o produto só quando houver paridade total (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/45).",
+      "decidedAt": "2026-10-02",
+      "record": "docs/governance/responses/DEC-0024.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0025",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "O que fazer com o programa de refatoração do Urbe 2.0 em JavaScript durante a migração para C#",
+      "context": "FATO: DEC-0024 decidiu (alternativa B) a reescrita completa do Urbe em C#, com troca do produto só em paridade total; o Urbe em JavaScript continua sendo o produto até o corte. FATO: o programa Urbe 2.0 (JavaScript; SPEC e ROADMAP aprovados em 2026-09-30) tem itens abertos — o restante de F2 (RM-F2-05 a 08 renderer e laço de desenho, o fecho de RM-F2-04 e o restante de RM-F2-10, editor Visual com estado) e as fases seguintes. FATO: o que já foi integrado (RM-F2-01 a 04, 09 e 10 parcial, correções) permanece. INFERÊNCIA: investimento estrutural no JavaScript que será substituído compete com o programa de migração; por outro lado, parte do trabalho do 2.0 (fixtures, goldens, contratos de dados, suíte E2E) é exatamente o oráculo de paridade da migração. Esta decisão é do proprietário porque muda a direção de um roadmap que ele aprovou (Urbe AGENTS.md §5: mudança de decisão consolidada). Enquanto estiver pendente, o padrão conservador vale: nenhum item estrutural novo do 2.0 é iniciado; correções e o que alimenta a paridade continuam.",
+      "question": "Durante a migração para C#, o que fazer com os itens estruturais ainda abertos do programa Urbe 2.0 em JavaScript?",
+      "alternatives": [
+        {
+          "option": "A — Manutenção e preparação: só correções e o que alimenta a migração (fixtures, goldens, contratos de dados, suíte de aceite); congelar os itens estruturais abertos (RM-F2-05 a 08, restante de RM-F2-10 e as fases seguintes do 2.0), marcando-os como adiados com justificativa no roadmap do Urbe",
+          "consequences": "Concentra o esforço na migração; o JavaScript atual fica estável e não recebe reestruturação que será descartada. O Urbe JS não melhora estruturalmente até o corte (bugs continuam sendo corrigidos). Itens adiados não são removidos do ledger (REQ intactos) e podem ser retomados."
+        },
+        {
+          "option": "B — Seguir o roadmap 2.0 integralmente, em paralelo à migração",
+          "consequences": "O Urbe atual continua evoluindo e o JavaScript fica mais modular (o que também ajuda a descrever a paridade). Custo: dois programas grandes disputando o mesmo esforço, risco de gastar trabalho em código que será substituído e de a paridade ter alvo móvel."
+        },
+        {
+          "option": "C — Congelamento total do JavaScript, salvo bug crítico",
+          "consequences": "Máximo foco na migração e alvo de paridade estável. Também congela as correções comuns e a preparação do oráculo (fixtures/goldens), exceto bug crítico; o produto distribuído fica sem evolução até o corte, que pode demorar."
+        }
+      ],
+      "consequences": "Não bloqueia a migração (a M0 do programa em apps/urbe/docs/csharp/ não depende dela) nem as correções. Depois da escolha, o roadmap do Urbe 2.0 é atualizado (itens adiados com justificativa, nunca removidos).",
+      "manifestCompatibility": "Respeita NN-005/NN-011 (decisão do proprietário sobre direção), NN-013 (refatoração do JS separada da migração), NN-014 (Urbe com roadmap e versão próprios) e a regra do Urbe de não enfraquecer REQ (itens ficam adiados, não removidos).",
+      "recommendation": "A: concentra o esforço na migração sem perder o que prepara a paridade (fixtures, goldens e contratos de dados já existem e continuam valendo como oráculo).",
+      "related": [
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "apps/urbe/docs/v2/ROADMAP.md",
+        "docs/adr/0016-migracao-do-urbe-para-csharp.md",
+        "docs/governance/responses/DEC-0024.md"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-02",
+      "decision": "Alternativa C — C — Congelamento total do JavaScript, salvo bug crítico (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/68).",
+      "decidedAt": "2026-10-02",
+      "record": "docs/governance/responses/DEC-0025.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0026",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Quando e onde nasce o primeiro slice do Agent Runtime (e aceite do ADR-0017)",
+      "context": "FATO: o proprietário enviou a diretiva ADD-0013 (infraestrutura universal de IA e agentes: Agent Runtime, Agent Workspace, Product de IA, organizações, execução persistente, deploy, orçamento) e pediu, como primeira entrega, um plano arquitetural executável, sem destruir a arquitetura atual e sem pular fases. FATO: o plano está em docs/architecture/agent-runtime.md e o ADR-0017 (Proposto) fixa as fronteiras: Agent Runtime (Service) × Execution Runtime × Agent Workspace × Product de IA × Hub. FATO: o MANIFEST já classifica o Agent Runtime como Service e o Agent Workspace como Workspace (§6.5, §6.7, §20, §39); a Fase 6 do ROADMAP é \"Agent Workspace compartilhado\", depois da Fase 5 (Capability Runtime). FATO: o primeiro slice proposto (R1) é uma biblioteca em C#, em processo, local e determinística (provedor falso, sem rede, sem nuvem, sem deploy, sem segredo), que depende só dos contratos da Fase 2 (prontos) — não de IPC nem de Host API. FATO: nenhuma linha de IA está nascendo agora fora do Urbe JS (congelado por DEC-0025-C); a IA do Urbe em C# (UC-21) está no marco M3 do programa dele e o Agentic Workspace do Lunet2D na Fase 8 do roadmap dele. INFERÊNCIA: antecipar o R1 acelera o dogfooding (o Ecosystem desenvolvendo o Ecosystem) sem tocar em caminho crítico, mas compete com ADR-0011 (nascer no Product, promover por evidência) e com a ordem das fases; esperar até a Fase 6 não faz as IAs divergirem no código (nenhuma está sendo escrita), mas adia a evidência prática. Esta decisão é do proprietário porque define direção e sequência de uma infraestrutura transversal (NN-011). As alternativas A, B e C aceitam o ADR-0017; só a D o rejeita. Nada é implementado antes da resposta.",
+      "question": "Quando e onde deve nascer o primeiro slice do Agent Runtime (R1), e o ADR-0017 é aceito?",
+      "alternatives": [
+        {
+          "option": "A — Ordem do ROADMAP: o R1 só começa na Fase 6 (depois do Capability Runtime). O plano, o ADR-0017 (aceito) e os itens P6-1 a P6-5 ficam registrados; nada é antecipado",
+          "consequences": "Menor risco de abstração prematura e nenhum Product novo. Nenhuma linha de IA diverge até lá (o Urbe JS está congelado; UC-21 e a Fase 8 do Lunet2D ainda não começaram), mas o dogfooding e a evidência prática do Runtime só começam depois das Fases 3 a 5. Aceita o ADR-0017."
+        },
+        {
+          "option": "B — Antecipar o R1 como Service compartilhado em services/agent-runtime/ (C#, em processo, provedor falso, sem rede, sem segredo), em paralelo às Fases 3 a 5, com consumidores previstos declarados (Product de IA, Urbe em C#, Lunet2D)",
+          "consequences": "Entrega cedo a infraestrutura universal pedida e já fixa o lugar do contrato. Declara consumidores que ainda não existem (tensão com NN-022 e ADR-0011) e congela cedo uma versão 0 de contratos sem consumidor real; exige a declaração do componente compartilhado (CHK-SHARED-DECLARATION) e um ADR por contrato. Aceita o ADR-0017."
+        },
+        {
+          "option": "C — Antecipar o R1 dentro de um Product novo de IA (nome de exibição provisório \"Ecosystem AI\"), com fronteira de extração desde o primeiro dia (Core sem referência a Product, UI ou provedor, provada por testes de arquitetura; mesmo precedente do Hub.Core) e promoção a Service por Extraction Review quando houver um segundo consumidor real",
+          "consequences": "Respeita o ADR-0011, dá ao R1 um consumidor real imediato (o próprio Product) e deixa a promoção barata. Cria um Product (o id é estável, NN-019): antes de qualquer código, uma decisão curta de id e nome será aberta no portal, e a entrada em ecosystem.json é mudança crítica. Se Urbe em C# e Lunet2D não adotarem, o Core continua local ao Product (resultado válido). Aceita o ADR-0017."
+        },
+        {
+          "option": "D — Não aceitar o plano agora: nenhuma antecipação e o ADR-0017 volta para revisão (diga o que ajustar em uma Issue ou comentário)",
+          "consequences": "A diretiva (ADD-0013) e o plano continuam registrados; os itens P6 ficam para revisão; nada é implementado. Escolher D não apaga a visão, só devolve o desenho para ajuste."
+        }
+      ],
+      "consequences": "Não bloqueia o desenvolvimento atual (Fase 3, Hub, Urbe em C#, Lunet2D). Depois da escolha, o agente aplica as consequências nos documentos dependentes: ADR-0017 passa a Aceito (A, B, C) ou volta para revisão (D), os itens P6 do ROADMAP são reordenados conforme a alternativa, e as decisões futuras previstas no plano (§13) só são abertas quando se tornarem necessárias. Qualquer implementação de slice abre PR próprio e passa pela política de integração; entrada em ecosystem.json, nova permissão ou diretório compartilhado são mudanças críticas à parte.",
+      "manifestCompatibility": "Respeita NN-002 (sem dependência entre Products), NN-003 e NN-023 (o Hub e sua distribuição nunca são requisito), NN-006 e NN-016 (ferramentas são capabilities, deny-by-default), NN-011 (direção decidida pelo proprietário), NN-015 (GitHub só como adapter), NN-018 (concluído exige evidência), NN-020 e NN-022 (A: nenhuma abstração nova; B: abstração antecipada com consumidores previstos; C: nasce local com fronteira de extração) e ADR-0011. Nenhuma alternativa altera decisão já consolidada (DEC-0024-B, DEC-0025-C continuam valendo).",
+      "recommendation": "C: honra o princípio local-first que o próprio proprietário decidiu (ADR-0011), dá ao R1 um consumidor real desde o início e mantém a promoção barata, porque o Core nasce sem dependência de Product. O risco de A é só atraso do aprendizado; o de B é congelar cedo um contrato sem consumidor. A recomendação é do agente; qualquer das três é compatível com o MANIFEST.",
+      "related": [
+        "docs/adr/0017-agent-runtime-execution-runtime-e-organizacoes.md",
+        "docs/architecture/agent-runtime.md",
+        "docs/governance/addenda/ADD-0013-agent-runtime-execution-runtime-e-organizacoes.md",
+        "ROADMAP.md",
+        "docs/governance/responses/DEC-0026.md"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa C — C — Antecipar o R1 dentro de um Product novo de IA (nome de exibição provisório \"Ecosystem AI\"), com fronteira de extração desde o primeiro dia (Core sem referência a Product, UI ou provedor, provada por testes de arquitetura; mesmo precedente do Hub.Core) e promoção a Service por Extraction Review quando houver um segundo consumidor real (escolhida pelo proprietário em conversa, que revogou a escolha A registrada antes por engano; ver ADD-0014. Nenhum clique no portal foi registrado para a C: a Issue #74 foi recusada pelo registrador porque a decisão já constava como A; a escolha A e as Issues #73 e #74 permanecem como histórico em docs/governance/responses/DEC-0026.md.)",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/addenda/ADD-0014-dec-0026-revogada-a-escolhida-c.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0027",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Id e nome do Product de IA (primeiro consumidor do Agent Runtime)",
+      "context": "FATO: a DEC-0026 foi decidida com a alternativa C (ADD-0014): o primeiro slice do Agent Runtime (R1) nasce dentro de um Product novo de IA, com o Core sem dependência de Product, UI ou provedor. FATO: o id de um componente é identidade estável (NN-019) — não muda sem migração explícita — e vira o diretório apps/<id> e a chave em ecosystem.json; o nome de exibição pode mudar depois. FATO: o proprietário pediu que o nome definitivo não seja assumido sem processo de decisão adequado (ADD-0013 §6); \"Ecosystem AI\" é só provisório. FATO: a convenção existente é nome de exibição \"Ecosystem Hub\" com id hub. INFERÊNCIA: o Product vai abrigar chat, projetos, agentes, equipes, organizações, tarefas, artefatos, memórias e execuções; \"IA\" descreve a tecnologia, \"agentes\" descreve a experiência principal. Esta decisão bloqueia só o R1 (P6-2); nada mais.",
+      "question": "Qual id e qual nome de exibição o Product de IA deve ter?",
+      "alternatives": [
+        {
+          "option": "A — id ai, nome de exibição \"Ecosystem AI\" (diretório apps/ai), seguindo a convenção do Hub (\"Ecosystem Hub\" = hub)",
+          "consequences": "Curto e consistente com o Hub; o nome já é o provisório usado nos documentos. Descreve a tecnologia, não a experiência (agentes e organizações). O id fica estável; o nome de exibição pode ser refinado depois sem migração."
+        },
+        {
+          "option": "B — id ecosystem-ai, nome de exibição \"Ecosystem AI\" (diretório apps/ecosystem-ai)",
+          "consequences": "Mais explícito, mas foge da convenção do Hub e repete o prefixo \"ecosystem\" que o repositório inteiro já carrega. Mesmo nome de exibição; id mais longo em caminhos, comandos e CI."
+        },
+        {
+          "option": "C — id agents, nome de exibição \"Ecosystem Agents\" (diretório apps/agents)",
+          "consequences": "Nomeia a experiência principal (agentes, equipes, organizações) em vez da tecnologia, e envelhece melhor se o Product crescer além de \"IA\". Muda o nome provisório usado nos documentos (as referências são atualizadas no mesmo PR da criação do Product)."
+        },
+        {
+          "option": "D — Outro nome: o agente abre uma nova decisão com a sua proposta",
+          "consequences": "Nada é criado até lá; o R1 continua bloqueado. Escolher D não perde nada: apenas devolve o nome para você propor."
+        }
+      ],
+      "consequences": "Depois da escolha, o agente aplica o nome nos documentos (plano, ADR, ROADMAP) e o R1 (P6-2) passa a poder começar em PR próprio, que cria apps/<id> com a entrada em ecosystem.json (mudança crítica: espera a sua autorização), a fronteira de extração (Core sem Product, UI ou provedor) e os testes T-1..T-15 do plano. Nenhum código existe antes disso.",
+      "manifestCompatibility": "Respeita NN-019 (identidade estável decidida uma vez, com processo), NN-011 (nome e id de um Product novo são decisão do proprietário), NN-020 e NN-022 (o Product nasce local; extração só por Extraction Review) e a convenção de ids já em uso (hub, urbe, lunet2d).",
+      "recommendation": "A: segue a convenção do Hub e o nome que você já viu nos documentos; o nome de exibição pode ser refinado depois sem custo, enquanto o id fica. A recomendação é do agente; qualquer alternativa é compatível com o MANIFEST.",
+      "related": [
+        "docs/governance/addenda/ADD-0014-dec-0026-revogada-a-escolhida-c.md",
+        "docs/architecture/agent-runtime.md",
+        "docs/adr/0017-agent-runtime-execution-runtime-e-organizacoes.md",
+        "ecosystem.json"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa B — B — id ecosystem-ai, nome de exibição \"Ecosystem AI\" (diretório apps/ecosystem-ai) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/77).",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/responses/DEC-0027.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0028",
+      "status": "decided",
+      "component": "hub",
+      "blocking": true,
+      "title": "Onde o Hub publica as suas releases (canal e visibilidade)",
+      "context": "FATO: o P3-9 entregou o app Android do Hub e o CI já gera o APK de depuração. O P3-7 (empacotar e publicar a release) é o que destrava o P3-1 (portal listar as releases do Hub) e o gate P3-8 (você instalar o Hub no celular). FATO: Lunet2D e Urbe publicam as releases nos repositórios de origem (DEC-0008-A; perfil `current.profile.json`); o Hub não tem repositório de origem (`ecosystem.json` não declara `source` para ele) e o Hub.Core descobre as releases de um Product pelo `source.repository` declarado. FATO: o portal é público e lê o GitHub sem token (DEC-0012-A), então só enxerga releases públicas. FATO: o MANIFEST e a NN-023 permitem que o Hub seja privado/interno e nunca distribuído, desde que isso não impeça a distribuição dos Products; o Hub nunca é dependência dos produtos (NN-003). FATO: o próprio Ecosystem já é um repositório público. INFERÊNCIA: o Hub só lê dados públicos e não guarda nada sensível; publicar o APK não expõe segredo, mas é uma escolha de distribuição, e canal e visibilidade de um Product são direção (NN-011), não detalhe de implementação.",
+      "question": "Onde as releases do Hub devem ser publicadas, e elas são públicas?",
+      "alternatives": [
+        {
+          "option": "A — GitHub Releases do próprio repositório Ecosystem, públicas, com tag própria do Hub (`hub-vX.Y.Z`; as de desenvolvimento como pré-lançamento)",
+          "consequences": "Sem repositório novo nem espelho. O portal lista as releases sem token (P3-1) e o Hub declara `source` apontando para este repositório. O APK do Hub fica baixável por qualquer pessoa; como o app é só leitura de dados já públicos, nada sensível é exposto. NN-023 respeitada (o Hub não é requisito de nenhum Product). As tags do Hub convivem com as demais tags do repositório por prefixo."
+        },
+        {
+          "option": "B — Repositório de origem novo só para distribuir o Hub (espelho, como Urbe e Lunet2D), público",
+          "consequences": "Segue o arranjo atual dos outros Products e isola releases e tags. Custa um repositório, secrets e um workflow de sincronização novos, justamente quando a plataforma first-party (DEC-0021-C) deve substituir esse modelo; o ganho é só separar o histórico de releases."
+        },
+        {
+          "option": "C — Sem release pública: o APK fica como artefato privado do CI e você o instala manualmente",
+          "consequences": "Hub 100% interno, como NN-023 permite. O portal não lista nada (P3-1 mostra \"não disponível\"), o artefato do CI exige login e expira, e cada instalação depende de você baixá-lo. O gate P3-8 continua possível, com mais atrito e sem canal de atualização."
+        },
+        {
+          "option": "D — Outro arranjo: o agente abre uma nova decisão com a sua proposta",
+          "consequences": "Nada é publicado até lá; o P3-7, o P3-1 e o gate P3-8 continuam bloqueados. Escolher D não perde nada: devolve o desenho para você propor."
+        }
+      ],
+      "consequences": "Depois da escolha, o agente implementa o P3-7 conforme a alternativa (workflow de release do Hub, `source` em `ecosystem.json` quando houver canal, perfil de distribuição atualizado) em PR próprio — mudança crítica, que espera a sua autorização — e segue para o P3-1 e para a preparação do gate P3-8. A assinatura do APK é a DEC-0029. Nenhum canal é criado antes disso.",
+      "manifestCompatibility": "Respeita NN-003 e NN-023 (o Hub nunca é requisito de distribuição dos Products), NN-014 (versão e release independentes do Hub), NN-015 (GitHub como registro e distribuição, não IPC), NN-001 (a lista de releases do portal é projeção da fonte), NN-011 (canal e visibilidade decididos por você) e DEC-0008/DEC-0021-C (arranjo atual dos Products não é alterado).",
+      "recommendation": "A: é o caminho com menos peças novas, deixa o portal listar as releases (P3-1) e mantém o Hub fora da dependência dos Products. O app só lê dados públicos, então a visibilidade pública não expõe nada. A recomendação é do agente; qualquer alternativa é compatível com o MANIFEST.",
+      "related": [
+        "ROADMAP.md",
+        "ecosystem.json",
+        "apps/hub/README.md",
+        "docs/architecture/distribution.md",
+        "docs/distribution/current.profile.json",
+        "docs/adr/0013-hub-read-only-fase-3.md"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa A — A — GitHub Releases do próprio repositório Ecosystem, públicas, com tag própria do Hub (`hub-vX.Y.Z`; as de desenvolvimento como pré-lançamento) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/87).",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/responses/DEC-0028.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0029",
+      "status": "decided",
+      "component": "hub",
+      "blocking": true,
+      "title": "Com que chave assinar o APK do Hub",
+      "context": "FATO: o APK de depuração do Hub que o CI gera é assinado com uma chave de depuração criada de novo em cada build; o Android recusa atualizar um app por cima de outro com assinatura diferente, então cada build exigiria desinstalar o anterior. Para a release do P3-7 e para você instalar e atualizar o Hub no celular (gate P3-8), a assinatura precisa ser estável. FATO: o Lunet2D resolveu isso com uma chave de DESENVOLVIMENTO pública e estável versionada no repositório (ADR 0004 do Lunet2D, `tools/lunet-dev.keystore`), com conferência do certificado no CI, e registrou que a release estável usará uma chave privada guardada como segredo do CI, decidida antes do canal Stable. FATO: o MANIFEST §30.2 diz que signing keys nunca devem ser commitadas; uma chave pública de desenvolvimento é uma exceção explícita, não o padrão. FATO: trocar a chave depois obriga desinstalar o app uma vez (o Hub não guarda dados do usuário: só lê e mantém cache). INFERÊNCIA: o Hub é hoje só leitura e de uso seu, então o risco de falsificação de um APK assinado com uma chave pública é baixo, mas real se o app for distribuído a outras pessoas. O agente não consegue criar segredos no GitHub; só você pode.",
+      "question": "Como o APK do Hub deve ser assinado nas releases?",
+      "alternatives": [
+        {
+          "option": "A — Chave de desenvolvimento pública e estável no repositório (mesmo padrão do Lunet2D), só para o canal de desenvolvimento (pré-lançamento), com o certificado conferido no CI",
+          "consequences": "Não pede nada de você agora e não há segredo para perder: o Hub se atualiza por cima de si mesmo desde já. Quem quiser pode assinar um APK com a mesma chave, então isso protege contra conflito de atualização e não contra falsificação. É uma exceção declarada ao §30.2, limitada ao canal de desenvolvimento. Antes de qualquer canal estável ou distribuição a outras pessoas é preciso uma nova decisão (migrar para chave privada), com uma desinstalação única."
+        },
+        {
+          "option": "B — Chave de release privada, guardada como segredo do GitHub Actions (você gera e cadastra; o agente nunca vê o valor)",
+          "consequences": "Release assinada de verdade e atualizações seguras desde o início, sem exceção ao §30.2. Exige uma ação sua fora do repositório (gerar o keystore e cadastrar os segredos) e um backup da chave: se ela for perdida, ninguém consegue atualizar o app, só reinstalar. O workflow falha fechado sem o segredo; builds de PR/forks não assinam a release. Atrasa o P3-7 até o segredo existir."
+        },
+        {
+          "option": "C — Outro arranjo: o agente abre uma nova decisão com a sua proposta",
+          "consequences": "A assinatura não é definida e o P3-7 continua bloqueado. Escolher C não perde nada: devolve o desenho para você propor."
+        }
+      ],
+      "consequences": "Depois da escolha, o agente implementa a assinatura no job de release do Hub (P3-7) em PR próprio — mudança crítica, que espera a sua autorização — e documenta a exceção ou o segredo exigido. Se for B, o PR lista exatamente os segredos que você precisa cadastrar e falha fechado até existirem. Nenhuma chave é criada, commitada ou lida pelo agente.",
+      "manifestCompatibility": "Respeita MANIFEST §30.2 e NN-016 (nenhum segredo commitado; a alternativa A é exceção explícita e limitada a chave pública de desenvolvimento, como no ADR 0004 do Lunet2D), NN-011 (assinatura e canal são decisão sua), NN-017 (instalar e atualizar em aparelho é validação humana) e NN-018 (release só concluída com evidência).",
+      "recommendation": "A: destrava o P3-7 e o gate P3-8 sem depender de nenhuma ação sua, usa um padrão já adotado no Lunet2D e é suficiente enquanto o Hub é só leitura e de uso seu. Passe para a B antes de distribuir o Hub a outras pessoas (nova decisão, uma reinstalação). A recomendação é do agente; qualquer alternativa é compatível com o MANIFEST.",
+      "related": [
+        "apps/lunet2d/docs/adr/0004-assinatura-de-desenvolvimento-estavel.md",
+        ".github/workflows/hub-ci.yml",
+        "MANIFEST.md",
+        "apps/hub/src/Hub.Android/Hub.Android.csproj",
+        "ROADMAP.md",
+        "docs/architecture/distribution.md"
+      ],
+      "raisedBy": "claude-code",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa A — A — Chave de desenvolvimento pública e estável no repositório (mesmo padrão do Lunet2D), só para o canal de desenvolvimento (pré-lançamento), com o certificado conferido no CI (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/88).",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/responses/DEC-0029.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0030",
+      "status": "decided",
+      "component": "hub",
+      "blocking": true,
+      "title": "Modelo de confiança para instalação pelo Hub (P4-3)",
+      "context": "P4-2 já baixa e confere bytes. Instalar aplicativos amplia o Hub read-only e exige política explícita de identidade, assinatura, permissões e consentimento. ADR-0018 e modelo-de-instalacao.md estão Propostos; nenhum código ou permissão é ativado. Chaves de desenvolvimento públicas não provam autoria, mesmo com pin.",
+      "question": "Qual política deve orientar o instalador/launcher Android do Hub?",
+      "alternatives": [
+        {
+          "option": "A — Pacote canônico e certificado previamente aprovado (recomendada)",
+          "consequences": "Instala/atualiza apenas com identidade e certificado/linhagem aprovados por Product/canal, tamanho/hash reconferidos e consentimento Android. Sem pin, oferece canal independente. Exige registrar fingerprints públicos; chave de desenvolvimento pública continua sem garantia de autoria."
+        },
+        {
+          "option": "B — Pacote canônico e confiança no canal declarado, sem pin inicial",
+          "consequences": "Primeira instalação depende de identidade/hash/canal HTTPS e consentimento, sem fixar certificado. Atualizações ficam sujeitas à assinatura compatível do Android. Menor preparação e menor proteção contra assinante inesperado em canal comprometido."
+        },
+        {
+          "option": "C — Adiar instalador; implementar somente launcher",
+          "consequences": "Não solicita REQUEST_INSTALL_PACKAGES. Consulta versão e abre pacote aprovado por toque; download e instalação independente continuam. Gate de instalação P4-4 permanece pendente."
+        }
+      ],
+      "consequences": "Bloqueia implementação do instalador P4-3, mas não conferência humana P4-2, publicação ou canais independentes. Após resposta, aplicar ADR/modelo e registrar concessões no PR crítico de implementação; nenhuma aprovação automática de gate humano.",
+      "manifestCompatibility": "NN-011: escolha estrutural explicitamente registrada; NN-016: nenhuma permissão efetiva concedida nesta proposta; NN-023: distribuição standalone preservada; NN-017: gate humano não autoaprovado.",
+      "recommendation": "A, com consentimento do sistema e ausência de fallback silencioso para B. Pin restringe assinantes; não autentica autoria com chave pública de desenvolvimento.",
+      "related": [
+        "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+        "apps/hub/docs/modelo-de-instalacao.md",
+        "ROADMAP.md"
+      ],
+      "raisedBy": "codex",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa A — A — Pacote canônico e certificado previamente aprovado (recomendada) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/112).",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/responses/DEC-0030.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0031",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Builds e releases diretos no Ecosystem",
+      "context": "Proprietário pediu remover sincronização intermediária para distribuir seus apps; chaves, versões e consumidores precisam continuar compatíveis.",
+      "question": "Produzir os artefatos diretamente no Ecosystem?",
+      "alternatives": [
+        {
+          "option": "Pipelines diretos por Product",
+          "consequences": "Elimina espelho como requisito de build; migração de updaters e assinatura exige validação por produto."
+        },
+        {
+          "option": "Manter pipelines de origem",
+          "consequences": "Continua dependendo da sincronização para publicar."
+        }
+      ],
+      "consequences": "Lunet direto; pipelines Urbe preparados, migração de canal em P4-9 com mesma chave e versão-ponte. Hub permanece direto. Nenhum novo runtime nem Hub obrigatório.",
+      "manifestCompatibility": "NN-011: decisão explícita persistida; NN-014/023: versões e distribuição independentes; NN-016/017: chaves e validação preservadas.",
+      "recommendation": "Pipelines diretos por Product.",
+      "related": [
+        "docs/adr/0019-releases-diretas-dos-products.md",
+        "docs/distribution/direct-releases.md"
+      ],
+      "raisedBy": "codex",
+      "raisedAt": "2026-10-03",
+      "decision": "O proprietário autorizou no chat: “Ok quero fazer isso”, após explicação da distribuição direta por produto. Fonte ADD-0015.",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/addenda/ADD-0015-releases-diretas-no-ecosystem.md",
+      "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0032",
+      "status": "decided",
+      "component": "hub",
+      "blocking": true,
+      "title": "Aprovar identidade e certificado do Lunet no instalador do Hub",
+      "context": "FATO: DEC-0030-A exige aprovação específica do pacote/certificado antes de habilitar instalação. io.lunet.studio vem do csproj; fingerprint público é conferido pelo pipeline lunet2d-release e registrado no ADR local 0004. Não há fingerprint confirmado da chave privada do Urbe. PROPOSTA: permitir somente esse pacote/canal do Lunet; nenhuma confiança descoberta no próprio APK. O certificado de desenvolvimento é público e não autentica autoria.",
+      "question": "Aprovar o pacote, canal e certificado do Lunet detalhados no objeto para instalação/abertura pelo Hub?",
+      "alternatives": [
+        {
+          "option": "A — Aprovar lunet2d, io.lunet.studio, AbnerCruz/Ecosystem, lunet2d-v, certificado 4807F9080BF5535D20734476E3E3BC9FE6446C70E384771486E6AC333EDD9207 (desenvolvimento público); configuração SHA-256 8D9AE31CBB8E82FED8DE6E635811A7E8395243EE897262F5564BFCAAD51EC216",
+          "consequences": "Permite o fluxo para Lunet com consulta atual da aprovação, consentimento explícito e confirmação do instalador Android; hash, identidade, assinante e versionCode reconferidos. Não autoriza instalação automática nem o Urbe, não aprova o gate DEVICE."
+        },
+        {
+          "option": "B — Manter instalação e launcher bloqueados até outro certificado/canal",
+          "consequences": "Download e canal independente continuam disponíveis. Não há fallback para confiança sem pin; esta configuração permanece inativa."
+        }
+      ],
+      "consequences": "O runtime só reconhece a alternativa A exata associada a esse pacote/canal/fingerprint e registro canônico. Alterar esses valores exige nova aprovação. Implementação crítica no PR; P4-4 exige validação separada.",
+      "manifestCompatibility": "NN-001/009: build do Product continua autoridade; mapeamento aprovado local do Hub é política, não identidade paralela. NN-011/016: aprovação e consentimento separados, deny by default. NN-017/023: DEVICE separado e produtos standalone intactos.",
+      "recommendation": "A para o desenvolvimento atual, com o limite explícito de chave pública. Urbe continua independente até certificado confirmado e aprovação específica.",
+      "related": [
+        "docs/architecture/hub-android-products.json",
+        "apps/hub/docs/instalar-e-abrir.md",
+        "docs/adr/0018-instalacao-e-launcher-do-hub.md"
+      ],
+      "raisedBy": "codex",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa A — A — Aprovar lunet2d, io.lunet.studio, AbnerCruz/Ecosystem, lunet2d-v, certificado 4807F9080BF5535D20734476E3E3BC9FE6446C70E384771486E6AC333EDD9207 (desenvolvimento público); configuração SHA-256 8D9AE31CBB8E82FED8DE6E635811A7E8395243EE897262F5564BFCAAD51EC216 (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/134).",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/responses/DEC-0032.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0033",
+      "status": "decided",
+      "component": "tabletop-rpg",
+      "blocking": false,
+      "title": "Criar Tabletop RPG como Product C# solo-first com agentes de IA",
+      "context": "O proprietário decidiu em conversa criar no Ecosystem uma plataforma completa de RPG de mesa em que agentes de IA possam ocupar assentos de jogadores ou Mestre e jogadores reais usem a mesma mesa. Em seguida fixou C# para o código novo, mobile-first para a experiência inicial e MVP totalmente solo, sem multiplayer; multiplayer permanece requisito do produto final. O proprietário autorizou este agente a verificar as diretrizes do repositório e iniciar a implementação. ADD-0016 persiste a decisão antes de ela sustentar a fundação durável.",
+      "question": "Como o novo RPG de mesa deve nascer no Ecosystem?",
+      "alternatives": [
+        {
+          "option": "A — Product independente tabletop-rpg, C#, mobile-first e local-first; MVP solo com agentes, multiplayer posterior",
+          "consequences": "Mantém lifecycle próprio e prova primeiro a experiência solo. O motor C# é autoridade de estado/regras; humanos e agentes usam intents comuns. Integrações futuras usam capabilities/contracts, sem dependência direta de outro Product."
+        },
+        {
+          "option": "B — Feature dentro do Ecosystem AI",
+          "consequences": "Reutilizaria a identidade do Product de IA, mas acoplaria domínio, lifecycle e distribuição do jogo a outro Product e enfraqueceria a independência exigida pelo Ecosystem."
+        },
+        {
+          "option": "C — VTT multiplayer-first com servidor desde o início",
+          "consequences": "Anteciparia rede, conta e sincronização antes de provar o diferencial central da experiência solo e aumentaria a complexidade do MVP."
+        }
+      ],
+      "consequences": "A alternativa A cria um novo Product ativo em apps/tabletop-rpg, com versão, SPEC, ROADMAP, regras locais e testes próprios. Multiplayer, UI mobile, persistência e provedor de IA evoluem em tarefas separadas. A entrada em ecosystem.json e os documentos de autoridade são mudança crítica e passam pelo integrador.",
+      "manifestCompatibility": "Compatível com NN-002/003/023 (Product independente do Hub e dos demais), NN-005 (C#), NN-009/011 (decisão persistida e ADR), NN-014/019 (lifecycle e identidade próprios), NN-020/022 (Core nasce local; nenhuma abstração compartilhada prematura) e MANIFEST §§40–41 (local-first e dados do usuário).",
+      "recommendation": "A, porque preserva boundaries e reduz complexidade inicial sem fechar a porta para multiplayer ou integrações futuras.",
+      "related": [
+        "docs/governance/addenda/ADD-0016-tabletop-rpg-solo-first.md",
+        "docs/adr/0022-tabletop-rpg-product-solo-first.md",
+        "apps/tabletop-rpg/SPEC.md",
+        "apps/tabletop-rpg/ROADMAP.md",
+        "ecosystem.json"
+      ],
+      "raisedBy": "chatgpt",
+      "raisedAt": "2026-10-03",
+      "decision": "Alternativa A — decisão do proprietário registrada na conversa: novo Product C#, mobile-first, MVP solo sem multiplayer e produto final com multiplayer; agentes de IA e humanos são participantes de primeira classe. A implementação usa o ID técnico estável tabletop-rpg e nome de exibição provisório Tabletop RPG.",
+      "decidedAt": "2026-10-03",
+      "record": "docs/governance/addenda/ADD-0016-tabletop-rpg-solo-first.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0034",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Fronteira pública da Host API do Capability Runtime",
+      "context": "P5-2 provou o runtime local no Hub e P5-3 já possui contrato draft/conformance de text.inspect. O próximo passo muda protocolo/boundary transversal (NN-011): é preciso definir a Host API pública antes de IPC e antes de um segundo Product Shell. Lunet é o candidato técnico preferencial observado, mas a Fase 3 local ainda está aberta; esta decisão não autoriza integração no Lunet.",
+      "question": "Qual desenho deve virar a Host API pública usada pelos Product Shells antes de escolher o transporte IPC?",
+      "alternatives": [
+        {
+          "option": "A — Host API semântica e neutra de transporte (recomendada)",
+          "consequences": "Congela operações/invariantes de sessão, discovery, Context, identidade, grants, execução, cancelamento, revogação e erros sem escolher wire protocol. Reutiliza contratos da Fase 2; ecosystem-local/0 continua experimental; P5-4 escolhe transporte e autenticação depois."
+        },
+        {
+          "option": "B — Promover ecosystem-local/0 como API pública",
+          "consequences": "Menor mudança imediata no Hub, mas congela detalhes do primeiro experimento sem segundo Host real e aumenta o risco de uma API supostamente genérica ser, na prática, a implementação do Hub."
+        },
+        {
+          "option": "C — Definir primeiro o IPC e tratá-lo como Host API",
+          "consequences": "Une semântica pública e transporte numa única decisão; antecipa socket/serviço/autenticação e dificulta bindings em processo e multiplataforma. Inverte a sequência P5-3 → P5-4."
+        }
+      ],
+      "consequences": "A decisão bloqueia a estabilização pública de P5-3 e o início de P5-4. Nenhuma alternativa autoriza, por si só, extração compartilhada ou integração no Lunet; isso continua condicionado a consumidor real, readiness do Product e Extraction Review.",
+      "manifestCompatibility": "A preserva NN-001/003/006/007/015/016/022/023 e a sequência já documentada. B arrisca congelamento prematuro contra NN-022. C não viola necessariamente o MANIFEST, mas acopla protocolo a transporte antes da evidência prevista e aumenta o custo de compatibilidade.",
+      "recommendation": "A — Host API semântica e neutra de transporte. Ela estabiliza o que precisa ser comum e deixa autenticação/wire para P5-4, sem transformar Hub ou seu protocolo experimental em dependência dos Products.",
+      "related": [
+        "docs/adr/0024-host-api-publica-product-shell.md",
+        "docs/architecture/capability-runtime.md",
+        "docs/architecture/product-model.md",
+        "docs/contracts/schemas/context.schema.json",
+        "docs/contracts/schemas/capability-contract.schema.json",
+        "docs/contracts/permissions.json",
+        "ROADMAP.md",
+        "docs/contracts/host-api.v1.json",
+        "docs/contracts/schemas/host-api.schema.json",
+        "docs/contracts/examples/host-api/conformance.v1.json"
+      ],
+      "raisedBy": "chatgpt-p5-3-host-api-decision",
+      "raisedAt": "2026-10-04",
+      "decision": "Alternativa A — A — Host API semântica e neutra de transporte (recomendada) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/184).",
+      "decidedAt": "2026-10-04",
+      "record": "docs/governance/responses/DEC-0034.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0035",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "Pilha de UI e hosts do novo cliente C# do Urbe",
+      "context": "DEC-0024-B determinou reescrita completa em C# com corte só após paridade total. UC-1..UC-4 e UC-7 estão concluídos; UC-2 fechou o corpus independente de linguagem e mostrou que editor/DOM/IME, PWA offline, IndexedDB, Android e Windows são requisitos simultâneos. FATO atual: .NET 10 suporta Blazor WebAssembly PWA e compartilhamento de Razor Components entre Web e .NET MAUI Blazor Hybrid; Avalonia 12 e Uno também cobrem Windows/Android/WebAssembly. FATO: a documentação do Avalonia registra IME parcial em WebAssembly, risco importante para um editor mobile-first. Nenhuma opção foi validada no Urbe e nenhum código C# pode começar antes desta decisão e de G-C0. 'C# total' significa lógica/estado/domínio do Urbe em C#; infraestrutura inevitável do navegador (service worker/bootstrap/interoperabilidade estreita) não vira regra de produto em JavaScript.",
+      "question": "Qual pilha deve implementar UI e hosts do novo Urbe C# em Web/PWA, Windows e Android?",
+      "alternatives": [
+        {
+          "option": "A — Blazor WebAssembly PWA no Web + .NET MAUI Blazor Hybrid em Windows/Android, com UI compartilhada em Razor Class Library (recomendada)",
+          "consequences": "Core C# puro e a maior parte da UI compartilhada; DOM real preserva o caminho de menor risco para editor, IME, teclado móvel e acessibilidade; PWA continua estática/offline; hosts MAUI fornecem capacidades nativas por interfaces. Aceita WebView nos hosts nativos e adapters mínimos de browser quando não existir API .NET equivalente. Nenhuma lógica canônica do Urbe fica em JavaScript."
+        },
+        {
+          "option": "B — Avalonia 12 como UI C#/XAML única em Windows, Android e WebAssembly",
+          "consequences": "Uma única árvore visual e bom desenho 2D. Em troca, o editor deixa de aproveitar diretamente o DOM e o suporte IME em WebAssembly é oficialmente parcial; exige prova forte de teclado/seleção/acessibilidade/PWA antes de adotar."
+        },
+        {
+          "option": "C — Uno Platform como UI C#/XAML única em Windows, Android e WebAssembly",
+          "consequences": "Alta reutilização e targets declarados para as três superfícies. Introduz uma dependência estrutural adicional e exige spikes do editor, PWA/offline, storage legado e mundo 2D antes de qualquer confiança em paridade."
+        },
+        {
+          "option": "D — UI separada por superfície: Blazor WebAssembly no Web e UI nativa C# distinta em Windows/Android, compartilhando apenas Core",
+          "consequences": "Maior liberdade por host e melhor acesso aos recursos específicos, mas duplica UI e testes e aumenta muito o risco/custo de manter editor e mundo semanticamente idênticos."
+        }
+      ],
+      "consequences": "A escolha define apenas a pilha e suas fronteiras. Depois de decidida, ADR-0025 passa a Aceito e UC-5 pode ser concluído. UC-8 cria o esqueleto em PR próprio depois de UC-6 e G-C0; bibliotecas de matemática/PDF/plugins continuam decisões posteriores. Nenhuma opção autoriza corte, mudança de formato de vault ou extração compartilhada.",
+      "manifestCompatibility": "Todas as alternativas preservam NN-002/003/005/014/017/023. A e D usam contratos de plataforma locais ao Product; B/C também permanecem locais. NN-020/022 proíbem extrair a UI/hosts por antecipação. A interpretação explícita de C# total evita declarar falsamente que browser/PWA funcionam sem runtime/interop próprios.",
+      "recommendation": "A — Blazor WebAssembly PWA + .NET MAUI Blazor Hybrid + RCL compartilhada. Para o Urbe, editor/IME e paridade Web pesam mais que a elegância de uma única superfície desenhada. É a opção com menor risco para texto e ainda mantém domínio e comportamento em C#.",
+      "related": [
+        "docs/adr/0025-urbe-pilha-ui-hosts-csharp.md",
+        "docs/adr/0016-migracao-do-urbe-para-csharp.md",
+        "apps/urbe/docs/csharp/DEPENDENCIES.md",
+        "apps/urbe/docs/csharp/PARITY.md",
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "apps/urbe/docs/csharp/acceptance/surface-protocol.json"
+      ],
+      "raisedBy": "chatgpt",
+      "raisedAt": "2026-10-04",
+      "decision": "Alternativa A — A — Blazor WebAssembly PWA no Web + .NET MAUI Blazor Hybrid em Windows/Android, com UI compartilhada em Razor Class Library (recomendada) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/189).",
+      "decidedAt": "2026-10-04",
+      "record": "docs/governance/responses/DEC-0035.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0036",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "Transição das instalações e canais do Urbe JS para o cliente C#",
+      "context": "DEC-0024-B exige que o Urbe JavaScript continue distribuído até paridade total; UC-31/G-C5 é a decisão de corte. Android depende de package id, mesma chave e versionCode monotônico; Windows hoje usa Electron/NSIS/updater; Web/PWA depende de origem e escopo para manter IndexedDB e instalação. DEC-0031/ADR-0019 migra os builds do JS ao Ecosystem por versão-ponte, e DEC-0021-C mantém uma plataforma first-party futura. Misturar troca de linguagem, troca de canal e troca de origem Web no mesmo evento aumentaria o risco de perda de dados e regressão.",
+      "question": "Como as instalações existentes devem migrar do cliente JavaScript para o cliente C# quando G-C5 autorizar o corte?",
+      "alternatives": [
+        {
+          "option": "A — Ponte preservando identidade/origem, com rollout por superfície somente após G-C5 (recomendada)",
+          "consequences": "Android mantém app.urbe, a mesma chave privada e versão crescente; Windows recebe uma ponte explícita do updater/instalador para o novo cliente e preserva o vault; Web troca a implementação primeiro na mesma origem/escopo para manter IndexedDB/PWA. Canais antigos ficam como recuperação. Mover para plataforma first-party/origem nova vira migração separada."
+        },
+        {
+          "option": "B — Cliente C# paralelo com identidades/canais próprios e migração explícita de vault",
+          "consequences": "Evita updater cruzando tecnologias e facilita rollback por coexistência, mas duplica aplicativos/configurações e cria uma segunda identidade do mesmo Product; no Web uma origem nova não enxerga automaticamente o IndexedDB antigo."
+        },
+        {
+          "option": "C — Reinstalação deliberada com backup/export/import obrigatório",
+          "consequences": "Simplifica o mecanismo técnico: remover cliente antigo, instalar o novo e importar. Sacrifica continuidade, aumenta atrito e risco humano e não atende bem à expectativa normal de atualização."
+        },
+        {
+          "option": "D — Big-bang simultâneo nas três superfícies preservando identidade",
+          "consequences": "Uma única data de corte, mas blast radius máximo: um problema em Android, Windows ou PWA bloqueia ou força rollback coordenado das três superfícies."
+        }
+      ],
+      "consequences": "Depois da escolha, ADR-0026 passa a Aceito e UC-6 pode ser concluído. A implementação/ensaio real da ponte pertence a UC-26 e exige DEVICE/instalação; o corte continua proibido até UC-31/G-C5. P4-9 continua sendo somente a ponte do cliente JS para releases diretas e não deve ser confundido com o corte C#.",
+      "manifestCompatibility": "A preserva NN-001/003/014/017/019/023 e separa migração tecnológica de distribuição futura. B/C/D podem ser implementadas sem violar o MANIFEST se explicitamente escolhidas, mas aumentam identidade paralela, atrito ou risco operacional. Nenhuma alternativa apaga repositórios/canais históricos nem torna o Hub obrigatório.",
+      "recommendation": "A — preservar identidade e origem durante a troca tecnológica, com rollout controlado após G-C5. Trocar linguagem já é uma cirurgia grande; trocar assinatura, produto, updater e origem Web junto seria pedir para apanhar de graça.",
+      "related": [
+        "docs/adr/0026-urbe-transicao-cliente-csharp.md",
+        "docs/adr/0016-migracao-do-urbe-para-csharp.md",
+        "docs/adr/0019-releases-diretas-dos-products.md",
+        "docs/distribution/direct-releases.md",
+        "docs/architecture/distribution.md",
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "apps/urbe/docs/csharp/acceptance/surface-protocol.json"
+      ],
+      "raisedBy": "chatgpt",
+      "raisedAt": "2026-10-04",
+      "decision": "Alternativa C — C — Reinstalação deliberada com backup/export/import obrigatório (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/190).",
+      "decidedAt": "2026-10-04",
+      "record": "docs/governance/responses/DEC-0036.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0037",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Transporte e modelo de confiança do primeiro IPC local do Capability Runtime",
+      "context": "P5-3 estabilizou a Host API v1 neutra de transporte. LUNET-303 foi aprovado pelo proprietário na Issue #204, portanto o Lunet agora é um Product Shell Android real apto ao primeiro ensaio cross-process. A avaliação P5-4 já comparou chamada em processo, Bound Service/Binder, Unix socket e TCP loopback e definiu IPC-01..IPC-18. A decisão agora é material: escolhe boundary de transporte e confiança. O ensaio será opcional e não pode tornar o Hub dependência essencial do Lunet.",
+      "question": "Qual transporte e modelo de confiança devem ser usados no primeiro ensaio IPC real entre Hub e Lunet?",
+      "alternatives": [
+        {
+          "option": "A — Android Bound Service/Binder + identidade do SO + pareamento por instalação em Keystore (recomendada)",
+          "consequences": "Hub expõe um serviço Android opcional e Lunet atua como primeiro caller. UID/pacote/signer são verificados bilateralmente; payload nunca escolhe identidade. Quando o signer de desenvolvimento não for confiança suficiente, cada instalação gera chave assimétrica no Android Keystore, o primeiro pareamento exige confirmação humana e a sessão prova posse por challenge. É o caminho com menor superfície extra no Android e lifecycle nativo de bind/death/unbind. Não define binding Web/Windows."
+        },
+        {
+          "option": "B — Unix local socket + credenciais do peer + pareamento criptográfico por instalação",
+          "consequences": "Mantém protocolo fora de Binder e pode inspirar outros hosts nativos, mas em Android precisa provar alcance entre sandboxes/SELinux, ownership de endpoint, framing, backpressure e lifecycle manual. Continua exigindo autenticação de aplicação; maior risco de criar abstração antes da necessidade."
+        },
+        {
+          "option": "C — TCP loopback + autenticação mútua por chaves pareadas",
+          "consequences": "É conceitualmente portável e desacopla do Binder, porém localhost não autentica ninguém. Exige porta/descoberta, framing, proteção de credenciais, rate limits e autenticação bilateral próprios; aumenta significativamente a superfície de ataque e o custo operacional do primeiro ensaio."
+        },
+        {
+          "option": "D — Adiar IPC e provar o Lunet apenas com adapter em processo",
+          "consequences": "Reduz risco imediato e ainda permite P5-5 parcial, mas P5-4 permanece bloqueado e a Fase 5 não prova autenticação/desconexão entre processos. Deve ser escolhida apenas se o proprietário preferir postergar deliberadamente o objetivo IPC do roadmap."
+        }
+      ],
+      "consequences": "A decisão autoriza somente o primeiro binding/ensaio P5-4 e sua política de confiança. Não promove Hub.Core a dependência, não concede grants por instalação, não compartilha runtime automaticamente e não escolhe transportes futuros para Web/Windows. Depois da decisão, ADR-0027 é aplicada, o adapter é implementado localmente aos Products responsáveis, IPC-01..IPC-18 são executados em processos reais e P5-5 continua exigindo a mesma Tool em dois Hosts e Extraction Review antes de extração.",
+      "manifestCompatibility": "A/B/C podem respeitar NN-003/006/007/015/016/022/023 se a integração for opcional, identidade for Host-owned, grants deny-by-default e nenhum Product depender de Hub.Core. A minimiza complexidade total no primeiro alvo Android (NN-020) e usa identidade/lifecycle fornecidos pelo SO. D preserva boundaries, mas deliberadamente adia P5-4.",
+      "recommendation": "A — Bound Service/Binder com identidade do Android e pareamento criptográfico por instalação quando o signer não bastar. É o menor caminho para provar IPC real sem fingir que localhost autentica peer e sem re-assinar Products por conveniência.",
+      "related": [
+        "docs/adr/0027-primeiro-ipc-local-android.md",
+        "docs/architecture/ipc-transport-readiness.md",
+        "docs/architecture/capability-runtime.md",
+        "docs/adr/0024-host-api-publica-product-shell.md",
+        "docs/contracts/host-api.v1.json",
+        "docs/contracts/capabilities/text.inspect.json",
+        "ROADMAP.md"
+      ],
+      "raisedBy": "chatgpt-p5-4-ipc-decision",
+      "raisedAt": "2026-10-04",
+      "decision": "Alternativa A — A — Android Bound Service/Binder + identidade do SO + pareamento por instalação em Keystore (recomendada) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/206).",
+      "decidedAt": "2026-10-04",
+      "record": "docs/governance/responses/DEC-0037.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0038",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Fronteira compartilhada de text.inspect para o segundo Host",
+      "context": "P5-4 foi concluído e aprovado canonicamente na Issue #225. P5-5 exige que Hub e Lunet executem a mesma implementação de text.inspect@1.0.0, sem duplicação e sem tornar Hub dependência essencial do Lunet. A Extraction Review de NN-022 encontrou dois consumidores reais e saldo positivo apenas para o núcleo puro de inspeção; o runtime experimental do Hub não possui segundo consumidor concreto.",
+      "question": "Qual fronteira deve ser compartilhada para que Hub e Lunet executem a mesma implementação de text.inspect em P5-5?",
+      "alternatives": [
+        {
+          "option": "A — Library C# mínima e host-neutra para o núcleo de text.inspect (recomendada)",
+          "consequences": "Extrai somente validação/algoritmo puro para platform/text-inspection. Hub e Lunet mantêm Hosts/adapters próprios; não compartilha lifecycle, identidade, grants, Binder ou ecosystem-local/0. Atende P5-5 sem antecipar a Tool standalone da Fase 7."
+        },
+        {
+          "option": "B — Promover o Capability Runtime/Host SDK do Hub junto com text.inspect",
+          "consequences": "Compartilha LocalCapabilityHost, contratos locais/gateway e sessão. Reduz duplicação de infraestrutura agora, mas congela o primeiro experimento como SDK público sem segundo consumidor real desse runtime e aumenta bastante o custo de versionamento/boundary."
+        },
+        {
+          "option": "C — Duplicar a implementação de text.inspect dentro do Lunet",
+          "consequences": "Evita componente compartilhado neste momento, porém cria duas implementações da mesma capability e risco de drift; contraria explicitamente P5-5 e NN-022 depois que já existem dois consumidores reais."
+        },
+        {
+          "option": "D — Manter text.inspect somente no Hub e o Lunet consumi-lo por Binder",
+          "consequences": "Reutiliza o provider atual, mas Lunet não se torna segundo Host standalone e a capability passa a depender do Hub. Não satisfaz o objetivo de P5-5."
+        }
+      ],
+      "consequences": "A decisão autoriza apenas a fronteira de compartilhamento de P5-5. Nenhuma alternativa altera o contrato text.inspect@1.0.0, o modelo de confiança Binder de P5-4 ou a Host API v1. A opção A cria uma Library compartilhada e exige declaração completa em ecosystem.json; a implementação ainda precisa de testes de consumidor real e conformance nos dois Hosts.",
+      "manifestCompatibility": "A preserva NN-003/004/006/007/020/022/023 com a menor superfície compartilhada. B pode ser compatível em tese, mas não demonstra redução de complexidade total para o runtime concreto e arrisca NN-020/022. C viola o objetivo de implementação única de P5-5. D conflita com a independência do segundo Host e com NN-003.",
+      "recommendation": "A — compartilhar somente o núcleo puro de text.inspect como Library C# host-neutra. É a menor abstração que elimina duplicação real sem congelar o runtime do Hub nem antecipar a Tool standalone da Fase 7.",
+      "related": [
+        "docs/adr/0028-text-inspect-core-compartilhado.md",
+        "docs/architecture/p5-5-text-inspect-extraction-review.md",
+        "docs/architecture/capability-runtime.md",
+        "docs/contracts/capabilities/text.inspect.json",
+        "ROADMAP.md",
+        "apps/lunet2d/ROADMAP.md"
+      ],
+      "raisedBy": "chatgpt-p5-4-closeout-p5-5-review",
+      "raisedAt": "2026-10-04",
+      "decision": "Alternativa A — A — Library C# mínima e host-neutra para o núcleo de text.inspect (recomendada) (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/233).",
+      "decidedAt": "2026-10-05",
+      "record": "docs/governance/responses/DEC-0038.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0039",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Cortar o Urbe diretamente para o Ecosystem sem versão-ponte nem sincronização",
+      "context": "O plano anterior de P4-9 mantinha AbnerCruz/Urbe como canal legado por uma última versão-ponte, exigia a mesma chave privada Android e só então desligaria o espelho. O proprietário rejeitou explicitamente essa compatibilidade e determinou que tudo do Urbe passe para o Ecosystem, aceitando fazer backup da cidade e abandonar a sincronização/repositório antigo como canal ativo.",
+      "question": "Como concluir o corte de distribuição do Urbe?",
+      "alternatives": [
+        {
+          "option": "A — Corte direto no Ecosystem, sem ponte/espelho; backup + reinstalação deliberada",
+          "consequences": "Código, PWA, APK e Windows ficam no Ecosystem. Instalações legadas não atualizam in-place; no Android o proprietário exporta/guarda a cidade, desinstala o legado, instala o APK direto e restaura. O canal beta direto ganha chave pública estável própria."
+        },
+        {
+          "option": "B — Manter a versão-ponte e a mesma chave privada antes do corte",
+          "consequences": "Preserva atualização in-place, mas mantém a dependência temporária do repositório legado, da sincronização e da chave privada antiga."
+        },
+        {
+          "option": "C — Manter o espelho indefinidamente",
+          "consequences": "Contraria a direção de concentrar desenvolvimento e distribuição no Ecosystem e mantém dois canais operacionais."
+        }
+      ],
+      "consequences": "A alternativa A elimina AbnerCruz/Urbe da distribuição atual, move a PWA pública para Ecosystem/urbe, usa tags urbe-v* no monorepo e assume migração por backup/reinstalação. O repositório antigo fica somente como histórico congelado.",
+      "manifestCompatibility": "Compatível com NN-001 (uma autoridade atual de distribuição), NN-009/011 (decisão explícita persistida antes do corte durável), NN-014 (pipeline seletivo no monorepo), NN-016 (identidade de assinatura declarada), NN-017/018 (DEVICE ainda obrigatório antes de fechar P4-9) e NN-023 (Urbe permanece instalável/usável sem Hub).",
+      "recommendation": "A, conforme escolha explícita do proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0017-urbe-corte-direto-sem-espelho.md",
+        "docs/adr/0019-releases-diretas-dos-products.md",
+        "docs/distribution/direct-releases.md",
+        "docs/distribution/urbe-cutover-runbook.md",
+        "docs/distribution/current.profile.json",
+        "ecosystem.json"
+      ],
+      "raisedBy": "AbnerCruz (proprietário)",
+      "raisedAt": "2026-10-05",
+      "decision": "Alternativa A — corte direto no Ecosystem, sem versão-ponte nem sincronização; backup/export da cidade e reinstalação deliberada aceitos pelo proprietário em conversa. O repositório legado deixa de ser canal ativo; o Urbe passa a distribuir Web/PWA, Android e Windows pelo Ecosystem.",
+      "decidedAt": "2026-10-05",
+      "record": "docs/governance/addenda/ADD-0017-urbe-corte-direto-sem-espelho.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0040",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Identidade técnica e constituição do Product de autoria matemática temporal",
+      "context": "A delegação ecosystem-math-studio-prompt-2.md solicita um Product C# independente, mobile-first/local-first, com engine matemática determinística, documento único para visual/texto e vertical slice Δx → 0 com MP4 real. Essa intenção já está definida. A main auditada não tem Product nem decisão matemática anterior. O proprietário declarou Math Studio apenas codinome e não definiu ID permanente; AGENTS §3, NN-011/019 e o precedente DEC-0027 exigem identidade legitimada antes de apps/<id>/registro. SPEC, roadmap, arquitetura e comparação de formatos estão preparados como proposta, sem implementação ou aceite falsificado.",
+      "question": "Qual ID técnico permanente deve constituir este Product independente, mantendo o nome público em aberto e ratificando a fundação proposta nos ADRs 0029/0030?",
+      "alternatives": [
+        {
+          "option": "A — ID math-authoring; nome público continua em aberto",
+          "consequences": "Constitui o Product em apps/math-authoring, nome de exibição provisório Autoria matemática, sem adotar Math Studio como marca. Ratifica ADR-0029 e a fundação inicial JSON versionado + AST tipada do ADR-0030; após aplicação canônica, segue MA-001..011 autonomamente. Registro/CI/distribuição seguem os gates críticos reais do integrador."
+        },
+        {
+          "option": "B — ID math-composer; nome público continua em aberto",
+          "consequences": "Mesma constituição, documento único e roadmap, em apps/math-composer. O ID enfatiza composição, sem converter isso em marca pública. Ratifica ADR-0029/0030; preserva C#, standalone, local-first e todos os critérios do slice. Nenhuma implementação tem de ser renomeada, pois ainda não foi criada."
+        },
+        {
+          "option": "C — Manter a identidade em aberto e adiar a constituição",
+          "consequences": "Preserva a intenção e toda a preparação, mas não autoriza ID permanente, apps/<id>, registro ou implementação. A missão permanece bloqueada pela identidade até decisão explícita posterior; não transforma o codinome em autoridade."
+        }
+      ],
+      "consequences": "A/B fixam somente ID técnico e constituição/fundação inicial propostas; a marca pública continua aberta. A visão textual inicial é JSON sobre o mesmo ProjectDocument com AST, não C# arbitrário nem DSL definitiva. Após decisão registrada e aplicada, documentação local migra para o Product, sem duas autoridades, e a implementação avança por milestones verificáveis. Não aprova assinatura/canal/biblioteca externa inexistente nem substitui DEVICE/MP4 real. C mantém o gate aberto.",
+      "manifestCompatibility": "NN-001: documento único; NN-002/003/023: Product e distribuição independentes; NN-004/020/022: nenhuma extração especulativa; NN-005: C#; NN-008/009/010/011/019/021: proposta/decisão/identidade rastreáveis; NN-014/015: lifecycle próprio, GitHub somente desenvolvimento; NN-016: import é dado; NN-017/018: gates com evidência, sem alegar DEVICE ou vídeo pronto.",
+      "recommendation": "A — math-authoring descreve o domínio autoral de forma ampla e não prende marca ou saída a vídeo. JSON/AST inicial reduz custo de uma segunda linguagem antes de provar o slice; DSL futura exige ADR próprio.",
+      "related": [
+        "docs/proposals/math-studio/SPEC.md",
+        "docs/proposals/math-studio/ROADMAP.md",
+        "docs/proposals/math-studio/IMPLEMENTATION.md",
+        "docs/adr/0029-product-de-autoria-matematica-temporal.md",
+        "docs/adr/0030-documento-canonico-de-autoria-matematica.md",
+        "https://github.com/AbnerCruz/Ecosystem/issues/260"
+      ],
+      "raisedBy": "codex-math-authoring",
+      "raisedAt": "2026-10-06",
+      "decision": "Alternativa A — A — ID math-authoring; nome público continua em aberto (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/266).",
+      "decidedAt": "2026-10-06",
+      "record": "docs/governance/responses/DEC-0040.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0041",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Piloto antecipado restrito do Host Lunet para desbloquear P6-4",
+      "context": "O Lunet possui Host API em processo e capability text.inspect real na Fase 4, mas seu Agentic Workspace completo está previsto na Fase 8. A prova R3/P6-4 precisa exercitar Host real sem antecipar a UI/IA. Após discutir o bloqueio e comparar as alternativas, o proprietário autorizou explicitamente prosseguir até desbloquear P6-4, escolhendo o piloto restrito descrito em docs/architecture/p6-4-host-eligibility.md.",
+      "question": "Permitir somente o piloto headless de integração com o Host Lunet real antes da Fase 8?",
+      "alternatives": [
+        {
+          "option": "A — piloto técnico headless em processo agora",
+          "consequences": "Prova Context, text.inspect, grants, cancel/revoke em Lunet.Core com AgentWorkspace e provider simulado; sem UI, client de LLM, SDK compartilhado ou mudança do gate da Fase 4 do Product. CI e portão crítico permanecem."
+        },
+        {
+          "option": "B — esperar Fase 8 ou UC-21",
+          "consequences": "Mantém a ordem integral, mas bloqueia a prova técnica P6-4 apesar da Host API já funcional."
+        }
+      ],
+      "consequences": "Autoriza o teste técnico limitado ADR-0031 sem declarar automaticamente P6-4 done. A experiência de IA continua na Fase 8 do Lunet, o User Agent no Urbe continua UC-21. Toda mudança crítica aguarda a label integrar aplicada pelo próprio proprietário após avaliação do CI.",
+      "manifestCompatibility": "Preserva NN-001/002/003/006/008/009/010/011/016/017/018/020/022/023; nenhuma mudança em schemas públicos, Product Core ou grants automáticos.",
+      "recommendation": "A — separação explícita entre prova técnica de Host e UX completa de IA.",
+      "related": [
+        "docs/governance/addenda/ADD-0018-p6-4-piloto-headless.md",
+        "docs/adr/0031-p6-4-piloto-headless-lunet.md",
+        "docs/architecture/p6-4-host-eligibility.md",
+        "https://github.com/AbnerCruz/Ecosystem/issues/144"
+      ],
+      "raisedBy": "AbnerCruz (proprietário, instrução em conversa)",
+      "raisedAt": "2026-10-08",
+      "decision": "Alternativa A — proprietário autorizou executar até desbloquear P6-4 após a recomendação de piloto restrito Lunet. Implementação de agente real na UI não foi autorizada.",
+      "decidedAt": "2026-10-08",
+      "record": "docs/governance/addenda/ADD-0018-p6-4-piloto-headless.md",
+      "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0042",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "Priorizar Urbe C# completo com beta utilizável sem migração obrigatória de estado histórico",
+      "context": "O proprietário é o único usuário da beta, informou ter poucos documentos Markdown importantes e rejeitou usar compatibilidade histórica de instalações, formatos e configurações como bloqueador da entrega do novo Urbe C#. Distinguiu explicitamente migração de funcionalidades (obrigatória) de migração de dados/estado legados (dispensável). A decisão atual DEC-0036-C/ADR-0026 impunha backup/export/import completo e validação de estado antigo; a execução de UC-18 e a Issue #386 mostram que o C# ainda precisa acessar um vault físico.",
+      "question": "O novo Urbe C# deve manter todas as funcionalidades do antigo, mas deixar de exigir retrocompatibilidade/migração integral de dados e estados anteriores para disponibilizar um beta opt-in e para seu futuro corte?",
+      "alternatives": [
+        {
+          "option": "A — paridade funcional; vault novo com .md comuns; sem migração histórica obrigatória",
+          "consequences": "Beta instalável é priorizado no Android, com filesystem real e armazenamento seguro dos dados novos; notas .md antigas podem ser copiadas manualmente; formatos e estados legados não bloqueiam beta nem corte. O produto completo continua exigindo paridade de funcionalidades e validação real."
+        },
+        {
+          "option": "B — compatibilidade de instalações e todos os estados 1.x/2.x obrigatória antes do beta/corte",
+          "consequences": "Mantém export/import, fixtures de todos os estados antigos e compatibilidade entre versões como bloqueadores; aumenta esforço e posterga utilização, apesar de só haver um usuário na beta."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: A. Supersede a obrigatoriedade de migração integral de estados/instalações antigas na transição C# de DEC-0036-C/ADR-0026 e a exigência de compatibilidade histórica como gate do cliente C#. Não revoga ADR-0004 para o JS legado; não dispensa persistência funcional de novos dados, proteção de .md, segurança de escrita, controle de integração, testes aplicáveis ou paridade funcional completa do produto final. A implementação existente de retrocompatibilidade pode permanecer, mas não precisa ser ampliada como pré-condição.",
+      "manifestCompatibility": "Alteração explícita autorizada pelo proprietário sob NN-009/011, com escopo C# e testes de compatibilidade com arquivos .md comuns (NN-005), sem descartar dados/versões antigas automaticamente (NN-001/013/017/018); C# standalone NN-003/023. A autorização de direção não representa aprovação de merge de PR crítico (ADD-0012/ADR-0015).",
+      "recommendation": "A — priorizar Issue #386, UC-18/19/25 e beta opt-in, deixando paridade funcional total para o corte futuro.",
+      "related": [
+        "docs/governance/addenda/ADD-0019-urbe-csharp-sem-retrocompatibilidade-historica-no-beta.md",
+        "docs/adr/0026-urbe-transicao-cliente-csharp.md",
+        "apps/urbe/docs/v2/adr/0010-migracao-para-csharp.md",
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "https://github.com/AbnerCruz/Ecosystem/issues/386",
+        "https://github.com/AbnerCruz/Ecosystem/issues/281"
+      ],
+      "raisedBy": "Proprietário do Ecosystem — instrução explícita nesta conversa",
+      "raisedAt": "2026-10-09",
+      "decision": "A — migração de funcionalidades sim; migração/retrocompatibilidade de estado histórico não é requisito para beta C# nem para o corte; poucos arquivos .md podem ser copiados manualmente para novo vault. O proprietário ordenou que todos os agentes do Urbe recebam esta orientação.",
+      "decidedAt": "2026-10-09",
+      "record": "docs/governance/addenda/ADD-0019-urbe-csharp-sem-retrocompatibilidade-historica-no-beta.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0043",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "O Urbe é a 1.8.4-beta, em C# nativo sem tecnologia web na interface",
+      "context": "O proprietário declarou (2026-10-10, nesta conversa) que o cliente C# do Ecosystem 'é outro aplicativo' e que a 1.8.4-beta é o Urbe e o ponto de partida. Rejeitou tecnologia web ('é desenvolvido para a web, eu quero um aplicativo desktop e mobile feito em C#', como o Lunet). FATO: DEC-0035-A/ADR-0025 escolheu Blazor WebAssembly + MAUI Blazor Hybrid (UI em HTML/CSS numa WebView), motivada principalmente pelo alvo Web/PWA, retirado em 09/10. FATO: o shell C# atual é um app de abas (Início/Explorer/Editor/Cidade/Mais), enquanto na 1.8.4 a cidade em tela cheia é o aplicativo. O domínio, incluindo o motor de mundo da 1.8.4, já está em C# puro em Urbe.Core.",
+      "question": "O cliente C# do Urbe deve reproduzir a experiência da 1.8.4-beta com interface nativa (sem WebView) em Android e Windows, reaproveitando o Urbe.Core e abandonando a casca Blazor?",
+      "alternatives": [
+        {
+          "option": "A — 1.8.4-beta como especificação; UI C# nativa sem WebView (pilha escolhida tecnicamente, ADR-0032); Urbe.Core preservado; casca Blazor congelada e removida após substituição",
+          "consequences": "O app volta a ser o Urbe que o proprietário usa: cidade em tela cheia com painéis sobrepostos, agora em C# nativo. Exige um spike (G-N0) que prove mundo e editor com teclado virtual em Android e desktop. A casca Blazor (≈5,8 mil linhas) é descartada; o domínio (≈17 mil linhas, 464 casos de teste) segue."
+        },
+        {
+          "option": "B — manter MAUI Blazor Hybrid e redesenhar as telas para parecer a 1.8.4",
+          "consequences": "Menor troca imediata, mas a interface continua sendo web por baixo, contra o pedido do proprietário."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: A. Substitui DEC-0035-A na parte de UI/hosts (ADR-0025 → ADR-0032). Escolha concreta da pilha delegada pelo proprietário ('contanto que funcione em ambos'), registrada no ADR-0032 (Avalonia, condicionada ao gate G-N0; contingência: caminho do Lunet). Direção de produto registrada: experiência da 1.8.4 + Urbe como criador e produtor de artefatos sobre o sistema de edição de texto, com o editor Visual como peça central, depois da paridade. Não altera DEC-0042, a 1.8.4 publicada, o APK beta MAUI já distribuído, nem a exigência de autorização para PRs críticos.",
+      "manifestCompatibility": "Mudança arquitetural explícita do proprietário (NN-009/NN-011) com ADR-0032. C# continua padrão (NN-005) e o domínio existente é preservado em vez de reescrito; abstrações ficam locais em apps/urbe (NN-020/NN-022); produto standalone sem Hub (NN-003/NN-023); validação em aparelho não é substituída por CI (NN-017). A ordem de direção não é autorização de merge de PR crítico (ADD-0012/ADR-0015).",
+      "recommendation": "A — UI nativa sobre o Urbe.Core existente, com spike G-N0 antes de portar telas.",
+      "related": [
+        "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+        "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
+        "docs/adr/0025-urbe-pilha-ui-hosts-csharp.md",
+        "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário do Ecosystem — instrução explícita nesta conversa",
+      "raisedAt": "2026-10-10",
+      "decision": "A — o Urbe é a 1.8.4-beta; o cliente C# a reproduz com interface nativa sem WebView em Android e Windows, sobre o Urbe.Core; a pilha concreta foi delegada e registrada no ADR-0032; a produção de artefatos é a direção seguinte, após a paridade.",
+      "decidedAt": "2026-10-10",
+      "record": "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0044",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Plugins do Urbe no app nativo: o que fazer com o plugins.js da 1.8.4",
+      "context": "FATO OBSERVADO: na 1.8.4, src/customize/plugins.js executa JavaScript do usuário com acesso total ao app. O app C# nativo não roda JavaScript. FATO: a Personalização nativa (PR #512) já lista, aprova por SHA-256 (guardado no aparelho), cria e liga/desliga plugins, mas avisa que não os executa; nenhum runtime foi inventado. INFERÊNCIA: executar plugins exige uma decisão de produto e de segurança (NN-011, NN-016).",
+      "question": "Como o app nativo deve tratar plugins?",
+      "alternatives": [
+        {
+          "option": "1 — Só gerenciamento (estado atual): listar, aprovar, criar e gravar no tema.json, sem executar",
+          "consequences": "Sem risco novo de segurança e sem código novo. Plugins existentes da 1.8.4 não funcionam no nativo."
+        },
+        {
+          "option": "2 — API nativa de plugins em C#, com permissões declaradas (NN-016) e ADR próprio",
+          "consequences": "Plugins passam a existir no nativo, mas escritos para a API nova (não são os .js da 1.8.4). Exige ADR, modelo de permissões e testes; é um trabalho grande."
+        },
+        {
+          "option": "3 — Motor de script isolado para rodar os plugins .js da 1.8.4",
+          "consequences": "Máxima compatibilidade com a 1.8.4, mas traz um motor JS novo ao app, com custo de segurança, tamanho e manutenção (NN-020/NN-022); exige ADR."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2. O desenho da API (formato, pontos de extensão, permissões, isolamento) é resolvido junto com a implementação, em itens do ROADMAP C#. O comportamento atual (listar, aprovar, criar, ligar/desligar, sem executar) continua até lá.",
+      "manifestCompatibility": "Opções 2 e 3 alteram capacidade e superfície de segurança do produto (NN-011, NN-016) e exigem ADR antes de implementar; a opção 1 não muda nada.",
+      "recommendation": "2 — escolhida pelo proprietário (a recomendação original do agente era 1).",
+      "related": [
+        "docs/governance/addenda/ADD-0021-urbe-plugins-api-nativa.md",
+        "apps/urbe/src/customize/plugins.js",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Claude Code — achado do porte da Personalização nativa",
+      "raisedAt": "2026-10-11",
+      "decision": "2 — API nativa de plugins em C#, com permissões declaradas; os plugins .js da 1.8.4 não serão executados no app nativo. Sem ADR separado, por ordem do proprietário.",
+      "decidedAt": "2026-10-11",
+      "record": "docs/governance/addenda/ADD-0021-urbe-plugins-api-nativa.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0045",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "A 1.8.4 como referência de essência, não de defeitos; observações de uso do proprietário viram o rumo do Urbe",
+      "context": "FATO OBSERVADO: o proprietário entregou 19 observações de uso da 1.8.4-beta (defeitos, ajustes e ideias). FATO: a regra vigente (DEC-0043/ADD-0020) manda portar a 1.8.4 com paridade exata, e o cliente C# vinha reproduzindo também o que ele criticou (eventos a cada 40–95 s, arco-íris, moradores que somem ao editar um link, Voltar que vai sempre à cidade, menu + duplicado, tutorial criado no mundo). INFERÊNCIA: sem uma decisão explícita, todo agente continuaria portando os defeitos.",
+      "question": "A 1.8.4 continua sendo especificação exata, inclusive dos defeitos? Recursos novos ficam no .md ou em .urbe/? Composições continuam? 'Urbe como sistema operacional' é direção?",
+      "alternatives": [
+        {
+          "option": "1 — Paridade exata (estado anterior)",
+          "consequences": "Defeitos apontados pelo proprietário são portados e corrigidos depois, com retrabalho."
+        },
+        {
+          "option": "2 — 1.8.4 como referência de essência; defeitos e melhorias aprovadas divergem, com sintaxe .md para recursos novos, composições dentro de páginas e o 'Urbe como SO' só como exploração",
+          "consequences": "O porte corrige ao portar; cada divergência cita DEC-0045 e, onde há oráculo, ele continua provando o porte fiel com os valores originais."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2 — 'Aceito', 'Sintaxe .md', composições 'Sim'; sobre o SO, 'talvez eu nem venha gostar', e delegou as demais escolhas ('Vou deixar você tomar as decisões'). Itens UC-36 a UC-47 no ROADMAP C#; UC-36 a UC-40 antes do beta Android; 'bairro como ambiente' (UC-47) é exploração reversível, por último.",
+      "manifestCompatibility": "Não muda boundaries, dependências nem a pilha (ADR-0032). Divergências de produto ficam registradas aqui (NN-009, NN-011); validação de sensação continua humana no aparelho (NN-017).",
+      "recommendation": "2 — recomendada pelo agente e aceita pelo proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0022-urbe-1-8-4-como-essencia-e-observacoes-de-uso.md",
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+      ],
+      "raisedBy": "Claude Code — análise das observações de uso da 1.8.4-beta",
+      "raisedAt": "2026-10-13",
+      "decision": "2 — A 1.8.4 é referência de essência, não de defeitos; recursos novos como sintaxe .md; composições viram páginas; 'Urbe como SO' é exploração; demais escolhas delegadas ao agente e registradas em ADD-0022.",
+      "decidedAt": "2026-10-13",
+      "record": "docs/governance/addenda/ADD-0022-urbe-1-8-4-como-essencia-e-observacoes-de-uso.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0046",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Tudo acontece no Ecosystem (agentes não sincronizam espelhos) e o conteúdo HTML/PDF/mídia abre dentro do Urbe",
+      "context": "FATO OBSERVADO: AGENTS.md (DEC-0017-A) mandava disparar sync-from-ecosystem.yml nos espelhos após mudar apps/<id>; ao fim do PR #560 o agente apontou esse passo como pendente. FATO: a prévia de arquivo do Urbe nativo mandava PDF, áudio e vídeo para outro app do aparelho.",
+      "question": "Agentes continuam sincronizando os espelhos? A prévia de conteúdo pode abrir fora do Urbe?",
+      "alternatives": [
+        {
+          "option": "1 — Manter a sincronização e abrir conteúdo em outro app",
+          "consequences": "Passo extra a cada integração; o usuário sai do Urbe para ver seus arquivos."
+        },
+        {
+          "option": "2 — Tudo no Ecosystem; conteúdo dentro do Urbe num painel reutilizável",
+          "consequences": "Agentes não sincronizam espelhos; o cliente C# ganha um visualizador de conteúdo embutido (não é camada de UI; ADR-0032 emendado)."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2 — 'Remove essa especificação de sincronização com o espelho, já falei várias vezes que é tudo no ecosystem agora' e 'dá um jeito da visualização aparecer no próprio Urbe, muitos painéis assim serão necessários'. AGENTS.md sem a instrução de sincronização; visualizador embutido na prévia de arquivo do Urbe.",
+      "manifestCompatibility": "Não muda boundaries entre Products. A UI do Urbe continua nativa (ADD-0020); o visualizador mostra conteúdo do usuário isolado (NN-016).",
+      "recommendation": "2 — ordem do proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0023-tudo-no-ecosystem-e-conteudo-dentro-do-urbe.md",
+        "AGENTS.md",
+        "docs/adr/0032-urbe-ui-nativa-sem-webview.md"
+      ],
+      "raisedBy": "Proprietário",
+      "raisedAt": "2026-10-14",
+      "decision": "2 — Tudo no Ecosystem, sem sincronização de espelho pelos agentes; conteúdo HTML/PDF/áudio/vídeo visto dentro do Urbe.",
+      "decidedAt": "2026-10-14",
+      "record": "docs/governance/addenda/ADD-0023-tudo-no-ecosystem-e-conteudo-dentro-do-urbe.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0047",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Urbe nativo: desempenho, resposta e acessibilidade no celular antes de tudo; release beta logo depois",
+      "context": "FATO OBSERVADO: nas observações da prévia nativa o proprietário relatou atraso geral, toques imprecisos, teclado que não abre, salvamento lento e um travamento ao fechar página HTML.",
+      "question": "Qual a prioridade do cliente nativo e quando sai a release?",
+      "alternatives": [
+        {
+          "option": "1 — Seguir portando recursos e lançar depois",
+          "consequences": "O app continua lento no celular."
+        },
+        {
+          "option": "2 — Desempenho, resposta e acessibilidade primeiro; release logo depois",
+          "consequences": "UC-48 antes de recursos novos; release beta do cliente nativo depois de validado no aparelho."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2 — 'Já quero release assim que melhorar a acessibilidade, performance, tempo de resposta etc... Essa é a prioridade. De resto, vai anotando e a gente vai desenvolvendo.' ROADMAP C# com UC-48 e as observações em UC-49 a UC-55.",
+      "manifestCompatibility": "Não muda boundaries nem formato de dados. Release continua pelo pipeline direto (ADD-0015) e pelos gates de validação humana (NN-017).",
+      "recommendation": "2 — ordem do proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0024-urbe-nativo-desempenho-primeiro-e-release.md",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário",
+      "raisedAt": "2026-10-15",
+      "decision": "2 — Desempenho, tempo de resposta e acessibilidade no celular primeiro; release beta do cliente nativo assim que isso estiver feito e validado no aparelho.",
+      "decidedAt": "2026-10-15",
+      "record": "docs/governance/addenda/ADD-0024-urbe-nativo-desempenho-primeiro-e-release.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0048",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Urbe nativo publicado agora como \"beta 2.0\"",
+      "context": "FATO OBSERVADO: depois da primeira fatia do UC-48, o proprietário pediu a release do cliente nativo antes do fim da fatia de desempenho.",
+      "question": "A release beta do cliente nativo sai agora ou só depois do UC-48 validado no aparelho?",
+      "alternatives": [
+        {
+          "option": "1 — Esperar o UC-48 validado no aparelho",
+          "consequences": "Release adiada."
+        },
+        {
+          "option": "2 — Publicar agora como Urbe Beta 2.0 (pré-release) e continuar",
+          "consequences": "Canal C# Android passa a publicar o cliente nativo; validação no aparelho segue pendente."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2 — 'Pode fazer a release e depois continuar o desenvolvimento. Chamemos de versão beta 2.0'. O pipeline urbe-csharp-mobile-release publica o cliente nativo (app.urbe.csharp, 2.0.0-beta.10) no lugar da UI Blazor congelada.",
+      "manifestCompatibility": "Mesmo canal, identidade e certificado beta; não muda boundaries nem formato do vault. NN-017: validação no aparelho pendente.",
+      "recommendation": "2 — ordem do proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0025-urbe-beta-2-0-nativa.md",
+        ".github/workflows/urbe-csharp-mobile-release.yml",
+        "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj"
+      ],
+      "raisedBy": "Proprietário",
+      "raisedAt": "2026-10-15",
+      "decision": "2 — Publicar agora o cliente nativo como Urbe Beta 2.0 (pré-release) e continuar o desenvolvimento.",
+      "decidedAt": "2026-10-15",
+      "record": "docs/governance/addenda/ADD-0025-urbe-beta-2-0-nativa.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0049",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Experiência de usuário topo de linha como critério central do Urbe nativo",
+      "context": "FATO OBSERVADO: após a beta.13 o proprietário relatou editor pouco usável, abertura lenta, fluxo interrompido e páginas pouco fluidas; o agente registrou como itens de funcionalidade e o proprietário corrigiu que o ponto central é a experiência de usuário.",
+      "question": "Qual é o critério de aceite da interface do Urbe nativo?",
+      "alternatives": [
+        {
+          "option": "1 — Funcionalidade entregue e testada",
+          "consequences": "Telas podem existir sem ser agradáveis ou imediatas."
+        },
+        {
+          "option": "2 — Experiência de usuário topo de linha (UX.md) como critério central, ao lado do desempenho",
+          "consequences": "Fundação de design e redesenho tela por tela antes de novas funcionalidades; cada tela fecha com validação no aparelho."
+        }
+      ],
+      "consequences": "DECISÃO DO PROPRIETÁRIO: 2 — 'o ponto central das observações: EXPERIÊNCIA DE USUÁRIO. Topo de linha, mais moderno dos modernos, tecnologia e psicologia de ponta'. Critério em apps/urbe/docs/csharp/UX.md; UC-69 no ROADMAP C#.",
+      "manifestCompatibility": "Não muda boundaries, dados nem distribuição; a essência e os oráculos da 1.8.4 (ADD-0022) continuam valendo.",
+      "recommendation": "2 — ordem do proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0026-urbe-experiencia-de-usuario-topo-de-linha.md",
+        "apps/urbe/docs/csharp/UX.md",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário",
+      "raisedAt": "2026-10-16",
+      "decision": "2 — Experiência de usuário topo de linha como critério central (UX.md).",
+      "decidedAt": "2026-10-16",
+      "record": "docs/governance/addenda/ADD-0026-urbe-experiencia-de-usuario-topo-de-linha.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0050",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Unificação da IA: experiência do Urbe e infraestrutura do Agent Runtime existente",
+      "context": "Ordem explícita do proprietário em 2026-10-16: levar a qualidade da IA do Urbe aos demais Products por infraestrutura reutilizável, preservando capacidades e independência.",
+      "question": "Qual é a direção permanente da IA do Ecosystem?",
+      "alternatives": [
+        {
+          "option": "1 — Manter ou copiar assistentes completos por Product",
+          "consequences": "Loops/providers e manutenção divergentes; alternativa rejeitada pelo proprietário."
+        },
+        {
+          "option": "2 — Convergir incrementalmente sobre AgentRuntime.Core com Urbe como referência funcional/UX",
+          "consequences": "Contratos e adapters por domínio, testes de equivalência, Extraction Review antes de promoção e preservação do loop do Urbe até paridade comprovada."
+        }
+      ],
+      "consequences": "Opção 2 ordenada pelo proprietário. ADD-0027 registra requisitos e restrições; ADR-0033 formaliza direção sem aprovar extração ou contrato concreto. Auditar código/testes/PRs atuais e implementar incrementos verificáveis; preservar RPG pay-as-you-go sem teto financeiro obrigatório.",
+      "manifestCompatibility": "Cumpre MANIFEST §20/39/48/54 e NN-001/002/003/006/009/011/016/017/020/022/023. Nenhum novo runtime, dependência entre Products ou no Hub.",
+      "recommendation": "2 — ordem expressa do proprietário, não inferência do agente.",
+      "related": [
+        "docs/governance/addenda/ADD-0027-unificacao-da-ia-do-ecosystem.md",
+        "docs/adr/0033-unificacao-incremental-da-ia.md",
+        "docs/architecture/audits/ai-unification-2026-10-16.md",
+        "ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário; registro por Codex",
+      "raisedAt": "2026-10-16",
+      "decision": "2 — Infraestrutura compartilhável/extensível/independente, Urbe como referência funcional e UX, Runtime existente como referência de infraestrutura. Sem migração destrutiva, terceiro runtime ou extração prematura.",
+      "decidedAt": "2026-10-16",
+      "record": "docs/governance/addenda/ADD-0027-unificacao-da-ia-do-ecosystem.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0051",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Urbe nativo sem a simulação visual; a simulação fica congelada num ramo",
+      "context": "Ordem explícita do proprietário em 2026-10-22, depois de usar a beta 2.0.0-beta.14: a simulação visual (mundo, cidade, vida, decorações) não funciona como produto (peso, espaço). O Urbe continua o mesmo produto de notas Markdown locais.",
+      "question": "Como o Urbe nativo segue depois de a simulação não funcionar como produto?",
+      "alternatives": [
+        {
+          "option": "1 — main = produto sem simulação; simulação congelada no ramo urbe-simulacao-congelada",
+          "consequences": "Código da simulação removido do produto; o Explorer vira a base; ids, datas e pastas das notas passam a .urbe/notas.json; arquivos da cidade do vault preservados sem reescrita; mesma beta atualizada por cima."
+        },
+        {
+          "option": "2 — main mantém a simulação; o produto sem ela num ramo",
+          "consequences": "O desenvolvimento seguiria fora da main, contra o integrador e os pipelines diretos."
+        },
+        {
+          "option": "3 — esconder a simulação atrás de uma opção",
+          "consequences": "Contra a ordem de limpar o código; o peso continuaria no pacote."
+        }
+      ],
+      "consequences": "Opção 1 escolhida pelo proprietário. ADD-0028 registra a ordem e as escolhas; ADR-0034 registra a arquitetura (NoteLibrary, notas.json, Explorer como base, UC-34 executado). PR crítico; fecha só com validação no aparelho (abrir vault, editar, gravar, reabrir sem perda).",
+      "manifestCompatibility": "Cumpre NN-001 (uma autoridade para id/datas/pastas: notas.json), NN-005/NN-013 (sem reescrita de outros produtos; a 1.8.4 JS intacta), NN-009/NN-011 (ordem persistida em adendo e ADR), NN-017/NN-018 (validação no aparelho pendente). Nenhuma dependência nova entre Products ou com o Hub.",
+      "recommendation": "1 — escolha expressa do proprietário, não inferência do agente.",
+      "related": [
+        "docs/governance/addenda/ADD-0028-urbe-sem-simulacao-visual.md",
+        "docs/adr/0034-urbe-sem-simulacao-visual.md",
+        "apps/urbe/docs/csharp/ROADMAP.md",
+        "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+      ],
+      "raisedBy": "Proprietário; registro por Claude Code",
+      "raisedAt": "2026-10-22",
+      "decision": "1 — A main segue como o produto, sem a simulação visual e sem as funcionalidades que só existem por ela. A simulação fica congelada no ramo urbe-simulacao-congelada até o proprietário decidir como substituí-la. O Explorer é a base do app; a mesma beta recebe a atualização sem perda de dados.",
+      "decidedAt": "2026-10-22",
+      "record": "docs/governance/addenda/ADD-0028-urbe-sem-simulacao-visual.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0052",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Urbe: conexões calmas no lugar da simulação visual",
+      "context": "Depois de retirar a simulação visual (DEC-0051), o proprietário perguntou em 2026-10-22 como substituí-la, citando o grafo de bolinhas do Obsidian e a ideia de o Urbe ser tranquilo e relaxante.",
+      "question": "O que substitui a simulação visual congelada?",
+      "alternatives": [
+        {
+          "option": "1 — Grafo de forças como o do Obsidian",
+          "consequences": "Identidade de outro produto; layout que se mexe e vira emaranhado; custo de processamento parecido com o que derrubou a simulação."
+        },
+        {
+          "option": "2 — Conexões calmas: posições estáveis, céu à noite, quase sem movimento; primeiro o painel da nota (UC-71), depois a constelação do vault (UC-72)",
+          "consequences": "Visão própria do Urbe, leve e útil; o Explorer continua a base; posições, quando guardadas, num arquivo novo e derivado."
+        },
+        {
+          "option": "3 — Nenhuma visão de conexões",
+          "consequences": "Só a lista de backlinks; perde a dimensão espacial que o proprietário valoriza."
+        }
+      ],
+      "consequences": "Opção 2 aceita pelo proprietário. ADD-0029 registra a ordem e os princípios; ROADMAP C# ganha UC-71 e UC-72. Cada passo validado no aparelho.",
+      "manifestCompatibility": "Cumpre NN-001 (posições, quando guardadas, num arquivo derivado que declara a fonte), NN-009 (ordem persistida), NN-017 (validação no aparelho). Nenhuma dependência nova entre Products ou com o Hub.",
+      "recommendation": "2 — proposta do agente aceita expressamente pelo proprietário.",
+      "related": [
+        "docs/governance/addenda/ADD-0029-urbe-conexoes-no-lugar-da-simulacao.md",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário; registro por Claude Code",
+      "raisedAt": "2026-10-22",
+      "decision": "2 — Conexões calmas no lugar da simulação, começando pelo painel Conexões da nota aberta (UC-71) e depois a constelação do vault (UC-72); o Explorer segue como base e nada da simulação volta.",
+      "decidedAt": "2026-10-22",
+      "record": "docs/governance/addenda/ADD-0029-urbe-conexoes-no-lugar-da-simulacao.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0053",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": false,
+      "title": "Urbe: a Área de trabalho como base, com o Explorer como barra lateral em árvore",
+      "context": "Usando a beta 2.0.0-beta.16, em 2026-10-22, o proprietário pediu que o Explorer vire uma barra lateral moderna em árvore e que o centro do app seja uma área de trabalho onde cada projeto (pasta do topo) é uma caixa de vidro com borda colorida e um catálogo em grid das suas notas e arquivos. Depois confirmou: \"Pode registrar a área de trabalho, está decidido\".",
+      "question": "Qual é a base do app nativo depois do Explorer (DEC-0051)?",
+      "alternatives": [
+        {
+          "option": "1 — Manter o Explorer como base, só melhorando o visual",
+          "consequences": "Menos trabalho; não atende ao pedido de diferenciar projetos nem ao catálogo em grid."
+        },
+        {
+          "option": "2 — Área de trabalho com projetos em caixas de vidro e catálogo em grid; Explorer como barra lateral em árvore (gaveta no celular)",
+          "consequences": "Navegação por projetos, visual próprio do Urbe; feito em fatias (UC-83 a UC-85), cada uma validada no aparelho; a aparência das caixas num arquivo novo de apresentação, .urbe/area.json."
+        }
+      ],
+      "consequences": "Opção 2, decidida pelo proprietário. ADD-0030 registra as palavras dele e a proposta do agente; o ROADMAP C# ganha UC-83 a UC-85; AGENTS.md, apps/urbe/AGENTS.md, PRODUCT-DIRECTION e ADR-0034 apontam a nova base.",
+      "manifestCompatibility": "Cumpre NN-001 (pastas continuam a autoridade do conteúdo; .urbe/area.json só guarda apresentação e declara a fonte), NN-009 (ordem persistida), NN-017 (validação no aparelho a cada fatia). Nenhuma dependência nova entre Products ou com o Hub.",
+      "recommendation": "2 — ordem do proprietário; o desenho detalhado é proposta do agente dentro dela.",
+      "related": [
+        "docs/governance/addenda/ADD-0030-urbe-area-de-trabalho.md",
+        "apps/urbe/docs/csharp/ROADMAP.md"
+      ],
+      "raisedBy": "Proprietário; registro por Claude Code",
+      "raisedAt": "2026-10-22",
+      "decision": "2 — A Área de trabalho é a base do app: projetos como caixas de vidro com borda colorida e catálogo em grid, com busca, filtros e organização na caixa e na raiz; tocar abre, segurar mostra informações e edição. O Explorer vira barra lateral em árvore. A abertura continua na última nota.",
+      "decidedAt": "2026-10-22",
+      "record": "docs/governance/addenda/ADD-0030-urbe-area-de-trabalho.md",
+      "consequencesApplied": true
+    },
+    {
+      "id": "DEC-0054",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": false,
+      "title": "Atlas Forge: incorporação como aplicação independente, com editor web local",
+      "context": "O proprietário solicitou construir o Atlas Forge e idealmente torná-lo ferramenta do Ecosystem. O mandato fixa HTML5/JS modular/Canvas e início isolado. A proposta agora contém aplicação executável e testes, sem modificar Urbe, criar Tool global ou registrar componente. A classificação formal e a exceção de stack devem preceder a incorporação.",
       "question": "Como incorporar a implementação do Atlas Forge ao Ecosystem após revisar o corte vertical?",
       "alternatives": [
         {
