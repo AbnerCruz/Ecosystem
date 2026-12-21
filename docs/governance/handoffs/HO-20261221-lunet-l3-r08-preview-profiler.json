@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-l3-r08-preview-profiler-20261221",
   "base_commit": "e715ab51242ab0fbabff4a525fee3073dccf3fd5",
-  "commit": null,
-  "pr": null,
+  "commit": "11b9a06e88f19e33b2de73134d84395ee1273397",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1234",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Lunet.Client.csproj",
     "apps/lunet2d/src/Lunet.Client/Shell/FrameStats.cs",
