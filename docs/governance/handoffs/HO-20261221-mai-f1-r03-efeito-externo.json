@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-mai-f1-r03-efeito-externo",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:12:00Z",
+  "timestamp": "2026-12-21T13:13:30Z",
   "agent": {
     "id": "cursor-cloud-doug-mai-f1-r03",
     "kind": "ai-agent"
@@ -33,19 +33,22 @@
       "check": "dotnet test apps/institution/tests/Institution.Tests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "SDK 10.0.405 Release. 97 total: 91 passed, 0 failed, 6 skipped (5 sandbox/bwrap preexistentes + Crash_after_exec_run sem bwrap neste host). Não é aparelho Android."
+      "evidence": "SDK 10.0.405 Release. 97 total: 91 passed, 0 failed, 6 skipped (5 sandbox/bwrap preexistentes + Crash_after_exec_run sem bwrap neste host). Não é aparelho Android.",
+      "tested_commit": "26484fcee381ad1babe07a3d8649aeacb5b3c8ab"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "22 checks PASS com o handoff presente; gate integration-gates=ok, criticality=routine, requires_owner=false."
+      "evidence": "22 checks PASS com o handoff presente; gate integration-gates=ok, criticality=routine, requires_owner=false.",
+      "tested_commit": "26484fcee381ad1babe07a3d8649aeacb5b3c8ab"
     },
     {
       "check": "Check.cs --integration-gates --base-root . --combined-root .",
       "kind": "automated",
       "result": "passed",
-      "evidence": "gate=ok; components ecosystem+institution; products=[institution]; criticality=routine; requires_owner=false; critical_classes=[]."
+      "evidence": "gate=ok; components ecosystem+institution; products=[institution]; criticality=routine; requires_owner=false; critical_classes=[].",
+      "tested_commit": "26484fcee381ad1babe07a3d8649aeacb5b3c8ab"
     }
   ],
   "known_issues": [
