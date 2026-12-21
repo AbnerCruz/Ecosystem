@@ -14,7 +14,7 @@ ENTRY = "PackageUnsignedHubPilot"
 
 
 class Packaging(unittest.TestCase):
-    def probe(self, targets, **overrides):
+    def probe(self, targets, nested=False, **overrides):
         # Isolated project: only the local targets are real. No SDK import, signing or APK.
         root = ET.Element("Project")
         props = ET.SubElement(root, "PropertyGroup")
@@ -34,6 +34,9 @@ class Packaging(unittest.TestCase):
             root.append(target)
         for name in sorted(set(ORDER + OLD.split(";") + ["_Sign", "_SignApk", "SignAndroidPackage"])):
             target = ET.SubElement(root, "Target", Name=name)
+            if nested and name == "CoreBuild":
+                ET.SubElement(target, "MSBuild", Projects="$(MSBuildProjectFullPath)",
+                              Targets="PrepareForBuild", Properties="InnerBuild=true")
             ET.SubElement(target, "WriteLinesToFile", File="steps", Lines=name)
         with tempfile.TemporaryDirectory() as d:
             ET.ElementTree(root).write(Path(d, "probe.proj"), encoding="utf-8")
@@ -62,6 +65,13 @@ class Packaging(unittest.TestCase):
         rc, output, steps = self.probe(ENTRY)
         self.assertEqual(0, rc, output)
         self.assertEqual(ORDER, steps)
+
+    def test_inner_prepare_can_run_without_outer_target_state(self):
+        rc, output, steps = self.probe(ENTRY, nested=True)
+        self.assertEqual(0, rc, output)
+        expected = ORDER.copy()
+        expected.insert(expected.index("CoreBuild"), "PrepareForBuild")
+        self.assertEqual(expected, steps)
 
     def test_partial_sequence_is_rejected(self):
         for targets in (OLD, "Compile;_CopyPackage", "_CopyPackage",

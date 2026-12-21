@@ -77,9 +77,6 @@
   <Target Name="_BeginUnsignedHubPilot" DependsOnTargets="RequireAuthorizedHubPilotBuild">
     <Error Condition="'$(HubIdentityPilot)' != 'true' or '$(AndroidBuildApplicationPackage)' != 'false' or '$(AndroidPackageFormats)' != 'apk'"
            Text="Unsigned Hub pilot requires HubIdentityPilot=true, AndroidBuildApplicationPackage=false and AndroidPackageFormats=apk." />
-    <PropertyGroup>
-      <_HubPilotPackagingStarted>true</_HubPilotPackagingStarted>
-    </PropertyGroup>
   </Target>
   <Target Name="_PrepareUnsignedHubPilot"
           DependsOnTargets="_BeginUnsignedHubPilot;AndroidPrepareForBuild;_CategorizeAndroidLibraries;_CreatePropertiesCache;_CleanIntermediateIfNeeded;_ValidateAndroidPackageProperties;BeforeBuild;CoreBuild;AfterBuild;_CompileDex">
@@ -88,14 +85,11 @@
     </PropertyGroup>
   </Target>
   <Target Name="PackageUnsignedHubPilot" DependsOnTargets="_PrepareUnsignedHubPilot;_CopyPackage" />
+  <!-- Android prepares nested project instances without outer target state.
+       Enforce sequence completion at package copy in the producing instance. -->
   <Target Name="_CheckHubPilotReady" BeforeTargets="_CopyPackage" Condition="'$(HubIdentityPilot)' == 'true'">
     <Error Condition="'$(_HubPilotPackagingReady)' != 'true'"
            Text="Use PackageUnsignedHubPilot to complete the build before copying the APK (incident #1182)." />
-  </Target>
-  <Target Name="_CheckHubPilotEntry" BeforeTargets="_CleanIntermediateIfNeeded;PrepareForBuild"
-          Condition="'$(HubIdentityPilot)' == 'true'">
-    <Error Condition="'$(_HubPilotPackagingStarted)' != 'true'"
-           Text="Use PackageUnsignedHubPilot instead of invoking Android targets directly (incident #1182)." />
   </Target>
   <Target Name="RejectHubPilotSigning" BeforeTargets="SignAndroidPackage;_Sign;_SignApk" Condition="'$(HubIdentityPilot)' == 'true'">
     <Error Text="Pilot signing is restricted to the isolated signing host." />
