@@ -1,0 +1,165 @@
+name: numa-dinamico-plataformas
+
+# P60 review evidence only. This workflow creates no tag, release or public
+# asset and does not change the Urbe beta stage. The unsigned macOS jobs are
+# laboratory evidence only; signed macOS and iOS remain deferred by DEC-0075-B.
+on:
+  pull_request:
+    paths:
+      - 'apps/urbe/csharp/**'
+      - 'tests/desktop-packaging/**'
+      - '.github/workflows/numa-dinamico-plataformas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    name: Numa Linux x64 — package and open smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/urbe/csharp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify deterministic packager without rebuilding
+        run: bash tools/test-package-linux.sh
+
+      - name: Read the existing beta version without changing its stage
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 - <<'PY'
+          from xml.etree import ElementTree as ET
+          print(ET.parse('src/Urbe.Android/Urbe.Android.csproj').getroot().findtext('.//UrbeBetaVersion'))
+          PY
+          )"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z][A-Za-z0-9.-]*$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Publish and package the portable Linux head
+        run: bash tools/package-linux.sh '${{ steps.version.outputs.version }}' artifacts/linux-review
+
+      - name: Verify archive contents and opening under Xvfb
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb
+          mkdir -p artifacts/linux-smoke
+          tar -xzf "artifacts/linux-review/Urbe-CSharp-${{ steps.version.outputs.version }}-Linux-x64.tar.gz" -C artifacts/linux-smoke
+          (cd artifacts/linux-smoke && sha256sum -c MANIFEST.SHA256)
+          set +e
+          xvfb-run -a timeout 8s artifacts/linux-smoke/Urbe > artifacts/linux-review/open-smoke.log 2>&1
+          status=$?
+          set -e
+          if [[ "$status" -ne 124 ]]; then
+            echo "Urbe did not remain open for the smoke interval (status $status)" >&2
+            cat artifacts/linux-review/open-smoke.log >&2
+            exit 1
+          fi
+
+      - name: Preserve review artifact (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-linux-x64-review-${{ github.sha }}
+          path: |
+            apps/urbe/csharp/artifacts/linux-review/Urbe-CSharp-${{ steps.version.outputs.version }}-Linux-x64.tar.gz
+            apps/urbe/csharp/artifacts/linux-review/SHA256SUMS-Linux.txt
+            apps/urbe/csharp/artifacts/linux-review/open-smoke.log
+          if-no-files-found: error
+          retention-days: 14
+
+
+  macos:
+    name: Numa macOS ${{ matrix.arch }} — package and open smoke
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+            uname: x86_64
+          - runner: macos-15
+            arch: arm64
+            uname: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Require the native runner promised by the matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = '${{ matrix.uname }}'
+
+      - name: Verify the packager fixtures
+        shell: bash
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tests/desktop-packaging/test-package-macos.py -v
+
+      - name: Build the exact head twice and require identical archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/numa-macos-${{ matrix.arch }}"
+          mkdir -p "$root"
+          python3 tests/desktop-packaging/package-macos.py '${{ matrix.arch }}' "$root/one" --checkout "$GITHUB_WORKSPACE"
+          python3 tests/desktop-packaging/package-macos.py '${{ matrix.arch }}' "$root/two" --checkout "$GITHUB_WORKSPACE"
+          archive="Numa-Lab-macOS-${{ matrix.arch }}.tar.gz"
+          sums="SHA256SUMS-macOS-${{ matrix.arch }}.txt"
+          cmp "$root/one/$archive" "$root/two/$archive"
+          cmp "$root/one/$sums" "$root/two/$sums"
+          (cd "$root/one" && shasum -a 256 -c "$sums")
+
+      - name: Inspect and open the real native bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/numa-macos-${{ matrix.arch }}"
+          archive="$root/one/Numa-Lab-macOS-${{ matrix.arch }}.tar.gz"
+          mkdir "$root/smoke"
+          tar -xzf "$archive" -C "$root/smoke"
+          app="$root/smoke/Numa-Lab.app"
+          executable="$app/Contents/MacOS/Urbe"
+          plutil -lint "$app/Contents/Info.plist"
+          test ! -e "$app/Contents/_CodeSignature"
+          file "$executable" > "$root/file.txt"
+          grep -q '${{ matrix.uname }}' "$root/file.txt"
+          otool -l "$executable" > "$root/otool.txt"
+          grep -q LC_MAIN "$root/otool.txt"
+          "$executable" > "$root/open-smoke.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 8
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat "$root/open-smoke.log" >&2
+            wait "$pid" 2>/dev/null || true
+            exit 1
+          fi
+          kill "$pid"
+          wait "$pid" 2>/dev/null || true
+          trap - EXIT
+
+      - name: Preserve review artifact (unsigned, not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-macos-${{ matrix.arch }}-review-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/numa-macos-${{ matrix.arch }}/one/Numa-Lab-macOS-${{ matrix.arch }}.tar.gz
+            ${{ runner.temp }}/numa-macos-${{ matrix.arch }}/one/SHA256SUMS-macOS-${{ matrix.arch }}.txt
+            ${{ runner.temp }}/numa-macos-${{ matrix.arch }}/open-smoke.log
+          if-no-files-found: error
+          retention-days: 14
