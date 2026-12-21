@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-l1-r19-verificacao-artefato-20261221",
   "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": null,
+  "commit": "e4a7bdd03d40cf3987a5a01c0ec60df891fd4252",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ApkArtifactVerifier.cs",
