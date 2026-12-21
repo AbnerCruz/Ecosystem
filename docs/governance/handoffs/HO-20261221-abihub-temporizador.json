@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-temporizador",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T11:25:00.070Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-temporizador-p11",
+  "base_commit": "9d5b898efef264fba38035205d664d545648ef9e",
+  "commit": "51552712646ba096e083637da93e72ca14f070ac",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md",
+    "apps/abi-site/abi-site-publish.service",
+    "apps/abi-site/abi-site-publish.timer",
+    "apps/abi-site/external_read.py",
+    "apps/abi-site/poll_once.py",
+    "apps/abi-site/test_external_read.py",
+    "apps/abi-site/test_poll_once.py",
+    "docs/governance/handoffs/HO-20261221-abihub-temporizador.json"
+  ],
+  "work_completed": [
+    "Adaptador de execução para poll_registry, serviço restrito e timer de referência, e leitor remoto de quatro rotas HTTPS fixas. Configuração explícita do operador, sem segredos."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "51552712646ba096e083637da93e72ca14f070ac",
+      "evidence": "Antes, importações de poll_once e external_read falharam. Depois, 95/95 em 31,011 s em árvore isolada com bancada e canal simulados. systemd-analyze verify aprovou os dois arquivos de unidade."
+    },
+    {
+      "check": "GET externo pelo leitor em GitHub Actions",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "51552712646ba096e083637da93e72ca14f070ac",
+      "evidence": "Eco-Hub-Transfer-P11/actions/runs/50789921745 confirmou a retirada. HTTP 404 no APK e 200 com bytes idênticos à árvore sem APK na home, atualizações e guia. Não é prova de promoção."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Verificar checks do PR antes da integração."
+    }
+  ],
+  "known_issues": [
+    "O leitor exige execução fora da VPS por canal autenticado. A unidade não provisiona o canal. A validação de sintaxe não afirma execução em produção."
+  ],
+  "blockers": [
+    "Operador da VPS precisa de sessão para instalar a unidade, ligar o canal externo e registrar a evidência exata de #1182."
+  ],
+  "next_actions": [
+    "Conferir permissões, aprovação, prova do APK e o canal. Ensaiar um ciclo antes de habilitar o timer do site."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/abi-site/REGISTRO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Apenas o receptor do site aplica a decisão do registro. Nenhum caminho de release dev do Hub foi alterado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Bancada local separada da leitura pública e da instalação no Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem chave, credencial de produção ou mudança remota do site."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-site-promotion",
+      "status": "product-specific",
+      "rationale": "Verificação vinculada ao pacote e certificado do Abihub e às páginas de abicruz.com.br."
+    }
+  ]
+}

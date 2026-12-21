@@ -72,3 +72,5 @@ do destino, retira a versão reconhecida e verifica o site sem download.
 Essa operação precede a leitura do cursor e a listagem dos demais registros.
 Um cursor danificado continua bloqueando a promoção e deve ser reconciliado
 sem apagar o histórico. Falha ao consultar a decisão ativa não autoriza retirada.
+
+Veja [a execução por temporizador](TEMPORIZADOR.md) e o protocolo do leitor externo.
