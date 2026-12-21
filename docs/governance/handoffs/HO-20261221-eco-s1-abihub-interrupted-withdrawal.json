@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-abihub-interrupted-withdrawal",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T01:42:38Z",
+  "agent": {
+    "id": "ko",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/s1-p11-abihub-interrupted-withdrawal",
+  "base_commit": "1deb5c3d8852ef283ee3c102558086c80f01041c",
+  "commit": "347445dd334ca75bc57941ac8a912ad8c9342f80",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_publish.py",
+    "docs/governance/handoffs/HO-20261221-eco-s1-abihub-interrupted-withdrawal.json"
+  ],
+  "work_completed": [
+    "#1182, #1113. Corrige recuperação de retirada interrompida da v6 quando o binário já foi removido, mas as três páginas exatas geradas ainda anunciam o APK conhecido. Reconhece a árvore sem APK por igualdade integral, guarda as páginas em custódia privada e troca atomicamente para o site sem download.",
+    "Reusa a comparação já usada para revogação de release. Não reconhece páginas personalizadas, não altera contrato de aprovação nem assinatura, e mantém a verificação HTTP externa antes de ativar o próximo arquivo."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "347445dd334ca75bc57941ac8a912ad8c9342f80",
+      "evidence": "33/33, 13,357s em snapshot de #1187. Os dois testes positivos novos falharam na base (Not the affected v6 / Unrecognized current site); após correção passam, com controle negativo de árvore personalizada, cópia privada e GET 404 seguido de 200 só após aprovação."
+    },
+    {
+      "check": "git diff --check e comparação dos três arquivos base e da sonda com a revisão GitHub #1187",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "347445dd334ca75bc57941ac8a912ad8c9342f80",
+      "evidence": "Sem erro de whitespace; conteúdo original dos três arquivos e sonda idêntico ao head 1deb5c3d."
+    }
+  ],
+  "known_issues": [
+    "Testes usam diretórios temporários, Android simulado e HTTP em loopback; nenhuma execução da nova correção na VPS ou validação da v7 assinada.",
+    "Ambiente de snapshot sem dotnet; validação oficial de consistência e site via CI no PR. Sem integração na main."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão e CI do PR empilhado sobre #1187. Usar apenas a operação autorizada para comparar a árvore real e confirmar GET externo; não publicar build sem as provas do #1182."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Base, commit, arquivos e evidência explícitos."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão ou assinatura."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem nova permissão ou conector; árvore desconhecida recusada."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Sem alegar teste Android real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Teste regressivo vermelho e posterior verde e CI pendente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-interrupted-withdrawal",
+      "status": "product-specific",
+      "rationale": "Reutiliza comparação da própria árvore de publicação; não adiciona infraestrutura compartilhada."
+    }
+  ]
+}
