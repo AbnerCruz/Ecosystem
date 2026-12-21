@@ -38,7 +38,21 @@ public sealed class AgentRunner(Platform p)
         var actor = new Actor(agentId, false, "agent", lease.ExecutionId, corr, (int)(long)exec["depth"]!);
 
         // Authority and activity re-checked on every step, including resumed runs.
-        try { db.Read(c => { Authz.EnsureActive(c, null, actor); return 0; }); }
+        try
+        {
+            const string eventPrefix = "trigger:event:";
+            var origin = (string)exec["trigger"]!;
+            if (origin.StartsWith(eventPrefix, StringComparison.Ordinal))
+            {
+                Fenced(lease, (c, tx) =>
+                {
+                    Authz.EnsureActive(c, tx, actor);
+                    Worker.RequireEventAuthority(c, tx, p.Clock, origin[eventPrefix.Length..],
+                        agentId, cp["input"]?["event"] as JsonObject);
+                });
+            }
+            else db.Read(c => { Authz.EnsureActive(c, null, actor); return 0; });
+        }
         catch (DomainException ex) { Wait(lease, ex.Code + ": " + ex.Message); return; }
 
         // The final provider result was settled and safely checkpointed before delivery.

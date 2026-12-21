@@ -174,6 +174,23 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         after?.Invoke();
     }
 
+    // A queued event is not a permanent grant. Resolve the originating rule and
+    // its creator from the database, never from values inside the event payload.
+    internal static void RequireEventAuthority(SqliteConnection c, SqliteTransaction tx, IClock clock,
+        string ruleId, string agent, JsonObject? ev)
+    {
+        var row = Db.Row(c, tx, """
+            SELECT p.id, p.is_owner, p.kind FROM triggers t JOIN principals p ON p.id=t.created_by
+            WHERE t.id=$r AND t.agent_id=$a AND t.kind='event'
+            """, ("$r", ruleId), ("$a", agent));
+        if (row == null || ev is null)
+            throw new DomainException("forbidden", "Missing event authority", 403);
+        var creator = new Actor((string)row["id"]!, (long)row["is_owner"]! == 1, (string)row["kind"]!);
+        Authz.Require(c, tx, clock, creator, "triggers.fire", Platform.OrgOf(c, tx, "agents", agent, "home_org_id"));
+        if (!CanObserveConversationEvent(c, tx, creator, agent, ev))
+            throw new DomainException("forbidden", "Conversation event is no longer authorized", 403);
+    }
+
     private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject? ev)
     {
         var type = ev?["type"]?.GetValue<string>();
