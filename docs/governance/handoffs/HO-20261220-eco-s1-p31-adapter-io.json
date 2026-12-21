@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p31-adapter-io",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T20:41:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s1-p31-adapter-io",
+  "base_commit": "3a8ab9a97aa4e8e422bcea33e5b4977c5b974ac6",
+  "commit": "ad0be9af6e66c096821086f7bfcd2a75c209eb66",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/tests/Institution.Tests/RecoveryUsageTests.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p31-adapter-io.json"
+  ],
+  "work_completed": [
+    "Liquidação sob posse válida em falhas inesperadas, com propagação da exceção original."
+  ],
+  "verification": [
+    {
+      "check": "Regressão local p31-adapter-io",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ad0be9af6e66c096821086f7bfcd2a75c209eb66",
+      "evidence": "SDK 10.0.100 Release. Novo teste com IOException falhou na base (zero registros em vez de dois). Após a mudança 5/5 RecoveryUsageTests e 18/18 na seleção combinada de orçamento, cancelamento, entrega e retomada."
+    }
+  ],
+  "known_issues": [
+    "Modelo sintético e SQLite local. Não comprova cobrança externa nem morte abrupta do processo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI e preservar a distinção entre uso desconhecido e custo reportado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/15-Mai.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Apenas dados sintéticos. Nenhuma credencial ou operação de produção."
+    }
+  ]
+}

@@ -25,7 +25,8 @@
   recovery. Gate: falhas injetadas antes/depois de replace preservam ao menos
   uma revisão válida; reopen completo, migrations, import/export, traversal,
   tamanho e corrupção testados. Efeito em dados do usuário escala como crítico.
-  - Issue #299: implementação inicial de pacote ZIP v1, catálogo por hash, adapter de save/autosave/backup/recovery e testes injetados em branch separada. CI, integrador e ausência de DEVICE/SAF ainda impedem marcar [x].
+  - Issue #299 / PR #322 (branch `chatgpt/math-authoring-ma003-clean`, já na main): pacote ZIP v1, catálogo por hash, adapter de save/autosave/backup/recovery e a suíte injetada original. Esta frente não reescreve esse código.
+  - Gate automatizado com evidência em `tests/MathAuthoring.Core.Tests/PersistenceTests.cs`: falha injetada antes e depois do replace, no save e no autosave, preserva revisão válida e limpa o temporário; reopen devolve revisão, documento e bytes dos assets; traversal (saída, absoluto, aninhado e symlink) é rejeitado; limites de asset, de arquivo e de expansão são rejeitados; pacote corrompido é diagnosticado e o anterior permanece. `ProjectPackage.Read` reabre schema anterior só com migração confiável. Não marcar [x]: sem DEVICE e sem adapter SAF (ADD-0035). `ProjectStorage.Recover` não aplica migração.
 
 ## Engine, Stage e tempo
 

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-numa-tabela-criar",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T15:58:45Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "verifying",
+  "branch": "codex/s1-numa-criar-tabela-1217",
+  "base_commit": "5a8f09c54fea9cd7102043c927fa59a1f8366df5",
+  "commit": "17928ea6959b212deb50cc0e1eb3d8b0df3e31a7",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataCreateMenuUiTests.cs",
+    "docs/governance/handoffs/HO-20261217-numa-tabela-criar.json"
+  ],
+  "work_completed": [
+    "Acesso direto em Pastas → + → Tabela de dados com cofre aberto. A ação confere o mesmo cofre e chama ShowTypedData. Sol 6.2 revisou o código e o teste de toque."
+  ],
+  "verification": [
+    {
+      "check": "HeadlessUiTests.TypedData_*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "17928ea6959b212deb50cc0e1eb3d8b0df3e31a7",
+      "evidence": "2/2 em .NET 10. Antes da mudança faltou o item. Em 360 × 640, TouchBegin/TouchEnd em Pastas, + e Tabela de dados, ausência sem cofre, Voltar e reabertura do mesmo painel. Navegação pela paleta também preservada."
+    },
+    {
+      "check": "Cliente gráfico Linux Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "17928ea6959b212deb50cc0e1eb3d8b0df3e31a7",
+      "evidence": "Em perfil descartável, clique no + do Explorer e em Tabela de dados abriu o painel com Nome da tabela, colunas e Criar tabela."
+    }
+  ],
+  "known_issues": [
+    "Android instalado e o relato de menu ausente no aparelho ainda sem reprodução local. Janela estreita testada em Avalonia headless."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir o CI do PR e associar o artefato à prova independente de toque Android."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Provas locais distinguidas da execução Android instalada."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p31-cancel",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T19:00:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/s1-p31-durable-cancel-20261217",
+  "base_commit": "6f7215de33ec36db85bcad695a455d2d3d82c523",
+  "commit": "7572abe6583dba64935e1ed1fa1a557d25bc799f",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tests/Institution.Tests/DurableCancellationTests.cs",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p31-cancel.json"
+  ],
+  "work_completed": [
+    "Contraprova focal: suspender agente após entrar em chamada sintética e liberar erro tardio; exige cancelamento terminal, nenhum novo item na fila após reativação e uma única chamada."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests: falha tardia após cancelamento",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Teste novo versionado; execução no head não observada ainda."
+    }
+  ],
+  "known_issues": [
+    "Sem provedor externo, efeitos reais, produção ou aceite integral do P31."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI, manter rascunho até diagnóstico e revisão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Teste pendente não conta como prova aprovada."
+    }
+  ]
+}

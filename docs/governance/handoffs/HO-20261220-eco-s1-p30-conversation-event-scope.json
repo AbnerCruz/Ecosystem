@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p30-conversation-event-scope",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T01:53:30Z",
+  "agent": {
+    "id": "ko-s1-mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "ko/s1-p30-event-conversation-scope",
+  "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
+  "commit": "e5af3382a19e93ffbaddbf04c1d8271eb2dacd51",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEventScopeTests.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p30-conversation-event-scope.json"
+  ],
+  "work_completed": [
+    "S1 P30: restringir gatilhos conversation.created/message.created (inclusive wildcard) à conversa canônica e à visibilidade atual do criador da regra e agente destinatário, no mesmo transaction do enfileiramento; não transferir autoridade institucional do proprietário ao agente."
+  ],
+  "verification": [
+    {
+      "check": "Regressão de autorização de gatilhos de conversa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "e5af3382a19e93ffbaddbf04c1d8271eb2dacd51",
+      "evidence": "Cinco casos falharam em main por criação de execuções não autorizadas. Suite completa .NET SDK 10.0.405 Release: 85 total, 80 passed, 0 failed, 5 skipped por ausência de bubblewrap; 0 erros de build, 3 avisos preexistentes. Exatidão e wildcard; agente não participante, criador com grant de triggers mas sem visibilidade da conversa, gatilhos permitidos, cursor sem duplicação. Blobs conferidos pelo git hash-object contra código testado."
+    }
+  ],
+  "known_issues": [
+    "SQLite/modelo sintéticos, sem prova de Conta Abi, jornada entre clientes, provider real, entrega externa ou revogação completa de participação.",
+    "Escopo restrito aos eventos diretos conversation.created e message.created; demais metadados institucionais e execuções já enfileiradas não são corrigidos por esta mudança.",
+    "CI e revisão independente pendentes; sem alteração de produção."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI e revisão combinada; avaliar lacunas de revogação de participação e outros eventos institucionais em frentes próprias."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro de tarefa, branch, commit, verificação e próximo passo."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Grant de agendador não concede visibilidade; autorização por participação na conversa canônica antes do enfileiramento."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Regressão falhou na base; suite passou após mudança com skips explicitados."
+    }
+  ]
+}

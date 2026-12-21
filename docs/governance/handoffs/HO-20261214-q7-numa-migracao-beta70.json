@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-q7-numa-migracao-beta70",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:27:20Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "NUM-11",
+  "component": "urbe",
+  "state": "review",
+  "branch": "doug/q7-numa-migracao-beta70-20261214",
+  "base_commit": "09bffc801b0f95c349033f2d7b929634beaaec19",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1134",
+  "files_changed": [
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/Compat/Beta70CompatTests.cs",
+    "tests/fixtures/numa-beta70/Casa.md",
+    "tests/fixtures/numa-beta70/.urbe/notas.json",
+    "tests/fixtures/numa-beta70/.urbe/mapa.json",
+    "tests/fixtures/numa-beta70/.urbe/mundo.json",
+    "tests/fixtures/numa-beta70/README.md",
+    "docs/governance/handoffs/HO-20261214-q7-numa-migracao-beta70.json"
+  ],
+  "work_completed": [
+    "FATO: o PR #1131 já estava pronto para revisão (draft false) antes desta frente.",
+    "FATO: os cinco testes de Beta70CompatTests passaram no código da main sem alteração de VaultCompatibility.cs nem InterruptedWrites.cs. A entrega é só teste, fixture e este handoff.",
+    "FATO: a fixture em tests/fixtures/numa-beta70 é sintética. O registro versao 1 é a forma de NoteLibrary na tag urbe-csharp-v2.0.0-beta.70 (8f98bf796). A nota Casa.md, o id doc_casa, as datas e a pasta Projetos reabrem. .urbe/mapa.json e .urbe/mundo.json saem com os mesmos bytes depois da leitura e da primeira gravação.",
+    "FATO: a primeira gravação marca migração, cria .urbe/backup antes de escrever Casa.md e copia mapa.json para esse backup. Uma vault.json formatVersion 99 deixa o plano não gravável, sem operações e com os bytes de entrada iguais. notas.json versao 99 é IsFuture e não aparece em nenhuma operação. A cópia .urbe-recovery- de Casa.md vazia restaura o texto anterior.",
+    "DECISÃO: não preparar beta.74. lifecycle.affected() destes caminhos devolve []."
+  ],
+  "verification": [
+    {
+      "check": "Beta70CompatTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9bc791a254177d5a7bdb70ad99271afed611fd98",
+      "evidence": "No commit 9bc791a254177d5a7bdb70ad99271afed611fd98, a partir de apps/urbe/csharp: dotnet test --project tests/Urbe.Core.Tests --filter FullyQualifiedName~Beta70CompatTests. 5/5, 0 falhas. SDK local 10.0.405. Não é aparelho nem SAF."
+    },
+    {
+      "check": "lifecycle.affected sem produto",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9bc791a254177d5a7bdb70ad99271afed611fd98",
+      "evidence": "affected() dos caminhos deste PR, inclusive este handoff, imprimiu []. prepare() só incrementa UrbeBetaVersion quando affected() não é vazio. Este branch não altera o csproj nem docs/distribution."
+    },
+    {
+      "check": "Check.cs e --integration-gates contra origin/main",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9bc791a254177d5a7bdb70ad99271afed611fd98",
+      "evidence": "Check.cs 22/22. Gates na árvore com este handoff e base 09bffc801: gate=ok, criticality=routine, critical_classes=[], requires_owner=false. products=[urbe] porque o teste está em apps/urbe/csharp/tests/ (o CI do produto roda). affected()=[] então não há release_products."
+    }
+  ],
+  "known_issues": [
+    "Sem aparelho e sem SAF. A prova é o leitor e o escritor em memória, no Linux headless. ADD-0035: isso não é teste no aparelho.",
+    "A fixture não é um vault real da beta.70 de uma pessoa. É o formato do registro da tag 8f98bf796 mais mapa e mundo sintéticos.",
+    "O backup automático da migração copia os sidecars que VaultWriter já lista, inclusive mapa.json. mundo.json não entra nessa cópia; o teste prova que ele não é reescrito. INFERÊNCIA: pôr mundo.json no backup editaria VaultWriter.cs, zona user-data. Não feito nesta frente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar no CI csharp-portable, consistency e no status ecosystem/integration que não há classe distribution nem release do Urbe. Não adicionar a label integrar.",
+    "Se o integrador devolver precisa-reconciliar por outro PR no mesmo arquivo, reconciliar e reenviar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/ROADMAP.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0028-urbe-sem-simulacao-visual.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md",
+    "docs/adr/0014-fluxo-multiagente-minimo.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O teste lê .urbe/notas.json como registro e o mapa só como leitura. Não cria uma segunda autoridade."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma mudança de formato, boundary ou writer. Os testes passam no código que já está na main."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "affected() vazio. Sem versão nova do Urbe."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues registra a ausência de aparelho e de SAF."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "5/5 no filtro Beta70CompatTests, com o commit testado."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-beta70-open",
+      "status": "product-specific",
+      "rationale": "A prova usa NoteLibrary, VaultReader, VaultWriter e InterruptedWrites do Numa. Não há segundo consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Testes em apps/urbe/csharp/tests/, fixture em tests/fixtures/ e handoff. Sem código de produto e sem zona crítica."
+  },
+  "cost": "nenhum gasto de API paga, infraestrutura ou créditos"
+}

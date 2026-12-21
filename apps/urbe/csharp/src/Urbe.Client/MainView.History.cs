@@ -46,19 +46,6 @@ public sealed partial class MainView
             _historyDirty = true;
     }
 
-    /// <summary>
-    /// A plugin's rewrite of a note that already exists keeps the previous text in Versões anteriores, under the
-    /// plugin's name. A new note has nothing previous to keep. The same text is not a new version.
-    /// </summary>
-    private async Task CapturePluginRewriteAsync(string path, string previous, string content, string by)
-    {
-        if (_historyReadOnly || _store?.Get(path) is not { } doc) return;
-        if (!_history.Capture(doc.Id, path, previous, content, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), by)) return;
-        _historyDirty = true;
-        if (_historyNote == path) _historyText = content;
-        await SaveHistoryAsync();
-    }
-
     /// <summary>workspace.js flush writes the history with the notes: after a save, the versions kept since.</summary>
     private async Task SaveHistoryAsync()
     {

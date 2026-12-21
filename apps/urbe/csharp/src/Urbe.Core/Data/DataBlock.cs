@@ -21,12 +21,42 @@ public static partial class DataBlock
         string? section = null;
         var hash = source.IndexOf('#');
         if (hash > 0) { section = source[(hash + 1)..].Trim(); source = source[..hash].Trim(); }
+        if (TypedTableSource.NameOf(source) is { } wanted)
+        {
+            var csv = readText(TypedTableSource.Prefix + wanted)
+                ?? throw new InvalidDataException("Tabela não encontrada no banco: " + wanted);
+            return DataQuery.Run(DataReaders.Csv(TypedTableSource.Prefix + wanted, csv), lines.Where(l => !ReferenceEquals(l, sourceLine)));
+        }
         var text = readText(source) ?? readText(source + ".md")
             ?? throw new InvalidDataException("Fonte não encontrada no vault: " + source);
         var table = section is not null || source.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || !Path.HasExtension(source)
             ? DataReaders.MarkdownTable(source, text, section)
             : DataReaders.Read(source, text);
         return DataQuery.Run(table, lines.Where(l => !ReferenceEquals(l, sourceLine)));
+    }
+
+    /// <summary>The note with the body of every <c>```dados</c> block passed through <paramref name="map"/> (the variables of a block's steps become their values); the fences and everything else are untouched.</summary>
+    public static string MapBlocks(string markdown, Func<string, string> map)
+    {
+        var lines = markdown.Split('\n');
+        var output = new List<string>(lines.Length);
+        var body = new List<string>();
+        bool inBlock = false;
+        foreach (var raw in lines)
+        {
+            var trimmed = raw.Trim();
+            if (!inBlock && trimmed.StartsWith("```", StringComparison.Ordinal) && IsLanguage(trimmed[3..])) { inBlock = true; body.Clear(); output.Add(raw); continue; }
+            if (inBlock && trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                output.Add(map(string.Join("\n", body)));
+                inBlock = false;
+                output.Add(raw);
+                continue;
+            }
+            if (inBlock) body.Add(raw); else output.Add(raw);
+        }
+        if (inBlock) { output.AddRange(body); }   // an unclosed block is left as it was
+        return string.Join("\n", output);
     }
 
     /// <summary>The sources the <c>```dados</c> blocks of a note read (to load them before an export).</summary>

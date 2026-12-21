@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Urbe.Core;
 using Urbe.Core.Assistant;
+using Urbe.Core.Mutation;
 
 namespace Urbe.Client;
 
@@ -47,6 +48,7 @@ public sealed partial class MainView : Grid
         Editor = new EditorOverlay { IsVisible = false, Dialogs = Dialogs, Notes = () => _contents.Select(n => new CityNote(n.Key, n.Value)) };
         Editor.EmbedFor = BuildEmbed;
         Editor.DataReader = ReadDataSourceAsync;
+        WireSemantics();
         Editor.ProgressNoteResolver = id => _store?.Get(id) is { } d && d.Id == id && ArtifactModel.IsNote(d.Path) ? d.Content : null;
         // CST-025: each block's last edit, read from the note's "Versões anteriores" (no file of its own)
         Editor.BlockTimesFor = path => _store?.Get(path) is { } doc ? new BlockTimes.Index(_history.List(doc.Id), CreatedMs(doc), createdDayOnly: true) : null;
@@ -152,6 +154,7 @@ public sealed partial class MainView : Grid
             Dispatcher.UIThread.Post(RefreshNotes, DispatcherPriority.Background);
         };
         if (_vault is not null) Editor.SaveRequested += SaveNoteAsync;
+        Editor.Saved += AnchorAfterSave;   // ADR-0056: durable identity for new @Nome declarations
         if (_vault is not null) WireDrafts();   // CST-144
         Editor.Editor.TextChanged += (_, _) => CaptureEditorHistory();
         Editor.MoreRequested += ShowEditorMenuAsync;
@@ -338,7 +341,7 @@ public sealed partial class MainView : Grid
     {
         if (Editor.Current is not { } note || _store is null) return;
         using var index = new KnowledgeIndex(_store);
-        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph);
+        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, SemanticDiagnosticsOfOpenNote());
     }
 
     public async Task InitializeAsync()
@@ -550,7 +553,9 @@ public sealed partial class MainView : Grid
             _publicationReturnPath = null;
         }
         _library = library;
+        ReleaseTypedData();   // another vault has its own typed-data store
         _store = library?.Store;
+        if (_store is not null) EnsureSemanticCache();   // the baseline for what a later change reaches
         _contents.Clear();
         foreach (var n in notes) _contents[n.Path] = n.Content;
         RefreshNotes();
@@ -590,7 +595,7 @@ public sealed partial class MainView : Grid
 
     /// <summary>The notes' ids, dates or folders changed: their record is written soon (marcarSinc).</summary>
     // the open graph redraws too: a card may have lost (or found again) its note (CST-066)
-    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); }
+    private void NotesChanged() { _notesSave?.MarkSync(); _graphBoard?.Canvas.InvalidateVisual(); RefreshSemanticDependents(); }
 
     /// <summary>The save of the notes' record (null with no folder open and for read-only vaults).</summary>
     public NotesSaveScheduler? NotesSave => _notesSave;
@@ -655,7 +660,7 @@ public sealed partial class MainView : Grid
     /// knew it. When the note was changed outside too, nothing is overwritten: the person's text goes to a copy next
     /// to it, which the editor goes on with.
     /// </summary>
-    private async Task SaveAfterOutsideChangeAsync(CityNote note)
+    private async Task SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
     {
         var known = _contents.GetValueOrDefault(note.Path);
         if (await _vault!.ReloadAsync() is not { } snapshot) throw new VaultChangedOutsideException();
@@ -669,12 +674,15 @@ public sealed partial class MainView : Grid
         await ShowVaultAsync(snapshot);
         if (known is not null && _contents.TryGetValue(note.Path, out var onDisk) && onDisk == known)
         {
-            await SaveNoteAsync(note, expectedUndoContent: null);
+            if (save is not null) await save(note);   // the caller's own route (the mutation path), not the editor's
+            else await SaveNoteAsync(note, expectedUndoContent: null);
             Editor.Notify("A pasta mudou fora do Numa: ela foi lida de novo, e a nota foi salva.");
             return;
         }
         var copy = ConflictCopyPath(note.Path, DateTimeOffset.Now);
-        await WriteVaultFileAsync(copy, note.Content, exists: false);
+        // the copy is the person's own note: it is created through the one mutation path (document, event), next to the note
+        await Mutations.ApplyAsync(new NoteMutation(copy, note.Content, MutationActor.Person, MutationMode.Create));
+        RefreshNotes();
         await SaveHistoryAsync();
         if (Editor.Current?.Path == note.Path) Editor.Renamed(copy);
         ShowLifeNotice("“" + System.IO.Path.GetFileNameWithoutExtension(note.Path) + "” foi alterada fora do Numa. As duas versões ficaram: " +
@@ -704,15 +712,8 @@ public sealed partial class MainView : Grid
             throw new InvalidOperationException("Vault em modo somente leitura.");
         // Last defense for every native write route (editor Fonte/Visual and assistant):
         // keep already-persisted attribution tokens immutable.
-        if (!sealsByEngine && note.Path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) &&
-            _contents.TryGetValue(note.Path, out var previous) &&
-            !NoteMarks.PreservesAiAuthorship(previous, note.Content) &&
-            // a person's split or join of an AI block, as the Visual editor composes it
-            note.Content != AiAuthorship.Attribute(previous, note.Content, null) &&
-            // A verified inverse of the exact previous AI transaction is permitted.
-            // This cannot authorize a generic replacement or stale restoration.
-            !string.Equals(previous, expectedUndoContent, StringComparison.Ordinal))
-            throw new InvalidOperationException("A marca de autoria da IA é protegida pelo Numa. A alteração não foi salva; preserve o selo e edite somente o conteúdo.");
+        if (NoteMutationService.RefusesAuthorship(note.Path, _contents.GetValueOrDefault(note.Path), note.Content, MutationActorKind.Person, sealsByEngine, expectedUndoContent))
+            throw new InvalidOperationException(NoteMutationService.ProtectedAuthorshipMessage);
         // CST-101: the open note was deleted outside the Urbe: it is created again, never lost
         if (await RecreateIfGoneAsync(note)) return;
         try { await _vault.SaveExistingTextFileAsync(note.Path, note.Content); }
@@ -1279,6 +1280,12 @@ public sealed partial class MainView : Grid
             new("Nova pasta", UrbeTheme.Icons.Folder, NotesWhere(folder), Run: () => CreateFolderAsync(folder)),
             new("Novo grafo", UrbeTheme.Icons.Layers, "Canvas livre no vault", Run: () => CreateGraphAsync(folder: folder))
         };
+        if (Documents is { } documents)
+            items.Insert(2, new("Tabela de dados", UrbeTheme.Icons.List, "Criar ou abrir tabelas deste cofre", Run: () =>
+            {
+                if (ReferenceEquals(documents, Documents) && !StillReading()) ShowTypedData();
+                return Task.CompletedTask;
+            }));
         // UC-44: notes in Modelos/ are templates; with any, a note can start from one
         if (NoteTemplateEngine.Templates(_contents.Keys).Count > 0)
             items.Insert(1, new("A partir de um modelo", UrbeTheme.Icons.File, "Uma nota de “" + NoteTemplateEngine.Folder + "” ou um arquivo " + NoteTemplateEngine.Suffix + ". " + NotesWhere(folder),
@@ -1999,6 +2006,7 @@ public sealed partial class MainView : Grid
         _inputPane = null;
         _insets = null;
         _keyboardTop = null;
+        ReleaseTypedData();   // the store's lock goes with the screen; the data stays in its files
         base.OnDetachedFromVisualTree(e);
     }
 

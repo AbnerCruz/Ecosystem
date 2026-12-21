@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-primeiro-ciclo",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T12:38:41.176Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/p11-site-adotar-alfa9",
+  "base_commit": "710e407dbf49d1347fa4d063bf639a09c05cb66a",
+  "commit": "42741a45a18faa5c606a7e7cd3020b02aedaa4ae",
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/TEMPORIZADOR.md",
+    "apps/abi-site/approved_event.py",
+    "apps/abi-site/reconcile.py",
+    "apps/abi-site/test_first_poll.py",
+    "docs/governance/handoffs/HO-20261221-abihub-primeiro-ciclo.json"
+  ],
+  "work_completed": [
+    "P11 · O ciclo pode reconhecer uma publicação manual exatamente no piso histórico sem rebaixar o piso ou trocar arquivos. Exige registro independente, cópia privada, site idêntico e quatro leituras externas. Preserva o diário existente e bloqueia ambiguidades."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s site -v em cópia isolada",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "42741a45a18faa5c606a7e7cd3020b02aedaa4ae",
+      "evidence": "Antes, 11 falhas em seis testes, incluindo subcasos. Depois, 104 de 104 passaram incluindo nove testes do primeiro ciclo. Ensaio adicional com diretório temporário e decisão simulada, APK real do #1182 e GET HTTPS externo real através do proxy do executor. HTTP 200 no APK de 5.918.975 bytes e nas três páginas. SHA-256 bad938ef32d0790407500a599d282b25bd417366925b32e814295214c4820ee2. A segunda consulta não repetiu o download."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "42741a45a18faa5c606a7e7cd3020b02aedaa4ae",
+      "evidence": "22 verificações locais passaram. A execução de CI com o inventário das issues é separada."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR após a atualização da branch."
+    }
+  ],
+  "known_issues": [
+    "Esse ensaio não instala o temporizador, não cria decisão na VPS e não comprova o canal permanente. Publicação manual anterior documentada em #1182."
+  ],
+  "blockers": [
+    "A raiz atual fica sob um diretório compartilhado. O publicador precisa de pai exclusivo e de um leitor autenticado fora do servidor."
+  ],
+  "next_actions": [
+    "Ensaiar no host com usuário restrito e o canal real antes de habilitar o temporizador. Não dar ao publicador acesso à pasta da Conta Abi."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A adoção consulta a autoridade de aprovação e preserva a ordem das versões."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais são distintos da validação no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem credenciais ou dados pessoais nos testes e no registro."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-site-promotion",
+      "status": "product-specific",
+      "rationale": "A verificação usa as páginas, a aprovação e o certificado do Abihub."
+    }
+  ]
+}

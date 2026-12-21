@@ -1,3 +1,7 @@
+### 2026-12-18 — Codex — ECO-1107 P24 importação
+- Ramo codex/p24-import-only sobre de3870d1. Preserva as duas notas, avisa sobre anexos omitidos e recusa pasta sobre arquivo antes de gravar.
+- 13/13 testes focais do cliente, incluindo UI headless. Mai revisa a sobreposição com #1147, #1141 e #1133. Sem release.
+
 ### 2026-10-24 — ChatGPT — UC-87.1 tokens e memória adaptativa
 - Progresso: remover cotas artificiais de registros e texto, recuperar progressivamente memórias por orçamento e janela do modelo; UI paginada nativa; testes de escala e diferentes janelas.
 - Base: main após PR #734, com aprovação de todos os 787 testes Core e 229 Client no ciclo anterior.

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261217-eco-s1-p00-eco-sync",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-17T21:23:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-p00-eco-sync-candidate-20261217",
+  "base_commit": "aec497a788aa898e2dc45d23c35804d5ebf61bd0",
+  "commit": "4e2f302b05010c1f4b1cc2d0bc0c282e30411cb2",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1159",
+  "files_changed": [
+    "tests/eco-sync-numa-contract/Adapter/HttpSyncAuthority.cs",
+    "tests/eco-sync-numa-contract/Adapter/SyncModel.cs",
+    "tests/eco-sync-numa-contract/Adapter/SyncRecords.cs",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261217-eco-s1-p00-eco-sync.json",
+    "ecosystem.json",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/VERSION",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+    "platform/eco-sync/global.json",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Ecosystem.Sync.Server.csproj",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Principals.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Program.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/StartupGuard.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Wire.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Ecosystem.Sync.MiniClient.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/MiniClient.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/CapacityTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCAuthorshipTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCBackupContentRestoreTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCIsolationAndConcurrencyTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCNetworkAndInputTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaCRecoveryTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDIdentityPersistenceTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDLocalPersistenceTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ServerTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/StartupGuardTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Invariants.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Raw.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/ServerProcess.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/TestHost.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/Support/Wire.cs",
+    "tests/eco-sync-numa-contract/NumaHttpContractTests.cs",
+    "tests/eco-sync-numa-contract/NumaSyncContractTests.csproj",
+    "tests/eco-sync-numa-contract/global.json"
+  ],
+  "work_completed": [
+    "Composição restrita do código e contrato Eco Sync de laboratório, independente dos produtos, com startup loopback e ADR aceito conforme #1113 7821415914.",
+    "Urbe é consumidor opcional apenas de laboratório: VaultWriter/VaultReader da biblioteca Core instalada no processo do teste e adaptador compilado somente no harness compartilhado. Nenhum arquivo do Product ou ligação ao runtime."
+  ],
+  "verification": [
+    {
+      "check": "Servidor/MiniClient/guarda",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "86/86 em 7d8ca782, .NET SDK 10.0.405 / runtime 10.0.16 com DOTNET_ROOT explícito para subprocessos; caso focal de limite 3/3. Evidência anterior à variante de cofre real; não comprova o novo head."
+    },
+    {
+      "check": "Numa Core/Kestrel/SQLite loopback",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1 em 7d8ca782; gravação, duplicata, leitura e isolamento via adaptador real. Não prova runtime Numa, dispositivo, UI ou release. Evidência anterior à variante de cofre real; não comprova o novo head."
+    },
+    {
+      "check": "Consistência de clone raso",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 em 7d8ca782, sem histórico completo nem snapshot de Issues. Evidência anterior à variante de cofre real; não comprova o novo head."
+    },
+    {
+      "check": "Alternativa de cofre real no commit aec497a7",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Numa Core 1/1 com dois cofres em disco e HTTP real; checker 22/22. Eco Sync primeira execução 86/87 (chunked 400/413), execução isolada 1/1 e segunda suíte 87/87. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7831857851"
+    },
+    {
+      "check": "Fixture UTF-8 chunked válida e suíte do head atualizado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "No SHA 4e2f302b: 10/10 nos casos focalizados de tamanho 413 e JSON inválido 400 (cinco rodadas), Eco Sync 87/87, Numa Core e dois cofres 1/1, consistência local 22/22. https://github.com/AbnerCruz/Ecosystem/issues/1113#issuecomment-7831927779"
+    }
+  ],
+  "known_issues": [
+    "Somente laboratório, tokens estáticos sintéticos sem acesso externo. Sem IdP, TLS operacional, conta real, deploy ou conclusão S1.",
+    "Em 4c450a0b, uma reexecução da suíte observou 400 onde a regressão preexistente esperava 413. Não reproduzido na execução final de 7d8ca782; fixture, contrato e limite inalterados.",
+    "A fixture antiga era também JSON inválido, permitindo 400 antes de consumir o limite. A nova fixture altera só o corpo sintético; a intermitência não reapareceu nas cinco repetições focalizadas e na suíte deste SHA."
+  ],
+  "blockers": [
+    "Aguardar CI direto do head documental atualizado e revisão independente; validação combinada pelo integrador ainda não observada."
+  ],
+  "next_actions": [
+    "Acompanhar CI do head atual e revalidação independente; encaminhar pelo integrador oficial apenas se os critérios forem atendidos."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "MiniClient é explicitamente laboratório; não classificado como Product no registry."
+    }
+  ]
+}

@@ -142,7 +142,9 @@ public sealed partial class Platform
         var policy = provider["cost_policy"] as string ?? "unknown";
         if (policy == "unknown") return (null, "cost_unknown: provider price is not declared; set cost_policy 'priced' or 'declared_free'");
         if (policy == "priced") amounts[(string)provider["currency"]!] = Cost(provider, estIn, maxOut);
-        var holds = new List<Hold>();
+        // A refusal is a normal return, so the caller commits the transaction.
+        // Validate every scope before writing the first hold.
+        var planned = new List<(Dictionary<string, object?> Account, string Unit, decimal Amount)>();
         foreach (var scope in BudgetScopes(c, tx, agentId))
             foreach (var (unit, amt) in amounts)
             {
@@ -151,12 +153,17 @@ public sealed partial class Platform
                 if ((string)acc["state"]! != "active") return (null, $"budget_suspended: account {acc["id"]} ({scope}, {unit}) is suspended");
                 var avail = Dec(acc["balance"]) - Dec(acc["reserved"]);
                 if ((long)acc["hard"]! == 1 && avail < amt) return (null, $"budget_insufficient: {scope} has {DecS(avail)} {unit}, step needs up to {DecS(amt)}");
-                var rid = Ids.New("res");
-                var updated = Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i AND version=$v", ("$r", DecS(Dec(acc["reserved"]) + amt)), ("$i", acc["id"]), ("$v", acc["version"]));
-                if (updated != 1) throw new DomainException("version_conflict", "Concurrent reservation; retry", 409);
-                Db.Exec(c, tx, "INSERT INTO reservations(id,account_id,amount,execution_id,created_at) VALUES($i,$a,$m,$e,$n)", ("$i", rid), ("$a", acc["id"]), ("$m", DecS(amt)), ("$e", execId), ("$n", Ids.Ts(Clock.Now)));
-                holds.Add(new Hold(rid, (string)acc["id"]!, amt, unit));
+                planned.Add((acc, unit, amt));
             }
+        var holds = new List<Hold>();
+        foreach (var (acc, unit, amt) in planned)
+        {
+            var rid = Ids.New("res");
+            var updated = Db.Exec(c, tx, "UPDATE resource_accounts SET reserved=$r, version=version+1 WHERE id=$i AND version=$v", ("$r", DecS(Dec(acc["reserved"]) + amt)), ("$i", acc["id"]), ("$v", acc["version"]));
+            if (updated != 1) throw new DomainException("version_conflict", "Concurrent reservation; retry", 409);
+            Db.Exec(c, tx, "INSERT INTO reservations(id,account_id,amount,execution_id,created_at) VALUES($i,$a,$m,$e,$n)", ("$i", rid), ("$a", acc["id"]), ("$m", DecS(amt)), ("$e", execId), ("$n", Ids.Ts(Clock.Now)));
+            holds.Add(new Hold(rid, (string)acc["id"]!, amt, unit));
+        }
         return (holds, null);
     }
 

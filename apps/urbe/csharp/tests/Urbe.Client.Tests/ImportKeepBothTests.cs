@@ -47,6 +47,40 @@ public sealed class ImportKeepBothTests
         Assert.Equal(1, plan.Unchanged);
     }
 
+    [Theory]
+    [InlineData(null, "a (importado).md")]
+    [InlineData("Notas", "A (importado).md")]
+    [InlineData("Notas", "a (IMPORTADO).MD")]
+    public async Task CopyNameRespectsIncomingNamesRegardlessOfCase(string? folder, string incoming)
+    {
+        static ImportSource Note(string path, string text) => new(path,
+            _ => ValueTask.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(text))));
+        var inspection = await ImportPipeline.InspectAsync(new ImportSelection([
+            Note("A.md", "nova"), Note(incoming, "outra")
+        ]), cancellationToken: TestContext.Current.CancellationToken);
+        var prefix = folder is null ? "" : folder + "/";
+        var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            { [prefix + "A.md"] = "original" };
+
+        var plan = ImportDocuments.Plan(inspection, current, folder);
+
+        Assert.Equal(2, plan.New.Count);
+        Assert.Equal(2, plan.New.Select(x => x.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Contains((prefix + incoming, "outra"), plan.New);
+        Assert.Contains((prefix + "A (importado 2).md", "nova"), plan.New);
+        Assert.Equal("original", Assert.Single(current).Value);
+    }
+
+    [Fact]
+    public async Task NoteWithSameNameAsEmptyFolderUsesFreeSiblingInTargetFolder()
+    {
+        var inspection = await Inspect("A.md", "nova");
+        var plan = ImportDocuments.Plan(inspection, new Dictionary<string, string>(), "Notas",
+            folders: ["notas/a.MD", "Notas/A (importado).md"]);
+        Assert.Equal(("Notas/A (importado 2).md", "nova"), Assert.Single(plan.New));
+        Assert.Empty(plan.Attachments);
+    }
+
     private static async Task<ImportInspection> Inspect(string path, string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

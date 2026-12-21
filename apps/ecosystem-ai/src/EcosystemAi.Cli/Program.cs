@@ -61,6 +61,8 @@ Sem --catalog nenhum projeto ou mensagem é salvo no disco.
   arquivos atuais (opt-in, potencialmente privados; até 16 arquivos de 16 KiB).
 --journal /pasta/privada salva eventos do Runtime (opt-in, em texto claro, fora do projeto).
 --show-run --journal /pasta/privada --run-id ID audita um run sem modelo ou rede.
+--show-budget --journal /pasta/privada --budget-cents N reaplica no ledger
+  em memória só o custo já conciliado. Não chama modelo, não grava e não refaz ferramenta.
 --use-history exige --catalog, --project-id e --session-id: reenvia até 10 mensagens
   anteriores da sessão ao provedor desta execução (opt-in, não é memória automática).
 Preços são fornecidos pelo operador; quando o provider nao devolve usage.cost,
@@ -90,6 +92,7 @@ histórico local existe somente mediante --catalog explícito.
         bool exportHtml = false;
         bool embedTextArtifacts = false;
         bool showRun = false;
+        bool showBudget = false;
         bool useHistory = false;
         for (var i = 0; i < args.Length; i++)
         {
@@ -107,6 +110,7 @@ histórico local existe somente mediante --catalog explícito.
             if (args[i] == "--export-html") { exportHtml = true; continue; }
             if (args[i] == "--embed-text-artifacts") { embedTextArtifacts = true; continue; }
             if (args[i] == "--show-run") { showRun = true; continue; }
+            if (args[i] == "--show-budget") { showBudget = true; continue; }
             if (args[i] == "--use-history") { useHistory = true; continue; }
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length
                 || args[i + 1].StartsWith("--", StringComparison.Ordinal) || !fields.TryAdd(args[i], args[++i]))
@@ -126,6 +130,24 @@ histórico local existe somente mediante --catalog explícito.
                 "--web-process-budget-cents", "--web-max-runs", "--agent-profile-id" };
             if (fields.Keys.Except(allowed, StringComparer.Ordinal).Any())
                 throw new ArgumentException("Parâmetro desconhecido.");
+            if (showBudget)
+            {
+                if (createProject || createSession || manageCatalog || webUi || webTasks || chatMode
+                    || listHistory || showHistory || exportHtml || embedTextArtifacts || showRun
+                    || useHistory || allowCreate || webWithHistory || webReviewTeams)
+                    throw new ArgumentException("--show-budget não combina com execução, gestão ou outra consulta.");
+                if (fields.Keys.Any(k => k is not ("--journal" or "--budget-cents")))
+                    throw new ArgumentException("--show-budget aceita apenas --journal e --budget-cents.");
+                var cents = long.Parse(Need("--budget-cents"), CultureInfo.InvariantCulture);
+                if (cents < 1) throw new ArgumentException("Orçamento total deve ser positivo.");
+                var budgetLedger = new InMemoryLedger(new WallClock(), "USD");
+                var budgetScope = new BudgetScope(BudgetScopeKind.Task, "journal-restore");
+                budgetLedger.SetLimits(budgetScope, new BudgetLimits(Total: new Money(cents, "USD")));
+                var restored = await JournalBudgetRestore.Apply(budgetLedger, budgetScope, "USD", Need("--journal"));
+                foreach (var line in JournalBudgetRestore.Describe(restored))
+                    Console.WriteLine(line);
+                return restored.Applied ? 0 : 1;
+            }
             if ((createProject ? 1 : 0) + (createSession ? 1 : 0) + (manageCatalog ? 1 : 0) + (chatMode ? 1 : 0) + (webUi ? 1 : 0) > 1)
                 throw new ArgumentException("Escolha apenas um modo de gestão do catálogo.");
             if (webUi)

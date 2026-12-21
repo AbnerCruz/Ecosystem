@@ -9,7 +9,7 @@ public sealed partial class HeadlessUiTests
 {
     private sealed class RewritingPlugin : IUrbePlugin
     {
-        public PluginManifest Manifest { get; } = new("revisor", "Revisor", "1.0", "Reescreve uma nota.", [PluginPermissions.WriteNotes]);
+        public PluginManifest Manifest { get; } = new("revisor", "Revisor", "1.0", "Reescreve uma nota.", [PluginPermissions.ReadNotes, PluginPermissions.WriteNotes]);
         public IPluginApi? Api { get; private set; }
         public void Start(IPluginApi api) => Api = api;
     }
@@ -36,14 +36,15 @@ public sealed partial class HeadlessUiTests
             view.AddPlugin(() => plugin);
             view.SetNativePlugin("revisor", true);
             Assert.NotNull(plugin.Api);
-            await plugin.Api!.WriteNoteAsync("Casa.md", "# Casa\n\nSegundo texto.\n");
+            Assert.Contains("Primeiro texto", plugin.Api!.ReadNote("Casa.md"));
+            await plugin.Api.WriteNoteAsync("Casa.md", "# Casa\n\nSegundo texto.\n");
             Dispatcher.UIThread.RunJobs();
             var history = Path.Combine(vault, ".urbe", "history.v2.json");
             for (int i = 0; i < 50 && !File.Exists(history); i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
             Assert.True(File.Exists(history), "a plugin rewrite did not keep a previous version");
             var saved = File.ReadAllText(history);
             Assert.Contains("Primeiro texto", saved);
-            Assert.Contains("\"by\":\"Revisor\"", saved);
+            Assert.Contains("\"by\":\"plugin:revisor\"", saved);
             Assert.Equal("# Casa\n\nSegundo texto.\n", File.ReadAllText(Path.Combine(vault, "Casa.md")));
             window.Close();
             return true;
