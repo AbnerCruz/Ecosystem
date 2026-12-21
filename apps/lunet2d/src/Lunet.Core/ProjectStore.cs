@@ -197,6 +197,14 @@ public sealed partial class ProjectStore
     {
         if (FindIdentityConflict(project.Manifest, Path.GetFileName(project.Files.Location)) is null)
             throw new ProjectException("Este projeto não possui conflito de identidade.");
+        // LUN-R21: a published PackageId must stay install/update-compatible; do not invent a new one.
+        if (GameIdentity.IsPublished(project.Manifest))
+        {
+            var locked = project.Manifest.PublishedPackageId!.Trim();
+            throw new ProjectException(
+                $"Não é possível separar a identidade depois da publicação. Este jogo foi publicado como \"{locked}\". " +
+                "Duplicar o jogo cria uma cópia com identidade nova; o original mantém o PackageId publicado.");
+        }
         string oldGameId = project.Manifest.GameId;
         string oldPackageId = project.Manifest.PackageId;
         try
