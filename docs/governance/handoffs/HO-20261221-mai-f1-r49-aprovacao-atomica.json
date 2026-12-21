@@ -1,0 +1,102 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f1-r49-aprovacao-atomica",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:05:51Z",
+  "agent": {
+    "id": "cursor-agent",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f1-r49-aprovacao-atomica-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/SPEC.md",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/tests/Institution.Tests/AtomicApprovalTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f1-r49-aprovacao-atomica.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: ConsumeApproval verifica hash, state=approved, expires_at > now e used_at IS NULL numa única UPDATE e exige rowsAffected == 1 antes do efeito (Mutate na mesma IMMEDIATE; External num Write que comita antes do handler).",
+    "FATO OBSERVADO: AtomicApprovalTests prova corrida (mutate e web.fetch externo), expiração com ManualClock (+8 dias sobre o prazo de 7), reuso e mismatch de parâmetros.",
+    "INFERÊNCIA: a fatia R49 de espera waiting_approval/missão blocked e instrução revisada permanece fora deste PR (AgentRunner/Worker reservados a #1202).",
+    "PROPOSTA: próxima fatia F1 pode ligar expiração de aprovação pendente a waiting/blocked sem reabrir o consumo atômico."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405. 97 total: 92 passed, 5 skipped (bubblewrap ausente neste host Linux). AtomicApprovalTests 4/4. Antes do ConsumeApproval, External_command_consumes_approval_before_effect falhava com 6 fetches; após a correção, 1 fetch e 1 sucesso."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks PASS (CHK-HANDOFFS incluído após este arquivo)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Com --base-root . --combined-root . e a lista de arquivos do PR: criticality=routine, requires_owner=false, critical_classes=[]. Sem --files o CLI aborta com path vazio (uso do integrador)."
+    }
+  ],
+  "known_issues": [
+    "Linux/CI com modelo ScriptedModel e SQLite descartável — não é aparelho Android nem provedor real (NN-017).",
+    "5 testes de sandbox/ferramenta pulados sem bwrap neste host.",
+    "Comando External: a aprovação é consumida antes do efeito; se o handler falhar depois do commit, a aprovação não volta (at-most-once intencional).",
+    "R49 completo no dossiê também pede espera com prazo em waiting_approval e instrução revisada — não implementados aqui; AgentRunner.cs/Worker.cs intocados (#1202)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar e deixar o integrador automático incorporar quando CI estiver verde.",
+    "Não editar AgentRunner.cs nem Worker.cs nesta frente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "docs/product-plans/institution/08-Matriz-de-capacidades-e-validacao.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/product-plans/institution/07-Seguranca-permissoes-e-integracoes.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma autoridade de uso da aprovação: UPDATE condicionada em used_at/state/hash/prazo com rowsAffected == 1."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base_commit, verificação e known_issues."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que Linux/CI não substitui aparelho Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes TDD + Check.cs; sem alegação DEVICE."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de boundary/contrato público; só endurecimento do consumo de aprovação já previsto em M05/R49."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "atomic-approval-consume",
+      "status": "product-specific",
+      "rationale": "Consumo atômico de aprovação vive no kernel de comandos da Mai (Platform.Execute); sem segundo consumidor real neste monorepo."
+    }
+  ]
+}
