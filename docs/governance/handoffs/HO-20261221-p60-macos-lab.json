@@ -18,12 +18,15 @@
     "tests/desktop-packaging/package-macos.py",
     "tests/desktop-packaging/test-package-macos.py",
     "tests/desktop-packaging/MACOS.md",
+    ".github/workflows/numa-dinamico-plataformas.yml",
     "docs/governance/handoffs/HO-20261221-p60-macos-lab.json"
   ],
   "work_completed": [
     "Recupera a sonda macOS da Mai em 4e864588521ead418b9485670d3251dce02ea6d9 sem duplicar os empacotadores Linux e Windows já integrados.",
     "Mantém a sonda em tests/desktop-packaging para não disparar release do Numa e exige a raiz explícita de um checkout Git limpo, como a sonda Windows vigente.",
     "Gera bundle de laboratório autocontido arm64 ou x64, arquivo determinístico, proveniência e SHA-256, sem conta Apple, notarização, instalação ou publicação.",
+    "Compõe explicitamente o workflow Linux de #1213 e executa dois builds do head em runners macOS nativos Intel e arm64, exigindo archives idênticos antes do smoke real de oito segundos.",
+    "Valida Info.plist, Mach-O, arquitetura nativa, LC_MAIN, checksum e ausência de assinatura de distribuição; guarda somente artifacts temporários de revisão.",
     "Documenta a fronteira da DEC-0075-B: esta sonda não substitui macOS assinado nem iOS, que continuam adiados até autorização da conta Apple."
   ],
   "verification": [
@@ -41,13 +44,17 @@
     }
   ],
   "known_issues": [
-    "A bancada não possui SDK .NET; esta rodada não gerou o bundle real nem executou Numa no macOS. As fixtures Mach-O não são executáveis de produto.",
+    "A bancada local não possui SDK .NET nem macOS; a compilação e o smoke reais dependem dos jobs macos-15-intel e macos-15 no CI do head exato.",
     "O bundle usa identidade reservada de laboratório e nenhuma assinatura de distribuição. Não é release nem artefato instalável suportado.",
+    "O smoke direto não prova instalação pelo Finder, Gatekeeper em máquina externa, notarização, integração de menu/dock nem retomada de vault do usuário.",
     "DEC-0075-B adia iOS e macOS assinado até existir conta Apple autorizada; portanto esta entrega reduz a lacuna de empacotamento, mas não fecha P60/P62 nessas plataformas."
   ],
-  "blockers": [],
+  "blockers": [
+    "A fatia reutiliza o workflow introduzido por #1213 e deve ser reconciliada após a integração dessa base, sem duplicar a prova Linux."
+  ],
   "next_actions": [
-    "Executar a sonda em runner macOS sobre o SHA candidato e conferir o bundle e o hash sem publicar.",
+    "Concluir os dois jobs nativos do CI no SHA candidato e corrigir qualquer sidecar, não determinismo ou falha de abertura real sem publicar.",
+    "Depois de #1213 integrar, reconciliar este PR com main e preservar apenas o delta macOS.",
     "Manter iOS e macOS assinado fora da publicação enquanto a condição de DEC-0075-B não mudar.",
     "Consolidar as evidências Android, Windows, Linux, macOS-lab e Web na matriz P60 sem chamar sonda de release."
   ],
@@ -96,9 +103,11 @@
     }
   ],
   "criticality": {
-    "declared": "routine",
-    "classes": [],
-    "reason": "Apenas sonda e documentação em tests/ e handoff; sem workflow, chave, canal, versão ou produção."
+    "declared": "critical",
+    "classes": [
+      "control-plane"
+    ],
+    "reason": "Acrescenta jobs macOS ao workflow de CI multiplataforma; continua sem chave, canal, versão ou produção."
   },
   "cost": "Sem serviço pago, conta Apple, runner contratado ou publicação.",
   "reuse_assessment": [
