@@ -40,3 +40,17 @@ o canal externo autenticado do operador, inclusive para repetição do evento.
 Não substituir por leitura local, atestado do servidor ou resposta simulada.
 A notificação, o registro, a bancada Android e a leitura externa devem existir
 antes da ativação. Esta integração não cria um serviço ou nova porta.
+
+## Descoberta automática
+
+O temporizador do operador chama `reconcile.poll_registry` na inicialização e
+a cada ciclo. Passar o descritor fixo e a identidade do registro, o diretório
+do site, o diário privado, o localizador da bancada, a consulta HTTPS externa
+autenticada e o piso histórico. O ciclo escolhe o maior versionCode aprovado.
+Duas aprovações distintas para o mesmo código interrompem a troca. A entrada
+só é processada depois de confirmar o registro pelo descritor confiável.
+Uma falha de leitura não é revogação. O ciclo seguinte repete uma entrega
+interrompida. Uma revogação explícita da versão ativa exige retirada, com
+releitura sob trava e confirmação externa. Em repouso verifica a cópia
+local e o diário sem baixar repetidamente o APK. Não emite nova confirmação
+externa em repouso. O módulo não provisiona o temporizador nem credenciais.
