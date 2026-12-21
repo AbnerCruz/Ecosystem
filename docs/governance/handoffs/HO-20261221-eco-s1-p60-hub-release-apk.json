@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-eco-s1-p60-hub-release-apk",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T14:04:51Z",
+  "timestamp": "2026-12-21T14:08:12Z",
   "agent": {
     "id": "codex-p60-android",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "codex/p60-hub-android-release-20261221",
   "base_commit": "3ce9322265af14d546c8116576118d1d3a3c6fc3",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1222",
   "files_changed": [
     ".github/workflows/hub-ci.yml",
     ".github/workflows/hub-release.yml",
