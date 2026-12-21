@@ -207,4 +207,45 @@ public sealed partial class Platform
             Db.Exec(c, tx, "UPDATE reservations SET state='released', settled_at=$n WHERE id=$i", ("$n", Ids.Ts(Clock.Now)), ("$i", h.ReservationId));
         }
     }
+
+    /// <summary>
+    /// F1 R12: after an expired lease is reclaimed, any still-<c>held</c> reservation for that
+    /// execution belongs to a dead fence. Usage is uncertain (the process may have died after the
+    /// provider was called), so settle the full hold under the P31 unknown-usage rule — never
+    /// release it as free. Leaves <c>reserved</c> coherent without a schema change.
+    /// </summary>
+    internal void ReconcileOrphanedHolds(SqliteConnection c, SqliteTransaction tx, string execId)
+    {
+        var rows = Db.Rows(c, tx, """
+            SELECT r.id AS reservation_id, r.account_id, r.amount, a.unit
+            FROM reservations r
+            JOIN resource_accounts a ON a.id = r.account_id
+            WHERE r.execution_id = $e AND r.state = 'held'
+            """, ("$e", execId));
+        if (rows.Count == 0) return;
+
+        var providerId = Db.Scalar(c, tx, "SELECT provider_id FROM executions WHERE id=$i", ("$i", execId)) as string;
+        var provider = providerId == null ? null : Db.Row(c, tx, "SELECT * FROM providers WHERE id=$i", ("$i", providerId));
+        provider ??= new Dictionary<string, object?> { ["id"] = "unknown", ["cost_policy"] = "unknown" };
+
+        var holds = rows.Select(r => new Hold(
+            (string)r["reservation_id"]!,
+            (string)r["account_id"]!,
+            Dec(r["amount"]),
+            (string)r["unit"]!)).ToList();
+        Settle(c, tx, execId, holds, provider, null, null, null);
+
+        var usage = J.O(Db.Scalar(c, tx, "SELECT usage FROM executions WHERE id=$i", ("$i", execId)) as string);
+        usage["model_calls"] = (usage["model_calls"]?.GetValue<long>() ?? 0) + 1;
+        usage["unknown_usage_calls"] = (usage["unknown_usage_calls"]?.GetValue<long>() ?? 0) + 1;
+        var now = Ids.Ts(Clock.Now);
+        Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
+            ("$u", J.S(usage)), ("$n", now), ("$i", execId));
+        LogExec(c, tx, execId, "reservation_reconciled", new JsonObject
+        {
+            ["held"] = holds.Count,
+            ["policy"] = "uncertain_usage",
+            ["note"] = "orphaned held reservation settled as uncertain after lease recovery",
+        }, now);
+    }
 }

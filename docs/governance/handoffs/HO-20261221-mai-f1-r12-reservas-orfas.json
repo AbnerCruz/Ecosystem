@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f1-r12-reservas-orfas",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:10:31Z",
+  "agent": {
+    "id": "cursor-mai-f1-r12",
+    "kind": "ai-agent",
+    "session": "bc-695ffaf9-b1d1-5219-a401-2803ce672f35"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f1-r12-reservas-orfas-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": "e4c5dc7666213227bf54034d5042acbe066b15a9",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/DurableCancellationTests.cs",
+    "apps/institution/tests/Institution.Tests/OrphanReservationTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f1-r12-reservas-orfas.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: kill -9 entre reserva e liquidação deixava reservations.state='held' e reserved inflado após retomada de lease expirado (Worker.TryClaim só recuperava a execução).",
+    "FATO OBSERVADO: em TryClaim, quando a execução anterior estava running, ReconcileOrphanedHolds liquida holds órfãs com a regra P31 de uso incerto (Settle com tokens nulos → consumption_unknown), zera held e deixa reserved coerente; sem mudança de esquema.",
+    "FATO OBSERVADO: lease ativo com hold válido não é tocado por outro worker (TryClaim retorna null).",
+    "FATO OBSERVADO: suite Institution.Tests 90 passed / 5 skipped (bubblewrap) / 0 failed; Check.cs 22 PASS; integration-gates criticality=routine.",
+    "INFERÊNCIA: liquidar como uso incerto (nunca liberar como gratuito) é a escolha conservadora correta quando o processo pode ter morrido após despachar o provedor — alinhada a P31 UnknownOutcome.",
+    "PROPOSTA (fora desta fatia): DP-MAI-05 — 'sem conta aplicável = ilimitado implícito' em Commands.Resources.cs:152 permanece intocado."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test apps/institution/tests/Institution.Tests (incl. OrphanReservationTests kill -9 e lease ativo)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405. total 95, succeeded 90, failed 0, skipped 5 (bubblewrap). OrphanReservationTests: 2/2. DurableCancellationTests.Cancelled_job_refuses_accounting_from_an_obsolete_fence atualizado para esperar consumption_unknown do reclaim R12 e FenceLost do fence obsoleto.",
+      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks PASS.",
+      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "criticality=routine; requires_owner=false; components institution+ecosystem (handoff); sem classes extreme.",
+      "tested_commit": "e4c5dc7666213227bf54034d5042acbe066b15a9"
+    }
+  ],
+  "known_issues": [
+    "FATO: Linux/CI com SQLite e ScriptedModel — não é aparelho Android nem IA real (NN-017). Cinco testes de sandbox/extensão skipped sem bubblewrap.",
+    "FATO: DP-MAI-05 fora do escopo — 'sem conta aplicável = continue' (Commands.Resources.cs ~152) não alterado; continua ilimitado implícito até decisão do proprietário.",
+    "FATO: política conservadora pode debitar a reserva inteira mesmo se o kill ocorreu antes do despacho ao provedor (uso incerto; alinhado a P31).",
+    "INFERÊNCIA: PR #1202 (RequireEventAuthority / início de RunStepAsync) não se sobrepõe às linhas tocadas em TryClaim e Commands.Resources; risco de conflito baixo se ambos integrarem.",
+    "Não validado em VPS/systemd nem com provedor real; restore em máquina nova continua lacuna de MAI-R22."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI do PR e estado combinado com a main; integrar via integrador automático se verde.",
+    "Fatia F1 seguinte (aprovações/missão blocked) independente de DP-MAI-05."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "docs/product-plans/institution/08-Matriz-de-capacidades-e-validacao.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "reservations.state/created_at existentes continuam a autoridade de hold; sem segunda tabela ou flag paralela."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base_commit, evidência de testes e known_issues honestos."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de boundary/esquema; política de liquidação incierta reutiliza Settle já aprovado (P31)."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara ausência de DEVICE/Android e IA real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes TDD com kill -9 real e lease ativo; Check.cs e gates locais."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Correção local no Worker/Platform existentes; sem runtime ou package novo."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "orphan-held-reservation-reconcile",
+      "status": "product-specific",
+      "rationale": "Reconciliação amarrada ao lease/fence e ao modelo de orçamento da Mai; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
+}
