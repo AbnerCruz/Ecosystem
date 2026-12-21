@@ -55,6 +55,9 @@ class MacPackageTests(unittest.TestCase):
         notice = self.publish / "Readers/Ocr/LICENSE"
         notice.parent.mkdir(parents=True)
         notice.write_bytes(b"reader license preserved")
+        third_party = self.publish / "ThirdPartyNotices/Avalonia-MIT.txt"
+        third_party.parent.mkdir(parents=True)
+        third_party.write_bytes(b"Avalonia license preserved")
         loader = self.publish / "runtimes/win-arm64/native/WebView2Loader.dll"
         loader.parent.mkdir(parents=True)
         loader.write_bytes(b"Windows-only loader absent from macOS bundle")
@@ -76,6 +79,8 @@ class MacPackageTests(unittest.TestCase):
         self.assertFalse(any(bundle.rglob("WebView2Loader.dll")))
         self.assertEqual((contents / "Resources/Readers/Ocr/LICENSE").read_bytes(),
                          notice.read_bytes())
+        self.assertEqual((contents / "Resources/ThirdPartyNotices/Avalonia-MIT.txt").read_bytes(),
+                         third_party.read_bytes())
 
     def test_does_not_make_a_bundle_that_drops_unexpected_runtime_sidecars(self):
         make_macho(self.publish / "Urbe", 0x0100000C)

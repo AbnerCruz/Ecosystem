@@ -78,6 +78,7 @@ def create_bundle(published, bundle, arch, commit, sdk):
             continue
         if entry.is_file() and (
                 name in {"Microsoft.Web.WebView2.Core.xml", "Readers/provenance.json"}
+                or rel.parts[0] == "ThirdPartyNotices"
                 or (rel.parts[0] == "Readers" and ("LICENSE" in entry.name or "notices" in entry.name))):
             resource_paths.append(rel)
             continue
