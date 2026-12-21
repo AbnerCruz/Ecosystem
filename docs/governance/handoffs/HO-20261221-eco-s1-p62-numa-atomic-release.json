@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-eco-s1-p62-numa-atomic-release",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:12:00Z",
+  "agent": {
+    "id": "codex-p62-release",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p62-numa-atomic-release-20261221",
+  "base_commit": "af2c19631bdb5ca715d23015ba3b7a8a8c3cbec2",
+  "commit": "003201aa0fa6e691d9c2527d076de3335fda3e48",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1226",
+  "files_changed": [
+    ".github/workflows/urbe-csharp-mobile-release.yml",
+    "apps/urbe/csharp/tools/verify-native-release.py",
+    "tests/release-integrity/test-urbe-native-release.py",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/handoffs/HO-20261221-eco-s1-p62-numa-atomic-release.json"
+  ],
+  "work_completed": [
+    "P62 · Android e Windows deixam de publicar em momentos diferentes. Os dois jobs agora só produzem artefatos privados e sem permissão de escrita no repositório.",
+    "P62 · O publicador gera manifesto ligado ao commit, hashes, package id e certificado Android, cria rascunho completo, baixa todos os assets e só promove depois da verificação falha-fechada.",
+    "P62 · Reexecuções conferem releases existentes sem substituir assets. Releases modernas exigem manifesto; as legadas são aceitas somente com o conjunto histórico exato e checksums válidos.",
+    "Coordenação · Este PR está empilhado sobre o empacotador Linux P60 do #1213. O #1227 deve ser reempilhado depois deste publisher e entregar Linux como terceiro artefato privado ao mesmo job de publicação; não pode anexar Linux depois que a release já ficou pública."
+  ],
+  "verification": [
+    {
+      "check": "PYTHONDONTWRITEBYTECODE=1 python3 tests/release-integrity/test-urbe-native-release.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "003201aa0fa6e691d9c2527d076de3335fda3e48",
+      "evidence": "6/6: manifesta origem e certificado, recusa bytes adulterados, checksum malformado, ZIP inseguro, executável Windows que não seja PE x64, asset extra e commit divergente; prova também a ordem rascunho → leitura → publicação."
+    },
+    {
+      "check": "node apps/urbe/tests/workflows.mjs && node apps/urbe/tools/check-workflows.mjs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "003201aa0fa6e691d9c2527d076de3335fda3e48",
+      "evidence": "Os verificadores oficiais confirmaram a separação entre integração e publicação."
+    },
+    {
+      "check": "PyYAML safe_load e git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "003201aa0fa6e691d9c2527d076de3335fda3e48",
+      "evidence": "Workflow parseia como YAML e o delta não contém erro de whitespace."
+    },
+    {
+      "check": "Instalação, abertura, salvamento, reabertura e atualização Android/Windows dos assets gerados",
+      "kind": "human",
+      "result": "pending",
+      "object": "urbe-csharp-mobile-release",
+      "critical": true,
+      "evidence": "Esta entrega valida o portão e as embalagens; não alega execução em aparelho Android ou host Windows."
+    }
+  ],
+  "known_issues": [
+    "Nenhuma release, tag, estágio, versão, certificado ou chave foi alterado. O workflow modificado só executará pelo fluxo oficial após integração.",
+    "O certificado Android deste canal continua sendo a identidade beta pública já normatizada, não uma chave privada de loja.",
+    "O empacotador Linux está em #1213. O wiring de #1227 ainda conflita semanticamente com o publisher atômico: deve ser reempilhado e convertido em produtor privado antes da promoção única. iOS/macOS assinados e Web não foram inventados contra DEC-0075-B; instalação e uso reais por plataforma continuam pendentes."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar CI empilhado sobre #1213 e revisar o estado combinado sem promover release nesta branch.",
+    "Reempilhar #1227 sobre #1226: Linux deve produzir artifact privado; o publisher único deve esperar Android, Windows e Linux, incluir o tar/checksum no manifesto/rascunho/readback e só então promover. A checagem tag→SHA ocorre no publisher, antes da promoção; remover o upload Linux posterior.",
+    "Depois da integração e de uma nova versão autorizada, observar o workflow oficial criar o rascunho, conferir o manifesto/readback e publicar uma única release completa.",
+    "Executar as provas humanas Android e Windows sobre os assets dessa release; registrar separadamente Linux e as decisões reservadas das plataformas Apple/Web."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/adr/0019-releases-diretas-dos-products.md",
+    "docs/distribution/direct-releases.md",
+    "https://github.com/AbnerCruz/Ecosystem/issues/1113",
+    "https://github.com/AbnerCruz/Ecosystem/pull/1213",
+    "https://github.com/AbnerCruz/Ecosystem/pull/1227"
+  ],
+  "invariants": [
+    {
+      "id": "NN-014",
+      "evidence": "A versão continua vindo de Urbe.Android.csproj e o fluxo não altera estágio nem numeração."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes de manifesto e workflow estão separados da instalação e uso humanos ainda pendentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A publicação futura exige os dois artefatos, hashes, manifesto, leitura remota do rascunho e promoção explícita."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Os pacotes nativos permanecem standalone e não dependem do plano de controle para abrir."
+    }
+  ],
+  "cost": "Sem serviços pagos, publicação ou alteração de produção.",
+  "reuse_assessment": [
+    {
+      "subject": "numa-native-release-verifier",
+      "status": "product-specific",
+      "rationale": "Nomes, package id, certificado e layouts pertencem ao canal nativo legado do Numa/Urbe; uma abstração multi-Product esconderia controles específicos sem segundo consumidor."
+    }
+  ]
+}
