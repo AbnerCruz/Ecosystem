@@ -18,6 +18,8 @@ institution restore arquivo.tar.gz --data /pasta/vazia [--passphrase-file f]
 
 O backup é feito também pelo app, em Gestão → Backup, com senha opcional (AES-GCM, PBKDF2). A restauração só aceita uma pasta vazia e inicia com o despacho pausado. Os hashes do manifesto são verificados.
 
+A restauração materializa e migra o estado em uma pasta temporária no mesmo volume e só a move para a raiz final depois de todas as verificações. Banco inválido ou migração falha não deixam uma instância parcial ocupando o destino; a cópia anterior permanece intocada e a operação pode ser repetida.
+
 ## Atualização e rollback
 
 Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Para voltar, use `rollback.sh`. Se o banco já tiver sido migrado, restaure o backup pré-atualização.

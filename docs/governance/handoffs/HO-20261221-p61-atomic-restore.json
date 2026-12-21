@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p61-atomic-restore",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:34:00Z",
+  "agent": {
+    "id": "codex-p61-audit",
+    "kind": "ai-agent"
+  },
+  "task_id": "P61-3",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/p61-atomic-restore-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Operations.cs",
+    "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/governance/handoffs/HO-20261221-p61-atomic-restore.json"
+  ],
+  "work_completed": [
+    "A restauração valida, migra e pausa o despacho em uma raiz temporária no mesmo volume antes de promover o estado ao destino final.",
+    "Falha estrutural do banco ou da migração remove a raiz temporária e não deixa um destino parcial que impeça nova tentativa.",
+    "A promoção mantém a recusa de destino ocupado e revalida a raiz final imediatamente antes do movimento atômico.",
+    "Uma regressão constrói um backup cujo banco inválido tem hash coerente no manifesto e prova que a falha preserva o destino vazio."
+  ],
+  "verification": [
+    {
+      "check": "Whitespace e inspeção estática do delta",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "git diff --check; revisão do caminho Restore e da regressão"
+    },
+    {
+      "check": "Institution.Tests / OperationsTests no head exato",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O executor local não possui SDK .NET; institution-ci deve compilar e executar a regressão antes de integração."
+    }
+  ],
+  "known_issues": [
+    "A prova é local/CI e não equivale a restauração na Qnax nem a teste de falha física de energia durante Directory.Move.",
+    "A promoção usa rename no mesmo volume; configuração que atravesse volumes continua inválida por construção porque a raiz temporária é criada ao lado do destino.",
+    "Backup off-host e retenção permanecem fora desta fatia."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar Institution.Tests e consistency no estado combinado com a main.",
+    "Reconciliar semanticamente com #1225 se ele integrar primeiro; as provas são complementares.",
+    "Manter qualquer implantação real fora desta fatia até os gates P61 correspondentes."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/definition-of-done.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A raiz promovida continua sendo a única autoridade; estado temporário nunca é exposto como instância restaurada."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, delta, verificação pendente e limites estão registrados neste handoff."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Manifesto, regras do Product, plano P61 e documentação operacional foram consultados diretamente."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A mudança opera somente em filesystem local, sem rede, credenciais ou ampliação de permissões."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste automatizado pendente não é apresentado como Qnax, produção ou falha física real."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A conclusão é limitada à atomicidade lógica da restauração e depende do CI no head exato."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-atomic-restore",
+      "status": "product-specific",
+      "rationale": "A transação operacional pertence ao formato, migrações e raiz de dados da Mai; não cria abstração compartilhada."
+    }
+  ],
+  "criticality": {
+    "declared": "routine"
+  }
+}

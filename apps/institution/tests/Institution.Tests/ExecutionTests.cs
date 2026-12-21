@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -359,6 +360,38 @@ public class OperationsTests
         // Single scheduler per data dir
         using var w1 = new Worker(p2); w1.AcquireSingleton();
         using var w2 = new Worker(p2); Assert.Throws<InvalidOperationException>(() => w2.AcquireSingleton());
+    }
+
+    [Fact]
+    public void Failed_restore_never_leaves_a_partial_target_that_blocks_retry()
+    {
+        using var t = new Inst();
+        var backup = t.P.ExportBackup(null);
+        var root = Directory.CreateTempSubdirectory("institution-restore-failure-").FullName;
+        var unpacked = Path.Combine(root, "unpacked");
+        Directory.CreateDirectory(unpacked);
+        using (var input = File.OpenRead(backup))
+        using (var gzip = new GZipStream(input, CompressionMode.Decompress))
+            TarFile.ExtractToDirectory(gzip, unpacked, overwriteFiles: false);
+
+        var database = Path.Combine(unpacked, "db", "institution.db");
+        File.WriteAllText(database, "not a sqlite database");
+        var manifestPath = Path.Combine(unpacked, "manifest.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+        var databaseEntry = manifest["files"]!.AsArray().Single(file =>
+            file!["path"]!.ToString() == "db/institution.db")!.AsObject();
+        databaseEntry["sha256"] = Ids.Sha256(File.ReadAllBytes(database));
+        databaseEntry["size"] = new FileInfo(database).Length;
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+        var corrupt = Path.Combine(root, "corrupt.tar.gz");
+        using (var output = File.Create(corrupt))
+        using (var gzip = new GZipStream(output, CompressionLevel.NoCompression))
+            TarFile.CreateFromDirectory(unpacked, gzip, includeBaseDirectory: false);
+
+        var target = Path.Combine(root, "restored");
+        Assert.ThrowsAny<Exception>(() => Platform.Restore(corrupt, target, null));
+        Assert.True(!Directory.Exists(target) || !Directory.EnumerateFileSystemEntries(target).Any());
     }
 
     [Fact] // A24

@@ -95,8 +95,11 @@ public sealed partial class Platform
     /// <summary>Restores into an EMPTY data directory, verifying every hash. Dispatch starts paused for review.</summary>
     public static JsonObject Restore(string archive, string targetDataDir, string? passphrase)
     {
-        if (Directory.Exists(targetDataDir) && Directory.EnumerateFileSystemEntries(targetDataDir).Any()) throw new DomainException("target_not_empty", "Restore target must be an empty directory");
+        var target = Path.GetFullPath(targetDataDir);
+        if (File.Exists(target) || Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+            throw new DomainException("target_not_empty", "Restore target must be an empty directory");
         var staging = Directory.CreateTempSubdirectory("inst-restore-").FullName;
+        string? materialized = null;
         try
         {
             var bytes = File.ReadAllBytes(archive);
@@ -113,11 +116,17 @@ public sealed partial class Platform
                 if (!full.StartsWith(staging + Path.DirectorySeparatorChar)) throw new DomainException("invalid_backup", "Path escape in manifest");
                 if (!File.Exists(full) || Ids.Sha256(File.ReadAllBytes(full)) != f["sha256"]!.ToString()) throw new DomainException("hash_mismatch", $"Hash mismatch for {rel}");
             }
-            Directory.CreateDirectory(targetDataDir);
-            File.Copy(Path.Combine(staging, "db", "institution.db"), Path.Combine(targetDataDir, "institution.db"));
-            CopyDir(Path.Combine(staging, "artifacts"), Path.Combine(targetDataDir, "artifacts"));
-            CopyDir(Path.Combine(staging, "workspaces"), Path.Combine(targetDataDir, "workspaces"));
-            var db = new Db(Path.Combine(targetDataDir, "institution.db"));
+            // Materialize and migrate beside the destination first. A bad database or failed
+            // migration must not leave a half-restored, non-empty data root that blocks retry.
+            var parent = Directory.GetParent(target)?.FullName
+                ?? throw new DomainException("invalid_target", "Restore target must have a parent directory");
+            Directory.CreateDirectory(parent);
+            materialized = Path.Combine(parent, $".{Path.GetFileName(target)}.restore-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(materialized);
+            File.Copy(Path.Combine(staging, "db", "institution.db"), Path.Combine(materialized, "institution.db"));
+            CopyDir(Path.Combine(staging, "artifacts"), Path.Combine(materialized, "artifacts"));
+            CopyDir(Path.Combine(staging, "workspaces"), Path.Combine(materialized, "workspaces"));
+            var db = new Db(Path.Combine(materialized, "institution.db"));
             var counts = new JsonObject();
             db.Write((c, tx) =>
             {
@@ -130,10 +139,23 @@ public sealed partial class Platform
                 foreach (var t in new[] { "organizations", "agents", "missions", "messages", "artifacts", "knowledge", "grants" }) counts[t] = Convert.ToInt64(Db.Scalar(c, tx, $"SELECT COUNT(*) FROM {t}"));
                 return 0;
             });
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (File.Exists(target) || Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                throw new DomainException("target_not_empty", "Restore target stopped being empty");
+            if (Directory.Exists(target)) Directory.Delete(target);
+            Directory.Move(materialized, target);
+            materialized = null;
             return new JsonObject { ["restored"] = true, ["instance_id"] = manifest["instance_id"]?.DeepClone(), ["files_verified"] = listed.Count, ["counts"] = counts, ["dispatch_paused"] = true,
                 ["next"] = "Reconfigure provider secrets, review interrupted executions, then resume dispatch (instance.set_dispatch paused=false). Keep the source instance stopped: never run two schedulers on the same state." };
         }
-        finally { Directory.Delete(staging, true); }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            finally
+            {
+                if (materialized is not null && Directory.Exists(materialized)) Directory.Delete(materialized, true);
+            }
+        }
     }
 
     private static byte[] Encrypt(byte[] plain, string pass)
