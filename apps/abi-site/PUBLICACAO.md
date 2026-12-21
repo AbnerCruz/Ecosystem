@@ -73,6 +73,53 @@ o cadastro e a avaliação dos avisos de instalação continuam separados.
   `check-pilot-launch.sh`. O campo `probe_sha256` distingue revisões que emitem
   as mesmas linhas de sucesso. Alterar o APK ou o verificador exige nova prova.
 
+## Consumir notificações de aprovação
+
+O operador pode conectar a notificação do registro autenticado à função
+`approved_event.consume_approved(journal, notification, lookup, work_for, transfer, get, after_version_code=...)`.
+A notificação é `ApprovedReleaseEvent(sha256, approval_reference)`: uma referência,
+não uma aprovação. Tags, releases do GitHub, resultado de CI, arquivos enviados e
+booleanos não autorizam publicação. O consumidor busca a aprovação vigente pelo
+hash e exige a referência exata. `work_for(approval)` resolve a saída privada da
+bancada por meio do operador; o evento nunca fornece o caminho.
+
+Use um diretório dedicado, privado (modo 0700), persistente, fora da raiz servida,
+exclusivo do escritor autorizado. O cursor local de entrega não é uma autoridade
+de aprovação. Ele registra o maior versionCode **tentado** depois de conferida a
+aprovação e a árvore, o hash do APK, a impressão da evidência e a fase. O operador
+fornece `after_version_code` a partir do histórico autorizado anterior ao início
+do consumidor (no mínimo 6, versão inelegível do incidente); nunca a partir de uma
+notificação. Não iniciar com cursor recriado ou piso arbitrariamente menor após
+perda do histórico: reconciliar primeiro o maior código já publicado/tentado.
+Preservar o cursor nos reinícios.
+
+O lock de diretório serializa as entregas. O cursor é substituído atomicamente e
+sincronizado em disco antes da transferência; uma queda entre troca pública e
+ACK permite repetir exatamente a mesma aprovação pelo receptor idempotente.
+Uma tentativa nova pendente reserva sua versão, recusando versões inferiores e
+bytes/evidência conflitantes com igual versionCode, mesmo que o site fique sem APK.
+Assim uma tentativa mais nova que falha pode impedir a publicação de uma anterior:
+repetir/reconciliar a candidata nova em vez de fazer downgrade por um evento
+atrasado. O retorno interno a uma versão anterior ainda aprovada, estritamente
+para recuperação de uma troca malsucedida, continua regido por `activate`.
+
+A duplicata de uma entrega já confirmada não reenvia os arquivos: reconsulta a
+aprovação, a árvore privada retida e todos os GET externos. Se divergirem, a
+operação fica sem confirmação; não sobrescreve um estado externo desconhecido.
+O consumidor só devolve o hash após os GET e a aprovação vigente; o adaptador
+de eventos deve reconhecer sucesso somente nesse retorno. Em falha transitória
+ou perda de ACK, repetir a mesma notificação. Um evento sem aprovação, obsoleto
+ou conflitante não é elegível. A revogação tem sua própria operação de retirada;
+este consumidor não é uma sonda contínua de revogações.
+
+O código não instala serviço nem cria webhook, credenciais, registro de
+aprovação, mecanismo de assinatura ou conexão ao ambiente real. O adaptador
+autenticado de eventos, a identificação do histórico/piso, a localização da
+bancada, transferência e GET externo autorizado têm de ser conectados pela operação
+antes de afirmar publicação automática em produção. Os testes usam os
+`send_approved` e `activate` reais, com diretórios temporários, Android simulado
+e HTTP loopback — sem APK real ou site público.
+
 ## Falhas e limites
 
 O site pode iniciar sem download. A operação `withdraw_v6(base, get)` retira
