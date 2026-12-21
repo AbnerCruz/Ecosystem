@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-cache-atomico",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T09:40:36.996Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "96f1a0dc3a239a334c5871244010c9c14d0f9249",
+  "commit": "534f042ed896a3ca74784d5b1fb42157b254d018",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/tests/Hub.Tests/SnapshotPolicyTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-cache-atomico.json"
+  ],
+  "work_completed": [
+    "A atualização da Biblioteca prepara, relê e substitui o arquivo de cache no diretório privado fora da interface. Escritores do processo são serializados e conferem cancelamento antes da troca. A Activity verifica novamente se a consulta está vigente antes de exibir ou avaliar autorizações."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests em Release e Debug, .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "534f042ed896a3ca74784d5b1fb42157b254d018",
+      "evidence": "Três regressões em 16 testes de SnapshotPolicy com a gravação direta extraída da Activity. Após a correção, 324/324 passaram em cada configuração. Leitor já aberto conserva o catálogo anterior, falha na preparação preserva o arquivo, temporário interrompido pode ser reutilizado e operação cancelada não troca o catálogo."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1197/checks"
+    }
+  ],
+  "known_issues": [
+    "Teste em sistema de arquivos local. Não prova desempenho no Android, persistência após perda de energia ou causa do timeout da alfa."
+  ],
+  "blockers": [
+    "Composição sobre #1178. Sem promoção do APK."
+  ],
+  "next_actions": [
+    "Validar abertura com cache, sem cache e retomada após recriação no Android. Manter a confiança de instalação separada do catálogo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Cache nunca autoriza instalação e não substitui fonte atual."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste do núcleo separado da prova Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Casos reproduzíveis com dados sintéticos e nenhuma afirmação de publicação."
+    }
+  ]
+}
