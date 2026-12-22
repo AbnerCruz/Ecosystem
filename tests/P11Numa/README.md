@@ -102,3 +102,29 @@ o sujeito esperado, `client_id` do Numa, exatamente a audience P12 e
 navegador do Hub, reabertura e renovação em Keystore próprio. Os testes
 deste diretório usam um substituto local do CLI e não comprovam emissão
 de tokens no realm, App Links ou instalação.
+
+### Pré-validação estática do APK já assinado
+
+Use ferramentas Android oficiais instaladas na bancada. A cópia do
+`assetlinks.json` deve vir de
+`/.well-known/assetlinks.json` no HTTPS do host aprovado, com origem e
+SHA-256 registrados pelo operador. O verificador não faz GET nem atesta
+de onde veio a cópia. O pacote, versão, manifesto, certificado único e
+associação são conferidos contra as entradas revisadas, sem imprimir
+caminhos, host ou certificado.
+
+```bash
+python3 tests/P11Numa/verify-apk.py "$work/NumaAndroid.profile" "$signed_apk" \
+  --profile-sha256 "$reviewed_profile_sha256" \
+  --version-code "$reviewed_version_code" --version-name "$reviewed_version_name" \
+  --assetlinks "$operator_assetlinks" --assetlinks-origin "$reviewed_https_origin" \
+  --assetlinks-sha256 "$reviewed_assetlinks_sha256"
+python3 tests/P11Numa/test-verify-apk.py -v
+```
+
+Se necessário forneça os executáveis oficiais com `--aapt2`,
+`--apkanalyzer` e `--apksigner`. Saída de assinante ambígua ou em formato
+não reconhecido é recusada. O teste focal usa saídas controladas. O
+SHA-256 do APK reportado pelo verificador identifica a entrada estática
+para a próxima prova. O estado `verified` no Android, o retorno pelo
+navegador e a sessão após reabrir exigem a bancada Android autorizada.
