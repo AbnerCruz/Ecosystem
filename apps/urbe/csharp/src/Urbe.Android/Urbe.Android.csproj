@@ -6,6 +6,12 @@
     <AndroidManifestPlaceholders>numaAppLinkHost=$(NumaAppLinkHost);numaReturnPath=$(NumaCallbackPath)</AndroidManifestPlaceholders>
   </PropertyGroup>
   <Import Project="$(EcoIdentityPackageProps)" Condition="'$(_NumaNativeSignIn)' == 'true'" />
+  <!-- The release verifier must be able to match both reviewed public records
+       to the signed bytes. Neither the beta nor a pilot build includes them. -->
+  <ItemGroup Condition="'$(_NumaNativeSignIn)' == 'true' and '$(NumaIdentityRelease)' == 'true'">
+    <AndroidAsset Include="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaAndroid.profile" Link="Assets/numa/NumaAndroid.profile" />
+    <AndroidAsset Include="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaSync.profile" Link="Assets/numa/NumaSync.profile" />
+  </ItemGroup>
   <ItemGroup Condition="'$(_NumaNativeSignIn)' != 'true'">
     <Compile Remove="NumaRefreshStore.cs;AndroidRefreshStore.cs;AndroidNumaLogin.cs" />
   </ItemGroup>

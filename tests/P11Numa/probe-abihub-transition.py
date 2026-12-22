@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Read-only APK identity checks before and after an operator uses AbiHub."""
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
 import subprocess
 import sys
+import zipfile
 
 VERIFY = Path(__file__).with_name("verify-apk.py")
 CHECK = runpy.run_path(str(VERIFY))
@@ -57,6 +60,35 @@ def check_installed(adb_shell, package, digest):
         raise Refused("Installed APK path changed during the reading")
 
 
+def verified_domain(shell, package, host):
+    # Android can list manual selections separately. Only the package's
+    # domain verification state counts, never a browser preference.
+    result = shell("pm", "get-app-links", package)
+    states = re.findall(r"(?m)^[ \t]*" + re.escape(host) + r":[ \t]+([^\r\n]+)", result)
+    if [state.strip() for state in states] != ["verified"]:
+        raise Refused("Expected one verified App Link on the device")
+
+
+def installed_record(args, shell):
+    package = verify_numa(args, args.apk, args.numa_sha256, args.version_name, args.version_code)
+    _, fields, _ = CHECK["REGISTRATION"]["read_profile"](args.profile, args.profile_sha256)
+    hashes = {"NumaAndroid.profile": args.profile_sha256, "NumaSync.profile": args.sync_sha256}
+    with zipfile.ZipFile(args.apk) as apk:
+        for name, reviewed in hashes.items():
+            entries = [e for e in apk.infolist() if e.filename == "assets/numa/" + name]
+            if (len(entries) != 1 or not 0 < entries[0].file_size <= 65536
+                    or hashlib.sha256(apk.read(entries[0])).hexdigest() != reviewed):
+                raise Refused("Signed APK does not contain the reviewed " + name)
+    if CHECK["digest"](args.apk) != args.numa_sha256:
+        raise Refused("APK changed during inspection")
+    check_installed(shell, package, args.numa_sha256)
+    verified_domain(shell, package, fields[5])
+    check_installed(shell, package, args.numa_sha256)
+    return {**hashes, "apk": args.numa_sha256, "assetlinks": args.assetlinks_sha256,
+            "package": package, "certificate": fields[1], "verified": fields[5],
+            "versionCode": args.version_code, "versionName": args.version_name}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True, help="Explicit serial of an authorized disposable Android device")
@@ -70,8 +102,11 @@ def main():
     update.add_argument("sha256", type=digest_argument)
     coexist = actions.add_parser("coexist")
     account_update = actions.add_parser("account-update")
-    for action in (coexist, account_update):
-        action.add_argument("beta_sha256", type=digest_argument, help="Digest confirmed by baseline or beta-update")
+    installed = actions.add_parser("account-installed")
+    installed.add_argument("--sync-sha256", type=digest_argument, required=True)
+    for action in (coexist, account_update, installed):
+        if action is not installed:
+            action.add_argument("beta_sha256", type=digest_argument, help="Digest confirmed by baseline or beta-update")
         action.add_argument("numa_sha256", type=digest_argument)
         action.add_argument("profile", type=Path)
         action.add_argument("apk", type=Path)
@@ -84,7 +119,8 @@ def main():
     account_update.add_argument("--previous-version-name", required=True)
     for action, names in ((update, ("aapt2", "apksigner")),
                           (coexist, ("aapt2", "apksigner", "apkanalyzer")),
-                          (account_update, ("aapt2", "apksigner", "apkanalyzer"))):
+                          (account_update, ("aapt2", "apksigner", "apkanalyzer")),
+                          (installed, ("aapt2", "apksigner", "apkanalyzer"))):
         for name in names:
             action.add_argument("--" + name, default=name)
     args = parser.parse_args()
@@ -98,6 +134,9 @@ def main():
             raise Refused("Cannot read the installed package or APK digest on this device")
         return result.stdout
 
+    if args.action == "account-installed":
+        print(json.dumps(installed_record(args, shell), sort_keys=True))
+        return
     if args.action == "baseline":
         code, digest = PUBLIC_BETA[args.beta]
         check_installed(shell, BETA, digest)
@@ -179,5 +218,5 @@ if __name__ == "__main__":
         main()
     except Refused as error:
         sys.exit(str(error))
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile):
         sys.exit("Android transition input or tool result unavailable")

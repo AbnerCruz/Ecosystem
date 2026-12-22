@@ -135,7 +135,8 @@ def read_profile(path, expected):
     return raw, fields, profile(fields)
 
 
-def stage(args, realm, expected):
+def inspect_client(args, realm, expected, *, existing_id=None):
+    """Stage disabled, or inspect only the specific registration selected by the operator."""
     admin = urlsplit(args.admin_origin)
     if (admin.scheme not in ("http", "https")
             or not re.fullmatch(r"(?:127[.]0[.]0[.]1|\[::1\])(?::[0-9]{1,5})?", admin.netloc)
@@ -190,6 +191,9 @@ def stage(args, realm, expected):
 
     clients = lookup()
     created = not clients
+    if existing_id is not None and (not safe_id(existing_id) or not clients
+                                    or clients[0].get("id") != existing_id):
+        raise Refused("The reviewed Numa registration is absent or has changed")
     if created:
         invoke("create", "clients", "-r", realm, "-f", "-", payload=expected)
         clients = lookup()
@@ -199,6 +203,10 @@ def stage(args, realm, expected):
     excluded = {"protocolMappers", "defaultClientScopes", "optionalClientScopes"}
     keys = {key: value for key, value in expected.items() if key not in excluded}
     actual = query(endpoint, "--fields", ",".join(keys))
+    if existing_id is not None:
+        keys.pop("enabled")
+        if type(actual.get("enabled")) is not bool:
+            raise Refused("Missing Numa activation state")
     attributes = keys.pop("attributes")
     for key, value in keys.items():
         if actual.get(key) != value:
@@ -212,7 +220,16 @@ def stage(args, realm, expected):
     mappers = query(f"{endpoint}/protocol-mappers/models", "--fields", mapper_fields)
     if sorted(mappers, key=lambda m: m["name"]) != sorted(expected["protocolMappers"], key=lambda m: m["name"]):
         raise Refused("Unexpected Numa token mappers; no update attempted")
-    print("Disabled Numa client staged" if created else "Disabled Numa client already matches")
+    if existing_id is None:
+        print("Disabled Numa client staged" if created else "Disabled Numa client already matches")
+        print("Registration ID: " + clients[0]["id"])
+        return
+
+    def set_enabled(value):
+        # kcadm's standard merge updates just this attribute on the pinned UUID.
+        invoke("update", endpoint, "-r", realm, "-s", "enabled=" + ("true" if value else "false"))
+
+    return actual["enabled"], set_enabled
 
 
 def safe_id(value):
@@ -271,7 +288,7 @@ def main():
     if args.mode == "render":
         print(json.dumps(expected, indent=2))
     else:
-        stage(args, realm, expected)
+        inspect_client(args, realm, expected)
 
 
 if __name__ == "__main__":

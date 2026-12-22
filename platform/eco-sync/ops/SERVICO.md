@@ -54,6 +54,24 @@ Esta operação não reimporta o realm nem edita o Hub. Exige RS256, rotação d
 
 A associação Android requer uma entrada adicional autorizada para esse pacote e certificado no Digital Asset Links do domínio, mantendo a do Hub. A habilitação depende da identidade real, do retorno HTTPS verificado e do contrato aprovado. Validar o navegador de sistema com a sessão SSO existente, a renovação no Keystore próprio e o logout pela [jornada P11](../../../tests/P11Numa/README.md). Nunca copiar tokens do Hub. Reentrada no mesmo navegador só dispensa senha enquanto a sessão no provedor estiver válida.
 
+### Conferência da autoridade e do Android
+
+Execute `python3 -I "$ops/activate-numa.py" authority` no checkout integrado, conferido pela operação. Esta etapa é local. Exige a opção A da DEC-0078 registrada no portal, ADR-0059 aceito para a composição e a decisão **específica** que vincula o produto `urbe` no catálogo do AbiHub a pacote, canal, origem, certificado privado e projeto Android. A DEC-0032 se aplica a outro produto. A impressão do arquivo `urbe-dev.certificate.sha256`, a instalação de uma beta e a autorização de assinatura do Hub não conferem autoridade ao Numa. Este comando não assina nem altera o catálogo.
+
+Preserve a beta e o cofre de origem. A beta.79 e a beta.81 usam `app.urbe.csharp`. O pacote de distribuição exige identidade própria. Siga a [transição pela Biblioteca do AbiHub](../../../tests/P11Numa/README.md), mantenha a cópia exportada pelo aplicativo e restaure em uma pasta nova. Confira a leitura dos dados antes de qualquer cópia voluntária para a conta. Uma instalação paralela não é uma atualização Android do pacote beta.
+
+Na bancada autorizada, o build explícito de distribuição com `prepare-account-apk.sh` inclui os dois registros públicos sob `assets/numa/`. Depois da assinatura autorizada e instalação pelo AbiHub, **antes de habilitar o cliente**, registre a conferência em arquivo novo. O identificador do dispositivo só entra no ADB. O comando verifica os mesmos bytes antes e depois de consultar a associação Android. Nenhum dado do cofre é lido.
+
+```bash
+(set -C
+ python3 -I tests/P11Numa/probe-abihub-transition.py --serial "$SERIAL" account-installed \
+   "$SHA_APK" "$android" "$APK" --profile-sha256 "$SHA_ANDROID" --sync-sha256 "$SHA_SYNC" \
+   --version-name "$VERSAO" --version-code "$CODIGO" --assetlinks "$DAL" \
+   --assetlinks-origin "https://conta.abicruz.com.br" --assetlinks-sha256 "$SHA_DAL" >"$RECIBO_ANDROID")
+```
+
+Confirme a saída zero, o registro de revisão do APK e o hash do recibo por via independente. A observação de bancada é evidência para o operador, sem poder de autorização. Não use o hash calculado de uma cópia recebida como sua própria aprovação. A verificação falha se o domínio tiver sido selecionado manualmente ou se o certificado, o perfil de login ou o de Sync não coincidirem.
+
 ## Serviço isolado
 
 A conta dedicada `eco-sync` e seu grupo primário homônimo devem ser não privilegiados, sem login interativo ou grupos de outros serviços. Os scripts e a referência pública beta ficam na disposição do repositório em diretório versionado imutável, legível pela conta, administrado pelo operador. Não use diretórios em `/tmp`, `/home` ou links. Por exemplo, uma raiz própria em `/opt/eco-sync`, nunca em `/opt/eco-identity`. Não há instalação global de SDK, importação no banco de identidade, alteração de firewall nem porta nova.
@@ -107,6 +125,22 @@ Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles d
 `space` contém 1 a 64 caracteres de `[A-Za-z0-9._:-]`. Preservar `Authorization`, `X-Numa-Vault`, `X-Numa-History`, tipo e corpo. O proxy substitui `Host` pela autoridade exata da origem aprovada e `X-Forwarded-Proto` por `https`, sem herdar esses campos do solicitante. Sem cache, redirecionamento, registro de tokens, query ou conteúdo. Nunca publicar a administração. Não interromper Instituição, web, correio ou provedor.
 
 Antes do primeiro envio de tabela, o Numa consulta `GET /eco-sync/v1/info` para obter `maxBodyBytes`. O [contrato v1](../contract/eco-sync-wire.v1.schema.json) dispensa token somente para esses metadados. Pela origem HTTPS aprovada, conferir 200 com `contract=eco-sync`, `version=1.0`, `maxBodyBytes` e `maxPullLimit` iguais aos da instalação. A descoberta sem token deve continuar retornando 401. Dados e vínculo exigem autorização vigente. Validar a primeira edição de tabela em uma sessão nova e a reconexão entre dois clientes autorizados.
+
+### Habilitação separada do cliente
+
+Somente após a revisão do checkout, cópia e recuperação externas verificadas, serviço saudável e rotas autorizadas, use o operador já habilitado no realm e a cópia **dele** do kit exclusivamente público em diretório privado. Não entregue a sessão administrativa ao usuário Unix do Sync nem abra o diretório de dados ao administrador do realm. O `UUID_NUMA` é o identificador interno relido no registro desativado. Não é o sujeito, o identificador OAuth ou o identificador do cofre.
+
+```bash
+dados=("$KIT" "$RECIBO_ANDROID" --review-sha256 "$SHA_REVISAO" --device-sha256 "$SHA_RECIBO"
+       --apk-sha256 "$SHA_APK" --assetlinks-sha256 "$SHA_DAL")
+ativar=(python3 -I "$ops/activate-numa.py")
+"${ativar[@]}" check "${dados[@]}"
+"${ativar[@]}" check-routes "${dados[@]}"
+"${ativar[@]}" enable "${dados[@]}" --staged-id "$UUID_NUMA" \
+  --kcadm "$KCADM" --admin-config "$CONFIG_AUTORIZADA" --admin-origin "$ORIGEM_ADMIN_LOOPBACK"
+```
+
+`check` é offline. `check-routes` confere por HTTPS sem token e sem redirecionamento a associação de domínio, a descoberta do realm, PKCE, o conjunto público RS256, os limites do Sync e a recusa de descoberta anônima. `enable` repete ambas as conferências, exige o registro exato já existente e altera somente `enabled` daquele UUID. Repetição idêntica não grava. Não há cadastro de pessoa, troca de credencial, concessão ou vínculo. Se a releitura falhar após a alteração, a ferramenta tenta desabilitar o mesmo UUID e confirmar. Estado incerto exige interromper e conferir o registro no console habilitado. Para suspender o login, desabilitar somente esse UUID e retirar o acesso no Sync conforme a seção seguinte. Concluir no Numa a jornada de navegador, renovação após reinício, acesso do titular e retirada nos dois aparelhos.
 
 ### Revogação e reversão
 

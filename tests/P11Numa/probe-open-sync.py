@@ -37,9 +37,7 @@ def observe(args, markers):
             return adb("shell", *parts)
 
         probe["check_installed"](shell, package, args.apk_sha256)
-        links = shell("pm", "get-app-links", package)
-        require(re.search(r"(?m)^[ \t]*" + re.escape(host) + r":[ \t]+verified[ \t\r]*$", links),
-                "Expected a verified App Link on the device")
+        probe["verified_domain"](shell, package, host)
         pid = shell("pidof", package)
         require(pid.isdecimal(), "Start the reviewed app before observing")
 
