@@ -78,6 +78,13 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     internal static DataStoreException Unavailable() =>
         new(DataErrorCode.Io, "Tabela da conta indisponível. Abra novamente pelo cofre.");
 
+    internal bool HasPending => _store.PendingCount > 0;
+    internal event Action? Committed
+    {
+        add => _store.Committed += value;
+        remove => _store.Committed -= value;
+    }
+
     public Task<TypedSyncSummary> SyncAsync() => Run(() => _store.SyncForAccount(_authority, _scope));
 
     /// <summary>Run a short local operation inside the lease. Do not retain store references or reenter the lease.</summary>

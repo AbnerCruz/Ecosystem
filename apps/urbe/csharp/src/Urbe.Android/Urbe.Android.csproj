@@ -1,4 +1,41 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(NumaIdentityPilot)' == 'true' and '$(Configuration)' == 'Release' and '$(UrbeChannel)' == '' and '$(UrbeEmulatorBuild)' != 'true'">
+    <_NumaNativeSignIn>true</_NumaNativeSignIn>
+    <DefineConstants>$(DefineConstants);NUMA_IDENTITY_PILOT</DefineConstants>
+    <AndroidManifest>IdentityPilot/AndroidManifest.AppLink.xml</AndroidManifest>
+    <AndroidManifestPlaceholders>numaAppLinkHost=$(NumaAppLinkHost);numaReturnPath=$(NumaCallbackPath)</AndroidManifestPlaceholders>
+  </PropertyGroup>
+  <Import Project="$(EcoIdentityPackageProps)" Condition="'$(_NumaNativeSignIn)' == 'true'" />
+  <ItemGroup Condition="'$(_NumaNativeSignIn)' != 'true'">
+    <Compile Remove="NumaRefreshStore.cs;AndroidRefreshStore.cs;AndroidNumaLogin.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_NumaNativeSignIn)' == 'true'">
+    <AssemblyMetadata Include="NumaPackage" Value="$(NumaPackage)" />
+    <AssemblyMetadata Include="NumaSigningSha256" Value="$(NumaSigningSha256)" />
+    <AssemblyMetadata Include="NumaIssuer" Value="$(NumaIssuer)" />
+    <AssemblyMetadata Include="NumaClient" Value="$(NumaClient)" />
+    <AssemblyMetadata Include="NumaAudience" Value="$(NumaAudience)" />
+    <AssemblyMetadata Include="NumaAppLinkHost" Value="$(NumaAppLinkHost)" />
+    <AssemblyMetadata Include="NumaCallbackPath" Value="$(NumaCallbackPath)" />
+  </ItemGroup>
+  <Target Name="ValidateNumaIdentityProfile" BeforeTargets="PrepareForBuild" Condition="'$(_NumaNativeSignIn)' == 'true'">
+    <Error Condition="'$(NumaPackage)' == '' or '$(ApplicationId)' != '$(NumaPackage)' or '$(ApplicationId)' == 'app.urbe.nativepreview' or '$(ApplicationId)' == 'app.urbe.csharp'"
+           Text="A distinct, approved Numa package is required for private validation." />
+    <Error Condition="'$(NumaIssuer)' == '' or '$(NumaClient)' == '' or '$(NumaAudience)' == ''"
+           Text="Supply the approved Numa issuer, public client and audience." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(NumaSigningSha256)', '^[A-F0-9]{64}$')) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(NumaAppLinkHost)', '^[a-z0-9.-]+$')) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(NumaCallbackPath)', '^/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$'))"
+           Text="Supply the approved Numa signing certificate and exact HTTPS return." />
+    <!-- The platform preflight compares product registrations. Bind its non-executable
+         public input to the exact seven values compiled into this private app. -->
+    <ReadLinesFromFile File="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaAndroid.profile">
+      <Output TaskParameter="Lines" ItemName="_NumaRegistration" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_ReadNumaProfile>@(_NumaRegistration)</_ReadNumaProfile>
+    </PropertyGroup>
+    <Error Condition="!$([System.String]::Equals('$(_ReadNumaProfile)', '$(NumaPackage)|$(NumaSigningSha256)|$(NumaIssuer)|$(NumaClient)|$(NumaAudience)|$(NumaAppLinkHost)|$(NumaCallbackPath)'))"
+           Text="Missing or mismatched Numa registration. Verify the private platform inputs before building." />
+  </Target>
   <!--
     DEC-0043 / ADR-0032 — head Android do cliente nativo (UC-33, prévia do gate G-N0).
     Identidade própria de prévia: instala ao lado da 1.8.4-beta e do beta MAUI, sem substituí-los.
@@ -61,6 +98,12 @@
   <PropertyGroup Condition="'$(UrbeChannel)' != 'beta'">
     <ApplicationDisplayVersion>$(UrbeBetaVersion)-previa</ApplicationDisplayVersion>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(_UrbeP25NetworkCheck)' == 'true'">
+    <ApplicationId>app.urbe.nativepreview.p25check</ApplicationId>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_UrbeP25NetworkCheck)' == 'true'">
+    <Compile Include="../../tests/probes/TableNetworkCheck.cs" Link="TableNetworkCheck.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
   </ItemGroup>

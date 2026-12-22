@@ -27,6 +27,7 @@ public sealed class TypedDataTableView : Border
     private readonly TextBlock _error;
     private readonly Dictionary<string, TextBox> _news = [];
     private readonly List<(TextBox Cell, string? Original)> _cells = [];
+    internal event Action? CellEditEnded;
     internal bool HasCellDraft => _cells.Any(c => c.Cell.Text != c.Original);
     private readonly TextBox _name, _columns;
     private readonly StackPanel _create;
@@ -378,14 +379,22 @@ public sealed class TypedDataTableView : Border
                     _cells.Add((box, original));
                     void Commit()
                     {
-                        if (box.Text == original) return;
-                        original = box.Text;   // one attempt per edit; a refusal rebuilds the row with the stored value
-                        EditCell(row.Id, row.Revision, f.Name, box.Text ?? "");
+                        if (box.Text != original)
+                        {
+                            original = box.Text;   // one attempt per edit; a refusal rebuilds the row with the stored value
+                            EditCell(row.Id, row.Revision, f.Name, box.Text ?? "");
+                        }
+                        CellEditEnded?.Invoke();
                     }
                     box.KeyDown += (_, e) =>
                     {
                         if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
-                        else if (e.Key == Key.Escape && box.Text != original) { box.Text = original; e.Handled = true; }   // first Esc undoes the edit, the next one closes the screen
+                        else if (e.Key == Key.Escape && box.Text != original)
+                        {
+                            box.Text = original;   // first Esc undoes the edit, the next one closes the screen
+                            e.Handled = true;
+                            CellEditEnded?.Invoke();
+                        }
                     };
                     box.LostFocus += (_, _) => Commit();
                 }

@@ -19,6 +19,7 @@ public sealed partial class MainView
         // what is being written stays on the screen: the next save checks the folder and the next return refreshes
         if (Editor.IsVisible && Editor.HasChanges) return false;
         _refreshingFromDisk = true;
+        bool vaultReady = false;
         try
         {
             if (await vault.ReloadQuietlyAsync() is not { } snapshot) return false;   // writes never wait for this reading
@@ -30,16 +31,21 @@ public sealed partial class MainView
                 folders = await vault.ListFolderPathsAsync();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
-            if (!DiffersFromShown(snapshot, files, folders)) { _snapshot = snapshot; return false; }
+            if (!DiffersFromShown(snapshot, files, folders)) { _snapshot = snapshot; vaultReady = true; return false; }
             // the note open in the editor, as it was known before the folder is shown again
             var openPath = Editor.IsVisible ? Editor.Current?.Path : null;
             var openText = openPath is null ? null : _contents.GetValueOrDefault(openPath);
             var known = new HashSet<string>(_contents.Keys, StringComparer.Ordinal);
             await ShowVaultAsync(snapshot, listedFiles: files, listedFolders: folders);
             if (openPath is not null && _store?.Get(openPath) is null) FollowOpenNote(openPath, openText, known);
+            vaultReady = true;
             return true;
         }
-        finally { _refreshingFromDisk = false; }
+        finally
+        {
+            _refreshingFromDisk = false;
+            ResumeDeferredReconnect(vaultReady);
+        }
     }
 
     /// <summary>Whether the folder read now differs from the vault shown: notes, their text, other files, folders.</summary>

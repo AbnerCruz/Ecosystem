@@ -83,6 +83,9 @@ public sealed class UrbeAndroidApplication : AvaloniaAndroidApplication<UrbeApp>
         ConfigChanges.KeyboardHidden | ConfigChanges.Density)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
+#if URBE_P25_NETWORK_CHECK
+    private TableNetworkCheck? _tableNetwork;
+#endif
     private const int OpenVaultTreeRequest = 8416;
     private const int SpeechRequest = 8417;
     private const int AiNotificationPermissionRequest = 8418;
@@ -97,6 +100,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         Current = this;
+#if NUMA_IDENTITY_PILOT
+        AndroidNumaLogin.Register(this, () => IsVisibleToUser ? Current : null);
+#endif
         base.OnCreate(savedInstanceState);
         // Avalonia owns both physical Back and predictive gestures; consume only when Urbe navigates.
         BackRequested += (_, e) => { if (UrbeApp.ActiveView?.HandleSystemBack() == true) e.Handled = true; };
@@ -233,11 +239,20 @@ public sealed class MainActivity : AvaloniaMainActivity
         ShowRequestedAssistant();
         // what was deleted or created in the folder while the app was away shows now (1:1 with the device)
         UrbeApp.RefreshOnForeground();
+#if NUMA_IDENTITY_PILOT
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => UrbeApp.ActiveView?.ResumeDeviceLogin());
+#endif
+#if URBE_P25_NETWORK_CHECK
+        _tableNetwork ??= TableNetworkCheck.Start(this, UrbeApp.ActiveView);
+#endif
     }
 
     protected override void OnPause()
     {
         IsVisibleToUser = false;
+#if URBE_P25_NETWORK_CHECK
+        Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
+#endif
         UiStallWatch.Pause();
         UrbeApp.FlushPendingOnBackground();
         base.OnPause();
@@ -245,6 +260,9 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     protected override void OnDestroy()
     {
+#if URBE_P25_NETWORK_CHECK
+        Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
+#endif
         if (ReferenceEquals(Current, this))
         {
             Current = null;

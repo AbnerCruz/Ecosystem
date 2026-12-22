@@ -477,6 +477,7 @@ public sealed partial class MainView : Grid
             ReferenceEquals(snapshot, _snapshot);
         Open(library, notes);
         _typedVaultKey = sameVault ? openingKey : null;
+        StartVaultAccount();
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));
         Explorer.Status = snapshot.IsReadOnly ? "Somente leitura" : null;
@@ -1565,6 +1566,9 @@ public sealed partial class MainView : Grid
         return Dialogs.MenuAsync("Explorer",
         [
             new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+#if NUMA_IDENTITY_PILOT
+            .. IdentityActions(),
+#endif
             .. AccountTableActions(),
             new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
