@@ -123,6 +123,13 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         return complete ? summary : summary with { Interrupted = true };
     }, readingWhileOpen);
 
+    internal Task<int> CopyFirstTablesAsync(FileTypedDataStore.BackupTables backup, CancellationToken grant) =>
+        Run(() =>
+        {
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(grant, _lifetime.Token);
+            return _store.CopyFirstTables(backup, _scope, lifetime.Token);
+        });
+
     /// <summary>Run a short local operation inside the lease. Do not retain store references or reenter the lease.</summary>
     public Task<T> RunLocalAsync<T>(Func<ITypedDataStore, T> operation)
     {

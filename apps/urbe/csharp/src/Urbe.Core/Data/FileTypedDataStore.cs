@@ -160,12 +160,30 @@ public sealed class FileTypedDataStore : ITypedDataStore
     {
         lock (_gate) return _state.Ents.TryGetValue(type, out var e) && e.TryGetValue(id, out var ent) ? _state.View(type, id, ent) : null;
     }
-    public IReadOnlyList<EntityView> List(string type)
+    public IReadOnlyList<EntityView> List(string type) { lock (_gate) return Rows(_state, type); }
+    private static IReadOnlyList<EntityView> Rows(TypedState state, string type) =>
+        state.Ents.TryGetValue(type, out var e)
+            ? e.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => state.View(type, k.Key, k.Value)).ToList()
+            : [];
+
+    /// <summary>The exact verified snapshot shown for consent. Never opens the old queue or writes a temporary database.</summary>
+    public sealed class BackupTables
     {
-        lock (_gate)
-            return _state.Ents.TryGetValue(type, out var e)
-                ? e.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => _state.View(type, k.Key, k.Value)).ToList()
-                : [];
+        readonly TypedState _data;
+
+        public BackupTables(VaultArchiveImportResult archive)
+        {
+            if (!archive.IsUrbeExport || archive.Verification is not { Ok: true } ||
+                archive.TypedDataSnapshot is not { } bytes || archive.Manifest?.TypedData is not { Format: SnapshotFormat } entry ||
+                !string.Equals(VaultExportManifestCodec.Sha256(bytes), entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("O ZIP não inclui tabelas verificáveis. Mantenha o original e confira a exportação.");
+            _data = ParseSnapshot(bytes, out _);
+        }
+
+        public IReadOnlyList<string> Names => _data.Types.Keys.Order(StringComparer.Ordinal).ToArray();
+        public int Count => _data.Ents.Values.Sum(rows => rows.Count);
+        internal IReadOnlyList<TypeDef> Types => _data.Types.Values.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        internal IReadOnlyList<EntityView> List(string type) => Rows(_data, type);
     }
     public string ExportCanonical() { lock (_gate) return _state.ToJson().ToJsonString(); }
 

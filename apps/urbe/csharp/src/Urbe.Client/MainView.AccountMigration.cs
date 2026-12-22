@@ -1,4 +1,5 @@
 using Urbe.Core;
+using Urbe.Core.Data.Typed;
 using Urbe.Core.Mutation;
 using Urbe.Core.Sync;
 
@@ -9,6 +10,46 @@ public sealed partial class MainView
     // A restored folder stays local. Only an explicitly confirmed copy may enter the
     // current account. Never restore the source's settings, history, identity or queue.
     private bool IsAccountImport => _accountTables?.Notes != null || !ReferenceEquals(_vault, LocalRestoreStorage);
+
+    private async Task CopyAccountTablesAsync(ImportSelection selection)
+    {
+        if (_accountTables is not { Notes: not null } session || !Current(session))
+        {
+            ShowLifeNotice("Confira o acesso ao cofre e selecione o backup novamente.");
+            return;
+        }
+        var grant = _grantEnd;
+        try
+        {
+            var archive = await ReadRestoreArchiveAsync(selection);
+            var tables = await Task.Run(() => new FileTypedDataStore.BackupTables(archive), grant);
+            if (!Current(session)) throw new OperationCanceledException();
+            if (tables.Names.Count == 0)
+            {
+                await Dialogs.AlertAsync("Sem tabelas", "Não há tabelas para copiar neste backup.");
+                return;
+            }
+            if (!await Dialogs.ConfirmAsync("Copiar tabelas para a Conta Abi?",
+                $"Tabelas do backup: {string.Join(", ", tables.Names)}. Total de linhas: {tables.Count}. " +
+                "A cópia vai para o cofre da conta aberta e será sincronizada. O original permanece intacto. " +
+                "Notas, anexos, histórico e preferências não serão copiados aqui.", "Copiar")) return;
+            if (!Current(session)) throw new OperationCanceledException();
+            var count = await session.CopyFirstTablesAsync(tables, grant);
+            if (!Current(session)) return;
+            if (AccountTables?.Table is { HasCellDraft: false } grid) grid.Refresh();
+            RefreshOpenNoteTableBlocks();
+            ShowLifeNotice($"Tabelas copiadas neste aparelho. Total de linhas: {count}.");
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            ShowLifeNotice("O acesso ou o cofre mudou. Confira o cofre anterior antes de tentar novamente.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or DataStoreException)
+        {
+            await Dialogs.AlertAsync("Cópia das tabelas interrompida",
+                ex is DataStoreException ? ex.Message : StorageProblems.Explain(ex));
+        }
+    }
 
     private async Task CopyIntoAccountAsync(ImportInspection inspection, string? folder)
     {

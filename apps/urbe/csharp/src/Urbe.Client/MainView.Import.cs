@@ -51,17 +51,29 @@ public sealed partial class MainView
             if (CanRestoreToDevice)
                 options.Add(new DialogItem("Restaurar em nova pasta", UrbeTheme.Icons.Restore,
                     "Escolha um ZIP do Numa e uma pasta local para criar outro cofre com as notas e tabelas."));
+            int? copyTables = null;
+            if (_accountTables is { Notes: not null } session && Current(session))
+            {
+                copyTables = options.Count;
+                options.Add(new DialogItem("Copiar tabelas de um backup", UrbeTheme.Icons.Upload,
+                    "Trazer tabelas de um ZIP para a Conta Abi, sem substituir tabelas existentes."));
+            }
             var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);
             if (mode is null) return;
             ImportSelection? selection;
-            try { selection = await PickImportAsync(mode == 1, mode == 2); }
+            try { selection = await PickImportAsync(mode == 1, mode == 2 || mode == copyTables); }
             catch (Exception ex)
             {
                 await Dialogs.AlertAsync("Não foi possível abrir a seleção", StorageProblems.Explain(ex));
                 return;
             }
             if (selection is null) return;
-            if (mode == 2) await RestoreLocalCopyAsync(selection);
+            if (mode == copyTables)
+            {
+                if (generation == _tablesGeneration) await CopyAccountTablesAsync(selection);
+                else ShowLifeNotice("O cofre mudou. Selecione o backup novamente.");
+            }
+            else if (mode == 2) await RestoreLocalCopyAsync(selection);
             else if (generation == _tablesGeneration) await ImportSelectionAsync(selection, folder);
             else ShowLifeNotice("O cofre mudou. Selecione os arquivos novamente.");
         }

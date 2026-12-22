@@ -2,12 +2,86 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Urbe.Core;
 using Urbe.Core.Assistant;
+using Urbe.Core.Data.Typed;
 using Urbe.Core.Sync;
 
 namespace Urbe.Client.Tests;
 
 public sealed partial class HeadlessUiTests
 {
+    [Fact]
+    public async Task AccountImport_TablesNeedConsentAndAnEmptyQueueEvenAfterAnEmptyPull() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var (view, window, vault, dir) = await OpenCreateVault();
+            using var access = new CancellationTokenSource();
+            try
+            {
+                var queue = Path.Combine(dir, "queue");
+                var path = Path.Combine(queue, "tables");
+                var scope = new TypedSyncAccountScope("https://issuer.invalid", "owner", "instance", "work");
+                var grant = new ProvisionedTypedSyncSession(scope, new Uri("https://sync.invalid"),
+                    _ => throw new InvalidOperationException("Offline"),
+                    new BoundDocuments(queue, "owner", "vault", "generation", (_, _, _, _) => false));
+                using var http = new HttpClient(new TableWire()) { BaseAddress = grant.Origin };
+                var authority = new HttpSyncAuthority(http, scope.Space, () => "synthetic");
+                using (var empty = SyncedTypedDataStore.OpenForAccount(path, scope))
+                    Assert.False(empty.SyncForAccount(authority, scope).Interrupted);
+                string Journal() => File.ReadAllText(Path.Combine(path, "sync.json"));
+                var old = Journal();
+                Assert.Equal("0", System.Text.Json.Nodes.JsonNode.Parse(old)!["cursor"]!.GetValue<string>());
+
+                using var source = FileTypedDataStore.Open(Path.Combine(dir, "original"));
+                source.Commit([DataOp.CreateType(new TypeDef("Itens", 1, [new("Nome", FieldKind.Text)])),
+                    DataOp.Insert("Itens", new Dictionary<string, object?> { ["Nome"] = "Caneta" }, id: "r1")]);
+                var prior = source.ConsistentSnapshot();
+                var zip = VaultArchive.Export([new VaultFile("Fora.md", "# Só local"u8.ToArray())],
+                    new VaultArchiveExportOptions { TypedDataSnapshot = prior }).Bytes.ToArray();
+                view.ImportPicker = _ => Task.FromResult<ImportSelection?>(new ImportSelection([
+                    new ImportSource("Copia.zip", _ => ValueTask.FromResult<Stream>(new MemoryStream(zip, false)))]));
+                Assert.True(await view.BindAccountTablesAsync(vault, grant, access.Token));
+
+                Task Choose(string button, bool occupied = false) =>
+                    PickFromNotesMenu(view, "Importar arquivos", async () =>
+                    {
+                        ClickButtonWithText(view.Dialogs, "Copiar tabelas de um backup");
+                        await UntilDialogSays(view, "Copiar tabelas para a Conta Abi?");
+                        ClickButtonWithText(view.Dialogs, button);
+                        if (!occupied) return;
+                        await UntilDialogSays(view, "Cópia das tabelas interrompida");
+                        ClickButtonWithText(view.Dialogs, "Ok");
+                    });
+                await Choose("Cancelar");
+                Assert.Equal(old, Journal());
+                await Choose("Copiar");
+                var persisted = Journal();
+                Assert.NotEqual(old, persisted);
+                Assert.False(File.Exists(Path.Combine(vault, "Fora.md")));
+                await Choose("Copiar", occupied: true);
+                Assert.Equal(persisted, Journal());
+                await view.CloseAccountTablesAsync();
+                using (var first = SyncedTypedDataStore.OpenForAccount(path, scope))
+                {
+                    Assert.Equal(1, first.PendingCount);
+                    Assert.Equal(1, first.SyncForAccount(authority, scope).Pushed);
+                    Assert.Equal(0, first.PendingCount);
+                }
+                using var second = SyncedTypedDataStore.OpenForAccount(Path.Combine(dir, "second"), scope);
+                Assert.Equal(1, second.SyncForAccount(authority, scope).Applied);
+                var row = Assert.Single(second.List("Itens"));
+                Assert.Equal("r1", row.Id);
+                Assert.Equal("Caneta", row.Values["Nome"]!.GetValue<string>());
+                Assert.Equal(prior, source.ConsistentSnapshot());
+                return true;
+            }
+            finally
+            {
+                await view.CloseAccountTablesAsync();
+                window.Close();
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }, CancellationToken.None));
+
     [Fact]
     public async Task AccountImport_OnlyCopiesConfirmedFilesIntoTheOriginalBoundVault() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
