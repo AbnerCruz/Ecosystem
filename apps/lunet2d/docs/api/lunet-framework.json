@@ -9281,6 +9281,169 @@
       ]
     },
     {
+      "id": "T:Lunet.Debugging.DebugProbe",
+      "name": "DebugProbe",
+      "namespace": "Lunet.Debugging",
+      "kind": "class",
+      "signature": "public static class DebugProbe",
+      "summary": "API est\u00E1tica chamada pelo c\u00F3digo instrumentado. Vive no Framework (contexto de carga padr\u00E3o), nunca no assembly colet\u00E1vel do jogo \u2014 assim o sink n\u00E3o impede o unload.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\n// Chamado automaticamente pelo c\u00F3digo reescrito; n\u00E3o use direto no jogo.\nLunet.Debugging.DebugProbe.Probe(\u0022Game.cs\u0022, 10);\nLunet.Debugging.DebugProbe.Check();\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "P:Lunet.Debugging.DebugProbe.Sink",
+          "name": "Sink",
+          "kind": "property",
+          "signature": "public static IDebugSink? Sink { get; set; }",
+          "summary": "Sink ativo da sess\u00E3o de depura\u00E7\u00E3o; null fora de uma sess\u00E3o.",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Debugging.DebugProbe.Check",
+          "name": "Check",
+          "kind": "method",
+          "signature": "public static void Check()",
+          "summary": "Backedge cooperativo em loops (\u0060for\u0060/\u0060foreach\u0060/\u0060while\u0060/\u0060do\u0060).",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Debugging.DebugProbe.Probe(System.String,System.Int32)",
+          "name": "Probe",
+          "kind": "method",
+          "signature": "public static void Probe(string file, int line)",
+          "summary": "Ponto de passo sem captura de locais.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "file",
+              "type": "string",
+              "description": "Caminho do arquivo de origem."
+            },
+            {
+              "name": "line",
+              "type": "int",
+              "description": "Linha 1-based no arquivo original."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Debugging.DebugProbe.Probe(System.String,System.Int32,System.Object[],System.String[])",
+          "name": "Probe",
+          "kind": "method",
+          "signature": "public static void Probe(string file, int line, object?[] values, string[] names)",
+          "summary": "Ponto de passo com snapshot de locais (nomes e valores alinhados por \u00EDndice).",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "file",
+              "type": "string",
+              "description": "Caminho do arquivo de origem."
+            },
+            {
+              "name": "line",
+              "type": "int",
+              "description": "Linha 1-based no arquivo original."
+            },
+            {
+              "name": "values",
+              "type": "object[]",
+              "description": "Valores dos locais."
+            },
+            {
+              "name": "names",
+              "type": "string[]",
+              "description": "Nomes dos locais."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "T:Lunet.Debugging.IDebugSink",
+      "name": "IDebugSink",
+      "namespace": "Lunet.Debugging",
+      "kind": "interface",
+      "signature": "public interface IDebugSink",
+      "summary": "Receptor das sondas injetadas pelo compilador em modo de depura\u00E7\u00E3o instrumentada.",
+      "remarks": "",
+      "examples": [
+        "\u0060\u0060\u0060\nLunet.Debugging.DebugProbe.Sink = null;\n\u0060\u0060\u0060"
+      ],
+      "related": [],
+      "since": "0.0.1",
+      "members": [
+        {
+          "id": "M:Lunet.Debugging.IDebugSink.OnBackedge",
+          "name": "OnBackedge",
+          "kind": "method",
+          "signature": "public abstract void OnBackedge()",
+          "summary": "Checagem cooperativa em backedge de loop (pausa e cancelamento sem abortar a thread).",
+          "remarks": "",
+          "parameters": [],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        },
+        {
+          "id": "M:Lunet.Debugging.IDebugSink.OnProbe(System.String,System.Int32,System.Object[],System.String[])",
+          "name": "OnProbe",
+          "kind": "method",
+          "signature": "public abstract void OnProbe(string file, int line, object?[]? values, string[]? names)",
+          "summary": "Chamado antes de um ponto de passo ou breakpoint no c\u00F3digo do usu\u00E1rio.",
+          "remarks": "",
+          "parameters": [
+            {
+              "name": "file",
+              "type": "string",
+              "description": "Caminho do arquivo de origem (mapeado)."
+            },
+            {
+              "name": "line",
+              "type": "int",
+              "description": "Linha 1-based no arquivo original."
+            },
+            {
+              "name": "values",
+              "type": "object[]",
+              "description": "Valores dos locais capturados, ou null."
+            },
+            {
+              "name": "names",
+              "type": "string[]",
+              "description": "Nomes dos locais alinhados a \u0060values\u0060, ou null."
+            }
+          ],
+          "returns": "",
+          "examples": [],
+          "related": [],
+          "since": "0.0.1"
+        }
+      ]
+    },
+    {
       "id": "T:Lunet.Graphics.AtlasRegion",
       "name": "AtlasRegion",
       "namespace": "Lunet.Graphics",
