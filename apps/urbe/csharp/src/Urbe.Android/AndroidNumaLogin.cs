@@ -51,7 +51,9 @@ internal sealed class AndroidNumaLogin
         _callback = new Uri("https://" + Field("AppLinkHost") + Field("CallbackPath"), UriKind.Absolute);
         if (_callback.IdnHost != Field("AppLinkHost") || _callback.AbsolutePath != Field("CallbackPath") ||
             !_callback.IsDefaultPort || _package != context.PackageName ||
-            _package is "app.urbe.nativepreview" or "app.urbe.csharp")
+            _package is "app.urbe.nativepreview" or "app.urbe.csharp" ||
+            profile.ContainsKey("NumaIdentityRelease") &&
+            _issuer.GetLeftPart(UriPartial.Authority) != _callback.GetLeftPart(UriPartial.Authority))
             throw new SessionException("invalid_numa_registration");
         VerifyPackage();
         var client = Field("Client");

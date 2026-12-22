@@ -10,7 +10,8 @@ import subprocess
 import sys
 from xml.etree import ElementTree as XML
 
-PLATFORM = Path(__file__).resolve().parents[2] / "platform/eco-sync/tools/provision-numa-client.py"
+REPO = Path(__file__).resolve().parents[2]
+PLATFORM = REPO / "platform/eco-sync/tools/provision-numa-client.py"
 REGISTRATION = runpy.run_path(str(PLATFORM))
 Refused = REGISTRATION["Refused"]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
@@ -40,7 +41,7 @@ def fingerprint(text):
 def verify_signer(output, expected):
     counts = re.findall(r"^Number of signers: ([0-9]+)$", output, re.MULTILINE)
     rows = re.findall(r"^([^\r\n]+) certificate SHA-256 digest: ([^\r\n]+)$", output, re.MULTILINE)
-    if counts != ["1"] or len(rows) != 1 or rows[0][0] not in ("Signer", "Signer #1"):
+    if counts != ["1"] or len(rows) != 1 or rows[0][0] not in ("Signer", "Signer #1", "V3.0 Signer:"):
         raise Refused("Expected exactly one recognized APK signer")
     if fingerprint(rows[0][1]) != expected:
         raise Refused("APK certificate does not match the reviewed Numa profile")
@@ -103,15 +104,13 @@ def main():
     parser.add_argument("--apkanalyzer", default="apkanalyzer")
     parser.add_argument("--apksigner", default="apksigner")
     args = parser.parse_args()
-    raw = args.profile.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != args.profile_sha256:
-        raise Refused("Numa profile does not match the reviewed SHA-256")
-    rows = raw.decode("utf-8").splitlines()
-    if len(rows) != 1:
-        raise Refused("Expected exactly one public profile record")
-    fields = rows[0].split("|")
-    REGISTRATION["profile"](fields)
-    package, certificate, _, _, _, host, callback = fields
+    _, fields, _ = REGISTRATION["read_profile"](args.profile, args.profile_sha256)
+    package, certificate, issuer, _, _, host, callback = fields
+    beta = "".join((REPO / "apps/urbe/tools/urbe-dev.certificate.sha256").read_text().split())
+    if fingerprint(beta) == certificate:
+        raise Refused("The beta certificate cannot validate a production Numa APK")
+    if issuer.split("/", 3)[2] != host:
+        raise Refused("Production App Link and issuer must share the approved HTTPS authority")
     if args.assetlinks_origin != f"https://{host}":
         raise Refused("Captured Digital Asset Links origin does not match the reviewed App Link host")
     dal = args.assetlinks.read_bytes()

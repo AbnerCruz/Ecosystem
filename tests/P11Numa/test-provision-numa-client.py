@@ -111,6 +111,26 @@ class ProvisionNuma(unittest.TestCase):
                 self.assertIn("no update attempted", result.stderr)
                 self.assertEqual(original, self.state.read_text())
 
+    def test_release_profile_requires_the_reviewed_bytes_and_independent_signer(self):
+        beta = TOOL.parents[3] / "apps/urbe/tools/urbe-dev.certificate.sha256"
+        beta_certificate = "".join(beta.read_text().split()).replace(":", "")
+
+        def release(profile, approve=True):
+            self.profile.write_text(profile)
+            digest = hashlib.sha256(self.profile.read_bytes()).hexdigest() if approve else "0" * 64
+            return subprocess.run([sys.executable, str(TOOL), "release-profile", str(self.profile),
+                                   "--sha256", digest, "--beta-certificate", str(beta)],
+                                  text=True, capture_output=True, timeout=10)
+
+        good = release(PROFILE)
+        self.assertEqual(0, good.returncode, good.stderr)
+        self.assertEqual(PROFILE, good.stdout)
+        for result in (release(PROFILE, approve=False),
+                       release(PROFILE.replace("1" * 64, beta_certificate)),
+                       release(PROFILE.replace("|account.example|", "|unrelated.example|"))):
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("", result.stdout)
+
     def test_rejects_unreviewed_input_and_nonlocal_admin_before_writing(self):
         self.assertNotEqual(0, self.run_tool("stage-disabled", digest="0" * 64).returncode)
         self.assertNotEqual(0, self.run_tool("stage-disabled", origin="https://account.example").returncode)

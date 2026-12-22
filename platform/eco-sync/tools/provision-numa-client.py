@@ -110,14 +110,15 @@ def representation(client, audience, redirect):
     }
 
 
-def load(path, expected):
+def read_profile(path, expected):
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != expected:
         raise Refused("Numa profile does not match the reviewed SHA-256")
     entries = raw.decode("utf-8").splitlines()
     if len(entries) != 1:
         raise Refused("Expected exactly one public profile record")
-    return profile(entries[0].split("|"))
+    fields = entries[0].split("|")
+    return raw, fields, profile(fields)
 
 
 def stage(args, realm, expected):
@@ -216,6 +217,10 @@ def main():
     command.add_argument("--kcadm", type=Path, required=True)
     command.add_argument("--admin-config", type=Path, required=True)
     command.add_argument("--admin-origin", required=True)
+    command = commands.add_parser("release-profile")
+    command.add_argument("profile", type=Path)
+    command.add_argument("--sha256", required=True)
+    command.add_argument("--beta-certificate", type=Path, required=True)
     args = parser.parse_args()
     if args.mode == "profile-from-env":
         values = [os.environ.get("Numa" + field, "") for field in FIELDS]
@@ -227,7 +232,15 @@ def main():
         if record is not None:
             print(record)
         return
-    realm, client, audience, redirect = load(args.profile, args.sha256)
+    raw, fields, (realm, client, audience, redirect) = read_profile(args.profile, args.sha256)
+    if args.mode == "release-profile":
+        beta = "".join(args.beta_certificate.read_text(encoding="ascii").split()).replace(":", "").upper()
+        if not re.fullmatch(r"[0-9A-F]{64}", beta) or fields[1] == beta:
+            raise Refused("An approved production Numa signer distinct from the beta is required")
+        if urlsplit(fields[2]).netloc != fields[5]:
+            raise Refused("Production Numa App Link and issuer must share the approved HTTPS authority")
+        sys.stdout.buffer.write(raw)
+        return
     expected = representation(client, audience, redirect)
     if args.mode == "render":
         print(json.dumps(expected, indent=2))

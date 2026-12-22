@@ -121,6 +121,37 @@ navegador do Hub, reabertura e renovação em Keystore próprio. Os testes
 deste diretório usam um substituto local do CLI e não comprovam emissão
 de tokens no realm, App Links ou instalação.
 
+### Preparação do perfil Android de produção
+
+A beta pública 2.0.0-beta.81 está no pacote `app.urbe.csharp`, versionCode
+2000081. AAPT2 e apksigner do Build Tools 37 confirmaram os metadados e o
+único certificado do APK público, com SHA-256 do arquivo
+`d2a44111cd1c490c176af04f00aebf364bed21cc9e9c61c1c1bd88bcaf8c2e90`.
+O certificado coincide com `apps/urbe/tools/urbe-dev.certificate.sha256`.
+A beta não pode ser reaproveitada como identidade de produção.
+
+O registro de produção é a mesma linha de sete campos, com pacote e
+certificado diferentes dos de desenvolvimento. Emissor e App Link usam
+a mesma autoridade HTTPS aprovada. O identificador de cliente próprio,
+a audience P12 e o caminho exato de retorno vêm do registro aprovado.
+Não há valores operacionais padrão. Prepare os arquivos de build usando o
+registro revisado, em caminho absoluto, e seu SHA-256 aprovado:
+
+```bash
+bash tests/P11Numa/verify-feed.sh "$work" --android-release \
+  "$approved_profile" "$reviewed_profile_sha256"
+```
+
+A composição Android de produção usa `NumaIdentityPilot=true` para
+incluir o cliente existente, mais `NumaIdentityRelease=true` e
+`NumaReleaseProfileSha256` com o digest revisado. A condição exige
+`Configuration=Release`, canal vazio e build fora do emulador de CI.
+Os sete parâmetros de build devem coincidir com o registro. Nenhuma
+etapa prepara chave ou distribui APK. O cliente continua verificando no
+Android o certificado previsto e o estado de domínio `verified` na
+ida e na volta pelo navegador. O SSO usa a sessão do navegador, com
+cliente e armazenamento próprios do Numa.
+
 ### Pré-validação estática do APK já assinado
 
 Use ferramentas Android oficiais instaladas na bancada. A cópia do

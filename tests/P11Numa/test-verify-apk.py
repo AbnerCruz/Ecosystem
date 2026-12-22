@@ -90,6 +90,11 @@ class VerifyApk(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(hashlib.sha256(self.apk.read_bytes()).hexdigest(), result.stdout)
 
+    def test_accepts_the_exact_v3_signer_label_observed_in_build_tools_37(self):
+        self.fixture_output("apksigner", SIGNING.replace("Signer #1 certificate", "V3.0 Signer: certificate"))
+        result = self.verify()
+        self.assertEqual(0, result.returncode, result.stderr)
+
     def test_rejects_package_version_debug_and_signing_mismatches(self):
         for name, approved, altered in (
             ("aapt2", BADGING, BADGING.replace(PACKAGE, "org.example.other")),

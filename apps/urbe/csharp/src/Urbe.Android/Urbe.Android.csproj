@@ -17,9 +17,14 @@
     <AssemblyMetadata Include="NumaAudience" Value="$(NumaAudience)" />
     <AssemblyMetadata Include="NumaAppLinkHost" Value="$(NumaAppLinkHost)" />
     <AssemblyMetadata Include="NumaCallbackPath" Value="$(NumaCallbackPath)" />
+    <AssemblyMetadata Include="NumaIdentityRelease" Value="true" Condition="'$(NumaIdentityRelease)' == 'true'" />
     <AssemblyMetadata Include="NumaSyncOrigin" Value="$(NumaSyncOrigin)" Condition="'$(NumaSyncOrigin)' != ''" />
     <AssemblyMetadata Include="NumaSyncInstance" Value="$(NumaSyncInstance)" Condition="'$(NumaSyncInstance)' != ''" />
   </ItemGroup>
+  <Target Name="RequireNumaIdentityReleaseProfile" BeforeTargets="PrepareForBuild"
+          Condition="'$(NumaIdentityRelease)' == 'true' and '$(_NumaNativeSignIn)' != 'true'">
+    <Error Text="Numa identity release requires the explicit non-beta Android Release composition." />
+  </Target>
   <Target Name="ValidateNumaIdentityProfile" BeforeTargets="PrepareForBuild" Condition="'$(_NumaNativeSignIn)' == 'true'">
     <Error Condition="'$(NumaPackage)' == '' or '$(ApplicationId)' != '$(NumaPackage)' or '$(ApplicationId)' == 'app.urbe.nativepreview' or '$(ApplicationId)' == 'app.urbe.csharp'"
            Text="A distinct, approved Numa package is required for private validation." />
@@ -37,6 +42,25 @@
     </PropertyGroup>
     <Error Condition="!$([System.String]::Equals('$(_ReadNumaProfile)', '$(NumaPackage)|$(NumaSigningSha256)|$(NumaIssuer)|$(NumaClient)|$(NumaAudience)|$(NumaAppLinkHost)|$(NumaCallbackPath)'))"
            Text="Missing or mismatched Numa registration. Verify the private platform inputs before building." />
+    <ReadLinesFromFile File="$(MSBuildThisFileDirectory)../../../tools/urbe-dev.certificate.sha256">
+      <Output TaskParameter="Lines" ItemName="_NumaBetaCertificate" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_NumaBetaCertificateLine>@(_NumaBetaCertificate)</_NumaBetaCertificateLine>
+      <_NumaBetaSigningSha256>$([System.String]::Copy('$(_NumaBetaCertificateLine)').Replace(':', '').ToUpperInvariant())</_NumaBetaSigningSha256>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_NumaBetaSigningSha256)', '^[A-F0-9]{64}$')) or
+          '$(NumaSigningSha256)' == '$(_NumaBetaSigningSha256)'"
+           Text="The Numa identity profile requires a signer distinct from the beta development certificate." />
+    <GetFileHash Condition="'$(NumaIdentityRelease)' == 'true'"
+                 Files="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaAndroid.profile"
+                 Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_NumaObservedReleaseProfileSha256" />
+    </GetFileHash>
+    <Error Condition="'$(NumaIdentityRelease)' == 'true' and
+          (!$([System.Text.RegularExpressions.Regex]::IsMatch('$(NumaReleaseProfileSha256)', '^[A-Fa-f0-9]{64}$')) or
+           '$(NumaReleaseProfileSha256)' != '$(_NumaObservedReleaseProfileSha256)')"
+           Text="The production Numa identity record must match its reviewed SHA-256." />
     <ReadLinesFromFile File="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaSync.profile">
       <Output TaskParameter="Lines" ItemName="_NumaSyncRegistration" />
     </ReadLinesFromFile>
