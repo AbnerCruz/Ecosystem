@@ -113,9 +113,10 @@ em um cliente Numa sintético no Keycloak 26.8.0. Os mappers próprios emitem `c
 token de tipo RFC 9068. A preparação não reimporta o realm, edita escopo
 compartilhado, habilita conta ou concede acesso a espaços.
 
-Antes de qualquer habilitação há de se conferir o registro e a associação
-Android e observar um token real do emissor por meio do validador P12 com
-o sujeito esperado, `client_id` do Numa, exatamente a audience P12 e
+Com o cliente ainda desativado, confira o registro e a associação Android.
+Só a operação autorizada pode habilitar o cliente para validação. Depois
+dessa habilitação e antes de distribuir, o validador P12 deve observar no
+token real o sujeito esperado, `client_id` do Numa, exatamente a audience P12 e
 `typ=at+jwt`. Aquele ensaio também deve verificar o SSO pelo mesmo
 navegador do Hub, reabertura e renovação em Keystore próprio. Os testes
 deste diretório usam um substituto local do CLI e não comprovam emissão
@@ -158,6 +159,38 @@ etapa prepara chave ou distribui APK. O cliente continua verificando no
 Android o certificado previsto e o estado de domínio `verified` na
 ida e na volta pelo navegador. O SSO usa a sessão do navegador, com
 cliente e armazenamento próprios do Numa.
+
+Na bancada de empacotamento autorizada com o workload Android, confira
+o perfil do próprio projeto antes de assinar. Use o diretório preparado
+por `--android-release` e o nome e código de versão da revisão oficial.
+Sem os parâmetros de apresentação o projeto herdaria o título e a versão
+da prévia. Os comandos abaixo só consultam a configuração e executam o
+alvo de validação. Não geram o APK.
+
+```bash
+set -euo pipefail
+IFS='|' read -r package fingerprint issuer client audience host callback < "$work/NumaAndroid.profile"
+IFS='|' read -r origin instance < "$work/NumaSync.profile"
+[[ "$reviewed_version_code" =~ ^[1-9][0-9]*$ ]]
+[[ "$reviewed_version_name" =~ ^[A-Za-z0-9.+_-]+$ ]]
+profile_args=(-p:Configuration=Release -p:NumaIdentityPilot=true -p:NumaIdentityRelease=true
+  "-p:EcoIdentityPackageProps=$work/IdentityPackage.props" "-p:EcoIdentityFeed=$work/feed"
+  "-p:NumaReleaseProfileSha256=$reviewed_profile_sha256" "-p:NumaReleaseSyncSha256=$reviewed_sync_sha256"
+  "-p:ApplicationId=$package" "-p:NumaPackage=$package" "-p:NumaSigningSha256=$fingerprint"
+  "-p:NumaIssuer=$issuer" "-p:NumaClient=$client" "-p:NumaAudience=$audience"
+  "-p:NumaAppLinkHost=$host" "-p:NumaCallbackPath=$callback"
+  "-p:NumaSyncOrigin=$origin" "-p:NumaSyncInstance=$instance"
+  -p:ApplicationTitle=Numa "-p:ApplicationVersion=$reviewed_version_code"
+  "-p:ApplicationDisplayVersion=$reviewed_version_name")
+dotnet msbuild apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj \
+  "${profile_args[@]}" -target:RequireNumaIdentityReleaseProfile,ValidateNumaIdentityProfile \
+  -getProperty:ApplicationId,ApplicationTitle,ApplicationVersion,ApplicationDisplayVersion,AndroidManifest
+```
+
+Confira o pacote, os dois campos de versão e o manifesto de App Link.
+O workflow de beta usa `app.urbe.csharp` e a assinatura de desenvolvimento.
+A emissão dos bytes com esses parâmetros depende de um caminho oficial
+que tenha autorização para assinar a identidade própria do Numa.
 
 ### Pré-validação estática do APK já assinado
 
