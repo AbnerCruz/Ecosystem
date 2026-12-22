@@ -344,6 +344,8 @@ public sealed partial class MainView : Grid
         if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, index.Unresolved(note.Path), SemanticDiagnosticsOfOpenNote());
     }
 
+    partial void DeviceVaultReady();
+
     public async Task InitializeAsync()
     {
         try
@@ -375,6 +377,7 @@ public sealed partial class MainView : Grid
             Explorer.Opening = Workspace.Opening = false;
             MarkReady();   // UC-56: a widget's quick note waits for the first vault
             OfferFirstRun();   // UC-58: no folder yet, the first time on this device
+            DeviceVaultReady();
         }
     }
 
@@ -624,12 +627,34 @@ public sealed partial class MainView : Grid
         await ReadingState.FlushAsync();
     }
 
+    internal Action<string, string>? AccountNotePersisted { get; set; }
+    internal Action<string, string>? AccountNoteCreated { get; set; }
+
     // Keep the one-argument signature for Editor.SaveRequested (Func<CityNote, Task>).
     private async Task SaveNoteAsync(CityNote note)
     {
-        try { await SaveNoteAsync(note, expectedUndoContent: null); }
-        catch (VaultChangedOutsideException) { await SaveAfterOutsideChangeAsync(note); }
+        var accountSave = AccountNotePersisted;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
+        bool wroteOriginal;
+        try
+        {
+            await SaveNoteAsync(note, expectedUndoContent: null);
+            wroteOriginal = true;
+        }
+        catch (VaultChangedOutsideException) { wroteOriginal = await SaveAfterOutsideChangeAsync(note); }
+        if (wroteOriginal)
+            PublishAccountNoteWrite(accountSave, AccountNotePersisted, vaultKey, note.Path, note.Content);
         TellAffectedPublications(note.Path);
+    }
+
+    private void PublishAccountNoteWrite(Action<string, string>? captured, Action<string, string>? current,
+        string? vaultKey, string path, string content)
+    {
+        // A reload can redirect the editor's draft to a conflict copy. Never enqueue the old path in that case.
+        // The captured handler also binds this write to the account session that was active when it began.
+        if (captured is not null && ReferenceEquals(captured, current) && !string.IsNullOrEmpty(vaultKey) &&
+            vaultKey == _vault?.AtlasVaultSessionKey && _contents.GetValueOrDefault(path) == content)
+            captured(path, content);
     }
 
     private readonly HashSet<string> _toldAffected = new(StringComparer.OrdinalIgnoreCase);
@@ -670,7 +695,7 @@ public sealed partial class MainView : Grid
     /// knew it. When the note was changed outside too, nothing is overwritten: the person's text goes to a copy next
     /// to it, which the editor goes on with.
     /// </summary>
-    private async Task SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
+    private async Task<bool> SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
     {
         var known = _contents.GetValueOrDefault(note.Path);
         if (await _vault!.ReloadAsync() is not { } snapshot) throw new VaultChangedOutsideException();
@@ -687,7 +712,7 @@ public sealed partial class MainView : Grid
             if (save is not null) await save(note);   // the caller's own route (the mutation path), not the editor's
             else await SaveNoteAsync(note, expectedUndoContent: null);
             Editor.Notify("A pasta mudou fora do Numa: ela foi lida de novo, e a nota foi salva.");
-            return;
+            return true;
         }
         var copy = ConflictCopyPath(note.Path, DateTimeOffset.Now);
         // the copy is the person's own note: it is created through the one mutation path (document, event), next to the note
@@ -697,6 +722,7 @@ public sealed partial class MainView : Grid
         if (Editor.Current?.Path == note.Path) Editor.Renamed(copy);
         ShowLifeNotice("“" + System.IO.Path.GetFileNameWithoutExtension(note.Path) + "” foi alterada fora do Numa. As duas versões ficaram: " +
             "a de fora na nota, a sua em “" + System.IO.Path.GetFileNameWithoutExtension(copy) + "”.", Ui.ToastKind.Warning);
+        return false;
     }
 
     /// <summary>"Nome (conflito 2026-10-29 14h05).md", next to the note and free.</summary>
@@ -909,6 +935,8 @@ public sealed partial class MainView : Grid
             await Dialogs.AlertAsync("Nova nota", "Abra a pasta do seu vault (Configurações → Pasta no dispositivo) para criar notas.");
             return null;
         }
+        var accountCreate = AccountNoteCreated;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
         var typed = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Nova nota", Label: "Nome", Placeholder: "Ex.: Ideias",
             Hint: "Sem extensão, vira .md. Também aceita .txt, .html, .css, .js, .json, .yaml e .csv.", Confirm: "Criar nota"));
         if (typed is null) return null;
@@ -919,6 +947,7 @@ public sealed partial class MainView : Grid
         _contents[path] = content;
         library.AddNote(path, content, Now);
         NotesChanged();
+        PublishAccountNoteWrite(accountCreate, AccountNoteCreated, vaultKey, path, content);
         RefreshNotes();
         var note = new CityNote(path, content);
         if (open)
@@ -940,8 +969,14 @@ public sealed partial class MainView : Grid
     private Task ShowEditorMenuAsync(EditorOverlay editor)
     {
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) return Task.CompletedTask;
+        var recovery = editor.RecoverableSyncState(note.Path);
         return SheetMenuAsync(NoteLibrary.FullNoteName(note.Path),
         [
+            .. (recovery is Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict ? new[]
+                {
+                    new DialogItem(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo",
+                        UrbeTheme.Icons.Restore, "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path))
+                } : []),
             new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
                 editor.ReadOnly ? "Volta a escrever na nota." : "Só ler: nada é alterado sem querer.", Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }),
             new DialogItem("Nova nota nesta pasta", UrbeTheme.Icons.File, NotesWhere(NoteLibrary.FolderOf(note.Path)), Run: () => editor.NewNoteHereAsync()),
@@ -1428,6 +1463,8 @@ public sealed partial class MainView : Grid
             if (!ArtifactModel.IsText(name)) name += ".md";
             return (folder.Length > 0 ? folder + "/" : "") + name;
         }
+        var accountCreate = contentFor is null ? AccountNoteCreated : null;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
         var raw = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Nova nota", Label: "Nome", Placeholder: "Ex.: Ideias",
             Hint: NotesWhere(folder) + " Sem extensão, será salva como .md.", Confirm: "Criar nota",
             Validate: v => CleanNoteName(v) is not { Length: > 0 } n ? "Use um nome válido." : _store.Get(PathOf(n)) is not null ? "Já existe uma nota com esse nome aqui." : null));
@@ -1445,6 +1482,7 @@ public sealed partial class MainView : Grid
         library.AddNote(path, content, Now);
         _contents[path] = content;
         NotesChanged();
+        PublishAccountNoteWrite(accountCreate, AccountNoteCreated, vaultKey, path, content);
         RefreshNotes();
         // document.open: touchRecent is not called by createNote; the editor opens
         if (open)
