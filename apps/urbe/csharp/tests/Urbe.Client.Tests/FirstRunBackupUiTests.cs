@@ -30,9 +30,13 @@ public sealed partial class HeadlessUiTests
             try
             {
                 var betaTables = Path.Combine(dir, "BetaPrivate");
+                byte[] snapshot;
                 using (var beta = FileTypedDataStore.Open(betaTables))
+                {
                     beta.Commit([DataOp.CreateType(new TypeDef("Itens", 1, [new("Nome", FieldKind.Text)])),
                         DataOp.Insert("Itens", new Dictionary<string, object?> { ["Nome"] = "Caneta" }, id: "r1")]);
+                    snapshot = beta.ConsistentSnapshot();
+                }
                 var journal = File.ReadAllBytes(Path.Combine(betaTables, "data.log"));
                 VaultFile[] files = [new("Nota.md", note), new("imagem.png", image)];
                 var zip = VaultArchive.Export(files, new VaultArchiveExportOptions()).Bytes.ToArray();
@@ -64,7 +68,7 @@ public sealed partial class HeadlessUiTests
                 ClickButtonWithText(view.Dialogs, "Cancelar");
                 Assert.Empty(Directory.EnumerateFileSystemEntries(target));
 
-                zip = VaultArchive.Export(files, new VaultArchiveExportOptions { TypedDataSnapshot = journal }).Bytes.ToArray();
+                zip = VaultArchive.Export(files, new VaultArchiveExportOptions { TypedDataSnapshot = snapshot }).Bytes.ToArray();
                 destination = original;
                 await Tap(restore);
                 await UntilDialogSays(view, "Não foi possível restaurar");
