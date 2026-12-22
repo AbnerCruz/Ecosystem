@@ -31,6 +31,9 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     private bool _readingWhileOpen;
     private readonly BoundDocuments? _documents;
     internal AccountNoteJournal? Notes { get; }
+    internal AccountAttachmentJournal? Attachments { get; }
+    internal Func<string, CancellationToken, byte[]?>? ReadAttachment { get; set; }
+    internal Func<string, byte[], CancellationToken, bool>? ApplyAttachment { get; set; }
     private event Action? NoteCommitted;
 
     public TypedSyncAccountSession(string privateQueueDirectory, ProvisionedTypedSyncSession provisioned)
@@ -57,6 +60,8 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
                     _http.DefaultRequestHeaders.Add("X-Numa-Vault", documents.VaultId);
                     _http.DefaultRequestHeaders.Add("X-Numa-History", documents.HistoryGeneration);
                     Notes = new AccountNoteJournal(Path.Combine(documents.Queue, "notes"),
+                        documents.Owner + "/" + documents.HistoryGeneration);
+                    Attachments = new AccountAttachmentJournal(Path.Combine(documents.Queue, "attachments"),
                         documents.Owner + "/" + documents.HistoryGeneration);
                     _documents = documents;
                 }
@@ -95,7 +100,7 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     internal static DataStoreException Unavailable() =>
         new(DataErrorCode.Io, "Tabela da conta indisponível. Abra novamente pelo cofre.");
 
-    internal bool HasPending => _store.PendingCount > 0 || Notes?.HasPending == true;
+    internal bool HasPending => _store.PendingCount > 0 || Notes?.HasPending == true || Attachments?.PendingCount > 0;
     internal event Action? Committed
     {
         add { _store.Committed += value; NoteCommitted += value; }
@@ -113,13 +118,30 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         if (Notes.HasPending) NoteCommitted?.Invoke();
     }
 
+    internal Task SaveAttachmentAsync(NoteSaveAttempt intent, byte[] bytes) => Task.Run(() =>
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_stopping != null || Attachments == null, this);
+            Attachments!.Saved(intent, bytes);
+        }
+        NoteCommitted?.Invoke();
+    });
+
     public Task<TypedSyncSummary> SyncAsync(bool readingWhileOpen = false) => Run(() =>
     {
-        // One worker, bearer check and cancellation scope for both record types.
+        // One worker, bearer check and cancellation scope for all record types.
         var complete = Notes?.Sync(_authority, (delta, known, conflict) =>
             _documents!.Apply(delta, known, conflict, _lifetime.Token), _lifetime.Token) ?? true;
         _lifetime.Token.ThrowIfCancellationRequested();
         var summary = _store.SyncForAccount(_authority, _scope);
+        if (!summary.Interrupted && !summary.OtherSpace && Attachments is { } files &&
+            ReadAttachment is { } read && ApplyAttachment is { } apply)
+        {
+            var ct = _lifetime.Token;
+            complete &= files.Sync(_authority, path => read(path, ct), (path, bytes) => apply(path, bytes, ct), ct);
+            summary = summary with { Pending = summary.Pending + files.PendingCount, Rejected = summary.Rejected + files.RejectedCount };
+        }
         return complete ? summary : summary with { Interrupted = true };
     }, readingWhileOpen);
 
