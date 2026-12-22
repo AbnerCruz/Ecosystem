@@ -14,10 +14,10 @@ public sealed partial class MainView
     private int _failedAttempts;
     private readonly Dictionary<string, bool> _failedJournalWrites = new(StringComparer.Ordinal);
 
-    private async Task<bool> MountWorkspaceAsync(NumaWorkspace workspace, long generation, CancellationToken ct)
+    private async Task<bool> MountWorkspaceAsync(NumaWorkspace workspace, long generation, CancellationToken ct, bool existingOnly)
     {
         if (_mounting || _workspace != null || !await ReadyToLeaveWorkspaceAsync()) return false;
-        var storage = workspace.Open();
+        var storage = workspace.Open(existingOnly);
         var snapshot = await storage.PickAsync(ct);
         if (snapshot is not { IsReadOnly: false } || generation != _tablesGeneration || _workspace != null ||
             _mounting || _refreshingFromDisk || TableResumePaused || Editor.IsVisible || ct.IsCancellationRequested)
@@ -70,9 +70,10 @@ public sealed partial class MainView
         {
             var workspace = _workspace;
             if (await _localVault.PickAsync() is not { } snapshot || _workspace != workspace) return;
+            _device?.RememberSelection(null);
             await ReturnToDeviceAsync(snapshot);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException or Ecosystem.Identity.Client.SessionException)
         { ShowLifeNotice("Não foi possível abrir a pasta local.", ToastKind.Warning); }
     }
 
@@ -100,9 +101,27 @@ public sealed partial class MainView
         if (snapshot != null) await ShowVaultAsync(snapshot);
     }
 
+    // The native file and queue cannot be committed by a single rename. Keep only the intent
+    // before writing the file. Never infer ownership from an untracked note in a local folder.
+    private AccountNoteSaveIntent? _intents;
+    partial void PrepareAccountNoteWrite(Action<string, string>? captured, string? vaultKey,
+        string path, string content, bool created)
+    {
+        if (captured == null || !AccountNoteJournal.IsTextNote(path) ||
+            captured != (created ? AccountNoteCreated : AccountNotePersisted) ||
+            vaultKey != _vault?.AtlasVaultSessionKey || _intents == null) return;
+        try { _intents.Begin(path, content, created || _failedJournalWrites.GetValueOrDefault(path)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            // Local writing can still proceed. Preserve its outcome separately from the queue.
+            ShowLifeNotice("Não foi possível reservar a gravação para sincronização.", ToastKind.Warning);
+        }
+    }
+
     partial void BindAccountNotes(TypedSyncAccountSession session)
     {
-        if (session.Notes is not { } notes) return;
+        if (session.Notes is not { } notes || _workspace is not { } workspace) return;
+        var intents = _intents = new AccountNoteSaveIntent(workspace.Queue, workspace.Owner);
         AccountNoteCreated = (path, text) => Persist(path, text, true);
         AccountNotePersisted = (path, text) => Persist(path, text, false);
         Editor.GetNoteSyncState = (path, text) =>
@@ -113,6 +132,7 @@ public sealed partial class MainView
             {
                 AccountNoteJournalStatus.Pending => AccountNoteStatus.Pending,
                 AccountNoteJournalStatus.Confirmed => AccountNoteStatus.Confirmed,
+                AccountNoteJournalStatus.Error when notes.WaitingForTransport(path) => AccountNoteStatus.Offline,
                 AccountNoteJournalStatus.Error => AccountNoteStatus.Error,
                 AccountNoteJournalStatus.Conflict => AccountNoteStatus.Conflict,
                 _ => AccountNoteStatus.LocalOnly
@@ -143,6 +163,17 @@ public sealed partial class MainView
         };
         notes.SendingChanged += RefreshSending;
         _stopNoteUpdates = () => notes.SendingChanged -= RefreshSending;
+        try
+        {
+            foreach (var group in intents.Pending().GroupBy(write => write.Path, StringComparer.Ordinal))
+            {
+                if (!_contents.TryGetValue(group.Key, out var saved)) continue;
+                if (group.FirstOrDefault(attempt => attempt.Matches(saved)) is { } match)
+                    Persist(match.Path, saved, match.Created);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        { ShowLifeNotice("Não foi possível recuperar a gravação interrompida. Os arquivos locais foram mantidos.", ToastKind.Warning); }
         Editor.RefreshNoteSyncStatus();
 
         void RefreshSending() => Dispatcher.UIThread.Post(() =>
@@ -156,6 +187,8 @@ public sealed partial class MainView
             try
             {
                 session.SaveNote(path, text, created);
+                if (intents.Pending().FirstOrDefault(write => write.Path == path && write.Matches(text)) is { } match)
+                    intents.Complete(match);
                 _failedJournalWrites.Remove(path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
@@ -178,8 +211,9 @@ public sealed partial class MainView
         _noteRetry = null;
         _failedAttempts = 0;
         _failedJournalWrites.Clear();
+        _intents = null;
         AccountNoteCreated = AccountNotePersisted = null;
-        Editor.GetNoteSyncState = null;
+        Editor.GetNoteSyncState = (_, _) => AccountNoteStatus.LocalOnly;
         Editor.RetryNoteSync = null;
         Editor.RefreshNoteSyncStatus();
     }
@@ -196,10 +230,11 @@ public sealed partial class MainView
         Editor.RefreshNoteSyncStatus();
         RefreshAfterTableForm();
         if (!interrupted || !session.HasPending) { _failedAttempts = 0; return; }
-        if (TableResumePaused || _noteRetry != null || _failedAttempts >= 5) return;
+        if (TableResumePaused || _noteRetry != null) return;
         // Automatic recovery for the existing queue only. Never poll an idle vault, never
         // keep a network worker open in the background or retry a different account.
-        var delay = TimeSpan.FromSeconds(2 << _failedAttempts++);
+        var delay = TimeSpan.FromSeconds(2 << _failedAttempts);
+        _failedAttempts = Math.Min(_failedAttempts + 1, 5);
         _noteRetry = CancellationTokenSource.CreateLinkedTokenSource(_grantEnd);
         _ = RetryAfterAsync(session, _noteRetry, delay);
     }

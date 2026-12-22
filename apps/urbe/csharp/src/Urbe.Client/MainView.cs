@@ -636,12 +636,15 @@ public sealed partial class MainView : Grid
 
     internal Action<string, string>? AccountNotePersisted { get; set; }
     internal Action<string, string>? AccountNoteCreated { get; set; }
+    partial void PrepareAccountNoteWrite(Action<string, string>? captured, string? vaultKey,
+        string path, string content, bool created);
 
     // Keep the one-argument signature for Editor.SaveRequested (Func<CityNote, Task>).
     private async Task SaveNoteAsync(CityNote note)
     {
         var accountSave = AccountNotePersisted;
         var vaultKey = _vault?.AtlasVaultSessionKey;
+        PrepareAccountNoteWrite(accountSave, vaultKey, note.Path, note.Content, created: false);
         bool wroteOriginal;
         try
         {
@@ -948,6 +951,7 @@ public sealed partial class MainView : Grid
             Hint: "Sem extensão, vira .md. Também aceita .txt, .html, .css, .js, .json, .yaml e .csv.", Confirm: "Criar nota"));
         if (typed is null) return null;
         var (path, content) = library.PlanNewNote(folder ?? "", typed);
+        PrepareAccountNoteWrite(accountCreate, vaultKey, path, content, created: true);
         if (!await WriteOrAskAsync("Não foi possível criar a nota", () => _vault!.CreateTextFileAsync(path, content),
                 async () => await OnDiskAsync(path) == content))
             return null;
@@ -979,7 +983,7 @@ public sealed partial class MainView : Grid
         var recovery = editor.RecoverableSyncState(note.Path);
         return SheetMenuAsync(NoteLibrary.FullNoteName(note.Path),
         [
-            .. (recovery is Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict ? new[]
+            .. (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict ? new[]
                 {
                     new DialogItem(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo",
                         UrbeTheme.Icons.Restore, "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path))
@@ -1482,6 +1486,7 @@ public sealed partial class MainView : Grid
         // UC-44: a note made from a template starts with its filled-in content (null: the person gave up)
         var content = contentFor is null ? "" : await contentFor(name);
         if (content is null) return null;
+        PrepareAccountNoteWrite(accountCreate, vaultKey, path, content, created: true);
         // a template's filled-in form is not lost to a failed write: it can be tried again
         if (!await WriteOrAskAsync("Não foi possível criar a nota", () => _vault!.CreateTextFileAsync(path, content),
                 async () => await OnDiskAsync(path) == content))

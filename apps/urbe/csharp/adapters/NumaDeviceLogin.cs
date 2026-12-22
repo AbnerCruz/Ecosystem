@@ -52,19 +52,44 @@ public sealed class NumaDeviceLogin
         }
     }
 
+    internal NumaTableBinding? LastSelection()
+    {
+        if (_signingOut || Discovery is null || _store is not INumaLocalSelection local) return null;
+        _verify();
+        return local.LoadSelection() is { } value ? Discovery.Decode(value, _issuer, _audience, _client) : null;
+    }
+
+    internal void RememberSelection(NumaVaultSession? confirmed)
+    {
+        if (_signingOut || Discovery == null || _store is not INumaLocalSelection local) return;
+        if (confirmed is null) local.SaveSelection(null);
+        else if (confirmed.Account == _session && HasSession && !confirmed.OfflineGrantEnd.IsCancellationRequested)
+            local.SaveSelection(NumaSyncDiscovery.Encode(confirmed.Binding));
+    }
+
+    // A cold offline open has no access token. Never launch a browser from the queue, and
+    // check the complete live binding again even when an encrypted selection exists.
+    internal async Task<string?> RecheckStoredAsync(NumaTableBinding expected, CancellationToken ct)
+    {
+        if (LastSelection() != expected) return null;
+        if (!HasSession && !await ConnectAsync(false, ct, restoreOnly: true).ConfigureAwait(false)) return null;
+        if (_signingOut || _session is not { SignedIn: true } account) return null;
+        return await account.VerifiedAccessAsync(expected, ct).ConfigureAwait(false);
+    }
+
     // UI lifecycle calls are serialized. Closing a vault never signs out the whole device.
-    internal async Task<bool> ConnectAsync(bool requested)
+    internal async Task<bool> ConnectAsync(bool requested, CancellationToken ct = default, bool restoreOnly = false)
     {
         if (_signingOut) return false;
-        await _gate.WaitAsync();
-        using var opening = new CancellationTokenSource();
+        await _gate.WaitAsync(ct);
+        using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _opening = opening;
         try
         {
             if (_signingOut) return false;
             _verify();
             if (_session is { SignedIn: true }) return _resumed = await _session.ResumeAsync(opening.Token);
-            if (!requested && _store.Load() is null && !_canStart()) return false;
+            if (!requested && _store.Load() is null && (restoreOnly || !_canStart())) return false;
             var info = await OidcDiscovery.FetchAsync(_http, _issuer, opening.Token);
             var endpoints = info.ToEndpoints(_client, _return, "openid");
             if (new[] { endpoints.Authorization, endpoints.Token, endpoints.Revocation, info.JwksUri }
@@ -74,7 +99,8 @@ public sealed class NumaDeviceLogin
             opening.Token.ThrowIfCancellationRequested();
             _session?.Dispose();
             _session = NumaAccount.ForBrowser(_http, endpoints, _store, _browser, _confirm);
-            return _resumed = await _session.ConnectAsync(opening.Token);
+            return _resumed = restoreOnly ? await _session.ResumeAsync(opening.Token)
+                : await _session.ConnectAsync(opening.Token);
         }
         finally
         {

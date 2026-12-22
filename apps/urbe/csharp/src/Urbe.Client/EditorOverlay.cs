@@ -2084,6 +2084,7 @@ public sealed class EditorOverlay : Grid
                 "saved" => get(note.Path, _savedContent) switch
                 {
                     AccountNoteStatus.Pending => "Salvo aqui · aguardando sincronização",
+                    AccountNoteStatus.Offline => "Salvo aqui · aguardando conexão",
                     AccountNoteStatus.Syncing => "Sincronizando…",
                     AccountNoteStatus.Confirmed => "Sincronizado",
                     AccountNoteStatus.Error => "Salvo aqui · erro de sincronização",
@@ -2099,11 +2100,11 @@ public sealed class EditorOverlay : Grid
     {
         if (_note?.Path != path || SaveState != "saved" || RetryNoteSync is null) return AccountNoteStatus.LocalOnly;
         var state = GetNoteSyncState?.Invoke(path, _savedContent);
-        return state is AccountNoteStatus.Error or AccountNoteStatus.Conflict ? state.Value : AccountNoteStatus.LocalOnly;
+        return state is AccountNoteStatus.Offline or AccountNoteStatus.Error or AccountNoteStatus.Conflict ? state.Value : AccountNoteStatus.LocalOnly;
     }
 
     internal Task RetryCurrentNoteSyncAsync(string path) =>
-        RecoverableSyncState(path) is AccountNoteStatus.Error or AccountNoteStatus.Conflict && RetryNoteSync is { } retry
+        RecoverableSyncState(path) is AccountNoteStatus.Offline or AccountNoteStatus.Error or AccountNoteStatus.Conflict && RetryNoteSync is { } retry
             ? retry(path)
             : Task.CompletedTask;
 

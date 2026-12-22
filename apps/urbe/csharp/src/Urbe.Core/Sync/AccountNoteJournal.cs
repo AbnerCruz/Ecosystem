@@ -16,6 +16,12 @@ public sealed class AccountNoteJournal
         Volatile.Read(ref _sending) is { } op && op.Path == path &&
         op.ContentHash == SyncRevision.HashContent(text);
 
+    public bool WaitingForTransport(string path)
+    {
+        lock (_replica) return Journal.State.Ops.Any(op => SamePath(op.Path, path) &&
+            IsPending(op) && op.Outcome == TransportError);
+    }
+
     public bool TryGetConflict(string path, out IncomingDelta delta)
     {
         lock (_replica)
@@ -334,5 +340,5 @@ public sealed class AccountNoteJournal
 
     private static bool IsPending(SyncOperation op) => op.Status == SyncOperationStatus.Pending;
     private static bool SamePath(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-    private static bool IsTextNote(string path) => Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown" or ".txt";
+    public static bool IsTextNote(string path) => Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown" or ".txt";
 }

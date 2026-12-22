@@ -35,6 +35,8 @@ public sealed partial class MainView
 
     partial void StartVaultAccount()
     {
+        if (_device != null && _workspace == null)
+            Editor.GetNoteSyncState = (_, _) => AccountNoteStatus.LocalOnly;
         if (_device != null && !_mounting && _accountTables == null)
             AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, _device, requested: false);
     }
@@ -54,7 +56,7 @@ public sealed partial class MainView
         }
         var hasSession = device.HasSession;
         var stored = !hasSession && device.MayHaveStoredSession;
-        if (!hasSession)
+        if (!hasSession && _workspace == null)
             yield return new DialogItem(stored ? "Retomar Conta Abi" : "Entrar com a Conta Abi", Run: () =>
                 AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
         if (hasSession && device.Discovery != null && _accountTables == null)
@@ -89,6 +91,10 @@ public sealed partial class MainView
         previous?.Dispose();
     }
 
+    private static bool TemporaryFailure(Exception ex) => ex is
+        HttpRequestException or TimeoutException or TaskCanceledException { InnerException: TimeoutException }
+        or SessionException { Code: "issuer_unavailable" or "discovery_unavailable" };
+
     private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested)
     {
         bool SameVault() => generation == _tablesGeneration && key == _typedVaultKey &&
@@ -97,40 +103,57 @@ public sealed partial class MainView
         var bound = false;
         try
         {
-            if (!await device.ConnectAsync(requested)) return;
-            if (requested) ShowLifeNotice("Conta Abi conectada.");
-            if (_accountTables != null || generation != _tablesGeneration) return;
-            NumaVaultSession? host;
+            var selection = device.LastSelection();
+            NumaVaultSession? host = null;
             NumaWorkspace? workspace = null;
+            bool offline = false;
+            try
+            {
+                if (!await device.ConnectAsync(requested)) return;
+                if (requested) ShowLifeNotice("Conta Abi conectada.");
+                if (_accountTables != null || generation != _tablesGeneration) return;
+                if (device.Discovery != null)
+                {
+                    // A local folder stays local. Auto-open only a new device or a selection
+                    // previously confirmed in this device's authenticated session store.
+                    if (_snapshot != null && _workspace == null && !requested && selection == null) return;
+                    host = await device.DiscoverAsync(CancellationToken.None);
+                    if (generation != _tablesGeneration || _accountTables != null) return;
+                    if (host == null)
+                    {
+                        device.RememberSelection(null);
+                        ShowLifeNotice("Conta conectada. Nenhum cofre com acesso de sincronização confirmado.", ToastKind.Warning);
+                        return;
+                    }
+                }
+                else host = key is null ? null : device.ForVault(key);
+            }
+            catch (Exception ex) when (selection != null && TemporaryFailure(ex))
+            {
+                if (generation != _tablesGeneration || _accountTables != null || device.LastSelection() != selection) return;
+                offline = true;
+            }
+
+            var expected = offline ? selection : host?.Binding;
+            if (expected == null) return;
             if (device.Discovery is { } discovery)
             {
-                // Never adopt an existing device folder. Only a new device opens its own account
-                // workspace automatically. A local folder remains usable until the person switches.
-                if (_snapshot != null && _workspace == null && !requested) return;
-                host = await device.DiscoverAsync(CancellationToken.None);
-                if (generation != _tablesGeneration || _accountTables != null) return;
-                if (host == null)
-                {
-                    ShowLifeNotice("Conta conectada. Nenhum cofre com acesso de sincronização confirmado.", ToastKind.Warning);
-                    return;
-                }
-                workspace = discovery.Workspace(host.Binding);
+                workspace = discovery.Workspace(expected);
                 if (_workspace != null && _workspace != workspace) throw new NumaScopeChangedException();
                 if (_workspace == null)
                 {
-                    if (!await MountWorkspaceAsync(workspace, generation, host.OfflineGrantEnd)) return;
+                    if (!await MountWorkspaceAsync(workspace, generation,
+                        host?.OfflineGrantEnd ?? CancellationToken.None, offline)) return;
                     key = _typedVaultKey;
                     generation = _tablesGeneration;
                 }
             }
-            else host = key is null ? null : device.ForVault(key);
-            if (host is null || string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null) return;
-            var account = host.Account;
-            var expected = host.Binding;
-            connection = CancellationTokenSource.CreateLinkedTokenSource(account.SignedOut, host.OfflineGrantEnd);
+            if (string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null) return;
+            connection = host == null ? new CancellationTokenSource()
+                : CancellationTokenSource.CreateLinkedTokenSource(host.Account.SignedOut, host.OfflineGrantEnd);
             _accountConnection = connection;
             var lifetime = connection.Token;
-            if (workspace == null && await account.VerifiedAccessAsync(expected, lifetime) is null)
+            if (workspace == null && await host!.Account.VerifiedAccessAsync(expected, lifetime) is null)
             {
                 if (SameVault() && !lifetime.IsCancellationRequested)
                     ShowLifeNotice("Sincronização não confirmada para este cofre. Os dados locais continuam disponíveis.", ToastKind.Warning);
@@ -144,7 +167,8 @@ public sealed partial class MainView
                 using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime);
                 try
                 {
-                    var token = account.VerifiedAccessAsync(expected, pending.Token).GetAwaiter().GetResult();
+                    var token = (host == null ? device.RecheckStoredAsync(expected, pending.Token)
+                        : host.Account.VerifiedAccessAsync(expected, pending.Token)).GetAwaiter().GetResult();
                     if (token is null && !lifetime.IsCancellationRequested) connection.Cancel();
                     return pending.IsCancellationRequested ? null : token;
                 }
@@ -161,6 +185,12 @@ public sealed partial class MainView
                 lifetime, sendOnCommit: true);
             if (!bound) return;
             _accountConnection = connection;
+            if (workspace != null && host != null)
+            {
+                try { device.RememberSelection(host); }
+                catch (SessionException)
+                { ShowLifeNotice("A seleção do cofre não pôde ser guardada para uso offline.", ToastKind.Warning); }
+            }
             if (!TableResumePaused && _accountTables is { } tables)
             {
                 // Only a positively confirmed, unchanged history generation can resume pending work.
