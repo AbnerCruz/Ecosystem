@@ -93,6 +93,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     public static bool IsVisibleToUser { get; private set; }
     /// <summary>The intent extra the home-screen widget sets to start a quick voice note (UC-56).</summary>
     public const string VoiceExtra = "urbe.voice";
+    private bool _persistFolderGrant;
     private TaskCompletionSource<AndroidUri?>? _folderPicker;
     private TaskCompletionSource<string?>? _speech;
     public static MainActivity? Current { get; private set; }
@@ -273,10 +274,11 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnDestroy();
     }
 
-    public Task<AndroidUri?> PickVaultFolderAsync()
+    public Task<AndroidUri?> PickVaultFolderAsync(bool persist = true)
     {
         if (_folderPicker is not null)
             throw new InvalidOperationException("Já existe uma seleção de pasta em andamento.");
+        _persistFolderGrant = persist;
         _folderPicker = new TaskCompletionSource<AndroidUri?>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -324,7 +326,7 @@ public sealed class MainActivity : AvaloniaMainActivity
             if (!allowed.HasFlag(ActivityFlags.GrantReadUriPermission) ||
                 !allowed.HasFlag(ActivityFlags.GrantWriteUriPermission))
                 throw new UnauthorizedAccessException("A pasta precisa autorizar leitura e gravação.");
-            ContentResolver!.TakePersistableUriPermission(data.Data, allowed);
+            if (_persistFolderGrant) ContentResolver!.TakePersistableUriPermission(data.Data, allowed);
             pending.TrySetResult(data.Data);
         }
         catch (Exception exception) { pending.TrySetException(exception); }

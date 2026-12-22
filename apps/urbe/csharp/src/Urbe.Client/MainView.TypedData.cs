@@ -25,12 +25,29 @@ public sealed partial class MainView
     /// <summary>The screen of the typed table, or null until the command has been run.</summary>
     public TypedDataPanel? TypedDataPanel { get; private set; }
 
-    private string TypedDataDirectory()
+    private string TypedDataDirectory() => TypedDataDirectoryFor(_vault?.AtlasVaultSessionKey is { Length: > 0 } key ? key : _vault?.VaultName is { Length: > 0 } name ? name : "sem-vault");
+
+    private static string TypedDataDirectoryFor(string identity)
     {
         var root = TypedDataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Urbe", "typed-data");
-        var identity = _vault?.AtlasVaultSessionKey is { Length: > 0 } key ? key : _vault?.VaultName is { Length: > 0 } name ? name : "sem-vault";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16].ToLowerInvariant();
         return Path.Combine(root, hash);
+    }
+
+    private byte[]? SnapshotTypedDataForExport(string directory)
+    {
+        if (_typedStore is not null && _typedStoreDir == directory)
+            return _typedStore.ConsistentSnapshot();
+
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                return null;
+        }
+        catch (DirectoryNotFoundException) { return null; }
+
+        OpenTypedStore(directory);
+        return _typedStore!.ConsistentSnapshot();
     }
 
     /// <summary>Opens "Tabela de dados" on this vault's store; a store that cannot be opened is said in words.</summary>
