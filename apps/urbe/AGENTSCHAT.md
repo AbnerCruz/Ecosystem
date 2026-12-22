@@ -1,3 +1,8 @@
+### 2026-12-22 — Codex — ECO-1107 P26/P32 · Restauração e Mensagens
+
+- Reaproveita #1146 para criar uma cópia local, inclusive na primeira abertura, sem adotar dados na conta. Exportar recusa diário incompleto sem repará-lo.
+- Validação humana pendente. Sem APK novo ou prova Android, App Link, SAF real, consentimento, SSO ou publicação. Os testes exercitam os clientes compartilhados em Linux. Handoff HO-20261222-numa-transferencia-mensagens.
+
 ### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25 e distribuição
 
 - Candidata local sobre 2b434d99. Registros de Android e Sync verificados separadamente, pacote Linux x64 e ferramenta de recuperação. Handoff HO-20261222-numa-sync-operacao.
