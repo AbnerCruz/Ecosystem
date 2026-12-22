@@ -210,9 +210,9 @@ def health(path, origin):
     authority = urlsplit(origin).netloc
     for route, status in (("info", 200), ("me/vault", 401)):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
-            channel.settimeout(6)
+            channel.settimeout(15)
             channel.connect(path)
-            http = HTTPConnection(authority, timeout=6)
+            http = HTTPConnection(authority, timeout=15)
             http.sock = channel
             try:
                 http.request("GET", "/eco-sync/v1/" + route,

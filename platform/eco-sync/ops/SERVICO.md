@@ -1,0 +1,127 @@
+# Numa na Conta Abi · Eco Sync para Linux x64
+
+## Limite da autorização
+
+A configuração da Conta Abi e do Sync na Qnax foi autorizada. Esta entrega prepara o serviço, sem instalar ou publicar. A autorização não fornece um certificado Android, uma concessão individual ou o registro dos valores públicos. A [DEC-0074](../../../docs/governance/responses/DEC-0074.md) requer uma decisão conjunta de identidade, persistência e hospedagem para a implantação. O [ADR-0053](../../../docs/adr/0053-eco-sync-autoridade-de-plataforma.md) cobriu o laboratório. O [ADR-0059](../../../docs/adr/0059-cofre-da-conta-abi-no-numa.md) está proposto. O responsável pela integração deve conferir esse limite para a composição com Keycloak no realm existente e as duas bases SQLite do Sync na Qnax. O PostgreSQL do IdP e o serviço da Instituição não são usados pelo Sync.
+
+**Já cabe à operação** conferir os hashes da entrega, a disponibilidade de Linux x64, glibc, OpenSSL, Python 3.11+, systemd, o armazenamento e a custódia de cópias. Identificar, em leitura, qual proxy termina o HTTPS da origem aprovada, se aceita upstream em socket Unix por caminho de arquivo e qual é seu grupo exclusivo já autorizado. Confirmar que `/run/eco-sync.sock`, as unidades, a conta e os diretórios próprios estão livres ou pertencem exatamente a esta instalação. Se o proxy só alcançar TCP, não abrir uma porta nem substituir o proxy. A adaptação requer revisão da operação. O teste da bancada usou o SO local e um socket descartável.
+
+**Antes de ativar** conferir a integração oficial desse código, os valores de registro, o binário vinculado à revisão, as permissões do destino, a política de cópia externa e a rota do proxy. A habilitação do cliente continua separada da instalação do servidor. Não enviar um token real para uma origem provisória.
+
+## Registro do aplicativo
+
+Os dois registros abaixo vêm do mesmo lote revisado do APK. Um registro por arquivo, UTF-8 com LF final. As variáveis são **valores conferidos**, sem defaults extraídos do aparelho, do disco ou do Hub.
+
+| Entrada | Valor ou autoridade |
+| --- | --- |
+| `NumaIssuer` | `https://conta.abicruz.com.br/realms/eco`. Confirmar `issuer`, endpoints OIDC da mesma origem, PKCE S256, revogação e chaves públicas na descoberta do realm `eco` |
+| `NumaClient`, `NumaAppLinkHost`, `NumaCallbackPath` | A proposta existente é `eco-numa`, `conta.abicruz.com.br`, `/numa/account/callback`. URI única proposta `https://conta.abicruz.com.br/numa/account/callback`, sem curingas |
+| `NumaPackage`, `NumaSigningSha256` | Pacote e impressão SHA-256 pública do APK de distribuição aprovado, 64 dígitos hexadecimais em maiúsculas. Faltam os valores de emissão. A beta `app.urbe.csharp`, o certificado de desenvolvimento, o preview e o Hub são rejeitados |
+| `NumaAudience` | Recurso único do registro P12. Precisa coincidir, byte a byte, com o mapper de audiência e o resolvedor. Não deduzir do nome do aplicativo |
+| `NUMA_SYNC_ORIGIN`, `NUMA_SYNC_INSTANCE` | Origem HTTPS canônica com barra final e sem caminho, identificador estável da instalação autorizada. Ainda dependem do registro da operação. Não assumir a origem do IdP |
+
+No checkout aprovado, examine a representação antes de executar qualquer administração. Os argumentos `SHA_*` vêm do registro de revisão independente. Não aceite o cálculo local como autorização.
+
+```bash
+set -euo pipefail
+umask 077
+ops="$PWD/platform/eco-sync/ops"
+tool="$PWD/platform/eco-sync/tools/provision-numa-client.py"
+beta="$PWD/apps/urbe/tools/urbe-dev.certificate.sha256"
+android="$KIT/NumaAndroid.profile"
+python3 -I "$tool" release-profile "$android" --sha256 "$SHA_ANDROID" --beta-certificate "$beta" >/dev/null
+python3 -I "$tool" release-sync-profile "$KIT/NumaSync.profile" --sha256 "$SHA_SYNC" >/dev/null
+python3 -I "$tool" render "$android" --sha256 "$SHA_ANDROID"
+```
+
+Formato de `NumaAndroid.profile` em ordem exata
+```text
+NumaPackage|NumaSigningSha256|NumaIssuer|NumaClient|NumaAudience|NumaAppLinkHost|NumaCallbackPath
+```
+Formato de `NumaSync.profile`
+```text
+NUMA_SYNC_ORIGIN|NUMA_SYNC_INSTANCE
+```
+
+Para uma sessão administrativa **já autorizada** no listener local do Keycloak, após as conferências anteriores, o operador do realm pode preparar o cliente desativado. Os argumentos recebem caminhos, não conteúdo de credenciais. Verifique qual listener local pertence ao Keycloak. Não adivinhe pela lista de portas.
+
+```bash
+python3 -I "$tool" stage-disabled "$android" --sha256 "$SHA_ANDROID" \
+  --kcadm "$KCADM" --admin-config "$CONFIG_AUTORIZADA" --admin-origin "$ORIGEM_ADMIN_LOOPBACK"
+```
+
+Esta operação não reimporta o realm nem edita o Hub. Exige RS256, rotação do refresh token e reutilização máxima zero. O cliente público OIDC usa Authorization Code e PKCE S256, apenas o escopo padrão `basic` com `sub`, sem fluxo implícito, senha direta, conta de serviço, escopos opcionais, `offline_access` ou segredo. Os mappers `numa-client-id` e `numa-sync-audience` emitem `client_id` próprio e somente a audiência P12 no access token RFC 9068. Cadastro repetido idêntico e ainda desativado é idempotente. Configuração divergente é recusada. Não alterar o realm inteiro para fazer a checagem passar.
+
+A associação Android requer uma entrada adicional autorizada para esse pacote e certificado no Digital Asset Links do domínio, mantendo a do Hub. A habilitação depende da identidade real, do retorno HTTPS verificado e do contrato aprovado. Validar o navegador de sistema com a sessão SSO existente, a renovação no Keystore próprio e o logout pela [jornada P11](../../../tests/P11Numa/README.md). Nunca copiar tokens do Hub. Reentrada no mesmo navegador só dispensa senha enquanto a sessão no provedor estiver válida.
+
+## Serviço isolado
+
+A conta dedicada `eco-sync` e seu grupo primário homônimo devem ser não privilegiados, sem login interativo ou grupos de outros serviços. Os scripts e a referência pública beta ficam na disposição do repositório em diretório versionado imutável, legível pela conta, administrado pelo operador. Não use diretórios em `/tmp`, `/home` ou links. Por exemplo, uma raiz própria em `/opt/eco-sync`, nunca em `/opt/eco-identity`. Não há instalação global de SDK, importação no banco de identidade, alteração de firewall nem porta nova.
+
+Execute a preparação como essa conta. Use diretórios absolutos separados em armazenamento local. `RAIZ_PRIVADA` é exclusiva, modo 0700 e vazia na primeira instalação. `KIT` é 0700, propriedade da conta, contém os quatro arquivos e o registro definidos no [guia de cópia e reversão](README.md). O arquivo `public.jwks.json` é um recorte público conferido do emissor, apenas chaves de assinatura RSA de pelo menos 2048 bits com `kid` único, `n` e `e`. Não fornecer chaves de cifração, `x5c`, material privado ou uma URL. A rotação exige revisão do novo snapshot e troca offline pelo procedimento de seleção. Não há busca automática de uma chave desconhecida.
+
+Em `review.json` use exatamente cinco campos. Os quatro valores de digest representam os SHA-256 aprovados em hexadecimal minúsculo.
+```json
+{
+  "NumaAndroid.profile": "<sha256-android>",
+  "NumaSync.profile": "<sha256-sync>",
+  "public.jwks.json": "<sha256-public-jwks>",
+  "eco-sync-linux-x64.tar.gz": "<sha256-tarball>",
+  "listen": "unix:/run/eco-sync.sock"
+}
+```
+O registro inteiro tem um SHA-256 independente `SHA_REVISAO`. Modelos e campos em branco falham na verificação. Use uma geração externa única, preservada separadamente dos bancos. A migração é explícita. Em instância já usada, faça a cópia verificada antes de qualquer migração, com ambas as unidades paradas.
+
+```bash
+sync=(python3 -I "$ops/numa-ops.py" "$RAIZ_PRIVADA" "$KIT" "$SHA_REVISAO")
+stage=(python3 -I "$ops/stage-service.py" "$RAIZ_PRIVADA" "$KIT" "$SHA_REVISAO" --edge-group "$GRUPO_EXCLUSIVO_PROXY")
+"${stage[@]}" --prepare-and-migrate "$GERACAO" --units "$UNIDADES"
+"${sync[@]}" check
+```
+
+O comando pode ser repetido com os mesmos parâmetros. Ele não instala unidades ou concede acesso. O grupo exclusivo permite ao proxy comunicar-se pelo socket 0660, sem adicionar o Sync aos grupos do proxy. As unidades geradas executam somente a revisão conferida. A única área persistente gravável pelo serviço é o conjunto de dados selecionado. A proposta inicial limita CPU a 50% de um núcleo, memória a 512 MiB, sem swap para o serviço, e 32 conexões. São limites, não medição de pico. A aplicação opera com requisições de até 2.162.688 bytes.
+
+Para o titular confirmado do espaço, e **somente** com a autorização individual de cada etapa, executar ainda com o processo parado. O sujeito é o `sub` verificado do emissor sob o registro Numa, nunca um e-mail. Os identificadores são opacos. A descoberta não concede titularidade ou direitos.
+
+```bash
+"${sync[@]}" owner-assign "$SUJEITO" "$ESPACO" "$OPERADOR"
+"${sync[@]}" grant-rw "$SUJEITO" "$ESPACO" "$OPERADOR"
+"${sync[@]}" bind "$SUJEITO" "$COFRE_OPACO" "$ESPACO" "$OPERADOR" --allow-local-edits
+"${sync[@]}" backup "$COPIA" "$RECIBO"
+"${sync[@]}" verify-backup "$COPIA" "$RECIBO"
+```
+
+Use diretórios distintos de custódia fora da instalação para cópia e recibo. Confira a guarda externa. O operador de sistema deve revisar as duas unidades e todos os caminhos contra a revisão aprovada, sem elevar conteúdo mutável da conta de serviço. Em cópia de revisão de propriedade do operador, verificar com `systemd-analyze verify --man=no --generators=no eco-sync.socket eco-sync.service`. Instalar somente essas duas unidades em `/etc/systemd/system/`, de propriedade de root, 0644. Preservar a revisão anterior. Não substituir uma unidade ou um socket alheios. No primeiro uso aprovado, com o proxy ainda sem expor a rota, usar `systemctl daemon-reload`, `systemctl start eco-sync.service` e conferir ambas as unidades ativas. A entrada `run-service` exige um único descritor de escuta Unix já aberto pelo gerenciador. `ExecStartPost` exige contrato 1.0 e recusa 401 à descoberta anônima. Repetir `"${sync[@]}" health` como conta do serviço. Só habilitar persistência com `systemctl enable eco-sync.service` depois das verificações.
+
+### Fronteira HTTPS
+
+Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles do proxy. Encaminhar para `/run/eco-sync.sock` via HTTP/1.1 somente os três casos abaixo. Recusar outros métodos e caminhos nesse prefixo, sem interferir em outras rotas. O serviço não precisa de DNS, credenciais administrativas ou conexão de saída.
+
+| Método | Caminho exato |
+| --- | --- |
+| GET | `/eco-sync/v1/me/vault` sem query |
+| POST | `/eco-sync/v1/spaces/{space}/push` |
+| GET | `/eco-sync/v1/spaces/{space}/pull` com a query original |
+
+`space` contém 1 a 64 caracteres de `[A-Za-z0-9._:-]`. Preservar `Authorization`, `X-Numa-Vault`, `X-Numa-History`, tipo e corpo. O proxy substitui `Host` pela autoridade exata da origem aprovada e `X-Forwarded-Proto` por `https`, sem herdar esses campos do solicitante. Sem cache, redirecionamento, registro de tokens, query ou conteúdo. O caminho `/info` é para a verificação local. Conferir HTTPS externo com descoberta sem token recebendo 401, depois validar a edição e reconexão em dois clientes Numa autorizados. Nunca publicar a administração. Não interromper Instituição, web, correio ou provedor.
+
+### Revogação e reversão
+
+Com o servidor ativo, `grant-revoke "$SUJEITO" "$ESPACO"` ou `revoke "$SUJEITO" "$COFRE_OPACO"` na mesma entrada `sync` retiram o acesso. Login ou concessão posterior não recriam a emissão. A revogação do provedor impede a renovação conforme a política dele. Ela não implica invalidação instantânea de todo JWT já emitido. Cada pedido consulta as revogações persistidas no Sync e revalida o vínculo. Em uma retirada urgente, retire explicitamente o acesso no Sync.
+
+Na falha inicial retirar somente a regra do Sync e parar as duas unidades com `systemctl stop eco-sync.socket eco-sync.service`. Preservar dados e recibos. Para troca ou reversão, com ambas paradas, seguir `select` ou `rollback` no [guia de operação](README.md). Regerar as unidades com o kit e pin então vigentes, `"${stage[@]}" --units "$NOVA_SAIDA"` sem migração, e conferir de novo o slot gravável e o hash fixado antes de iniciar. Manter o serviço indisponível diante de divergência. Não restaurar banco para desfazer atualização de programa. Para perda de dados, a restauração P13 exige a autoridade vigente, cópia, recibo e uma geração inédita. Regerar as unidades para o novo slot. Não rebobinar cursores ou forçar a fila dos clientes.
+
+## Reproduzir sem instalar
+
+Na bancada Linux sem privilégios, conferir a árvore do servidor em `BUILD.txt` com `git rev-parse HEAD:platform/eco-sync/src/Ecosystem.Sync.Server`. Usar o binário gerado pelo [build fechado](README.md) ou o arquivo dessa mesma revisão com hash conferido. A única dependência Python adicional da prova é `cryptography`. O ensaio usa `systemd-socket-activate` em um diretório descartável e `systemd-analyze --user verify` para sintaxe. Não carrega unidades no gerenciador do sistema, não cria listener TCP, não usa sessão administrativa, proxy ou chave de distribuição.
+
+```bash
+(cd "$DIST" && sha256sum -c SHA256SUMS)
+python3 -I "$ops/test-numa-service.py" "$DIST/eco-sync-linux-x64.tar.gz" "$SHA_PACOTE_CONFERIDO"
+python3 -I tests/P11Numa/test-provision-numa-client.py \
+  ProvisionNuma.test_disabled_staging_rejects_beta_and_foreign_callback_before_admin \
+  ProvisionNuma.test_render_and_stage_use_exact_profile_then_repeat_without_write \
+  ProvisionNuma.test_release_profile_requires_the_reviewed_bytes_and_independent_signer -v
+```
+
+A checagem de disponibilidade é local e não prova o navegador, a emissão de um token do realm, o domínio, o certificado, a inicialização após o reboot da VPS ou os limites de recursos sob carga.

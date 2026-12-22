@@ -20,9 +20,44 @@ subject, vault, space = lab["SUBJECT"], lab["VAULT"], lab["SPACE"]
 host = urlsplit(lab["ORIGIN"]).netloc
 
 
+def check_units(archive, tmp):
+    # The system-wide socket name is validated as metadata only. No unit is installed.
+    root, kit, units = (tmp / name for name in ("state", "review", "units"))
+    root.mkdir(mode=0o700)
+    kit.mkdir(mode=0o700)
+    lab["fixture"](archive, kit, "unix:/run/eco-sync.sock")
+    cmd = [sys.executable, "-I", Path(__file__).with_name("stage-service.py"), root, kit,
+           sha(kit / "review.json"), "--edge-group", "example-edge", "--units", units,
+           "--prepare-and-migrate", "example-first"]
+    for repetition in range(2):
+        subprocess.run(cmd, check=True, timeout=60, stdout=subprocess.DEVNULL)
+        state = json.loads((root / "install/current.json").read_bytes())
+        writable = root / "install" / state["slot"]
+        digests = {name.name: sha(name) for name in units.iterdir()}
+        if repetition:
+            require(initial == (digests, state), "repeated staging changed units or installation")
+        initial = (digests, state)
+    service, listener = units / "eco-sync.service", units / "eco-sync.socket"
+    require("ReadWritePaths=" + str(writable) + "\n" in service.read_text()
+            and "RestrictAddressFamilies=AF_UNIX" in service.read_text()
+            and "User=eco-sync" in service.read_text()
+            and "ListenStream=/run/eco-sync.sock" in listener.read_text()
+            and "SocketMode=0660" in listener.read_text(), "unexpected permissions or paths")
+    # Static syntax check with no system manager. The operator still verifies
+    # system-level semantics and the edge group on the destination host.
+    subprocess.run(["systemd-analyze", "--user", "verify", "--generators=no", "--man=no", listener, service],
+                   timeout=20, check=True, env=os.environ | {"XDG_RUNTIME_DIR": str(tmp), "HOME": str(tmp)})
+    changed = service.read_bytes() + b"# preserved\n"
+    service.write_bytes(changed)
+    result = subprocess.run(cmd[:-2], timeout=30, capture_output=True)
+    require(result.returncode and service.read_bytes() == changed, "divergent units overwritten")
+    print("units: offline preparation twice, identical slot and files, user-scope syntax and no overwrite OK", flush=True)
+
+
 def run(archive, expected, tmp):
     require(sha(archive) == expected, "unexpected package")
     print("archive", expected, flush=True)
+    check_units(archive, tmp)
     state, kit, backups, receipts = [tmp / part for part in ("instance", "kit", "copies", "receipts")]
     for path in (state, kit, backups, receipts):
         path.mkdir(mode=0o700)

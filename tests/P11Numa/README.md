@@ -104,6 +104,11 @@ e `--admin-config` com o caminho absoluto da sessão administrativa já
 autorizada nesse listener. Nunca passe credenciais ao provisionador.
 Nenhuma chamada de administração ocorre em `render`.
 
+Antes de chamar o cliente administrativo, `stage-disabled` confere o
+certificado contra a impressão beta versionada e exige o mesmo domínio
+HTTPS no emissor e no retorno. Consulte a [preparação do serviço Sync](../../platform/eco-sync/ops/SERVICO.md)
+para usar os dois perfis da mesma revisão.
+
 O provisionador exige a política RS256 e rotação do realm, cria somente
 um cliente público **desativado** quando ausente e aceita repetir se a
 configuração conferida continuar igual. Divergência recusa sem atualizar
