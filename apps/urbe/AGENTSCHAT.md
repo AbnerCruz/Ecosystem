@@ -1,3 +1,8 @@
+### 2026-12-22 — Codex — ECO-1107 P32 · Acompanhar trabalho da Mai
+
+- Mensagens mostra o estado recente do pedido autenticado por meio de Ver andamento. A leitura segue a concessão do servidor e o histórico continua na origem.
+- Dois processos do cliente em Linux headless acompanharam o mesmo trabalho após perda do recibo. O modelo era sintético. Validação humana, conta instalada e operação autorizada pendentes. Handoff HO-20261222-numa-acompanhar-mai.
+
 ### 2026-12-22 — Codex — ECO-1107 P26/P32 · Restauração e Mensagens
 
 - Reaproveita #1146 para criar uma cópia local, inclusive na primeira abertura, sem adotar dados na conta. Exportar recusa diário incompleto sem repará-lo.
