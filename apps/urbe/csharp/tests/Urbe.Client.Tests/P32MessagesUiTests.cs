@@ -128,9 +128,52 @@ public sealed partial class HeadlessUiTests
             }
         }, TestContext.Current.CancellationToken));
 
+    [Fact]
+    public async Task P33_ConversationAndArtifactReadAreNotCopyRights()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var binding = new MessagesBinding(new Uri("https://messages.invalid"), "https://issuer.invalid",
+            "numa-fixture", "messages", "subject", "instance", "participant");
+        Task<MessagesAccess?> Access(CancellationToken _) => Task.FromResult<MessagesAccess?>(new(binding, "fixture"));
+        var row = JsonNode.Parse("""
+            {"conversation_id":"conversation","id":"delivery","sender_id":"other","sender_kind":"agent","seq":3,"refs":["art_1"]}
+            """)!.AsObject();
+        var file = JsonNode.Parse("""
+            {"id":"art_1","version":1,"owner_id":"other","source":"principal:other/exec:c","classification":"org",
+             "organization_id":"org_1","media_type":"text/plain","content":"nota","size":4,"hash_verified":true,"truncated":false}
+            """)!.AsObject();
+        file["sha256"] = Core.Mutation.NoteRevision.Of("nota");
+        MessagesFixture Server() => new() { WithWork = true, Artifact = file, Delivery = row };
+        using var chatOnly = new MessagesInbox(binding, Access, Server());
+        await chatOnly.ListAsync(ct);
+        Assert.Null(chatOnly.NoteReference(row));
+
+        int decisions = 0;
+        using var inbox = new MessagesInbox(binding, Access, Server())
+        {
+            MayCopyToNotes = (grant, _) => { decisions++; return ValueTask.FromResult(false); }
+        };
+        await inbox.ListAsync(ct);
+        var reference = Assert.IsType<MessagesInbox.Delivery>(inbox.NoteReference(row));
+        Task<MessagesInbox.Preview> Review(string request) =>
+            inbox.ReviewAsync(reference, new HashSet<string> { request }, "vault", ct);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => Review("mine"));
+        file["content"] = "novo"; // Same byte length, different revision despite the service's hash_verified flag.
+        await Assert.ThrowsAsync<InvalidDataException>(() => Review("mine-extra"));
+        file["content"] = "nota";
+        file["owner_id"] = "unrelated";
+        await Assert.ThrowsAsync<InvalidDataException>(() => Review("mine-extra"));
+        Assert.Equal(0, decisions);
+        file["owner_id"] = "other";
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Review("mine-extra"));
+        Assert.Equal(1, decisions);
+    }
+
     private sealed class MessagesFixture : HttpMessageHandler
     {
         internal bool WithWork, DenyWork, DenyChat;
+        internal JsonObject? Artifact, Delivery;
         internal readonly List<string> Paths = [];
         internal readonly List<long> Cursors = [];
         internal readonly TaskCompletionSource FifthStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -165,6 +208,9 @@ public sealed partial class HeadlessUiTests
                     {"trigger":"message:peer","id":"b","state":"failed","agent_name":"Outro","agent_id":"other"},
                     {"trigger":"message:mine-extra","id":"c","state":"completed","agent_name":"Outro","agent_id":"other"}]}
                     """)!,
+                "commands/artifacts.read" when Artifact != null => new JsonObject { ["data"] = Artifact.DeepClone() },
+                "commands/messages.list" when Delivery != null =>
+                    new JsonObject { ["data"] = new JsonObject { ["items"] = new JsonArray(Delivery.DeepClone()), ["has_more"] = false } },
                 "commands/messages.list" => await PageAsync(request, ct),
                 _ => throw new InvalidOperationException("Request outside the tested history path.")
             };
@@ -172,6 +218,10 @@ public sealed partial class HeadlessUiTests
                 response["paths"]!["/api/v1/commands/executions.list"] = JsonNode.Parse("""{"post":{"operationId":"executions_list"}}""");
             if (WithWork && path == "catalog")
                 response["data"]!.AsArray().Add(JsonNode.Parse("""{"name":"executions.list","mode":"query","auth":"self"}"""));
+            if (Artifact != null && path == "openapi.json")
+                response["paths"]!["/api/v1/commands/artifacts.read"] = JsonNode.Parse("""{"post":{"operationId":"artifacts_read"}}""");
+            if (Artifact != null && path == "catalog")
+                response["data"]!.AsArray().Add(JsonNode.Parse("""{"name":"artifacts.read","mode":"query","auth":"self"}"""));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(response) };
         }
 

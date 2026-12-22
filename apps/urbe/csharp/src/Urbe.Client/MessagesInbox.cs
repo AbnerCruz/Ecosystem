@@ -17,7 +17,7 @@ public sealed class MessagesAccess(MessagesBinding binding, string bearer)
     internal AuthenticationHeaderValue Authorization { get; } = new("Bearer", bearer);
 }
 
-public sealed class MessagesInbox : IDisposable
+public sealed partial class MessagesInbox : IDisposable
 {
     private readonly MessagesBinding _binding;
     private readonly Func<CancellationToken, Task<MessagesAccess?>> _acquire;
@@ -81,6 +81,7 @@ public sealed class MessagesInbox : IDisposable
         }
         token.ThrowIfCancellationRequested();
         _workQuery = Declared("executions.list");
+        _artifactQuery = Declared("artifacts.read");
         foreach (var id in _open.Keys.Where(id => !ids.Contains(id))) _open.TryRemove(id, out _);
         return items;
     }
@@ -93,7 +94,7 @@ public sealed class MessagesInbox : IDisposable
 
     internal bool CanTrack(string sender) => _workQuery && sender == _binding.PrincipalId;
 
-    internal sealed record Work(string ExecutionId, string Agent, string State);
+    internal sealed record Work(string ExecutionId, string AgentId, string Agent, string State);
 
     // The server filters recent runs by executions.read. Keep only the message reference
     // and public state for this read. A chat reply isn't proof of execution completion.
@@ -126,7 +127,7 @@ public sealed class MessagesInbox : IDisposable
                 throw new InvalidDataException();
             var message = trigger[prefix.Length..];
             if (!result.TryGetValue(message, out var work)) result.Add(message, work = []);
-            work.Add(new(id, StringField(row, "agent_name") ?? agent, state));
+            work.Add(new(id, agent, StringField(row, "agent_name") ?? agent, state));
         }
         return result;
     }

@@ -10,7 +10,7 @@ namespace Urbe.AndroidHost;
 
 /// <summary>Native Android SAF host, extracted from the already-tested MAUI AndroidVaultHost.
 /// The authority is the user's physical folder; no hidden app copy of notes.</summary>
-public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTreeHost
+public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreTreeHost
 {
     private const string PreferenceKey = "urbe.native.android.vault.tree.v1";
     private const string DirectoryMime = "vnd.android.document/directory";
@@ -229,6 +229,12 @@ public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTre
 
     public Task CreateTextFileAsync(string path, string content, CancellationToken cancellationToken = default) =>
         WriteTextFileAsync(path, content, create: true, cancellationToken);
+
+    public Task CreateInSessionAsync(string vaultKey, string path, string content, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultKey);
+        return WriteTextFileAsync(path, content, create: true, cancellationToken, vaultKey: vaultKey);
+    }
 
     public Task CreateBinaryFileAsync(string path, byte[] bytes, CancellationToken cancellationToken = default) =>
         CreateRawFileAsync(path, bytes, imported: false, cancellationToken);
@@ -621,7 +627,7 @@ public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTre
 
     /// <summary>Writes ONE user text file: creates it when <paramref name="create"/> and absent,
     /// else rewrites the existing one; same checks and verification for both.</summary>
-    private async Task WriteTextFileAsync(string path, string content, bool create, CancellationToken cancellationToken, byte[]? expectedSha256 = null)
+    private async Task WriteTextFileAsync(string path, string content, bool create, CancellationToken cancellationToken, byte[]? expectedSha256 = null, string? vaultKey = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         IUrbeVaultStorage.EnsureWritableTextPath(path);
@@ -630,6 +636,8 @@ public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTre
         try
         {
             var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            if (vaultKey is not null && !string.Equals(vaultKey, tree.ToString(), StringComparison.Ordinal))
+                throw new InvalidOperationException("O cofre selecionado mudou. A nota não foi criada.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             if (create && baseline.ContainsKey(path))
                 throw new IOException("Já existe um arquivo com esse nome: " + path);
@@ -669,7 +677,7 @@ public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTre
                 cancellationToken.ThrowIfCancellationRequested();
                 if (create && FindDocument(tree, target) is not null)
                     throw new IOException("Já existe um arquivo com esse nome: " + target);
-                WriteVerified(tree, target, plannedBytes);
+                WriteVerified(tree, target, plannedBytes, existingFolderOnly: vaultKey is not null);
                 // the file is read back from the disk under the name asked (WriteVerified read it back already)
                 if (FindDocument(tree, target) is not { } made || !ReadBytes(made).AsSpan().SequenceEqual(plannedBytes))
                     throw new IOException(create ? "O arquivo criado não passou na verificação: " + target : "Gravação não confirmada: " + target);
@@ -1113,14 +1121,19 @@ public sealed partial class AndroidVaultStorage : IUrbeVaultStorage, IRestoreTre
         stream.Flush();
     }
 
-    private static void WriteVerified(AndroidUri tree, string path, byte[] content)
+    private static void WriteVerified(AndroidUri tree, string path, byte[] content, bool existingFolderOnly = false)
     {
         var pieces = Segments(path);
         var fileName = pieces[^1];
+        var folder = string.Join("/", pieces[..^1]);
         var directory = pieces.Length == 1
             ? Root(tree)
-            : EnsureDirectory(tree, string.Join("/", pieces[..^1]));
+            : existingFolderOnly
+                ? FindDocument(tree, folder) ?? throw new DirectoryNotFoundException("A pasta aprovada não existe no cofre.")
+                : EnsureDirectory(tree, folder);
         var file = FindChild(tree, directory, fileName);
+        if (existingFolderOnly && file is not null)
+            throw new IOException("Já existe um arquivo com esse nome: " + path);
 
         if (file is null)
         {

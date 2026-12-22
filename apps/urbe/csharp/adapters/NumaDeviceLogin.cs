@@ -73,7 +73,7 @@ public sealed class NumaDeviceLogin
                 return false;
             }
 
-            _messages = NativeMessagesSession.Attach(grant.Binding, grant.GetCredential, grant.Verify, account.SignedOut);
+            _messages = NativeMessagesSession.Attach(grant.Binding, grant.GetCredential, grant.Verify, account.SignedOut, grant.MayCopyToNotes);
             return _messages.IsActive;
         }
         finally { _gate.Release(); }
@@ -198,4 +198,7 @@ public sealed record NumaTableGrant(NumaTableBinding Binding, CancellationToken 
 /// <summary>Trusted host input for a confirmed participant binding, with its own credential and verifier.</summary>
 public sealed record NumaMessagesGrant(NumaAccount Account, string AuthenticatedSubject,
     MessagesBinding Binding, Func<CancellationToken, Task<string?>> GetCredential,
-    Func<string, CancellationToken, Task<MessagesBinding?>> Verify);
+    Func<string, CancellationToken, Task<MessagesBinding?>> Verify)
+{
+    public NoteCopyPermission? MayCopyToNotes { get; init; }
+}

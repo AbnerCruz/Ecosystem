@@ -16,7 +16,7 @@ public sealed class NativeMessagesSession : IDisposable
 
     private NativeMessagesSession(MessagesBinding expected,
         Func<CancellationToken, Task<string?>> getAccess,
-        Func<string, CancellationToken, Task<MessagesBinding?>> verify)
+        Func<string, CancellationToken, Task<MessagesBinding?>> verify, NoteCopyPermission? mayCopy)
     {
         _inbox = new MessagesInbox(expected, async ct =>
         {
@@ -30,14 +30,14 @@ public sealed class NativeMessagesSession : IDisposable
             }
             Dispose();
             return null;
-        });
+        }) { MayCopyToNotes = mayCopy };
     }
 
     // Call on the account transition itself, before publishing the new account to the UI.
     // Cancellation belongs to that login, not to an Activity or an individual request.
     public static NativeMessagesSession Attach(MessagesBinding provisioned,
         Func<CancellationToken, Task<string?>> getAccess,
-        Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken logout)
+        Func<string, CancellationToken, Task<MessagesBinding?>> verify, CancellationToken logout, NoteCopyPermission? mayCopy = null)
     {
         long ticket;
         NativeMessagesSession? previous;
@@ -55,7 +55,7 @@ public sealed class NativeMessagesSession : IDisposable
             throw new ArgumentException("Invalid native account profile");
         ArgumentNullException.ThrowIfNull(getAccess);
         ArgumentNullException.ThrowIfNull(verify);
-        var session = new NativeMessagesSession(provisioned, getAccess, verify);
+        var session = new NativeMessagesSession(provisioned, getAccess, verify, mayCopy);
 
         session._logout = logout.Register(session.Dispose);
         lock (Transition)

@@ -80,8 +80,15 @@ public sealed partial class MainView
             activeDialog = selecting;
             var choice = await selecting;
             await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
-            if (choice is { } index && !lifetime.IsCancellationRequested && ReferenceEquals(Messages, inbox))
-                await (activeDialog = Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index]));
+            if (choice is not { } index || lifetime.IsCancellationRequested || !ReferenceEquals(Messages, inbox)) return;
+            var receive = CaptureNoteDestination(inbox, lifetime.Token);
+            var panel = Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index], receive != null);
+            activeDialog = panel;
+            if (await panel is { } selected && receive != null)
+            {
+                await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
+                await receive(selected, dialog => activeDialog = dialog);
+            }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
@@ -107,15 +114,16 @@ public sealed partial class UrbeDialogs
 {
     internal Task MessagesTransition => _queue;
 
-    internal Task MessagesAsync(SharedConversation conversation, MessagesInbox.Entry entry) => Open<bool>(finish =>
+    internal Task<NoteSelection?> MessagesAsync(SharedConversation conversation, MessagesInbox.Entry entry, bool canReceive) =>
+        Open<NoteSelection?>(finish =>
     {
-        var pane = new ConversationPane(conversation, entry, () => finish(true));
+        var pane = new ConversationPane(conversation, entry, () => finish(null), canReceive ? finish : null);
         void Resize() => pane.Height = Math.Max(184, Bounds.Height * .84 - 62);
         Resize();
         void OnSize(object? sender, SizeChangedEventArgs e) => Resize();
         SizeChanged += OnSize;
         pane.DetachedFromVisualTree += (_, _) => SizeChanged -= OnSize;
-        return (pane, false, null, null);
+        return (pane, null, null, null);
     });
 }
 
@@ -156,6 +164,7 @@ internal sealed class ConversationPane : Grid
     private readonly CancellationTokenSource _lifetime;
     private readonly CancellationToken _viewToken;
     private readonly SharedConversation _conversation;
+    private readonly Action<NoteSelection>? _select;
     private readonly ScrollViewer _scroll;
     private const int PageSize = 50;
     private const int PagesPerRefresh = 4;
@@ -163,8 +172,10 @@ internal sealed class ConversationPane : Grid
     private bool _hasMore;
     private bool _busy, _authorized, _denied;
 
-    internal ConversationPane(SharedConversation conversation, MessagesInbox.Entry entry, Action close)
+    internal ConversationPane(SharedConversation conversation, MessagesInbox.Entry entry, Action close,
+        Action<NoteSelection>? select = null)
     {
+        _select = select;
         _conversation = conversation;
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(conversation.Ended);
         _viewToken = _lifetime.Token;
@@ -324,7 +335,7 @@ internal sealed class ConversationPane : Grid
                 page["has_more"] is not JsonValue flag || !flag.TryGetValue<bool>(out var more) || (more && items.Count == 0))
                 throw new InvalidDataException();
             var next = _cursor;
-            var rows = new List<(string Text, string? Request)>();
+            var rows = new List<(string Text, string? Request, MessagesInbox.Delivery? Delivery)>();
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var node in items)
             {
@@ -341,13 +352,23 @@ internal sealed class ConversationPane : Grid
                         throw new InvalidDataException();
                     request = id;
                 }
-                rows.Add(($"{author} · {text}", request));
+                rows.Add(($"{author} · {text}", request, _select == null ? null : _conversation.Inbox.NoteReference(message)));
             }
             var follow = ChatViewportPolicy.MayAutoFollow(_scroll.Extent.Height - _scroll.Viewport.Height - _scroll.Offset.Y <= 1, false);
-            foreach (var (text, request) in rows)
+            foreach (var (text, request, delivery) in rows)
             {
                 var line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text) };
-                if (request == null) _history.Children.Add(line);
+                if (delivery != null && _select != null && _requests.Count > 0)
+                {
+                    var review = new UrbeButton("Revisar nota") { MinHeight = 48, Name = "MessageReviewNote" };
+                    review.Click += (_, _) =>
+                    {
+                        if (!_busy && _authorized && !_denied && !_viewToken.IsCancellationRequested)
+                            _select(new(delivery, _requests.Keys.ToHashSet(StringComparer.Ordinal)));
+                    };
+                    _history.Children.Add(new StackPanel { Spacing = 4, Children = { line, review } });
+                }
+                else if (request == null) _history.Children.Add(line);
                 else
                 {
                     var label = new TextBlock { Name = "MessageWorkState", IsVisible = false,
