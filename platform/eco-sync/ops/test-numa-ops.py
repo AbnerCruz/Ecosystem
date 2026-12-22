@@ -43,23 +43,15 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def token(key):
+def token(key, *, client=CLIENT, audience=AUD, typ="at+jwt"):
     now = int(time.time())
-    header = dict(typ="at+jwt", alg="RS256", kid="test-only")
-    claims = dict(iss=ISSUER, aud=AUD, client_id=CLIENT, sub=SUBJECT, iat=now, exp=now + 180, jti=uuid4().hex)
+    header = dict(typ=typ, alg="RS256", kid="test-only")
+    claims = dict(iss=ISSUER, aud=audience, client_id=client, sub=SUBJECT, iat=now, exp=now + 180, jti=uuid4().hex)
     code = ".".join(b64(json.dumps(part).encode()) for part in (header, claims))
     return code + "." + b64(key.sign(code.encode(), padding.PKCS1v15(), hashes.SHA256()))
 
 
-def run(archive, expected, consumer, tmp):
-    require(sha(archive) == expected, "Unexpected package")
-    print("archive", expected, flush=True)
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    data, profiles, rollback, backups, receipts = [tmp / d for d in ("instance", "first", "second", "snapshots", "receipts")]
-    for directory in (data, profiles, rollback, backups, receipts):
-        directory.mkdir(mode=0o700)
+def fixture(archive, profiles, listen):
     # Never write the test key to disk. No real certificate, host, user, device or session is used.
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pub = key.public_key().public_numbers()
@@ -76,8 +68,21 @@ def run(archive, expected, consumer, tmp):
     (profiles / "NumaSync.profile").write_text(f"{ORIGIN}|{INSTANCE}\n")
     (profiles / "public.jwks.json").write_text(json.dumps(jwks))
     review = {f.name: sha(f) for f in profiles.iterdir()}
-    review["listen"] = f"http://127.0.0.1:{port}"
+    review["listen"] = listen
     (profiles / "review.json").write_text(json.dumps(review))
+    return key, review
+
+
+def run(archive, expected, consumer, tmp):
+    require(sha(archive) == expected, "Unexpected package")
+    print("archive", expected, flush=True)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    data, profiles, rollback, backups, receipts = [tmp / d for d in ("instance", "first", "second", "snapshots", "receipts")]
+    for directory in (data, profiles, rollback, backups, receipts):
+        directory.mkdir(mode=0o700)
+    key, review = fixture(archive, profiles, f"http://127.0.0.1:{port}")
 
     def command(action, *args, kit=profiles):
         return [sys.executable, "-I", OPS, data, kit, sha(kit / "review.json"), action, *args]

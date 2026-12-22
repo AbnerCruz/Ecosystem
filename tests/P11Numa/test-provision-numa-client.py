@@ -131,6 +131,17 @@ class ProvisionNuma(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("", result.stdout)
 
+    def test_disabled_staging_rejects_beta_and_foreign_callback_before_admin(self):
+        beta = TOOL.parents[3] / "apps/urbe/tools/urbe-dev.certificate.sha256"
+        fingerprint = "".join(beta.read_text().split()).replace(":", "").upper()
+        for profile in (PROFILE.replace("1" * 64, fingerprint),
+                        PROFILE.replace("|account.example|", "|unrelated.example|")):
+            with self.subTest(profile=profile):
+                self.profile.write_text(profile)
+                result = self.run_tool("stage-disabled", digest=hashlib.sha256(self.profile.read_bytes()).hexdigest())
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse(self.state.exists())
+
     def test_rejects_unreviewed_input_and_nonlocal_admin_before_writing(self):
         self.assertNotEqual(0, self.run_tool("stage-disabled", digest="0" * 64).returncode)
         self.assertNotEqual(0, self.run_tool("stage-disabled", origin="https://account.example").returncode)

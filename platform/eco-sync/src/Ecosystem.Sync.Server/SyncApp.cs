@@ -23,17 +23,31 @@ public static class EcoSyncServer
         NumaSyncAccess access, X509Certificate2? loopbackCertificate)
         => CreateApp(options, resolver, laboratory: true, access, loopbackCertificate);
 
+    internal static WebApplication CreateNumaService(EcoSyncOptions options, IPrincipalResolver resolver,
+        NumaSyncAccess access, Uri origin)
+        => CreateApp(options, resolver, laboratory: false, access, serviceOrigin: origin);
+
     private static WebApplication CreateApp(EcoSyncOptions options, IPrincipalResolver resolver, bool laboratory,
-        NumaSyncAccess? numa = null, X509Certificate2? loopbackCertificate = null)
+        NumaSyncAccess? numa = null, X509Certificate2? loopbackCertificate = null, Uri? serviceOrigin = null)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = serviceOrigin is null ? WebApplication.CreateBuilder() :
+            WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls(options.Url);
+        if (serviceOrigin is null) builder.WebHost.UseUrls(options.Url);
+        else builder.Configuration.Sources.Clear();
         builder.WebHost.ConfigureKestrel(k =>
         {
             // The default Kestrel endpoint configuration wins over UseUrls. The laboratory
             // uses only the guarded addresses, including after configuration reloads.
-            if (laboratory) k.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), reloadOnChange: false);
+            if (laboratory || serviceOrigin is not null)
+                k.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), reloadOnChange: false);
+            if (serviceOrigin is not null)
+            {
+                k.ListenHandle(NumaServiceSocket.Descriptor, endpoint => endpoint.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1);
+                k.Limits.MaxConcurrentConnections = 32;
+                k.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+                k.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+            }
             if (loopbackCertificate is not null)
                 k.ConfigureHttpsDefaults(https => https.ServerCertificate = loopbackCertificate);
             k.AddServerHeader = false;
@@ -43,6 +57,21 @@ public static class EcoSyncServer
         builder.Services.AddSingleton(store);
         var app = builder.Build();
         app.Lifetime.ApplicationStopped.Register(store.Dispose);
+
+        if (serviceOrigin is not null)
+            app.Use(async (context, next) =>
+            {
+                // Only the approved edge can connect. Do not derive identity, URLs
+                // or authority from forwarded headers. Require an exact route match.
+                context.Response.Headers.CacheControl = "no-store";
+                if (!string.Equals(context.Request.Host.Value, serviceOrigin.Authority, StringComparison.OrdinalIgnoreCase) ||
+                    context.Request.Headers["X-Forwarded-Proto"].ToString() != "https")
+                {
+                    context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+                    return;
+                }
+                await next();
+            });
 
         app.MapGet(Base + "/info", () => Results.Json(new InfoResponse(Wire.ContractName, Wire.ContractVersion, options.MaxBodyBytes, options.MaxPullLimit), Wire.Json));
 
