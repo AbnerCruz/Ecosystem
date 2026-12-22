@@ -1,0 +1,119 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-lunet-l3c-r05-debugger-core",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T04:50:30Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l3c-r05",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-05",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l3c-r05-debugger-core-20261222",
+  "base_commit": "b212e1ece26a48b99f6fef689b5b4d03132b3085",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/docs/api/lunet-framework.json",
+    "apps/lunet2d/src/Lunet.Compiler/Debugging/DebugInstrumentationRewriter.cs",
+    "apps/lunet2d/src/Lunet.Compiler/Debugging/DebugLimitationIds.cs",
+    "apps/lunet2d/src/Lunet.Compiler/Debugging/DebugLimitationScanner.cs",
+    "apps/lunet2d/src/Lunet.Compiler/GameCompileMode.cs",
+    "apps/lunet2d/src/Lunet.Compiler/GameCompiler.cs",
+    "apps/lunet2d/src/Lunet.Framework/Debugging/DebugProbe.cs",
+    "apps/lunet2d/src/Lunet.Host/WorkspaceSession.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Debugging/DapModels.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Debugging/DebugSession.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Debugging/DebugVariableStore.cs",
+    "apps/lunet2d/tests/Lunet.Tests/DebuggerCoreTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/RefactoringTests.cs",
+    "docs/governance/handoffs/HO-20261222-lunet-l3c-r05-debugger-core.json"
+  ],
+  "work_completed": [
+    "L3c-1 / LUN-R05: núcleo do depurador embutido Roslyn/DAP em MVP síncrono + isolamento de cache por modo no GameCompiler.",
+    "GameCompileMode (Release padrão, DebugInstrumented); cache de emit por (modo, assemblyName, sourcesHash); _treeCache só com árvores brutas.",
+    "Instrumentação CSharpSyntaxRewriter com #line 1 no topo e #line hidden só em trechos injetados; DiagnosticConverter passou a GetMappedLineSpan(); sondas step/breakpoint e backedge cooperativo em for/foreach/while/do.",
+    "Avisos determinísticos LUNETDBG001–005 (async, yield, ref struct, lambda/acessor complexo, profundidade > 64) sem quebrar a compilação; sem Eval livre.",
+    "DebugProbe/IDebugSink no Framework; DebugSession + subconjunto DAP (initialize/launch/setBreakpoints/configurationDone/threads/stackTrace/scopes/variables/continue/next/stepIn/disconnect/pause); ManualResetEventSlim em worker dedicado; cancelamento cooperativo via CancellationToken.",
+    "DebugVariableStore (tabela variablesReference) com descarte estrito no resume/disconnect para não reter ALC coletável.",
+    "Testes DebuggerCoreTests (9) + regressão IncrementalCompilerTests; docs/api/lunet-framework.json regenerado. ROADMAP/AgentsChat/MainActivity/extreme/Lunet.Android/GameBuildPipeline intocados (zero conflito com #1235/#1236)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1645 testes passaram (failed 0, skipped 0) em apps/lunet2d; inclui DebuggerCoreTests (9/9)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS (CHK-HANDOFFS incluso)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Nenhum fluxo de depuração foi validado no Preview GLES embutido nem em dispositivo físico.",
+    "MVP síncrono v1: sem async/await, yield, ref struct, Eval livre; lambdas/acessores complexos e profundidade sintática > 64 geram LUNETDBG00x e instrumentação parcial.",
+    "UI em Lunet.Client e ponte :preview Android ficam para a fatia seguinte L3c-2; este PR entrega só o núcleo + DAP + testes."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR.",
+    "L3c-2: UI do depurador na casca Avalonia (Lunet.Client) e ponte :preview Android."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/lunet2d/src/Lunet.Compiler/GameCompiler.cs"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Cache de compilação com uma chave canônica (modo, assemblyName, sourcesHash); árvores brutas e resultados de emit separados."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Depurador 100% local/offline; sem Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: headless Linux/CI ≠ aparelho Android (ADD-0035)."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Núcleo no Product Lunet; não exige distribuição do Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-embedded-debugger-core",
+      "status": "product-specific",
+      "rationale": "Depurador embutido Roslyn/DAP é domínio do Lunet IDE; sem segundo consumidor real nem extração para platform/."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudança de produto Lunet (Compiler/Runtime/Framework debugging MVP); fora das zonas extreme/constitution/control-plane/security. ADD-0035: requires_owner=false quando verde."
+  }
+}
