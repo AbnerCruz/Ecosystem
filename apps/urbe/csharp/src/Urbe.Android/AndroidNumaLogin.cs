@@ -56,10 +56,13 @@ internal sealed class AndroidNumaLogin
         VerifyPackage();
         var client = Field("Client");
         _store = new AndroidRefreshStore(context, _issuer, client);
-        // No table authorization follows from SSO. Only an approved host which also has the
-        // pre-existing grant and the confirmation service can provide that pair here.
+        // Discovery is pinned independently of login and cannot be supplied by the return intent.
+        NumaSyncDiscovery? discovery = null;
+        if (profile.ContainsKey("NumaSyncOrigin") || profile.ContainsKey("NumaSyncInstance"))
+            discovery = new(new Uri(Field("SyncOrigin"), UriKind.Absolute), Field("SyncInstance"),
+                context.NoBackupFilesDir?.AbsolutePath ?? throw new SessionException("numa_storage_unavailable"));
         MainView.DeviceLogin = new NumaDeviceLogin(Http, _issuer, client, Field("Audience"), _callback,
-            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm);
+            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm, discovery);
     }
 
     // A stored, app-bound refresh uses the signed package and the pinned issuer only.

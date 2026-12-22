@@ -63,6 +63,7 @@ public sealed partial class HeadlessUiTests
                 Assert.True(Status("Salvo aqui · aguardando sincronização"));
 
                 view.Editor.Editor.Text = "Edição offline";
+                Dispatcher.UIThread.RunJobs(); // Avalonia delivers TextChanged on the dispatcher.
                 Assert.True(Status("Salvando neste aparelho…"));
                 Assert.Equal(0, writes);
                 await view.Editor.FlushAsync();

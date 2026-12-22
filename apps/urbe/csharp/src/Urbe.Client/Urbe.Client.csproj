@@ -5,7 +5,7 @@
   </PropertyGroup>
   <Import Project="$(EcoIdentityPackageProps)" Condition="'$(_NumaClientSignIn)' == 'true'" />
   <ItemGroup Condition="'$(_NumaClientSignIn)' == 'true'">
-    <Compile Include="../../adapters/NumaAccount.cs;../../adapters/NumaAccount.Tables.cs;../../adapters/NumaDeviceLogin.cs" />
+    <Compile Include="../../adapters/NumaAccount.cs;../../adapters/NumaAccount.Tables.cs;../../adapters/NumaDeviceLogin.cs;../../adapters/NumaSyncDiscovery.cs;../../adapters/NumaAccount.Notes.cs" />
   </ItemGroup>
   <!-- DEC-0043 / ADR-0032: interface nativa do Urbe (sem WebView), compartilhada por Desktop e Android. -->
   <PropertyGroup>

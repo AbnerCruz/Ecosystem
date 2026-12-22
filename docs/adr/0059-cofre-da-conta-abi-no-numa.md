@@ -1,0 +1,49 @@
+# ADR-0059 — Cofre da Conta Abi no Numa e retomada por revisão
+
+## Status
+
+Proposto para revisão de P11, P12, P13 e P25 em #1107. O modo de validação é explícito e permanece desligado na distribuição normal. Esta proposta não concede acesso a dados, assinatura, operação ou publicação.
+
+## Contexto
+
+O Numa precisa reconhecer a mesma pessoa em dois dispositivos e continuar útil sem conexão. O provedor confirma a identidade, o produto controla a gravação local e a autoridade de Sync decide quais dados podem circular. A aprovação de um cliente no provedor não equivale a uma concessão de espaço.
+
+## Problema
+
+Escolher uma pasta, copiar uma sessão de outro aplicativo ou criar um espaço a partir de um nome exibido permitiria atribuir dados à conta errada. Uma restauração também pode fazer dois históricos diferentes usarem o mesmo cursor. É preciso confirmar a origem e o vínculo antes do envio e preservar as edições sem recibo.
+
+## Opções
+
+1. Associar automaticamente uma pasta que o aparelho já conhece. Há risco de publicar arquivos de outra pessoa.
+2. Dar ao aplicativo o poder de conceder seu primeiro acesso. Isso mistura autenticação com administração.
+3. Usar uma inscrição própria, descobrir somente o vínculo já concedido no servidor e manter os dados da conta em uma área privada separada.
+
+## Decisão
+
+A candidata implementa a terceira opção. O registro do Numa usa o navegador do sistema, PKCE S256, retorno HTTPS próprio verificado, cliente público e audiência de Sync. Uma sessão de navegador válida pode dispensar a senha. A credencial renovável fica no cofre desse aplicativo. O provisionador prepara somente um cliente desativado em um realm existente. O operador confere o registro, o APK, a associação de domínio e os dados públicos antes de qualquer habilitação.
+
+O operador habilitado para administrar a instância executa uma migração explícita na base de autorizações. Para vincular um cofre opaco é preciso já constar como titular do espaço, ter concessão individual de leitura e escrita e ter edição local autorizada expressamente. O vínculo registra quem o emitiu e identifica univocamente a emissão. Não há escrita por descoberta. Retirada ou redução do acesso invalida o vínculo. Restituir uma concessão, por si só, não reativa uma emissão anterior.
+
+### Contrato de descoberta do perfil Numa
+
+Apenas o host composto explicitamente oferece `GET /eco-sync/v1/me/vault`. Não há parâmetros de usuário, identificadores na consulta ou redirecionamentos. O cliente fixa de antemão emissor, cliente, audiência, origem HTTPS e instância. A requisição usa o token da própria sessão. A autoridade P12 valida a assinatura, o tipo, os identificadores, a validade e as revogações. A leitura só confirma um vínculo inequívoco e vigente para o sujeito autenticado.
+
+* A resposta 200 é JSON com `Cache-Control: no-store`. Contém `issuer`, `audience`, `client`, `serviceOrigin`, `serviceInstance`, `subject`, `vaultId`, `space`, `allowLocalEdits` verdadeiro e `historyGeneration`. Nenhum campo é uma credencial nova. A resposta não é uma autorização transferível.
+* O cliente só envia a operação para a origem fixada e com a mesma sessão e o mesmo vínculo. O perfil inclui `X-Numa-Vault` e `X-Numa-History` em push e pull. A autoridade confere ambos e relê a concessão. Uma retirada concorrente com uma gravação é serializada pelo banco de autorização. O formato dos registros e dos cursores v1 permanece intacto.
+* Ausência de autenticação, vínculo, acesso ou correspondência de cofre impede a operação. Mudança de geração suspende o envio. Indisponibilidade de transporte conserva a fila. Não há sessão de desenvolvimento, busca de origem alternativa ou conversão automática de pasta local.
+* A restauração é offline. Na cópia de trabalho, a interseção conserva apenas a mesma emissão ativa, com o mesmo sujeito, cofre, espaço e emissor do vínculo e com elegibilidade nas duas bases. Um backup antigo sem vínculos resulta em zero vínculos ativos. Identificadores já usados ficam reservados. Um esquema desconhecido interrompe a restauração antes da publicação dos arquivos.
+* A geração é um dado operacional imutável durante a execução, guardado fora do conjunto de backup. A autoridade deve trocá-la com o serviço parado antes de reabrir um histórico restaurado. O aparelho confere essa marca na mesma área privada e não rebobina o cursor, não limpa e não reenvia a fila. A reconciliação completa B2, incluindo exclusão local diante de edição remota não vista, permanece um aceite separado.
+
+## Consequências
+
+Um dispositivo novo abre a pasta privada do vínculo confirmado. Uma pasta local escolhida continua local. As notas de texto e tabelas usam o mesmo agendador. Edição offline conserva conteúdo e operação. A indicação de confirmação pertence à revisão exata. Um conflito retém o texto local e expõe a versão remota separadamente. O diário não reenfileira operações recusadas como novas edições.
+
+Sem registro verificado, o produto continua local. A versão instalada ainda exige pacote e certificado autorizados, App Link verificado no Android, provedor e endpoint operacionais, duas sessões independentes do mesmo sujeito em aparelhos distintos, backup externo e recuperação demonstrada. A prova local não substitui esses aceites.
+
+## Alternativas rejeitadas
+
+Rejeitamos herdar tokens de outro aplicativo, inferir grants de um login, vincular diretórios antigos ou tratar um cursor numericamente compatível como sinal de continuidade.
+
+## Referências
+
+[ADR-0053](0053-eco-sync-autoridade-de-plataforma.md), [ADR-0057](0057-cliente-interno-da-conta-eco.md), [ECO-X01 e ECO-X08](../eco/17-Contratos.md), [NUM-E01 e NUM-E06](../eco/13-Numa.md), DEC-0074, DEC-0076, NN-006, NN-007, NN-011 e [plano da retomada](../proposals/eco-retomada-20261214/PLANO.md).

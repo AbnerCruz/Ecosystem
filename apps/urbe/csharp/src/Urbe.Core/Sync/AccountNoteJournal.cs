@@ -9,6 +9,24 @@ public sealed class AccountNoteJournal
 {
     private const string TransportError = "transport";
     private readonly Replica _replica;
+    private SyncOperation? _sending;
+    public event Action? SendingChanged;
+
+    public bool IsSending(string path, string text) =>
+        Volatile.Read(ref _sending) is { } op && op.Path == path &&
+        op.ContentHash == SyncRevision.HashContent(text);
+
+    public bool TryGetConflict(string path, out IncomingDelta delta)
+    {
+        lock (_replica)
+        {
+            var state = Journal.State;
+            var id = state.Notes.FirstOrDefault(pair => SamePath(pair.Value.Path, path)).Key;
+            delta = (id == null ? null : state.Incoming.GetValueOrDefault(id))
+                ?? state.Incoming.Values.FirstOrDefault(d => SamePath(d.Path, path))!;
+            return delta != null;
+        }
+    }
 
     private sealed class Replica(SyncJournal journal)
     {
@@ -153,6 +171,8 @@ public sealed class AccountNoteJournal
         }
 
         SyncPushResult result;
+        Volatile.Write(ref _sending, operation);
+        SendingChanged?.Invoke();
         try { result = authority.Push(request); }
         catch (Exception error) when (error is IOException or TimeoutException or HttpRequestException)
         {
@@ -164,6 +184,11 @@ public sealed class AccountNoteJournal
                 Journal.Commit(next);
             }
             throw;
+        }
+        finally
+        {
+            Volatile.Write(ref _sending, null);
+            SendingChanged?.Invoke();
         }
         ct.ThrowIfCancellationRequested();
 

@@ -82,6 +82,22 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         return await ResumeAsync(ct);
     }
 
+    // Called only for the registered service after native sign-in or restoration.
+    internal async Task<NumaTableBinding?> DiscoverAsync(CancellationToken ct)
+    {
+        if (_confirm is null || !SignedIn) return null;
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
+        var access = await account.GetAccessTokenAsync(pending.Token).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(access))
+        {
+            if (account.State == SessionState.Ended) Dispose();
+            return null;
+        }
+        var binding = await _confirm(access, string.Empty, pending.Token).ConfigureAwait(false);
+        pending.Token.ThrowIfCancellationRequested();
+        return binding;
+    }
+
     // The trusted host supplies the existing read-only confirmation at construction. No caller
     // selects a token recipient later. Check the exact binding again before every push and pull.
     internal async Task<string?> VerifiedAccessAsync(NumaTableBinding expected, CancellationToken ct)

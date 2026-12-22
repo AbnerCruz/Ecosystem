@@ -36,6 +36,7 @@ public sealed partial class MainView
     private long _tablesGeneration;
     private bool _syncingTables;
     private Action? _stopWatchingConnection;
+    private Action? RequestAccountResume;
     private Action<bool>? _deferredReconnect;
     internal bool TableResumePaused { get; set; }
     private long _panelVersion;
@@ -67,7 +68,7 @@ public sealed partial class MainView
         TypedSyncAccountSession session;
         try
         {
-            session = new TypedSyncAccountSession(queue, grant with
+            session = new TypedSyncAccountSession(grant.Documents == null ? queue : Path.Combine(grant.Documents.Queue, "tables"), grant with
             {
                 ReadVerifiedToken = ct =>
                 {
@@ -84,12 +85,16 @@ public sealed partial class MainView
         }
         _accountTables = session;
         _grantEnd = grantEnd;
+        BindAccountNotes(session);
         _accountEnd = grantEnd.Register(() =>
         {
             _ = session.DisposeAsync();
             Dispatcher.UIThread.Post(() =>
             {
-                if (_accountTables == session) _ = CloseAccountTablesAsync();
+                if (_accountTables != session) return;
+                if (session.Notes != null)
+                    ShowLifeNotice("Acesso ao cofre não confirmado. Sincronização suspensa. As edições locais foram mantidas.", ToastKind.Warning);
+                _ = CloseAccountTablesAsync();
             });
         });
 #if URBE_P25_NETWORK_CHECK
@@ -122,6 +127,7 @@ public sealed partial class MainView
             // with connectivity, including draft protection, cancellation and live authorization.
             if (connectivity != null) connectivity.Restored += RequestResume;
             if (sendOnCommit) session.Committed += RequestResume;
+            RequestAccountResume = RequestResume;
             _stopWatchingConnection = () =>
             {
                 if (connectivity != null) connectivity.Restored -= RequestResume;
@@ -145,6 +151,9 @@ public sealed partial class MainView
     // Implemented only by the private identity composition. Calls disappear from the normal build.
     partial void StartVaultAccount();
     partial void EndVaultAccount();
+    partial void BindAccountNotes(TypedSyncAccountSession session);
+    partial void NoteSyncFinished(TypedSyncAccountSession session, bool interrupted);
+    partial void NoteSyncStarting(TypedSyncAccountSession session);
 
     internal Task CloseAccountTablesAsync()
     {
@@ -154,6 +163,7 @@ public sealed partial class MainView
         EndVaultAccount();
         _stopWatchingConnection?.Invoke();
         _stopWatchingConnection = null;
+        RequestAccountResume = null;
         _deferredReconnect = null;
         var session = _accountTables;
         _accountTables = null;
@@ -184,10 +194,14 @@ public sealed partial class MainView
                 {
                     AccountTables = new TypedDataPanel(new AccountTableStore(session,
                         () => Current(session) && version == _panelVersion && !_syncingTables), SyncOpenTablesAsync) { ZIndex = 3 };
+                    AccountTables.Table.Changed += () => Dispatcher.UIThread.Post(() =>
+                    {
+                        if (Current(session) && session.Notes != null) RefreshAfterTableForm();
+                    });
                     AccountTables.Table.CellEditEnded += () => { if (Current(session)) ResumeDeferredReconnect(); };
                 }
                 var panel = AccountTables;
-                panel.SetSyncText("Espaço da Conta Eco. Alterações ficam na fila deste aparelho até sincronizar.");
+                panel.SetSyncText("Espaço da Conta Abi. Alterações ficam na fila deste aparelho até sincronizar.");
                 if (!_stage.Children.Contains(panel)) _stage.Children.Add(panel);
                 panel.IsVisible = true;
                 return Task.CompletedTask;
@@ -200,16 +214,19 @@ public sealed partial class MainView
 
     // The disk refresh may replace the vault or the grant while awaiting I/O.
     // Resume only the original lease, never whichever account is current afterwards.
-    internal Func<Task>? CaptureAccountTableResume()
+    internal Func<Task>? CaptureAccountTableResume(bool foreground = false)
     {
         if (_accountTables is not { } session || !Current(session) || _syncingTables ||
-            TableResumePaused || _refreshingFromDisk || !session.HasPending) return null;
-        return () => SyncAccountTablesAsync(session, automatic: true);
+            TableResumePaused || _refreshingFromDisk) return null;
+        var checkRemote = foreground && session.Notes != null;
+        if (!checkRemote && !session.HasPending) return null;
+        return () => SyncAccountTablesAsync(session, automatic: true, checkRemote);
     }
 
-    private async Task SyncAccountTablesAsync(TypedSyncAccountSession session, bool automatic)
+    private async Task SyncAccountTablesAsync(TypedSyncAccountSession session, bool automatic, bool checkRemote = false)
     {
-        if (!Current(session) || _syncingTables || (automatic && (TableResumePaused || _refreshingFromDisk || !session.HasPending))) return;
+        if (!Current(session) || _syncingTables || (automatic && (TableResumePaused || _refreshingFromDisk ||
+            (!checkRemote && !session.HasPending)))) return;
         var panel = AccountTables;
         if (panel?.Table.HasCellDraft == true)
         {
@@ -218,18 +235,22 @@ public sealed partial class MainView
         }
         if (panel != null) panel.Table.IsEnabled = false;
         _syncingTables = true;
+        var interrupted = true;
+        NoteSyncStarting(session);
         try
         {
             var result = await session.SyncAsync();
             if (!Current(session)) return;
+            interrupted = result.Interrupted;
             if (result.Interrupted || result.OtherSpace || result.Error != null || result.Rejected > 0 || result.Pending > 0)
                 ShowLifeNotice($"Sincronização incompleta. Pendentes: {result.Pending}. Recusadas: {result.Rejected}.", ToastKind.Warning);
             else if (!automatic || (result.Pushed > 0 && result.Applied > 0))
                 ShowLifeNotice($"Tabelas da conta: {result.Applied} aplicadas, {result.Pending} pendentes.");
         }
-        catch (Exception ex) when (ex is IOException or HttpRequestException or DataStoreException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception ex) when (ex is IOException or HttpRequestException or TimeoutException or DataStoreException or OperationCanceledException or ObjectDisposedException or SyncProtocolException or InvalidDataException or UnauthorizedAccessException)
         {
-            if (Current(session)) ShowLifeNotice("Não foi possível sincronizar as tabelas da conta.", ToastKind.Warning);
+            if (Current(session) && (!automatic || session.Notes == null))
+                ShowLifeNotice("Não foi possível sincronizar os dados da conta.", ToastKind.Warning);
         }
         finally
         {
@@ -239,6 +260,7 @@ public sealed partial class MainView
                 panel.Table.IsEnabled = true;
                 panel.Table.Refresh();
             }
+            if (Current(session)) NoteSyncFinished(session, interrupted);
             if (_accountTables == session) ResumeDeferredReconnect();
         }
     }

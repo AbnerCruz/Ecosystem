@@ -15,6 +15,7 @@ public sealed class NumaDeviceLogin
     private readonly Action _verify;
     private readonly Func<string, NumaTableGrant?>? _grant;
     private readonly Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? _confirm;
+    internal NumaSyncDiscovery? Discovery { get; }
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _opening;
     private NumaAccount? _session;
@@ -23,15 +24,17 @@ public sealed class NumaDeviceLogin
     public NumaDeviceLogin(HttpClient http, Uri issuer, string client, string audience, Uri callback,
         IRefreshTokenStore store, Func<Uri, CancellationToken, Task<Uri>> browser,
         Func<bool> mayStart, Action verifyInstallation, Func<string, NumaTableGrant?>? grant = null,
-        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null)
+        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null, NumaSyncDiscovery? discovery = null)
     {
         if (!Https(issuer) || !Https(callback) || callback.AbsolutePath == "/" ||
             string.IsNullOrWhiteSpace(client) || string.IsNullOrWhiteSpace(audience) ||
-            (grant is null) != (confirm is null))
+            (grant is null) != (confirm is null) || (grant != null && discovery != null))
             throw new ArgumentException("Invalid Numa registration");
         (_http, _issuer, _client, _audience, _return) = (http, issuer, client, audience, callback);
         (_store, _browser, _canStart, _verify) = (store, browser, mayStart, verifyInstallation);
-        (_grant, _confirm) = (grant, confirm);
+        Discovery = discovery;
+        _grant = grant;
+        _confirm = discovery is null ? confirm : (token, _, ct) => discovery.ReadAsync(token, _issuer, _audience, _client, ct);
     }
 
     private static bool Https(Uri u) => u is { IsAbsoluteUri: true } && u.Scheme == Uri.UriSchemeHttps &&
@@ -78,6 +81,14 @@ public sealed class NumaDeviceLogin
             _opening = null;
             _gate.Release();
         }
+    }
+
+    internal async Task<NumaVaultSession?> DiscoverAsync(CancellationToken ct)
+    {
+        if (Discovery is null || _signingOut || !_resumed || _session is not { SignedIn: true } account) return null;
+        var binding = await account.DiscoverAsync(ct);
+        if (binding == null || _signingOut || _session != account || !account.SignedIn) return null;
+        return new(account, binding, account.SignedOut);
     }
 
     internal NumaVaultSession? ForVault(string localKey)

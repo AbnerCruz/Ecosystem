@@ -126,7 +126,7 @@ public sealed class UrbeApp : Application
         _ = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
         {
             view.TableResumePaused = false;
-            var resumeTables = view.CaptureAccountTableResume();
+            var resumeTables = view.CaptureAccountTableResume(foreground: true);
             try { await view.ReturnFromBackgroundAsync(); }
             catch { /* a return that cannot close the note keeps it open: nothing is lost */ }
             try { await view.RefreshFromDiskAsync(); }

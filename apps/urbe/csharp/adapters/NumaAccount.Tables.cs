@@ -7,7 +7,7 @@ namespace Urbe.Client;
 
 // An opaque id is never derived from the local folder. The pre-existing offline grant
 // and the live Sync confirmation are independent requirements.
-public sealed record NumaTableBinding(TypedSyncAccountScope Scope, Uri Origin, string Audience, string Client, string VaultId);
+public sealed record NumaTableBinding(TypedSyncAccountScope Scope, Uri Origin, string Audience, string Client, string VaultId, string? HistoryGeneration = null);
 internal sealed record NumaVaultSession(NumaAccount Account, NumaTableBinding Binding, CancellationToken OfflineGrantEnd);
 
 public sealed partial class MainView
@@ -17,6 +17,14 @@ public sealed partial class MainView
     private NumaDeviceLogin? _device = DeviceLogin;
     internal Task AccountStartup { get; private set; } = Task.CompletedTask;
     private CancellationTokenSource? _accountConnection;
+    private NumaWorkspace? _workspace;
+    private IUrbeVaultStorage? _localVault;
+    private bool _mounting;
+
+    partial void DeviceVaultReady()
+    {
+        if (_typedVaultKey == null) ResumeDeviceLogin();
+    }
 
     public void ResumeDeviceLogin()
     {
@@ -27,7 +35,7 @@ public sealed partial class MainView
 
     partial void StartVaultAccount()
     {
-        if (_device != null)
+        if (_device != null && !_mounting && _accountTables == null)
             AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, _device, requested: false);
     }
 
@@ -49,13 +57,20 @@ public sealed partial class MainView
         if (!hasSession)
             yield return new DialogItem(stored ? "Retomar Conta Abi" : "Entrar com a Conta Abi", Run: () =>
                 AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
+        if (hasSession && device.Discovery != null && _accountTables == null)
+            yield return new DialogItem("Abrir cofre da Conta Abi", Detail: "Sua pasta local não será enviada.", Run: () =>
+                AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
         if (hasSession || stored)
             yield return new DialogItem("Sair da Conta Abi neste aparelho", Detail: "Os arquivos locais permanecem no cofre.",
                 Run: async () =>
                 {
                     try
                     {
-                        await Task.WhenAll(device.SignOutAsync(), CloseAccountTablesAsync());
+                        if (_workspace != null && !await ReadyToLeaveWorkspaceAsync()) return;
+                        var ending = device.SignOutAsync();
+                        await CloseAccountTablesAsync();
+                        if (_workspace != null) await ReturnToDeviceAsync();
+                        await ending;
                         ShowLifeNotice("Você saiu da Conta Abi neste aparelho.");
                     }
                     catch (SessionException e) when (e.Code == "remote_revocation_unconfirmed")
@@ -67,6 +82,7 @@ public sealed partial class MainView
 
     partial void EndVaultAccount()
     {
+        DetachAccountNotes();
         var previous = _accountConnection;
         _accountConnection = null;
         previous?.Cancel();
@@ -83,14 +99,38 @@ public sealed partial class MainView
         {
             if (!await device.ConnectAsync(requested)) return;
             if (requested) ShowLifeNotice("Conta Abi conectada.");
-            if (string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null ||
-                device.ForVault(key) is not { } host) return;
+            if (_accountTables != null || generation != _tablesGeneration) return;
+            NumaVaultSession? host;
+            NumaWorkspace? workspace = null;
+            if (device.Discovery is { } discovery)
+            {
+                // Never adopt an existing device folder. Only a new device opens its own account
+                // workspace automatically. A local folder remains usable until the person switches.
+                if (_snapshot != null && _workspace == null && !requested) return;
+                host = await device.DiscoverAsync(CancellationToken.None);
+                if (generation != _tablesGeneration || _accountTables != null) return;
+                if (host == null)
+                {
+                    ShowLifeNotice("Conta conectada. Nenhum cofre com acesso de sincronização confirmado.", ToastKind.Warning);
+                    return;
+                }
+                workspace = discovery.Workspace(host.Binding);
+                if (_workspace != null && _workspace != workspace) throw new NumaScopeChangedException();
+                if (_workspace == null)
+                {
+                    if (!await MountWorkspaceAsync(workspace, generation, host.OfflineGrantEnd)) return;
+                    key = _typedVaultKey;
+                    generation = _tablesGeneration;
+                }
+            }
+            else host = key is null ? null : device.ForVault(key);
+            if (host is null || string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null) return;
             var account = host.Account;
             var expected = host.Binding;
             connection = CancellationTokenSource.CreateLinkedTokenSource(account.SignedOut, host.OfflineGrantEnd);
             _accountConnection = connection;
             var lifetime = connection.Token;
-            if (await account.VerifiedAccessAsync(expected, lifetime) is null)
+            if (workspace == null && await account.VerifiedAccessAsync(expected, lifetime) is null)
             {
                 if (SameVault() && !lifetime.IsCancellationRequested)
                     ShowLifeNotice("Sincronização não confirmada para este cofre. Os dados locais continuam disponíveis.", ToastKind.Warning);
@@ -112,17 +152,30 @@ public sealed partial class MainView
                 { throw new IOException("Sessão da Conta Abi indisponível."); }
             }
 
+            var documents = workspace == null ? null : new BoundDocuments(workspace.Queue, workspace.Owner,
+                expected.VaultId, expected.HistoryGeneration!, (delta, known, conflict, token) =>
+                    ApplyAccountNote(workspace, delta, known, conflict, token));
             // Bind closes the previous lease. Do not let that cleanup cancel this pending one.
             _accountConnection = null;
-            bound = await BindAccountTablesAsync(key, new(expected.Scope, expected.Origin, Read), lifetime, sendOnCommit: true);
+            bound = await BindAccountTablesAsync(key, new(expected.Scope, expected.Origin, Read, documents),
+                lifetime, sendOnCommit: true);
             if (!bound) return;
             _accountConnection = connection;
-            // Populate an empty device using the normal authenticated sync. Never replay a queue at startup.
-            if (!TableResumePaused && _accountTables is { HasPending: false } tables &&
-                tables.OnDevice(store => store.Seq) == 0)
-                await SyncAccountTablesAsync(tables, automatic: false);
+            if (!TableResumePaused && _accountTables is { } tables)
+            {
+                // Only a positively confirmed, unchanged history generation can resume pending work.
+                if (documents != null)
+                    await SyncAccountTablesAsync(tables, automatic: true, checkRemote: true);
+                else if (!tables.HasPending && tables.OnDevice(store => store.Seq) == 0)
+                    await SyncAccountTablesAsync(tables, automatic: false);
+            }
+        }
+        catch (NumaScopeChangedException)
+        {
+            ShowLifeNotice("Histórico do cofre alterado. As edições foram preservadas. Reconcilie antes de sincronizar.", ToastKind.Warning);
         }
         catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException or
+            UnauthorizedAccessException or InvalidDataException or
             SessionException or System.Text.Json.JsonException or InvalidOperationException or DataStoreException)
         {
             if (generation == _tablesGeneration && connection?.IsCancellationRequested != true)

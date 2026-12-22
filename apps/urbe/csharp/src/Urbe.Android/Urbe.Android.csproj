@@ -17,6 +17,8 @@
     <AssemblyMetadata Include="NumaAudience" Value="$(NumaAudience)" />
     <AssemblyMetadata Include="NumaAppLinkHost" Value="$(NumaAppLinkHost)" />
     <AssemblyMetadata Include="NumaCallbackPath" Value="$(NumaCallbackPath)" />
+    <AssemblyMetadata Include="NumaSyncOrigin" Value="$(NumaSyncOrigin)" Condition="'$(NumaSyncOrigin)' != ''" />
+    <AssemblyMetadata Include="NumaSyncInstance" Value="$(NumaSyncInstance)" Condition="'$(NumaSyncInstance)' != ''" />
   </ItemGroup>
   <Target Name="ValidateNumaIdentityProfile" BeforeTargets="PrepareForBuild" Condition="'$(_NumaNativeSignIn)' == 'true'">
     <Error Condition="'$(NumaPackage)' == '' or '$(ApplicationId)' != '$(NumaPackage)' or '$(ApplicationId)' == 'app.urbe.nativepreview' or '$(ApplicationId)' == 'app.urbe.csharp'"
@@ -35,6 +37,15 @@
     </PropertyGroup>
     <Error Condition="!$([System.String]::Equals('$(_ReadNumaProfile)', '$(NumaPackage)|$(NumaSigningSha256)|$(NumaIssuer)|$(NumaClient)|$(NumaAudience)|$(NumaAppLinkHost)|$(NumaCallbackPath)'))"
            Text="Missing or mismatched Numa registration. Verify the private platform inputs before building." />
+    <ReadLinesFromFile File="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaSync.profile">
+      <Output TaskParameter="Lines" ItemName="_NumaSyncRegistration" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_ReadNumaSyncProfile>@(_NumaSyncRegistration)</_ReadNumaSyncProfile>
+    </PropertyGroup>
+    <Error Condition="('$(_ReadNumaSyncProfile)' != '' or '$(NumaSyncOrigin)$(NumaSyncInstance)' != '') and
+        ('$(NumaSyncOrigin)' == '' or '$(NumaSyncInstance)' == '' or !$([System.String]::Equals('$(_ReadNumaSyncProfile)', '$(NumaSyncOrigin)|$(NumaSyncInstance)')))"
+           Text="Supply the verified Sync origin and instance together, or neither." />
   </Target>
   <!--
     DEC-0043 / ADR-0032 — head Android do cliente nativo (UC-33, prévia do gate G-N0).

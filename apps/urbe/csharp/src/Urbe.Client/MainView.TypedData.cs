@@ -37,6 +37,14 @@ public sealed partial class MainView
     public void ShowTypedData()
     {
         if (_store is null) return;
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null)
+        {
+            if (AccountTableActions().FirstOrDefault()?.Run is { } open) _ = open();
+            else ShowLifeNotice("Tabela da conta indisponível durante a sincronização ou sem acesso confirmado.", Ui.ToastKind.Warning);
+            return;
+        }
+#endif
         try
         {
             OpenTypedStore(TypedDataDirectory());

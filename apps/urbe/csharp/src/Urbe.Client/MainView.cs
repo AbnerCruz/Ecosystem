@@ -23,7 +23,7 @@ public sealed partial class MainView : Grid
     private readonly Panel _stage = new();
     private readonly StackPanel _rail = new();
     private readonly Dictionary<string, string> _contents = new(StringComparer.Ordinal);
-    private readonly IUrbeVaultStorage? _vault;
+    private IUrbeVaultStorage? _vault;
     private VaultSnapshot? _snapshot;
     private NoteLibrary? _library;
     private DocumentStore? _store;
@@ -384,6 +384,13 @@ public sealed partial class MainView : Grid
     public async Task OpenVaultAsync()
     {
         UiStallWatch.Doing("abrir o vault");
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null)
+        {
+            await ChooseDeviceFolderAsync();
+            return;
+        }
+#endif
         if (_vault is null) return;
         if (!await Editor.Pinned.TryUnpinAsync()) return;
         if (!await Editor.Split.Preview.TryCloseAsync()) return;
