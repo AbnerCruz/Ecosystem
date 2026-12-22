@@ -1,7 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Urbe.Client.Ui;
 using Urbe.Core;
 using Urbe.Core.Data.Typed;
@@ -181,9 +178,12 @@ public sealed partial class MainView
                     ShowLifeNotice("A nota foi removida em outro aparelho. Esta versão local foi preservada.", ToastKind.Warning);
                 else
                 {
-                    var copy = ConflictPath(remote.Revision);
-                    if (_contents.TryGetValue(copy, out var content))
+                    var copy = AccountNoteJournal.ConflictPath(remote.Revision);
+                    if (_contents.TryGetValue(copy, out var content) && SyncRevision.HashContent(content) == remote.ContentHash)
+                    {
                         Editor.Open(new CityNote(copy, content));
+                        ShowLifeNotice(ConflictAuthor(remote.Author));
+                    }
                     else ShowLifeNotice("A cópia em conflito foi movida. A revisão está preservada no diário.", ToastKind.Warning);
                 }
                 return;
@@ -315,60 +315,7 @@ public sealed partial class MainView
         // The worker owns the journal. All editor, vault and tab checks stay on the dispatcher.
         ct.ThrowIfCancellationRequested();
         return Dispatcher.UIThread.InvokeAsync<bool>(() =>
-            ApplyIncomingAsync(workspace, delta, known, conflict, ct)).GetAwaiter().GetResult();
-    }
-
-    private static string ConflictPath(string revision) => $"Conflitos/Versão remota {revision}.md";
-
-    private async Task<bool> ApplyIncomingAsync(NumaWorkspace workspace, SyncDelta delta, NoteSyncState? known,
-        bool conflict, CancellationToken ct)
-    {
-        if (_accountTables is not { } session || _vault is not FolderVaultStorage storage || _library is not { } library)
-            return false;
-        bool Active() => !ct.IsCancellationRequested && Current(session) && _workspace == workspace &&
-            _vault == storage && _library == library && !_refreshingFromDisk && _batch == 0;
-        if (!Active()) return false;
-        if (delta.Deleted)
-        {
-            if (!conflict) return false;
-            ShowLifeNotice("Exclusão remota em conflito. A cópia local foi mantida.", ToastKind.Warning);
-            return true;
-        }
-        if (delta.Content is not { } text) return false;
-        var path = conflict ? ConflictPath(delta.Revision) : delta.Path;
-        if (path.Split('/').Any(p => p.StartsWith('.')) || Path.IsPathRooted(path)) return false;
-        bool Editing() => Editor.IsVisible && Editor.Current?.Path == path;
-        var editing = Editing();
-        if (editing && (Editor.SaveState != "saved" || Editor.HasChanges || Editor.Surface.IsEditing ||
-            Editor.GetVisualDescendants().OfType<IAtlasMapPendingEdits>().Any())) return false;
-        var present = _contents.TryGetValue(path, out var previous);
-        if (present && previous != text && (conflict || known == null ||
-            known.Revision != SyncRevision.Of(path, previous!))) return false;
-        if (!present && !conflict && known != null) return false;
-
-        // No remote write wins over a draft. Only suspend the active editor for the local
-        // compare-and-write, never while awaiting the server.
-        var wasEnabled = Editor.IsEnabled;
-        if (editing) Editor.IsEnabled = false;
-        try
-        {
-            if (present && previous != text)
-                await storage.SaveExistingTextFileIfUnchangedAsync(path, text,
-                    SHA256.HashData(Encoding.UTF8.GetBytes(previous!)), ct);
-            else if (!present) await storage.CreateTextFileAsync(path, text, ct);
-            if (!Active() || await OnDiskAsync(path) != text || !Active()) return false;
-            if (present && previous == text) return true; // Crash after applying but before committing the cursor.
-            if (_contents.GetValueOrDefault(path) != previous || (Editing() && Editor.HasChanges)) return false;
-            _receivedNote = true;
-            _contents[path] = text;
-            if (present) RecordSaved(path, text);
-            else { library.AddNote(path, text, Now); NotesChanged(); }
-            RefreshNotes();
-            if (Editing()) Editor.Open(new CityNote(path, text));
-            if (conflict)
-                ShowLifeNotice("Conflito na nota. A versão deste aparelho foi mantida e a outra está em Conflitos.", ToastKind.Warning);
-            return true;
-        }
-        finally { if (editing) Editor.IsEnabled = wasEnabled; }
+            ApplyAccountNoteDeltaAsync(delta, known, conflict, ct, () => _workspace == workspace,
+                () => _receivedNote = true)).GetAwaiter().GetResult();
     }
 }

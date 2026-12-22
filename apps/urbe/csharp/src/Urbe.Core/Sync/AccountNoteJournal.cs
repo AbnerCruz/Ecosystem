@@ -2,6 +2,10 @@ using Urbe.Core.Assistant;
 
 namespace Urbe.Core.Sync;
 
+/// <summary>A local move in progress. A null target means the exact trash entry at DeletedAt.</summary>
+public sealed record AccountNoteMove(Guid OpId, string NoteId, string DocumentId, string From,
+    string? To, string ContentHash, long DeletedAt);
+
 public enum AccountNoteJournalStatus { LocalOnly, Pending, Confirmed, Error, Conflict }
 
 /// <summary>Offline edits for already-owned text notes in one confirmed account/vault/space binding.</summary>
@@ -28,14 +32,17 @@ public sealed class AccountNoteJournal
             IsPending(op) && op.Outcome == TransportError);
     }
 
+    public static string ConflictPath(string revision) => $"Conflitos/Versão remota {revision}.md";
+
     public bool TryGetConflict(string path, out IncomingDelta delta)
     {
         lock (_replica)
         {
             var state = Journal.State;
-            var id = state.Notes.FirstOrDefault(pair => SamePath(pair.Value.Path, path)).Key;
+            var id = At(state, path).Id;
             delta = (id == null ? null : state.Incoming.GetValueOrDefault(id))
-                ?? state.Incoming.Values.FirstOrDefault(d => SamePath(d.Path, path))!;
+                ?? state.Incoming.Values.FirstOrDefault(d => SamePath(d.Path, path) ||
+                    (!d.Deleted && SamePath(ConflictPath(d.Revision), path)))!;
             return delta != null;
         }
     }
@@ -98,6 +105,71 @@ public sealed class AccountNoteJournal
         get { lock (_replica) return Journal.State.Ops.Any(IsPending); }
     }
 
+    // A path can be reused immediately after moving a note, even before its receipt.
+    // Resolve the last local state of each id, not an older operation at the same path.
+    private static (string? Id, string? Revision) At(SyncJournalState state, string path)
+    {
+        var touched = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = state.Ops.Count - 1; i >= 0; i--)
+        {
+            var op = state.Ops[i];
+            if (touched.Add(op.NoteId) && op.Kind != SyncOperationKind.Delete && SamePath(op.Path, path))
+                return (op.NoteId, op.ResultRevision());
+        }
+        foreach (var (id, note) in state.Notes)
+            if (!note.Deleted && !touched.Contains(id) && SamePath(note.Path, path))
+                return (id, note.Revision);
+        return default;
+    }
+
+    public AccountNoteMove? PreparedMove { get { lock (_replica) return Journal.State.PreparedMove; } }
+
+    /// <summary>Capture the revision actually seen before the native move, never a later server head.</summary>
+    public AccountNoteMove? PrepareMove(string from, string? to, string text, string documentId, long deletedAt)
+    {
+        if (!IsTextNote(from)) return null;
+        lock (_replica)
+        {
+            var state = Journal.State;
+            var (id, revision) = At(state, from);
+            if (id == null) return null; // An untracked local note is never implicitly adopted.
+            if (state.PreparedMove != null || revision != SyncRevision.Of(from, text))
+                throw new IOException("Há uma alteração pendente de confirmação neste cofre.");
+            if (to != null && (!IsTextNote(SyncRevision.Check(to)) || (At(state, to).Id is { } occupied && occupied != id)))
+                throw new IOException("O destino não está disponível para esta nota.");
+            var next = state.Clone();
+            next.PreparedMove = new(Guid.NewGuid(), id, documentId, from, to, SyncRevision.HashContent(text), deletedAt);
+            Journal.Commit(next);
+            return next.PreparedMove;
+        }
+    }
+
+    /// <summary>Consume the intent atomically with the queued operation, after checking the vault.</summary>
+    public void CompleteMove(AccountNoteMove move, string? verifiedText)
+    {
+        lock (_replica)
+        {
+            var state = Journal.State;
+            if (state.PreparedMove != move) return;
+            var next = state.Clone();
+            next.PreparedMove = null;
+            if (verifiedText != null)
+            {
+                if (SyncRevision.HashContent(verifiedText) != move.ContentHash)
+                    throw new InvalidDataException("O conteúdo da nota mudou durante a operação.");
+                var basis = SyncRevision.OfHash(move.From, move.ContentHash);
+                var blocked = At(state, move.From) != (move.NoteId, basis) ||
+                    state.Incoming.ContainsKey(move.NoteId) ||
+                    state.Ops.Any(op => op.NoteId == move.NoteId && !IsPending(op));
+                next.Ops.Add(new SyncOperation(move.OpId, move.NoteId,
+                    move.To == null ? SyncOperationKind.Delete : SyncOperationKind.Rename,
+                    basis, move.To ?? move.From, move.To == null ? null : Journal.WritePayload(verifiedText),
+                    blocked ? SyncOperationStatus.Conflict : SyncOperationStatus.Pending, 0, null));
+            }
+            Journal.Commit(next);
+        }
+    }
+
     public void Save(string path, string content, bool created)
     {
         if (!IsTextNote(path)) return;
@@ -106,15 +178,11 @@ public sealed class AccountNoteJournal
         lock (_replica)
         {
             var state = Journal.State;
-            var last = state.Ops.LastOrDefault(op => SamePath(op.Path, path));
-            var known = state.Notes.FirstOrDefault(note => SamePath(note.Value.Path, path));
-            if (last is null && known.Value is null && !created) return;
-            if (known.Value?.Deleted == true) return;
-            var revision = SyncRevision.Of(path, content);
-            var baseRevision = last?.ResultRevision() ?? known.Value?.Revision;
-            if (baseRevision == revision) return;
+            var (id, baseRevision) = At(state, path);
+            if (id is null && !created) return;
+            if (baseRevision == SyncRevision.Of(path, content)) return;
 
-            var noteId = last?.NoteId ?? known.Key ?? Guid.NewGuid().ToString("N");
+            var noteId = id ?? Guid.NewGuid().ToString("N");
             var blocked = state.Ops.Any(op => op.NoteId == noteId && !IsPending(op))
                 || state.Incoming.ContainsKey(noteId) || state.Incoming.Values.Any(delta => SamePath(delta.Path, path));
             var status = blocked ? SyncOperationStatus.Conflict : SyncOperationStatus.Pending;
@@ -132,16 +200,18 @@ public sealed class AccountNoteJournal
         lock (_replica)
         {
             var state = Journal.State;
-            var operations = state.Ops.Where(op => SamePath(op.Path, path)).ToList();
-            var known = state.Notes.FirstOrDefault(note => SamePath(note.Value.Path, path));
+            var (id, applied) = At(state, path);
+            var operations = state.Ops.Where(op => op.NoteId == id).ToList();
             if (operations.Any(op => op.Status == SyncOperationStatus.Conflict) ||
-                (known.Key is not null && state.Incoming.ContainsKey(known.Key)) ||
-                state.Incoming.Values.Any(delta => SamePath(delta.Path, path)))
+                (id is not null && state.Incoming.ContainsKey(id)) ||
+                state.Incoming.Values.Any(delta => SamePath(delta.Path, path) ||
+                    (!delta.Deleted && SamePath(ConflictPath(delta.Revision), path) &&
+                        delta.ContentHash == SyncRevision.HashContent(content))))
                 return AccountNoteJournalStatus.Conflict;
             if (operations.Any(op => op.Status == SyncOperationStatus.Rejected || op.Outcome == TransportError))
                 return AccountNoteJournalStatus.Error;
             if (operations.Count != 0) return AccountNoteJournalStatus.Pending;
-            return known.Value is { Deleted: false } applied && applied.Revision == revision
+            return applied == revision
                 ? AccountNoteJournalStatus.Confirmed
                 : AccountNoteJournalStatus.LocalOnly;
         }
@@ -179,7 +249,8 @@ public sealed class AccountNoteJournal
             if (Journal.State.Ops.Find(op => op.OpId == id) is not { Status: SyncOperationStatus.Pending } found) return;
             operation = found;
             request = new SyncPushRequest(Journal.State.ReplicaId, id, found.NoteId, found.Kind,
-                found.BaseRevision, found.Path, found.ContentHash, Journal.ReadPayload(found.ContentHash!));
+                found.BaseRevision, found.Path, found.ContentHash,
+                found.Kind == SyncOperationKind.Edit ? Journal.ReadPayload(found.ContentHash!) : null);
         }
 
         SyncPushResult result;
@@ -239,7 +310,11 @@ public sealed class AccountNoteJournal
             receipt.Seq <= (next.Notes.GetValueOrDefault(operation.NoteId)?.Seq ?? 0))
             throw new SyncProtocolException("Recibo de nota divergente da operação enviada.");
 
-        next.Notes[operation.NoteId] = new NoteSyncState(receipt.Revision!, operation.Path, false, receipt.Seq);
+        next.Notes[operation.NoteId] = new NoteSyncState(receipt.Revision!, operation.Path,
+            operation.Kind == SyncOperationKind.Delete, receipt.Seq)
+        {
+            DeletedFrom = operation.Kind == SyncOperationKind.Delete ? operation.BaseRevision : null
+        };
         next.Ops.RemoveAll(op => op.OpId == operation.OpId);
     }
 
@@ -296,10 +371,13 @@ public sealed class AccountNoteJournal
                 delta.Seq <= (state.Incoming.GetValueOrDefault(delta.NoteId)?.Seq ?? 0)) return true;
             if (!IsTextNote(delta.Path)) return true;
             if (known is null && delta.Deleted && !state.Ops.Any(op => op.NoteId == delta.NoteId)) return true;
-            var samePath = state.Notes.Values.FirstOrDefault(note => !note.Deleted && SamePath(note.Path, delta.Path));
-            conflict = delta.Deleted || (known is not null && known.Path != delta.Path) ||
-                (known is null && samePath is not null) || state.Ops.Any(op => op.NoteId == delta.NoteId || SamePath(op.Path, delta.Path));
-            known ??= samePath;
+            if (state.PreparedMove is { } move && (move.NoteId == delta.NoteId || SamePath(move.From, delta.Path)
+                || (move.To != null && SamePath(move.To, delta.Path)))) return false;
+            if (known?.Deleted == true) throw new SyncProtocolException("A identidade de uma nota excluída foi reutilizada.");
+            var occupant = At(state, delta.Path).Id;
+            conflict = state.Incoming.ContainsKey(delta.NoteId) ||
+                (!delta.Deleted && occupant != null && occupant != delta.NoteId) ||
+                state.Ops.Any(op => op.NoteId == delta.NoteId);
         }
 
         if (!apply(delta, known, conflict)) return false;
@@ -311,16 +389,15 @@ public sealed class AccountNoteJournal
             if (conflict)
             {
                 // Keep both the local payloads and the received revision, even after advancing the cursor.
-                var involved = next.Ops.Where(op => op.NoteId == delta.NoteId || SamePath(op.Path, delta.Path))
-                    .Select(op => op.NoteId).Distinct().ToArray();
-                foreach (var id in involved)
-                    Block(next, id, SyncOperationStatus.Conflict);
+                Block(next, delta.NoteId, SyncOperationStatus.Conflict);
+                if (!delta.Deleted && At(next, delta.Path).Id is { } collision)
+                    Block(next, collision, SyncOperationStatus.Conflict);
                 next.Incoming[delta.NoteId] = new IncomingDelta(delta.Seq, delta.Revision, delta.Path,
-                    delta.Deleted, delta.Content is null ? null : Journal.WritePayload(delta.Content));
+                    delta.Deleted, delta.Content is null ? null : Journal.WritePayload(delta.Content)) { Author = delta.Author };
             }
             else
             {
-                next.Notes[delta.NoteId] = new NoteSyncState(delta.Revision, delta.Path, false, delta.Seq);
+                next.Notes[delta.NoteId] = new NoteSyncState(delta.Revision, delta.Path, delta.Deleted, delta.Seq);
             }
             Journal.Commit(next);
         }

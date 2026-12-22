@@ -113,7 +113,10 @@ public sealed class HttpSyncAuthority : ISyncAuthority, ISyncRecordAuthority
             if (node is not JsonObject d) throw new SyncProtocolException("Delta inválido.");
             var deleted = d["deleted"]?.GetValue<bool>() ?? throw new SyncProtocolException("Delta sem 'deleted'.");
             deltas.Add(new SyncDelta(d["seq"]?.GetValue<long>() ?? throw new SyncProtocolException("Delta sem 'seq'."),
-                Str(d, "recordId"), Str(d, "revision"), d["key"]?.GetValue<string>() ?? "", deleted, d["body"]?.GetValue<string>()));
+                Str(d, "recordId"), Str(d, "revision"), d["key"]?.GetValue<string>() ?? "", deleted, d["body"]?.GetValue<string>())
+            {
+                Author = d["author"] is null ? null : Str(d, "author")
+            });
         }
         return new SyncPullPage(deltas, json["nextCursor"]?.GetValue<string>(), json["hasMore"]?.GetValue<bool>() ?? false);
     }

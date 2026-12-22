@@ -15,6 +15,9 @@ public sealed class SyncJournalState
     public Dictionary<string, NoteSyncState> Notes { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, IncomingDelta> Incoming { get; set; } = new(StringComparer.Ordinal);
     public List<SyncOperation> Ops { get; set; } = [];
+    // Optional and local only. Never a pending operation until the vault confirms the move.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AccountNoteMove? PreparedMove { get; set; }
 
     public SyncJournalState Clone() => SyncJournal.Parse(SyncJournal.Serialize(this));
 
@@ -24,11 +27,16 @@ public sealed class SyncJournalState
         if (string.IsNullOrEmpty(ReplicaId) || Notes is null || Incoming is null || Ops is null) throw new InvalidDataException("campos ausentes");
         if (Owner is not null && !IsHash(Owner)) throw new InvalidDataException("titular");
         foreach (var (id, note) in Notes)
-            if (string.IsNullOrEmpty(id) || note is null || !IsHash(note.Revision) || string.IsNullOrEmpty(note.Path)) throw new InvalidDataException("nota " + id);
+            if (string.IsNullOrEmpty(id) || note is null || !IsHash(note.Revision) || string.IsNullOrEmpty(note.Path)
+                || (note.DeletedFrom != null && (!note.Deleted || !IsHash(note.DeletedFrom)))) throw new InvalidDataException("nota " + id);
         foreach (var (id, delta) in Incoming)
             if (string.IsNullOrEmpty(id) || delta is null || !IsHash(delta.Revision) || string.IsNullOrEmpty(delta.Path)
                 || (delta.Deleted == (delta.ContentHash is not null)) || (delta.ContentHash is not null && !IsHash(delta.ContentHash)))
                 throw new InvalidDataException("delta " + id);
+        if (PreparedMove is { } move && (Owner == null || move.OpId == Guid.Empty || string.IsNullOrEmpty(move.NoteId)
+            || string.IsNullOrEmpty(move.DocumentId) || string.IsNullOrEmpty(move.From) || move.To == "" ||
+            !IsHash(move.ContentHash) || Ops.Any(op => op?.OpId == move.OpId)))
+            throw new InvalidDataException("movimento de nota");
         var seen = new HashSet<Guid>();
         foreach (var op in Ops)
         {

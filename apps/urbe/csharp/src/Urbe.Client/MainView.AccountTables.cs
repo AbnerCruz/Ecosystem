@@ -107,6 +107,7 @@ public sealed partial class MainView
         }
         _accountTables = session;
         _grantEnd = grantEnd;
+        RecoverNoteMove(session);
         BindAccountNotes(session);
         _accountEnd = grantEnd.Register(() =>
         {
