@@ -81,7 +81,8 @@
     "Faltam registro revisado de aplicativo e API, certificado de distribuição, associação do domínio, pares públicos de origem e instância, autoridade de dados e confirmação do proxy e da persistência da instalação."
   ],
   "next_actions": [
-    "Integrar a partir do head exato de #1192 e conferir as decisões de persistência e exposição. Seguir platform/eco-sync/ops/SERVICO.md somente com insumos e operação autorizados."
+    "Integrar a partir do head exato de #1192 e conferir as decisões de persistência e exposição. Seguir platform/eco-sync/ops/SERVICO.md somente com insumos e operação autorizados.",
+    "Conferir pela origem HTTPS aprovada que GET /eco-sync/v1/info fornece os limites do contrato ao primeiro envio de tabela e que a descoberta anônima continua recusada. A comparação local dos quatro caminhos não exercitou o proxy real."
   ],
   "decisions_required": [
     "DEC-0078"
@@ -94,6 +95,7 @@
     "docs/adr/0057-cliente-interno-da-conta-eco.md",
     "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
     "docs/governance/decisions.json",
+    "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
     "docs/governance/responses/DEC-0074.md",
     "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
   ],

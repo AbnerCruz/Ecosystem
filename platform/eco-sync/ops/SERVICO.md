@@ -95,15 +95,18 @@ Use diretórios distintos de custódia fora da instalação para cópia e recibo
 
 ### Fronteira HTTPS
 
-Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles do proxy. Encaminhar para `/run/eco-sync.sock` via HTTP/1.1 somente os três casos abaixo. Recusar outros métodos e caminhos nesse prefixo, sem interferir em outras rotas. O serviço não precisa de DNS, credenciais administrativas ou conexão de saída.
+Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles do proxy. Encaminhar para `/run/eco-sync.sock` via HTTP/1.1 somente os quatro casos abaixo. Recusar outros métodos e caminhos nesse prefixo, sem interferir em outras rotas. O serviço não precisa de DNS, credenciais administrativas ou conexão de saída.
 
 | Método | Caminho exato |
 | --- | --- |
+| GET | `/eco-sync/v1/info` sem query |
 | GET | `/eco-sync/v1/me/vault` sem query |
 | POST | `/eco-sync/v1/spaces/{space}/push` |
 | GET | `/eco-sync/v1/spaces/{space}/pull` com a query original |
 
-`space` contém 1 a 64 caracteres de `[A-Za-z0-9._:-]`. Preservar `Authorization`, `X-Numa-Vault`, `X-Numa-History`, tipo e corpo. O proxy substitui `Host` pela autoridade exata da origem aprovada e `X-Forwarded-Proto` por `https`, sem herdar esses campos do solicitante. Sem cache, redirecionamento, registro de tokens, query ou conteúdo. O caminho `/info` é para a verificação local. Conferir HTTPS externo com descoberta sem token recebendo 401, depois validar a edição e reconexão em dois clientes Numa autorizados. Nunca publicar a administração. Não interromper Instituição, web, correio ou provedor.
+`space` contém 1 a 64 caracteres de `[A-Za-z0-9._:-]`. Preservar `Authorization`, `X-Numa-Vault`, `X-Numa-History`, tipo e corpo. O proxy substitui `Host` pela autoridade exata da origem aprovada e `X-Forwarded-Proto` por `https`, sem herdar esses campos do solicitante. Sem cache, redirecionamento, registro de tokens, query ou conteúdo. Nunca publicar a administração. Não interromper Instituição, web, correio ou provedor.
+
+Antes do primeiro envio de tabela, o Numa consulta `GET /eco-sync/v1/info` para obter `maxBodyBytes`. O [contrato v1](../contract/eco-sync-wire.v1.schema.json) dispensa token somente para esses metadados. Pela origem HTTPS aprovada, conferir 200 com `contract=eco-sync`, `version=1.0`, `maxBodyBytes` e `maxPullLimit` iguais aos da instalação. A descoberta sem token deve continuar retornando 401. Dados e vínculo exigem autorização vigente. Validar a primeira edição de tabela em uma sessão nova e a reconexão entre dois clientes autorizados.
 
 ### Revogação e reversão
 

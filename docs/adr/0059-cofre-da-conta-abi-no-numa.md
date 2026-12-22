@@ -30,7 +30,7 @@ A [DEC-0074 A](../governance/responses/DEC-0074.md) exige decidir identidade, pe
 
 * **Identidade.** Usar o Keycloak existente da Conta Abi no realm `eco`. O PostgreSQL continua exclusivo do provedor. O Numa tem registro próprio com PKCE S256. O Sync verifica emissor, assinatura, validade, cliente e audiência e consulta a autorização vigente a cada pedido.
 * **Persistência.** Uma única instância ativa grava duas bases SQLite locais dedicadas, uma de histórico e outra de autorização. A operação exige migração explícita, cópia verificada fora da VPS, recibo independente e restauração que mantenha as revogações e troque a geração. Se for necessário mais de um escritor em hosts diferentes, reavaliar a persistência antes de ampliar a implantação.
-* **Hospedagem.** Usar a Qnax atual com TLS no proxy aprovado, serviço dedicado sem privilégios e socket Unix privado. O proxy encaminha apenas descoberta, envio e leitura do contrato. Nenhuma porta TCP adicional. Se o proxy não puder acessar o socket de forma isolada, suspender a ativação.
+* **Hospedagem.** Usar a Qnax atual com TLS no proxy aprovado, serviço dedicado sem privilégios e socket Unix privado. O proxy encaminha apenas os metadados de versão e limites do contrato, descoberta autenticada, envio e leitura. Nenhuma porta TCP adicional. Se o proxy não puder acessar o socket de forma isolada, suspender a ativação.
 
 O [registro operacional](../../platform/eco-sync/ops/SERVICO.md#registro-do-aplicativo) identifica os campos que precisam coincidir entre provedor, API, aplicativo e domínio. A decisão de arquitetura não emite APK nem define seu certificado, a audiência, a origem ou a instância. O acesso de cada titular depende de concessão e vínculo explícitos.
 
