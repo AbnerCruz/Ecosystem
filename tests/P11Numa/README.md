@@ -59,7 +59,7 @@ Com as duas variáveis ausentes, só a
 identidade é preparada. Par incompleto, entrada inválida ou qualquer
 registro anterior exige corrigir a entrada e usar um diretório novo.
 
-O perfil requer Release, `NumaIdentityPilot=true`, canal vazio, fora da compilação de emulador do CI, e os mesmos `EcoIdentityPackageProps` e `EcoIdentityFeed` conferidos acima. A verificação de associação nativa exige Android 12 ou posterior. O manifesto privado declara somente o App Link. Não muda a assinatura nem adiciona permissões.
+O perfil requer Release, `NumaIdentityPilot=true`, canal vazio, fora da compilação de emulador do CI, e os mesmos `EcoIdentityPackageProps` e `EcoIdentityFeed` conferidos acima. A verificação de associação nativa exige Android 12 ou posterior. O manifesto da Conta declara o App Link e `ACCESS_NETWORK_STATE` para observar a disponibilidade da rede padrão. A assinatura permanece separada.
 
 `MainActivity.OnCreate` registra `AndroidNumaLogin`. Na abertura ou em `OnResume`, o Numa tenta usar uma sessão própria. Na primeira visita usa o navegador do sistema e a sessão normal do emissor, com `openid` e PKCE. O aproveitamento do SSO depende de perfil de navegador, sessão, consentimento e política do emissor. O app nunca recebe a credencial do Hub. A associação do domínio precisa estar verificada na ida e na volta. O retorno só serve à tentativa em memória, por até três minutos.
 
@@ -73,7 +73,7 @@ Um aparelho que já montou o cofre pode reabri-lo offline após falha de transpo
 
 O editor salva automaticamente. O estado da nota distingue gravação no aparelho, pendência, falta de conexão, envio, confirmação, erro e conflito. O recibo identifica a operação, nota e revisão. A confirmação de uma edição anterior não confirma a próxima. O menu da nota permite tentar outra vez após uma falha ou consultar a cópia em conflito. Uma pasta sem vínculo mostra somente o estado local.
 
-A fila dispara após gravar, na abertura e ao voltar ao primeiro plano. Em caso de interrupção com pendências e aplicativo ativo, a fila faz nova tentativa após 2, 4, 8, 16, 32 e então 64 segundos por tentativa. A variante de verificação de conectividade continua isolada. Não há consulta periódica de cofre ocioso. As revisões recebidas são aplicadas em arquivos de texto compatíveis sem substituir rascunhos. Anexos, migração automática de notas antigas e sincronização completa de renomeações ou exclusões ficam fora deste recorte.
+A fila dispara após gravar, na abertura, ao voltar ao primeiro plano e na retomada da rede. O mesmo despachante cuida de notas, tabelas e criação de anexos. Consulte abaixo os intervalos de leitura com o app aberto. A confirmação do texto de uma nota não atesta a chegada de seu anexo.
 
 A verificação em Linux com Avalonia sem aparelho cobre o editor e as tabelas unidos a um servidor HTTPS em loopback. A prova instalada permanece pendente, incluindo associação de domínio, SSO após login no Hub, renovação pelo Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.
 
@@ -134,7 +134,10 @@ A beta pública 2.0.0-beta.81 está no pacote `app.urbe.csharp`, versionCode
 único certificado do APK público, com SHA-256 do arquivo
 `d2a44111cd1c490c176af04f00aebf364bed21cc9e9c61c1c1bd88bcaf8c2e90`.
 O certificado coincide com `apps/urbe/tools/urbe-dev.certificate.sha256`.
-A beta não pode ser reaproveitada como identidade de produção.
+A [beta.82](https://github.com/AbnerCruz/Ecosystem/releases/tag/urbe-csharp-v2.0.0-beta.82)
+tem o mesmo pacote e certificado, código 2000082 e SHA-256 do APK
+`b963aaafd3fe6f5fa2b0262e899ff9ad0cba9c0be3d99f639503eb9388599f59`.
+Essa identidade só serve para continuidade da beta. A emissão com Conta Abi exige autorização própria.
 
 O registro de produção é a mesma linha de sete campos, com pacote e
 certificado diferentes dos de desenvolvimento. Emissor e App Link usam
@@ -240,7 +243,7 @@ qualquer ação no AbiHub:
 python3 tests/P11Numa/probe-abihub-transition.py --serial "$serial" baseline 79
 ```
 
-Use `baseline 81` se apropriado. Após a instalação consentida do Numa
+Use `baseline 81` ou `baseline 82` conforme a versão instalada. Após a instalação consentida do Numa
 com Conta Abi, confirme ambos os APKs com os hashes já revisados:
 
 ```bash
@@ -271,12 +274,20 @@ python3 tests/P11Numa/probe-abihub-transition.py --serial "$serial" account-upda
 ```
 
 Se a transição precisar primeiro de uma atualização da beta para obter
-o exportador, use `beta-update <79|81> <apk> <sha256>`. Essa etapa
+o exportador, use `beta-update <79|81|82> <apk> <sha256>`. Essa etapa
 verifica a família beta e o código crescente e tem aprovação própria.
 
 A sonda lê os hashes dos APKs instalados, sem transferir arquivos ou
 consultar o cofre. A abertura pelo toque, a preservação dos dados, o
 retorno de navegador e a sessão persistida são provas separadas.
+
+### Copiar dados da beta com autorização do titular
+
+1. Preserve a beta e o cofre de origem. Exporte pela beta e guarde o ZIP. Se o exportador não incluir tabelas, mantenha o banco antigo até poder gerar uma cópia completa. Para arquivos em pasta acessível pelo seletor, pode-se usar a pasta de origem diretamente no passo 3.
+2. Na instalação do Numa pela Biblioteca, confira o [registro do APK e do domínio](../../platform/eco-sync/ops/SERVICO.md#conferência-da-autoridade-e-do-android). Em **Importar arquivos → Restaurar em nova pasta**, crie e confira a cópia local. Restaurar não envia dados à conta.
+3. Com a conta e o cofre confirmados, escolha **Importar arquivos → Pasta inteira**. Revise o destino e a lista de notas e anexos. Cancele se não coincidirem. Ao confirmar, a cópia preserva a origem. Havendo colisão, confira o destino antes de tentar novamente.
+4. Para levar as tabelas, escolha **Importar arquivos → Copiar tabelas de um backup** e selecione o ZIP original. Confira nomes e total de linhas. Só é aceita a primeira cópia em uma fila de tabelas vazia. A ação não faz mesclagem de tabelas.
+5. No outro aparelho, reabra e confira o texto da nota, IDs e valores das linhas e o SHA-256 do anexo. Em dados descartáveis, renomeie e exclua uma nota, confira a lixeira e depois teste uma exclusão offline concorrente com uma edição remota. Confirme uma só cópia em **Conflitos**, a revisão remota preservada e ausência de reenvio ao reabrir.
 
 ### Sincronização com o Numa aberto em dois aparelhos
 

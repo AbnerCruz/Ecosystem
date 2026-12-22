@@ -34,6 +34,8 @@ A [DEC-0074 A](../governance/responses/DEC-0074.md) exige decidir identidade, pe
 
 O [registro operacional](../../platform/eco-sync/ops/SERVICO.md#registro-do-aplicativo) identifica os campos que precisam coincidir entre provedor, API, aplicativo e domínio. A decisão de arquitetura não emite APK nem define seu certificado, a audiência, a origem ou a instância. O acesso de cada titular depende de concessão e vínculo explícitos.
 
+O registro no realm começa desabilitado. A habilitação proposta confere o aceite da composição, a decisão específica do catálogo para o Numa, os dois perfis públicos do APK assinado, a instalação com domínio verificado, as rotas HTTPS e a configuração do UUID preparado no realm. O único campo que a ativação pode mudar é `enabled` desse cliente. A operação não cria usuários, espaços ou permissões.
+
 ### Contrato de descoberta do perfil Numa
 
 Apenas o host composto explicitamente oferece `GET /eco-sync/v1/me/vault`. Não há parâmetros de usuário, identificadores na consulta ou redirecionamentos. O cliente fixa de antemão emissor, cliente, audiência, origem HTTPS e instância. A requisição usa o token da própria sessão. A autoridade P12 valida a assinatura, o tipo, os identificadores, a validade e as revogações. A leitura só confirma um vínculo inequívoco e vigente para o sujeito autenticado.
@@ -49,6 +51,14 @@ Apenas o host composto explicitamente oferece `GET /eco-sync/v1/me/vault`. Não 
 O perfil privado guarda a seleção previamente confirmada no registro cifrado da própria sessão. Essa seleção permite localizar a cópia local já existente quando o provedor ou o transporte está indisponível. Não cria uma pasta nova sem confirmação, não autoriza tráfego e não permite conhecer uma revogação enquanto o aparelho estiver offline. O serviço continua verificando a permissão de cada operação. A saída elimina a sessão armazenada. A recusa observada do vínculo remove a seleção e preserva a fila em sua origem.
 
 O aplicativo registra a intenção antes de gravar a nota, mantendo apenas identidade da tentativa, caminho, tipo e hash no diretório privado do vínculo. Na retomada só o texto exato que corresponde a uma gravação nativa pode completar o registro pendente do diário. O indicador exibe o estado local até receber o recibo da operação e revisão atuais. Uma resposta atrasada não confirma uma alteração posterior.
+
+### Cópia e conflitos no cofre confirmado
+
+Restaurar um ZIP cria somente uma cópia local. A pessoa confirma em separado quais arquivos copiar e se deseja iniciar as tabelas da conta a partir de um snapshot verificado. O destino não herda a fila da beta, suas preferências ou credenciais. Só a transação nova de tabelas, em destino vazio, entra na fila do vínculo.
+
+A criação de um anexo usa os registros opacos existentes do Sync v1. A fila confirma os blocos antes do manifesto e o receptor verifica ordem, autoria, tamanho e hash antes de criar o arquivo. O limite atual é 32 MiB por arquivo. Um conteúdo diferente no destino permanece intacto. A outra versão recebe um caminho determinístico em Conflitos.
+
+Renomear ou excluir uma nota conserva a revisão anterior e a mesma identidade. Uma exclusão local em conflito com uma edição remota mantém o texto anterior na lixeira e o novo em Conflitos. A versão remota mantém a autoria recebida, quando disponível. Essas regras valem na mesma geração do histórico. A reconciliação após restauração continua separada.
 
 ## Consequências
 

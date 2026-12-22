@@ -17,6 +17,7 @@ BETA = "app.urbe.csharp"
 PUBLIC_BETA = {
     "79": (2000079, "d8beadf0841a2da4ca7c6c9b04baff265cb31c4c9269a1ed32de180adc1464c8"),
     "81": (2000081, "d2a44111cd1c490c176af04f00aebf364bed21cc9e9c61c1c1bd88bcaf8c2e90"),
+    "82": (2000082, "b963aaafd3fe6f5fa2b0262e899ff9ad0cba9c0be3d99f639503eb9388599f59"),
 }
 
 
