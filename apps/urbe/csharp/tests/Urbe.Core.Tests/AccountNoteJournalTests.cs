@@ -1,3 +1,4 @@
+using Urbe.Core.Assistant;
 using Urbe.Core.Sync;
 
 namespace Urbe.Core.Tests;
@@ -20,12 +21,17 @@ public sealed class AccountNoteJournalTests : IDisposable
         authority.Send = request =>
         {
             // The callback stands in for a local edit while the request is in flight.
-            journal.Save(Name, "second", created: false);
+            Task.Run(() => journal.Save(Name, "second", created: false))
+                .WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
             throw new IOException("offline");
         };
         Assert.Throws<IOException>(() => journal.Sync(authority, Unused, CancellationToken.None));
         Assert.True(journal.HasPending);
         Assert.Equal(AccountNoteJournalStatus.Error, journal.Inspect(Name, "second"));
+        var persisted = SyncJournal.Open(new FolderAssistantStorage(_directory));
+        Assert.Equal(2, persisted.State.Ops.Count);
+        Assert.Equal(authority.Pushes[0].OpId, persisted.State.Ops[0].OpId);
+        Assert.Equal("second", persisted.ReadPayload(persisted.State.Ops[1].ContentHash!));
 
         journal = new AccountNoteJournal(_directory, Owner);
         authority.Send = request =>
@@ -82,6 +88,22 @@ public sealed class AccountNoteJournalTests : IDisposable
         Assert.Contains(Directory.GetFiles(_directory, "payload-*.txt"), file => File.ReadAllText(file) == "local");
         Assert.Contains(Directory.GetFiles(_directory, "payload-*.txt"), file => File.ReadAllText(file) == "later");
         Assert.Contains(Directory.GetFiles(_directory, "payload-*.txt"), file => File.ReadAllText(file) == "remote");
+    }
+
+    [Fact]
+    public void P25_RejectsReceiptForDifferentRevisionWithoutRemovingLocalEdit()
+    {
+        var journal = new AccountNoteJournal(_directory, Owner);
+        journal.Save(Name, "local", created: true);
+        var authority = new Fixture
+        {
+            Send = request => new SyncPushResult.Accepted(new SyncReceipt(request.OpId, request.NoteId,
+                SyncReceiptOutcome.Accepted, SyncRevision.Of(Name, "other"), 1))
+        };
+        Assert.Throws<SyncProtocolException>(() => journal.Sync(authority, Unused, CancellationToken.None));
+        var persisted = SyncJournal.Open(new FolderAssistantStorage(_directory));
+        Assert.Equal(Assert.Single(authority.Pushes).OpId, Assert.Single(persisted.State.Ops).OpId);
+        Assert.Equal(AccountNoteJournalStatus.Pending, journal.Inspect(Name, "local"));
     }
 
     [Fact]
