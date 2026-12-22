@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p25-pending-transaction",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T06:46:07.097Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-reconciliacao-20261220",
+  "base_commit": "5b3200b641b3d34624a93a49d5762d52a3da7641",
+  "commit": "b5d14dd01a7c97d9e02faffc17a0ae9ced41b792",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1192",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncAccountOwnershipTests.cs",
+    "docs/governance/handoffs/HO-20261221-p25-pending-transaction.json"
+  ],
+  "work_completed": [
+    "P25. Reproduzida a perda de tabela offline na reabertura se a transação de criação estava sem operações ou sem definição do tipo. O leitor agora recusa essas entradas, falhas de estrutura e divergência entre txId e identificadores das operações antes de substituir working ou regravar o diário. Escrita e transporte inalterados."
+  ],
+  "verification": [
+    {
+      "check": "TypedSyncAccountOwnershipTests e TypedSyncIdleTests em Debug e Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b5d14dd01a7c97d9e02faffc17a0ae9ced41b792",
+      "evidence": "xUnit 4.0.4, SDK 10.0.405 em processo. Projeto isolado com FileTypedDataStore, TypedModel, TypedState, TypedJson, SyncRecords, TypedDataSync e as declarações originais de SyncRejection e SyncProtocolException de SyncModel. Na base, 10/10 existentes passaram e 8 casos novos falharam. Em empty-ops e missing-type-def o diário mudou, PendingCount caiu para zero e Item sumiu. Após o ajuste, 19/19 nas duas configurações, incluindo transação v1 sem splittable com os cinco tipos de operação. Verificação de diário intacto, tabela preservada e recuperação com o diário original."
+    },
+    {
+      "check": "CI de Urbe e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1192/checks"
+    }
+  ],
+  "known_issues": [
+    "Testes locais isolados. Sem prova de transporte autenticado, UI ou dispositivo. O txId deriva dos identificadores ordenados e não detecta alterações arbitrárias nos valores. Este recorte não repara um diário danificado."
+  ],
+  "blockers": [
+    "Provisionamento da conta e da concessão offline permanece separado."
+  ],
+  "next_actions": [
+    "Revalidar Urbe.Core.Tests e Urbe.Client.Tests no combinado com #1190 e verificar a recuperação no cliente antes de integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/governance/communication.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O diário continua fonte da fila. A detecção ocorre antes de reconstruir working."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes do núcleo separados de testes de UI, integração e dispositivo."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Apenas pastas temporárias e valores sintéticos sem rede."
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-sync-aberto",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T17:17:42Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-1192-encaminhar",
+  "base_commit": "1fe4af92eb0b813a0eca83b12f070c16f83baaa1",
+  "commit": "b87bffed1422cc019846fecdb71bb13655249f64",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution",
+      "architecture"
+    ],
+    "reason": "No perfil da Conta, observação Android da rede padrão em primeiro plano, autorização antes do envio e evidência de distribuição."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AccountNetworkMonitor.cs",
+    "apps/urbe/csharp/src/Urbe.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/tests/probes/TableNetworkCheck.cs",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/prepare-account-apk.sh",
+    "tests/P11Numa/probe-abihub-transition.py",
+    "tests/P11Numa/probe-open-sync.py",
+    "tests/P11Numa/test-probe-abihub-transition.py",
+    "tests/P11Numa/test-verify-apk.py",
+    "tests/P11Numa/verify-apk.py"
+  ],
+  "work_completed": [
+    "No perfil da Conta, ACCESS_NETWORK_STATE permite receber o aviso da rede padrão a partir da API 24. O aviso não identifica a rede nem concede acesso ao espaço. Reutilizados o despachante da concessão, o diário e a confirmação de cada revisão.",
+    "Atualização incremental enquanto visível, com intervalo crescente quando ocioso. Uma resposta lenta preserva a edição da célula. A saída de primeiro plano desregistra o observador e cancela o próximo despertar.",
+    "Preparação local de argumentos do perfil de emissão, inspeção estática de APK, observação da atualização pelo AbiHub e da sincronização de duas telas em bancada descartável. Nenhuma assinatura executada."
+  ],
+  "verification": [
+    {
+      "check": "P25 · edição offline, aviso durante recibo e atualização remota",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b87bffed1422cc019846fecdb71bb13655249f64",
+      "evidence": "P25_OpenWindowReconnectAndRemoteEdits passou 1/1 em duas janelas Avalonia headless com Eco Sync HTTPS de loopback e SQLite descartável. Identidade e retorno de rede sintéticos. Uma edição, dois avisos, um push, um recibo e uma página por tipo. A outra janela alterou a nota e a tabela. O mesmo editor e a mesma grade receberam as mudanças sem novo aviso. Preservado o rascunho durante resposta retardada. Nenhuma requisição na janela de 4 s após pausa."
+    },
+    {
+      "check": "P25 · concessão e rascunhos",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b87bffed1422cc019846fecdb71bb13655249f64",
+      "evidence": "Passaram AccountTables_ReconnectResumesTheOpenQueueOnlyOnTheOriginalLease e AccountTables_OpenPanelsPullWithoutReplacingDraft, 2/2."
+    },
+    {
+      "check": "P60 · separação dos perfis",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b87bffed1422cc019846fecdb71bb13655249f64",
+      "evidence": "Urbe.Client Release da Conta e da beta compilaram. A DLL da beta continua sem SDK de identidade e sem NotifyTableNetworkAvailable. O observador compilou contra as referências Android .NET 10. Os dois alvos de validação extraídos aceitaram perfis sintéticos correspondentes no MSBuild e recusaram a instância divergente."
+    },
+    {
+      "check": "P60 · sonda de instalação e atualização",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b87bffed1422cc019846fecdb71bb13655249f64",
+      "evidence": "test-verify-apk.py 5/5 e test-probe-abihub-transition.py 4/4 passaram com saídas controladas. Controles do observador rejeitaram associação manual, troca de PID e recibos duplicados ou com autor diferente no schema do serviço."
+    }
+  ],
+  "known_issues": [
+    "A validação humana e a prova instalada em dois Android estão pendentes. A bancada não tem workload Android, ADB ou KVM. Não houve emissão, instalação, assinatura, acesso a produção nem publicação.",
+    "O histórico local raso requer verificação dos handoffs originais em clone completo. O teste de interface usa a entrada pública do sinal e não executa o callback do Android no dispositivo.",
+    "O serviço oferece pull incremental. Há latência de consulta e de rede, sem garantia de tempo ou de envio único se o transporte perder o recibo."
+  ],
+  "blockers": [
+    "Faltam a rota de emissão e a identidade de distribuição próprias do Numa com Conta Abi, associação de domínio verificada, serviço autorizado e concessões explícitas. A beta não ativa o perfil."
+  ],
+  "next_actions": [
+    "Conferir a mesma cadeia do #1192 pelo integrador oficial. Com artefatos aprovados pelo responsável, seguir tests/P11Numa/README.md na bancada autorizada, inclusive account-update e probe-open-sync.py."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A versão e as notas permanecem as calculadas no preparo da main 5b9dbca4."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Ancestrais, deltas, verificação nova e limites explícitos."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Estágio e assinatura inalterados. A barreira de distribuição continua vigente."
+    }
+  ]
+}

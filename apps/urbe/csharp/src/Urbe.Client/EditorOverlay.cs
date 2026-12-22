@@ -31,6 +31,7 @@ public sealed class EditorOverlay : Grid
     private const double CompactHeaderWidth = 520;
     private readonly TextBlock _status = new();
     private readonly Border _saveDot = new();
+    private readonly TextBlock _accountNoteStatus = new() { IsVisible = false };
     private readonly UrbeToast _toast = new(top: 64);
     private Border _header = null!;
     private Border _footer = null!;
@@ -75,6 +76,10 @@ public sealed class EditorOverlay : Grid
     public bool SaveOnClose { get; set; }
     public bool HasChanges => _note is not null && !string.Equals(Editor.Text, _savedContent, StringComparison.Ordinal);
     public event Func<CityNote, Task>? SaveRequested;
+
+    // The host projects the persisted state of this exact local content in the current account/vault session.
+    internal Func<string, string, AccountNoteStatus>? GetNoteSyncState { get; set; }
+    internal Func<string, Task>? RetryNoteSync { get; set; }
     /// <summary>A save of the editor finished and the note is marked saved: its path and the text that was written.</summary>
     public event Action<string, string>? Saved;
 
@@ -877,6 +882,25 @@ public sealed class EditorOverlay : Grid
 
     /// <summary>Notes whose text is not in the vault yet (a save failed after leaving them).</summary>
     public IReadOnlyCollection<string> UnsavedNotes => _failed.Keys;
+
+#if NUMA_IDENTITY_PILOT
+    internal bool CanSwitchAccountVault => !_saving && _leaving.Count == 0 && _failed.Count == 0;
+
+    // CloseToHome hides a document for quick reopening. A different vault must not reuse it,
+    // even when the new folder contains a note with exactly the same path.
+    internal void ForgetAccountDocument()
+    {
+        if (!CanSwitchAccountVault || IsVisible) throw new InvalidOperationException("Gravação de nota em andamento.");
+        _autosave.Stop();
+        _trail.Clear();
+        _forward.Clear();
+        _note = null;
+        _savedContent = "";
+        Editor.Text = "";
+        RestoreSession([], null);
+        RefreshNoteSyncStatus();
+    }
+#endif
 
     /// <summary>"Tentar de novo": saves again the notes whose save failed (the open one included).</summary>
     public async Task RetrySavesAsync()
@@ -1700,7 +1724,10 @@ public sealed class EditorOverlay : Grid
         var titleRow = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(_saveDot, Dock.Right);
         titleRow.Children.Add(_saveDot);
-        titleRow.Children.Add(_title);
+        UrbeTokens.Type.Caption.Apply(_accountNoteStatus);
+        _accountNoteStatus.Foreground = UrbeTheme.Brush(C.TextSecondary);
+        _accountNoteStatus.TextTrimming = TextTrimming.CharacterEllipsis;
+        titleRow.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _accountNoteStatus } });
         _titleButton = new Button
         {
             Content = titleRow, MinHeight = UrbeTokens.MinTouch, Padding = new Thickness(UrbeTokens.Space.Xs, 0),
@@ -2066,8 +2093,43 @@ public sealed class EditorOverlay : Grid
 
     private string _shownSaveState = "";
 
+    internal void RefreshNoteSyncStatus()
+    {
+        _accountNoteStatus.Text = _note is not { } note || GetNoteSyncState is not { } get
+            ? null : SaveState switch
+            {
+                "pending" => "Salvando neste aparelho…",
+                "error" => "Erro ao salvar neste aparelho",
+                "saved" => get(note.Path, _savedContent) switch
+                {
+                    AccountNoteStatus.Pending => "Salvo aqui · aguardando sincronização",
+                    AccountNoteStatus.Offline => "Salvo aqui · aguardando conexão",
+                    AccountNoteStatus.Syncing => "Sincronizando…",
+                    AccountNoteStatus.Confirmed => "Sincronizado",
+                    AccountNoteStatus.Error => "Salvo aqui · erro de sincronização",
+                    AccountNoteStatus.Conflict => "Salvo aqui · conflito de sincronização",
+                    _ => "Salvo neste aparelho"
+                },
+                _ => null
+            };
+        _accountNoteStatus.IsVisible = _accountNoteStatus.Text is not null;
+    }
+
+    internal AccountNoteStatus RecoverableSyncState(string path)
+    {
+        if (_note?.Path != path || SaveState != "saved" || RetryNoteSync is null) return AccountNoteStatus.LocalOnly;
+        var state = GetNoteSyncState?.Invoke(path, _savedContent);
+        return state is AccountNoteStatus.Offline or AccountNoteStatus.Error or AccountNoteStatus.Conflict ? state.Value : AccountNoteStatus.LocalOnly;
+    }
+
+    internal Task RetryCurrentNoteSyncAsync(string path) =>
+        RecoverableSyncState(path) is AccountNoteStatus.Offline or AccountNoteStatus.Error or AccountNoteStatus.Conflict && RetryNoteSync is { } retry
+            ? retry(path)
+            : Task.CompletedTask;
+
     private void UpdateSaveDot()
     {
+        RefreshNoteSyncStatus();
         var state = SaveState;
         if (state == _shownSaveState) return;
         var was = _shownSaveState;

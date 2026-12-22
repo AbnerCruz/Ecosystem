@@ -12,7 +12,7 @@ namespace Urbe.Client;
 /// note after checking that nothing changed outside Urbe, that the canonical writer agrees,
 /// with a recovery copy beside it, and verifying every file of the vault afterwards.
 /// </summary>
-public sealed class FolderVaultStorage : IUrbeVaultStorage
+public sealed class FolderVaultStorage : ISessionNoteStorage
 {
     /// <summary>
     /// DEC-0059: the vault has no limit of items, size or depth. Only a data file this large that is not a note nor of
@@ -130,6 +130,12 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
 
     public Task CreateTextFileAsync(string path, string content, CancellationToken cancellationToken = default) =>
         WriteTextFileAsync(path, content, create: true, cancellationToken);
+
+    public Task CreateInSessionAsync(string vaultKey, string path, string content, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultKey);
+        return WriteTextFileAsync(path, content, create: true, cancellationToken, vaultKey: vaultKey);
+    }
 
     public Task SaveExistingTextFileIfUnchangedAsync(string path, string content, byte[] expectedSha256, CancellationToken cancellationToken = default) =>
         WriteTextFileAsync(path, content, create: false, cancellationToken, expectedSha256);
@@ -525,7 +531,7 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
 
     /// <summary>Writes ONE user text file (a note, or a Personalização JSON): creates it when
     /// <paramref name="create"/> and it does not exist yet, else rewrites the existing one.</summary>
-    private async Task WriteTextFileAsync(string path, string content, bool create, CancellationToken cancellationToken, byte[]? expectedSha256 = null)
+    private async Task WriteTextFileAsync(string path, string content, bool create, CancellationToken cancellationToken, byte[]? expectedSha256 = null, string? vaultKey = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         IUrbeVaultStorage.EnsureWritableTextPath(path);
@@ -534,6 +540,8 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
         try
         {
             var root = _root ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            if (vaultKey is not null && !string.Equals(vaultKey, Path.GetFullPath(root), StringComparison.Ordinal))
+                throw new InvalidOperationException("O cofre selecionado mudou. A nota não foi criada.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             if (create && baseline.ContainsKey(path))
                 throw new IOException("Já existe um arquivo com esse nome: " + path);
@@ -566,7 +574,7 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
             await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WriteVerified(root, target, planned, create);
+                WriteVerified(root, target, planned, create, createParents: vaultKey is null);
                 // the file is read back from the disk under the name asked
                 if (OnDisk(root, target) is not { } made || !made.AsSpan().SequenceEqual(planned))
                     throw new IOException(create ? "O arquivo criado não passou na verificação: " + target : "Verificação pós-gravação detectou divergência em: " + target);
@@ -864,14 +872,14 @@ public sealed class FolderVaultStorage : IUrbeVaultStorage
 
     // ---------------------------------------------------------------- writing
 
-    private static void WriteVerified(string root, string path, byte[] content, bool create)
+    private static void WriteVerified(string root, string path, byte[] content, bool create, bool createParents = true)
     {
         var full = Path.GetFullPath(Path.Combine([root, .. Segments(path)]));
         if (!full.StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new InvalidDataException("Caminho fora do vault: " + path);
         if (create)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            if (createParents) Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             using (var stream = new FileStream(full, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(content);

@@ -39,6 +39,11 @@ public sealed partial class MainView
     {
         try
         {
+#if NUMA_IDENTITY_PILOT
+            if (_workspace != null)
+                return _accountTables is { } session && Current(session) && !_syncingTables
+                    ? new AccountTableStore(session, () => Current(session) && !_syncingTables) : null;
+#endif
             if (_typedStore is null && _store is not null && Directory.Exists(TypedDataDirectory())) OpenTypedStore(TypedDataDirectory());
             return _typedStore;
         }

@@ -21,6 +21,7 @@ public sealed partial class MainView
             FilePreview.HandleBack();
             return true;
         }
+        if (AccountTables is { IsVisible: true } account) { account.Close(); return true; }
         if (TypedDataPanel is { IsVisible: true } data) { data.Close(); return true; }
         if (_sky is { IsVisible: true } sky) { sky.IsVisible = false; return true; }
         if (GraphOpen) { _ = CloseGraphAsync(); return true; }

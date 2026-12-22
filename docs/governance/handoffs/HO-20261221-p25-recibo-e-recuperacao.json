@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p25-recibo-e-recuperacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T09:45:37.350Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-reconciliacao-20261220",
+  "base_commit": "d485cd2998d87af7a69002b8d489de575383560a",
+  "commit": "19993b93f9918727799c410acd0ac2158a4e6769",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1192",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountTablesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/HttpSyncReceiptTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncAccountOwnershipTests.cs",
+    "docs/governance/handoffs/HO-20261221-p25-recibo-e-recuperacao.json"
+  ],
+  "work_completed": [
+    "O cliente Numa recusa recibos de outra operação, registro ou revisão e sequências inválidas, tanto para notas quanto para registros. No conflito confere a revisão canônica. O leitor de fila trata metadados inválidos como corrupção antes de reconstruir tabelas. A interface mantém o acesso local e permite reabrir a fila quando o diário original é restaurado."
+  ],
+  "verification": [
+    {
+      "check": "HttpSyncReceiptTests e Urbe.Core.Tests em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "19993b93f9918727799c410acd0ac2158a4e6769",
+      "evidence": "12/16 falhas iniciais na prova de recibos, 16/16 após o ajuste. HTTP simulado. Reabertura e reenvio idêntico da transação após resposta incompatível e conclusão com recibo duplicado correto. No conjunto das duas mudanças, dotnet run --project tests/Urbe.Core.Tests -c Release --no-restore em apps/urbe/csharp passou 2.124/2.124."
+    },
+    {
+      "check": "TypedSyncAccountOwnershipTests e HeadlessUiTests.AccountTables_*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "19993b93f9918727799c410acd0ac2158a4e6769",
+      "evidence": "Antes, 9 falhas de metadados no núcleo e 2 na interface. Após a correção, 35/35 no núcleo focado. Em conjunto, build do cliente em Release -m:1 sem avisos nem erros e 4/4 testes Avalonia sem tela. Com cursor numérico ou aviso nulo foi possível criar tabela local e recuperar a linha da conta depois de restaurar o diário sem ler o token."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1192/checks"
+    }
+  ],
+  "known_issues": [
+    "Antes de reunir as duas mudanças, duas execuções de 2.108 testes excederam o limite de abertura de 2.000 notas em ambiente com tarefas concorrentes. Limite intacto e suíte conjunta verde. Validação estrutural não autentica dados locais. Sem servidor real ou dispositivo."
+  ],
+  "blockers": [
+    "Prova com concessão e revogação entre Android e desktop ainda pendente."
+  ],
+  "next_actions": [
+    "Revalidar o recibo e a retomada com transporte autenticado em laboratório e testar a composição com #1190 no integrador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/governance/communication.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A fila e a autoridade do servidor continuam distintas. Apenas um recibo compatível confirma a operação."
+    },
+    {
+      "id": "NN-007",
+      "evidence": "Conferência pelo contrato platform/eco-sync/contract/eco-sync-wire.v1.schema.json sem referenciar o projeto do servidor."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "HTTP e interface simulados, sem comprovação em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contraprovas e testes de recuperação com dados sintéticos."
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+"""Exercise the operator entry point with a disposable, network-free kcadm substitute."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOL = Path(__file__).resolve().parents[2] / "platform/eco-sync/tools/provision-numa-client.py"
+PROFILE = ("org.example.numa|" + "1" * 64
+           + "|https://account.example/realms/eco|example-numa|example-sync"
+           + "|account.example|/numa/account/callback\n")
+KCADM = """#!/usr/bin/env python3
+from pathlib import Path
+import json
+import sys
+
+command, route, *options = sys.argv[1:]
+assert options[options.index("--server") + 1] == "http://127.0.0.1:17610"
+config = Path(options[options.index("--config") + 1])
+state = config.with_name("client.json")
+if command == "create":
+    assert route == "clients" and options[options.index("-f") + 1] == "-"
+    assert not state.exists()
+    state.write_text(sys.stdin.read())
+    sys.exit(0)
+assert command == "get"
+if route == "realms/eco":
+    result = {"realm": "eco", "defaultSignatureAlgorithm": "RS256",
+              "revokeRefreshToken": True, "refreshTokenMaxReuse": 0}
+elif route == "clients":
+    assert options[options.index("-q") + 1] == "clientId=example-numa"
+    result = [{"clientId": "example-numa", "id": "fixture-client"}] if state.exists() else []
+elif route == "client-scopes":
+    result = [{"id": "basic-scope", "name": "basic"}]
+elif route == "client-scopes/basic-scope/protocol-mappers/models":
+    result = [{"protocolMapper": "oidc-sub-mapper", "config": {}}]
+else:
+    client = json.loads(state.read_text())
+    if route == "clients/fixture-client":
+        result = client
+    elif route == "clients/fixture-client/default-client-scopes":
+        result = [{"name": name} for name in client["defaultClientScopes"]]
+    elif route == "clients/fixture-client/optional-client-scopes":
+        result = [{"name": name} for name in client["optionalClientScopes"]]
+    elif route == "clients/fixture-client/protocol-mappers/models":
+        result = client["protocolMappers"]
+    else:
+        raise AssertionError(route)
+print(json.dumps(result))
+"""
+
+
+class ProvisionNuma(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.profile = self.root / "NumaAndroid.profile"
+        self.profile.write_text(PROFILE)
+        self.digest = hashlib.sha256(self.profile.read_bytes()).hexdigest()
+        self.kcadm = self.root / "kcadm.sh"
+        self.kcadm.write_text(KCADM)
+        self.kcadm.chmod(0o700)
+        self.state = self.root / "client.json"
+
+    def run_tool(self, mode, digest=None, origin="http://127.0.0.1:17610"):
+        args = [sys.executable, str(TOOL), mode, str(self.profile), "--sha256", digest or self.digest]
+        if mode == "stage-disabled":
+            args.extend(["--kcadm", str(self.kcadm), "--admin-origin", origin,
+                         "--admin-config", str(self.root / "synthetic.config")])
+        return subprocess.run(args, text=True, capture_output=True, timeout=10)
+
+    def test_render_and_stage_use_exact_profile_then_repeat_without_write(self):
+        rendered = self.run_tool("render")
+        self.assertEqual(0, rendered.returncode, rendered.stderr)
+        self.assertFalse(self.state.exists())
+        config = json.loads(rendered.stdout)
+        self.assertEqual(["https://account.example/numa/account/callback"], config["redirectUris"])
+        self.assertEqual("S256", config["attributes"]["pkce.code.challenge.method"])
+        self.assertEqual("true", config["attributes"]["access.token.header.type.rfc9068"])
+        self.assertFalse(config["enabled"])
+        self.assertTrue(config["publicClient"])
+        self.assertNotIn("secret", config)
+        self.assertEqual([], config["optionalClientScopes"])
+        id_mapper, audience_mapper = config["protocolMappers"]
+        self.assertEqual("example-numa", id_mapper["config"]["claim.value"])
+        self.assertEqual("example-sync", audience_mapper["config"]["included.custom.audience"])
+        self.assertTrue(all(m["config"]["access.token.claim"] == "true" for m in (id_mapper, audience_mapper)))
+        first = self.run_tool("stage-disabled")
+        self.assertEqual(0, first.returncode, first.stderr)
+        initial = self.state.stat()
+        repeat = self.run_tool("stage-disabled")
+        self.assertEqual(0, repeat.returncode, repeat.stderr)
+        self.assertIn("already matches", repeat.stdout)
+        self.assertEqual(initial.st_mtime_ns, self.state.stat().st_mtime_ns)
+        self.assertEqual(config, json.loads(self.state.read_text()))
+
+    def test_drift_in_existing_client_is_never_modified(self):
+        config = json.loads(self.run_tool("render").stdout)
+        for field, value in (("enabled", True), ("optionalClientScopes", ["offline_access"]),
+                             ("redirectUris", ["https://account.example/*"]), ("protocolMappers", [])):
+            with self.subTest(field=field):
+                drifted = config | {field: value}
+                original = json.dumps(drifted)
+                self.state.write_text(original)
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+
+    def test_release_profile_requires_the_reviewed_bytes_and_independent_signer(self):
+        beta = TOOL.parents[3] / "apps/urbe/tools/urbe-dev.certificate.sha256"
+        beta_certificate = "".join(beta.read_text().split()).replace(":", "")
+
+        def release(profile, approve=True):
+            self.profile.write_text(profile)
+            digest = hashlib.sha256(self.profile.read_bytes()).hexdigest() if approve else "0" * 64
+            return subprocess.run([sys.executable, str(TOOL), "release-profile", str(self.profile),
+                                   "--sha256", digest, "--beta-certificate", str(beta)],
+                                  text=True, capture_output=True, timeout=10)
+
+        good = release(PROFILE)
+        self.assertEqual(0, good.returncode, good.stderr)
+        self.assertEqual(PROFILE, good.stdout)
+        for result in (release(PROFILE, approve=False),
+                       release(PROFILE.replace("1" * 64, beta_certificate)),
+                       release(PROFILE.replace("|account.example|", "|unrelated.example|"))):
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("", result.stdout)
+
+    def test_rejects_unreviewed_input_and_nonlocal_admin_before_writing(self):
+        self.assertNotEqual(0, self.run_tool("stage-disabled", digest="0" * 64).returncode)
+        self.assertNotEqual(0, self.run_tool("stage-disabled", origin="https://account.example").returncode)
+        for entry in (PROFILE.replace("example-numa", "eco-hub"),
+                      PROFILE.replace("org.example.numa", "app.urbe.nativepreview.p25check"),
+                      PROFILE.replace("/numa/account/callback", "/numa/account/*")):
+            with self.subTest(entry=entry):
+                self.profile.write_text(entry)
+                digest = hashlib.sha256(self.profile.read_bytes()).hexdigest()
+                self.assertNotEqual(0, self.run_tool("stage-disabled", digest=digest).returncode)
+        self.assertFalse(self.state.exists())
+
+
+class SyncProfile(unittest.TestCase):
+    def test_release_sync_uses_only_exact_pinned_file(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "NumaSync.profile"
+
+            def invoke(raw, expected=None):
+                path.write_bytes(raw)
+                return subprocess.run([sys.executable, str(TOOL), "release-sync-profile", str(path),
+                                       "--sha256", expected or hashlib.sha256(raw).hexdigest()],
+                                      env=os.environ | {"NUMA_SYNC_ORIGIN": "https://other.example/",
+                                                        "NUMA_SYNC_INSTANCE": "other"},
+                                      capture_output=True, timeout=10)
+
+            approved = b"https://sync.example/|node:1\n"
+            exact = invoke(approved)
+            self.assertEqual(0, exact.returncode, exact.stderr)
+            self.assertEqual(approved, exact.stdout)
+            for result in (invoke(approved, "0" * 64), invoke(approved.rstrip()), invoke(approved + b"\n"),
+                           invoke(approved.replace(b"|node:1", b"|")),
+                           invoke(approved.replace(b"node:1", b"node|1")),
+                           invoke(approved.replace(b"example/", b"example/path"))):
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(b"", result.stdout)
+
+    def test_optional_pair_and_strict_single_line(self):
+        def invoke(origin=None, instance=None):
+            env = {key: value for key, value in os.environ.items() if key not in
+                   ("NUMA_SYNC_ORIGIN", "NUMA_SYNC_INSTANCE")}
+            for key, value in (("NUMA_SYNC_ORIGIN", origin), ("NUMA_SYNC_INSTANCE", instance)):
+                if value is not None:
+                    env[key] = value
+            return subprocess.run([sys.executable, str(TOOL), "sync-profile-from-env"],
+                                  env=env, text=True, capture_output=True, timeout=10)
+
+        origin = "https://sync.example/"
+        identity_only = invoke()
+        self.assertEqual((0, ""), (identity_only.returncode, identity_only.stdout))
+        complete = invoke(origin, "install_1:node-2")
+        self.assertEqual((0, origin + "|install_1:node-2\n"), (complete.returncode, complete.stdout))
+        for given_origin, instance in (
+            (origin, None), (None, "instance"), ("", ""), (origin, "instance|extra"),
+            (origin, "instance\nmore"), (origin, "á"), (origin, "a" * 65),
+            ("https://user@sync.example/", "instance"), ("https://sync.example", "instance"),
+            ("https://sync.example/path", "instance"), ("https://sync.example/?q=1", "instance"),
+            ("https://sync.example/#fragment", "instance"), ("https://Sync.example/", "instance"),
+            ("http://sync.example/", "instance"), ("https://sync.example:443/", "instance"),
+            ("https://[fe80::1%zone]/", "instance"),
+        ):
+            with self.subTest(origin=given_origin, instance=instance):
+                result = invoke(given_origin, instance)
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual("", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

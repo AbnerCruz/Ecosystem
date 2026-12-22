@@ -54,7 +54,7 @@ public sealed partial class MainView
         if (record.Path == EditorLayout.Path) ApplyEditorLayout();
     }
 
-    private sealed class MutationHost(MainView v) : INoteMutationHost
+    private sealed class MutationHost(MainView v, Func<string, string, Task>? scopedCreate = null) : INoteMutationHost
     {
         public bool Writable => v.VaultWritable && v._library is not null && v._vault is not null;
         public long NowMs => Now;
@@ -76,6 +76,11 @@ public sealed partial class MainView
 
         public async Task CreateAsync(string path, string content)
         {
+            if (scopedCreate != null)
+            {
+                await scopedCreate(path, content);
+                return;
+            }
             await v.EnsureFolderAsync(DirOf(path));
             await v._vault!.CreateTextFileAsync(path, content);
         }

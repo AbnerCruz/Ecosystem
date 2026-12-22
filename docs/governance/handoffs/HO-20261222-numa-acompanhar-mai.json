@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-acompanhar-mai",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T15:48:58Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-numa-mai-work-1222",
+  "base_commit": "5d6aefb10aa064878245cdb917259891f58c8203",
+  "commit": "82a5ec9d430f3dd6117525f623e28ac99272568b",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "A visualização cruza conversa autenticada e leitura de execução. Requer revisão de escopo e privacidade."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "docs/governance/handoffs/HO-20261222-numa-acompanhar-mai.json"
+  ],
+  "work_completed": [
+    "Notas → Mais opções → Mensagens → conversa → Ver andamento. Usa o comando opcional executions.list e cruza o gatilho message:<id> com mensagens do próprio participante. Revalida a participação antes de exibir o estado.",
+    "A confirmação do envio, o estado da execução e a resposta do agente são observações separadas. O servidor permanece como fonte de verdade após reinício. Nenhum histórico duplicado ou grant concedido pelo cliente."
+  ],
+  "verification": [
+    {
+      "check": "Cliente Release e sessão de trabalho",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "82a5ec9d430f3dd6117525f623e28ac99272568b",
+      "evidence": "Urbe.Client .NET 10.0.405 em Release com perfil de bancada, sem avisos ou erros. Duas instâncias sucessivas do Numa headless em 390 × 780 usaram o servidor Institution real no loopback. O transporte perdeu o primeiro recibo após gravação. Novo toque com o mesmo corpo e chave devolveu o mesmo recibo. Ver andamento exibiu a mesma execução em andamento nos dois processos e a conclusão no segundo. Uma mensagem de pedido, uma execução e uma resposta com autor do agente. Provedor sintético sem custo."
+    },
+    {
+      "check": "Acesso independente no painel",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "82a5ec9d430f3dd6117525f623e28ac99272568b",
+      "evidence": "P32_WorkIsScopedToOwnReceiptsAndDoesNotGrantOrRevokeChat passou. Autores homônimos e mesmo texto, gatilho vizinho excluído. Uma recusa de andamento preservou o rascunho e uma recusa da conversa removeu o histórico."
+    },
+    {
+      "check": "Contrato sem acompanhamento",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "82a5ec9d430f3dd6117525f623e28ac99272568b",
+      "evidence": "P32_MenuLoadsOrderedHistoryOnceAndClosesOnAccountEnd passou na descoberta alterada, com serviço que não anuncia executions.list."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem prova de Android instalado, sessão operacional, provedor externo ou publicação. A evidência usa o serviço e o worker locais e modelo sintético.",
+    "A consulta mostra a janela de até 100 execuções recentes que o servidor filtra. Ausência na janela não equivale a cancelamento. A chave de uma tentativa sem recibo permanece só na sessão. A reabertura lê pedidos já gravados no histórico.",
+    "Uma execução concluída não atesta a entrega da resposta. O histórico v1 não dá uma referência inequívoca da resposta ao pedido. Não há nesta mudança aprovação de ferramenta nem gravação de resposta em cofre."
+  ],
+  "blockers": [
+    "A origem e a instância confiáveis de Mensagens, a audiência e a associação autorizada do sujeito da Conta Abi ao participante ainda não estão provisionadas no Android. O grant executions.read também cobre logs no escopo atual. O cliente não solicita logs e o ensaio usou uma organização descartável.",
+    "Aprovar no servidor exige papel autorizado. Derivar uma nota exige direitos de origem e gravação específicos. Acesso à conversa por si só não os confere."
+  ],
+  "next_actions": [
+    "Revisar o delta sobre 5d6aefb1 antes da integração oficial. Verificar a concessão mínima e o vínculo da conta na instalação autorizada. Conferir pedido, reabertura e resultado separadamente antes do aceite operacional de U1-E."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-003",
+      "evidence": "Os dados locais e o trabalho offline não dependem de sessão."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Commits, evidências locais e validações pendentes estão separados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A validação humana e o Android instalado continuam pendentes."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Sem alteração de versão, canal, assinatura ou autorização de entrega."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Publicação, identidade e concessão são autoridades distintas."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Mensagens usa o contrato existente, sem importar o app Mai."
+    }
+  ]
+}

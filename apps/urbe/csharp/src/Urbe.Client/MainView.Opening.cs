@@ -82,6 +82,9 @@ public sealed partial class MainView
     /// <summary>The names of the vault on the screen, for the next opening (only those of a real vault).</summary>
     private void RememberNames()
     {
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null) return; // Never preview account filenames before authentication.
+#endif
         if (_lastNames is not null || _snapshot is null || _vault?.VaultName is not { Length: > 0 } vault) return;
         var files = new HashSet<string>(_attachments, StringComparer.Ordinal);
         files.ExceptWith(_contents.Keys);

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-artefato-mai",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T16:20:53Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-numa-mai-note-1222",
+  "base_commit": "d4af1718659ab122473264e5ad1df58250b28c5b",
+  "commit": "c34b0a0ff6e375c4dcfd1812aed6e19545e8c18e",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Uma cópia derivada de artefato cruza Mensagens, a autoridade de origem e a escrita em um cofre local."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FolderVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/IUrbeVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.MessageNote.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Mutation.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.Note.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NativeMessagesSession.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FolderVaultStorageTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "docs/governance/handoffs/HO-20261222-numa-artefato-mai.json",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Program.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/ReceiptReader.cs"
+  ],
+  "work_completed": [
+    "Notas → Mais opções → Mensagens → conversa → Revisar nota. O Numa verifica pedido próprio, mensagem do agente, execução concluída, origem, versão, tamanho e hash do texto. Revalida a permissão de cópia e o destino ao confirmar.",
+    "Criar nota escreve uma nova cópia local por NoteMutationService com selo de IA e recibo. O escritor verifica o cofre sob exclusão mútua. Uma cópia já existente é preservada. A prova independente usa o MiniClient de P34 sobre o mesmo serviço, sem referência ao Numa."
+  ],
+  "verification": [
+    {
+      "check": "U1-E · do pedido à nota editável",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c34b0a0ff6e375c4dcfd1812aed6e19545e8c18e",
+      "evidence": "Três processos Numa Avalonia headless 390 × 780 em Linux x64. Pedido pelo painel ao serviço e worker Institution reais em loopback. Um artefato de texto, uma entrega, três chamadas ao modelo sintético com custo declarado zero. Recusa e permissão retirada preservaram os arquivos. Aprovação manteve a outra nota aberta. Edição humana gravada no fechamento, retomada no novo processo com autores e recibo preservados. Sem substituição, duplicação ou alteração da origem."
+    },
+    {
+      "check": "P33 · limites de autorização e escrita",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c34b0a0ff6e375c4dcfd1812aed6e19545e8c18e",
+      "evidence": "P33_ConversationAndArtifactReadAreNotCopyRights e P33_ApprovedCopyIsCreateOnlyAndCannotFollowAFolderSwitch passaram. Foram recusados pedido divergente, hash incompatível, proprietário diferente, ausência de permissão, troca de cofre, subpasta ausente e arquivo existente. Cliente Release sem avisos. O controle do cofre e a compilação do escritor SAF contra referências Android foram feitos antes do ajuste de editor restaurado, com os mesmos arquivos de armazenamento."
+    },
+    {
+      "check": "P34 · consumidor independente",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c34b0a0ff6e375c4dcfd1812aed6e19545e8c18e",
+      "evidence": "O modo provenance do MiniClient validou a referência, a origem e a autoria do mesmo artefato em outro processo. Proprietário divergente retornou 12 sem saída. Não houve leitura de disco do Numa para validar o serviço."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem Android instalado, App Link, sessão operacional, publicação ou provedor real com custo registrado. Aprovação local de cópia é distinta de uma decisão sobre ferramenta ou envio externo.",
+    "Escopo atual de uma referência text/plain de classificação org, texto integral de até 50 mil caracteres sem cerca de código embutida, pedido próprio visível e execução na janela de até 100 registros. O documento gerado é editável. O recibo nele é informativo e a origem deve ser reconsultada.",
+    "O teste de fechamento usa a proteção de janela do Numa. A bancada sem loop nativo não confirmou o disparo isolado do temporizador de gravação durante inatividade. Não houve mudança nele."
+  ],
+  "blockers": [
+    "A instalação exige origem, instância, audiência própria de Mensagens, sujeito da Conta Abi associado a participante e concessões vigentes. Falta a autoridade operacional que ateste direitos de derivação e de criação para essa revisão e esse destino. MayCopyToNotes ausente deixa a ação desligada. A escrita em cofre da conta sincronizado permanece fora deste escopo.",
+    "O provedor autorizado, consentimento de divulgação, política de custo e eventuais aprovações de execução continuam a cargo da autoridade de origem. A leitura de execuções exige executions.read, que abrange logs no serviço atual. O cliente não solicita logs."
+  ],
+  "next_actions": [
+    "Revisar os commits sobre d4af1718. Confirmar os papéis de leitura, derivação e escrita e testar a jornada instalada com a configuração aprovada antes de declarar o aceite operacional."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "apps/urbe/docs/csharp/MUTATION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-003",
+      "evidence": "Os dados locais e o trabalho offline não dependem de sessão."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Commits, evidências locais e validações pendentes estão separados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A validação humana e o Android instalado continuam pendentes."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Sem alteração de versão, canal, assinatura ou autorização de entrega."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Publicação, identidade e concessão são autoridades distintas."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Mensagens usa o contrato existente, sem importar o app Mai."
+    }
+  ]
+}

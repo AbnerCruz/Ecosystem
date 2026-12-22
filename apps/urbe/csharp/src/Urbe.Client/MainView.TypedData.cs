@@ -25,18 +25,36 @@ public sealed partial class MainView
     /// <summary>The screen of the typed table, or null until the command has been run.</summary>
     public TypedDataPanel? TypedDataPanel { get; private set; }
 
-    private string TypedDataDirectory()
+    private string TypedDataDirectory() => TypedDataDirectoryFor(_vault?.AtlasVaultSessionKey is { Length: > 0 } key ? key : _vault?.VaultName is { Length: > 0 } name ? name : "sem-vault");
+
+    private static string TypedDataRoot => TypedDataFolder ??
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Urbe", "typed-data");
+
+    private static string TypedDataDirectoryFor(string identity)
     {
-        var root = TypedDataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Urbe", "typed-data");
-        var identity = _vault?.AtlasVaultSessionKey is { Length: > 0 } key ? key : _vault?.VaultName is { Length: > 0 } name ? name : "sem-vault";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16].ToLowerInvariant();
-        return Path.Combine(root, hash);
+        return Path.Combine(TypedDataRoot, hash);
+    }
+
+    private byte[]? SnapshotTypedDataForExport(string directory)
+    {
+        if (_typedStore is not null && _typedStoreDir == directory)
+            return _typedStore.ConsistentSnapshot();
+        return FileTypedDataStore.ReadSnapshotForExport(directory);
     }
 
     /// <summary>Opens "Tabela de dados" on this vault's store; a store that cannot be opened is said in words.</summary>
     public void ShowTypedData()
     {
         if (_store is null) return;
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null)
+        {
+            if (AccountTableActions().FirstOrDefault()?.Run is { } open) _ = open();
+            else ShowLifeNotice("Tabela da conta indisponível durante a sincronização ou sem acesso confirmado.", Ui.ToastKind.Warning);
+            return;
+        }
+#endif
         try
         {
             OpenTypedStore(TypedDataDirectory());
