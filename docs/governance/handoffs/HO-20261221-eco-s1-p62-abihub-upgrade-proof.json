@@ -10,10 +10,10 @@
   "task_id": "ECO-1107",
   "component": "hub",
   "state": "review",
-  "branch": "local/abi-p62-1215",
+  "branch": "codex/p62-upgrade-proof-20261221",
   "base_commit": "5b9dbca4a54915c405f588b6c49b5443dd57b8fc",
   "commit": "df88ab9136b53e8f5c20384f2d69ea20042f9ec4",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1215",
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
     "apps/abi-site/REGISTRO.md",
@@ -31,7 +31,8 @@
   "work_completed": [
     "Reconciliação local do #1215 em 3a4289f8f27647a4100ff77fe99e13e9f6b3ede4 com a main 5b9dbca4a54915c405f588b6c49b5443dd57b8fc. O site de origem foi reaplicado sem diferenças nos nove arquivos antes das correções específicas abaixo.",
     "A atualização exige a decisão manual protegida vinculada ao APK candidato e ao SHA-256 da versão anterior. Com o site vazio, a entrega local confronta essa origem com a última versão confirmada no diário privado, inclusive após uma retirada e uma nova tentativa. A reserva pendente não serve de antecessora.",
-    "O temporizador continua reconhecendo recibos da primeira alfa sem os campos opcionais. A preservação do histórico não dá ao publicador poder de aprovar uma versão."
+    "O temporizador continua reconhecendo recibos da primeira alfa sem os campos opcionais. A preservação do histórico não dá ao publicador poder de aprovar uma versão.",
+    "O histórico original do PR foi preservado como primeiro pai de um merge local; a árvore de produto reconciliada permaneceu idêntica, sem novas alterações de código."
   ],
   "verification": [
     {
@@ -52,7 +53,8 @@
   "known_issues": [
     "O CI verde do #1215 original não cobre a nova árvore. O handoff anterior registra a prova de 7d915067 em https://github.com/AbnerCruz/Ecosystem/actions/runs/50820097530/job/156840111305.",
     "Sem APK ativo nem histórico confirmado a partir do piso, a atualização fica bloqueada até a reconciliação do histórico pelo operador. O registro independente permanece a única autoridade de aprovação.",
-    "As provas usam dados sintéticos. Não houve atualização em Android, assinatura, acesso ao ambiente do operador nem publicação real. A preservação de dados e sessão ao atualizar o APK público continua sem prova nesta bancada."
+    "As provas usam dados sintéticos. Não houve atualização em Android, assinatura, acesso ao ambiente do operador nem publicação real. A preservação de dados e sessão ao atualizar o APK público continua sem prova nesta bancada.",
+    "A composição foi conferida em clone de histórico completo; CI oficial e envio da branch ainda pendentes."
   ],
   "blockers": [],
   "next_actions": [
