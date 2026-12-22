@@ -1,3 +1,8 @@
+### 2026-12-22 — Codex — ECO-1107 P33/P34 · Revisar entrega da Mai
+
+- Mensagens permite revisar um texto entregue pela Mai e autorizar uma nova nota no cofre local. A permissão é específica da revisão e do destino. Sem concessão não há cópia.
+- O reprodutor de três processos confirmou recusa, criação, edição e reabertura com autoria. O MiniClient conferiu a origem da mesma entrega. Bancada Linux com modelo sintético. Validação humana, Android instalado e provisão operacional pendentes. Handoff HO-20261222-numa-artefato-mai.
+
 ### 2026-12-22 — Codex — ECO-1107 P32 · Acompanhar trabalho da Mai
 
 - Mensagens mostra o estado recente do pedido autenticado por meio de Ver andamento. A leitura segue a concessão do servidor e o histórico continua na origem.
