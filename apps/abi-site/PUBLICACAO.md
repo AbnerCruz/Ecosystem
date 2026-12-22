@@ -23,8 +23,13 @@ O empacotamento do #1183 é independente.
    não gera recibos para publicação.
 2. Conferir o pacote, o certificado, o código e o nome da versão, o SHA-256 do APK,
    as duas partidas a frio, a revisão do verificador e o hash da árvore gerada.
-   As versões 6 e 7 têm o mesmo nome visível. A candidata seguinte ao incidente
-   deve ter código 7 e hash medido após a assinatura. A preparação, o gerador direto e o registro
+   Como referência histórica, os códigos 6 e 7 tinham o mesmo nome visível.
+   A alfa pública tem código 9. A próxima candidata deve ser uma atualização
+   assinada com `versionCode` superior a 9 e ao último código publicado.
+   Medir o hash após a assinatura e validar a atualização sobre o APK público.
+   Na próxima validação assinada, guardar uma captura da Biblioteca na instalação
+   limpa, sem dados pessoais, identificada pelo código e pelo hash do APK.
+   A preparação, o gerador direto e o registro
    recusam indicadores de desenvolvimento (dev, development, debug e snapshot)
    inclusive em versão assinada com depuração desligada. Um APK que contenha
    esses marcadores exige nova compilação a partir da configuração de release,
