@@ -15,9 +15,8 @@ public static partial class VerifiedSyncHost
             var history = HistoryPath(root, issuer, audience);
             NumaSyncOffline.RequireRegularFile(authority);
             NumaSyncOffline.RequireRegularFile(history);
-            _ = SqliteAuthorization.OpenExisting(authority);
-            if (new SyncDatabaseHistory(history).HasHistory("configuration-check") is null)
-                throw new InvalidOperationException("Incomplete or unsupported history.");
+            _ = SqliteAuthorization.OpenForPreflight(authority);
+            SyncDatabaseHistory.CheckOffline(history);
             return false;
         }
 

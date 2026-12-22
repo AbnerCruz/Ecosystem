@@ -276,7 +276,21 @@ public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
     public bool? HasHistory(string space)
     {
         using var c = OpenKnown();
-        if (c is null) return null;
+        return c is null ? null : ReadHistory(c, space);
+    }
+
+    // On a stopped instance, an ordinary read-only WAL connection can create empty sidecars.
+    // Reuse the offline preflight reader and reject any pending SQLite journal before opening.
+    internal static void CheckOffline(string path)
+    {
+        using var history = new SqliteConnection(NumaSyncOffline.ReadOnlyOfflineConnectionString(path));
+        history.Open();
+        if (!HasKnownSchema(history) || ReadHistory(history, "configuration-check") is null)
+            throw new InvalidOperationException("Missing or unsupported history schema.");
+    }
+
+    private static bool? ReadHistory(SqliteConnection c, string space)
+    {
         try
         {
             using var cmd = c.CreateCommand();

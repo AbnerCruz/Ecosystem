@@ -27,10 +27,7 @@ public static class NumaSyncHost
     internal static void Check(string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys)
     {
         var profile = ValidateProfile(instanceRoot, options, publicKeys, null, preflight: true);
-        using var history = new SqliteConnection(NumaSyncOffline.ReadOnlyOfflineConnectionString(profile.HistoryPath));
-        history.Open();
-        if (!SyncDatabaseHistory.HasKnownSchema(history))
-            throw new InvalidOperationException("Missing or unsupported history schema.");
+        SyncDatabaseHistory.CheckOffline(profile.HistoryPath);
     }
 
     private static (EcoAccessTokenResolver Resolver, NumaSyncAccess Access, string HistoryPath) ValidateProfile(

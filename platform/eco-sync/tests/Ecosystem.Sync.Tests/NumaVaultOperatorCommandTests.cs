@@ -145,6 +145,7 @@ public sealed class NumaVaultOperatorCommandTests : IDisposable
         var beforeAuthority = await File.ReadAllBytesAsync(authorization, TestContext.Current.CancellationToken);
         var beforeHistory = await File.ReadAllBytesAsync(history, TestContext.Current.CancellationToken);
         var beforeFiles = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().ToArray();
+        Assert.Equal(0, (await Invoke(root, "prepare")).Code);
         Assert.Equal(0, await NumaSyncCommand.RunAsync(args, output, error));
         Assert.Equal(beforeFiles, Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().ToArray());
         Assert.Equal(beforeAuthority, await File.ReadAllBytesAsync(authorization, TestContext.Current.CancellationToken));
