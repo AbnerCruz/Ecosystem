@@ -20,7 +20,7 @@ internal static class NumaSyncCommand
             switch (args)
             {
                 case ["numa-vault", var root, var issuer, var audience, .. var command]:
-                    return NumaVaultBindingCommand.Run(VerifiedSyncHost.AuthorizationPath(root, issuer, audience), command, output, error);
+                    return NumaVaultOperatorCommand.Run(root, issuer, audience, command, output, error);
                 case ["numa-lab", var root, var issuer, var audience, var client, var origin, var instance,
                     var generation, var keys, var url]:
                     var options = new NumaSyncHost.Options(issuer, audience, client, new Uri(origin, UriKind.Absolute), instance, generation, url);
@@ -31,6 +31,11 @@ internal static class NumaSyncCommand
                     error.WriteLine(Usage);
                     return 64;
             }
+        }
+        catch (BackupException e)
+        {
+            error.WriteLine(e.Message);
+            return 2;
         }
         catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException or ArgumentException or
             FormatException or JsonException or InvalidOperationException or KeyNotFoundException or CryptographicException)
