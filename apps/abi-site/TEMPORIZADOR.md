@@ -46,6 +46,9 @@ falha antes da troca e preserva a versão pública. A aprovação da candidata d
 de testar instalação por cima, versão crescente, dados e sessão preservados.
 O piso não desaparece quando o download é retirado: acima do código 9, o registro
 continua obrigado a identificar o APK anterior e a nova decisão manual.
+Sem APK ativo, o ciclo compara o SHA anterior com a última entrega confirmada
+no diário. Se faltar a referência, preserve o site sem download e reconcilie
+o histórico antes de tentar promover a atualização.
 
 A suíte usa cliente e autoridade simulados. Antes de ativar, comprove o
 canal externo e as permissões da instalação real numa área separada.

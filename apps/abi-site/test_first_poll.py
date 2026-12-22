@@ -1,5 +1,5 @@
 """First poll after a manual release. The historical floor must never trigger transfer."""
-from dataclasses import replace
+from dataclasses import asdict, replace
 import json
 import shutil
 import unittest
@@ -42,6 +42,92 @@ class ManualReleaseTests(unittest.TestCase):
         newer = c.next_record(10, upgrade_from=self.digest)
         self.assertEqual(newer.sha256, self.poll())
         p._checked(c.live, newer)
+
+    def test_pre_upgrade_receipt_is_still_idle(self):
+        # The deployed timer hashed the evidence before the optional upgrade fields existed.
+        data = asdict(self.first)
+        del data['upgrade_from_sha256'], data['upgrade_approval_reference']
+        fingerprint = p._sha(json.dumps(data, sort_keys=True, separators=(',', ':')).encode())
+        self.cursor.write_text(json.dumps(dict(version_code=9, sha256=self.digest,
+                                               evidence_sha256=fingerprint, phase='verified')))
+        self.cursor.chmod(0o600)
+        before = self.cursor.read_bytes()
+        self.assertIsNone(self.poll())
+        self.assertFalse(self.c.history)
+        self.assertEqual(before, self.cursor.read_bytes())
+
+    def test_withdrawal_preserves_verified_predecessor_across_retry(self):
+        c = self.c
+        self.assertEqual(self.digest, self.poll())
+        receipt = self.cursor.read_bytes()
+        c.records[self.digest] = None
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        candidate = c.next_record(10, upgrade_from='a' * 64)
+        with self.assertRaises(p.Refused):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertEqual(receipt, self.cursor.read_bytes())
+
+        # Correct the decision, interrupt readback, then let the next tick retry it.
+        c.records[candidate.sha256] = replace(c.records[candidate.sha256],
+            evidence=replace(candidate, upgrade_from_sha256=self.digest))
+        def stale(path, limit):
+            if path == '/' + p.APK and limit:
+                return 200, b'stale'
+            return c.get(path, limit)
+        with self.assertRaisesRegex(p.Refused, 'External APK differs'):
+            self.poll(get=stale)
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertEqual('pending', json.loads(self.cursor.read_text())['phase'])
+        self.assertEqual(candidate.sha256, self.poll())
+        self.assertEqual(candidate.sha256, p._sha((c.live / p.APK).read_bytes()))
+        c.history.clear()
+        self.assertIsNone(self.poll())
+        self.assertFalse(c.history)
+
+    def test_blank_site_without_a_verified_predecessor_stays_blank(self):
+        c = self.c
+        c.records[self.digest] = None
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            self.poll()
+        c.next_record(10, upgrade_from=self.digest)
+        with self.assertRaises(p.Refused):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertFalse(self.cursor.exists())
+
+    def test_earlier_public_release_is_not_the_last_verified_release(self):
+        c = self.c
+        self.assertEqual(self.digest, self.poll())
+        current = c.next_record(10, upgrade_from=self.digest)
+        self.assertEqual(current.sha256, self.poll())
+        c.records[current.sha256] = None
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            self.poll()
+        c.next_record(11, upgrade_from=self.digest)
+        with self.assertRaises(p.Refused):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertEqual(current.sha256, json.loads(self.cursor.read_text())['sha256'])
+
+    def test_a_pending_version_is_not_a_verified_predecessor(self):
+        c = self.c
+        self.assertEqual(self.digest, self.poll())
+        pending = c.next_record(10, upgrade_from=self.digest)
+        with patch('local_delivery._copy', side_effect=OSError('interrupted')):
+            with self.assertRaises(OSError):
+                self.poll()
+        reserved = self.cursor.read_bytes()
+        c.records[self.digest] = None
+        with self.assertRaisesRegex(p.Refused, 'Active approval withdrawn'):
+            self.poll()
+        c.next_record(11, upgrade_from=pending.sha256)
+        with self.assertRaises(p.Refused):
+            self.poll()
+        self.assertEqual(c.blank, p._read(c.live))
+        self.assertEqual(reserved, self.cursor.read_bytes())
 
     def test_stale_public_response_never_records_adoption(self):
         c = self.c

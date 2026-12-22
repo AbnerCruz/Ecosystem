@@ -1,4 +1,5 @@
 """Same-host delivery. The event never controls paths, approval or readback."""
+from functools import partial
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -44,14 +45,23 @@ def deliver_local(base, journal, notification, lookup, work_for, outside_get, *,
         private(work / 'public')
         return work
 
-    def transfer(approval, files, external):
+    def transfer(approval, files, external, **history):
         with TemporaryDirectory(dir=base, prefix='.abi-incoming-') as tmp:
             incoming = Path(tmp)
             _copy(incoming, files)
             if p._checked(incoming, approval.evidence) != files:
                 raise p.Refused('Transfer differs from bench')
-            return p.activate(base, incoming, approval, lookup, external)
+            return p.activate(base, incoming, approval, lookup, external, **history)
 
-    return approved_event.consume_approved(private(journal), notification, lookup,
-                                           locate, transfer, outside_get,
-                                           after_version_code=after_version_code)
+    def bind_transfer(approval, read_last_verified):
+        # Reject a mismatched decision before it replaces the verified cursor.
+        # activate checks again under the destination lock, after any withdrawal.
+        if approval.evidence.version_code <= p.FIRST_PUBLIC_CODE:
+            return transfer
+        if not (live / p.APK).exists():
+            p._check_blank_upgrade(approval.evidence, read_last_verified)
+        return partial(transfer, read_last_verified=read_last_verified)
+
+    return approved_event._consume(private(journal), notification, lookup,
+                                   locate, bind_transfer, outside_get,
+                                   after_version_code=after_version_code)

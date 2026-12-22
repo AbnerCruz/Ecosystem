@@ -59,6 +59,12 @@ exige os dois campos de atualização mesmo quando o site estiver limpo, o APK t
 sido retirado ou a decisão anterior estiver revogada. A ausência temporária do
 download não reinicia a história do canal.
 
+Com o site limpo, a entrega local confere o hash de origem com o último APK
+confirmado pelo diário privado, respeitando o piso histórico. Sem essa referência
+ou com hash divergente, a atualização para antes da troca. A chamada direta de
+`activate` sem o leitor do diário também recusa a atualização de um site vazio.
+O registro independente continua sendo a única fonte de aprovação da candidata.
+
 Não há assinatura criptográfica adicional nem um ledger global de nonces: a
 autenticidade e a unicidade operacional dependem do registro pertencente ao UID
 separado. Portanto, este contrato não chama a referência de prova criptográfica
@@ -160,6 +166,12 @@ do consumidor (no mínimo 6, versão inelegível do incidente); nunca a partir d
 notificação. Não iniciar com cursor recriado ou piso arbitrariamente menor após
 perda do histórico: reconciliar primeiro o maior código já publicado/tentado.
 Preservar o cursor nos reinícios.
+
+Ao reservar uma atualização, o cursor `pending` conserva em `last_verified`
+o código e o SHA-256 da última entrega confirmada a partir da alfa pública.
+A própria tentativa nunca serve como antecessora. O registro volta ao formato
+`verified` após as leituras externas e a reconfirmação da decisão. Os recibos
+anteriores sem campos de atualização conservam sua impressão original.
 
 O lock de diretório serializa as entregas. O cursor é substituído atomicamente e
 sincronizado em disco antes da transferência; uma queda entre troca pública e
