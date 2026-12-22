@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposto para revisão de P11, P12, P13 e P25 em #1107. O modo de validação é explícito e permanece desligado na distribuição normal. Esta proposta não concede acesso a dados, assinatura, operação ou publicação.
+Aceito no escopo da composição operacional de P11, P12, P13 e P25 pela [DEC-0078 A](../governance/responses/DEC-0078.md), com identidade própria permanente do Numa e migração voluntária. A beta mantém o perfil de desenvolvimento, sem Conta Abi. Habilitação, concessões individuais, certificado, perfis e prova de publicação continuam sujeitos aos controles aplicáveis.
 
 ## Contexto
 
@@ -24,15 +24,15 @@ A candidata implementa a terceira opção. O registro do Numa usa o navegador do
 
 O operador habilitado para administrar a instância executa uma migração explícita na base de autorizações. Para vincular um cofre opaco é preciso já constar como titular do espaço, ter concessão individual de leitura e escrita e ter edição local autorizada expressamente. O vínculo registra quem o emitiu e identifica univocamente a emissão. Não há escrita por descoberta. Retirada ou redução do acesso invalida o vínculo. Restituir uma concessão, por si só, não reativa uma emissão anterior.
 
-### Composição operacional proposta para a DEC-0078
+### Composição operacional aprovada na DEC-0078 A
 
-A [DEC-0074 A](../governance/responses/DEC-0074.md) exige decidir identidade, persistência e hospedagem em conjunto. A autorização para configurar Numa e Sync na Qnax permite preparar o serviço. O [aceite do laboratório](0053-eco-sync-autoridade-de-plataforma.md) deixou em aberto o banco de produção. A [DEC-0078](../governance/decisions.json) submete o conjunto abaixo à decisão do proprietário antes de servir dados reais.
+A [DEC-0074 A](../governance/responses/DEC-0074.md) exige decidir identidade, persistência e hospedagem em conjunto. O [aceite do laboratório](0053-eco-sync-autoridade-de-plataforma.md) deixou em aberto o banco de produção. A [DEC-0078 A](../governance/responses/DEC-0078.md) aprovou em 22/12/2026 o conjunto abaixo e a implantação após as verificações operacionais. A aprovação não concede direitos sobre cofres por si só.
 
 * **Identidade.** Usar o Keycloak existente da Conta Abi no realm `eco`. O PostgreSQL continua exclusivo do provedor. O Numa tem registro próprio com PKCE S256. O Sync verifica emissor, assinatura, validade, cliente e audiência e consulta a autorização vigente a cada pedido.
 * **Persistência.** Uma única instância ativa grava duas bases SQLite locais dedicadas, uma de histórico e outra de autorização. A operação exige migração explícita, cópia verificada fora da VPS, recibo independente e restauração que mantenha as revogações e troque a geração. Se for necessário mais de um escritor em hosts diferentes, reavaliar a persistência antes de ampliar a implantação.
 * **Hospedagem.** Usar a Qnax atual com TLS no proxy aprovado, serviço dedicado sem privilégios e socket Unix privado. O proxy encaminha apenas os metadados de versão e limites do contrato, descoberta autenticada, envio e leitura. Nenhuma porta TCP adicional. Se o proxy não puder acessar o socket de forma isolada, suspender a ativação.
 
-O [registro operacional](../../platform/eco-sync/ops/SERVICO.md#registro-do-aplicativo) identifica os campos que precisam coincidir entre provedor, API, aplicativo e domínio. A decisão de arquitetura não emite APK nem define seu certificado, a audiência, a origem ou a instância. O acesso de cada titular depende de concessão e vínculo explícitos.
+O [registro operacional](../../platform/eco-sync/ops/SERVICO.md#registro-do-aplicativo) identifica os campos que precisam coincidir entre provedor, API, aplicativo e domínio. A decisão de arquitetura não emite APK nem define seu certificado, a audiência, a origem ou a instância. O acesso de cada titular depende de concessão e vínculo explícitos. A resposta de 22/12 autorizou a identidade Android permanente exclusiva do Numa em custódia na Qnax, sem custo adicional ou senha do proprietário, e coexistência com a beta para migração sem remoção da origem. O [registro público candidato](../architecture/numa-account-candidate/README.md) contém o certificado real emitido e os perfis propostos, não uma aprovação de pin, instalação ou publicação.
 
 ### Contrato de descoberta do perfil Numa
 

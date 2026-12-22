@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-eco-sync-decisao-0078",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T20:44:30Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-eco-sync-servico-20261222",
+  "base_commit": "03797cbd351fc9b1b4a2d5e62ebe160372e344bf",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1239",
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/README.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/architecture/numa-account-candidate/NumaAndroid.profile",
+    "docs/architecture/numa-account-candidate/NumaSync.profile",
+    "docs/architecture/numa-account-candidate/README.md"
+  ],
+  "work_completed": [
+    "Registro da resposta direta DEC-0078 A e da identidade própria permanente; aplicação no ADR-0059 e guias de operação.",
+    "Registro público candidato do certificado real e dois perfis; sem mudança de catálogo, keycloak ou VPS por este patch."
+  ],
+  "verification": [
+    {
+      "check": "Validação do delta documental e perfis candidatos",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Head e base tree verificados; sete âncoras únicas e equivalência JSON confirmadas. SHA-256 das duas linhas UTF-8 LF conferidos em shell e funções puras do provisionador passaram sem chamadas administrativas, inclusive a origem HTTPS Conta Abi revisada. CI do novo head pendente."
+    }
+  ],
+  "known_issues": [
+    "A chave foi emitida pelo operador; backup incremental falhou, cópia completa solicitada/iniciada ainda não comprova recuperação/custódia independente. Nenhum APK assinado, App Link Numa, publicação ou acesso ao cofre foi verificado."
+  ],
+  "blockers": [
+    "Integração oficial, revisão dos perfis reais e pin do catálogo, guarda externa, concessões explícitas, operação e provas S1."
+  ],
+  "next_actions": [
+    "Conferir o novo head e preservar o #1240 após integração do #1239; seguir o guia de ativação sem contornar gate do catálogo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/decisions.json",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Aprovação e limites registrados; nenhuma implantação fabricada."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Resposta direta persistida com referência canônica."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Composição aprovada e consequências aplicadas ao ADR; operação ainda pendente."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem concessão a dados, pin ativo ou criação automática de acesso."
+    }
+  ]
+}
