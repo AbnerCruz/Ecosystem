@@ -28,6 +28,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Lunet.Host/Lunet.Host.csproj" />
+    <!-- LUN-R08: PreviewProfilerReport / PreviewFrameSnapshot for the Desempenho panel export. -->
+    <ProjectReference Include="../Lunet.Runtime/Lunet.Runtime.csproj" />
     <ProjectReference Include="../Lunet.Editor/Lunet.Editor.csproj" />
     <ProjectReference Include="../Lunet.Ai/Lunet.Ai.csproj" />
     <ProjectReference Include="../Lunet.Docs/Lunet.Docs.csproj" />

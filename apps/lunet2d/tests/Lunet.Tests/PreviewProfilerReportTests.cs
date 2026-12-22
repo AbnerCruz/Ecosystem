@@ -31,9 +31,12 @@ public sealed class PreviewProfilerReportTests
         Assert.Contains("2.00 MiB, 4 vivas", text);
         Assert.Contains("Pico texturas: 3.00 MiB", text);
         Assert.Contains("GC (0/1/2): 5/1/0", text);
+        Assert.Contains("Orçamento: OK", text);
+        Assert.Contains("Frames > 16.7 ms: 0/30", text);
+        Assert.Contains("Frames > 33 ms: 0/30", text);
         Assert.Contains("GPU total/tempo e audio underruns: não medidos", text);
         Assert.DoesNotContain("\\n", text);
-        Assert.True(text.Split('\n').Length >= 15);
+        Assert.True(text.Split('\n').Length >= 16);
     }
 
     [Fact]
@@ -62,8 +65,23 @@ public sealed class PreviewProfilerReportTests
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
             Assert.Equal(english, Format());
             Assert.Contains("Pior: 80.0 ms | engasgos: 1", english);
+            Assert.Contains("Frames > 16.7 ms: 1/20", english);
             Assert.Contains("Frames > 33 ms: 1/20", english);
+            Assert.Contains("Orçamento: ALERTA >33,3 ms (alvo 30 fps)", english);
         }
         finally { CultureInfo.CurrentCulture = original; }
+    }
+
+    [Fact]
+    public void ShellProjectAndBudgetStatusAppearInUnifiedExport()
+    {
+        var statistics = new PreviewFrameStatistics();
+        for (int i = 0; i < 10; i++) statistics.Record(0.020, 3, 2, 4, 0);
+        var snap = statistics.Snapshot();
+        var text = PreviewProfilerReport.Format(snap, CapturedAt, false, 0, 0, 0, 0, 0, 0, 0, null,
+            project: "MeuJogo", budgetStatus: "ALERTA >16,7 ms (alvo 60 fps)");
+        Assert.Contains("PROFILER  |  MeuJogo  |  10 quadros", text);
+        Assert.Contains("Orçamento: ALERTA >16,7 ms (alvo 60 fps)", text);
+        Assert.Contains("Frames > 16.7 ms:", text);
     }
 }

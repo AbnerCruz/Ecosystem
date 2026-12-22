@@ -8,4 +8,14 @@
     <!-- the SkiaSharp Avalonia 12.1.3 renders with; Urbe.Client uses it directly to reduce attached photos (CST-081) -->
     <SkiaSharpVersion>3.119.4</SkiaSharpVersion>
   </PropertyGroup>
+  <!-- Isolated P25 probe only. A normal preview, CI emulator, beta or Release must never opt in. -->
+  <PropertyGroup Condition="'$(UrbeP25NetworkCheck)' == 'true' and '$(UrbeEmulatorBuild)' == 'true'
+      and '$(Configuration)' == 'Debug' and '$(UrbeChannel)' == ''
+      and ('$(MSBuildProjectName)' == 'Urbe.Android' or '$(MSBuildProjectName)' == 'Urbe.Client')">
+    <_UrbeP25NetworkCheck>true</_UrbeP25NetworkCheck>
+    <BaseIntermediateOutputPath>obj/p25check/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/p25check/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <DefineConstants>$(DefineConstants);URBE_P25_NETWORK_CHECK</DefineConstants>
+  </PropertyGroup>
 </Project>

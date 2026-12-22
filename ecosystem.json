@@ -41,9 +41,53 @@
           "reason": "Incorpora projeção determinística da Library host-neutra de text.inspect@1.0.0 (DEC-0038-A)."
         }
       ],
+      "permissions": {
+        "requests": [
+          "fs.read",
+          "fs.write",
+          "execute.code",
+          "ui.display"
+        ]
+      },
       "provides": [
         {
           "capability": "text.inspect",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.project.create",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.project.read",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.project.write",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.build.apk",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.build.record.read",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.test.run",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.run.headless",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.assets.list",
+          "version": "1.0.0"
+        },
+        {
+          "capability": "lunet.assets.import",
           "version": "1.0.0"
         }
       ]

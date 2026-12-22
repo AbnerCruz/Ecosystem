@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-sync-operacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T14:47:46Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-ship-ops",
+  "base_commit": "2b434d99daade147a324a29f21c32d23a7dc41b8",
+  "commit": "a5bd4e14fe01ae45b864a999f5c11e655ef7d7d9",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Identidade, acesso a dados, restauração do servidor e continuidade da edição. Sem autorização de ativação, operação ou distribuição."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidNumaLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "docs/governance/handoffs/HO-20261222-numa-sync-operacao.json",
+    "platform/eco-sync/ops/README.md",
+    "platform/eco-sync/ops/build-linux.sh",
+    "platform/eco-sync/ops/linux-x64-runtime.sha256",
+    "platform/eco-sync/ops/linux-x64.lock.json",
+    "platform/eco-sync/ops/numa-ops.py",
+    "platform/eco-sync/ops/test-numa-ops.py",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncCommand.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncOffline.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaVaultOperatorCommand.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Program.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteNumaVaultBindings.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/VerifiedRecovery.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/NumaVaultOperatorCommandTests.cs",
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/NumaPackageJourney.cs",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/test-provision-numa-client.py",
+    "tests/P11Numa/test-verify-apk.py",
+    "tests/P11Numa/verify-apk.py",
+    "tests/P11Numa/verify-feed.sh"
+  ],
+  "work_completed": [
+    "O perfil Android vincula os dois registros públicos revisados ao cliente Numa. A produção exige o mesmo host HTTPS do emissor e do App Link e rejeita o pacote e o certificado da beta.",
+    "O kit Linux x64 fixa as dependências e a entrada de operação. Migração, titularidade, concessão e emissão do vínculo permanecem explícitas e separadas. O comando de rede permanece restrito a laboratório em loopback.",
+    "A restauração usa outra pasta e uma geração inédita. A troca do binário conserva as bases atuais. A candidata não emite APK, não altera o catálogo nem transfere arquivos para um host."
+  ],
+  "verification": [
+    {
+      "check": "Identidade da beta e perfis independentes de Android e Sync",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8d101529a92abced745ddf3988af1b96af909b38",
+      "evidence": "AAPT2 e apksigner 37.0.0 confirmaram app.urbe.csharp, 2000081, SHA-256 d2a44111cd1c490c176af04f00aebf364bed21cc9e9c61c1c1bd88bcaf8c2e90 e certificado de desenvolvimento. Perfil verificado na árvore 821f3f5e, com os mesmos arquivos. Preflight e alvos isolados do MSBuild recusaram hash, origem, instância divergentes e registro Sync ausente. Sem empacotamento Android."
+    },
+    {
+      "check": "Manutenção da base offline e autorização de operação",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c450a72c5f041b0b54caf3395f5c36431383d806",
+      "evidence": "Três testes Release passaram, sem falha ou omissão. A repetição de prepare não deixa WAL vazio. Conferência somente de leitura. O host validou a descoberta e protegeu push e pull."
+    },
+    {
+      "check": "Pacote do serviço em Linux x64",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "19062153b1699639dedd609027fc8be8ee8c93d1",
+      "evidence": "build-linux.sh com cache local, .NET SDK 10.0.405, runtime 10.0.16 e restore travado. SHA-256 do arquivo 6159512c3b05677cb03d63b54e090288f03768f76271b8424c8882ccb0859d0b. Subárvore do servidor 19254f86fe850cd149d0bfba2f506a8552ac9c1e."
+    },
+    {
+      "check": "Nota e tabela pelo Numa Core na recuperação do serviço empacotado",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "735387b0fcad40bf5a4c4f7378a56cf58f32ab53",
+      "evidence": "test-numa-ops.py e tests/NumaPackageJourney.cs. Dois processos com pastas exclusivas, servidor real em loopback e identidade sintética. Uma nota, definição de tabela e uma linha, com mesma autoria, revisão e conteúdo após recuperar. Revogação observada em execução, reversão entre duas compactações do mesmo binário, interrupção antes da troca de seletor e recuperação após nova tentativa. Nova concessão sozinha não reativou o vínculo antigo."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Falta o APK oficial assinado com associação verified no Android, SSO após o Hub, renovação do cofre no reinício e sincronização por dois aparelhos instalados.",
+    "Sem operação real, serviço de produção ou ensaio de restauração fora da VPS. O teste de reversão não prova compatibilidade entre versões distintas. Uma perda simultânea da autoridade atual e do backup exige decisão separada.",
+    "O laboratório continua com SQLite. A extensão ADR-0059 está proposta. A validação não decide banco, porta, TLS ou perfil operacional. Permanecem os limites de documentos da candidata 2b434d99."
+  ],
+  "blockers": [
+    "O canal público de beta usa identidade de desenvolvimento. Falta rota autorizada para o pacote e certificado próprios do Numa, registro de cliente, audience, URI de retorno e associação do domínio. O catálogo do AbiHub precisa de autoridade de instalação para a identidade e o canal exatos.",
+    "Faltam origem e instância de Sync aprovadas, política operacional, listener interno e conjunto público de validação revisados, custódia de cópias, titularidade, concessão e emissão efetivas."
+  ],
+  "next_actions": [
+    "Mai revisa os deltas preservando a história de #1192. Integrar exclusivamente pelo fluxo oficial. A validação em dispositivo e a habilitação operacional exigem seus próprios insumos e aprovações."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "docs/eco/13-Numa.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Apenas a autoridade de Sync concede o espaço. Autenticação e concessão são separadas."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "O Numa mantém o pacote da plataforma, sem dependência de código do AbiHub ou da implementação do serviço."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "A edição local permanece habilitada sem identidade. O perfil requer parâmetros explícitos."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Base, código, referências, saída e pendências estão separados no registro."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A validação estática do APK público é distinta de uma abertura no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Os recibos do serviço foram exercitados com sessões sintéticas e arquivos descartáveis."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "A biblioteca do AbiHub e o canal do produto dependem de revisão independente. A distribuição atual não mudou."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O escopo de laboratório preserva ADR-0053 e ADR-0057. A decisão ADR-0059 permanece proposta."
+    }
+  ]
+}

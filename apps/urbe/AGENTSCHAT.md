@@ -1,3 +1,30 @@
+### 2026-12-22 — Codex — ECO-1107 P33/P34 · Revisar entrega da Mai
+
+- Mensagens permite revisar um texto entregue pela Mai e autorizar uma nova nota no cofre local. A permissão é específica da revisão e do destino. Sem concessão não há cópia.
+- O reprodutor de três processos confirmou recusa, criação, edição e reabertura com autoria. O MiniClient conferiu a origem da mesma entrega. Bancada Linux com modelo sintético. Validação humana, Android instalado e provisão operacional pendentes. Handoff HO-20261222-numa-artefato-mai.
+
+### 2026-12-22 — Codex — ECO-1107 P32 · Acompanhar trabalho da Mai
+
+- Mensagens mostra o estado recente do pedido autenticado por meio de Ver andamento. A leitura segue a concessão do servidor e o histórico continua na origem.
+- Dois processos do cliente em Linux headless acompanharam o mesmo trabalho após perda do recibo. O modelo era sintético. Validação humana, conta instalada e operação autorizada pendentes. Handoff HO-20261222-numa-acompanhar-mai.
+
+### 2026-12-22 — Codex — ECO-1107 P26/P32 · Restauração e Mensagens
+
+- Reaproveita #1146 para criar uma cópia local, inclusive na primeira abertura, sem adotar dados na conta. Exportar recusa diário incompleto sem repará-lo.
+- Validação humana pendente. Sem APK novo ou prova Android, App Link, SAF real, consentimento, SSO ou publicação. Os testes exercitam os clientes compartilhados em Linux. Handoff HO-20261222-numa-transferencia-mensagens.
+
+### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25 e distribuição
+
+- Candidata local sobre 2b434d99. Registros de Android e Sync verificados separadamente, pacote Linux x64 e ferramenta de recuperação. Handoff HO-20261222-numa-sync-operacao.
+- Dois processos do núcleo Numa reabriram a mesma nota e tabela pelo serviço empacotado. A revogação persistiu em reversão e restauração. Identidade sintética e loopback.
+- A beta.81 tem certificado de desenvolvimento. Ainda faltam assinatura e canal próprios, revisão, App Links verificados, operação autorizada e jornada instalada em dois aparelhos.
+
+### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25
+
+- Candidata local sobre fb6cb868, com histórico de #1192 preservado. Novo handoff HO-20261222-numa-conta-sync e ADR-0059 proposto.
+- Cofre da conta, confirmação por revisão, retomada de notas e tabelas e retirada observada do vínculo. Evidência em Linux com Avalonia, HTTPS local e dados descartáveis.
+- Pendente de revisão pela Mai, de registro autorizado, de validação Android e de instalação e distribuição pelo AbiHub. Sem efeito operacional.
+
 ### 2026-12-18 — Codex — ECO-1107 P24 importação
 - Ramo codex/p24-import-only sobre de3870d1. Preserva as duas notas, avisa sobre anexos omitidos e recusa pasta sobre arquivo antes de gravar.
 - 13/13 testes focais do cliente, incluindo UI headless. Mai revisa a sobreposição com #1147, #1141 e #1133. Sem release.
@@ -692,7 +719,20 @@
 - Feito: a projeção de notas para Publicações remove os selos visíveis de autoria. O parser de falas do podcast aplica a mesma limpeza. A nota original e a proveniência do manifesto de pacote preservam a autoria.
 - Entrega: PR #1014, com teste de saída HTML e roteiro de podcast.
 
+### 2026-12-21 — Codex — ECO-1113 P60 / distribuição Linux
+- Estado: em revisão numa branch isolada; sem publicação nem mudança do estágio beta.
+- Feito: empacotador Linux x64 reproduzível com manifesto de arquivos e checksum do arquivo final; workflow de plataforma gera somente artefato interno de revisão e exige que o Numa permaneça aberto sob Xvfb.
+- Decisões (com fonte): DEC-0075-B autoriza avançar Linux e Web, mas adia iOS e macOS assinado; esta fatia não inventa heads Web/iOS/macOS e não altera release pública.
+- Evidência local: teste do empacotador executado sem SDK, comparando dois tar.gz byte a byte, conferindo checksums e modo executável. Build e smoke reais ficam no CI oficial porque esta bancada não possui .NET 10.
+- Pendências / bloqueios: Linux ainda não é release e o smoke não prova instalação, salvar/reabrir nem aparelho. Web requer head/armazenamento autorizado; Apple continua bloqueado externamente conforme DEC-0075-B.
+- Próximos passos: CI do PR; depois provar salvar/reabrir no pacote Linux antes de qualquer proposta separada de publicação.
+
 ### 2026-12-21 — Codex — ECO-1107 P25 / NUM-R06 / #1192
 - Em revisão. O cliente confere o conteúdo e a revisão de uma transação pendente antes de retirá-la da fila. O contrato de transporte continua opaco. A conferência usa o formato de transação do Numa em `TypedDataSync.cs`.
 - Cinco regressões reproduzidas no núcleo com armazenamento real em pasta temporária e transporte simulado. Após a correção, 58 testes focais passaram, incluindo reabertura, cursor preservado e confirmação posterior sem novo envio.
 - Próximo passo é repetir a jornada com concessão verificada e revogação entre dispositivos.
+
+### 2026-12-22 — Codex — ECO-1107 P11/P25 / NUM-R06
+- Em revisão local sobre #1192 e a main 5b9dbca4. A chamada de Conexões de #1139 e os handoffs anteriores foram preservados.
+- O perfil privado conecta a sessão própria do Numa e só abre a fila de tabelas com concessão e confirmação. Duas telas headless, serviço HTTPS em loopback e armazenamento cifrado com chaves de teste demonstraram retomada offline, uma edição e um recibo.
+- Faltam perfil autorizado, fonte de vínculo e validação instalada em dois Android. A beta permanece fora do perfil. Revisão e integração a cargo da Mai.

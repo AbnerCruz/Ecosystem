@@ -86,3 +86,5 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0055](0055-dados-tipados-do-numa-arquivo-e-log.md) | Dados tipados do Numa: arquivo (snapshot + log de operações) atrás de interface, SQLite adiado | Proposto |
 | [0056](0056-variaveis-e-referencias-semanticas-no-numa.md) | Variáveis e referências semânticas em `.md` no Numa | Proposto |
 | [0057](0057-cliente-interno-da-conta-eco.md) | Cliente interno da Conta Eco | Aceito (ECO-DP-01, SDK interno) |
+| [0058](0058-mai-migracao-de-esquema-com-backup-previo.md) | Mai/Instituição: migração de esquema versionada com backup prévio | Proposto |
+| [0059](0059-cofre-da-conta-abi-no-numa.md) | Cofre da Conta Abi no Numa e retomada por revisão | Proposto |

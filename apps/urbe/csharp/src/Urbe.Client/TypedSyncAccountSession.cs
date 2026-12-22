@@ -9,7 +9,10 @@ namespace Urbe.Client;
 /// fail closed on replacement/revocation, and honor cancellation. This type performs no OIDC discovery.
 /// </summary>
 internal sealed record ProvisionedTypedSyncSession(TypedSyncAccountScope Scope, Uri Origin,
-    Func<CancellationToken, string?> ReadVerifiedToken);
+    Func<CancellationToken, string?> ReadVerifiedToken, BoundDocuments? Documents = null);
+
+internal sealed record BoundDocuments(string Queue, string Owner, string VaultId, string HistoryGeneration,
+    Func<SyncDelta, NoteSyncState?, bool, CancellationToken, bool> Apply);
 
 /// <summary>
 /// One account lease over a dedicated app-private queue. The host must await disposal before activating a
@@ -25,6 +28,9 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly HttpSyncAuthority _authority;
     private Task? _stopping;
+    private readonly BoundDocuments? _documents;
+    internal AccountNoteJournal? Notes { get; }
+    private event Action? NoteCommitted;
 
     public TypedSyncAccountSession(string privateQueueDirectory, ProvisionedTypedSyncSession provisioned)
     {
@@ -45,6 +51,14 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
                 { BaseAddress = origin, Timeout = TimeSpan.FromSeconds(10) };
             try
             {
+                if (provisioned.Documents is { } documents)
+                {
+                    _http.DefaultRequestHeaders.Add("X-Numa-Vault", documents.VaultId);
+                    _http.DefaultRequestHeaders.Add("X-Numa-History", documents.HistoryGeneration);
+                    Notes = new AccountNoteJournal(Path.Combine(documents.Queue, "notes"),
+                        documents.Owner + "/" + documents.HistoryGeneration);
+                    _documents = documents;
+                }
                 _authority = new HttpSyncAuthority(_http, _scope.Space, ReadToken, _lifetime.Token);
             }
             catch { _http.Dispose(); throw; }
@@ -78,7 +92,33 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     internal static DataStoreException Unavailable() =>
         new(DataErrorCode.Io, "Tabela da conta indisponível. Abra novamente pelo cofre.");
 
-    public Task<TypedSyncSummary> SyncAsync() => Run(() => _store.SyncForAccount(_authority, _scope));
+    internal bool HasPending => _store.PendingCount > 0 || Notes?.HasPending == true;
+    internal event Action? Committed
+    {
+        add { _store.Committed += value; NoteCommitted += value; }
+        remove { _store.Committed -= value; NoteCommitted -= value; }
+    }
+
+    // A local save must not wait on HTTP. The journal locks only its own durable transitions.
+    internal void SaveNote(string path, string text, bool created)
+    {
+        lock (_gate)
+        {
+            if (_stopping != null || Notes == null) throw Unavailable();
+            Notes.Save(path, text, created);
+        }
+        if (Notes.HasPending) NoteCommitted?.Invoke();
+    }
+
+    public Task<TypedSyncSummary> SyncAsync() => Run(() =>
+    {
+        // One worker, bearer check and cancellation scope for both record types.
+        var complete = Notes?.Sync(_authority, (delta, known, conflict) =>
+            _documents!.Apply(delta, known, conflict, _lifetime.Token), _lifetime.Token) ?? true;
+        _lifetime.Token.ThrowIfCancellationRequested();
+        var summary = _store.SyncForAccount(_authority, _scope);
+        return complete ? summary : summary with { Interrupted = true };
+    });
 
     /// <summary>Run a short local operation inside the lease. Do not retain store references or reenter the lease.</summary>
     public Task<T> RunLocalAsync<T>(Func<ITypedDataStore, T> operation)

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-f4-numa-auditoria-p24",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:12:23Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "doug/f4-numa-auditoria-p24-20261214",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1133",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PluginHistoryUiTests.cs",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
+    "docs/governance/handoffs/HO-20261214-f4-numa-auditoria-p24.json"
+  ],
+  "work_completed": [
+    "P24: matriz NUM-R01..R31 em docs/product-plans/numa-dinamico/auditoria-p24-20261214.md.",
+    "Cálculo: 20% de 150 vale 30, com MathPercentOfTests.",
+    "Reconciliação com a main atual: keep-both de importação (#1172) e histórico de plugin pelo caminho de mutação já estão na main; conflitos ficaram com a main. O teste de plugin afirma by=plugin:revisor.",
+    "O combinado com a main 447fb25a7 falhou: o integrador subiu UrbeBetaVersion para 2.0.0-beta.80 e PATCHNOTES ainda dizia 2.0.0-beta.79. Csproj, notas e histórico preparam a beta.80; a beta.79 foi para o histórico."
+  ],
+  "verification": [
+    {
+      "check": "Após merge da main: MathPercentOfTests, CalculatorTests, ImportKeepBothTests, teste de plugin, importação UI, patchnotes, mutação de plugin",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Core filtrado 67/67. Cliente filtrado 11/11. Urbe.Core.Tests completo 2075/2075. Check.cs 22/22. Headless não é aparelho.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
+    },
+    {
+      "check": "Urbe.Client.Tests completo nesta VM",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "Urbe.Client.Tests: 781 passaram, 4 pulados. Falhou VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames; o mesmo teste falha em origin/main nesta VM. Headless não é aparelho.",
+      "tested_commit": "f0c887483778415e22de0ef2f33cf1fe12b8bc66"
+    },
+    {
+      "check": "CI oficial do head após reconciliação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "No head 1faef3e11 os checks do PR passaram. Headless não é aparelho.",
+      "tested_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b"
+    },
+    {
+      "check": "Estado combinado com a main 447fb25a7",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "csharp-portable: EmbeddedPatchnotesComeFromCanonicalPreparedVersion esperava 2.0.0-beta.80 e as notas diziam 2.0.0-beta.79. android-runtime-smoke: device offline e teclado não abriu na fase de atualização; a jornada anterior passou. Execução https://github.com/AbnerCruz/Ecosystem/actions/runs/50812655428. Emulador não é aparelho.",
+      "tested_commit": "1faef3e11e982f7a75cc774ed2ecd31cace3fb7b"
+    },
+    {
+      "check": "Notas embutidas depois de preparar a beta.80",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion 1/1. Check.cs 22/22. Headless não é aparelho."
+    }
+  ],
+  "known_issues": [
+    "A beta.80 fica preparada neste PR para as notas acompanharem o csproj. O rascunho #1190 também prepara a beta.80.",
+    "Nada foi testado em aparelho físico. Headless e emulador não são aparelho.",
+    "Nada foi testado em aparelho físico. Headless não é aparelho.",
+    "Nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha também na main (mede reticências). Não foi alterado.",
+    "Importar imagem/PDF/áudio que já existe continua sem cópia ao lado na main; Q6 trata isso à parte.",
+    "A frase por cento por extenso fica na Q6.",
+    "NUM-R de sync, grants, banco tipado e mensagens continuam fora desta frente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Enviar a beta.80 alinhada e esperar o CI do estado combinado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/proposals/eco-retomada-20261214/PROMPT.md",
+    "docs/product-plans/numa-dinamico/dossie/10-Mandato-Numa-1.0.md",
+    "docs/product-plans/numa-dinamico/dossie/12-Requisitos-gates-e-estado-Eco.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Versões anteriores continuam só em LegacyHistory (.urbe/history.v2.json). O texto importado é outra nota, não uma segunda autoridade da mesma."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base, arquivos, testes executados e o que não foi testado."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Sem mudança de boundary, contrato Eco, formato de histórico ou ownership. O campo by do histórico já existia."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste headless e de Core estão como automated. Aparelho está em known_issues, não como validação humana pendente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Coberto na matriz só onde o teste citado foi executado nesta sessão. Ausente só com a busca descrita."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "As três correções ficam no Numa. Não houve extração para platform."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "plugin-note-history",
+      "status": "product-specific",
+      "rationale": "O histórico de Versões anteriores é do Numa. Nenhum outro produto consome PluginHost."
+    },
+    {
+      "subject": "import-keep-both",
+      "status": "product-specific",
+      "rationale": "A cópia ao lado na incorporação de documentos é do vault do Numa."
+    },
+    {
+      "subject": "percent-of-phrase",
+      "status": "product-specific",
+      "rationale": "A leitura de N% de quantidade está no calculador do Numa. Não há segundo consumidor."
+    }
+  ]
+}

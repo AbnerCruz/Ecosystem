@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-numa-p60-linux-artifact",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:40:00Z",
+  "agent": {
+    "id": "codex-numa-p60",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1113",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/p60-linux-artifact-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1213",
+  "files_changed": [
+    ".github/workflows/numa-dinamico-plataformas.yml",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/.github/ci/package-linux.sh",
+    "apps/urbe/.github/ci/test-package-linux.sh",
+    "docs/governance/handoffs/HO-20261221-numa-p60-linux-artifact.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: a main tinha head Android, head Desktop e publicação Android/Windows, mas o workflow `numa-dinamico-ci.yml` referia `numa-dinamico-plataformas.yml` sem que o arquivo existisse. Linux possuía provas históricas de execução, sem artefato de CI atual.",
+    "Implementado empacotamento Linux x64 autocontido em tar.gz, com nomes ordenados, tempo/dono/grupo fixos, gzip sem timestamp, manifesto SHA-256 dos arquivos internos e checksum do arquivo final.",
+    "Implementado workflow de revisão que compila o head Desktop para linux-x64, confere o empacotador, valida o manifesto, exige que o processo permaneça aberto por oito segundos sob Xvfb e preserva o resultado somente como artefato temporário do Actions.",
+    "A versão é lida da autoridade UrbeBetaVersion existente. O workflow não incrementa versão, não cria tag/release e não publica build de desenvolvimento."
+  ],
+  "verification": [
+    {
+      "check": "empacotador Linux determinístico",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Rodei `bash apps/urbe/.github/ci/test-package-linux.sh`: reempacotamento byte a byte, checksums, modo executável e versão inválida verificados. Os scripts servem exclusivamente ao workflow de artefato Linux para revisão."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Nenhum erro de whitespace após a correção do fim de AGENTSCHAT.md."
+    },
+    {
+      "check": "build e abertura do pacote Linux x64",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Esta bancada não possui .NET 10; o workflow oficial executará publish real e smoke Xvfb no head do PR."
+    }
+  ],
+  "known_issues": [
+    "O artefato é interno de CI, não release Linux; nenhum canal público ou atualizador foi habilitado.",
+    "O smoke prova abertura sustentada, não instalação, edição, salvar/reabrir nem qualidade percebida.",
+    "DEC-0075-B adia iOS e macOS assinado por falta de conta/runner Apple autorizados. Nenhum suporte foi alegado.",
+    "DEC-0075-B autoriza Web, mas o head e o armazenamento de vault ainda não existem. A sonda histórica não é produto e não foi promovida nesta fatia."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir PR e aguardar `numa-dinamico-plataformas` no head exato.",
+    "Após CI verde, avançar P60 com jornada automatizada de abrir vault, salvar e reabrir usando o pacote, sem publicar antes de uma fatia própria autorizada.",
+    "Tratar o head Web e sua persistência em fatia arquitetural própria conforme DEC-0075-B; manter Apple como bloqueio externo explícito."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/urbe/AGENTS.md",
+    "docs/adr/0032-urbe-ui-nativa-sem-webview.md",
+    "docs/governance/addenda/ADD-0020-urbe-e-a-1-8-4-nativo-sem-web.md",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0075.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/definition-of-done.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O nome do artefato deriva da única versão canônica já existente; o script não cria outra autoridade de versão."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Branch, base, arquivos, verificações, limites e próxima ação estão registrados neste handoff."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADR-0032, DEC-0075 e documentação de distribuição foram lidas diretamente."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A fatia usa a versão do Urbe e não altera versão ou release de outro Product."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Build/smoke Linux não são descritos como aparelho, instalação ou validação humana."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Somente o teste local realmente executado é marcado passed; build/smoke permanecem pending até CI."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "O pacote Linux é produzido diretamente pelo Product, sem dependência do Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-linux-package",
+      "status": "product-specific",
+      "rationale": "Empacotamento e nome de asset pertencem ao Urbe/Numa; não foi criada abstração compartilhada sem segundo consumidor."
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-transferencia-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T15:25:33Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-numa-migration-1222",
+  "base_commit": "0f56c88ab22f68c68ed4f5b9b94b8e0a030ea8bb",
+  "commit": "7d72803f12f89a3dc90b16cb13af6c55338f8e5a",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Backup, persistência, restauração e isolamento da conta. Integração sujeita a revisão."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Restore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
+    "apps/urbe/csharp/src/Urbe.Client/DocumentTreeRestore.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FirstRunView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.FirstRun.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.LocalRestore.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NativeMessagesSession.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/ImportPipeline.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultArchive.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultCompatibility.cs",
+    "apps/urbe/csharp/src/Urbe.Core/VaultExportManifest.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/DocumentTreeRestoreTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ExportUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FirstRunBackupUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TransferExportUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/VaultArchiveTypedDataTests.cs",
+    "docs/governance/handoffs/HO-20261222-numa-transferencia-mensagens.json",
+    "tests/P11Numa/probe-abihub-transition.py",
+    "tests/P11Numa/test-probe-abihub-transition.py"
+  ],
+  "work_completed": [
+    "Reaproveita #1146 para criar uma cópia local, inclusive na primeira abertura, sem adotar dados na conta. Exportar recusa diário incompleto sem repará-lo.",
+    "A sonda de leitura distingue uma atualização no canal beta de uma instalação independente pelo AbiHub. As betas públicas 79 e 81 compartilham o certificado de desenvolvimento.",
+    "O menu Mensagens consome um participante específico com autorização própria. Preserva paginação, autoria e encerramento da sessão. Não habilita o serviço operacional."
+  ],
+  "verification": [
+    {
+      "check": "Assinantes da beta e sonda Android",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "90e9946aa57439609d95127a3ebc2c7fa3abf22c",
+      "evidence": "AAPT2 e apksigner 37.0.0 das betas 79 e 81. Pacote app.urbe.csharp e códigos 2000079 e 2000081, assinante único v2/v3 de desenvolvimento. Dois testes de parser da mesma árvore de sonda."
+    },
+    {
+      "check": "Primeira abertura e diretório ocupado",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "32cf3c0af3c24331e05ffd914743bc95f126a761",
+      "evidence": "FirstRun_RestoresBetaAsSeparateLocalCopyBeforeOpeningAnyFolder passou com seletor descartável e banco real, cancelamento, recusa da origem, seleção explícita e reabertura."
+    },
+    {
+      "check": "Árvore sem pasta atual",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8613a9ec6e33532cb8e4f3582f553b4a110359c1",
+      "evidence": "FirstUseStagesPrivatelyAndKeysTablesOnlyByTheNewTree passou, com provedor em memória. Fontes do armazenamento e métodos do seletor compilados contra referências Android, sem empacotar."
+    },
+    {
+      "check": "Histórico e conversa com outro participante",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "783d979a2771bc6d51eefd9cbe26cab3e7f4e698",
+      "evidence": "Resposta imediata ficava em Consultando conversas. Após aguardar o fechamento do menu, P32_MenuLoadsOrderedHistoryOnceAndClosesOnAccountEnd passou. A janela headless 390 × 780 enviou uma resposta ao servidor 0.1.1 em loopback e o outro participante confirmou ordem, corpo e autoria."
+    },
+    {
+      "check": "Exportação sem truncamento e leitura da cópia",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7d72803f12f89a3dc90b16cb13af6c55338f8e5a",
+      "evidence": "Export_DoesNotRepairOrIgnoreATornTableLogWhenTheTableIsClosed passou. O mesmo caso alterava a origem em 8613a9ec. Processos isolados de beta e candidata conferiram conteúdo, tabela canônica, reexportação antes de abrir o painel e edição independente."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem APK novo ou prova Android, App Link, SAF real, consentimento, SSO ou publicação. Os testes exercitam os clientes compartilhados em Linux.",
+    "A recuperação é local. Não adota o histórico da beta no Sync. O teste de Mensagens usa credencial sintética independente por participante e não prova emissão pelo IdP."
+  ],
+  "blockers": [
+    "Faltam identidade de distribuição e rota assinada autorizadas para o Numa, associação e autorização de catálogo no AbiHub. A beta não é a identidade de produção.",
+    "Faltam a origem, a instância e a concessão verificável própria de Mensagens ligando o sujeito da Conta Abi ao participante do serviço."
+  ],
+  "next_actions": [
+    "Revisão crítica pela Mai e pelo fluxo oficial. Conferir os dois APKs no Android autorizado, restaurar em pasta nova e validar a sessão real e o serviço antes de qualquer promoção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/eco/13-Numa.md",
+    "docs/governance/addenda/ADD-0025-urbe-beta-2-0-nativa.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-003",
+      "evidence": "Os dados locais e o trabalho offline não dependem de sessão."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Commits, evidências locais e validações pendentes estão separados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A validação humana e o Android instalado continuam pendentes."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Sem alteração de versão, canal, assinatura ou autorização de entrega."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Publicação, identidade e concessão são autoridades distintas."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Mensagens usa o contrato existente, sem importar o app Mai."
+    }
+  ]
+}

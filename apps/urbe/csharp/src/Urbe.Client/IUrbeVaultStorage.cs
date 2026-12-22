@@ -587,5 +587,11 @@ public interface IUrbeVaultStorage
     static IReadOnlySet<string> WritableExtensions => VaultTextFiles.Extensions;
 }
 
+/// <summary>Creates a new note in the already approved vault session and existing destination folder.</summary>
+public interface ISessionNoteStorage : IUrbeVaultStorage
+{
+    Task CreateInSessionAsync(string vaultKey, string path, string content, CancellationToken cancellationToken);
+}
+
 /// <summary>A file read for its preview: its size, and its bytes when they were within the limit asked.</summary>
 public sealed record VaultFileRead(long Size, byte[]? Bytes);

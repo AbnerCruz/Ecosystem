@@ -95,6 +95,8 @@ public static class ImportPipeline
             if (!VaultExportManifestCodec.Verify(manifest, files.Values).Ok)
                 throw new InvalidDataException("O backup não confere com seu manifesto.");
         }
+        if (manifest?.TypedData is not null || manifest?.Semantics is not null)
+            throw new InvalidDataException("Este backup contém tabelas ou declarações. A importação comum ainda não restaura esses dados. Guarde o backup completo.");
         var backup = UnpackBackup(ref files, out var absent);
         if (files.Count == 0 && absent.Count == 0) throw new InvalidDataException("Nenhum documento encontrado.");
         foreach (var file in files.Values.Concat(sourceConflicts.Values.SelectMany(c=>c)).Where(f => IsText(f.Path)))

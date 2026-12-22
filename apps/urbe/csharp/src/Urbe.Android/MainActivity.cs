@@ -83,6 +83,9 @@ public sealed class UrbeAndroidApplication : AvaloniaAndroidApplication<UrbeApp>
         ConfigChanges.KeyboardHidden | ConfigChanges.Density)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
+#if URBE_P25_NETWORK_CHECK
+    private TableNetworkCheck? _tableNetwork;
+#endif
     private const int OpenVaultTreeRequest = 8416;
     private const int SpeechRequest = 8417;
     private const int AiNotificationPermissionRequest = 8418;
@@ -90,6 +93,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     public static bool IsVisibleToUser { get; private set; }
     /// <summary>The intent extra the home-screen widget sets to start a quick voice note (UC-56).</summary>
     public const string VoiceExtra = "urbe.voice";
+    private bool _persistFolderGrant;
     private TaskCompletionSource<AndroidUri?>? _folderPicker;
     private TaskCompletionSource<string?>? _speech;
     public static MainActivity? Current { get; private set; }
@@ -97,6 +101,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         Current = this;
+#if NUMA_IDENTITY_PILOT
+        AndroidNumaLogin.Register(this, () => IsVisibleToUser ? Current : null);
+#endif
         base.OnCreate(savedInstanceState);
         // Avalonia owns both physical Back and predictive gestures; consume only when Urbe navigates.
         BackRequested += (_, e) => { if (UrbeApp.ActiveView?.HandleSystemBack() == true) e.Handled = true; };
@@ -233,11 +240,20 @@ public sealed class MainActivity : AvaloniaMainActivity
         ShowRequestedAssistant();
         // what was deleted or created in the folder while the app was away shows now (1:1 with the device)
         UrbeApp.RefreshOnForeground();
+#if NUMA_IDENTITY_PILOT
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => UrbeApp.ActiveView?.ResumeDeviceLogin());
+#endif
+#if URBE_P25_NETWORK_CHECK
+        _tableNetwork ??= TableNetworkCheck.Start(this, UrbeApp.ActiveView);
+#endif
     }
 
     protected override void OnPause()
     {
         IsVisibleToUser = false;
+#if URBE_P25_NETWORK_CHECK
+        Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
+#endif
         UiStallWatch.Pause();
         UrbeApp.FlushPendingOnBackground();
         base.OnPause();
@@ -245,6 +261,9 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     protected override void OnDestroy()
     {
+#if URBE_P25_NETWORK_CHECK
+        Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
+#endif
         if (ReferenceEquals(Current, this))
         {
             Current = null;
@@ -255,10 +274,11 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnDestroy();
     }
 
-    public Task<AndroidUri?> PickVaultFolderAsync()
+    public Task<AndroidUri?> PickVaultFolderAsync(bool persist = true)
     {
         if (_folderPicker is not null)
             throw new InvalidOperationException("Já existe uma seleção de pasta em andamento.");
+        _persistFolderGrant = persist;
         _folderPicker = new TaskCompletionSource<AndroidUri?>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -306,7 +326,7 @@ public sealed class MainActivity : AvaloniaMainActivity
             if (!allowed.HasFlag(ActivityFlags.GrantReadUriPermission) ||
                 !allowed.HasFlag(ActivityFlags.GrantWriteUriPermission))
                 throw new UnauthorizedAccessException("A pasta precisa autorizar leitura e gravação.");
-            ContentResolver!.TakePersistableUriPermission(data.Data, allowed);
+            if (_persistFolderGrant) ContentResolver!.TakePersistableUriPermission(data.Data, allowed);
             pending.TrySetResult(data.Data);
         }
         catch (Exception exception) { pending.TrySetException(exception); }

@@ -15,6 +15,8 @@ public readonly record struct PreviewFrameSnapshot(
     public double WorstFrameMilliseconds { get; init; }
     /// <summary>Quadros cujo intervalo supera tanto 1,75x a mediana quanto a mediana + 2 ms.</summary>
     public int HitchFrames { get; init; }
+    /// <summary>Quadros cujo intervalo supera o orçamento de 60 Hz (~16,7 ms). Usado pelo alerta LUN-R08.</summary>
+    public int Budget60Frames { get; init; }
 }
 
 /// <summary>
@@ -79,7 +81,7 @@ public sealed class PreviewFrameStatistics
             if (_count == 0) return default;
             double seconds = 0, cpu = 0, calls = 0, triangles = 0, alloc = 0;
             double updates = 0, draws = 0, steps = 0;
-            int slow = 0, phased = 0;
+            int slow = 0, budget60 = 0, phased = 0;
             // Até 600 intervalos; o buffer na pilha evita GC mesmo com o painel aberto.
             Span<double> intervals = stackalloc double[_count];
             for (int i = 0; i < _count; i++)
@@ -99,6 +101,7 @@ public sealed class PreviewFrameStatistics
                     steps += frame.Steps;
                 }
                 if (frame.Elapsed > 1.0 / 30) slow++;
+                if (frame.Elapsed > 1.0 / 60) budget60++;
             }
             intervals.Sort();
             double median = (_count & 1) != 0
@@ -121,7 +124,8 @@ public sealed class PreviewFrameStatistics
                 P50FrameMilliseconds = median * 1000,
                 P95FrameMilliseconds = intervals[p95Index] * 1000,
                 WorstFrameMilliseconds = intervals[_count - 1] * 1000,
-                HitchFrames = hitches
+                HitchFrames = hitches,
+                Budget60Frames = budget60,
             };
         }
     }

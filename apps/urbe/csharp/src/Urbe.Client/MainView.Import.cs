@@ -40,21 +40,26 @@ public sealed partial class MainView
         _importBusy = true;
         try
         {
-            var mode = await Dialogs.ChooseAsync("O que deseja importar?",
+            List<DialogItem> options =
             [
                 new DialogItem("Arquivos", UrbeTheme.Icons.Upload, "Selecione um ou vários arquivos. O Numa identifica automaticamente o conteúdo."),
                 new DialogItem("Pasta inteira", UrbeTheme.Icons.Folder, "Selecione um vault ou uma pasta com seus documentos.")
-            ]);
+            ];
+            if (CanRestoreToDevice)
+                options.Add(new DialogItem("Restaurar em nova pasta", UrbeTheme.Icons.Restore,
+                    "Escolha um ZIP do Numa e uma pasta local para criar outro cofre com as notas e tabelas."));
+            var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);
             if (mode is null) return;
             ImportSelection? selection;
-            try { selection = await PickImportAsync(mode == 1); }
+            try { selection = await PickImportAsync(mode == 1, mode == 2); }
             catch (Exception ex)
             {
                 await Dialogs.AlertAsync("Não foi possível abrir a seleção", StorageProblems.Explain(ex));
                 return;
             }
             if (selection is null) return;
-            await ImportSelectionAsync(selection, folder);
+            if (mode == 2) await RestoreLocalCopyAsync(selection);
+            else await ImportSelectionAsync(selection, folder);
         }
         finally { _importBusy = false; }
     }
@@ -332,7 +337,7 @@ public sealed partial class MainView
         if (await _vault!.ReloadAsync() is { } snapshot) await ShowVaultAsync(snapshot);
     }
 
-    private async Task<ImportSelection?> PickImportAsync(bool folder)
+    private async Task<ImportSelection?> PickImportAsync(bool folder, bool backup = false)
     {
         if (ImportPicker is not null) return await ImportPicker(folder);
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return null;
@@ -354,7 +359,7 @@ public sealed partial class MainView
         }
         else
         {
-            var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Importar arquivos", AllowMultiple = true });
+            var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = backup ? "Restaurar backup (.zip)" : "Importar arquivos", AllowMultiple = !backup });
             foreach (var file in picked) sources.Add(new ImportSource(file.Name, async _ => await file.OpenReadAsync()));
         }
         return sources.Count == 0 ? null : new ImportSelection(sources, folder);

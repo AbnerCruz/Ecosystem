@@ -1,11 +1,17 @@
-# Relatório de testes (03/12/2026)
+# Relatório de testes
 
-## Resumo do que foi provado e de como
+## Baseline atual (2026-12-21)
 
 | Verificação | Tipo | Resultado |
 |---|---|---|
-| Suíte de aceitação (`tests/Institution.Tests`) | automatizado, headless | **46/46**. O modelo de IA é roteirizado e está marcado como SIMULADO nos testes. |
-| Varredura do catálogo: todo comando de consulta numa instância com dados | automatizado | passa (incluído nos 46) |
+| Suíte de aceitação (`tests/Institution.Tests`) | automatizado, headless | **93 total** no commit `addcf51ca` (`origin/main`): `dotnet test tests/Institution.Tests/Institution.Tests.csproj --nologo` → 88 passou, 5 pulados (`SandboxTests` ×3 e `ExtensionTests` ×2: bubblewrap indisponível neste host). O modelo de IA é roteirizado e está marcado como SIMULADO nos testes. Linux/CI ≠ aparelho Android (NN-017/ADD-0035). |
+| Varredura do catálogo: todo comando de consulta numa instância com dados | automatizado | passa (incluído nos 93) |
+
+## Histórico 03/12/2026
+
+| Verificação | Tipo | Resultado |
+|---|---|---|
+| Suíte de aceitação (registro original) | automatizado, headless | Na data, o relatório citava 46 casos; o número canônico passou a ser o baseline acima. |
 | `web.fetch` em URL pública real (`https://example.com`) | servidor real, rede real | 200 + texto + sha256 |
 | Bloqueio de SSRF (`169.254.169.254`) | servidor real | `egress_denied` |
 | Pacote self-contained `linux-x64`: extrair → `serve` → `/ready` | servidor real | ok, sem .NET instalado |

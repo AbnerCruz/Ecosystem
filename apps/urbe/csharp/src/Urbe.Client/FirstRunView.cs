@@ -19,6 +19,7 @@ public sealed class FirstRunView : Grid
 
     /// <summary>Escolher pasta: the host opens the folder picker; true when a vault was opened.</summary>
     public Func<Task<bool>>? ChooseFolder { get; set; }
+    public Func<Task>? RestoreBackup { get; set; }
     /// <summary>A theme chosen (its id); the host saves it in Personalização/tema.json.</summary>
     public Func<string, Task>? ChooseTheme { get; set; }
     /// <summary>Done: true when the person asked to connect a model now.</summary>
@@ -51,7 +52,11 @@ public sealed class FirstRunView : Grid
             case 0:
                 Title("Bem-vindo ao Numa");
                 Text("Suas notas são arquivos Markdown numa pasta sua, que você pode abrir em qualquer programa. Escolha a pasta das notas, ou crie uma nova pelo seletor.");
-                Text("Dica: guarde uma cópia da pasta de vez em quando (Configurações → Exportar tudo).");
+                if (RestoreBackup is { } restore)
+                {
+                    Text("Já usa a beta? Mantenha o app e a pasta original. Restaure o ZIP em uma pasta vazia separada e confira a cópia antes de mudar.");
+                    Buttons(("Restaurar backup (.zip)", false, restore));
+                }
                 Buttons(("Escolher pasta", true, async () =>
                 {
                     if (ChooseFolder is not null && await ChooseFolder()) Show(1);

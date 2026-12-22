@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l1-r16-build-record",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T14:33:28Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l1-r16",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-16",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l1-r16-build-record-20261221",
+  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1219",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/BuildRecord.cs",
+    "apps/lunet2d/src/Lunet.Core/BuildRecordStore.cs",
+    "apps/lunet2d/src/Lunet.Core/GameBuildPipeline.cs",
+    "apps/lunet2d/src/Lunet.Core/OfflineGameApkBuilder.cs",
+    "apps/lunet2d/src/Lunet.Compiler/GameCompiler.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/src/Lunet.Host/WorkspaceSession.cs",
+    "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
+    "apps/lunet2d/src/Lunet.Android/MainActivity.GameBuild.cs",
+    "apps/lunet2d/tests/Lunet.Tests/BuildRecordTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientSpriteTests.cs",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r16-build-record.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Criados BuildRecord (imutável, JSON, núcleo canônico sem BuiltAtUtc), BuildRecordStore (.lunet/builds/{PlayableRevision.Key}.json + latest.json, escrita atômica própria) e GameBuildPipeline em Lunet.Core.",
+    "FATO OBSERVADO: ApkView.BuildAsync persiste o único BuildRecord da casca com PackageToolchainIdentity; ShellActivity.PackageGameApk só empacota e devolve GameApkBuildResult (sem CompleteBuild). MainActivity.RunLocalGameBuild grava no caminho legado com o mesmo helper de nome/toolchain.",
+    "FATO OBSERVADO (Pity): GameCompiler.WithDeterministic(true); OfflineGameApkBuilder com timestamps DOS fixos no Local File Header e no Central Directory das entradas preservadas; ordem canônica do CD; StableAssemblyName(GameId) unificado entre WorkspaceSession e MainActivity/ApkView.",
+    "FATO OBSERVADO: BuildRecordTests cobre persistência por Key, APK byte-idêntico, StableAssemblyNameUnifiesWorkspaceAndPackagePaths, WriteStoredEntry DOS fixos e PreservedTemplateEntriesNormalizeLocalAndCentralTimestamps.",
+    "FATO OBSERVADO: Não foram tocados keystore/jks/pem, AndroidGameApkSigner, AndroidKeystoreVault, ProjectStore, AtomicFile, AutosaveJournal, Lunet.Framework/Storage, Lunet.Android.csproj, GitAccount, AGENTS.md, LICENSE, ROADMAP.md, AgentsChat.md nem ApkView.SetPackage."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests (inclui BuildRecordTests)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1562, failed 0, succeeded 1562. SDK 10.0.405. BuildRecordTests: 8/8."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff vs origin/main + working tree> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (NN-017 / ADD-0035). Empacotamento com Android Keystore, fingerprint real no dispositivo e instalação do APK não foram validados neste host.",
+    "FATO OBSERVADO: o template mínimo dos testes cobre patchers/assinatura v2; o game-runtime.apk de produção continua validado pelo smoke/CI de APK existente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes.",
+    "Frentes L1 paralelas (R14 ledger, R17 chave, R19 verificação, R21 identidade/SetPackage) permanecem fora deste escopo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/product-plans/lunet2d/06-Arquitetura-dados-e-portabilidade.md",
+    "docs/product-plans/lunet2d/07-Integracoes-seguranca-e-direitos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/lunet2d/src/Lunet.Core/OfflineGameApkBuilder.cs",
+    "apps/lunet2d/src/Lunet.Core/PlayableRevision.cs",
+    "apps/lunet2d/src/Lunet.Compiler/GameCompiler.cs"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "BuildRecord em .lunet/builds/{PlayableRevision.Key}.json é a autoridade por revisão; latest.json é ponteiro; BuiltAtUtc fora do núcleo canônico; casca grava BuildRecord uma única vez."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sem dependência de Hub, conta ou rede; build offline local."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-lunet-l1-r16-build-record com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas do dossiê Lunet e AGENTS lidas diretamente; achados Pity aplicados no mesmo PR."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que CI/Linux headless não é DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1562 testes e Check 22/22 registrados com comando; sem alegar aparelho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "BuildRecord e pipeline ficam no Product Lunet; distribuição do jogo não exige Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "build-record-game-build-pipeline",
+      "status": "product-specific",
+      "rationale": "Proveniência de build de jogo offline é domínio do Lunet (LUN-R16); sem segundo consumidor real nem extração para platform/."
+    }
+  ]
+}

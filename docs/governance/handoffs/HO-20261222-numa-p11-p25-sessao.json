@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-p11-p25-sessao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T13:02:44Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/1192-numa-p11-p25",
+  "base_commit": "4aed036d2693f7e5f8796504367b0e2cb6aba0ed",
+  "commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Sessão nativa e fila de dados de conta no perfil privado do Numa. A ativação requer provisionamento e validação independentes."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/Directory.Build.props",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidNumaLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidRefreshStore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
+    "apps/urbe/csharp/src/Urbe.Android/NumaRefreshStore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.DiskMirror.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataTableView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountTablesResumeUiTests.cs",
+    "apps/urbe/csharp/tests/probes/TableNetworkCheck.cs",
+    "docs/governance/handoffs/HO-20261222-numa-p11-p25-sessao.json",
+    "tests/P11Numa/BrowserChecks.cs",
+    "tests/P11Numa/P11Numa.csproj",
+    "tests/P11Numa/Program.cs",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/RefreshStoreChecks.cs",
+    "tests/P11Numa/verify-feed.sh"
+  ],
+  "work_completed": [
+    "A composição local 4aed036d2693f7e5f8796504367b0e2cb6aba0ed reaplica #1192 669f20029f5d0190814de3c02ab491f7ce8993ea à main 5b9dbca4a54915c405f588b6c49b5443dd57b8fc. Preserva a consulta de links quebrados de #1139, o histórico de coordenação e a versão original da main. Os handoffs anteriores de #1192 continuam com a proveniência original.",
+    "ECO-1107 / NUM-R06. Consumidor do SDK de #1173, PKCE em navegador, retorno específico verificado, cofre próprio, retomada e saída local. Sinal de commit durável e retorno ao primeiro plano usam a mesma fila. A conta e a concessão para tabelas são verificadas separadamente.",
+    "As fontes c0f5d085 e f2f391cf vieram da execução anterior. A confirmação do servidor 4a8496f6 foi usada somente na prova separada, sobre concessões sintéticas pré-existentes."
+  ],
+  "verification": [
+    {
+      "check": "Numa P11/P25 em dois clientes com serviço local HTTPS",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+      "evidence": "Urbe.Client.Tests / P25_AccountOnTwoDevices, Avalonia headless, Linux x64, .NET 10.0.405. A tabela local permaneceu privada. A criação disparou o envio e a edição offline reteve txId e diário. O retorno ao primeiro plano enviou sem toque. O segundo cliente leu uma linha. SQLite confirmou uma linha de log e um recibo aceito para a edição. Logout, concessão retirada e audiência divergente não enviaram dados."
+    },
+    {
+      "check": "Retomada de sessão e perda de acesso",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+      "evidence": "Arquivo cifrado NumaRefreshStore com chaves descartáveis. Uma resposta 503 conservou a sessão para nova renovação. A credencial rotacionou uma vez sem reabrir o navegador. Saída pelo menu e invalid_grant limparam o armazenamento e impediram nova entrada silenciosa."
+    },
+    {
+      "check": "Integração Android e perfil privado",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+      "evidence": "Três fontes nativas contra Mono.Android e Java.Interop em .NET 10. MSBuild portátil sem conta no normal, beta, Debug e emulador, com Ecosystem.Identity.Client [0.1.0] no perfil privado. A preparação recusou nove entradas inválidas e o alvo ValidateNumaIdentityProfile isolado aceitou o registro sintético correspondente e recusou ausência e divergência em cada um dos sete campos. Nenhum APK foi gerado."
+    },
+    {
+      "check": "Integridade da composição",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+      "evidence": "git diff --check e comparação do delta de #1192 com a main. Em MainView.cs foi mantida a chamada index.Unresolved de #1139. Nenhuma alteração de pacote SDK, workflow, versão ou de servidor."
+    },
+    {
+      "check": "Ciclo do navegador e do arquivo cifrado",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2a8d992e05eb2f3dd69f43af7b43438bb4a38c83",
+      "evidence": "BrowserChecks, Program e RefreshStoreChecks compilados em projeto descartável contra as bibliotecas da prova para não copiar runtimes de outros sistemas. Cancelamento, retorno tardio, troca de credencial, arquivo alterado, perda de chave, isolamento e limpeza após sair foram conferidos."
+    }
+  ],
+  "known_issues": [
+    "Falta validação humana e instalada da assinatura, do App Link verificado pelo Android, do SSO após login no Hub, do Keystore após reinício, de duas instalações e da revogação real. A prova usou navegador, emissor e chaves de teste.",
+    "O perfil normal e a beta continuam fora da composição. Sem sinal Android autorizado no perfil de uso, uma fila que já falhou e não recebe novas mudanças aguarda retorno ao primeiro plano ou sincronização explícita.",
+    "O recorte sincroniza tabelas da conta. O cofre local, notas e anexos não são adotados. Retomada de histórico incerto após restauração depende da reconciliação autorizada."
+  ],
+  "blockers": [
+    "Sem registro de cliente Numa, audience, retorno exclusivo e identidade Android aprovados e instalados. Sem fonte operacional do vínculo cofre opaco / espaço, concessão offline cancelável ou serviço de confirmação implantado."
+  ],
+  "next_actions": [
+    "Mai revisa a composição sobre #1192. Manter o perfil inativo até validar o provisionamento e a jornada Android com as autoridades de identidade, de acesso e de distribuição."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O emissor e o serviço continuam sendo as autoridades. A sessão e o vínculo de sincronização são independentes."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Pacote verificado da plataforma. Sem dependência do código do Hub."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Abertura e edição local continuam sem conta ou Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Base, código, pendências e reprodutor identificados no checkpoint privado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Compilação de fontes Android e execução headless não certificam o APK no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Dupla abertura, renovação de sessão e recibo foram conferidos somente no ambiente descartável."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Não há requisito de instalação do Hub para o editor. A distribuição continua sob o fluxo oficial."
+    }
+  ]
+}

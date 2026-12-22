@@ -30,6 +30,7 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
     private readonly object _touchGate = new();
     private readonly Queue<TouchPoint> _edges = new();
     private readonly AutoResetEvent _wake = new(false);
+    private readonly Action<FrameSample>? _recordFrame;
     private readonly int _width, _height;
     private readonly Thread _renderer;
     private WriteableBitmap? _bitmap;
@@ -39,8 +40,10 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
     private long _frames;
     private string _backend = "GPU · wgpu";
 
-    public DesktopWgpuPreview(CompileResult compiled, LunetProject project, Action<string> fault, Action<string> log)
+    public DesktopWgpuPreview(CompileResult compiled, LunetProject project, Action<string> fault, Action<string> log,
+        Action<FrameSample>? recordFrame = null)
     {
+        _recordFrame = recordFrame;
         (_width, _height) = project.Manifest.Orientation == "landscape" ? (640, 360) : (360, 640);
         View = new Grid { Children = { _image, _profile } };
         _image.PointerPressed += (_, e) =>
@@ -189,7 +192,9 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
                         backend.CopyScreenRgba(rgba);
                         double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                         int draws = backend.FrameDrawCalls, tris = backend.FrameTriangles;
-                        UiDispatcher.UIThread.Post(() => Present(rgba, frame, elapsedMs, draws, tris));
+                        double updateMs = host.LastUpdateCpuMilliseconds, drawMs = host.LastDrawCpuMilliseconds;
+                        int steps = host.LastUpdateSteps;
+                        UiDispatcher.UIThread.Post(() => Present(rgba, frame, elapsedMs, draws, tris, updateMs, drawMs, steps));
                     }
                     catch
                     {
@@ -204,7 +209,8 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
         finally { host.Stop(); }
     }
 
-    private unsafe void Present(byte[] pixels, long frame, double elapsed, int draws, int triangles)
+    private unsafe void Present(byte[] pixels, long frame, double elapsed, int draws, int triangles,
+        double updateMs, double drawMs, int steps)
     {
         try
         {
@@ -219,6 +225,8 @@ internal sealed class DesktopWgpuPreview : IGpuGamePreview
             }
             _image.Source = _bitmap;
             _image.InvalidateVisual();
+            // Feed the shared Desempenho window (FrameStats → PreviewProfilerReport); overlay stays a short live hint.
+            _recordFrame?.Invoke(new FrameSample(elapsed, updateMs, drawMs, steps, draws, triangles, 0, HasGpuCounters: true));
             if (_profile.IsVisible) _profile.Text = $"{Backend} · {frame} · {elapsed:0.0} ms CPU + leitura · {draws} draws · {triangles} triângulos";
         }
         finally

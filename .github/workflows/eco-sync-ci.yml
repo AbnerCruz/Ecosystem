@@ -1,0 +1,34 @@
+name: eco-sync-ci
+
+# Read-only laboratory checks. No deployment, signing or operational identity.
+on:
+  pull_request:
+    paths:
+      - 'platform/eco-sync/**'
+      - '.github/workflows/eco-sync-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'platform/eco-sync/**'
+      - '.github/workflows/eco-sync-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: platform/eco-sync
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Eco Sync laboratory tests
+        run: dotnet test --project tests/Ecosystem.Sync.Tests/Ecosystem.Sync.Tests.csproj

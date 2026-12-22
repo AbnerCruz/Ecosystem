@@ -1,0 +1,7 @@
+{
+  "product": "lunet2d",
+  "version": "0.0.1-dev.1000631",
+  "head": "2efd3b342fa8a0128f1d2a427fa20adacdc65f62",
+  "workflow": "lunet2d-release.yml",
+  "tag": "lunet2d-v0.0.1-dev.1000631"
+}

@@ -29,6 +29,16 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
 
     public static SqliteAuthorization OpenExisting(string databasePath) => new(databasePath, initialize: false);
 
+    internal static SqliteAuthorization OpenForPreflight(string databasePath) =>
+        new(new SqliteConnectionStringBuilder(NumaSyncOffline.ReadOnlyOfflineConnectionString(databasePath)));
+
+    private SqliteAuthorization(SqliteConnectionStringBuilder settings)
+    {
+        _connectionString = settings.ToString();
+        using var existing = Open();
+        ValidateExisting(existing);
+    }
+
     private SqliteAuthorization(string databasePath, bool initialize)
     {
         var path = Path.GetFullPath(databasePath);
@@ -49,11 +59,14 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         else
         {
             using var existing = Open();
-            Exec(existing, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
+            ValidateExisting(existing);
         }
     }
 
-    private SqliteConnection Open(string? connectionString = null)
+    private static void ValidateExisting(SqliteConnection existing) =>
+        Exec(existing, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
+
+    internal SqliteConnection Open(string? connectionString = null)
     {
         var c = new SqliteConnection(connectionString ?? _connectionString);
         try
@@ -69,9 +82,13 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         }
     }
 
-    private static int Exec(SqliteConnection c, string sql, params (string Name, object? Value)[] p)
+    private static int Exec(SqliteConnection c, string sql, params (string Name, object? Value)[] p) =>
+        Exec(c, null, sql, p);
+
+    private static int Exec(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object? Value)[] p)
     {
         using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = sql;
         foreach (var (n, v) in p) cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
         return cmd.ExecuteNonQuery();
@@ -91,8 +108,11 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         if (!Enum.IsDefined(access)) throw new ArgumentOutOfRangeException(nameof(access));
         if (!Validation.Token(space, 64)) throw new ArgumentException("espaço inválido", nameof(space));
         using var c = Open();
-        Exec(c, "INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,$a,$b,$n) ON CONFLICT(subject,space) DO UPDATE SET access=$a, granted_by=$b, at=$n",
+        using var tx = c.BeginTransaction();
+        Exec(c, tx, "INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,$a,$b,$n) ON CONFLICT(subject,space) DO UPDATE SET access=$a, granted_by=$b, at=$n",
             ("$s", subject), ("$p", space), ("$a", access == SpaceAccess.ReadWrite ? "rw" : "r"), ("$b", by), ("$n", Now()));
+        SqliteNumaVaultBindings.InvalidateWithoutWriteAccess(tx, subject, space);
+        tx.Commit();
     }
 
     /// <summary>
@@ -163,7 +183,11 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     public bool Revoke(string subject, string space)
     {
         using var c = Open();
-        return Exec(c, "DELETE FROM grants WHERE subject=$s AND space=$p", ("$s", subject), ("$p", space)) > 0;
+        using var tx = c.BeginTransaction();
+        var revoked = Exec(c, tx, "DELETE FROM grants WHERE subject=$s AND space=$p", ("$s", subject), ("$p", space)) > 0;
+        SqliteNumaVaultBindings.InvalidateWithoutWriteAccess(tx, subject, space);
+        tx.Commit();
+        return revoked;
     }
 
     public IReadOnlyDictionary<string, SpaceAccess> For(string subject)
@@ -191,7 +215,10 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     {
         RequireToken(value, kind);
         using var c = Open();
-        Exec(c, "INSERT OR IGNORE INTO revocations(kind,value,at) VALUES($k,$v,$n)", ("$k", kind), ("$v", value), ("$n", Now()));
+        using var tx = c.BeginTransaction();
+        Exec(c, tx, "INSERT OR IGNORE INTO revocations(kind,value,at) VALUES($k,$v,$n)", ("$k", kind), ("$v", value), ("$n", Now()));
+        if (kind == "subject") SqliteNumaVaultBindings.InvalidateSubject(tx, value);
+        tx.Commit();
     }
 
     public bool IsRevoked(string subject, string? sessionId, string? tokenId)
@@ -229,34 +256,68 @@ public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
         try
         {
             c.Open();
-            using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('spaces','records','log')";
-            if (Convert.ToInt64(cmd.ExecuteScalar()) == 3) return c;
+            if (HasKnownSchema(c)) return c;
         }
         catch (SqliteException) { }
         c.Dispose();
         return null;
     }
 
+    internal static bool HasKnownSchema(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','spaces','records','log','receipts')";
+        if (Convert.ToInt64(command.ExecuteScalar()) != 5) return false;
+        command.CommandText = "SELECT v FROM meta WHERE k='schema'";
+        return command.ExecuteScalar() is string value && int.TryParse(value, out var version) &&
+               version is >= 1 and <= SyncStore.SchemaVersion;
+    }
+
     public bool? HasHistory(string space)
     {
         using var c = OpenKnown();
-        if (c is null) return null;
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p UNION ALL SELECT 1 FROM spaces WHERE space=$p AND head_seq > 0 LIMIT 1";
-        cmd.Parameters.AddWithValue("$p", space);
-        return cmd.ExecuteScalar() is not null;
+        return c is null ? null : ReadHistory(c, space);
+    }
+
+    // On a stopped instance, an ordinary read-only WAL connection can create empty sidecars.
+    // Reuse the offline preflight reader and reject any pending SQLite journal before opening.
+    internal static void CheckOffline(string path)
+    {
+        using var history = new SqliteConnection(NumaSyncOffline.ReadOnlyOfflineConnectionString(path));
+        history.Open();
+        if (!HasKnownSchema(history) || ReadHistory(history, "configuration-check") is null)
+            throw new InvalidOperationException("Missing or unsupported history schema.");
+    }
+
+    private static bool? ReadHistory(SqliteConnection c, string space)
+    {
+        try
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM log WHERE space=$p UNION ALL SELECT 1 FROM records WHERE space=$p UNION ALL SELECT 1 FROM receipts WHERE space=$p UNION ALL SELECT 1 FROM spaces WHERE space=$p AND head_seq > 0 LIMIT 1";
+            cmd.Parameters.AddWithValue("$p", space);
+            return cmd.ExecuteScalar() is not null;
+        }
+        catch (SqliteException) { return null; } // unreadable or incompatible columns are UNKNOWN, not empty
     }
 
     public IReadOnlyList<string>? Spaces()
     {
         using var c = OpenKnown();
         if (c is null) return null;
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT space FROM log UNION SELECT space FROM records UNION SELECT space FROM spaces WHERE head_seq > 0 ORDER BY 1";
-        using var rd = cmd.ExecuteReader();
-        var list = new List<string>();
-        while (rd.Read()) list.Add(rd.GetString(0));
-        return list;
+        try
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT space FROM log UNION SELECT space FROM records UNION SELECT space FROM receipts UNION SELECT space FROM spaces WHERE head_seq > 0 ORDER BY 1";
+            using var rd = cmd.ExecuteReader();
+            var list = new List<string>();
+            while (rd.Read())
+            {
+                if (rd.IsDBNull(0)) return null;
+                list.Add(rd.GetString(0));
+            }
+            return list;
+        }
+        catch (SqliteException) { return null; }
     }
 }

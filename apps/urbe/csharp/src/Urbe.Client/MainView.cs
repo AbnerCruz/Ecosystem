@@ -23,7 +23,7 @@ public sealed partial class MainView : Grid
     private readonly Panel _stage = new();
     private readonly StackPanel _rail = new();
     private readonly Dictionary<string, string> _contents = new(StringComparer.Ordinal);
-    private readonly IUrbeVaultStorage? _vault;
+    private IUrbeVaultStorage? _vault;
     private VaultSnapshot? _snapshot;
     private NoteLibrary? _library;
     private DocumentStore? _store;
@@ -341,8 +341,10 @@ public sealed partial class MainView : Grid
     {
         if (Editor.Current is not { } note || _store is null) return;
         using var index = new KnowledgeIndex(_store);
-        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, SemanticDiagnosticsOfOpenNote());
+        if (LinkGraph.Around(_store, index, note.Path) is { } graph) Editor.Connections.Show(graph, index.Unresolved(note.Path), SemanticDiagnosticsOfOpenNote());
     }
+
+    partial void DeviceVaultReady();
 
     public async Task InitializeAsync()
     {
@@ -375,12 +377,20 @@ public sealed partial class MainView : Grid
             Explorer.Opening = Workspace.Opening = false;
             MarkReady();   // UC-56: a widget's quick note waits for the first vault
             OfferFirstRun();   // UC-58: no folder yet, the first time on this device
+            DeviceVaultReady();
         }
     }
 
     public async Task OpenVaultAsync()
     {
         UiStallWatch.Doing("abrir o vault");
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null)
+        {
+            await ChooseDeviceFolderAsync();
+            return;
+        }
+#endif
         if (_vault is null) return;
         if (!await Editor.Pinned.TryUnpinAsync()) return;
         if (!await Editor.Split.Preview.TryCloseAsync()) return;
@@ -477,6 +487,7 @@ public sealed partial class MainView : Grid
             ReferenceEquals(snapshot, _snapshot);
         Open(library, notes);
         _typedVaultKey = sameVault ? openingKey : null;
+        StartVaultAccount();
         // the other files only: a note deleted later must not stay behind as a file of its folder
         _attachments.ExceptWith(notes.Select(n => n.Path));
         Explorer.Status = snapshot.IsReadOnly ? "Somente leitura" : null;
@@ -623,12 +634,37 @@ public sealed partial class MainView : Grid
         await ReadingState.FlushAsync();
     }
 
+    internal Action<string, string>? AccountNotePersisted { get; set; }
+    internal Action<string, string>? AccountNoteCreated { get; set; }
+    partial void PrepareAccountNoteWrite(Action<string, string>? captured, string? vaultKey,
+        string path, string content, bool created);
+
     // Keep the one-argument signature for Editor.SaveRequested (Func<CityNote, Task>).
     private async Task SaveNoteAsync(CityNote note)
     {
-        try { await SaveNoteAsync(note, expectedUndoContent: null); }
-        catch (VaultChangedOutsideException) { await SaveAfterOutsideChangeAsync(note); }
+        var accountSave = AccountNotePersisted;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
+        PrepareAccountNoteWrite(accountSave, vaultKey, note.Path, note.Content, created: false);
+        bool wroteOriginal;
+        try
+        {
+            await SaveNoteAsync(note, expectedUndoContent: null);
+            wroteOriginal = true;
+        }
+        catch (VaultChangedOutsideException) { wroteOriginal = await SaveAfterOutsideChangeAsync(note); }
+        if (wroteOriginal)
+            PublishAccountNoteWrite(accountSave, AccountNotePersisted, vaultKey, note.Path, note.Content);
         TellAffectedPublications(note.Path);
+    }
+
+    private void PublishAccountNoteWrite(Action<string, string>? captured, Action<string, string>? current,
+        string? vaultKey, string path, string content)
+    {
+        // A reload can redirect the editor's draft to a conflict copy. Never enqueue the old path in that case.
+        // The captured handler also binds this write to the account session that was active when it began.
+        if (captured is not null && ReferenceEquals(captured, current) && !string.IsNullOrEmpty(vaultKey) &&
+            vaultKey == _vault?.AtlasVaultSessionKey && _contents.GetValueOrDefault(path) == content)
+            captured(path, content);
     }
 
     private readonly HashSet<string> _toldAffected = new(StringComparer.OrdinalIgnoreCase);
@@ -669,7 +705,7 @@ public sealed partial class MainView : Grid
     /// knew it. When the note was changed outside too, nothing is overwritten: the person's text goes to a copy next
     /// to it, which the editor goes on with.
     /// </summary>
-    private async Task SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
+    private async Task<bool> SaveAfterOutsideChangeAsync(CityNote note, Func<CityNote, Task>? save = null)
     {
         var known = _contents.GetValueOrDefault(note.Path);
         if (await _vault!.ReloadAsync() is not { } snapshot) throw new VaultChangedOutsideException();
@@ -686,7 +722,7 @@ public sealed partial class MainView : Grid
             if (save is not null) await save(note);   // the caller's own route (the mutation path), not the editor's
             else await SaveNoteAsync(note, expectedUndoContent: null);
             Editor.Notify("A pasta mudou fora do Numa: ela foi lida de novo, e a nota foi salva.");
-            return;
+            return true;
         }
         var copy = ConflictCopyPath(note.Path, DateTimeOffset.Now);
         // the copy is the person's own note: it is created through the one mutation path (document, event), next to the note
@@ -696,6 +732,7 @@ public sealed partial class MainView : Grid
         if (Editor.Current?.Path == note.Path) Editor.Renamed(copy);
         ShowLifeNotice("“" + System.IO.Path.GetFileNameWithoutExtension(note.Path) + "” foi alterada fora do Numa. As duas versões ficaram: " +
             "a de fora na nota, a sua em “" + System.IO.Path.GetFileNameWithoutExtension(copy) + "”.", Ui.ToastKind.Warning);
+        return false;
     }
 
     /// <summary>"Nome (conflito 2026-10-29 14h05).md", next to the note and free.</summary>
@@ -804,7 +841,9 @@ public sealed partial class MainView : Grid
             new("Configuração inicial", UrbeTheme.Icons.Select, "Pasta, aparência e Assistente, passo a passo", Run: () => { ShowFirstRun(); return Task.CompletedTask; })
         };
         if (_vault is not null)
-            items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança de todas as notas", Run: () => ExportAsync()));
+            items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()));
+        if (CanRestoreToDevice && (!VaultWritable || !ReferenceEquals(_vault, LocalRestoreStorage)))
+            items.Add(new("Restaurar backup (.zip)", UrbeTheme.Icons.Restore, "Criar uma cópia local em outra pasta", Run: RestoreBackupAsync));
         items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
         if (_vault is not null)
             items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
@@ -908,16 +947,20 @@ public sealed partial class MainView : Grid
             await Dialogs.AlertAsync("Nova nota", "Abra a pasta do seu vault (Configurações → Pasta no dispositivo) para criar notas.");
             return null;
         }
+        var accountCreate = AccountNoteCreated;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
         var typed = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Nova nota", Label: "Nome", Placeholder: "Ex.: Ideias",
             Hint: "Sem extensão, vira .md. Também aceita .txt, .html, .css, .js, .json, .yaml e .csv.", Confirm: "Criar nota"));
         if (typed is null) return null;
         var (path, content) = library.PlanNewNote(folder ?? "", typed);
+        PrepareAccountNoteWrite(accountCreate, vaultKey, path, content, created: true);
         if (!await WriteOrAskAsync("Não foi possível criar a nota", () => _vault!.CreateTextFileAsync(path, content),
                 async () => await OnDiskAsync(path) == content))
             return null;
         _contents[path] = content;
         library.AddNote(path, content, Now);
         NotesChanged();
+        PublishAccountNoteWrite(accountCreate, AccountNoteCreated, vaultKey, path, content);
         RefreshNotes();
         var note = new CityNote(path, content);
         if (open)
@@ -939,8 +982,14 @@ public sealed partial class MainView : Grid
     private Task ShowEditorMenuAsync(EditorOverlay editor)
     {
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) return Task.CompletedTask;
+        var recovery = editor.RecoverableSyncState(note.Path);
         return SheetMenuAsync(NoteLibrary.FullNoteName(note.Path),
         [
+            .. (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict ? new[]
+                {
+                    new DialogItem(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo",
+                        UrbeTheme.Icons.Restore, "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path))
+                } : []),
             new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
                 editor.ReadOnly ? "Volta a escrever na nota." : "Só ler: nada é alterado sem querer.", Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }),
             new DialogItem("Nova nota nesta pasta", UrbeTheme.Icons.File, NotesWhere(NoteLibrary.FolderOf(note.Path)), Run: () => editor.NewNoteHereAsync()),
@@ -1427,6 +1476,8 @@ public sealed partial class MainView : Grid
             if (!ArtifactModel.IsText(name)) name += ".md";
             return (folder.Length > 0 ? folder + "/" : "") + name;
         }
+        var accountCreate = contentFor is null ? AccountNoteCreated : null;
+        var vaultKey = _vault?.AtlasVaultSessionKey;
         var raw = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Nova nota", Label: "Nome", Placeholder: "Ex.: Ideias",
             Hint: NotesWhere(folder) + " Sem extensão, será salva como .md.", Confirm: "Criar nota",
             Validate: v => CleanNoteName(v) is not { Length: > 0 } n ? "Use um nome válido." : _store.Get(PathOf(n)) is not null ? "Já existe uma nota com esse nome aqui." : null));
@@ -1437,6 +1488,7 @@ public sealed partial class MainView : Grid
         // UC-44: a note made from a template starts with its filled-in content (null: the person gave up)
         var content = contentFor is null ? "" : await contentFor(name);
         if (content is null) return null;
+        PrepareAccountNoteWrite(accountCreate, vaultKey, path, content, created: true);
         // a template's filled-in form is not lost to a failed write: it can be tried again
         if (!await WriteOrAskAsync("Não foi possível criar a nota", () => _vault!.CreateTextFileAsync(path, content),
                 async () => await OnDiskAsync(path) == content))
@@ -1444,6 +1496,7 @@ public sealed partial class MainView : Grid
         library.AddNote(path, content, Now);
         _contents[path] = content;
         NotesChanged();
+        PublishAccountNoteWrite(accountCreate, AccountNoteCreated, vaultKey, path, content);
         RefreshNotes();
         // document.open: touchRecent is not called by createNote; the editor opens
         if (open)
@@ -1565,7 +1618,11 @@ public sealed partial class MainView : Grid
         return Dialogs.MenuAsync("Explorer",
         [
             new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+#if NUMA_IDENTITY_PILOT
+            .. IdentityActions(),
+#endif
             .. AccountTableActions(),
+            .. MessageActions(),
             new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
             new DialogItem("Favoritos", UrbeTheme.Icons.Star, Run: () => { ShowCollection("favorites"); return Task.CompletedTask; }),
@@ -1574,7 +1631,7 @@ public sealed partial class MainView : Grid
             new DialogItem("Constelação", UrbeTheme.Icons.Star, "As notas como um céu à noite", Run: () => ShowConstellationAsync()),
             new DialogItem("Grafos", UrbeTheme.Icons.Layers, "Criar e navegar em grafos livres", Run: () => ShowGraphsHomeAsync()),
             new DialogItem("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync(Explorer.CurrentFolder)),
-            new DialogItem("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança de todas as notas", Run: () => ExportAsync()),
+            new DialogItem("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()),
             new DialogItem("Lixeira", UrbeTheme.Icons.Trash, Detail: (n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Nenhum") + " item(ns)",
                 Run: () => { ShowTrashView(); return Task.CompletedTask; }),
             new DialogItem("Dados do aplicativo", UrbeTheme.Icons.Storage, "O que o Numa guarda e onde", Run: () => ShowAppDataAsync()),
@@ -1612,16 +1669,27 @@ public sealed partial class MainView : Grid
             ShowLifeNotice("Abra o Numa antes de exportar.");
             return;
         }
+        if (!ReferenceEquals(vault, LocalRestoreStorage))
+        {
+            ShowLifeNotice("Para exportar um backup local, abra a pasta do dispositivo.");
+            return;
+        }
         try
         {
+            var snapshot = _snapshot;
+            var typedDirectory = TypedDataDirectory();
             if (Editor.HasChanges && Editor.SaveOnClose && !await Editor.SaveAsync()) throw new IOException("a nota aberta não foi salva");
             await FlushPendingAsync();
             var files = await vault.ReadAllFilesAsync();
+            if (!ReferenceEquals(vault, _vault) || !ReferenceEquals(snapshot, _snapshot) ||
+                typedDirectory != TypedDataDirectory())
+                throw new IOException("o vault mudou durante a exportação");
             var zip = VaultArchive.Export(files, new VaultArchiveExportOptions
             {
                 AppVersion = "urbe-native-preview",
                 VaultName = vault.VaultName,
-                VaultFormatVersion = _snapshot.VaultFormatVersion,
+                VaultFormatVersion = snapshot.VaultFormatVersion,
+                TypedDataSnapshot = SnapshotTypedDataForExport(typedDirectory),
                 // collectState: this device's preferences that travel with the export (tips, editor session, plugin approvals; never AI keys)
                 State = VaultExportStatePolicy.Collect(Customization.Device.All(), "Urbe")
             });

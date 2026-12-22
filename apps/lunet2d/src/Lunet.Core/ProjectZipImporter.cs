@@ -93,6 +93,8 @@ internal static class ProjectZipImporter
             {
                 manifest.GameId = Guid.NewGuid().ToString("D");
                 manifest.PackageId = ProjectStore.PackageIdFor(name, manifest.GameId);
+                // LUN-R21: forked import is a new unpublished game — never inherit the ZIP publication lock.
+                GameIdentity.ClearPublication(manifest);
             }
             if (renamed || duplicatedIdentity)
                 AtomicFile.WriteAllText(manifestFile, manifest.ToJson());

@@ -1,0 +1,116 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l3-r08-preview-profiler",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T22:11:19Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l3-r08",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-08",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l3-r08-preview-profiler-20261221",
+  "base_commit": "e715ab51242ab0fbabff4a525fee3073dccf3fd5",
+  "commit": "11b9a06e88f19e33b2de73134d84395ee1273397",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1234",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Lunet.Client.csproj",
+    "apps/lunet2d/src/Lunet.Client/Shell/FrameStats.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/GameSession.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PerformanceView.cs",
+    "apps/lunet2d/src/Lunet.Desktop/DesktopWgpuPreview.cs",
+    "apps/lunet2d/src/Lunet.Desktop/MainWindow.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Profiling/PreviewFrameStatistics.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Profiling/PreviewProfilerReport.cs",
+    "apps/lunet2d/tests/Lunet.Tests/FrameStatsPreviewProfilerTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientInspectionTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/PreviewProfilerReportTests.cs",
+    "docs/governance/handoffs/HO-20261221-lunet-l3-r08-preview-profiler.json"
+  ],
+  "work_completed": [
+    "L3 / LUN-R08: unificou PreviewProfilerReport com FrameStats/PerformanceView na casca Avalonia (ADD-0036).",
+    "FrameStats agrega FPS, P50/P95 (nearest-rank), pior, engasgos, OverBudget 60/30 Hz, FrameBudgetStatus e ToSnapshot() → PreviewFrameSnapshot; Report() exporta só via PreviewProfilerReport (NN-001).",
+    "PerformanceView mostra FPS, alerta de orçamento e draw calls quando medidos; DesktopWgpuPreview alimenta FrameStats via GameSession.RecordFrame (contadores GPU sem EventListener).",
+    "PreviewProfilerReport ganhou linha Orçamento + Frames > 16.7 ms; Budget60Frames no snapshot. Sem EventListener / dotnet-trace; GC via CollectionCount/GetTotalMemory pontuais.",
+    "Testes: FrameStatsPreviewProfilerTests (agregação/percentis/orçamento/reset/export/ligação) + regressões PreviewProfilerReportTests e LunetClientInspectionTests. AgentsChat.md/ROADMAP/MainActivity/extreme intocados."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1636 testes passaram (failed 0, skipped 0) em apps/lunet2d; inclui FrameStatsPreviewProfilerTests."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS (CHK-HANDOFFS incluso)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). FPS/draw calls/orçamento no Preview GLES embutido no aparelho físico não foram medidos neste host.",
+    "GPU total/tempo, texturas no caminho CPU da casca e audio underruns continuam explicitamente 'não medidos' no relatório unificado."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/lunet2d/src/Lunet.Runtime/Profiling/PreviewProfilerReport.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/FrameStats.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PerformanceView.cs"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Um formatter: PreviewProfilerReport; FrameStats.ToSnapshot/Report delegram a ele."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Profiling 100% local/offline; sem Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: headless Linux/CI ≠ aparelho Android (ADD-0035)."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Painel Desempenho na casca do Product; não exige distribuição do Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-preview-profiler-shell",
+      "status": "product-specific",
+      "rationale": "Profiler de Preview/Desempenho é domínio do Lunet IDE; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudança de produto Lunet (Client/Runtime profiling UI+métricas); fora das zonas extreme/constitution/control-plane/security. ADD-0035: requires_owner=false quando verde."
+  }
+}
