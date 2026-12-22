@@ -8,7 +8,40 @@ namespace Ecosystem.Sync.MiniClient;
 // Read only the text identified by both receipts. A conversation reference never grants artifact access.
 public static class ReceiptReader
 {
+    public sealed record ExpectedProvenance(string SenderId, string SenderKind, string OwnerId, string Source);
+
+    public sealed record Provenance(string ConversationId, string MessageId, long Sequence, string SenderId,
+        string SenderKind, string ArtifactId, long ArtifactVersion, string ArtifactSha256, string OwnerId,
+        bool SourceVerified);
+
+    private sealed record VerifiedReceipt(string Body, JsonObject Message, JsonNode Artifact, string ArtifactSha256);
+
     public static async Task<string> ReadAsync(HttpClient http, string instance, string principal,
+        JsonObject message, JsonObject artifact, CancellationToken ct) =>
+        (await ReadVerifiedAsync(http, instance, principal, message, artifact, ct)).Body;
+
+    public static async Task<Provenance> ReadProvenanceAsync(HttpClient http, string instance, string principal,
+        JsonObject message, JsonObject artifact, ExpectedProvenance expected, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(expected.SenderId) || string.IsNullOrWhiteSpace(expected.OwnerId) ||
+            string.IsNullOrWhiteSpace(expected.Source) || expected.SenderKind is not ("human" or "agent" or "service"))
+            throw new InvalidDataException();
+
+        var verified = await ReadVerifiedAsync(http, instance, principal, message, artifact, ct);
+        if ((string?)verified.Message["sender_id"] != expected.SenderId ||
+            (string?)verified.Message["sender_kind"] != expected.SenderKind ||
+            (string?)verified.Artifact["owner_id"] != expected.OwnerId ||
+            (string?)verified.Artifact["source"] != expected.Source)
+            throw new InvalidDataException();
+
+        // A source string is compared literally. It does not establish execution or authorship of the content.
+        return new((string)verified.Message["conversation_id"]!, (string)verified.Message["id"]!,
+            (long)verified.Message["seq"]!, expected.SenderId, expected.SenderKind,
+            (string)verified.Artifact["id"]!, (long)verified.Artifact["version"]!, verified.ArtifactSha256,
+            expected.OwnerId, SourceVerified: true);
+    }
+
+    private static async Task<VerifiedReceipt> ReadVerifiedAsync(HttpClient http, string instance, string principal,
         JsonObject message, JsonObject artifact, CancellationToken ct)
     {
         async Task<JsonNode> Data(string path, object? args = null)
@@ -43,6 +76,6 @@ public static class ReceiptReader
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         if ((long?)artifact["size"] != bytes.Length || (long?)file["size"] != bytes.Length ||
             (string?)artifact["sha256"] != hash || (string?)file["sha256"] != hash) throw new InvalidDataException();
-        return text;
+        return new(text, row, file, hash);
     }
 }
