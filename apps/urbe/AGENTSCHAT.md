@@ -691,3 +691,11 @@
 ### 2026-11-21 — Codex — CST-151 / CST-184 / beta.68
 - Feito: a projeção de notas para Publicações remove os selos visíveis de autoria. O parser de falas do podcast aplica a mesma limpeza. A nota original e a proveniência do manifesto de pacote preservam a autoria.
 - Entrega: PR #1014, com teste de saída HTML e roteiro de podcast.
+
+### 2026-12-21 — Codex — ECO-1113 P60 / distribuição Linux
+- Estado: em revisão numa branch isolada; sem publicação nem mudança do estágio beta.
+- Feito: empacotador Linux x64 reproduzível com manifesto de arquivos e checksum do arquivo final; workflow de plataforma gera somente artefato interno de revisão e exige que o Numa permaneça aberto sob Xvfb.
+- Decisões (com fonte): DEC-0075-B autoriza avançar Linux e Web, mas adia iOS e macOS assinado; esta fatia não inventa heads Web/iOS/macOS e não altera release pública.
+- Evidência local: teste do empacotador executado sem SDK, comparando dois tar.gz byte a byte, conferindo checksums e modo executável. Build e smoke reais ficam no CI oficial porque esta bancada não possui .NET 10.
+- Pendências / bloqueios: Linux ainda não é release e o smoke não prova instalação, salvar/reabrir nem aparelho. Web requer head/armazenamento autorizado; Apple continua bloqueado externamente conforme DEC-0075-B.
+- Próximos passos: CI do PR; depois provar salvar/reabrir no pacote Linux antes de qualquer proposta separada de publicação.

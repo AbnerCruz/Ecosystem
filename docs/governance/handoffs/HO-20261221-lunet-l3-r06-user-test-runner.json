@@ -1,0 +1,116 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l3-r06-user-test-runner",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T22:20:00Z",
+  "agent": {
+    "id": "cursor-lunet-l3-r06",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-6",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l3-r06-user-test-runner-20261221",
+  "base_commit": "e715ab51242ab0fbabff4a525fee3073dccf3fd5",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1236",
+  "files_changed": [
+    "apps/lunet2d/docs/api/lunet-framework.json",
+    "apps/lunet2d/src/Lunet.Core/LunetProject.cs",
+    "apps/lunet2d/src/Lunet.Framework/Testing/LunetAssert.cs",
+    "apps/lunet2d/src/Lunet.Framework/Testing/LunetAssertionException.cs",
+    "apps/lunet2d/src/Lunet.Framework/Testing/LunetTestAttribute.cs",
+    "apps/lunet2d/src/Lunet.Host/Lunet.Host.csproj",
+    "apps/lunet2d/src/Lunet.Host/UserTestRunner.cs",
+    "apps/lunet2d/src/Lunet.Host/WorkspaceSession.cs",
+    "apps/lunet2d/tests/Lunet.Tests/DocsTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/UserTestRunnerTests.cs",
+    "docs/governance/handoffs/HO-20261221-lunet-l3-r06-user-test-runner.json"
+  ],
+  "work_completed": [
+    "L3 / LUN-R06: API de teste do usuário em Lunet.Framework/Testing — [LunetTest], LunetAssert e LunetAssertionException (referenciáveis pelos scripts do jogo).",
+    "UserTestRunner em Lunet.Host: compila fontes + Tests/, carrega em AssemblyLoadContext coletável via HeadlessGameRunner, descobre [LunetTest] em ordem determinística, isola exceções, aplica timeout por teste e devolve UserTestRunResult estruturado; Unload no Dispose.",
+    "LunetProject.LoadTestSources(); WorkspaceSession.RunUserTests() como fachada.",
+    "UserTestRunnerTests cobre descoberta, pass/fail/exception/timeout, execução headless com Game, filtro, nome customizado, pasta vazia, reload após unload e contrato IsCollectible do GameLoadContext.",
+    "Catálogo docs/api/lunet-framework.json regenerado; sem UI, sem MainActivity/ApkView/PerformanceView, sem AgentsChat/ROADMAP/extreme."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1639 testes passaram (0 falhas), incluindo UserTestRunnerTests (12) e Docs/DocumentedExamples atualizados."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; critical_classes=[]; products=[lunet2d]; handoff reconhecido."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). UserTestRunner e HeadlessGameRunner não substituem validação no aparelho.",
+    "Timeout por teste abandona a Task em loop infinito; o runner segue, mas a thread abandonada pode permanecer até o processo terminar.",
+    "UI de resultados na casca Avalonia (Lunet.Client) não foi ligada nesta fatia — núcleo API + Host apenas.",
+    "Capability lunet.test.run continua injetável (RunTests); wiring automático do UserTestRunner no Host de capabilities fica para fatia seguinte."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR.",
+    "Opcional: ligar UserTestRunner a LunetL2CapabilityServices.RunTests e superfície em Lunet.Client."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/product-plans/lunet2d/12-Roadmap-mandato-e-gates.md",
+    "apps/lunet2d/docs/adr/0002-modelo-de-compilacao-e-camadas.md",
+    "apps/lunet2d/src/Lunet.Runtime/HeadlessGameRunner.cs"
+  ],
+  "invariants": [
+    {
+      "id": "NN-002",
+      "evidence": "API de teste no Framework; runner no Host (Core sem deps; Runtime só Framework)."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Runner 100% local/offline; sem control plane externo."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com evidência, known_issues e next_actions."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: CI/headless ≠ aparelho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Sem exigir Hub na distribuição para testar o projeto do usuário."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-user-test-runner",
+      "status": "product-specific",
+      "rationale": "Contrato [LunetTest]/HeadlessGameRunner específico do Lunet; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Fatia de produto L3/LUN-R06 no Lunet (Framework Testing + Host runner + testes). Sem alteração de governança, extreme, keystore ou estágio."
+  }
+}

@@ -211,6 +211,16 @@ public sealed class GameSession : IDisposable
     }
 
     /// <summary>
+    /// Records a frame measured by a GPU preview host into the shared Desempenho window (LUN-R08).
+    /// Ignored when the session is stopped/faulted so late posts cannot revive a cleared window.
+    /// </summary>
+    public void RecordFrame(FrameSample sample)
+    {
+        if (State is not (GameState.Running or GameState.Paused)) return;
+        Frames.Add(sample);
+    }
+
+    /// <summary>
     /// Draws the current state again without advancing time, so a value changed in the Inspector shows while paused.
     /// Returns true when a frame was rendered. The frame is not counted in <see cref="Frames"/>: it measures nothing.
     /// </summary>

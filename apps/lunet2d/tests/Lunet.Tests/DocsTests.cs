@@ -220,7 +220,7 @@ public class DocumentedExamplesTests
 {
     private const string Usings = """
         using System; using System.IO; using System.Linq; using System.Collections.Generic; using System.Numerics; using System.Threading.Tasks;
-        using Lunet; using Lunet.Audio; using Lunet.Content; using Lunet.Graphics; using Lunet.Input; using Lunet.Storage;
+        using Lunet; using Lunet.Audio; using Lunet.Content; using Lunet.Graphics; using Lunet.Input; using Lunet.Storage; using Lunet.Testing;
         """;
 
     private const string HostFields = """

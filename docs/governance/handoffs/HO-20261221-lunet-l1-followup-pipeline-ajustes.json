@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-lunet-l1-followup-pipeline-ajustes",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T22:10:34Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l1-followup",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-161",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l1-followup-pipeline-20261221",
+  "base_commit": "e715ab51242ab0fbabff4a525fee3073dccf3fd5",
+  "commit": "ee85d4a104f663c91bf55a943034c927d6fdd193",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1235",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/GameBuildPipeline.cs",
+    "apps/lunet2d/src/Lunet.Core/OfflineGameApkBuilder.cs",
+    "apps/lunet2d/src/Lunet.Core/ApkArtifactVerifier.cs",
+    "apps/lunet2d/src/Lunet.Core/ProvenanceLedger.cs",
+    "apps/lunet2d/src/Lunet.Client/GamePackageToolchain.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/src/Lunet.Android/MainActivity.GameBuild.cs",
+    "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ApkArtifactVerifierTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/BuildRecordTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ProvenanceAndNoticesTests.cs",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-followup-pipeline-ajustes.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: GameBuildPipeline.CollectPackageFiles gera ProvenanceLedger (LUN-R14) e injeta game/THIRD-PARTY.txt via ThirdPartyNotices.CreatePackageEntry (LUN-R15); NoticeRequired ausente recusa com ThirdPartyNoticeException. ApkView/MainActivity/ShellActivity passam AndroidAssets para notices de runtime no aparelho.",
+    "FATO OBSERVADO: ApkArtifactVerifier exige cdOffset+cdSize == eocd (adjacência exata) e CheckedOffset dentro do try com Fail explícito para marcador ZIP64 0xFFFFFFFF (sem exceção não tratada).",
+    "FATO OBSERVADO: OfflineGameApkBuilder normaliza timestamps DOS dos Local File Headers órfãos de AndroidManifest.xml e resources.arsc do template; GamePackageToolchain.Identity unifica a string de toolchain entre ApkView e MainActivity.GameBuild.",
+    "FATO OBSERVADO: ProvenanceLedger.LicenseRequiresNotice reconhece grafias livres (MIT License, Apache License 2.0, Creative Commons Attribution…, BSD 3-Clause, GNU GPL…); recibo null/{} em .lunet/asset-forks falha nomeando o arquivo.",
+    "FATO OBSERVADO: Não foram tocados AgentsChat.md, ROADMAP.md, keystores/R17, Lunet.Android.csproj, integration-policy.json, .github/**, PreviewProfilerReport/PerformanceView/HeadlessGameRunner."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1637, failed 0, succeeded 1637. SDK 10.0.405."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <origin/main@e715ab512> --combined-root . --files <diff> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Empacotamento com Android Keystore, Assets.Open de licenses/** no dispositivo e instalação do APK não foram validados neste host.",
+    "FATO OBSERVADO: o template mínimo dos testes cobre orphan LFH / verificador / notices; o game-runtime.apk de produção continua validado pelo smoke/CI de APK existente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar.",
+    "R17 (chave exportável / extreme) permanece fora deste escopo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r14-r15-proveniencia-notices.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r16-build-record.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l1-r19-verificacao-artefato.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma toolchain de pacote (GamePackageToolchain.Identity); BuildRecord único na casca; ledger derivado dos mesmos Content/Assets empacotados."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Pipeline offline local; sem Hub, conta ou rede para R14/R15/R16."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-lunet-l1-followup-pipeline-ajustes com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, AGENTS local, integration-policy e handoffs L1 lidos diretamente antes de editar."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que CI/Linux headless não é DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1637 testes e Check 22/22 registrados com comando; sem alegar aparelho."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Notices e proveniência ficam no Product Lunet; distribuição do jogo não exige Hub."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-l1-followup-pipeline",
+      "status": "product-specific",
+      "rationale": "Ajustes e fiação ponta a ponta do build offline de jogos Lunet; sem segundo consumidor real nem extração para platform/."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudanças em apps/lunet2d (pipeline/verificador/proveniência) e handoff; não altera chave de assinatura, portão de integração, estágio, versão nem governança extreme."
+  }
+}

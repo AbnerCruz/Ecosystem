@@ -393,7 +393,7 @@ public sealed class LunetClientGitTests
             {
                 IReadOnlyDictionary<string, byte[]>? packed = null;
                 Lunet.Core.LunetProject? packedProject = null;
-                var shell = new LunetShell(root) { PackageGameApk = (project, files) => { packedProject = project; packed = files; return new byte[2048]; } };
+                var shell = new LunetShell(root) { PackageGameApk = (project, files) => { packedProject = project; packed = files; return new Lunet.Core.GameApkBuildResult(new byte[2048], "TESTFINGERPRINT"); } };
                 var window = new Window { Width = 412, Height = 915, Content = shell };
                 window.Show();
                 shell.CreateProject();

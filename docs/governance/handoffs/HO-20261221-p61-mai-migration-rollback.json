@@ -1,0 +1,151 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p61-mai-migration-rollback",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T02:14:34Z",
+  "agent": {
+    "id": "codex-p61-rollback",
+    "kind": "ai-agent"
+  },
+  "task_id": "P61-3",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p61-rollback-compensacao-sem-workflow",
+  "base_commit": "e56ac1084eeedb052454e15aaac14799bd63740e",
+  "commit": "8a20113f54d0384423b6ffdc56b57a7e0b63cd4a",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/linux/rollback.sh",
+    "apps/institution/docs/OPERACAO.md",
+    "apps/institution/tests/Institution.Tests/SchemaMigrationTests.cs",
+    "apps/institution/tests/p61-operational.py",
+    "apps/institution/tests/test-rollback.sh",
+    "docs/governance/handoffs/HO-20261221-p61-mai-migration-rollback.json"
+  ],
+  "work_completed": [
+    "Reconciliado o produto de #1229 (94f0594d9b1ed355af33b3d30abc009a9761d061) com a main que contém #1204 e #1225. A revisão de 0fdd87f8 protege a compensação no script, amplia a prova shell e corrige a orientação operacional. SchemaMigrationTests.cs preserva o blob original.",
+    "O rollback restaura o backup em raiz vazia antes de parar o serviço. A compensação interrompe a troca se a parada ou um movimento falhar. Ela identifica as cópias preservadas e só confirma o serviço original após repor arquivos e confirmar o início e o estado ativo.",
+    "A entrada Linux tests/p61-operational.py já chamada pelo job server executa a prova shell por run() antes de abrir o servidor. Um retorno diferente de zero interrompe a etapa. A árvore .github permanece idêntica à base.",
+    "O manual mantém a prova de recuperação de #1225 e distingue o snapshot SQLite do backup completo pré-atualização com manifesto.",
+    "A proposta remota reproduz os cinco blobs de produto e teste revisados em 167347cfd3b9fc5d90e769747ce86565e00956c2; a única adaptação é deste registro para a branch oficial."
+  ],
+  "verification": [
+    {
+      "check": "git diff --check e comparação de blobs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Diff limpo. A árvore .github permanece idêntica à base. O servidor, os testes C# e a chamada da prova shell em p61-operational.py coincidem com 0fdd87f8. Evidência local arquivada para 2e4cc26f326db24fbebcf3cfb7b7f955c5373c08; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "dotnet build tests/Institution.Tests e dotnet run --no-build --project tests/Institution.Tests -- -class Institution.Tests.SchemaMigrationTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "6/6 em Linux x64, .NET 10.0.405. O teto v1 rejeita o banco v2. A cópia do snapshot abre no teto v1, preserva identificador e marcador e pode avançar novamente a v2. Evidência local arquivada para 3af305a181e4d5bd0ee0ba9bb369c94f8cbe97b8; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "dotnet run --no-build --project tests/Institution.Tests -- -method Institution.Tests.OperationsTests.Backup_restore_into_new_instance_preserves_ids_hashes_and_excludes_secrets",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1. Backup cifrado, recusa de senha incorreta, restauração com identidades e hashes preservados, segredos excluídos e despacho pausado. Evidência local arquivada para 3af305a181e4d5bd0ee0ba9bb369c94f8cbe97b8; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "python3 tests/p61-operational.py out/linux-x64/institution",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Executável autocontido Linux x64 de SHA-256 16937d1fedeb9da5ba9f10274ed95a048d691460eecd9cda1f103c8d79a2ea6c. A prova shell cobriu troca, compensação bem-sucedida, backup inválido, guarda da troca só de binário e falhas de parada, movimento, início e confirmação de atividade. O servidor em loopback comprovou backup online, rejeição de destino ocupado e cópia corrompida, restauração, identidade e despacho pausado. Evidência local arquivada para 2e4cc26f326db24fbebcf3cfb7b7f955c5373c08; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "Propagação de falha da prova shell em cópia descartável da entrada Python",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A saída 19 do substituto de teste interrompeu a entrada com status 1 antes da abertura do servidor. Evidência local arquivada para 3af305a181e4d5bd0ee0ba9bb369c94f8cbe97b8; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "Bancada local complementar com rollback.sh e backup da CLI Linux x64",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A CLI real criou e restaurou o backup. Na troca e na compensação, a bancada conferiu os hashes do banco original e do arquivo, marcador de workspace, integridade SQLite, identidade de instância e despacho pausado. Controle do serviço, chown e saúde foram simulados. Evidência local arquivada para 2e4cc26f326db24fbebcf3cfb7b7f955c5373c08; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "Interrupções da compensação em diretórios descartáveis",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Uma falha na parada ou em qualquer uma das quatro movimentações não gerou nova partida. Os caminhos conferiram com os marcadores das quatro cópias. Movimento sem efeito e retenção de staging após falha dupla também passaram. Falha no início e estado ativo sem confirmação tiveram diagnósticos distintos. Evidência local arquivada para 2e4cc26f326db24fbebcf3cfb7b7f955c5373c08; os blobs de produto e teste não foram alterados na transposição."
+    },
+    {
+      "check": "Revisão independente do script no bundle e cenários shell em bancada descartável",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Conferi os seis blobs do bundle e executei a suíte shell. Passaram parada, movimentação, início, estado ativo, compensação bem-sucedida, backup inválido e guarda de migração; nenhum serviço real alterado."
+    }
+  ],
+  "known_issues": [
+    "Candidata local para revisão. A suíte C# completa e o combinado oficial ainda precisam rodar. As duas recusas de integração do #1229 original ocorreram antes dos testes.",
+    "A prova da CLI usa a mesma versão local para produzir e restaurar o arquivo. O teto de esquema anterior é exercitado separadamente em C#. Sem validação de um executável histórico, systemd real, TLS, Qnax ou produção.",
+    "O build padrão foi feito em cópia descartável. O modo adicional RestoreLockedMode=true encontrou NU1004 no lockfile linux-arm64 já presente na base. Nenhum lockfile foi alterado no candidato.",
+    "A troca de diretórios pode ser interrompida por perda de energia. A recuperação manual precisa considerar os diretórios preservados e a custódia separada de secrets.json."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar o delta de dados do usuário e manter a ancestralidade dos commits e das provas no fluxo oficial. Se a parada do candidato falhar, conferir o processo e as cópias indicadas antes de intervir."
+  ],
+  "decisions_required": [],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data"
+    ],
+    "reason": "O rollback troca a raiz de dados do usuário; a implementação é fail-closed e compensatória, mas exige gate crítico e evidência de integridade."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "post-migration-rollback",
+      "status": "product-specific",
+      "rationale": "CLI, layout e saúde pertencem à Instituição/Mai; não há segundo consumidor real que justifique extração."
+    }
+  ],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/adr/0058-mai-migracao-de-esquema-com-backup-previo.md",
+    "docs/product-plans/institution/06-Arquitetura-dados-e-operacao.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "schema_version continua autoridade única; snapshots e backups são cópias verificadas, nunca estado concorrente."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "A origem #1229, a base integrada, o resultado local e as verificações estão registrados. Ainda não há PR desta composição."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas de migração, operação, integração e produto foram consultadas diretamente."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente loopback com dados sintéticos e temporários. Os comandos de administração do serviço foram substituídos na bancada. Nenhum acesso à Qnax ou a credenciais reais."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os resultados distinguem execução local do produto, substitutos de serviços e validações operacionais pendentes."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "As verificações registram o SHA de código. A revisão e o combinado oficial continuam pendentes."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Capacidade permaneceu local ao produto porque não existe segundo consumidor real."
+    }
+  ]
+}

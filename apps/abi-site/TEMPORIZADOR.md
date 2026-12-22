@@ -33,9 +33,14 @@ python3 -EsB /CAMINHO/poll_once.py --registry DIRETORIO_DAS_DECISOES --owner-uid
   stdout o status ASCII, LF e o corpo bruto. Exigir saída zero em até 30 s.
   O publicador exige 200 com tamanho exato ou, apenas para retirada do APK,
   404/410 com até um byte. O cliente não recebe o hash esperado.
-- Código 0 indica ciclo concluído. Só a linha `Verified APK` com digest
-  indica promoção confirmada externamente. Erros geram saída diferente de
-  zero. Investigue o diário e preserve o histórico antes de repetir.
+- Código 0 indica ciclo concluído. A adoção da alfa 9 já publicada e a
+  reconferência dos mesmos bytes também podem emitir `Verified APK`.
+  Para comprovar a primeira publicação automática, exija uma versão aprovada
+  com código superior a 9 e ao anterior, o registro da promoção pelo temporizador
+  e os quatro GET externos do mesmo ciclo. Confira o SHA-256 de `/Abihub.apk`
+  e as páginas `/`, `/docs/abihub/` e `/atualizacoes/` contra a árvore aprovada.
+  Erros geram saída diferente de zero. Investigue o diário e preserve o
+  histórico antes de repetir.
   O prazo da unidade deve cobrir múltiplas consultas externas, incluindo
   eventual recuperação. Não interrompa a troca entre publicação e leitura.
 
@@ -46,6 +51,9 @@ falha antes da troca e preserva a versão pública. A aprovação da candidata d
 de testar instalação por cima, versão crescente, dados e sessão preservados.
 O piso não desaparece quando o download é retirado: acima do código 9, o registro
 continua obrigado a identificar o APK anterior e a nova decisão manual.
+Sem APK ativo, o ciclo compara o SHA anterior com a última entrega confirmada
+no diário. Se faltar a referência, preserve o site sem download e reconcilie
+o histórico antes de tentar promover a atualização.
 
 A suíte usa cliente e autoridade simulados. Antes de ativar, comprove o
 canal externo e as permissões da instalação real numa área separada.

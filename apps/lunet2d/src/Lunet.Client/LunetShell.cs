@@ -187,8 +187,14 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Packs and signs a game's APK on the device (P5): the Android head gives the runtime template and the
     /// device key (Android Keystore). Input: the project and its files (game/Game.dll, game/Content/…, game/Assets/…).
-    /// Null where an APK cannot be made (desktop): Gerar APK says so.</summary>
-    public Func<Lunet.Core.LunetProject, IReadOnlyDictionary<string, byte[]>, byte[]>? PackageGameApk { get; set; }
+    /// Returns the APK plus the public signer fingerprint (LUN-R16). Null where an APK cannot be made (desktop).</summary>
+    public Func<Lunet.Core.LunetProject, IReadOnlyDictionary<string, byte[]>, Lunet.Core.GameApkBuildResult>? PackageGameApk { get; set; }
+
+    /// <summary>
+    /// Optional opener for packaged Android assets (e.g. <c>licenses/SharpGLTF/LICENSE.txt</c>) used when
+    /// collecting <c>game/THIRD-PARTY.txt</c> (LUN-R15). Null on desktop/headless.
+    /// </summary>
+    public Lunet.Core.AndroidAssetOpener? AndroidAssets { get; set; }
 
     /// <summary>How Versões talks to a remote (HTTP by default; tests use a local git).</summary>
     public Func<string, Lunet.Core.GitAccount, Lunet.Git.IGitTransport> GitTransport { get; set; } =

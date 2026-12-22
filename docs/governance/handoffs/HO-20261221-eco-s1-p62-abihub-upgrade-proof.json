@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261221-eco-s1-p62-abihub-upgrade-proof",
   "category": "HANDOFF",
-  "timestamp": "2026-12-21T13:50:27.284Z",
+  "timestamp": "2026-12-22T08:10:44Z",
   "agent": {
     "id": "codex-p62-release",
     "kind": "ai-agent"
@@ -10,14 +10,16 @@
   "task_id": "ECO-1107",
   "component": "hub",
   "state": "review",
-  "branch": "codex/p62-upgrade-proof-20261221",
-  "base_commit": "447fb25a7b6d18a66853d243cbd934d82e491d34",
-  "commit": "7d915067a8931a2e3675de03f7b77aadbd88fc34",
-  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1215",
+  "branch": "local/abi-p62-1215",
+  "base_commit": "5b9dbca4a54915c405f588b6c49b5443dd57b8fc",
+  "commit": "df88ab9136b53e8f5c20384f2d69ea20042f9ec4",
+  "pr": null,
   "files_changed": [
     "apps/abi-site/PUBLICACAO.md",
     "apps/abi-site/REGISTRO.md",
     "apps/abi-site/TEMPORIZADOR.md",
+    "apps/abi-site/approved_event.py",
+    "apps/abi-site/local_delivery.py",
     "apps/abi-site/publish.py",
     "apps/abi-site/test_approval_registry.py",
     "apps/abi-site/test_approved_event.py",
@@ -27,39 +29,42 @@
     "docs/governance/handoffs/HO-20261221-eco-s1-p62-abihub-upgrade-proof.json"
   ],
   "work_completed": [
-    "P62 · A publicação automática do Abihub agora diferencia instalação limpa de atualização. Uma candidata que substitui o APK ativo exige nova decisão manual do registro protegido, ligada ao hash anterior, ao candidato, ao versionCode, ao pacote e ao assinante já verificados.",
-    "P62 · O receptor preserva a versão pública quando a decisão está ausente, aponta para outros bytes, repete a decisão ativa ou não corresponde à referência protegida. O código 9 é o piso público: toda candidata superior exige decisão de atualização mesmo se o site estiver vazio ou o APK tiver sido retirado. Não há gerador público de recibo nem alegação de assinatura ou anti-replay inexistente."
+    "Reconciliação local do #1215 em 3a4289f8f27647a4100ff77fe99e13e9f6b3ede4 com a main 5b9dbca4a54915c405f588b6c49b5443dd57b8fc. O site de origem foi reaplicado sem diferenças nos nove arquivos antes das correções específicas abaixo.",
+    "A atualização exige a decisão manual protegida vinculada ao APK candidato e ao SHA-256 da versão anterior. Com o site vazio, a entrega local confronta essa origem com a última versão confirmada no diário privado, inclusive após uma retirada e uma nova tentativa. A reserva pendente não serve de antecessora.",
+    "O temporizador continua reconhecendo recibos da primeira alfa sem os campos opcionais. A preservação do histórico não dá ao publicador poder de aprovar uma versão."
   ],
   "verification": [
     {
-      "check": "abi-site-ci: python3 -B -m unittest discover -s site -v",
+      "check": "Publicador P62 e temporizador em diretório descartável",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "7d915067a8931a2e3675de03f7b77aadbd88fc34",
-      "evidence": "108/108 testes passaram no CI oficial do head 7d915067: https://github.com/AbnerCruz/Ecosystem/actions/runs/50820097530/job/156840111305."
+      "tested_commit": "df88ab9136b53e8f5c20384f2d69ea20042f9ec4",
+      "evidence": "95/95 em python3 -B -m unittest -v test_first_poll test_reconcile test_publish test_local_delivery test_approved_event test_approval_registry test_poll_once na cópia isolada de apps/abi-site. As seis regressões novas falharam antes da correção. Ferramentas Android simuladas e HTTP em loopback."
     },
     {
-      "check": "dotnet run tests/consistency/Check.cs",
+      "check": "Compatibilidade do primeiro ciclo por poll_once.run",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "O executor atual não possui dotnet no PATH; executar no CI do PR junto ao estado combinado com a main."
+      "result": "passed",
+      "tested_commit": "df88ab9136b53e8f5c20384f2d69ea20042f9ec4",
+      "evidence": "Um recibo e o registro sintéticos gerados pelo temporizador da main 5b9dbca4 continuaram válidos sem nova leitura em repouso. Após retirada com 404, a origem incorreta foi recusada sem alterar o recibo. A origem correta permitiu confirmar o código 10 na bancada e o ciclo seguinte ficou em repouso."
     }
   ],
   "known_issues": [
-    "A alfa 0.0.1-alpha.1 código 9 continua sendo a versão pública comprovada. Nenhum APK novo foi compilado, assinado ou publicado por esta mudança.",
-    "Não existe assinatura criptográfica adicional nem ledger global de nonces. A autoridade operacional é a decisão manual, versionada e protegida pelo UID separado do publicador; o contrato não a chama de anti-replay.",
-    "A prova real ainda precisa atualizar por cima do APK público v9, preservar dados locais e confirmar a sessão/entrada com conta de teste, conforme #1182. Registro: https://github.com/AbnerCruz/Ecosystem/issues/1182#issuecomment-7913867958."
+    "O CI verde do #1215 original não cobre a nova árvore. O handoff anterior registra a prova de 7d915067 em https://github.com/AbnerCruz/Ecosystem/actions/runs/50820097530/job/156840111305.",
+    "Sem APK ativo nem histórico confirmado a partir do piso, a atualização fica bloqueada até a reconciliação do histórico pelo operador. O registro independente permanece a única autoridade de aprovação.",
+    "As provas usam dados sintéticos. Não houve atualização em Android, assinatura, acesso ao ambiente do operador nem publicação real. A preservação de dados e sessão ao atualizar o APK público continua sem prova nesta bancada."
   ],
   "blockers": [],
   "next_actions": [
-    "Gerar uma candidata Abihub com versionCode superior a 9 e estágio já autorizado, assinar na VPS sem retirar a chave, executar a prova de atualização sobre o APK público v9 e registrar uma nova decisão manual para os hashes exatos.",
-    "Executar CI e integração oficiais; somente depois permitir que o temporizador publique e confira por HTTPS os mesmos bytes e as três páginas."
+    "Mai revisa o delta, o resultado de consistência e a ancestralidade antes de encaminhar a candidata pela integração oficial.",
+    "A publicação operacional exige a prova de atualização sobre os bytes públicos pertinentes e a decisão independente já prevista no registro protegido."
   ],
   "decisions_required": [],
   "normative_sources": [
     "MANIFEST.md",
     "AGENTS.md",
     "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
     "docs/adr/0019-releases-diretas-dos-products.md",
     "docs/distribution/direct-releases.md",
     "apps/abi-site/PUBLICACAO.md",
@@ -77,7 +82,7 @@
     },
     {
       "id": "NN-017",
-      "evidence": "A suíte automatizada é registrada separadamente da prova Android ainda pendente."
+      "evidence": "A prova automatizada em loopback está separada das verificações não executadas em Android."
     },
     {
       "id": "NN-018",

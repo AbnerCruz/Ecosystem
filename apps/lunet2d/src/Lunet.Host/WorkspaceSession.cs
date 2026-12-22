@@ -92,13 +92,23 @@ public sealed class WorkspaceSession
     public CompileResult Compile() => LastCompile = Compile(Require());
 
     /// <summary>Compiles the captured project, even if the workspace opens another one during compilation.</summary>
-    public CompileResult Compile(LunetProject project)
+    public CompileResult Compile(LunetProject project) => Compile(project, GameCompileMode.Release);
+
+    /// <summary>
+    /// Compila o projeto capturado. <see cref="GameCompileMode.Release"/> (padrão) preserva LUN-R16;
+    /// <see cref="GameCompileMode.DebugInstrumented"/> isola o cache e injeta sondas do depurador (LUN-R05).
+    /// </summary>
+    public CompileResult Compile(LunetProject project, GameCompileMode mode)
     {
         var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToList();
         var compiler = _compilers.GetValue(project, static _ => new GameCompiler(
             new LoadedAssembliesReferenceProvider(typeof(Game).Assembly, typeof(Lunet.Networking.NetworkSession).Assembly)));
-        return compiler.Compile("desktop_" + project.Manifest.GameId.Replace('.', '_').Replace('-', '_'), sources);
+        return compiler.Compile(GameBuildPipeline.StableAssemblyName(project), sources, mode);
     }
+
+    /// <summary>Compiles game + <c>Tests/</c> and runs <c>[LunetTest]</c> methods headless (LUN-R06).</summary>
+    public UserTestRunResult RunUserTests(TimeSpan? timeoutPerTest = null, string? filter = null, CancellationToken cancellationToken = default) =>
+        new UserTestRunner().Run(Require(), timeoutPerTest, filter, cancellationToken);
 
     /// <summary>Compiles and starts the game with a CPU renderer of the given surface size; null when compilation fails.</summary>
     public RunningGame? Run(int surfaceWidth, int surfaceHeight)

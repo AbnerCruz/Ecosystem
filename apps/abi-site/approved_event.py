@@ -71,11 +71,19 @@ def _read_cursor(directory_fd):
             cursor = json.loads(data)
         except (ValueError, UnicodeError) as exc:
             raise p.Refused('Invalid event cursor') from exc
-        if (type(cursor) is not dict or set(cursor) != {'version_code', 'sha256', 'evidence_sha256', 'phase'}
+        keys = {'version_code', 'sha256', 'evidence_sha256', 'phase'}
+        if (type(cursor) is not dict or set(cursor) - {'last_verified'} != keys
                 or type(cursor['version_code']) is not int or cursor['version_code'] <= 6
                 or not _digest(cursor['sha256']) or not _digest(cursor['evidence_sha256'])
                 or cursor['phase'] not in ('pending', 'verified')):
             raise p.Refused('Invalid event cursor')
+        if 'last_verified' in cursor:
+            last = cursor['last_verified']
+            if (cursor['phase'] != 'pending' or type(last) is not dict
+                    or set(last) != {'version_code', 'sha256'} or not _digest(last['sha256'])
+                    or type(last['version_code']) is not int
+                    or not p.FIRST_PUBLIC_CODE <= last['version_code'] < cursor['version_code']):
+                raise p.Refused('Invalid verified predecessor')
         return cursor
     finally:
         os.close(fd)
@@ -101,8 +109,12 @@ def _write_cursor(directory_fd, cursor):
 
 
 def _release_cursor(evidence, phase):
+    fields = asdict(evidence)
+    # Preserve the fingerprint of receipts written before upgrade evidence existed.
+    if evidence.upgrade_from_sha256 is None and evidence.upgrade_approval_reference is None:
+        del fields['upgrade_from_sha256'], fields['upgrade_approval_reference']
     return {'version_code': evidence.version_code, 'sha256': evidence.sha256,
-            'evidence_sha256': p._sha(json.dumps(asdict(evidence), sort_keys=True,
+            'evidence_sha256': p._sha(json.dumps(fields, sort_keys=True,
                                                  separators=(',', ':')).encode()),
             'phase': phase}
 
@@ -115,6 +127,11 @@ def consume_approved(journal, notification, lookup, work_for, transfer, get, *, 
     Return the APK hash only after the independently observed site and current approval agree.
     Do not acknowledge an exception; retry the same event via the authorized operator.
     """
+    return _consume(journal, notification, lookup, work_for, lambda _approval, _last: transfer,
+                    get, after_version_code=after_version_code)
+
+
+def _consume(journal, notification, lookup, work_for, bind_transfer, get, *, after_version_code):
     if (type(notification) is not ApprovedReleaseEvent or not _digest(notification.sha256) or
             type(notification.approval_reference) is not str or not notification.approval_reference.strip()):
         raise p.Refused('Expected an approval registry notification')
@@ -153,8 +170,25 @@ def consume_approved(journal, notification, lookup, work_for, transfer, get, *, 
             p._current_approval(digest, bound_lookup)
             return observed
 
+        # A reservation is not a publication. Keep only the last confirmed public
+        # identity across interrupted deliveries, under the same journal lock.
+        last = None
+        if cursor:
+            last = (dict(version_code=cursor['version_code'], sha256=cursor['sha256'])
+                    if cursor['phase'] == 'verified' else cursor.get('last_verified'))
+            if last and last['version_code'] < max(p.FIRST_PUBLIC_CODE, after_version_code):
+                last = None
+
+        def read_last_verified():
+            # The receiver reads only this locked journal, never a field from the event.
+            if _read_cursor(journal_fd) != cursor:
+                raise p.Refused('Event cursor changed')
+            return last['sha256'] if last else None
+
+        transfer = bind_transfer(approval, read_last_verified)
         if not duplicate:
-            _write_cursor(journal_fd, target)
+            cursor = dict(target, last_verified=last) if last else target
+            _write_cursor(journal_fd, cursor)
         # Never fabricate a release or send work/raw APK. This path invokes the real publisher,
         # including its frozen output and independent external response verification.
         observed = p.send_approved(work, evidence, bound_lookup, transfer, get)

@@ -68,6 +68,8 @@ public sealed partial class ProjectStore
             manifest.Name = target;
             manifest.GameId = Guid.NewGuid().ToString("D");
             manifest.PackageId = PackageIdFor(target, manifest.GameId);
+            // LUN-R21: a duplicate is a new unpublished game — never inherit the source publication lock.
+            GameIdentity.ClearPublication(manifest);
             files.Write(ManifestFileName, System.Text.Encoding.UTF8.GetBytes(manifest.ToJson()));
             Root.Move(staging, target);
         }

@@ -1,0 +1,91 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.assets.import",
+  "description": "Importa bytes de asset para o projeto autorizado. requiresEntitlement só aceita booleano JSON; valor não booleano é INVALID_INPUT. Quando true, a autoridade comercial ainda não existe nesta fatia (L4): devolve UNAVAILABLE; string opaca em entitlementProof nunca autoriza. Destino cujo caminho real (symlink) resolve para lunet.json, .lunet/** ou fora da raiz é FORBIDDEN.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        },
+        {
+          "name": "fileName",
+          "type": "string",
+          "required": true,
+          "description": "Nome do arquivo a importar (sem path)."
+        },
+        {
+          "name": "contentBase64",
+          "type": "string",
+          "required": true,
+          "description": "Conteúdo do asset em Base64."
+        },
+        {
+          "name": "directory",
+          "type": "string",
+          "required": false,
+          "description": "Pasta relativa de destino (padrão Assets)."
+        },
+        {
+          "name": "requiresEntitlement",
+          "type": "boolean",
+          "required": false,
+          "description": "Booleano JSON. Quando true, exige prova de entitlement comercial offline; sem autoridade devolve UNAVAILABLE. Tipo diferente de boolean é INVALID_INPUT."
+        },
+        {
+          "name": "entitlementProof",
+          "type": "string",
+          "required": false,
+          "description": "Prova local opcional de entitlement; vazia com requiresEntitlement=true é recusada."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": true,
+          "description": "Caminho relativo do asset importado."
+        },
+        {
+          "name": "bytes",
+          "type": "integer",
+          "required": true,
+          "description": "Tamanho em bytes do asset importado."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "fileName/contentBase64 inválidos, ou requiresEntitlement presente e não booleano."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Importação fora do projeto autorizado, ou destino/symlink que resolve para lunet.json ou .lunet/**."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Projeto não ligado, ou requiresEntitlement=true sem autoridade comercial (L4 ainda indisponível)."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha ao importar o asset."
+        }
+      ],
+      "requiredPermissions": ["fs.write"],
+      "lifecycle": "stateless"
+    }
+  ]
+}

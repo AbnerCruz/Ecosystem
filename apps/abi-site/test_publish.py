@@ -146,6 +146,17 @@ class PublicationTests(unittest.TestCase):
                        self.records.get, self.get)
         self.assert_offline_download()
 
+    def test_direct_activation_cannot_assume_a_predecessor_on_a_blank_site(self):
+        os.environ['PILOT_CODE'] = '10'
+        evidence = replace(p.prepare(self.signed, self.work),
+                           upgrade_from_sha256='b' * 64, upgrade_approval_reference='fixture-10')
+        approval = p.Approval('fixture-10', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        with self.assertRaises(p.Refused):
+            p.activate(self.base, self.incoming, approval, self.records.get, self.get)
+        self.assert_offline_download()
+
     def upload(self, files):
         self.incoming.mkdir()
         for name, data in files.items():

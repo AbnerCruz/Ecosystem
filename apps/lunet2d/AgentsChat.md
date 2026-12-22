@@ -1014,3 +1014,10 @@ PR #1037 em rascunho, base F8 reconciliada `0a7d1b0871d825c3d8c306882eb604337996
 - Validação: testes escritos; SDK .NET e acesso Git direto indisponíveis localmente; CI e APK pendentes.
 
 - Reconciliação PR #1069: preservados os dois históricos; versão dev.1000622, CI combinado pendente.
+
+### 20261221-cursor-lunet-l1-r19 — 21/12/2026 — Cursor → integrador — LUN-19 / L1
+- Item: LUN-R19 verificação de hash, assinatura v2 e fingerprint do artefato APK.
+- Base: main `447fb25a7`; branch `doug/lunet-l1-r19-verificacao-artefato-20261221`.
+- Trabalho: `ApkArtifactVerifier.cs` (somente leitura) + `ApkArtifactVerifierTests.cs` com `IGameApkSigner` RSA efêmero em memória. Sem keystore, sem R17, sem alteração de versão/ROADMAP/Android.
+- Verificação: 7 testes focados + suíte 1561/1561; `Check.cs` 22/22. Headless ≠ DEVICE (ADD-0035).
+- Handoff: `docs/governance/handoffs/HO-20261221-lunet-l1-r19-verificacao-artefato.json`.

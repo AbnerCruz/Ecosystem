@@ -20,6 +20,7 @@ from abihub_proof import (APK, CERT, PACKAGE, PROBE, eligible_name, download_mar
 BUILD = Path(__file__).resolve().with_name('build.py')
 PAGES = {'/': 'index.html', '/docs/abihub/': 'docs/abihub/index.html',
          '/atualizacoes/': 'atualizacoes/index.html'}
+FIRST_PUBLIC_CODE = 9
 V6 = 'e49c4ea9e6fa55df6ce70b3921558b418f7429ef92b99e1d489e167ad3b1565c'
 
 
@@ -135,7 +136,7 @@ def _validate_approval(digest, approval):
     # Code 9 is the canonical first public alpha. A later code is an update
     # even if the site was withdrawn or is temporarily blank; removing the APK
     # must never turn a candidate back into a clean-install decision.
-    if evidence.version_code > 9 and pair == (None, None):
+    if evidence.version_code > FIRST_PUBLIC_CODE and pair == (None, None):
         raise Refused('Missing update evidence after the public alpha')
     if pair != (None, None):
         previous, reference = pair
@@ -352,7 +353,13 @@ def _active_approval(live, clean, blank, current, lookup, get):
     return prior
 
 
-def activate(base, incoming, approval, lookup, get):
+def _check_blank_upgrade(evidence, read_last_verified):
+    if (evidence.version_code > FIRST_PUBLIC_CODE and
+            (read_last_verified is None or evidence.upgrade_from_sha256 != read_last_verified())):
+        raise Refused('No update proof from the last verified public APK')
+
+
+def activate(base, incoming, approval, lookup, get, *, read_last_verified=None):
     """Operator receiver. Approval arrives via the trusted control channel, not incoming."""
     with _destination(base, get) as (live, clean, blank, current):
         prior = _active_approval(live, clean, blank, current, lookup, get)
@@ -369,6 +376,8 @@ def activate(base, incoming, approval, lookup, get):
         if (files.keys() != blank.keys() | {APK} or
                 any(files[k] != blank[k] for k in blank if k not in PAGES.values())):
             raise Refused('Not the expected site')
+        if prior is None:
+            _check_blank_upgrade(evidence, read_last_verified)
         if prior and prior != approval and prior.evidence.version_code >= evidence.version_code:
             raise Refused('Not a newer release')
         if prior and prior != approval:

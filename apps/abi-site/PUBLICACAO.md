@@ -23,8 +23,13 @@ O empacotamento do #1183 é independente.
    não gera recibos para publicação.
 2. Conferir o pacote, o certificado, o código e o nome da versão, o SHA-256 do APK,
    as duas partidas a frio, a revisão do verificador e o hash da árvore gerada.
-   As versões 6 e 7 têm o mesmo nome visível. A candidata seguinte ao incidente
-   deve ter código 7 e hash medido após a assinatura. A preparação, o gerador direto e o registro
+   Como referência histórica, os códigos 6 e 7 tinham o mesmo nome visível.
+   A alfa pública tem código 9. A próxima candidata deve ser uma atualização
+   assinada com `versionCode` superior a 9 e ao último código publicado.
+   Medir o hash após a assinatura e validar a atualização sobre o APK público.
+   Na próxima validação assinada, guardar uma captura da Biblioteca na instalação
+   limpa, sem dados pessoais, identificada pelo código e pelo hash do APK.
+   A preparação, o gerador direto e o registro
    recusam indicadores de desenvolvimento (dev, development, debug e snapshot)
    inclusive em versão assinada com depuração desligada. Um APK que contenha
    esses marcadores exige nova compilação a partir da configuração de release,
@@ -58,6 +63,12 @@ O `versionCode` 9 é a primeira alfa pública canônica. Todo código superior a
 exige os dois campos de atualização mesmo quando o site estiver limpo, o APK tiver
 sido retirado ou a decisão anterior estiver revogada. A ausência temporária do
 download não reinicia a história do canal.
+
+Com o site limpo, a entrega local confere o hash de origem com o último APK
+confirmado pelo diário privado, respeitando o piso histórico. Sem essa referência
+ou com hash divergente, a atualização para antes da troca. A chamada direta de
+`activate` sem o leitor do diário também recusa a atualização de um site vazio.
+O registro independente continua sendo a única fonte de aprovação da candidata.
 
 Não há assinatura criptográfica adicional nem um ledger global de nonces: a
 autenticidade e a unicidade operacional dependem do registro pertencente ao UID
@@ -160,6 +171,12 @@ do consumidor (no mínimo 6, versão inelegível do incidente); nunca a partir d
 notificação. Não iniciar com cursor recriado ou piso arbitrariamente menor após
 perda do histórico: reconciliar primeiro o maior código já publicado/tentado.
 Preservar o cursor nos reinícios.
+
+Ao reservar uma atualização, o cursor `pending` conserva em `last_verified`
+o código e o SHA-256 da última entrega confirmada a partir da alfa pública.
+A própria tentativa nunca serve como antecessora. O registro volta ao formato
+`verified` após as leituras externas e a reconfirmação da decisão. Os recibos
+anteriores sem campos de atualização conservam sua impressão original.
 
 O lock de diretório serializa as entregas. O cursor é substituído atomicamente e
 sincronizado em disco antes da transferência; uma queda entre troca pública e
