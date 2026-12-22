@@ -143,12 +143,15 @@ public sealed class BuildRecordTests : IDisposable
         project.WriteText("Notes/readme.md", "not packaged");
         var assembly = "dll"u8.ToArray();
 
-        var files = GameBuildPipeline.CollectPackageFiles(project, assembly, TestContext.Current.CancellationToken);
+        var files = GameBuildPipeline.CollectPackageFiles(
+            project, assembly, TestContext.Current.CancellationToken,
+            runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp-collect"));
 
         Assert.Equal(assembly, files["game/Game.dll"]);
         Assert.True(files.ContainsKey("game/lunet.json"));
         Assert.Equal("[]"u8.ToArray(), files["game/Content/Data/a.json"]);
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, files["game/Assets/sprite.png"]);
+        Assert.True(files.ContainsKey(ThirdPartyNotices.PackageEntryPath));
         Assert.DoesNotContain(files.Keys, k => k.Contains("Notes/", StringComparison.Ordinal));
         Assert.DoesNotContain(files.Keys, k => k.EndsWith(".cs", StringComparison.OrdinalIgnoreCase));
     }
@@ -220,7 +223,9 @@ public sealed class BuildRecordTests : IDisposable
         var compiled = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly))
             .Compile(GameBuildPipeline.StableAssemblyName(project), sources);
         Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
-        var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly!, TestContext.Current.CancellationToken);
+        var files = GameBuildPipeline.CollectPackageFiles(
+            project, compiled.Assembly!, TestContext.Current.CancellationToken,
+            runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp-ts"));
         var apk = OfflineGameApkBuilder.Build(
             template, files, project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
 
@@ -230,6 +235,53 @@ public sealed class BuildRecordTests : IDisposable
         Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(12)));
         Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(12)));
         Assert.Equal(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(central.AsSpan(14)));
+    }
+
+    [Fact]
+    public void OrphanReplacedTemplateLocalHeadersNormalizeTimestamps()
+    {
+        using var rsa = RSA.Create(2048);
+        using var cert = CreateTestCertificate(rsa);
+        var signer = new FixedTestSigner(rsa, cert);
+        // Manifest + resources.arsc carry non-canonical DOS timestamps; after Build they are
+        // replaced in the CD but their orphan LFHs remain in the locals span and must normalize.
+        var template = MinimalApkTemplate.CreateWithNonCanonicalReplacedEntryTimestamps();
+        Assert.NotEqual(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(FindLocalHeader(template, "AndroidManifest.xml").AsSpan(12)));
+        Assert.NotEqual(0x0021, BinaryPrimitives.ReadUInt16LittleEndian(FindLocalHeader(template, "resources.arsc").AsSpan(12)));
+
+        var project = Store.Create("OrphanLfh");
+        project.Manifest.PackageId = "com.lunet.games.orphanlfh";
+        project.WriteText(ProjectStore.ManifestFileName, project.Manifest.ToJson());
+        var sources = project.LoadSources().Select(s => new SourceFile(s.Path, s.Text)).ToArray();
+        var compiled = new GameCompiler(new LoadedAssembliesReferenceProvider(typeof(Lunet.Game).Assembly))
+            .Compile(GameBuildPipeline.StableAssemblyName(project), sources);
+        Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
+        var files = GameBuildPipeline.CollectPackageFiles(
+            project, compiled.Assembly!, TestContext.Current.CancellationToken,
+            runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp-orphan"));
+        var apk = OfflineGameApkBuilder.Build(
+            template, files, project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
+
+        // Orphan LFHs (old template bytes still in locals) must use fixed DOS date/time.
+        AssertAllLocalHeadersNamed(apk, "AndroidManifest.xml", dosTime: 0, dosDate: 0x0021);
+        AssertAllLocalHeadersNamed(apk, "resources.arsc", dosTime: 0, dosDate: 0x0021);
+    }
+
+    private static void AssertAllLocalHeadersNamed(byte[] apk, string entryName, ushort dosTime, ushort dosDate)
+    {
+        var name = Encoding.UTF8.GetBytes(entryName);
+        int found = 0;
+        for (int i = 0; i + 30 + name.Length <= apk.Length; i++)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(apk.AsSpan(i)) != 0x04034b50) continue;
+            int n = BinaryPrimitives.ReadUInt16LittleEndian(apk.AsSpan(i + 26));
+            if (n != name.Length) continue;
+            if (!apk.AsSpan(i + 30, n).SequenceEqual(name)) continue;
+            Assert.Equal(dosTime, BinaryPrimitives.ReadUInt16LittleEndian(apk.AsSpan(i + 10)));
+            Assert.Equal(dosDate, BinaryPrimitives.ReadUInt16LittleEndian(apk.AsSpan(i + 12)));
+            found++;
+        }
+        Assert.True(found >= 1, "Expected at least one local header for " + entryName);
     }
 
     private static byte[] FindLocalHeader(byte[] apk, string entryName)
@@ -275,7 +327,9 @@ public sealed class BuildRecordTests : IDisposable
         Assert.True(compiled.Success, string.Join("\n", compiled.Diagnostics));
         Assert.NotNull(compiled.Assembly);
 
-        var files = GameBuildPipeline.CollectPackageFiles(project, compiled.Assembly!, TestContext.Current.CancellationToken);
+        var files = GameBuildPipeline.CollectPackageFiles(
+            project, compiled.Assembly!, TestContext.Current.CancellationToken,
+            runtimeThirdPartyRoot: Path.Combine(_root, "empty-tp-build"));
         var apk = OfflineGameApkBuilder.Build(
             template, files, project.Manifest.PackageId, project.Name, signer, project.Manifest.Orientation);
         var sourceRevision = GameBuildPipeline.CaptureSourceRevision(
@@ -327,26 +381,38 @@ public sealed class BuildRecordTests : IDisposable
 /// </summary>
 internal static class MinimalApkTemplate
 {
-    public static byte[] Create() => CreateInternal(canonicalHostTimestamps: true);
+    public static byte[] Create() => CreateInternal(hostDos: null, replacedDos: null);
 
     /// <summary>
     /// Same template as <see cref="Create"/>, but <c>assets/host.txt</c> carries a non-canonical
     /// DOS timestamp in both Local File Header and Central Directory (Pity LUN-R16 check).
     /// </summary>
-    public static byte[] CreateWithNonCanonicalHostTimestamps() => CreateInternal(canonicalHostTimestamps: false);
+    public static byte[] CreateWithNonCanonicalHostTimestamps() =>
+        CreateInternal(hostDos: (0x1234, 0x5678), replacedDos: null);
 
-    private static byte[] CreateInternal(bool canonicalHostTimestamps)
+    /// <summary>
+    /// Template where replaced entries (<c>AndroidManifest.xml</c>, <c>resources.arsc</c>) carry
+    /// non-canonical DOS timestamps — their orphan LFHs must still normalize after Build.
+    /// </summary>
+    public static byte[] CreateWithNonCanonicalReplacedEntryTimestamps() =>
+        CreateInternal(hostDos: null, replacedDos: (0x2345, 0x6789));
+
+    private static byte[] CreateInternal((ushort Time, ushort Date)? hostDos, (ushort Time, ushort Date)? replacedDos)
     {
         var manifest = BuildManifestAxml();
         var resources = BuildResourcesArsc();
         using var ms = new MemoryStream();
         var centrals = new List<byte[]>();
-        centrals.Add(WriteStored(ms, "AndroidManifest.xml", manifest));
-        centrals.Add(WriteStored(ms, "resources.arsc", resources));
+        centrals.Add(replacedDos is { } rdManifest
+            ? WriteStoredWithDos(ms, "AndroidManifest.xml", manifest, rdManifest.Time, rdManifest.Date)
+            : WriteStored(ms, "AndroidManifest.xml", manifest));
+        centrals.Add(replacedDos is { } rdArsc
+            ? WriteStoredWithDos(ms, "resources.arsc", resources, rdArsc.Time, rdArsc.Date)
+            : WriteStored(ms, "resources.arsc", resources));
         // Keep one non-replaced entry so oldCentral is exercised and still timestamp-normalized.
-        centrals.Add(canonicalHostTimestamps
-            ? WriteStored(ms, "assets/host.txt", "lunet-host"u8.ToArray())
-            : WriteStoredWithDos(ms, "assets/host.txt", "lunet-host"u8.ToArray(), dosTime: 0x1234, dosDate: 0x5678));
+        centrals.Add(hostDos is { } hd
+            ? WriteStoredWithDos(ms, "assets/host.txt", "lunet-host"u8.ToArray(), hd.Time, hd.Date)
+            : WriteStored(ms, "assets/host.txt", "lunet-host"u8.ToArray()));
         int cdOffset = checked((int)ms.Position);
         foreach (var c in centrals) ms.Write(c);
         int cdSize = checked((int)ms.Position - cdOffset);

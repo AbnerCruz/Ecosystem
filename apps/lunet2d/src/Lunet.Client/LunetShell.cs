@@ -190,6 +190,12 @@ public sealed class LunetShell : UserControl
     /// Returns the APK plus the public signer fingerprint (LUN-R16). Null where an APK cannot be made (desktop).</summary>
     public Func<Lunet.Core.LunetProject, IReadOnlyDictionary<string, byte[]>, Lunet.Core.GameApkBuildResult>? PackageGameApk { get; set; }
 
+    /// <summary>
+    /// Optional opener for packaged Android assets (e.g. <c>licenses/SharpGLTF/LICENSE.txt</c>) used when
+    /// collecting <c>game/THIRD-PARTY.txt</c> (LUN-R15). Null on desktop/headless.
+    /// </summary>
+    public Lunet.Core.AndroidAssetOpener? AndroidAssets { get; set; }
+
     /// <summary>How Versões talks to a remote (HTTP by default; tests use a local git).</summary>
     public Func<string, Lunet.Core.GitAccount, Lunet.Git.IGitTransport> GitTransport { get; set; } =
         (url, account) => new Lunet.Git.HttpGitTransport(url, account.Username.Length > 0 ? account.Username : null, account.Token.Length > 0 ? account.Token : null);

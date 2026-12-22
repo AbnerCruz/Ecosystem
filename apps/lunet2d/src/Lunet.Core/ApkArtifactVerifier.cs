@@ -99,6 +99,10 @@ public static class ApkArtifactVerifier
         try
         {
             eocd = FindEocd(apk);
+            // CheckedOffset must run in this try: ZIP64 0xFFFFFFFF and out-of-range offsets
+            // become Fail (not an unhandled InvalidDataException).
+            cdSize = CheckedOffset(U32(apk, eocd + 12), apk.Length);
+            cdOffset = CheckedOffset(U32(apk, eocd + 16), apk.Length);
         }
         catch (InvalidDataException ex)
         {
@@ -106,9 +110,8 @@ public static class ApkArtifactVerifier
             return false;
         }
 
-        cdSize = CheckedOffset(U32(apk, eocd + 12), apk.Length);
-        cdOffset = CheckedOffset(U32(apk, eocd + 16), apk.Length);
-        if (cdOffset + (long)cdSize > eocd)
+        // Exact adjacency: CD must end where EOCD begins (gap or overlap both refuse).
+        if (cdOffset + (long)cdSize != eocd)
         {
             error = "Diretório central do APK inválido.";
             return false;
@@ -402,8 +405,14 @@ public static class ApkArtifactVerifier
         throw new InvalidDataException("APK sem EOCD ZIP válido.");
     }
 
-    private static int CheckedOffset(uint value, int length) =>
-        value > length ? throw new InvalidDataException("Offset APK inválido.") : (int)value;
+    private static int CheckedOffset(uint value, int length)
+    {
+        if (value == 0xFFFFFFFFu)
+            throw new InvalidDataException("Offset ZIP64 (0xFFFFFFFF) não suportado neste verificador.");
+        if (value > (uint)length)
+            throw new InvalidDataException("Offset APK inválido.");
+        return (int)value;
+    }
 
     private static string Hex(byte[] bytes) => Convert.ToHexStringLower(bytes);
 

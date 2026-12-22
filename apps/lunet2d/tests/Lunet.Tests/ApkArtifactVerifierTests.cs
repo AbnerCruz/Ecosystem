@@ -108,6 +108,46 @@ public sealed class ApkArtifactVerifierTests
         Assert.Null(result.SignerFingerprintSha256);
     }
 
+    [Fact]
+    public void CentralDirectoryNotAdjacentToEocd_IsRefused()
+    {
+        byte[] zip = BuildPlainZipWithGapBeforeEocd();
+
+        var result = ApkArtifactVerifier.Verify(zip);
+
+        Assert.False(result.Verified);
+        Assert.Contains("central", result.FailureReason!, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(result.SignerFingerprintSha256);
+    }
+
+    [Fact]
+    public void Zip64OffsetMarker_IsRefusedWithoutThrowing()
+    {
+        byte[] zip = BuildPlainZip();
+        int eocd = FindEocd(zip);
+        // EOCD CD offset → ZIP64 sentinel; CheckedOffset must Fail, not throw out of Verify.
+        BinaryPrimitives.WriteUInt32LittleEndian(zip.AsSpan(eocd + 16, 4), 0xFFFFFFFFu);
+
+        var result = ApkArtifactVerifier.Verify(zip);
+
+        Assert.False(result.Verified);
+        Assert.Contains("ZIP64", result.FailureReason!, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(result.SignerFingerprintSha256);
+    }
+
+    [Fact]
+    public void Zip64SizeMarker_IsRefusedWithoutThrowing()
+    {
+        byte[] zip = BuildPlainZip();
+        int eocd = FindEocd(zip);
+        BinaryPrimitives.WriteUInt32LittleEndian(zip.AsSpan(eocd + 12, 4), 0xFFFFFFFFu);
+
+        var result = ApkArtifactVerifier.Verify(zip);
+
+        Assert.False(result.Verified);
+        Assert.Contains("ZIP64", result.FailureReason!, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static byte[] BuildSignedApk(EphemeralRsaSigner signer)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
@@ -146,6 +186,22 @@ public sealed class ApkArtifactVerifierTests
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
             WriteEntry(zip, "readme.txt", "not an apk signature block"u8.ToArray());
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Well-formed EOCD with a deliberate gap between central directory end and EOCD
+    /// (cdOffset + cdSize != eocd) so the adjacency check refuses.
+    /// </summary>
+    private static byte[] BuildPlainZipWithGapBeforeEocd()
+    {
+        byte[] zip = BuildPlainZip();
+        int eocd = FindEocd(zip);
+        const int gap = 7;
+        var padded = new byte[zip.Length + gap];
+        Buffer.BlockCopy(zip, 0, padded, 0, eocd);
+        // gap bytes stay zero between CD and EOCD
+        Buffer.BlockCopy(zip, eocd, padded, eocd + gap, zip.Length - eocd);
+        return padded;
     }
 
     private static void WriteEntry(ZipArchive zip, string name, byte[] data)

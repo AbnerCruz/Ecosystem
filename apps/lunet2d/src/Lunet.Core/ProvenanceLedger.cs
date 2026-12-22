@@ -208,35 +208,46 @@ public sealed class ProvenanceLedger
 
     /// <summary>
     /// True for redistributable licenses that require attribution or a notice in the binary
-    /// (CC-BY*, MIT, Apache-2.0, BSD-*, ISC, MPL-*, LGPL-*, GPL-*, …). CC0 / unknown / private
-    /// use do not require a notice by themselves.
+    /// (CC-BY*, MIT, Apache-2.0, BSD-*, ISC, MPL-*, LGPL-*, GPL-*, …), including free-form
+    /// spellings such as <c>MIT License</c>, <c>Apache License 2.0</c>,
+    /// <c>Creative Commons Attribution…</c>, <c>BSD 3-Clause</c>,
+    /// <c>GNU General Public License…</c>. CC0 / unknown / private use do not require a notice
+    /// by themselves.
     /// </summary>
     public static bool LicenseRequiresNotice(string? license)
     {
         if (string.IsNullOrWhiteSpace(license)) return false;
         string n = license.Trim();
         if (n.Equals(ProvenanceLedgerEntry.UnknownMarker, StringComparison.OrdinalIgnoreCase)) return false;
+        // CC0 / public-domain style first — must not be caught by Creative Commons / Attribution.
         if (n.Equals("CC0", StringComparison.OrdinalIgnoreCase) ||
             n.StartsWith("CC0-", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("CC0 ", StringComparison.OrdinalIgnoreCase))
+            n.StartsWith("CC0 ", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Creative Commons Zero", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("CC0 1.0", StringComparison.OrdinalIgnoreCase))
             return false;
         if (n.Contains("CC-BY", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("CC BY", StringComparison.OrdinalIgnoreCase))
+            n.Contains("CC BY", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Creative Commons Attribution", StringComparison.OrdinalIgnoreCase))
             return true;
         if (n.Equals("MIT", StringComparison.OrdinalIgnoreCase) ||
-            n.Equals("ISC", StringComparison.OrdinalIgnoreCase) ||
-            n.Equals("Apache-2.0", StringComparison.OrdinalIgnoreCase) ||
-            n.Equals("Apache 2.0", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("Apache-2.", StringComparison.OrdinalIgnoreCase))
+            n.StartsWith("MIT ", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("MIT License", StringComparison.OrdinalIgnoreCase))
             return true;
-        if (n.StartsWith("BSD-", StringComparison.OrdinalIgnoreCase) ||
-            n.Equals("BSD", StringComparison.OrdinalIgnoreCase))
+        if (n.Equals("ISC", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("ISC ", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("ISC License", StringComparison.OrdinalIgnoreCase))
             return true;
-        if (n.StartsWith("MPL-", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("MPL ", StringComparison.OrdinalIgnoreCase))
+        if (n.Contains("Apache", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.Contains("BSD", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (n.Contains("MPL", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Mozilla Public", StringComparison.OrdinalIgnoreCase))
             return true;
         if (n.Contains("LGPL", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("GPL", StringComparison.OrdinalIgnoreCase))
+            n.Contains("GPL", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("General Public License", StringComparison.OrdinalIgnoreCase))
             return true;
         return false;
     }
@@ -285,24 +296,46 @@ public sealed class ProvenanceLedger
         foreach (var file in Directory.EnumerateFiles(forks, "*.json").OrderBy(f => f, StringComparer.Ordinal))
         {
             cancellation.ThrowIfCancellationRequested();
+            string name = Path.GetFileName(file);
+            string text = File.ReadAllText(file);
+            string trimmed = text.Trim();
+            // Explicit empty forms before deserialize — name the file, do not skip silently.
+            if (trimmed.Length == 0 ||
+                trimmed.Equals("null", StringComparison.OrdinalIgnoreCase) ||
+                trimmed == "{}")
+            {
+                throw new InvalidDataException(
+                    $"Recibo de proveniência vazio ou inválido em .lunet/asset-forks/{name}. " +
+                    "Corrija ou remova o arquivo antes de gerar o ledger/APK.");
+            }
             LibraryAssetVersion? manifest;
             try
             {
-                manifest = JsonSerializer.Deserialize<LibraryAssetVersion>(File.ReadAllText(file), ForkJsonOptions);
+                manifest = JsonSerializer.Deserialize<LibraryAssetVersion>(text, ForkJsonOptions);
             }
             catch (JsonException ex)
             {
-                string name = Path.GetFileName(file);
                 throw new InvalidDataException(
                     $"Recibo de proveniência corrompido em .lunet/asset-forks/{name}. " +
                     "Corrija ou remova o arquivo antes de gerar o ledger/APK.",
                     ex);
             }
-            if (manifest?.Files is null || manifest.Files.Length == 0) continue;
+            // Deserialized null / receipt without usable Files: refuse naming the file (do not skip).
+            if (manifest is null || manifest.Files is null || manifest.Files.Length == 0)
+            {
+                throw new InvalidDataException(
+                    $"Recibo de proveniência vazio ou inválido em .lunet/asset-forks/{name}. " +
+                    "Corrija ou remova o arquivo antes de gerar o ledger/APK.");
+            }
             var paths = new HashSet<string>(
-                manifest.Files.Where(f => f?.Path is not null).Select(f => NormalizePath(f.Path)),
+                manifest.Files.Where(f => f?.Path is not null).Select(f => NormalizePath(f.Path!)),
                 StringComparer.OrdinalIgnoreCase);
-            if (paths.Count == 0) continue;
+            if (paths.Count == 0)
+            {
+                throw new InvalidDataException(
+                    $"Recibo de proveniência vazio ou inválido em .lunet/asset-forks/{name}. " +
+                    "Corrija ou remova o arquivo antes de gerar o ledger/APK.");
+            }
             result.Add((manifest, paths));
         }
         return result;

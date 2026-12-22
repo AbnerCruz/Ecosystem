@@ -89,6 +89,10 @@ public static class OfflineGameApkBuilder
         }
 
         var oldCentral = new List<byte[]>();
+        // Local offsets of replaced template entries (AndroidManifest.xml / resources.arsc): their
+        // Local File Headers remain as orphans in the copied locals span and must also get fixed DOS
+        // timestamps so the APK bytes stay deterministic (LUN-R16 follow-up).
+        var orphanLocalOffsets = new List<int>();
         int pos = cdStart;
         int count = 0;
         while (pos < cdStart + cdSize)
@@ -99,8 +103,10 @@ public static class OfflineGameApkBuilder
             int size = checked(46 + n + extra + comment);
             if (pos + (long)size > cdStart + cdSize) throw new InvalidDataException("ZIP central truncado.");
             string name = Encoding.UTF8.GetString(template, pos + 46, n);
-            if (!replacement.ContainsKey(name) &&
-                !name.StartsWith("assets/game/", StringComparison.Ordinal) &&
+            int localOffset = (int)U32(template, pos + 42);
+            if (replacement.ContainsKey(name))
+                orphanLocalOffsets.Add(localOffset);
+            else if (!name.StartsWith("assets/game/", StringComparison.Ordinal) &&
                 !name.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase))
                 oldCentral.Add(template.AsSpan(pos, size).ToArray());
             pos += size;
@@ -109,10 +115,12 @@ public static class OfflineGameApkBuilder
         if (count != U16(template, eocd + 10)) throw new InvalidDataException("Contagem ZIP inconsistente.");
 
         using var unsigned = new MemoryStream();
-        // Copy template locals, then force fixed DOS timestamps on preserved entries' local headers (LUN-R16).
+        // Copy template locals, then force fixed DOS timestamps on preserved + orphan replaced LFHs (LUN-R16).
         var locals = template.AsSpan(0, localEnd).ToArray();
         foreach (var central in oldCentral)
             NormalizeLocalTimestamps(locals, (int)U32(central, 42));
+        foreach (var orphanOffset in orphanLocalOffsets)
+            NormalizeLocalTimestamps(locals, orphanOffset);
         unsigned.Write(locals);
         var newCentral = new List<byte[]>();
         // Canonical ordinal order of injected/replaced entries (LUN-R16).
