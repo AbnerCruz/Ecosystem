@@ -47,6 +47,16 @@ A composição privada recebe os parâmetros aprovados pelo responsável pelo re
 
 Antes do build Android, forneça os sete campos públicos já aprovados como variáveis de ambiente e execute `bash tests/P11Numa/verify-feed.sh "$work" --android` em área privada nova. A verificação de integração rejeita os identificadores do outro aplicativo e grava os sete valores como dados em `NumaAndroid.profile` junto a `IdentityPackage.props`. O alvo privado compara esses valores com os que entrarão no app. Essa conferência detecta troca de entradas e não substitui autorização, registro no provedor nem assinatura.
 
+Para compor também o Eco Sync, forneça `NUMA_SYNC_ORIGIN` e
+`NUMA_SYNC_INSTANCE` com o par aprovado da mesma instalação. A origem
+deve ser HTTPS canônica, terminada em `/`, sem caminho adicional,
+usuário, consulta ou fragmento. A instância aceita de 1 a 64 caracteres
+ASCII em `[A-Za-z0-9._:-]`. O preflight grava o par em uma linha
+`ORIGIN|INSTANCE` no arquivo separado `NumaSync.profile`, sem alterar
+os sete campos da identidade. Com as duas variáveis ausentes, só a
+identidade é preparada. Par incompleto, entrada inválida ou qualquer
+registro anterior exige corrigir a entrada e usar um diretório novo.
+
 O perfil requer Release, `NumaIdentityPilot=true`, canal vazio, fora da compilação de emulador do CI, e os mesmos `EcoIdentityPackageProps` e `EcoIdentityFeed` conferidos acima. A verificação de associação nativa exige Android 12 ou posterior. O manifesto privado declara somente o App Link. Não muda a assinatura nem adiciona permissões.
 
 `MainActivity.OnCreate` registra `AndroidNumaLogin`. Na abertura ou em `OnResume`, o Numa tenta usar uma sessão própria. Na primeira visita usa o navegador do sistema e a sessão normal do emissor, com `openid` e PKCE. O aproveitamento do SSO depende de perfil de navegador, sessão, consentimento e política do emissor. O app nunca recebe a credencial do Hub. A associação do domínio precisa estar verificada na ida e na volta. O retorno só serve à tentativa em memória, por até três minutos.

@@ -2,6 +2,7 @@
 """Prepare or stage a disabled Numa client in an existing Keycloak realm."""
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -41,6 +42,31 @@ def valid_host(host):
     return len(host) <= 253 and all(
         re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in host.split(".")
     )
+
+
+def sync_profile(origin, instance):
+    if origin is None and instance is None:
+        return None
+    if not origin or not instance or not re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", instance):
+        raise Refused("Expected the complete public Numa Sync origin and instance")
+    try:
+        url = urlsplit(origin)
+        host = url.hostname or ""
+        port = url.port
+    except ValueError as error:
+        raise Refused("Expected a canonical HTTPS Numa Sync origin") from error
+    try:
+        ip = ipaddress.ip_address(host)
+        authority = f"[{ip.compressed}]" if ip.version == 6 else str(ip)
+    except ValueError:
+        if not valid_host(host) or host.rsplit(".", 1)[-1].isdigit():
+            raise Refused("Expected a canonical HTTPS Numa Sync origin")
+        authority = host
+    if port not in (None, 443):
+        authority += f":{port}"
+    if "%" in host or port == 0 or origin != f"https://{authority}/":
+        raise Refused("Expected a canonical HTTPS Numa Sync origin")
+    return f"{origin}|{instance}"
 
 
 def mapper(name, kind, **config):
@@ -182,6 +208,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
     commands.add_parser("profile-from-env")
+    commands.add_parser("sync-profile-from-env")
     for mode in ("render", "stage-disabled"):
         command = commands.add_parser(mode)
         command.add_argument("profile", type=Path)
@@ -194,6 +221,11 @@ def main():
         values = [os.environ.get("Numa" + field, "") for field in FIELDS]
         profile(values)
         print("|".join(values))
+        return
+    if args.mode == "sync-profile-from-env":
+        record = sync_profile(os.environ.get("NUMA_SYNC_ORIGIN"), os.environ.get("NUMA_SYNC_INSTANCE"))
+        if record is not None:
+            print(record)
         return
     realm, client, audience, redirect = load(args.profile, args.sha256)
     expected = representation(client, audience, redirect)

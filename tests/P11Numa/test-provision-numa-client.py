@@ -1,6 +1,7 @@
 """Exercise the operator entry point with a disposable, network-free kcadm substitute."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -121,6 +122,37 @@ class ProvisionNuma(unittest.TestCase):
                 digest = hashlib.sha256(self.profile.read_bytes()).hexdigest()
                 self.assertNotEqual(0, self.run_tool("stage-disabled", digest=digest).returncode)
         self.assertFalse(self.state.exists())
+
+
+class SyncProfile(unittest.TestCase):
+    def test_optional_pair_and_strict_single_line(self):
+        def invoke(origin=None, instance=None):
+            env = {key: value for key, value in os.environ.items() if key not in
+                   ("NUMA_SYNC_ORIGIN", "NUMA_SYNC_INSTANCE")}
+            for key, value in (("NUMA_SYNC_ORIGIN", origin), ("NUMA_SYNC_INSTANCE", instance)):
+                if value is not None:
+                    env[key] = value
+            return subprocess.run([sys.executable, str(TOOL), "sync-profile-from-env"],
+                                  env=env, text=True, capture_output=True, timeout=10)
+
+        origin = "https://sync.example/"
+        identity_only = invoke()
+        self.assertEqual((0, ""), (identity_only.returncode, identity_only.stdout))
+        complete = invoke(origin, "install_1:node-2")
+        self.assertEqual((0, origin + "|install_1:node-2\n"), (complete.returncode, complete.stdout))
+        for given_origin, instance in (
+            (origin, None), (None, "instance"), ("", ""), (origin, "instance|extra"),
+            (origin, "instance\nmore"), (origin, "á"), (origin, "a" * 65),
+            ("https://user@sync.example/", "instance"), ("https://sync.example", "instance"),
+            ("https://sync.example/path", "instance"), ("https://sync.example/?q=1", "instance"),
+            ("https://sync.example/#fragment", "instance"), ("https://Sync.example/", "instance"),
+            ("http://sync.example/", "instance"), ("https://sync.example:443/", "instance"),
+            ("https://[fe80::1%zone]/", "instance"),
+        ):
+            with self.subTest(origin=given_origin, instance=instance):
+                result = invoke(given_origin, instance)
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual("", result.stdout)
 
 
 if __name__ == "__main__":
