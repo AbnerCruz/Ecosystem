@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Hub.Core;
 
 namespace Hub.Tests;
@@ -135,6 +136,67 @@ public class HubLoaderTests
         Assert.Equal(Availability.NotAvailable, s.ProductReleases["beta"].Availability);      // Web não vira GitHub Releases
         Assert.Contains("primário não declarado", s.ProductReleases["beta"].Note);
         Assert.Equal("acme/alpha-origin", s.ReleaseChannels!["alpha"].Value!.Repository.FullName);
+    }
+
+    [Fact]
+    public async Task InstallationAndOpenRevalidateTheDeclaredLibraryChannel()
+    {
+        const string prefix = "alpha-native-v";
+        const string package = "io.example.alpha";
+        var pin = new AndroidProductTrust("alpha", package, Options.Repository.FullName, prefix,
+            new string('A', 64), "DEC-FIXTURE", "", "apps/alpha/build", false);
+        var visible = new HashSet<string> { package };
+        string? currentPrefix = prefix;
+        var catalog = pin with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(pin) };
+        var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/acme/hubrepo/main/ecosystem.json" => Ok(Eco),
+            "/acme/hubrepo/main/docs/distribution/current.profile.json" => Ok("""
+                {"status":"current","entries":[{"component":"alpha","channels":[
+                {"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository"}]}]}
+                """),
+            "/acme/hubrepo/main/docs/distribution/automatic-releases.json" when currentPrefix is not null =>
+                Ok(JsonSerializer.Serialize(new { products = new { alpha = new { tagPrefix = currentPrefix } } })),
+            "/repos/acme/hubrepo/releases" => Ok($$"""
+                [{"tag_name":"alpha-native-v1","assets":[{"name":"alpha.apk","size":42,
+                  "digest":"sha256:{{new string('a', 64)}}",
+                  "browser_download_url":"https://github.com/acme/hubrepo/releases/download/alpha-native-v1/alpha.apk"}]}]
+                """),
+            "/acme/hubrepo/main/docs/architecture/hub-android-products.json" => Ok(JsonSerializer.Serialize(new[] { catalog })),
+            "/acme/hubrepo/main/docs/governance/decisions.json" => Ok(JsonSerializer.Serialize(new
+            {
+                decisions = new[] { new { id = pin.ApprovalDecision, status = "decided",
+                    record = $"docs/governance/responses/{pin.ApprovalDecision}.md",
+                    decision = $"Alternativa A — {catalog.ApprovalOption} (escolhida pelo proprietário pelo portal; Issue fixture)." } }
+            })),
+            _ => Status(HttpStatusCode.NotFound),
+        });
+
+        var choice = Assert.Single(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T)));
+        Assert.Equal(prefix, choice.Channel.TagPrefix);
+        var trust = await loader.LoadInstallationTrustAsync(choice, visible, T);
+        Assert.Equal(catalog, trust);
+        var apk = new AndroidPackageEvidence(package, 1, "1", [pin.CertificateSha256]);
+        Assert.True(InstallationPolicy.Evaluate(trust, choice, apk, null, explicitConsent: true).Allowed);
+        Assert.True(InstallationPolicy.TrustedPackage(trust!, apk));
+        var other = apk with { CurrentSigners = [new string('B', 64)] };
+        Assert.False(InstallationPolicy.Evaluate(trust, choice, other, null, explicitConsent: true).Allowed);
+        Assert.False(InstallationPolicy.TrustedPackage(trust!, other));
+
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, new HashSet<string>(), T));
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice with { Tag = "alpha-v1" }, visible, T));
+        currentPrefix = "alpha-v";
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, visible, T));
+        currentPrefix = null;
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, visible, T));
+        currentPrefix = prefix;
+        var different = pin with { TagPrefix = "alpha-v" };
+        catalog = different with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(different) };
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, visible, T));
+        currentPrefix = null;
+        var legacy = choice with { Tag = "alpha-v1", Channel = choice.Channel with { TagPrefix = "alpha-v" } };
+        Assert.Null(await loader.LoadInstallationTrustAsync(legacy, visible, T));
+        Assert.Single(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
     }
 
     [Fact]

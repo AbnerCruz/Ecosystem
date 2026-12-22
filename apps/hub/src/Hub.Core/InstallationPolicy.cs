@@ -86,14 +86,16 @@ public static class InstallationPolicy
         : !TrustedPackage(trust, package) ? new(InstalledObservationState.Untrusted)
         : new(InstalledObservationState.Verified, package.VersionName, package.VersionCode);
 
+    internal static bool MatchesRelease(AndroidProductTrust trust, ArtifactChoice choice) =>
+        choice.ProductId == trust.ProductId && choice.Channel.Repository.FullName == trust.Repository &&
+        choice.Channel.TagPrefix == trust.TagPrefix && choice.Tag.StartsWith(trust.TagPrefix, StringComparison.Ordinal);
+
     public static InstallVerdict Evaluate(AndroidProductTrust? trust, ArtifactChoice choice,
         AndroidPackageEvidence? candidate, AndroidPackageEvidence? installed, bool explicitConsent)
     {
         if (trust is null) return Denied("Identidade/certificado sem aprovação atual; use o canal independente.");
         if (!explicitConsent) return Denied("Instalação exige ação explícita do usuário.");
-        if (ArtifactDownloader.Ineligible(choice) is not null || choice.ProductId != trust.ProductId ||
-            choice.Channel.Repository.FullName != trust.Repository || choice.Channel.TagPrefix != trust.TagPrefix ||
-            !choice.Tag.StartsWith(trust.TagPrefix, StringComparison.Ordinal))
+        if (ArtifactDownloader.Ineligible(choice) is not null || !MatchesRelease(trust, choice))
             return Denied("APK não pertence ao Product/canal aprovado.");
         if (candidate is null || !TrustedPackage(trust, candidate))
             return Denied("Identidade, versão ou assinatura do APK não corresponde à aprovação.");

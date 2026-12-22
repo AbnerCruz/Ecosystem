@@ -39,14 +39,46 @@ public sealed class HubLoader
     public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default)
     {
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
+        var (products, channels, unavailable) = await ReadLibraryChannels(files, ct).ConfigureAwait(false);
+        var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
+        return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
+            DistributionProfileUnavailable: unavailable);
+    }
+
+    /// <summary>Instalar e Abrir releem o canal da Biblioteca e a decisão atual, sem confiar no cache da seleção.</summary>
+    public async Task<AndroidProductTrust?> LoadInstallationTrustAsync(ArtifactChoice choice,
+        IReadOnlySet<string> visiblePackages, CancellationToken ct = default)
+    {
+        var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
+        var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
+        var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
+        var library = ReadLibraryChannels(files, ct);
+        await Task.WhenAll(catalog, decisions, library).ConfigureAwait(false);
+        if (catalog.Result is not { Availability: Availability.Derived, Value: { } json }
+            || library.Result.Channels.GetValueOrDefault(choice.ProductId) is not
+                { Availability: Availability.Derived, Value: { } channel }
+            || channel != choice.Channel) return null;
+
+        var candidates = JsonSerializer.Deserialize<AndroidProductTrust[]>(json) ?? [];
+        var candidate = candidates.SingleOrDefault(x => x.ProductId == choice.ProductId);
+        if (candidate is null || !visiblePackages.Contains(candidate.PackageId)) return null;
+        var approved = InstallationPolicy.Approved(candidate, decisions.Result);
+        return approved is not null && InstallationPolicy.MatchesRelease(approved, choice) ? approved : null;
+    }
+
+    async Task<(IReadOnlyList<ProductSummary> Products, Dictionary<string, Datum<ReleaseChannel>> Channels,
+        bool Unavailable)> ReadLibraryChannels(RepositoryFileSource files, CancellationToken ct)
+    {
         var eco = files.ReadTextAsync("ecosystem.json", ct);
         var profile = files.ReadTextAsync(DistributionReader.ProfilePath, ct);
         var automatic = files.ReadTextAsync(DistributionReader.AutomaticReleasesPath, ct);
         await Task.WhenAll(eco, profile, automatic).ConfigureAwait(false);
 
         // Versão no código e versão publicada são informações distintas.
-        var products = eco.Result.Value is { } json ? EcosystemReader.ReadProducts(json, _ => null, eco.Result.Source) : [];
-        var channels = ReadChannels(products, profile.Result);
+        var products = eco.Result is { Availability: Availability.Derived, Value: { } json }
+            ? EcosystemReader.ReadProducts(json, _ => null, eco.Result.Source) : [];
+        var channels = ReadChannels(products, profile.Result.Availability == Availability.Derived
+            ? profile.Result : Datum<string>.Missing(profile.Result.Source, profile.Result.Note));
         var prefixes = DistributionReader.ReadAutomaticTagPrefixes(automatic.Result);
         bool missedDirectPublication = false;
         foreach (var product in products)
@@ -62,9 +94,7 @@ public sealed class HubLoader
             }
         }
 
-        var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
-        return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
-            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication);
+        return (products, channels, !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication);
     }
 
     public async Task<HubSnapshot> LoadAsync(CancellationToken ct = default)

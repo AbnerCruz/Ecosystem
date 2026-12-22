@@ -43,25 +43,8 @@ public sealed partial class MainActivity
         panel.AddView(_installationStatus);
     }
 
-    async Task<AndroidProductTrust?> LoadTrust(ArtifactChoice choice, CancellationToken ct)
-    {
-        var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
-        var catalogTask = source.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
-        var decisionTask = source.ReadTextAsync("docs/governance/decisions.json", ct);
-        var ecoTask = source.ReadTextAsync("ecosystem.json", ct);
-        var profileTask = source.ReadTextAsync(DistributionReader.ProfilePath, ct);
-        await Task.WhenAll(decisionTask, ecoTask, profileTask, catalogTask);
-        if (catalogTask.Result.Availability != Availability.Derived || catalogTask.Result.Value is null) return null;
-        var candidates = JsonSerializer.Deserialize<AndroidProductTrust[]>(catalogTask.Result.Value) ?? [];
-        var candidate = candidates.SingleOrDefault(x => x.ProductId == choice.ProductId);
-        if (candidate is null || !VisiblePackages.Contains(candidate.PackageId)) return null;
-        if (ecoTask.Result.Availability != Availability.Derived || profileTask.Result.Availability != Availability.Derived || ecoTask.Result.Value is null) return null;
-        var product = EcosystemReader.ReadProducts(ecoTask.Result.Value, _ => null).SingleOrDefault(p => p.Id == choice.ProductId);
-        if (product is null) return null;
-        var channel = DistributionReader.ReleaseChannelFor(product, profileTask.Result, Options.Repository);
-        return channel.Availability == Availability.Derived && channel.Value == choice.Channel
-            ? InstallationPolicy.Approved(candidate, decisionTask.Result) : null;
-    }
+    Task<AndroidProductTrust?> LoadTrust(ArtifactChoice choice, CancellationToken ct) =>
+        new HubLoader(Http, Options).LoadInstallationTrustAsync(choice, VisiblePackages, ct);
 
     async Task RefreshInstallationTrust(HubSnapshot? fresh, CancellationToken ct)
     {
