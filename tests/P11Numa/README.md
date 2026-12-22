@@ -53,7 +53,9 @@ deve ser HTTPS canônica, terminada em `/`, sem caminho adicional,
 usuário, consulta ou fragmento. A instância aceita de 1 a 64 caracteres
 ASCII em `[A-Za-z0-9._:-]`. O preflight grava o par em uma linha
 `ORIGIN|INSTANCE` no arquivo separado `NumaSync.profile`, sem alterar
-os sete campos da identidade. Com as duas variáveis ausentes, só a
+os sete campos da identidade. A etapa de build usa esses mesmos dados em
+`-p:NumaSyncOrigin="$NUMA_SYNC_ORIGIN"` e `-p:NumaSyncInstance="$NUMA_SYNC_INSTANCE"`.
+Com as duas variáveis ausentes, só a
 identidade é preparada. Par incompleto, entrada inválida ou qualquer
 registro anterior exige corrigir a entrada e usar um diretório novo.
 
@@ -65,9 +67,15 @@ A credencial de renovação fica cifrada em `NoBackupFilesDir`, com chave do And
 
 `AndroidNumaLogin.Register` recebe o par opcional `grant` e `confirm`. O primeiro resolve **localmente** a chave do cofre para um vínculo previamente autorizado e uma concessão offline cancelável. O segundo revalida com a autoridade da mesma instalação o token e o identificador opaco do cofre. Deve retornar apenas o vínculo vigente de leitura e escrita ou recusa definitiva. Indisponibilidade transitória deve resultar em erro de transporte. O par exige emissor, audience, cliente, origem HTTPS, instância, sujeito, identificador opaco e espaço coincidentes. Saída, troca de conta, revogação ou histórico incerto devem encerrar a concessão. O aplicativo não descobre servidores por nomes, não cria vínculos e não envia o caminho local.
 
-A chamada Android atual não fornece o par. Falta a fonte autorizada que o entregue. Até lá, a conta pode funcionar com perfil aprovado e as tabelas seguem locais. Com vínculo confirmado, a fila da conta é separada, recebe a carga inicial em um segundo cofre vazio e agenda um envio por alteração gravada, com nova tentativa ao voltar ao primeiro plano. Somente um recibo válido permite confirmar a operação. A volta da rede com a tela imóvel depende de sinal Android autorizado, disponível apenas na variante de verificação. Notas locais e anexos não são enviados automaticamente.
+O host de validação pode fornecer o par acima ou a descoberta pela origem HTTPS e instância conferidas na preparação. Não aceita ambos. Com a descoberta, o Numa consulta somente o vínculo canônico da sessão. Em um aparelho novo, monta uma área privada para os documentos e tabelas dessa conta. Se já houver uma pasta local aberta, a pessoa escolhe a mudança de cofre. O app nunca converte essa pasta em dados de conta.
 
-O teste de bancada com duas janelas Avalonia, servidor HTTPS em loopback e conta sintética cobre a composição compartilhada. A prova instalada permanece pendente, incluindo verificação de domínio, SSO após login no Hub, rotação no Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.
+Um aparelho que já montou o cofre pode reabri-lo offline após falha de transporte. A seleção cifrada com a credencial só localiza a área existente e exige o mesmo perfil e geração. Ao enviar, o aplicativo sempre renova a sessão se necessário e exige a confirmação atual. Uma recusa retira a seleção. Sair apaga a sessão local. Os arquivos e as operações pendentes permanecem separados pelo vínculo original.
+
+O editor salva automaticamente. O estado da nota distingue gravação no aparelho, pendência, falta de conexão, envio, confirmação, erro e conflito. O recibo identifica a operação, nota e revisão. A confirmação de uma edição anterior não confirma a próxima. O menu da nota permite tentar outra vez após uma falha ou consultar a cópia em conflito. Uma pasta sem vínculo mostra somente o estado local.
+
+A fila dispara após gravar, na abertura e ao voltar ao primeiro plano. Em caso de interrupção com pendências e aplicativo ativo, a fila faz nova tentativa após 2, 4, 8, 16, 32 e então 64 segundos por tentativa. A variante de verificação de conectividade continua isolada. Não há consulta periódica de cofre ocioso. As revisões recebidas são aplicadas em arquivos de texto compatíveis sem substituir rascunhos. Anexos, migração automática de notas antigas e sincronização completa de renomeações ou exclusões ficam fora deste recorte.
+
+A verificação em Linux com Avalonia sem aparelho cobre o editor e as tabelas unidos a um servidor HTTPS em loopback. A prova instalada permanece pendente, incluindo associação de domínio, SSO após login no Hub, renovação pelo Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.
 
 ## Registro do Numa em realm existente
 

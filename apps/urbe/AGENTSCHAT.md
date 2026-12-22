@@ -1,3 +1,9 @@
+### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25
+
+- Candidata local sobre fb6cb868, com histórico de #1192 preservado. Novo handoff HO-20261222-numa-conta-sync e ADR-0059 proposto.
+- Cofre da conta, confirmação por revisão, retomada de notas e tabelas e retirada observada do vínculo. Evidência em Linux com Avalonia, HTTPS local e dados descartáveis.
+- Pendente de revisão pela Mai, de registro autorizado, de validação Android e de instalação e distribuição pelo AbiHub. Sem efeito operacional.
+
 ### 2026-12-18 — Codex — ECO-1107 P24 importação
 - Ramo codex/p24-import-only sobre de3870d1. Preserva as duas notas, avisa sobre anexos omitidos e recusa pasta sobre arquivo antes de gravar.
 - 13/13 testes focais do cliente, incluindo UI headless. Mai revisa a sobreposição com #1147, #1141 e #1133. Sem release.

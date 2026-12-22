@@ -34,6 +34,12 @@ Apenas o host composto explicitamente oferece `GET /eco-sync/v1/me/vault`. Não 
 * A restauração é offline. Na cópia de trabalho, a interseção conserva apenas a mesma emissão ativa, com o mesmo sujeito, cofre, espaço e emissor do vínculo e com elegibilidade nas duas bases. Um backup antigo sem vínculos resulta em zero vínculos ativos. Identificadores já usados ficam reservados. Um esquema desconhecido interrompe a restauração antes da publicação dos arquivos.
 * A geração é um dado operacional imutável durante a execução, guardado fora do conjunto de backup. A autoridade deve trocá-la com o serviço parado antes de reabrir um histórico restaurado. O aparelho confere essa marca na mesma área privada e não rebobina o cursor, não limpa e não reenvia a fila. A reconciliação completa B2, incluindo exclusão local diante de edição remota não vista, permanece um aceite separado.
 
+### Continuidade no aparelho
+
+O perfil privado guarda a seleção previamente confirmada no registro cifrado da própria sessão. Essa seleção permite localizar a cópia local já existente quando o provedor ou o transporte está indisponível. Não cria uma pasta nova sem confirmação, não autoriza tráfego e não permite conhecer uma revogação enquanto o aparelho estiver offline. O serviço continua verificando a permissão de cada operação. A saída elimina a sessão armazenada. A recusa observada do vínculo remove a seleção e preserva a fila em sua origem.
+
+O aplicativo registra a intenção antes de gravar a nota, mantendo apenas identidade da tentativa, caminho, tipo e hash no diretório privado do vínculo. Na retomada só o texto exato que corresponde a uma gravação nativa pode completar o registro pendente do diário. O indicador exibe o estado local até receber o recibo da operação e revisão atuais. Uma resposta atrasada não confirma uma alteração posterior.
+
 ## Consequências
 
 Um dispositivo novo abre a pasta privada do vínculo confirmado. Uma pasta local escolhida continua local. As notas de texto e tabelas usam o mesmo agendador. Edição offline conserva conteúdo e operação. A indicação de confirmação pertence à revisão exata. Um conflito retém o texto local e expõe a versão remota separadamente. O diário não reenfileira operações recusadas como novas edições.
