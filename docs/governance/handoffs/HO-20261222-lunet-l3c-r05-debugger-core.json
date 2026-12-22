@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-l3c-r05-debugger-core-20261222",
   "base_commit": "b212e1ece26a48b99f6fef689b5b4d03132b3085",
-  "commit": null,
-  "pr": null,
+  "commit": "a6303ee2006e93d619baab47fb0cd586ba0cd034",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1238",
   "files_changed": [
     "apps/lunet2d/docs/api/lunet-framework.json",
     "apps/lunet2d/src/Lunet.Compiler/Debugging/DebugInstrumentationRewriter.cs",
