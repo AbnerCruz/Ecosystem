@@ -17,6 +17,26 @@ public static class NumaSyncHost
     public static WebApplication CreateLaboratory(string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys,
         X509Certificate2? loopbackCertificate = null)
     {
+        var profile = ValidateProfile(instanceRoot, options, publicKeys, loopbackCertificate, preflight: false);
+        return EcoSyncServer.CreateNumaLaboratory(new EcoSyncOptions
+        {
+            Url = options.Url, DatabasePath = profile.HistoryPath, RequireExistingHistory = true
+        }, profile.Resolver, profile.Access, loopbackCertificate);
+    }
+
+    internal static void Check(string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys)
+    {
+        var profile = ValidateProfile(instanceRoot, options, publicKeys, null, preflight: true);
+        using var history = new SqliteConnection(NumaSyncOffline.ReadOnlyOfflineConnectionString(profile.HistoryPath));
+        history.Open();
+        if (!SyncDatabaseHistory.HasKnownSchema(history))
+            throw new InvalidOperationException("Missing or unsupported history schema.");
+    }
+
+    private static (EcoAccessTokenResolver Resolver, NumaSyncAccess Access, string HistoryPath) ValidateProfile(
+        string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys, X509Certificate2? loopbackCertificate,
+        bool preflight)
+    {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(publicKeys);
         RefuseAmbientConfiguration(Environment.GetEnvironmentVariable);
@@ -29,19 +49,21 @@ public static class NumaSyncHost
         if ((address.Scheme == Uri.UriSchemeHttps) != (loopbackCertificate is not null) || loopbackCertificate is { HasPrivateKey: false })
             throw new ArgumentException("HTTPS verification requires an explicit laboratory certificate.", nameof(loopbackCertificate));
 
-        var authority = SqliteAuthorization.OpenExisting(VerifiedSyncHost.AuthorizationPath(instanceRoot, options.Issuer, options.Audience));
+        instanceRoot = NumaSyncOffline.RequirePrivateDirectory(instanceRoot);
+        var authorityPath = VerifiedSyncHost.AuthorizationPath(instanceRoot, options.Issuer, options.Audience);
+        var historyPath = VerifiedSyncHost.HistoryPath(instanceRoot, options.Issuer, options.Audience);
+        NumaSyncOffline.RequireDataDirectory(Path.GetDirectoryName(authorityPath)!);
+        NumaSyncOffline.RequireRegularFile(authorityPath);
+        NumaSyncOffline.RequireRegularFile(historyPath);
+        var authority = preflight ? SqliteAuthorization.OpenForPreflight(authorityPath) : SqliteAuthorization.OpenExisting(authorityPath);
         var bindings = new SqliteNumaVaultBindings(authority);
+        bindings.RequireMigrated();
         var keys = publicKeys.Take(17).ToArray();
         var resolver = new EcoAccessTokenResolver(options.Issuer, options.Audience, keys, [options.Client], authority, authority);
         var confirmation = new NumaVaultConfirmationService(options.Issuer, options.Audience, options.Client,
             options.ServiceOrigin, options.ServiceInstance, keys, authority, bindings);
         var access = new NumaSyncAccess(authority, bindings, resolver, confirmation, options.HistoryGeneration);
-        return EcoSyncServer.CreateNumaLaboratory(new EcoSyncOptions
-        {
-            Url = options.Url,
-            DatabasePath = VerifiedSyncHost.HistoryPath(instanceRoot, options.Issuer, options.Audience),
-            RequireExistingHistory = true
-        }, resolver, access, loopbackCertificate);
+        return (resolver, access, historyPath);
     }
 
     internal static void RefuseAmbientConfiguration(Func<string, string?> env)

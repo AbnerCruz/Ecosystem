@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.IdentityModel.Tokens;
 using Ecosystem.Sync.Server;
 using Microsoft.Data.Sqlite;
 
@@ -105,6 +108,55 @@ public sealed class NumaVaultOperatorCommandTests : IDisposable
         Assert.Equal("synthetic text", note.Body);
         Assert.Equal(Subject, note.Author);
         Assert.Equal(2, (await Invoke(root, "restore", copy, receipt, newRoot, "g1", "g2")).Code);
+    }
+
+    [Fact]
+    public async Task CheckRequiresExplicitMigrationAndNeverChangesOrCreatesDatabaseFiles()
+    {
+        var root = NumaSyncOffline.CreateStage(_sandbox.FullName);
+        var keyFile = PathFor("public.json");
+        using (var key = RSA.Create(2048))
+        {
+            var publicKey = key.ExportParameters(false);
+            File.WriteAllText(keyFile, JsonSerializer.Serialize(new
+            {
+                keys = new[] { new
+                {
+                    kty = "RSA", kid = "check", n = Base64UrlEncoder.Encode(publicKey.Modulus),
+                    e = Base64UrlEncoder.Encode(publicKey.Exponent)
+                } }
+            }));
+        }
+
+        var args = new[] { "numa-check", root, Issuer, Audience, "numa-lab", "https://sync.lab.invalid/",
+            "instance-a", "history-a", keyFile, "http://127.0.0.1:5077" };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(2, await NumaSyncCommand.RunAsync(args, output, error));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+
+        Assert.Equal(0, (await Invoke(root, "prepare")).Code);
+        var authorization = VerifiedSyncHost.AuthorizationPath(root, Issuer, Audience);
+        var history = VerifiedSyncHost.HistoryPath(root, Issuer, Audience);
+        Assert.Equal(2, await NumaSyncCommand.RunAsync(args, output, error));
+        Assert.Equal(0, UserVersion(authorization));
+        Assert.Equal(0, (await Invoke(root, "migrate")).Code);
+
+        var beforeAuthority = await File.ReadAllBytesAsync(authorization, TestContext.Current.CancellationToken);
+        var beforeHistory = await File.ReadAllBytesAsync(history, TestContext.Current.CancellationToken);
+        var beforeFiles = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().ToArray();
+        Assert.Equal(0, await NumaSyncCommand.RunAsync(args, output, error));
+        Assert.Equal(beforeFiles, Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().ToArray());
+        Assert.Equal(beforeAuthority, await File.ReadAllBytesAsync(authorization, TestContext.Current.CancellationToken));
+        Assert.Equal(beforeHistory, await File.ReadAllBytesAsync(history, TestContext.Current.CancellationToken));
+
+        var journal = history + "-journal";
+        await File.WriteAllTextAsync(journal, "incomplete", TestContext.Current.CancellationToken);
+        Assert.Equal(2, await NumaSyncCommand.RunAsync(args, output, error));
+        Assert.Equal("incomplete", await File.ReadAllTextAsync(journal, TestContext.Current.CancellationToken));
+        File.Delete(journal);
+        args[^1] = "http://192.0.2.1:5077";
+        Assert.Equal(2, await NumaSyncCommand.RunAsync(args, output, error));
     }
 
     private static async Task<(int Code, string Output)> Invoke(string root, params string[] command)

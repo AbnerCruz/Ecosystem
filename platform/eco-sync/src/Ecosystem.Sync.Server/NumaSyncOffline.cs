@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace Ecosystem.Sync.Server;
 
 public static partial class VerifiedSyncHost
@@ -61,6 +63,24 @@ internal static class NumaSyncOffline
         var file = new FileInfo(path);
         if (!file.Exists || file.LinkTarget is not null)
             throw new IOException("Expected a regular input file under the private root.");
+    }
+
+    internal static string ReadOnlyOfflineConnectionString(string databasePath)
+    {
+        RequireRegularFile(databasePath);
+        // The operator holds its offline root lock. Never ignore a WAL or rollback journal
+        // and never let SQLite create shared-memory or journal files during the check.
+        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+        {
+            var sidecar = databasePath + suffix;
+            if (Path.Exists(sidecar) || new FileInfo(sidecar).LinkTarget is not null)
+                throw new IOException("Preflight requires offline checkpointed databases without SQLite sidecars.");
+        }
+        return new SqliteConnectionStringBuilder
+        {
+            DataSource = new Uri(databasePath).AbsoluteUri + "?immutable=1",
+            Mode = SqliteOpenMode.ReadOnly, Pooling = false
+        }.ToString();
     }
 
     public static string CreateStage(string root)

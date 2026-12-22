@@ -9,7 +9,7 @@ internal static class NumaSyncCommand
 {
     public const string Usage = """
         numa-vault <private-root> <issuer> <audience> <binding-command...>
-        numa-lab <private-root> <issuer> <audience> <client> <service-origin> <instance> <history-generation> <public-jwks-file> <http-loopback-url>
+        numa-lab|numa-check <private-root> <issuer> <audience> <client> <service-origin> <instance> <history-generation> <public-jwks-file> <http-loopback-url>
         """;
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error)
@@ -21,10 +21,17 @@ internal static class NumaSyncCommand
             {
                 case ["numa-vault", var root, var issuer, var audience, .. var command]:
                     return NumaVaultOperatorCommand.Run(root, issuer, audience, command, output, error);
-                case ["numa-lab", var root, var issuer, var audience, var client, var origin, var instance,
+                case [var mode and ("numa-lab" or "numa-check"), var root, var issuer, var audience, var client, var origin, var instance,
                     var generation, var keys, var url]:
                     var options = new NumaSyncHost.Options(issuer, audience, client, new Uri(origin, UriKind.Absolute), instance, generation, url);
-                    await using (var app = NumaSyncHost.CreateLaboratory(root, options, ReadPublicRsaKeys(keys)))
+                    var publicKeys = ReadPublicRsaKeys(keys);
+                    if (mode == "numa-check")
+                    {
+                        NumaSyncHost.Check(root, options, publicKeys);
+                        output.WriteLine("perfil Numa e bases locais conferidos sem ativação");
+                        return 0;
+                    }
+                    await using (var app = NumaSyncHost.CreateLaboratory(root, options, publicKeys))
                         await app.RunAsync();
                     return 0;
                 default:

@@ -29,6 +29,16 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
 
     public static SqliteAuthorization OpenExisting(string databasePath) => new(databasePath, initialize: false);
 
+    internal static SqliteAuthorization OpenForPreflight(string databasePath) =>
+        new(new SqliteConnectionStringBuilder(NumaSyncOffline.ReadOnlyOfflineConnectionString(databasePath)));
+
+    private SqliteAuthorization(SqliteConnectionStringBuilder settings)
+    {
+        _connectionString = settings.ToString();
+        using var existing = Open();
+        ValidateExisting(existing);
+    }
+
     private SqliteAuthorization(string databasePath, bool initialize)
     {
         var path = Path.GetFullPath(databasePath);
@@ -49,9 +59,12 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         else
         {
             using var existing = Open();
-            Exec(existing, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
+            ValidateExisting(existing);
         }
     }
+
+    private static void ValidateExisting(SqliteConnection existing) =>
+        Exec(existing, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
 
     internal SqliteConnection Open(string? connectionString = null)
     {
@@ -243,21 +256,21 @@ public sealed class SyncDatabaseHistory(string syncDatabasePath) : ISpaceHistory
         try
         {
             c.Open();
-            using var cmd = c.CreateCommand();
-            // The names of the three tables alone do not establish a Sync history.
-            // Require the same five tables and a supported schema marker as SyncStore.
-            cmd.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','spaces','records','log','receipts')";
-            if (Convert.ToInt64(cmd.ExecuteScalar()) == 5)
-            {
-                cmd.CommandText = "SELECT v FROM meta WHERE k='schema'";
-                if (cmd.ExecuteScalar() is string value && int.TryParse(value, out var version) &&
-                    version >= 1 && version <= SyncStore.SchemaVersion)
-                    return c;
-            }
+            if (HasKnownSchema(c)) return c;
         }
         catch (SqliteException) { }
         c.Dispose();
         return null;
+    }
+
+    internal static bool HasKnownSchema(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','spaces','records','log','receipts')";
+        if (Convert.ToInt64(command.ExecuteScalar()) != 5) return false;
+        command.CommandText = "SELECT v FROM meta WHERE k='schema'";
+        return command.ExecuteScalar() is string value && int.TryParse(value, out var version) &&
+               version is >= 1 and <= SyncStore.SchemaVersion;
     }
 
     public bool? HasHistory(string space)
