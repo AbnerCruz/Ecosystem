@@ -35,15 +35,22 @@ public sealed class LunetClientInspectionTests
         Assert.Equal(40, stats.Samples[^1].Total);
         Assert.Equal(10, stats.Samples[0].Total);
         Assert.Equal(5, stats.OverBudget);
+        Assert.Equal(5, stats.OverBudget30);
+        Assert.Equal(FrameBudgetStatus.Over30, stats.BudgetStatus);
         Assert.Equal(40, stats.Max);
         Assert.Equal(10, stats.Percentile95); // 5 of 300 frames over: under the 95th rank
-        var report = stats.Report("Jogo-1");
+        var report = stats.Report("Jogo-1", capturedAt: new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero),
+            managedHeapBytes: 0, gc0: 0, gc1: 0, gc2: 0);
         Assert.Contains("Jogo-1", report);
-        Assert.Contains("acima de 33,3 ms: 5", report);
+        Assert.Contains("PROFILER", report);
+        Assert.Contains("Frames > 33 ms: 5/300", report);
+        Assert.Contains("Orçamento: ALERTA >33,3 ms", report);
         stats.Clear();
         Assert.Equal(0, stats.Count);
         Assert.Equal(0, stats.Average);
+        Assert.Equal(FrameBudgetStatus.Ok, stats.BudgetStatus);
         Assert.Empty(stats.Samples);
+        Assert.Equal("PROFILER  |  coletando...", stats.Report("x", managedHeapBytes: 0, gc0: 0, gc1: 0, gc2: 0));
     }
 
     [Fact]
@@ -134,7 +141,11 @@ public sealed class LunetClientInspectionTests
                 var view = shell.WorkspaceView.Support.Performance;
                 Assert.True(view.IsEffectivelyVisible);
                 view.Refresh();
-                Assert.Contains($"Últimos {shell.Game.Frames.Count} quadros", view.Report());
+                var report = view.Report();
+                Assert.Contains("PROFILER", report);
+                Assert.Contains($"{shell.Game.Frames.Count} quadros", report);
+                Assert.Contains("FPS:", report);
+                Assert.Contains("Orçamento:", report);
 
                 shell.RunGame(); // a new run starts a new window of frames
                 Assert.True(shell.Game.Frames.Count <= 1); // the shell draws the first frame at once
