@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+from uuid import uuid4
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -45,12 +46,12 @@ def sha(path):
 def token(key):
     now = int(time.time())
     header = dict(typ="at+jwt", alg="RS256", kid="test-only")
-    claims = dict(iss=ISSUER, aud=AUD, client_id=CLIENT, sub=SUBJECT, iat=now, exp=now + 180, jti="test-visit")
+    claims = dict(iss=ISSUER, aud=AUD, client_id=CLIENT, sub=SUBJECT, iat=now, exp=now + 180, jti=uuid4().hex)
     code = ".".join(b64(json.dumps(part).encode()) for part in (header, claims))
     return code + "." + b64(key.sign(code.encode(), padding.PKCS1v15(), hashes.SHA256()))
 
 
-def run(archive, expected, tmp):
+def run(archive, expected, consumer, tmp):
     require(sha(archive) == expected, "Unexpected package")
     print("archive", expected, flush=True)
     with socket.socket() as probe:
@@ -88,16 +89,13 @@ def run(archive, expected, tmp):
                 f"{action} failed expectation: {proc.returncode}: {proc.stdout[:520]}")
         return proc.stdout
 
-    def request(path, auth=False, *, vault=None, generation=None, payload=None):
+    def request(path, auth=False, *, vault=None, generation=None):
         conn = HTTPConnection("127.0.0.1", port, timeout=3)
         try:
             headers = {"Authorization": "Bearer " + token(key)} if auth else {}
             if vault is not None:
                 headers.update({"X-Numa-Vault": vault, "X-Numa-History": generation})
-            if payload is not None:
-                headers["Content-Type"] = "application/json"
-            conn.request("POST" if payload is not None else "GET", "/eco-sync/v1/" + path,
-                         body=None if payload is None else json.dumps(payload).encode(), headers=headers)
+            conn.request("GET", "/eco-sync/v1/" + path, headers=headers)
             res = conn.getresponse()
             return res.status, json.loads(res.read())
         finally:
@@ -123,6 +121,13 @@ def run(archive, expected, tmp):
                     proc.terminate()
                     proc.wait(15)
                     require(proc.returncode == 0, "unclean shutdown")
+
+    def numa(mode):
+        # A new process, a new short-lived test credential and separate disposable journals each time.
+        result = subprocess.run(["dotnet", consumer, mode, str(port)], input=token(key) + "\n", text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=35)
+        require(result.returncode == 0, f"Numa Core {mode} failed ({result.returncode})")
+        return json.loads(result.stdout)
 
     def discover(generation, visible, vault=VAULT):
         status, body = request("me/vault", True)
@@ -166,19 +171,17 @@ def run(archive, expected, tmp):
     require("Created" in call("bind", *binding), "missing binding")
     require("AlreadyBound" in call("bind", *binding), "duplicate binding")
     note = "Uma nota descartável com autoria preservada."
-    revision = hashlib.sha256(note.encode()).hexdigest()
-    payload = dict(replicaId="local-replica", opId="first-op", recordId="first-note", recordType="numa.note",
-                   key="nota.md", kind="put", revision=revision, body=note, bodyHash=revision)
-    pull = f"spaces/{SPACE}/pull?limit=5&type=numa.note"
+    pull = f"spaces/{SPACE}/pull?limit=5"
     with live():
         discover("g1", True)
-        status, result = request(f"spaces/{SPACE}/push", True, vault=VAULT, generation="g1", payload=payload)
-        require(status == 200 and result.get("outcome") == "accepted" and result.get("receipt") == dict(
-                opId="first-op", recordId="first-note", revision=revision, seq=1, author=SUBJECT), "missing note receipt")
+        original_data = numa("write")
         status, before = request(pull, True, vault=VAULT, generation="g1")
-        require(status == 200 and len(before["deltas"]) == 1 and before["deltas"][0]["body"] == note
-                and before["deltas"][0]["author"] == SUBJECT and before["deltas"][0]["revision"] == revision,
-                "exact authored note missing before backup")
+        deltas = before["deltas"]
+        notes = [row for row in deltas if row["recordType"] == "numa.note"]
+        require(status == 200 and len(deltas) == 3 and len(notes) == 1
+                and sum(row["recordType"] == "numa.data.tx" for row in deltas) == 2
+                and all(row["author"] == SUBJECT for row in deltas) and notes[0]["body"] == note
+                and notes[0]["revision"] == original_data["note"], "incomplete authored data before backup")
         call("migrate", reject=True, reason="em uso")
     print("host: explicit owner + grant + binding, verified discovery and maintenance exclusion passed", flush=True)
     original = [backups / "original", receipts / "original"]
@@ -232,8 +235,9 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     with live():
         discover("g2", True, new_vault)
         status, after = request(pull, True, vault=new_vault, generation="g2")
-        require(status == 200 and before == after, "restored page diverges from the original note")
-    print("data: one identical authored note, body and revision via HTTP after restore", flush=True)
+        require(status == 200 and before == after, "restored page diverges from original data")
+        require(numa("read") == original_data, "new client did not reopen the same note and table")
+    print("Numa Core: same authored note revision, table definition and one persisted row in a second process", flush=True)
     require(len(list((data / "install").glob("data-*"))) == 3, "original or interrupted store not preserved")
     print("restore: interrupted switch retried, distinct generation; no revival on regrant; only a new vault issued", flush=True)
 
@@ -241,4 +245,5 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 if __name__ == "__main__":
     os.umask(0o077)
     with TemporaryDirectory() as temp:
-        run(Path(sys.argv[1]).resolve(strict=True), sys.argv[2], Path(temp).resolve())
+        run(Path(sys.argv[1]).resolve(strict=True), sys.argv[2], Path(sys.argv[3]).resolve(strict=True),
+            Path(temp).resolve())

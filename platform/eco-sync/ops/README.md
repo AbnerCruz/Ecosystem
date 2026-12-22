@@ -15,8 +15,13 @@ ops="$PWD/platform/eco-sync/ops"
 bash "$ops/build-linux.sh" "$NUGET_OFFLINE" "$NOVO_DIST"
 (cd "$NOVO_DIST" && sha256sum -c SHA256SUMS)
 cat "$NOVO_DIST/BUILD.txt"
-python3 -I "$ops/test-numa-ops.py" "$NOVO_DIST/eco-sync-linux-x64.tar.gz" "$SHA_PACOTE_CONFERIDO"
+dotnet build tests/NumaPackageJourney.cs -c Release --artifacts-path "$SAIDA_CONSUMIDOR" \
+  --disable-build-servers -p:NuGetAudit=false -p:RestoreSources="$NUGET_OFFLINE" -p:UseSharedCompilation=false
+python3 -I "$ops/test-numa-ops.py" "$NOVO_DIST/eco-sync-linux-x64.tar.gz" "$SHA_PACOTE_CONFERIDO" \
+  "$SAIDA_CONSUMIDOR/bin/release/NumaPackageJourney.dll"
 ```
+
+O ensaio usa dois processos do núcleo real do Numa com diretórios segregados e credenciais efêmeras de teste geradas em memória. O primeiro grava uma nota e uma tabela. Após revogação, troca de binário e restauração, o segundo só recebe os dados depois da concessão e nova emissão explícitas. A prova compara autoria e conteúdo pela API, lê a nota reaberta e compara os dados canônicos da tabela reaberta. Não usa o navegador, uma tela Android ou a Conta Abi operacional.
 
 A instalação usa Python 3.11 ou posterior, Linux x64 com glibc, bibliotecas nativas de sistema compatíveis com o runtime .NET 10, OpenSSL, `/proc/self/fd`, `memfd_create`, bloqueio de diretórios por `flock` e armazenamento local com troca atômica. O runtime e o motor SQLite acompanham o tarball. Apenas o teste sintético precisa de `cryptography` no Python. A máquina de destino precisa do script de operação, do leitor de perfis em `platform/eco-sync/tools/provision-numa-client.py` e da impressão pública em `apps/urbe/tools/urbe-dev.certificate.sha256`, na disposição do repositório.
 
