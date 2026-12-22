@@ -37,6 +37,12 @@ class Evidence:
     starts: tuple[str, str]
     probe_sha256: str
     site_sha256: str
+    # A clean install is not an update proof. The independent operator writes
+    # this pair only after exercising the exact candidate over the exact APK
+    # currently public. The opaque reference is not derived by this module: it
+    # names that manual, versioned decision in the protected registry.
+    upgrade_from_sha256: str | None = None
+    upgrade_approval_reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +131,18 @@ def _validate_approval(digest, approval):
             not re.fullmatch('[a-f0-9]{64}', evidence.probe_sha256) or
             evidence.starts != launches(evidence.sha256)):
         raise Refused('Invalid pilot evidence')
+    pair = (evidence.upgrade_from_sha256, evidence.upgrade_approval_reference)
+    # Code 9 is the canonical first public alpha. A later code is an update
+    # even if the site was withdrawn or is temporarily blank; removing the APK
+    # must never turn a candidate back into a clean-install decision.
+    if evidence.version_code > 9 and pair == (None, None):
+        raise Refused('Missing update evidence after the public alpha')
+    if pair != (None, None):
+        previous, reference = pair
+        if (type(previous) is not str or not re.fullmatch('[a-f0-9]{64}', previous)
+                or previous == evidence.sha256 or reference != approval.reference
+                or len(reference) > 128 or not reference.isprintable()):
+            raise Refused('Invalid update evidence')
     return approval
 
 
@@ -353,6 +371,11 @@ def activate(base, incoming, approval, lookup, get):
             raise Refused('Not the expected site')
         if prior and prior != approval and prior.evidence.version_code >= evidence.version_code:
             raise Refused('Not a newer release')
+        if prior and prior != approval:
+            if (evidence.upgrade_from_sha256 != prior.evidence.sha256 or
+                    evidence.upgrade_approval_reference != approval.reference or
+                    approval.reference == prior.reference):
+                raise Refused('No update proof from the active APK')
 
         if current != files:
             staged = clean.parent / 'next'
