@@ -202,6 +202,12 @@ public sealed partial class MainView
         }
         catch (NumaScopeChangedException)
         {
+            if (generation == _tablesGeneration && _accountTables == null)
+            {
+                try { device.RememberSelection(null); }
+                catch (SessionException)
+                { ShowLifeNotice("Não foi possível limpar a seleção local do cofre.", ToastKind.Warning); }
+            }
             ShowLifeNotice("Histórico do cofre alterado. As edições foram preservadas. Reconcilie antes de sincronizar.", ToastKind.Warning);
         }
         catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException or

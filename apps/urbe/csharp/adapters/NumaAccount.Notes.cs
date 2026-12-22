@@ -26,8 +26,8 @@ public sealed partial class MainView
         try
         {
             _localVault = _vault;
-            _workspace = workspace;
             SelectStorage(storage);
+            _workspace = workspace;
             await ShowVaultAsync(snapshot);
             if (_firstRun != null) _firstRun.IsVisible = false;
             Explorer.HomeTitle = Workspace.Title = "Conta Abi";
@@ -38,13 +38,14 @@ public sealed partial class MainView
 
     private void SelectStorage(IUrbeVaultStorage? value)
     {
+        Editor.ForgetAccountDocument();
         _vault = value;
         Editor.Pinned.Storage = FilePreview.Storage = Editor.Split.Preview.Storage = value;
     }
 
     private async Task<bool> ReadyToLeaveWorkspaceAsync()
     {
-        if (_batch > 0 || _refreshingFromDisk || AccountTables?.Table.HasCellDraft == true ||
+        if (_batch > 0 || _refreshingFromDisk || !Editor.CanSwitchAccountVault || AccountTables?.Table.HasCellDraft == true ||
             TypedDataPanel?.Table.HasCellDraft == true)
         {
             ShowLifeNotice("Termine a edição atual antes de trocar de cofre.", ToastKind.Warning);
@@ -60,7 +61,32 @@ public sealed partial class MainView
             if (Editor.IsVisible) return false;
         }
         await FlushPendingAsync();
-        return true;
+        return Editor.CanSwitchAccountVault && !Editor.IsVisible;
+    }
+
+    private async Task RetireWorkspaceAsync(TypedSyncAccountSession session)
+    {
+        // An explicit refusal ends the local selection too. Keep unsent bytes under the old
+        // owner. If a local edit needs attention, leave it visible without any remote access.
+        if (_accountTables != session) return;
+        try
+        {
+            _device?.RememberSelection(null);
+            WriteDraftNow();
+            await DraftWrites;
+            if (_accountTables == session && _workspace != null &&
+                await ReadyToLeaveWorkspaceAsync() && _accountTables == session)
+                await ReturnToDeviceAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DataStoreException
+            or Ecosystem.Identity.Client.SessionException or InvalidOperationException)
+        {
+            ShowLifeNotice("O cofre ficou sem sincronização. Confira as edições locais antes de trocar de pasta.", ToastKind.Warning);
+        }
+        finally
+        {
+            if (_accountTables == session) await CloseAccountTablesAsync();
+        }
     }
 
     private async Task ChooseDeviceFolderAsync()
@@ -87,7 +113,6 @@ public sealed partial class MainView
             saves.Stop();
             _notesSave = null;
         }
-        Editor.RestoreSession([], null);
         SelectStorage(_localVault);
         _workspace = null;
         _localVault = null;

@@ -12,9 +12,15 @@ public sealed class AccountNoteJournal
     private SyncOperation? _sending;
     public event Action? SendingChanged;
 
-    public bool IsSending(string path, string text) =>
-        Volatile.Read(ref _sending) is { } op && op.Path == path &&
-        op.ContentHash == SyncRevision.HashContent(text);
+    public bool IsSending(string path, string text)
+    {
+        if (Volatile.Read(ref _sending) is not { } op || op.Path != path ||
+            op.ContentHash != SyncRevision.HashContent(text)) return false;
+        // The person may have edited and reverted to the same bytes during the request.
+        // In that case a newer operation still owns the visible revision.
+        lock (_replica) return Journal.State.Ops.LastOrDefault(p => SamePath(p.Path, path)) is { } last &&
+            last.OpId == op.OpId && last.NoteId == op.NoteId;
+    }
 
     public bool WaitingForTransport(string path)
     {

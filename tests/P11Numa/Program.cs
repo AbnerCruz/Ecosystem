@@ -5,6 +5,7 @@ using Urbe.Client;
 if (args is ["--store"])
 {
     RefreshStoreChecks.Run();
+    RefreshStoreChecks.CheckSelection();
     Console.WriteLine("PASS encrypted file lifecycle (memory keys)");
     return;
 }

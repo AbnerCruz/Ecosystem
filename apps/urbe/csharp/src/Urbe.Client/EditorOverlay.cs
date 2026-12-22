@@ -883,6 +883,25 @@ public sealed class EditorOverlay : Grid
     /// <summary>Notes whose text is not in the vault yet (a save failed after leaving them).</summary>
     public IReadOnlyCollection<string> UnsavedNotes => _failed.Keys;
 
+#if NUMA_IDENTITY_PILOT
+    internal bool CanSwitchAccountVault => !_saving && _leaving.Count == 0 && _failed.Count == 0;
+
+    // CloseToHome hides a document for quick reopening. A different vault must not reuse it,
+    // even when the new folder contains a note with exactly the same path.
+    internal void ForgetAccountDocument()
+    {
+        if (!CanSwitchAccountVault || IsVisible) throw new InvalidOperationException("Gravação de nota em andamento.");
+        _autosave.Stop();
+        _trail.Clear();
+        _forward.Clear();
+        _note = null;
+        _savedContent = "";
+        Editor.Text = "";
+        RestoreSession([], null);
+        RefreshNoteSyncStatus();
+    }
+#endif
+
     /// <summary>"Tentar de novo": saves again the notes whose save failed (the open one included).</summary>
     public async Task RetrySavesAsync()
     {
