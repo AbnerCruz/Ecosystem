@@ -1,0 +1,60 @@
+# Conta própria do Numa
+
+Use Linux e .NET SDK 10.0.405 com o empacotador da plataforma integrado
+em #1173 (ADR-0057). A origem da identidade é exclusivamente local. Use o
+cache das dependências normais de Urbe.Client já restauradas com o piloto
+desligado. Na raiz, execute em Bash com um diretório privado novo.
+
+```bash
+set -e
+work=$(mktemp -d)
+python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
+bash tests/P11Numa/verify-feed.sh "$work"
+opts=(--artifacts-path "$work/sep" -p:Configuration=Release -p:NumaIdentityPilot=true
+      -p:EcoIdentityPackageProps="$work/IdentityPackage.props" -p:EcoIdentityFeed="$work/feed")
+dotnet restore tests/P11Numa "${opts[@]}" --source "$work/feed"
+dotnet build tests/P11Numa "${opts[@]}" --no-restore
+dotnet "$work/sep/bin/P11Numa/release/P11Numa.dll"
+dotnet "$work/sep/bin/P11Numa/release/P11Numa.dll" --store
+```
+
+O primeiro comando de execução usa o adaptador de Urbe.Client, transporte
+sintético e armazenamento em memória. O segundo exercita o arquivo cifrado
+com chaves em memória. O adaptador Android requer validação no dispositivo.
+O perfil normal e o beta excluem a composição. O login por navegador ainda
+depende do perfil próprio autorizado do Numa e de retorno verificado.
+
+A fixture também exercita ForBrowser e SignInAsync com transporte sintético.
+O host privado deve fornecer os endpoints aprovados, registro público e cofre
+exclusivos do Numa, HttpClient sem redirecionamento automático e navegador
+do sistema que devolva somente o App Link HTTPS verificado para essa tentativa.
+O host deve cancelar a tentativa ao abandonar o navegador. A solicitação PKCE
+fica em memória e um retorno sem tentativa ativa não inicia uma sessão.
+O adaptador confere o destino e o SDK valida o estado e troca o código.
+Nenhuma atividade Android, associação de domínio ou credencial é provisionada aqui.
+
+## Entrada de dispositivo e concessão de sincronização (P11/P25)
+
+A composição privada recebe os parâmetros aprovados pelo responsável pelo registro. Nenhum desses valores é deduzido dos dados do cofre, da conta do Hub ou do nome da pessoa.
+
+| Campo | Fonte e requisito |
+| --- | --- |
+| `NumaIssuer` | Emissor HTTPS da Conta Abi. A descoberta OIDC deve devolver o mesmo emissor, endpoints da mesma origem, revogação e PKCE S256. |
+| `NumaClient` | Identificador de cliente público próprio do Numa Android, liberado pelo provedor e pelo resolvedor P12. Não há segredo de cliente. |
+| `NumaAudience` | Audience aceita pelo Eco Sync para esta instalação. O emissor inclui o cliente correto no access token. A confirmação P25 valida o sujeito e a audience no servidor. Os valores de `client_id` e `aud` vêm de seus respectivos registros, sem deduzir um pelo outro. |
+| `NumaAppLinkHost`, `NumaCallbackPath` | Retorno exato `https://${NumaAppLinkHost}${NumaCallbackPath}`, sem curinga, query ou fragmento no registro. Caminho exclusivo do Numa. O servidor deve cadastrar essa mesma URI. Nenhuma URI nativa para desktop, Windows ou iOS é definida aqui. |
+| `ApplicationId`, `NumaPackage`, `NumaSigningSha256` | Mesmo pacote Android privado aprovado nos dois primeiros campos. Passe o valor aprovado como propriedade global `-p:ApplicationId="$NumaPackage"` para não usar o padrão de prévia. O último é a impressão SHA-256 pública em 64 dígitos hexadecimais maiúsculos, correspondente ao único certificado do APK e ao Digital Asset Links do domínio. As identidades de prévia, beta e Hub são recusadas. |
+
+Antes do build Android, forneça os sete campos públicos já aprovados como variáveis de ambiente e execute `bash tests/P11Numa/verify-feed.sh "$work" --android` em área privada nova. A verificação de integração rejeita os identificadores do outro aplicativo e grava os sete valores como dados em `NumaAndroid.profile` junto a `IdentityPackage.props`. O alvo privado compara esses valores com os que entrarão no app. Essa conferência detecta troca de entradas e não substitui autorização, registro no provedor nem assinatura.
+
+O perfil requer Release, `NumaIdentityPilot=true`, canal vazio, fora da compilação de emulador do CI, e os mesmos `EcoIdentityPackageProps` e `EcoIdentityFeed` conferidos acima. A verificação de associação nativa exige Android 12 ou posterior. O manifesto privado declara somente o App Link. Não muda a assinatura nem adiciona permissões.
+
+`MainActivity.OnCreate` registra `AndroidNumaLogin`. Na abertura ou em `OnResume`, o Numa tenta usar uma sessão própria. Na primeira visita usa o navegador do sistema e a sessão normal do emissor, com `openid` e PKCE. O aproveitamento do SSO depende de perfil de navegador, sessão, consentimento e política do emissor. O app nunca recebe a credencial do Hub. A associação do domínio precisa estar verificada na ida e na volta. O retorno só serve à tentativa em memória, por até três minutos.
+
+A credencial de renovação fica cifrada em `NoBackupFilesDir`, com chave do Android Keystore vinculada a pacote, emissor e cliente. A renovação usa a assinatura do pacote e o emissor configurado, sem abrir o navegador. Uma falha transitória conserva a credencial. Recusa definitiva do emissor encerra a sessão. Um marcador privado sem credencial impede uma nova entrada automática depois da saída. O menu de Notas permite retomar, entrar explicitamente ou sair do aparelho.
+
+`AndroidNumaLogin.Register` recebe o par opcional `grant` e `confirm`. O primeiro resolve **localmente** a chave do cofre para um vínculo previamente autorizado e uma concessão offline cancelável. O segundo revalida com a autoridade da mesma instalação o token e o identificador opaco do cofre. Deve retornar apenas o vínculo vigente de leitura e escrita ou recusa definitiva. Indisponibilidade transitória deve resultar em erro de transporte. O par exige emissor, audience, cliente, origem HTTPS, instância, sujeito, identificador opaco e espaço coincidentes. Saída, troca de conta, revogação ou histórico incerto devem encerrar a concessão. O aplicativo não descobre servidores por nomes, não cria vínculos e não envia o caminho local.
+
+A chamada Android atual não fornece o par. Falta a fonte autorizada que o entregue. Até lá, a conta pode funcionar com perfil aprovado e as tabelas seguem locais. Com vínculo confirmado, a fila da conta é separada, recebe a carga inicial em um segundo cofre vazio e agenda um envio por alteração gravada, com nova tentativa ao voltar ao primeiro plano. Somente um recibo válido permite confirmar a operação. A volta da rede com a tela imóvel depende de sinal Android autorizado, disponível apenas na variante de verificação. Notas locais e anexos não são enviados automaticamente.
+
+O teste de bancada com duas janelas Avalonia, servidor HTTPS em loopback e conta sintética cobre a composição compartilhada. A prova instalada permanece pendente, incluindo verificação de domínio, SSO após login no Hub, rotação no Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.

@@ -704,3 +704,8 @@
 - Em revisão. O cliente confere o conteúdo e a revisão de uma transação pendente antes de retirá-la da fila. O contrato de transporte continua opaco. A conferência usa o formato de transação do Numa em `TypedDataSync.cs`.
 - Cinco regressões reproduzidas no núcleo com armazenamento real em pasta temporária e transporte simulado. Após a correção, 58 testes focais passaram, incluindo reabertura, cursor preservado e confirmação posterior sem novo envio.
 - Próximo passo é repetir a jornada com concessão verificada e revogação entre dispositivos.
+
+### 2026-12-22 — Codex — ECO-1107 P11/P25 / NUM-R06
+- Em revisão local sobre #1192 e a main 5b9dbca4. A chamada de Conexões de #1139 e os handoffs anteriores foram preservados.
+- O perfil privado conecta a sessão própria do Numa e só abre a fila de tabelas com concessão e confirmação. Duas telas headless, serviço HTTPS em loopback e armazenamento cifrado com chaves de teste demonstraram retomada offline, uma edição e um recibo.
+- Faltam perfil autorizado, fonte de vínculo e validação instalada em dois Android. A beta permanece fora do perfil. Revisão e integração a cargo da Mai.
