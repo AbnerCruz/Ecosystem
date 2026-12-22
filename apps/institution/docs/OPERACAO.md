@@ -26,7 +26,21 @@ host nem rollback de uma migração em produção.
 
 ## Atualização e rollback
 
-Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Para voltar, use `rollback.sh`. Se o banco já tiver sido migrado, restaure o backup pré-atualização.
+Rodar `install.sh` com o pacote novo faz um backup e guarda a versão anterior em `/opt/institution/previous`. Se a build nova puder ter migrado o banco, reverta **binário e dados juntos**. Defina `BACKUP_PRE_ATUALIZACAO` com o caminho do backup completo anterior à atualização.
+
+```bash
+sudo ./rollback.sh \
+  --restore "$BACKUP_PRE_ATUALIZACAO" \
+  --health-url http://127.0.0.1:8740/ready
+```
+
+Para backup cifrado, acrescente `--passphrase-file /caminho/arquivo`.
+
+O binário anterior valida e restaura o arquivo numa pasta temporária antes de parar o serviço. Só depois o script troca binário e dados, inicia a versão anterior e exige `systemd` ativo mais o endpoint de saúde. Se a saúde falhar, a compensação exige parar o candidato e repor cada diretório antes de iniciar o original. Se a parada ou alguma movimentação falhar, o script interrompe a compensação, indica os caminhos das cópias e exige conferência manual antes de reiniciar. Com os arquivos repostos, ele distingue falha de início do serviço e ausência de confirmação de estado ativo. A restauração rejeitada fica disponível para diagnóstico. O backup não contém `secrets.json`; segredos precisam continuar guardados e ser reconfigurados separadamente.
+
+`--binary-only` é uma exceção explícita para uma atualização que comprovadamente não mudou o esquema. Sem `--restore` ou essa confirmação o rollback falha fechado. Os diretórios `failed.*` não são apagados automaticamente.
+
+A prova Linux `tests/p61-operational.py` também executa `tests/test-rollback.sh`. A prova shell verifica a troca e a compensação com dados descartáveis e substitutos locais para o executável anterior e os serviços do host.
 
 ### Migração de esquema (R40)
 
@@ -36,7 +50,7 @@ Ao abrir um `institution.db` cujo `schema_version` é menor que o da build, a In
 2. aplica cada versão N → N+1 numa transação própria (idempotente na reabertura);
 3. rejeita banco ou backup com esquema **mais novo** que a build, com diagnóstico explícito.
 
-Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o backup pré-migração continua legível para restauração manual.
+Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o snapshot pré-migração continua legível por essa versão. Esse snapshot SQLite protege o banco durante a migração; o rollback operacional deve preferir o backup completo pré-atualização, que também transporta workspaces e artefatos e verifica o manifesto antes da troca.
 
 ## Smoke test com provedor real (A07/A12). Pendente: precisa de uma chave sua
 

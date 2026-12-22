@@ -117,6 +117,48 @@ public sealed class SchemaMigrationTests
     }
 
     [Fact]
+    public void Pre_migration_snapshot_restores_old_build_compatibility_after_new_schema_is_rejected()
+    {
+        var dir = Directory.CreateTempSubdirectory("inst-mig-rollback-").FullName;
+        try
+        {
+            var upgradedPath = Path.Combine(dir, "upgraded", "institution.db");
+            SeedVersion1Database(upgradedPath, out var orgId, out var marker);
+
+            var upgraded = new Db(upgradedPath);
+            Assert.Equal(Migrations.Current, ReadSchemaVersion(upgraded));
+            var rejected = Assert.Throws<InvalidOperationException>(() =>
+                new Db(upgradedPath, schemaTarget: 1, beforeApplyingStep: null));
+            Assert.Contains($"newer than this build (1)", rejected.Message);
+
+            // Operational rollback restores into a distinct root. Prove the snapshot is not
+            // merely readable SQLite: an old build ceiling can open and use it unchanged.
+            var restoredDir = Path.Combine(dir, "restored");
+            Directory.CreateDirectory(restoredDir);
+            var restoredPath = Path.Combine(restoredDir, "institution.db");
+            File.Copy(Migrations.PreMigrationBackupPath(upgradedPath, 1, Migrations.Current), restoredPath);
+
+            var oldBuild = new Db(restoredPath, schemaTarget: 1, beforeApplyingStep: null);
+            Assert.Equal(1, ReadSchemaVersion(oldBuild));
+            Assert.Equal(orgId, oldBuild.Read(c => (string?)Db.Scalar(c, null,
+                "SELECT id FROM organizations WHERE name=$n", ("$n", "Seed Org"))));
+            Assert.Equal(marker, oldBuild.Read(c => (string?)Db.Scalar(c, null,
+                "SELECT value FROM settings WHERE key=$k", ("$k", "mig.seed"))));
+            Assert.Null(oldBuild.Read(c => Db.Scalar(c, null,
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_upgrade_log'")));
+
+            // The portable restored copy can also roll forward again without losing identity.
+            var rolledForward = new Db(restoredPath);
+            Assert.Equal(Migrations.Current, ReadSchemaVersion(rolledForward));
+            Assert.Equal(orgId, rolledForward.Read(c => (string?)Db.Scalar(c, null,
+                "SELECT id FROM organizations WHERE name=$n", ("$n", "Seed Org"))));
+            Assert.Equal(marker, rolledForward.Read(c => (string?)Db.Scalar(c, null,
+                "SELECT value FROM settings WHERE key=$k", ("$k", "mig.seed"))));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Fact]
     public void Future_schema_is_rejected_with_explicit_diagnosis()
     {
         var dir = Directory.CreateTempSubdirectory("inst-mig-future-").FullName;

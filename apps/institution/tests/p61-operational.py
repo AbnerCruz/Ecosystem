@@ -34,6 +34,8 @@ def main():
         raise SystemExit("usage: python3 p61-operational.py <self-contained institution executable>")
     executable = str(Path(sys.argv[1]).resolve())
     require(Path(executable).is_file(), "server executable does not exist")
+    # Run the rollback script with disposable data and stand-ins for host services.
+    print(run(["bash", str(Path(__file__).with_name("test-rollback.sh"))]).stdout, end="")
     http = build_opener(ProxyHandler({}))
 
     with TemporaryDirectory(prefix="institution-p61-") as folder:
