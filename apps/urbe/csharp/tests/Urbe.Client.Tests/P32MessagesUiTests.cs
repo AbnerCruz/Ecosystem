@@ -21,11 +21,12 @@ public sealed partial class HeadlessUiTests
             var view = new MainView { Messages = inbox };
             var window = new Window { Width = 390, Height = 780, Content = view };
             window.Show();
+            Task? menu = null;
             try
             {
                 await view.LoadAsync([]);
                 view.ShowNotes();
-                _ = view.ShowNotesMenuAsync();
+                menu = view.ShowNotesMenuAsync();
                 await Until(() => HasText("Mensagens"));
                 ClickButtonWithText(view.Dialogs, "Mensagens");
                 await Until(() => HasText("Conversa A"));
@@ -52,19 +53,25 @@ public sealed partial class HeadlessUiTests
 
             bool HasText(string text) => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == text);
 
-            static async Task Until(Func<bool> predicate)
+            async Task Until(Func<bool> predicate)
             {
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 while (!predicate())
                 {
                     Dispatcher.UIThread.RunJobs();
-                    await Task.Delay(10, deadline.Token);
+                    if (menu?.IsFaulted == true) await menu;
+                    if (deadline.IsCancellationRequested)
+                        throw new TimeoutException("Painel: " + string.Join(" | ",
+                            view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text))
+                            + " / consultas: " + string.Join(", ", handler.Paths));
+                    await Task.Delay(10);
                 }
             }
         }, TestContext.Current.CancellationToken));
 
     private sealed class MessagesFixture : HttpMessageHandler
     {
+        internal readonly List<string> Paths = [];
         internal readonly List<long> Cursors = [];
         internal readonly TaskCompletionSource FifthStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly TaskCompletionSource Continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -73,6 +80,7 @@ public sealed partial class HeadlessUiTests
         {
             const string root = "/api/v1/";
             var path = request.RequestUri!.AbsolutePath[root.Length..];
+            Paths.Add(path);
             Assert.Equal("messages.invalid", request.RequestUri.Host);
             Assert.Equal(path == "openapi.json" ? null : "fixture", request.Headers.Authorization?.Parameter);
             JsonNode response = path switch

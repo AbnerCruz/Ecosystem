@@ -50,20 +50,22 @@ public sealed class NumaDeviceLogin
     // The trusted host resolves a separate Messages grant for the current native account's verified subject.
     // This path never passes the native account bearer or the vault grant to the source.
     public async Task<bool> AttachMessagesAsync(
-        Func<CancellationToken, Task<NumaMessagesGrant?>> authorizeMessages, CancellationToken ct)
+        Func<NumaAccount, CancellationToken, Task<NumaMessagesGrant?>> authorizeMessages, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(authorizeMessages);
         if (_signingOut || !HasSession || _session is not { } account) return false;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(account.SignedOut, ct);
         var token = lifetime.Token;
         token.ThrowIfCancellationRequested();
-        var grant = await authorizeMessages(token);
+        var grant = await authorizeMessages(account, token);
         await _gate.WaitAsync(token);
         try
         {
             token.ThrowIfCancellationRequested();
             if (_signingOut || !HasSession || _session != account) return false;
-            if (grant is null || grant.Binding.Issuer != _issuer.AbsoluteUri || grant.Binding.ClientId != _client ||
+            if (grant is null || !ReferenceEquals(grant.Account, account) ||
+                string.IsNullOrWhiteSpace(grant.AuthenticatedSubject) || grant.AuthenticatedSubject != grant.Binding.Subject ||
+                grant.Binding.Issuer != _issuer.AbsoluteUri || grant.Binding.ClientId != _client ||
                 grant.Binding.Audience == _audience)
             {
                 _messages?.Dispose();
@@ -194,5 +196,6 @@ public sealed class NumaDeviceLogin
 public sealed record NumaTableGrant(NumaTableBinding Binding, CancellationToken OfflineGrantEnd);
 
 /// <summary>Trusted host input for a confirmed participant binding, with its own credential and verifier.</summary>
-public sealed record NumaMessagesGrant(MessagesBinding Binding, Func<CancellationToken, Task<string?>> GetCredential,
+public sealed record NumaMessagesGrant(NumaAccount Account, string AuthenticatedSubject,
+    MessagesBinding Binding, Func<CancellationToken, Task<string?>> GetCredential,
     Func<string, CancellationToken, Task<MessagesBinding?>> Verify);

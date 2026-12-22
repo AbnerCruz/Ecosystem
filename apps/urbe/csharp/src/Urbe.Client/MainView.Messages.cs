@@ -51,6 +51,10 @@ public sealed partial class MainView
         }));
         try
         {
+            // ChooseAsync completes before its queued dialog has relinquished the card.
+            // A synchronous list result must not cancel a progress dialog that has yet to open.
+            await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
+            if (lifetime.IsCancellationRequested || Dialogs.IsOpen || !ReferenceEquals(Messages, inbox)) return;
             var waiting = Dialogs.AlertAsync("Mensagens", "Consultando conversas desta conta…", "Cancelar");
             activeDialog = waiting;
             var loading = inbox.ListAsync(lifetime.Token);
@@ -64,6 +68,7 @@ public sealed partial class MainView
             }
             Dialogs.Cancel();
             await waiting;
+            await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
             var entries = await loading;
             if (lifetime.IsCancellationRequested || Dialogs.IsOpen) return;
             if (entries.Count == 0)
@@ -74,6 +79,7 @@ public sealed partial class MainView
             var selecting = Dialogs.ChooseAsync("Mensagens", entries.Select(e => new DialogItem(e.Title, Detail: e.Participants)).ToArray());
             activeDialog = selecting;
             var choice = await selecting;
+            await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
             if (choice is { } index && !lifetime.IsCancellationRequested && ReferenceEquals(Messages, inbox))
                 await (activeDialog = Dialogs.MessagesAsync(inbox.Open(entries[index]), entries[index]));
         }
@@ -83,7 +89,7 @@ public sealed partial class MainView
             if (lifetime.IsCancellationRequested || Dialogs.IsOpen) return;
             await (activeDialog = Dialogs.AlertAsync("Mensagens", ex switch
             {
-                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Sessão indisponível. Entre novamente na Conta Eco.",
+                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Sessão indisponível. Entre novamente na Conta Abi.",
                 HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Esta conta não tem acesso a Mensagens.",
                 InvalidDataException or JsonException => "O serviço não confirmou o contrato de Mensagens.",
                 _ => "Não foi possível consultar as conversas. Tente novamente."
@@ -99,6 +105,8 @@ public sealed partial class MainView
 
 public sealed partial class UrbeDialogs
 {
+    internal Task MessagesTransition => _queue;
+
     internal Task MessagesAsync(SharedConversation conversation, MessagesInbox.Entry entry) => Open<bool>(finish =>
     {
         var pane = new ConversationPane(conversation, entry, () => finish(true));
