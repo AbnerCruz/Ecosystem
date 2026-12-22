@@ -9,6 +9,36 @@ public sealed partial class MainView
     /// <summary>Desktop folder picker override for host tests. A SAF URI is never a local path.</summary>
     public Func<Task<string?>>? RestoreParentPicker { get; set; }
 
+    // A backup belongs to the device. Never infer a Sync owner from the currently signed-in account.
+    private IUrbeVaultStorage? LocalRestoreStorage
+    {
+        get
+        {
+#if NUMA_IDENTITY_PILOT
+            if (_workspace != null) return _localVault;
+#endif
+            return _vault;
+        }
+    }
+
+    private bool CanRestoreToDevice => LocalRestoreStorage is FolderVaultStorage or IRestoreTreeHost;
+
+    private async Task RestoreBackupAsync()
+    {
+        if (_importBusy || !CanRestoreToDevice) return;
+        _importBusy = true;
+        try
+        {
+            if (await PickImportAsync(folder: false, backup: true) is { } selection)
+                await RestoreLocalCopyAsync(selection);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await Dialogs.AlertAsync("Não foi possível abrir o backup", ex.Message);
+        }
+        finally { _importBusy = false; }
+    }
+
     private async Task<string?> PickRestoreParentAsync()
     {
         if (RestoreParentPicker is not null) return await RestoreParentPicker();
@@ -41,11 +71,14 @@ public sealed partial class MainView
         });
     }
 
-    private static void CheckNewDestination(string target, string active, string database)
+    private static void CheckNewDestination(string target, string? active, string database)
     {
+        if (active is null && Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(target)!).Any())
+            throw new InvalidDataException("Escolha uma pasta vazia fora do cofre original.");
         var comparison = StringComparison.OrdinalIgnoreCase;
         foreach (var reserved in new[] { active, Path.GetDirectoryName(database)! })
         {
+            if (reserved is null) continue;
             var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(reserved));
             if (target.Equals(root, comparison) || target.StartsWith(root + Path.DirectorySeparatorChar, comparison))
                 throw new InvalidDataException("Escolha uma pasta fora do cofre atual e dos dados privados do Numa.");
@@ -60,35 +93,38 @@ public sealed partial class MainView
     {
         try
         {
-            var host = _vault;
+            var host = LocalRestoreStorage;
             var identity = host?.AtlasVaultSessionKey;
             var archive = await ReadRestoreArchiveAsync(selection);
-            if (host is IRestoreTreeHost provider && identity is not null)
+            var summary = archive.TypedDataSnapshot is null
+                ? "Este ZIP não inclui tabelas. Se usa tabelas na beta, mantenha o app e exporte novamente com uma versão que as inclua."
+                : "O ZIP inclui o banco de tabelas.";
+            if (host is IRestoreTreeHost provider)
             {
                 if (await provider.PickRestoreParentAsync() is not { } destination) return;
                 if (!await Dialogs.ConfirmAsync("Criar cofre restaurado?",
-                    $"Criar {destination.Name} com {archive.Files.Count} arquivo(s) na pasta escolhida? O cofre aberto será mantido.",
+                    $"Criar {destination.Name} com {archive.Files.Count} arquivo(s) na pasta escolhida? {summary}\nOs dados originais serão mantidos.",
                     "Criar cópia")) return;
-                if (!ReferenceEquals(host, _vault) || host.AtlasVaultSessionKey != identity)
+                if (!ReferenceEquals(host, LocalRestoreStorage) || host.AtlasVaultSessionKey != identity)
                     throw new InvalidDataException("O cofre mudou. Inicie a restauração novamente.");
                 var installed = InstalledVersion;
                 var warnings = await Task.Run(() => DocumentTreeRestore.Write(archive, destination, identity,
-                    TypedDataDirectoryFor, installed, CancellationToken.None));
+                    TypedDataDirectoryFor, installed, CancellationToken.None, TypedDataRoot));
                 await Dialogs.AlertAsync(warnings.Count == 0 ? "Cópia criada" : "Cópia criada com avisos",
                     $"Em Pasta no dispositivo, escolha {destination.Name} para abrir a cópia." +
                     (warnings.Count == 0 ? "" : "\n" + string.Join("\n", warnings)));
                 return;
             }
-            if (_vault is not FolderVaultStorage { Folder: { } active } source) return;
+            if (host is not FolderVaultStorage source) return;
+            var active = identity;
             if (await PickRestoreParentAsync() is not { } parent) return;
             var target = Path.Combine(Path.GetFullPath(parent), "Numa restaurado");
             var database = TypedDataDirectoryFor(target);
             CheckNewDestination(target, active, database);
-            var summary = archive.TypedDataSnapshot is null ? "sem banco de tabelas" : "com banco de tabelas";
             if (!await Dialogs.ConfirmAsync("Criar cofre restaurado?",
-                $"{archive.Files.Count} arquivo(s), {summary}. Destino: {target}\nO cofre aberto e as preferências atuais serão mantidos.",
+                $"{archive.Files.Count} arquivo(s). {summary} Destino: {target}\nO cofre aberto e as preferências atuais serão mantidos.",
                 "Criar cópia")) return;
-            if (!ReferenceEquals(source, _vault) || source.Folder != active || database != TypedDataDirectoryFor(target))
+            if (!ReferenceEquals(source, LocalRestoreStorage) || source.Folder != active || database != TypedDataDirectoryFor(target))
                 throw new InvalidDataException("O cofre mudou. Inicie a restauração novamente.");
             CheckNewDestination(target, active, database);
             var version = InstalledVersion;

@@ -37,14 +37,17 @@ public static class DocumentTreeRestore
     }
 
     public static IReadOnlyList<string> Write(VaultArchiveImportResult archive, IRestoreParent parent,
-        string activeIdentity, Func<string, string> databaseFor, string? version, CancellationToken token)
+        string? activeIdentity, Func<string, string> databaseFor, string? version, CancellationToken token,
+        string? privateRoot = null)
     {
         token.ThrowIfCancellationRequested();
         ValidateArchive(archive);
         if (archive.Files.ContainsKey(Pending))
             throw new InvalidDataException("O backup contém um nome reservado para restauração Android.");
-        var currentDb = databaseFor(activeIdentity);
-        var work = Path.Combine(Path.GetDirectoryName(currentDb)!, ".restore-" + Guid.NewGuid().ToString("N"));
+        var currentDb = activeIdentity is null ? null : databaseFor(activeIdentity);
+        var root = currentDb is null ? privateRoot ?? throw new ArgumentNullException(nameof(privateRoot))
+            : Path.GetDirectoryName(currentDb)!;
+        var work = Path.Combine(root, ".restore-" + Guid.NewGuid().ToString("N"));
         var notes = Path.Combine(work, "notes");
         var db = Path.Combine(work, "db");
         try

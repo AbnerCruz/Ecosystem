@@ -10,7 +10,7 @@ public sealed partial class AndroidVaultStorage
     public async Task<IRestoreParent?> PickRestoreParentAsync()
     {
         var activity = MainActivity.Current ?? throw new InvalidOperationException("Activity indisponível.");
-        var active = _tree ?? throw new InvalidOperationException("Abra um cofre local primeiro.");
+        var active = _tree;
         var parent = await activity.PickVaultFolderAsync(persist: false);
         if (parent is null) return null;
         // Only the local provider has the volume:relative/path IDs used to prove separation.
@@ -24,15 +24,15 @@ public sealed partial class AndroidVaultStorage
             if (path.Length > 0) Segments(path);
             return id;
         }
-        var source = LocalId(active);
+        var source = active is null ? null : LocalId(active);
         var destination = LocalId(parent);
-        if (destination.Equals(source, StringComparison.OrdinalIgnoreCase) ||
-            destination.StartsWith(source.EndsWith(':') ? source : source + "/", StringComparison.OrdinalIgnoreCase))
+        if (source is not null && (destination.Equals(source, StringComparison.OrdinalIgnoreCase) ||
+            destination.StartsWith(source.EndsWith(':') ? source : source + "/", StringComparison.OrdinalIgnoreCase)))
             throw new IOException("Escolha uma pasta fora do cofre atual.");
         return new RestoreParent(this, active, parent);
     }
 
-    private sealed class RestoreParent(AndroidVaultStorage host, AndroidUri active, AndroidUri parent) : IRestoreParent
+    private sealed class RestoreParent(AndroidVaultStorage host, AndroidUri? active, AndroidUri parent) : IRestoreParent
     {
         public string Name { get; } = "Numa restaurado " + Guid.NewGuid().ToString("N")[..10];
         public INewVaultTree Create(CancellationToken token)
@@ -41,6 +41,8 @@ public sealed partial class AndroidVaultStorage
             try
             {
                 if (host._tree != active) throw new IOException("O cofre mudou.");
+                if (active is null && Children(parent, Root(parent)).Count != 0)
+                    throw new IOException("Escolha uma pasta vazia fora do cofre original.");
                 var root = CreateNew(parent, Root(parent), Name, DirectoryMime);
                 if (Children(parent, root).Count != 0) throw new IOException("A pasta criada não está vazia.");
                 return new NewTree(parent, root, host._gate);

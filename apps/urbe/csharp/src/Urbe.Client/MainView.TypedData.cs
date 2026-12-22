@@ -27,11 +27,13 @@ public sealed partial class MainView
 
     private string TypedDataDirectory() => TypedDataDirectoryFor(_vault?.AtlasVaultSessionKey is { Length: > 0 } key ? key : _vault?.VaultName is { Length: > 0 } name ? name : "sem-vault");
 
+    private static string TypedDataRoot => TypedDataFolder ??
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Urbe", "typed-data");
+
     private static string TypedDataDirectoryFor(string identity)
     {
-        var root = TypedDataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Urbe", "typed-data");
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16].ToLowerInvariant();
-        return Path.Combine(root, hash);
+        return Path.Combine(TypedDataRoot, hash);
     }
 
     private byte[]? SnapshotTypedDataForExport(string directory)

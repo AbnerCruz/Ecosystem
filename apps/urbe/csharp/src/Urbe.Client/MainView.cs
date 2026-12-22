@@ -842,6 +842,8 @@ public sealed partial class MainView : Grid
         };
         if (_vault is not null)
             items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()));
+        if (CanRestoreToDevice && (!VaultWritable || !ReferenceEquals(_vault, LocalRestoreStorage)))
+            items.Add(new("Restaurar backup (.zip)", UrbeTheme.Icons.Restore, "Criar uma cópia local em outra pasta", Run: RestoreBackupAsync));
         items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
         if (_vault is not null)
             items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
@@ -1664,6 +1666,11 @@ public sealed partial class MainView : Grid
         if (_vault is not { IsConnected: true } vault || _snapshot is null)
         {
             ShowLifeNotice("Abra o Numa antes de exportar.");
+            return;
+        }
+        if (!ReferenceEquals(vault, LocalRestoreStorage))
+        {
+            ShowLifeNotice("Para exportar um backup local, abra a pasta do dispositivo.");
             return;
         }
         try
