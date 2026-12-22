@@ -1,5 +1,6 @@
 #if NUMA_IDENTITY_PILOT
 using System.Security.Cryptography;
+using System.Text;
 using Ecosystem.Identity.Client;
 using Urbe.AndroidHost;
 
@@ -26,6 +27,12 @@ internal static class RefreshStoreChecks
             return clear;
         }
         protected override void DeleteKey() => keys.Remove(Alias);
+
+        internal string PathOnDisk(string directory) => Path.Combine(directory, Alias);
+        internal void WriteLegacy(string directory, string token) =>
+            File.WriteAllBytes(PathOnDisk(directory), Encrypt(Encoding.UTF8.GetBytes(token), allowCreate: true));
+        internal void WriteMalformedRecord(string directory) =>
+            File.WriteAllBytes(PathOnDisk(directory), Encrypt([0xFF, 1, 0, 0, 0, 0, 0x41], allowCreate: false));
     }
 
     public static void Run()
@@ -76,5 +83,54 @@ internal static class RefreshStoreChecks
         }
         finally { dir.Delete(true); }
     }
+
+    public static void CheckSelection()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var keys = new Dictionary<string, byte[]>();
+            Store Open() => new(dir.FullName, "first", keys);
+            var store = Open();
+            const string refresh = "legacy-test-refresh";
+            const string selection = "synthetic-selection-coleção";
+            store.SaveSelection(selection);
+            if (keys.Count != 0 || dir.GetFiles().Length != 0 || store.Load() != null)
+                throw new Exception("Selection created a credential before login");
+            store.WriteLegacy(dir.FullName, refresh);
+            if (Open().Load() != refresh || Open().LoadSelection() != null)
+                throw new Exception("Legacy token was not read independently of selection");
+            store.SaveSelection(selection);
+            if (Open().Load() != refresh || Open().LoadSelection() != selection || keys.Count != 1 ||
+                Encoding.UTF8.GetString(File.ReadAllBytes(store.PathOnDisk(dir.FullName))).Contains(selection))
+                throw new Exception("Selection was not sealed with the original credential");
+            store.Save("rotated");
+            if (Open().Load() != "rotated" || Open().LoadSelection() != selection || keys.Count != 1 ||
+                new Store(dir.FullName, "second", keys).LoadSelection() != null)
+                throw new Exception("Rotation lost selection or leaked it across profiles");
+            store.SaveSelection(null);
+            if (Open().Load() != "rotated" || Open().LoadSelection() != null)
+                throw new Exception("Clearing selection removed or replaced the token");
+            store.SaveSelection(selection);
+            store.WriteMalformedRecord(dir.FullName);
+            try
+            {
+                _ = Open().Load();
+                throw new Exception("Malformed selection record was accepted as a token");
+            }
+            catch (SessionException) { }
+            store.Save(null); // An invalid record can still be erased.
+            store.Save("new-test-refresh");
+            store.SaveSelection(selection);
+            store.Save(null);
+            Open().SaveSelection(selection);
+            if (keys.Count != 0 || dir.GetFiles().Length != 0 || Open().Load() != null ||
+                Open().LoadSelection() != null)
+                throw new Exception("A delayed selection recreated local session state after logout");
+            Console.WriteLine("PASS encrypted selection, legacy read, rotation, profile isolation and logout");
+        }
+        finally { dir.Delete(true); }
+    }
+
 }
 #endif
