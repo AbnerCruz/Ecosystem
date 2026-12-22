@@ -45,6 +45,33 @@ public sealed class DocumentTreeRestoreTests : IDisposable
     }
 
     [Fact]
+    public void FirstUseStagesPrivatelyAndKeysTablesOnlyByTheNewTree()
+    {
+        var archive = Backup();
+        var target = new Target();
+        var privateRoot = Path.Combine(root, "new-app", "typed-data");
+        var database = Path.Combine(privateRoot, "new-tree-only");
+        string Lookup(string identity)
+        {
+            Assert.Equal(target.Identity, identity);
+            return database;
+        }
+
+        Assert.Throws<ArgumentNullException>(() => DocumentTreeRestore.Write(
+            archive, target, null, Lookup, null, TestContext.Current.CancellationToken));
+        Assert.False(target.Created);
+        Assert.Empty(DocumentTreeRestore.Write(archive, target, null, Lookup, null,
+            TestContext.Current.CancellationToken, privateRoot));
+        Assert.True(target.Complete);
+        Assert.DoesNotContain(DocumentTreeRestore.Pending, target.Files.Keys);
+        Assert.Equal(archive.Files.Count, target.Files.Count);
+        foreach (var file in archive.Files.Values) Assert.Equal(file.Bytes.ToArray(), target.Files[file.Path]);
+        Assert.Equal(database, Assert.Single(Directory.EnumerateDirectories(privateRoot)));
+        using var restored = FileTypedDataStore.Open(database);
+        Assert.Equal("Caneta", restored.Get("Itens", "r1")!.Values["Nome"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void VerifiedTreeOpensWithItsOwnDatabase()
     {
         var target = new Target();
