@@ -135,16 +135,23 @@ certificado diferentes dos de desenvolvimento. Emissor e App Link usam
 a mesma autoridade HTTPS aprovada. O identificador de cliente próprio,
 a audience P12 e o caminho exato de retorno vêm do registro aprovado.
 Não há valores operacionais padrão. Prepare os arquivos de build usando o
-registro revisado, em caminho absoluto, e seu SHA-256 aprovado:
+registro revisado e um registro Sync separado, ambos em caminhos
+absolutos e com seus SHA-256 aprovados de forma independente.
+`NumaSync.profile` contém exatamente `ORIGIN|INSTANCE` em UTF-8
+terminado por LF. Neste modo, as variáveis de ambiente do Sync não
+fornecem os valores ao build:
 
 ```bash
 bash tests/P11Numa/verify-feed.sh "$work" --android-release \
-  "$approved_profile" "$reviewed_profile_sha256"
+  "$approved_profile" "$reviewed_profile_sha256" \
+  "$approved_sync_profile" "$reviewed_sync_sha256"
 ```
 
 A composição Android de produção usa `NumaIdentityPilot=true` para
 incluir o cliente existente, mais `NumaIdentityRelease=true` e
-`NumaReleaseProfileSha256` com o digest revisado. A condição exige
+`NumaReleaseProfileSha256` e `NumaReleaseSyncSha256` com os respectivos
+digests revisados. `NumaSyncOrigin` e `NumaSyncInstance` devem coincidir
+com a linha revisada pela mesma autoridade do servidor. A condição exige
 `Configuration=Release`, canal vazio e build fora do emulador de CI.
 Os sete parâmetros de build devem coincidir com o registro. Nenhuma
 etapa prepara chave ou distribui APK. O cliente continua verificando no

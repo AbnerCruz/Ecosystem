@@ -7,7 +7,7 @@ umask 077
 mode=${2:-}
 case "$mode" in
   ""|--android) [[ $# -le 2 ]] || exit 2 ;;
-  --android-release) [[ $# = 4 && $3 = /* ]] || exit 2 ;;
+  --android-release) [[ $# = 6 && $3 = /* && $5 = /* ]] || exit 2 ;;
   *) exit 2 ;;
 esac
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -31,10 +31,11 @@ if [[ $mode = --android || $mode = --android-release ]]; then
   if [[ $mode = --android-release ]]; then
     python3 "$tools_dir/provision-numa-client.py" release-profile "$3" --sha256 "$4" \
       --beta-certificate "$repo/apps/urbe/tools/urbe-dev.certificate.sha256" > "$profile"
+    python3 "$tools_dir/provision-numa-client.py" release-sync-profile "$5" --sha256 "$6" > "$sync"
   else
     python3 "$tools_dir/provision-numa-client.py" profile-from-env > "$profile"
+    python3 "$tools_dir/provision-numa-client.py" sync-profile-from-env > "$sync"
   fi
-  python3 "$tools_dir/provision-numa-client.py" sync-profile-from-env > "$sync"
   mv -T "$profile" NumaAndroid.profile
   if [[ -s "$sync" ]]; then
     mv -T "$sync" NumaSync.profile

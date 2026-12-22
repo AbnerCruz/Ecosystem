@@ -69,6 +69,20 @@ def sync_profile(origin, instance):
     return f"{origin}|{instance}"
 
 
+def read_sync_profile(path, expected):
+    """Return the approved (origin, instance) from an exact UTF-8/LF record."""
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise Refused("Numa Sync profile does not match the reviewed SHA-256")
+    parts = raw.decode("utf-8").removesuffix("\n").split("|")
+    if len(parts) != 2:
+        raise Refused("Expected exactly one public Numa Sync profile record")
+    origin, instance = parts
+    if raw != (sync_profile(origin, instance) + "\n").encode("utf-8"):
+        raise Refused("Expected a canonical UTF-8/LF Numa Sync profile record")
+    return origin, instance
+
+
 def mapper(name, kind, **config):
     return {
         "name": name, "protocol": "openid-connect", "protocolMapper": kind,
@@ -221,6 +235,9 @@ def main():
     command.add_argument("profile", type=Path)
     command.add_argument("--sha256", required=True)
     command.add_argument("--beta-certificate", type=Path, required=True)
+    command = commands.add_parser("release-sync-profile")
+    command.add_argument("profile", type=Path)
+    command.add_argument("--sha256", required=True)
     args = parser.parse_args()
     if args.mode == "profile-from-env":
         values = [os.environ.get("Numa" + field, "") for field in FIELDS]
@@ -231,6 +248,10 @@ def main():
         record = sync_profile(os.environ.get("NUMA_SYNC_ORIGIN"), os.environ.get("NUMA_SYNC_INSTANCE"))
         if record is not None:
             print(record)
+        return
+    if args.mode == "release-sync-profile":
+        origin, instance = read_sync_profile(args.profile, args.sha256)
+        sys.stdout.buffer.write(f"{origin}|{instance}\n".encode("utf-8"))
         return
     raw, fields, (realm, client, audience, redirect) = read_profile(args.profile, args.sha256)
     if args.mode == "release-profile":

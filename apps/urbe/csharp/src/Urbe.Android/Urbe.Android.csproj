@@ -70,6 +70,18 @@
     <Error Condition="('$(_ReadNumaSyncProfile)' != '' or '$(NumaSyncOrigin)$(NumaSyncInstance)' != '') and
         ('$(NumaSyncOrigin)' == '' or '$(NumaSyncInstance)' == '' or !$([System.String]::Equals('$(_ReadNumaSyncProfile)', '$(NumaSyncOrigin)|$(NumaSyncInstance)')))"
            Text="Supply the verified Sync origin and instance together, or neither." />
+    <Error Condition="'$(NumaIdentityRelease)' == 'true' and
+          ('$(_ReadNumaSyncProfile)' == '' or '$(NumaSyncOrigin)' == '' or '$(NumaSyncInstance)' == '')"
+           Text="A production Numa identity release requires its independently reviewed Sync profile." />
+    <GetFileHash Condition="'$(NumaIdentityRelease)' == 'true'"
+                 Files="$([System.IO.Path]::GetDirectoryName('$(EcoIdentityPackageProps)'))/NumaSync.profile"
+                 Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_NumaObservedReleaseSyncSha256" />
+    </GetFileHash>
+    <Error Condition="'$(NumaIdentityRelease)' == 'true' and
+          (!$([System.Text.RegularExpressions.Regex]::IsMatch('$(NumaReleaseSyncSha256)', '^[A-Fa-f0-9]{64}$')) or
+           '$(NumaReleaseSyncSha256)' != '$(_NumaObservedReleaseSyncSha256)')"
+           Text="The production Numa Sync record must match its independently reviewed SHA-256." />
   </Target>
   <!--
     DEC-0043 / ADR-0032 — head Android do cliente nativo (UC-33, prévia do gate G-N0).

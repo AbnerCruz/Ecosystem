@@ -145,6 +145,29 @@ class ProvisionNuma(unittest.TestCase):
 
 
 class SyncProfile(unittest.TestCase):
+    def test_release_sync_uses_only_exact_pinned_file(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "NumaSync.profile"
+
+            def invoke(raw, expected=None):
+                path.write_bytes(raw)
+                return subprocess.run([sys.executable, str(TOOL), "release-sync-profile", str(path),
+                                       "--sha256", expected or hashlib.sha256(raw).hexdigest()],
+                                      env=os.environ | {"NUMA_SYNC_ORIGIN": "https://other.example/",
+                                                        "NUMA_SYNC_INSTANCE": "other"},
+                                      capture_output=True, timeout=10)
+
+            approved = b"https://sync.example/|node:1\n"
+            exact = invoke(approved)
+            self.assertEqual(0, exact.returncode, exact.stderr)
+            self.assertEqual(approved, exact.stdout)
+            for result in (invoke(approved, "0" * 64), invoke(approved.rstrip()), invoke(approved + b"\n"),
+                           invoke(approved.replace(b"|node:1", b"|")),
+                           invoke(approved.replace(b"node:1", b"node|1")),
+                           invoke(approved.replace(b"example/", b"example/path"))):
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(b"", result.stdout)
+
     def test_optional_pair_and_strict_single_line(self):
         def invoke(origin=None, instance=None):
             env = {key: value for key, value in os.environ.items() if key not in
