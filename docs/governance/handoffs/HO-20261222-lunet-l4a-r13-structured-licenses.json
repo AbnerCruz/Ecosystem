@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-lunet-l4a-r13-structured-licenses",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T05:05:00Z",
+  "agent": {
+    "id": "cursor-doug-lunet-l4a-r13",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-13",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-l4a-r13-structured-licenses-20261222",
+  "base_commit": "bb2c457a841fa130a0c23b84e21bc26e3dbf9cf6",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/Rights/StructuredLicense.cs",
+    "apps/lunet2d/src/Lunet.Core/Rights/LicenseVocabulary.cs",
+    "apps/lunet2d/src/Lunet.Core/Rights/PublicationLicensePolicy.cs",
+    "apps/lunet2d/src/Lunet.Core/ProvenanceLedger.cs",
+    "apps/lunet2d/src/Lunet.Core/ReusableAssetLibrary.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StructuredLicenseTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ProvenanceAndNoticesTests.cs",
+    "docs/governance/handoffs/HO-20261222-lunet-l4a-r13-structured-licenses.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Vocabulário versionado LUN-R13 em Lunet.Core/Rights (CurrentVersion=1) com catálogo estático SPDX/LicenseRef cobrindo CC0/CC-BY*/MIT/ISC/Apache-2.0/BSD-*/OFL-1.1/MPL/LGPL/GPL/AGPL e LicenseRef-Lunet-Private/Store-Standard; LicenseVocabulary.Resolve normaliza grafias legadas (MIT License, SIL Open Font License 1.1, Uso próprio, etc.).",
+    "FATO OBSERVADO: StructuredLicense expõe campos de redistribuição embutida, atribuição, copyleft, escopo territorial e ValidUntilUtc; PublicationLicensePolicy.StrictDefault bloqueia LICENSE_UNKNOWN/LICENSE_INCOMPATIBLE (copyleft GPL/AGPL/CC-BY-SA, NC, Private, expirada, aviso ausente); preset PermissiveOpenSource para testes.",
+    "FATO OBSERVADO: ProvenanceLedger preenche campos aditivos LicenseId/LicenseStatus/AllowsEmbeddedRedistribution/IsCopyleft via Resolve (OFL-1.1 passa a exigir NoticeRequired); EvaluateForPublication usa StrictDefault; licença unknown NÃO quebra build local (DP-LUN-12) — só NoticeRequired sem texto bloqueia ThirdPartyNotices (LUN-R15).",
+    "FATO OBSERVADO: LibraryAssetVersion ganha LicenseId/LicenseTerms/ValidUntilUtc opcionais; recibos .lunet/asset-forks/*.json legados sem campos estruturados continuam a deserializar e são normalizados via Resolve.",
+    "FATO OBSERVADO: Não foram tocados integration-policy.json, Check.cs, .github/**, LICENSE*, permissions.json, ProjectStore/AtomicFile/AutosaveJournal, Lunet.Android, MainActivity.*, LibraryView.cs, ROADMAP.md, AgentsChat.md; lunet.assets.import e DP-LUN-07/10 inalterados; zero overlap com PRs #1236/#1238."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1697, failed 0, succeeded 1697. SDK 10.0.405."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <origin/main archive> --combined-root . --files <diff> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d], critical_classes=[]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). UI de LibraryView para licenças estruturadas ficou adiada; EvaluateForPublication ainda não está fiado na publicação de catálogo (L5).",
+    "FATO OBSERVADO: DP-LUN-07 (modelo comercial) e DP-LUN-10/ECO-DP-07 (entitlement) permanecem pendentes do proprietário; esta fatia não decide nem altera lunet.assets.import fail-closed."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar.",
+    "Delta posterior: UI LibraryView e fiação de EvaluateForPublication no fluxo de submissão de catálogo (L5), sem antecipar entitlement."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/product-plans/lunet2d/07-Integracoes-seguranca-e-direitos.md",
+    "docs/product-plans/lunet2d/09-Confronto-e-decisoes.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Vocabulário versionado único (LicenseVocabulary.CurrentVersion=1) é a autoridade de resolução; License texto livre permanece no manifesto como legado e declara a fonte estruturada via LicenseId."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Direitos e avaliação de publicação ficam locais em Lunet.Core; sem dependência do Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261222-lunet-l4a-r13-structured-licenses com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, AGENTS local, planos 07/09/10, ADD-0035, integration-policy e handoff.schema lidos diretamente antes de editar."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Não decide DP-LUN-07/10/12; não altera permissions.json nem lunet.assets.import."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que CI/Linux headless não é DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1697 testes e Check 22/22 registrados com comando; sem alegar aparelho."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "reuse_assessment product-specific; Rights permanece em apps/lunet2d sem extração para platform/."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-structured-licenses",
+      "status": "product-specific",
+      "rationale": "Vocabulário e política de publicação são do domínio Lunet (assets/jogos); sem segundo consumidor real nem extração."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudanças em apps/lunet2d (Lunet.Core Rights + ProvenanceLedger + ReusableAssetLibrary + testes) e handoff; não altera chave de assinatura, portão de integração, estágio, versão nem governança extreme."
+  }
+}

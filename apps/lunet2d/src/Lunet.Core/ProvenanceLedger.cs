@@ -1,12 +1,15 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Lunet.Core.Rights;
 
 namespace Lunet.Core;
 
 /// <summary>
 /// One packaged project file recorded in a release provenance ledger (LUN-R14).
 /// Built from the files that would enter the APK, not from the Library catalog alone.
+/// Additive LUN-R13 fields (<see cref="LicenseId"/>, <see cref="LicenseStatus"/>, …) are optional
+/// for JSON written before the structured vocabulary existed.
 /// </summary>
 public sealed class ProvenanceLedgerEntry
 {
@@ -36,6 +39,21 @@ public sealed class ProvenanceLedgerEntry
 
     /// <summary>Notice/attribution text to embed when <see cref="NoticeRequired"/> is true.</summary>
     public string NoticeText { get; init; } = "";
+
+    /// <summary>Canonical SPDX / LicenseRef id from <see cref="LicenseVocabulary"/> (LUN-R13); optional.</summary>
+    public string? LicenseId { get; init; }
+
+    /// <summary>Serialized <see cref="Rights.LicenseStatus"/> name; optional for legacy ledgers.</summary>
+    public string? LicenseStatus { get; init; }
+
+    /// <summary>Whether embedded redistribution is allowed; optional additive field.</summary>
+    public bool? AllowsEmbeddedRedistribution { get; init; }
+
+    /// <summary>Whether the license is copyleft / share-alike; optional additive field.</summary>
+    public bool? IsCopyleft { get; init; }
+
+    /// <summary>Optional absolute expiry for publication evaluation (LUN-R13).</summary>
+    public DateTime? ValidUntilUtc { get; init; }
 
     public const string UnknownMarker = "unknown";
 }
@@ -145,22 +163,84 @@ public sealed class ProvenanceLedger
         }
     }
 
+    /// <summary>
+    /// Evaluates every ledger entry against a publication policy (LUN-R13).
+    /// Does <strong>not</strong> refuse a local build — unknown licenses stay allowed locally (DP-LUN-12);
+    /// only catalog publication is gated. Defaults to <see cref="PublicationLicensePolicy.StrictDefault"/>.
+    /// </summary>
+    public PublicationLicenseReport EvaluateForPublication(
+        PublicationLicensePolicy? policy = null,
+        DateTime? nowUtc = null)
+    {
+        var effective = policy ?? PublicationLicensePolicy.StrictDefault;
+        DateTime now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        var findings = new List<PublicationLicenseFinding>();
+        foreach (var entry in Assets)
+        {
+            var resolved = ResolveEntryLicense(entry);
+            findings.AddRange(effective.EvaluateAsset(
+                entry.AssetPath,
+                resolved,
+                entry.NoticeText,
+                now));
+        }
+        return new PublicationLicenseReport
+        {
+            Findings = Array.AsReadOnly(findings.ToArray()),
+        };
+    }
+
+    /// <summary>
+    /// Resolves structured terms for a ledger entry, preferring additive fields when present
+    /// and falling back to <see cref="LicenseVocabulary.Resolve"/> on the free-form license text.
+    /// </summary>
+    public static StructuredLicense ResolveEntryLicense(ProvenanceLedgerEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        StructuredLicense resolved;
+        if (!string.IsNullOrWhiteSpace(entry.LicenseId) &&
+            !entry.LicenseId.Equals(LicenseVocabulary.UnknownId, StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = LicenseVocabulary.TryGet(entry.LicenseId.Trim())
+                ?? LicenseVocabulary.Resolve(entry.LicenseId);
+        }
+        else
+        {
+            resolved = LicenseVocabulary.Resolve(entry.License);
+        }
+
+        DateTime? until = entry.ValidUntilUtc ?? resolved.ValidUntilUtc;
+        if (until != resolved.ValidUntilUtc)
+            resolved = resolved.WithValidUntilUtc(until);
+        return resolved;
+    }
+
     private static ProvenanceLedgerEntry NormalizeEntry(ProvenanceLedgerEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (string.IsNullOrWhiteSpace(entry.AssetPath) || string.IsNullOrWhiteSpace(entry.Sha256))
             throw new InvalidDataException("Entrada de ProvenanceLedger incompleta.");
+        string license = string.IsNullOrWhiteSpace(entry.License)
+            ? ProvenanceLedgerEntry.UnknownMarker
+            : entry.License.Trim();
+        var resolved = LicenseVocabulary.Resolve(
+            !string.IsNullOrWhiteSpace(entry.LicenseId) ? entry.LicenseId : license);
         return new ProvenanceLedgerEntry
         {
             AssetPath = NormalizePath(entry.AssetPath),
             AssetId = entry.AssetId?.Trim() ?? "",
             Version = string.IsNullOrWhiteSpace(entry.Version) ? ProvenanceLedgerEntry.UnknownMarker : entry.Version.Trim(),
             Sha256 = entry.Sha256.Trim().ToUpperInvariant(),
-            License = string.IsNullOrWhiteSpace(entry.License) ? ProvenanceLedgerEntry.UnknownMarker : entry.License.Trim(),
+            License = license,
             Origin = string.IsNullOrWhiteSpace(entry.Origin) ? "project-local" : entry.Origin.Trim(),
             Attribution = entry.Attribution ?? "",
             NoticeRequired = entry.NoticeRequired,
             NoticeText = entry.NoticeText ?? "",
+            LicenseId = entry.LicenseId ?? resolved.LicenseId,
+            LicenseStatus = entry.LicenseStatus ?? resolved.Status.ToString(),
+            AllowsEmbeddedRedistribution = entry.AllowsEmbeddedRedistribution ?? resolved.AllowsEmbeddedRedistribution,
+            IsCopyleft = entry.IsCopyleft ?? resolved.IsCopyleft,
+            ValidUntilUtc = entry.ValidUntilUtc,
         };
     }
 
@@ -168,6 +248,7 @@ public sealed class ProvenanceLedger
     {
         if (receipt is null)
         {
+            var unknown = LicenseVocabulary.Resolve(null);
             return new ProvenanceLedgerEntry
             {
                 AssetPath = path,
@@ -179,16 +260,29 @@ public sealed class ProvenanceLedger
                 Attribution = "",
                 NoticeRequired = false,
                 NoticeText = "",
+                LicenseId = unknown.LicenseId,
+                LicenseStatus = unknown.Status.ToString(),
+                AllowsEmbeddedRedistribution = unknown.AllowsEmbeddedRedistribution,
+                IsCopyleft = unknown.IsCopyleft,
+                ValidUntilUtc = null,
             };
         }
 
         string license = string.IsNullOrWhiteSpace(receipt.License)
             ? ProvenanceLedgerEntry.UnknownMarker
             : receipt.License.Trim();
+        // Prefer structured id from the receipt when present (LUN-R13); else resolve free-form text.
+        StructuredLicense resolved = !string.IsNullOrWhiteSpace(receipt.LicenseId)
+            ? (LicenseVocabulary.TryGet(receipt.LicenseId.Trim())
+                ?? LicenseVocabulary.Resolve(receipt.LicenseId))
+            : (receipt.LicenseTerms ?? LicenseVocabulary.Resolve(license));
+        if (receipt.ValidUntilUtc is { } receiptUntil)
+            resolved = resolved.WithValidUntilUtc(receiptUntil);
+
         string attribution = receipt.Attribution ?? "";
-        // R15: licenses that require attribution/notice flip NoticeRequired even when the
-        // creator left Attribution empty — ThirdPartyNotices then refuses the build.
-        bool noticeRequired = LicenseRequiresNotice(license) || !string.IsNullOrWhiteSpace(attribution);
+        // R15: vocabulary RequiresAttribution (incl. OFL-1.1) flips NoticeRequired even when
+        // Attribution is empty — ThirdPartyNotices then refuses the build.
+        bool noticeRequired = resolved.RequiresAttribution || !string.IsNullOrWhiteSpace(attribution);
         // Notice text is the explicit attribution/aviso. Do not invent one from title/license
         // alone, or a CC-BY asset without Attribution would silently pass validation.
         string noticeText = !string.IsNullOrWhiteSpace(attribution) ? ComposeNotice(receipt) : "";
@@ -203,54 +297,22 @@ public sealed class ProvenanceLedger
             Attribution = attribution,
             NoticeRequired = noticeRequired,
             NoticeText = noticeText,
+            LicenseId = resolved.LicenseId,
+            LicenseStatus = resolved.Status.ToString(),
+            AllowsEmbeddedRedistribution = resolved.AllowsEmbeddedRedistribution,
+            IsCopyleft = resolved.IsCopyleft,
+            ValidUntilUtc = resolved.ValidUntilUtc,
         };
     }
 
     /// <summary>
-    /// True for redistributable licenses that require attribution or a notice in the binary
-    /// (CC-BY*, MIT, Apache-2.0, BSD-*, ISC, MPL-*, LGPL-*, GPL-*, …), including free-form
-    /// spellings such as <c>MIT License</c>, <c>Apache License 2.0</c>,
-    /// <c>Creative Commons Attribution…</c>, <c>BSD 3-Clause</c>,
-    /// <c>GNU General Public License…</c>. CC0 / unknown / private use do not require a notice
-    /// by themselves.
+    /// True when the resolved vocabulary entry requires attribution/notice text (LUN-R13/R15),
+    /// including free-form spellings normalized by <see cref="LicenseVocabulary.Resolve"/>
+    /// (e.g. <c>MIT License</c>, <c>SIL Open Font License 1.1</c> → OFL-1.1).
+    /// CC0 / unknown / private use do not require a notice by themselves.
     /// </summary>
-    public static bool LicenseRequiresNotice(string? license)
-    {
-        if (string.IsNullOrWhiteSpace(license)) return false;
-        string n = license.Trim();
-        if (n.Equals(ProvenanceLedgerEntry.UnknownMarker, StringComparison.OrdinalIgnoreCase)) return false;
-        // CC0 / public-domain style first — must not be caught by Creative Commons / Attribution.
-        if (n.Equals("CC0", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("CC0-", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("CC0 ", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("Creative Commons Zero", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("CC0 1.0", StringComparison.OrdinalIgnoreCase))
-            return false;
-        if (n.Contains("CC-BY", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("CC BY", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("Creative Commons Attribution", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Equals("MIT", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("MIT ", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("MIT License", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Equals("ISC", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("ISC ", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("ISC License", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Contains("Apache", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Contains("BSD", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Contains("MPL", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("Mozilla Public", StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (n.Contains("LGPL", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("GPL", StringComparison.OrdinalIgnoreCase) ||
-            n.Contains("General Public License", StringComparison.OrdinalIgnoreCase))
-            return true;
-        return false;
-    }
+    public static bool LicenseRequiresNotice(string? license) =>
+        LicenseVocabulary.Resolve(license).RequiresAttribution;
 
     private static string ComposeNotice(LibraryAssetVersion receipt)
     {

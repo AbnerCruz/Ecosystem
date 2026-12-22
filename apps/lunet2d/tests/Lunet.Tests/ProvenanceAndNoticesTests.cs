@@ -155,9 +155,59 @@ public sealed class ProvenanceAndNoticesTests : IDisposable
         Assert.True(ProvenanceLedger.LicenseRequiresNotice("GNU General Public License v3.0"));
         Assert.True(ProvenanceLedger.LicenseRequiresNotice("Mozilla Public License 2.0"));
         Assert.True(ProvenanceLedger.LicenseRequiresNotice("ISC License"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("OFL-1.1"));
+        Assert.True(ProvenanceLedger.LicenseRequiresNotice("SIL Open Font License 1.1"));
         Assert.False(ProvenanceLedger.LicenseRequiresNotice("Creative Commons Zero v1.0 Universal"));
         Assert.False(ProvenanceLedger.LicenseRequiresNotice("CC0 1.0 Universal"));
+        // "proprietary" / private use maps to LicenseRef-Lunet-Private (no attribution required).
         Assert.False(ProvenanceLedger.LicenseRequiresNotice("proprietary"));
+        Assert.False(ProvenanceLedger.LicenseRequiresNotice("Uso próprio"));
+    }
+
+    [Fact]
+    public void GeneratedLedger_FillsStructuredLicenseFields_AndUnknownDoesNotBlockLocalNotices()
+    {
+        var source = Projects.Create("StructuredLedgerSource");
+        source.WriteBytes("Content/Art/s.png", [1]);
+        source.WriteText("Content/Art/s.sprite.json", "{}");
+        var published = Library.Publish(
+            source,
+            "Content/Art/s.sprite.json",
+            "S",
+            "A",
+            "MIT",
+            attribution: "S © A");
+
+        var game = Projects.Create("StructuredLedgerGame");
+        Library.ImportToProject(published.Id, published.Version, game, TestContext.Current.CancellationToken);
+        game.WriteText("Content/Data/local-only.json", "{}");
+
+        var ledger = ProvenanceLedger.Generate(game, TestContext.Current.CancellationToken);
+        var mit = ledger.Assets.Where(a => a.AssetPath.StartsWith("Content/Art/", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(mit);
+        Assert.All(mit, e =>
+        {
+            Assert.Equal("MIT", e.LicenseId);
+            Assert.Equal("Known", e.LicenseStatus);
+            Assert.True(e.AllowsEmbeddedRedistribution);
+            Assert.False(e.IsCopyleft);
+            Assert.True(e.NoticeRequired);
+        });
+
+        var local = ledger.Assets.Single(a => a.AssetPath == "Content/Data/local-only.json");
+        Assert.Equal("unknown", local.LicenseId);
+        Assert.Equal("Unknown", local.LicenseStatus);
+        Assert.False(local.NoticeRequired);
+
+        // Local notices succeed despite unknown project-local license (DP-LUN-12).
+        string emptyTp = Path.Combine(_root, "empty-tp-structured");
+        Directory.CreateDirectory(emptyTp);
+        _ = ThirdPartyNotices.GenerateDocument(ledger, runtimeThirdPartyRoot: emptyTp);
+
+        var report = ledger.EvaluateForPublication();
+        Assert.False(report.IsAllowed);
+        Assert.Contains(report.Findings, f =>
+            f.Code == "LICENSE_UNKNOWN" && f.AssetPath == "Content/Data/local-only.json");
     }
 
     [Fact]

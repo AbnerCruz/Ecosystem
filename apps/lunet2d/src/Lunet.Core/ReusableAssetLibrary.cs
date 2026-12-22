@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Lunet.Core.Rights;
 
 namespace Lunet.Core;
 
@@ -12,13 +13,26 @@ public sealed record LibraryAssetFile(string Path, string Sha256, long Length);
 /// <summary>Export rendered from a specific source revision, prepared before committing the library version.</summary>
 public sealed record LibraryAssetRender(string SourceSha256, string Path, byte[] Bytes);
 
-/// <summary>Manifesto imutável de uma versão; importação em jogos é sempre uma cópia, nunca um link global.</summary>
+/// <summary>
+/// Manifesto imutável de uma versão; importação em jogos é sempre uma cópia, nunca um link global.
+/// Additive LUN-R13 fields (<see cref="LicenseId"/>, <see cref="LicenseTerms"/>, <see cref="ValidUntilUtc"/>)
+/// are optional so legacy <c>.lunet/asset-forks/*.json</c> receipts without them still deserialize.
+/// </summary>
 public sealed record LibraryAssetVersion(
     string Id, int Version, string Title, ProjectAssetKind Kind, string Author, string License,
     string Attribution, string[] Tags, LibraryAssetFile[] Files, DateTime CreatedUtc)
 {
     public string? PrimaryPath { get; init; }
     public int? BasedOnVersion { get; init; }
+
+    /// <summary>Canonical SPDX / LicenseRef id when known; null on pre-R13 receipts.</summary>
+    public string? LicenseId { get; init; }
+
+    /// <summary>Optional structured terms snapshot; null on pre-R13 receipts (resolve via <see cref="LicenseVocabulary"/>).</summary>
+    public StructuredLicense? LicenseTerms { get; init; }
+
+    /// <summary>Optional absolute expiry for catalog publication evaluation.</summary>
+    public DateTime? ValidUntilUtc { get; init; }
 }
 
 /// <summary>
@@ -166,11 +180,19 @@ public sealed class ReusableAssetLibrary
         var safeTags = (tags ?? []).Select(t => Bounded(t, 60, "Tag", true))
             .Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (safeTags.Length > 30) throw new ArgumentException("Até 30 tags por asset.");
+        string boundedLicense = Bounded(license, 120, "Licença");
+        var resolvedLicense = LicenseVocabulary.Resolve(boundedLicense);
         var manifest = new LibraryAssetVersion(id, version,
             Bounded(title, 160, "Título"), asset.Kind,
-            Bounded(author, 120, "Autor", true), Bounded(license, 120, "Licença"),
+            Bounded(author, 120, "Autor", true), boundedLicense,
             Bounded(attribution, 500, "Atribuição", true), safeTags, [], DateTime.UtcNow)
-        { PrimaryPath = primaryPath, BasedOnVersion = version > 1 ? version - 1 : null };
+        {
+            PrimaryPath = primaryPath,
+            BasedOnVersion = version > 1 ? version - 1 : null,
+            LicenseId = resolvedLicense.LicenseId,
+            LicenseTerms = resolvedLicense,
+            ValidUntilUtc = null,
+        };
 
         // A pre-existing library ID directory may be a symlink to an unrelated location.
         // Never publish a revision through such a link.
@@ -720,6 +742,16 @@ public sealed class ReusableAssetLibrary
             ValidatePath(file.Path);
             if (file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit) || file.Length < 0)
                 throw new InvalidDataException("Hash ou tamanho inválido na biblioteca.");
+        }
+        // Retrocompat: pre-R13 manifests omit LicenseId/LicenseTerms; normalize via vocabulary.
+        if (string.IsNullOrWhiteSpace(item.LicenseId) || item.LicenseTerms is null)
+        {
+            var resolved = LicenseVocabulary.Resolve(item.License);
+            return item with
+            {
+                LicenseId = string.IsNullOrWhiteSpace(item.LicenseId) ? resolved.LicenseId : item.LicenseId,
+                LicenseTerms = item.LicenseTerms ?? resolved,
+            };
         }
         return item;
     }
