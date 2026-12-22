@@ -69,8 +69,68 @@ public sealed partial class HeadlessUiTests
             }
         }, TestContext.Current.CancellationToken));
 
+    [Fact]
+    public async Task P32_WorkIsScopedToOwnReceiptsAndDoesNotGrantOrRevokeChat() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var binding = new MessagesBinding(new Uri("https://messages.invalid"), "https://issuer.invalid",
+                "numa-fixture", "messages", "subject", "instance", "participant");
+            var handler = new MessagesFixture { WithWork = true };
+            using var inbox = new MessagesInbox(binding, _ => Task.FromResult<MessagesAccess?>(new(binding, "fixture")), handler);
+            var entry = Assert.Single(await inbox.ListAsync(TestContext.Current.CancellationToken));
+            var pane = new ConversationPane(inbox.Open(entry), entry, () => { });
+            var window = new Window { Width = 390, Height = 780, Content = pane };
+            T Named<T>(string name) where T : Control => pane.GetLogicalDescendants().OfType<T>().Single(x => x.Name == name);
+            var work = Named<Button>("MessageWork");
+            var draft = Named<TextBox>("MessageDraft");
+            async Task ClickWork()
+            {
+                work.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => work.IsEnabled || !work.IsVisible);
+            }
+            try
+            {
+                window.Show();
+                await Until(() => work.IsVisible && work.IsEnabled);
+                draft.Text = "rascunho";
+                await ClickWork();
+                var label = Named<TextBlock>("MessageWorkState");
+                Assert.True(label.IsVisible);
+                Assert.Equal("Em execução · Agente", label.Text);
+                handler.DenyWork = true;
+                await ClickWork();
+                Assert.False(label.IsVisible);
+                Assert.True(draft.IsEnabled);
+                Assert.Equal("rascunho", draft.Text);
+                Assert.Equal("O acompanhamento não está disponível para esta conta.", Named<TextBlock>("MessageStatus").Text);
+
+                // A successful work query cannot override a lost conversation membership.
+                handler.DenyWork = false;
+                handler.DenyChat = true;
+                await ClickWork();
+                Assert.False(work.IsVisible);
+                Assert.False(draft.IsEnabled);
+                Assert.Empty(Named<StackPanel>("MessageHistory").Children);
+                Assert.Equal(3, handler.Paths.Count(p => p == "commands/executions.list"));
+                Assert.DoesNotContain("commands/messages.send", handler.Paths);
+                return true;
+            }
+            finally { window.Close(); }
+
+            static async Task Until(Func<bool> predicate)
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (!predicate())
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10, deadline.Token);
+                }
+            }
+        }, TestContext.Current.CancellationToken));
+
     private sealed class MessagesFixture : HttpMessageHandler
     {
+        internal bool WithWork, DenyWork, DenyChat;
         internal readonly List<string> Paths = [];
         internal readonly List<long> Cursors = [];
         internal readonly TaskCompletionSource FifthStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -83,6 +143,8 @@ public sealed partial class HeadlessUiTests
             Paths.Add(path);
             Assert.Equal("messages.invalid", request.RequestUri.Host);
             Assert.Equal(path == "openapi.json" ? null : "fixture", request.Headers.Authorization?.Parameter);
+            if ((path == "commands/executions.list" && DenyWork) || (path == "commands/messages.list" && DenyChat))
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
             JsonNode response = path switch
             {
                 "openapi.json" => JsonNode.Parse("""
@@ -98,9 +160,18 @@ public sealed partial class HeadlessUiTests
                 "commands/conversations.list" => JsonNode.Parse("""
                     {"data":[{"id":"conversation","title":"Conversa A","participant_names":"Pessoa"}]}
                     """)!,
+                "commands/executions.list" when WithWork => JsonNode.Parse("""
+                    {"data":[{"trigger":"message:mine","id":"a","state":"running","agent_name":"Agente","agent_id":"agt"},
+                    {"trigger":"message:peer","id":"b","state":"failed","agent_name":"Outro","agent_id":"other"},
+                    {"trigger":"message:mine-extra","id":"c","state":"completed","agent_name":"Outro","agent_id":"other"}]}
+                    """)!,
                 "commands/messages.list" => await PageAsync(request, ct),
                 _ => throw new InvalidOperationException("Request outside the tested history path.")
             };
+            if (WithWork && path == "openapi.json")
+                response["paths"]!["/api/v1/commands/executions.list"] = JsonNode.Parse("""{"post":{"operationId":"executions_list"}}""");
+            if (WithWork && path == "catalog")
+                response["data"]!.AsArray().Add(JsonNode.Parse("""{"name":"executions.list","mode":"query","auth":"self"}"""));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(response) };
         }
 
@@ -110,6 +181,16 @@ public sealed partial class HeadlessUiTests
             Assert.Equal("conversation", body!["conversation_id"]!.GetValue<string>());
             var cursor = body["after_seq"]!.GetValue<long>();
             Cursors.Add(cursor);
+            if (WithWork)
+            {
+                // Equal display names must never select another participant's work.
+                return JsonNode.Parse(cursor == 0 ? """
+                    {"data":{"items":[
+                      {"id":"peer","conversation_id":"conversation","seq":1,"sender_id":"other","sender_name":"Igual","body":"pedido"},
+                      {"id":"mine","conversation_id":"conversation","seq":2,"sender_id":"participant","sender_name":"Igual","body":"pedido"}
+                    ],"has_more":false}}
+                    """ : """{"data":{"items":[],"has_more":false}}""")!;
+            }
             if (cursor == 4)
             {
                 FifthStarted.TrySetResult();

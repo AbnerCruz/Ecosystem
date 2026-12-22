@@ -24,6 +24,7 @@ public sealed class MessagesInbox : IDisposable
     private readonly HttpClient _http;
     private readonly CancellationTokenSource _ended = new();
     private int _disposed;
+    private bool _workQuery;
     private readonly ConcurrentDictionary<string, SharedConversation> _open = new(StringComparer.Ordinal);
     internal CancellationToken Ended => _ended.Token;
 
@@ -56,17 +57,17 @@ public sealed class MessagesInbox : IDisposable
         var api = await RequestAsync("openapi.json", null, null, null, token);
         string[] commands = ["conversations.list", "messages.list", "messages.send"];
         if (api["info"] is not JsonObject info || StringField(info, "version") != "1" ||
-            api["paths"] is not JsonObject paths || commands.Any(name =>
-                paths["/api/v1/commands/" + name] is not JsonObject path || path["post"] is not JsonObject op ||
-                StringField(op, "operationId") != name.Replace('.', '_')))
-            throw new InvalidDataException();
+            api["paths"] is not JsonObject paths) throw new InvalidDataException();
 
         var catalog = await RequestAsync("catalog", access, null, null, token);
-        if (catalog["data"] is not JsonArray entries || commands.Any(name =>
+        if (catalog["data"] is not JsonArray entries) throw new InvalidDataException();
+        bool Declared(string name) =>
+            paths["/api/v1/commands/" + name] is JsonObject path && path["post"] is JsonObject op &&
+            StringField(op, "operationId") == name.Replace('.', '_') &&
             entries.OfType<JsonObject>().Count(x => StringField(x, "name") == name &&
                 StringField(x, "auth") == "self" &&
-                StringField(x, "mode") == (name == "messages.send" ? "mutate" : "query")) != 1))
-            throw new InvalidDataException();
+                StringField(x, "mode") == (name == "messages.send" ? "mutate" : "query")) == 1;
+        if (!commands.All(Declared)) throw new InvalidDataException();
         var response = await RequestAsync("commands/conversations.list", access, new(), null, token);
         if (response["data"] is not JsonArray conversations) throw new InvalidDataException();
         var items = new List<Entry>();
@@ -79,6 +80,7 @@ public sealed class MessagesInbox : IDisposable
                 StringField(row, "participant_names") ?? throw new InvalidDataException()));
         }
         token.ThrowIfCancellationRequested();
+        _workQuery = Declared("executions.list");
         foreach (var id in _open.Keys.Where(id => !ids.Contains(id))) _open.TryRemove(id, out _);
         return items;
     }
@@ -86,7 +88,47 @@ public sealed class MessagesInbox : IDisposable
     internal SharedConversation Open(Entry entry)
     {
         Ended.ThrowIfCancellationRequested();
-        return _open.GetOrAdd(entry.Id, id => new SharedConversation(id, ExecuteAsync, Ended));
+        return _open.GetOrAdd(entry.Id, id => new SharedConversation(id, ExecuteAsync, Ended, this));
+    }
+
+    internal bool CanTrack(string sender) => _workQuery && sender == _binding.PrincipalId;
+
+    internal sealed record Work(string ExecutionId, string Agent, string State);
+
+    // The server filters recent runs by executions.read. Keep only the message reference
+    // and public state for this read. A chat reply isn't proof of execution completion.
+    internal async Task<Dictionary<string, List<Work>>?> RecentWorkAsync(CancellationToken ct)
+    {
+        const int limit = 100;
+        if (!_workQuery) return null;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
+        var token = linked.Token;
+        var access = await AuthorizeAsync(token);
+        JsonObject response;
+        try { response = await RequestAsync("commands/executions.list", access, new() { ["limit"] = limit }, null, token); }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            // Refusal of this optional query does not decide membership in a conversation.
+            return null;
+        }
+        if (response["data"] is not JsonArray runs || runs.Count > limit) throw new InvalidDataException();
+
+        const string prefix = "message:";
+        var result = new Dictionary<string, List<Work>>(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in runs)
+        {
+            if (item is not JsonObject row || StringField(row, "trigger") is not { } trigger)
+                throw new InvalidDataException();
+            if (!trigger.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            if (StringField(row, "id") is not { } id || !ids.Add(id) ||
+                StringField(row, "agent_id") is not { } agent || StringField(row, "state") is not { } state)
+                throw new InvalidDataException();
+            var message = trigger[prefix.Length..];
+            if (!result.TryGetValue(message, out var work)) result.Add(message, work = []);
+            work.Add(new(id, StringField(row, "agent_name") ?? agent, state));
+        }
+        return result;
     }
 
     private async Task<JsonNode?> ExecuteAsync(string command, JsonObject payload, string? key, CancellationToken ct)

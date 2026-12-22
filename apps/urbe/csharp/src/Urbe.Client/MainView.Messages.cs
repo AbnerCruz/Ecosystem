@@ -126,13 +126,15 @@ internal sealed class SharedConversation
     public delegate Task<JsonNode?> Command(string name, JsonObject args, string? idempotencyKey, CancellationToken ct);
     internal readonly string Id;
     internal readonly Command Call;
+    internal readonly MessagesInbox Inbox;
     internal readonly CancellationToken Ended;
     internal string Draft = "";
     internal (string Body, string Key)? Pending;
 
-    internal SharedConversation(string conversationId, Command command, CancellationToken ended)
+    internal SharedConversation(string conversationId, Command command, CancellationToken ended, MessagesInbox inbox)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(conversationId);
+        Inbox = inbox;
         Ended = ended;
         Id = conversationId;
         Call = command ?? throw new ArgumentNullException(nameof(command));
@@ -147,6 +149,9 @@ internal sealed class ConversationPane : Grid
         TextWrapping = TextWrapping.Wrap, Name = "MessageDraft", IsEnabled = false };
     private readonly Button _send = new UrbeButton("Enviar", ButtonKind.Primary) { MinHeight = 48, Name = "MessageSend", IsEnabled = false };
     private readonly Button _refresh = new UrbeButton("Atualizar") { MinHeight = 48, Name = "MessageRefresh" };
+    private readonly Button _work = new UrbeButton("Ver andamento")
+        { MinHeight = 48, Name = "MessageWork", IsVisible = false };
+    private readonly Dictionary<string, TextBlock> _requests = new(StringComparer.Ordinal);
     private readonly TextBlock _status = new() { Name = "MessageStatus", TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
     private readonly CancellationTokenSource _lifetime;
     private readonly CancellationToken _viewToken;
@@ -183,8 +188,10 @@ internal sealed class ConversationPane : Grid
         var members = new TextBlock { Text = "Participantes · " + entry.Participants, Name = "MessageParticipants",
             TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
         var context = new ScrollViewer { MaxHeight = 48, Content = members };
-        Children.Add(context);
-        SetRow(context, 1);
+        var details = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 6, Children = { context, _work } };
+        SetColumn(_work, 1);
+        Children.Add(details);
+        SetRow(details, 1);
         SetRow(_scroll, 2);
         SetRow(_status, 3);
         SetRow(row, 4);
@@ -206,17 +213,23 @@ internal sealed class ConversationPane : Grid
         };
         Loaded += async (_, _) => await RunAsync(false);
         _refresh.Click += async (_, _) => await RunAsync(false);
+        _work.Click += async (_, _) => await RunAsync(false, track: true);
         _send.Click += async (_, _) => await RunAsync(true);
     }
 
-    private async Task RunAsync(bool sending)
+    private async Task RunAsync(bool sending, bool track = false)
     {
         if (_busy || _denied || _viewToken.IsCancellationRequested) return;
         var body = _draft.Text?.Trim();
         if (sending && (!_authorized || string.IsNullOrEmpty(body))) return;
         _busy = true;
-        _send.IsEnabled = _refresh.IsEnabled = _draft.IsEnabled = false;
-        _status.Text = sending ? "Enviando…" : "Buscando mensagens…";
+        _send.IsEnabled = _refresh.IsEnabled = _work.IsEnabled = _draft.IsEnabled = false;
+        foreach (var label in _requests.Values)
+        {
+            label.IsVisible = false;
+            label.Text = "";
+        }
+        _status.Text = sending ? "Enviando…" : track ? "Consultando trabalhos…" : "Buscando mensagens…";
         var ct = _viewToken;
         var confirmed = false;
         try
@@ -236,11 +249,28 @@ internal sealed class ConversationPane : Grid
                 _conversation.Pending = null;
                 _draft.Text = _conversation.Draft = "";
             }
+            var work = track ? await _conversation.Inbox.RecentWorkAsync(ct) : null;
+            // Recheck membership and session against the conversation before showing any run.
             await ReadAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            var matched = false;
+            if (work != null)
+            {
+                foreach (var (id, tasks) in work)
+                {
+                    if (!_requests.TryGetValue(id, out var label)) continue;
+                    matched = true;
+                    label.Text = string.Join("\n", tasks.Select(WorkText));
+                    label.IsVisible = true;
+                }
+            }
             if (!_authorized) _draft.Text = _conversation.Draft;
             _authorized = true;
-            _status.Text = confirmed ? "Gravada no servidor" : _conversation.Pending != null
-                ? "Sem confirmação. Confira antes de reenviar." : _hasMore ? "Há mais mensagens no histórico." : _cursor == 0 ? "Ainda não há mensagens." : "Conversa atualizada";
+            _status.Text = _conversation.Pending != null ? "Sem confirmação. Confira antes de reenviar."
+                : track && work == null ? "O acompanhamento não está disponível para esta conta."
+                : work != null ? (matched
+                ? "Andamento dos pedidos recentes na conversa." : "Nenhum trabalho recente visível para estes pedidos.")
+                : confirmed ? "Gravada no servidor" : _hasMore ? "Há mais mensagens no histórico." : _cursor == 0 ? "Ainda não há mensagens." : "Conversa atualizada";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
@@ -248,6 +278,7 @@ internal sealed class ConversationPane : Grid
             _authorized = false;
             _denied = true;
             _history.Children.Clear();
+            _requests.Clear();
             _draft.Text = ""; // Retain only in this session until access is checked again.
             _status.Text = ex.StatusCode == HttpStatusCode.Unauthorized ? "Sessão encerrada." : "Conversa indisponível para esta conta.";
         }
@@ -259,11 +290,27 @@ internal sealed class ConversationPane : Grid
         finally
         {
             _busy = false;
-            _refresh.IsEnabled = !_denied && !ct.IsCancellationRequested;
+            _work.IsVisible = _requests.Count != 0;
+            _work.IsEnabled = _refresh.IsEnabled = !_denied && !ct.IsCancellationRequested;
             _draft.IsReadOnly = _conversation.Pending != null;
             _draft.IsEnabled = _authorized && !ct.IsCancellationRequested;
             _send.IsEnabled = _draft.IsEnabled && !string.IsNullOrWhiteSpace(_draft.Text);
         }
+    }
+
+    private static string WorkText(MessagesInbox.Work work)
+    {
+        var state = work.State switch
+        {
+            "queued" => "Na fila",
+            "running" => "Em execução",
+            "waiting" => "Aguardando",
+            "completed" => "Execução concluída",
+            "cancelled" => "Cancelada",
+            "failed" => "Falhou",
+            _ => "Estado desconhecido"
+        };
+        return $"{state} · {work.Agent}";
     }
 
     private async Task ReadAsync(CancellationToken ct)
@@ -277,7 +324,8 @@ internal sealed class ConversationPane : Grid
                 page["has_more"] is not JsonValue flag || !flag.TryGetValue<bool>(out var more) || (more && items.Count == 0))
                 throw new InvalidDataException();
             var next = _cursor;
-            var rows = new List<string>();
+            var rows = new List<(string Text, string? Request)>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var node in items)
             {
                 if (node is not JsonObject message || !Matches(message) || Sequence(message) <= next ||
@@ -286,11 +334,28 @@ internal sealed class ConversationPane : Grid
                 next = Sequence(message);
                 var author = Text(message, "sender_name", out var name) ? name : sender;
                 if (Text(message, "sender_kind", out var kind) && kind == "agent") author += " (agente)";
-                rows.Add($"{author} · {text}");
+                string? request = null;
+                if (_conversation.Inbox.CanTrack(sender))
+                {
+                    if (!Text(message, "id", out var id) || !ids.Add(id) || _requests.ContainsKey(id))
+                        throw new InvalidDataException();
+                    request = id;
+                }
+                rows.Add(($"{author} · {text}", request));
             }
             var follow = ChatViewportPolicy.MayAutoFollow(_scroll.Extent.Height - _scroll.Viewport.Height - _scroll.Offset.Y <= 1, false);
-            foreach (var text in rows)
-                _history.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
+            foreach (var (text, request) in rows)
+            {
+                var line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text) };
+                if (request == null) _history.Children.Add(line);
+                else
+                {
+                    var label = new TextBlock { Name = "MessageWorkState", IsVisible = false,
+                        TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
+                    _requests.Add(request, label);
+                    _history.Children.Add(new StackPanel { Spacing = 4, Children = { line, label } });
+                }
+            }
             _cursor = next;
             _hasMore = more;
             _refresh.Content = more ? "Carregar mais" : "Atualizar";
