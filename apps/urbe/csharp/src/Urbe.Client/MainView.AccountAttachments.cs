@@ -58,10 +58,13 @@ public sealed partial class MainView
         return true;
     }
 
-    private async Task CreateAccountAttachmentAsync(string path, byte[] bytes, bool imported = false)
+    private async Task CreateAccountAttachmentAsync(string path, byte[] bytes, bool imported = false,
+        CancellationToken token = default)
     {
         var storage = _vault!;
-        Task Write() => imported ? storage.CreateImportedFileAsync(path, bytes) : storage.CreateBinaryFileAsync(path, bytes);
+        token.ThrowIfCancellationRequested();
+        Task Write() => imported ? storage.CreateImportedFileAsync(path, bytes, token) :
+            storage.CreateBinaryFileAsync(path, bytes, token);
         if (storage is not FolderVaultStorage || _accountTables is not { Attachments: { } journal } session ||
             !Current(session) || session.ApplyAttachment == null)
         {
@@ -69,16 +72,17 @@ public sealed partial class MainView
             return;
         }
         IUrbeVaultStorage.EnsureWritableBinaryPath(path);
-        if (await storage.ReadFileAsync(path, 0) != null) throw new IOException("Já existe um arquivo neste caminho: " + path);
+        if (await storage.ReadFileAsync(path, 0, token) != null) throw new IOException("Já existe um arquivo neste caminho: " + path);
 
         // Reserve only an explicit native creation. A local write is still useful when
         // the private queue is unavailable; it must not be reported as synchronized.
         NoteSaveAttempt? intent = null;
-        try { intent = await Task.Run(() => journal.Begin(path, bytes)); }
+        try { intent = await Task.Run(() => journal.Begin(path, bytes), token); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or SyncProtocolException)
         { ShowLifeNotice("Não foi possível incluir o anexo na sincronização. O arquivo ficará neste aparelho.", ToastKind.Warning); }
         try
         {
+            token.ThrowIfCancellationRequested();
             if (_vault != storage || !Current(session)) throw new IOException("O cofre foi trocado. Abra o destino de novo.");
             await Write();
         }

@@ -208,7 +208,7 @@ public sealed partial class MainView
         await EnsureFolderAsync(DirOf(path));
         token.ThrowIfCancellationRequested();
         if (storage != _vault) throw new InvalidOperationException("O cofre mudou.");
-        await storage.CreateBinaryFileAsync(path, bytes, token);
+        await CreateAccountAttachmentAsync(path, bytes, token: token);
         if (storage == _vault) _attachments.Add(path);
     }
 

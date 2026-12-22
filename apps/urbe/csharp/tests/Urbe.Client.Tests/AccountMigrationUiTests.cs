@@ -178,6 +178,9 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(created, persisted.State.Ops.Select(op => op.Path));
                 Assert.All(persisted.State.Ops, op => Assert.Equal(SyncOperationStatus.Pending, op.Status));
                 Assert.Equal(note, persisted.ReadPayload(persisted.State.Ops.Single(op => op.Path == path).ContentHash!));
+                var files = new AccountAttachmentJournal(Path.Combine(queue, "attachments"), "owner/generation");
+                Assert.Equal(1, files.PendingCount);
+                Assert.Equal(0, files.RejectedCount);
                 return true;
             }
             finally
