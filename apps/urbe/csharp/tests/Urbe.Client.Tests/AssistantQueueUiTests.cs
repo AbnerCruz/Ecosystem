@@ -59,6 +59,7 @@ public sealed partial class HeadlessUiTests
             panel.Send("Primeira");
             var run = panel.CurrentRun!;
             Queue(panel, "Segunda");
+            await model.FirstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
             panel.StopCompact();
             Assert.Same(run, await Task.WhenAny(run, Task.Delay(3000)));
             for (int i = 0; i < 3; i++) await Settle(window, view);

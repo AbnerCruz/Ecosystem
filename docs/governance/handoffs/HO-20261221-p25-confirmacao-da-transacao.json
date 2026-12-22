@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-p25-confirmacao-da-transacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T12:38:41.177Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-reconciliacao-20261220",
+  "base_commit": "67b0713203e52ee71dadba61510752c580baa1ad",
+  "commit": "b2ad87169e4b4d435a4d88646f833dc70d3cc98f",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1192",
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncIdleTests.cs",
+    "docs/governance/handoffs/HO-20261221-p25-confirmacao-da-transacao.json"
+  ],
+  "work_completed": [
+    "P25 · O Numa mantém a pendência e o cursor se o servidor devolver o ID da transação local com conteúdo ou revisão divergentes, remoção ou corpo ausente. A operação pode ser confirmada posteriormente sem novo envio."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests em Release com .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b2ad87169e4b4d435a4d88646f833dc70d3cc98f",
+      "evidence": "Cinco regressões reproduzidas antes da correção. Com a correção, 58 testes focais e todos os 2.129 testes do núcleo passaram. Abertura em armazenamento temporário com transporte simulado."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b2ad87169e4b4d435a4d88646f833dc70d3cc98f",
+      "evidence": "22 verificações locais passaram. A execução de CI com o inventário das issues é separada."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR após a atualização da branch."
+    }
+  ],
+  "known_issues": [
+    "A comparação depende de o transporte opaco preservar o corpo e a revisão originais. Sem prova no dispositivo ou de sincronização entre contas reais."
+  ],
+  "blockers": [
+    "Composição da camada visual com a concessão offline verificada ainda pendente."
+  ],
+  "next_actions": [
+    "Revalidar o cliente em conjunto com #1190 e exercitar revogação entre dispositivos."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/13-Numa.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "platform/eco-sync/contract/eco-sync-wire.v1.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A fila local só é confirmada para o corpo e revisão da alteração pendente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais são distintos da validação no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem credenciais ou dados pessoais nos testes e no registro."
+    }
+  ]
+}

@@ -699,3 +699,8 @@
 - Evidência local: teste do empacotador executado sem SDK, comparando dois tar.gz byte a byte, conferindo checksums e modo executável. Build e smoke reais ficam no CI oficial porque esta bancada não possui .NET 10.
 - Pendências / bloqueios: Linux ainda não é release e o smoke não prova instalação, salvar/reabrir nem aparelho. Web requer head/armazenamento autorizado; Apple continua bloqueado externamente conforme DEC-0075-B.
 - Próximos passos: CI do PR; depois provar salvar/reabrir no pacote Linux antes de qualquer proposta separada de publicação.
+
+### 2026-12-21 — Codex — ECO-1107 P25 / NUM-R06 / #1192
+- Em revisão. O cliente confere o conteúdo e a revisão de uma transação pendente antes de retirá-la da fila. O contrato de transporte continua opaco. A conferência usa o formato de transação do Numa em `TypedDataSync.cs`.
+- Cinco regressões reproduzidas no núcleo com armazenamento real em pasta temporária e transporte simulado. Após a correção, 58 testes focais passaram, incluindo reabertura, cursor preservado e confirmação posterior sem novo envio.
+- Próximo passo é repetir a jornada com concessão verificada e revogação entre dispositivos.
