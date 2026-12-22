@@ -1622,6 +1622,7 @@ public sealed partial class MainView : Grid
             .. IdentityActions(),
 #endif
             .. AccountTableActions(),
+            .. MessageActions(),
             new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
             new DialogItem("Favoritos", UrbeTheme.Icons.Star, Run: () => { ShowCollection("favorites"); return Task.CompletedTask; }),

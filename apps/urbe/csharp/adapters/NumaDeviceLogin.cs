@@ -19,6 +19,7 @@ public sealed class NumaDeviceLogin
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _opening;
     private NumaAccount? _session;
+    private NativeMessagesSession? _messages;
     private bool _signingOut;
 
     public NumaDeviceLogin(HttpClient http, Uri issuer, string client, string audience, Uri callback,
@@ -43,6 +44,39 @@ public sealed class NumaDeviceLogin
     internal bool CanCancel => _opening != null && !_signingOut;
     private bool _resumed;
     internal bool HasSession => _resumed && _session?.SignedIn == true;
+    internal MessagesInbox? CurrentMessages => HasSession && !_signingOut && _messages is { IsActive: true } session
+        ? session.Inbox : null;
+
+    // The trusted host resolves a separate Messages grant for the current native account's verified subject.
+    // This path never passes the native account bearer or the vault grant to the source.
+    public async Task<bool> AttachMessagesAsync(
+        Func<CancellationToken, Task<NumaMessagesGrant?>> authorizeMessages, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(authorizeMessages);
+        if (_signingOut || !HasSession || _session is not { } account) return false;
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(account.SignedOut, ct);
+        var token = lifetime.Token;
+        token.ThrowIfCancellationRequested();
+        var grant = await authorizeMessages(token);
+        await _gate.WaitAsync(token);
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            if (_signingOut || !HasSession || _session != account) return false;
+            if (grant is null || grant.Binding.Issuer != _issuer.AbsoluteUri || grant.Binding.ClientId != _client ||
+                grant.Binding.Audience == _audience)
+            {
+                _messages?.Dispose();
+                _messages = null;
+                return false;
+            }
+
+            _messages = NativeMessagesSession.Attach(grant.Binding, grant.GetCredential, grant.Verify, account.SignedOut);
+            return _messages.IsActive;
+        }
+        finally { _gate.Release(); }
+    }
+
     internal bool MayHaveStoredSession
     {
         get
@@ -158,3 +192,7 @@ public sealed class NumaDeviceLogin
 }
 
 public sealed record NumaTableGrant(NumaTableBinding Binding, CancellationToken OfflineGrantEnd);
+
+/// <summary>Trusted host input for a confirmed participant binding, with its own credential and verifier.</summary>
+public sealed record NumaMessagesGrant(MessagesBinding Binding, Func<CancellationToken, Task<string?>> GetCredential,
+    Func<string, CancellationToken, Task<MessagesBinding?>> Verify);
