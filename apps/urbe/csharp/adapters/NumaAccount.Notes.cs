@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Urbe.Client.Ui;
 using Urbe.Core;
 using Urbe.Core.Data.Typed;
@@ -12,6 +13,8 @@ public sealed partial class MainView
 {
     private CancellationTokenSource? _noteRetry;
     private int _failedAttempts;
+    private int _quietChecks;
+    private bool _receivedNote;
     private readonly Dictionary<string, bool> _failedJournalWrites = new(StringComparer.Ordinal);
 
     private async Task<bool> MountWorkspaceAsync(NumaWorkspace workspace, long generation, CancellationToken ct, bool existingOnly)
@@ -155,6 +158,7 @@ public sealed partial class MainView
             if (notes.IsSending(path, text)) return AccountNoteStatus.Syncing;
             return notes.Inspect(path, text) switch
             {
+                AccountNoteJournalStatus.Pending when _networkSignal.Offline => AccountNoteStatus.Offline,
                 AccountNoteJournalStatus.Pending => AccountNoteStatus.Pending,
                 AccountNoteJournalStatus.Confirmed => AccountNoteStatus.Confirmed,
                 AccountNoteJournalStatus.Error when notes.WaitingForTransport(path) => AccountNoteStatus.Offline,
@@ -232,9 +236,8 @@ public sealed partial class MainView
         if (_stopNoteUpdates == null) return; // This lease owns only the hooks that it registered.
         _stopNoteUpdates();
         _stopNoteUpdates = null;
-        _noteRetry?.Cancel();
-        _noteRetry = null;
-        _failedAttempts = 0;
+        StopAccountWakeup();
+        _failedAttempts = _quietChecks = 0;
         _failedJournalWrites.Clear();
         _intents = null;
         AccountNoteCreated = AccountNotePersisted = null;
@@ -243,23 +246,48 @@ public sealed partial class MainView
         Editor.RefreshNoteSyncStatus();
     }
 
-    partial void NoteSyncStarting(TypedSyncAccountSession session)
+    partial void StopAccountWakeup()
     {
         _noteRetry?.Cancel();
         _noteRetry = null;
     }
 
-    partial void NoteSyncFinished(TypedSyncAccountSession session, bool interrupted)
+    partial void NoteSyncStarting(TypedSyncAccountSession session)
+    {
+        StopAccountWakeup();
+        _receivedNote = false;
+        if (session.HasPending) _quietChecks = 0;
+    }
+
+    partial void NoteSyncFinished(TypedSyncAccountSession session, bool interrupted, bool tablesChanged)
     {
         if (session.Notes == null) return;
         Editor.RefreshNoteSyncStatus();
-        RefreshAfterTableForm();
-        if (!interrupted || !session.HasPending) { _failedAttempts = 0; return; }
-        if (TableResumePaused || _noteRetry != null) return;
-        // Automatic recovery for the existing queue only. Never poll an idle vault, never
-        // keep a network worker open in the background or retry a different account.
-        var delay = TimeSpan.FromSeconds(2 << _failedAttempts);
-        _failedAttempts = Math.Min(_failedAttempts + 1, 5);
+        if (tablesChanged) RefreshAfterTableForm();
+        if (tablesChanged || _receivedNote) _quietChecks = 0;
+        if (!interrupted)
+        {
+            _failedAttempts = 0;
+            Interlocked.Increment(ref _successfulAccountChecks);
+        }
+        if (TableResumePaused || _networkSignal.Offline || _noteRetry != null || UrbeApp.ActiveView != this) return;
+
+        // One lease-bound wake-up for both cases. With no server notifications, check
+        // remote changes only on a visible account with a default network. Back off
+        // on quiet pulls and transport failures. Commits and reconnects run immediately.
+        TimeSpan delay;
+        if (interrupted && session.HasPending)
+        {
+            delay = TimeSpan.FromSeconds(2 << _failedAttempts);
+            _failedAttempts = Math.Min(_failedAttempts + 1, 5);
+        }
+        else
+        {
+            if (!_networkSignal.Connected) return;
+            var reading = Editor.IsVisible || AccountTables?.IsVisible == true;
+            delay = TimeSpan.FromSeconds(3 << Math.Min(_quietChecks, reading ? 2 : 4));
+            _quietChecks = Math.Min(_quietChecks + 1, 4);
+        }
         _noteRetry = CancellationTokenSource.CreateLinkedTokenSource(_grantEnd);
         _ = RetryAfterAsync(session, _noteRetry, delay);
     }
@@ -270,7 +298,7 @@ public sealed partial class MainView
         {
             await Task.Delay(delay, source.Token);
             if (source.IsCancellationRequested || !Current(session) || _noteRetry != source ||
-                TableResumePaused || UrbeApp.ActiveView != this) return;
+                TableResumePaused || _networkSignal.Offline || UrbeApp.ActiveView != this) return;
             _noteRetry = null;
             RequestAccountResume?.Invoke();
         }
@@ -311,7 +339,8 @@ public sealed partial class MainView
         if (path.Split('/').Any(p => p.StartsWith('.')) || Path.IsPathRooted(path)) return false;
         bool Editing() => Editor.IsVisible && Editor.Current?.Path == path;
         var editing = Editing();
-        if (editing && Editor.SaveState != "saved") return false;
+        if (editing && (Editor.SaveState != "saved" || Editor.HasChanges || Editor.Surface.IsEditing ||
+            Editor.GetVisualDescendants().OfType<IAtlasMapPendingEdits>().Any())) return false;
         var present = _contents.TryGetValue(path, out var previous);
         if (present && previous != text && (conflict || known == null ||
             known.Revision != SyncRevision.Of(path, previous!))) return false;
@@ -330,6 +359,7 @@ public sealed partial class MainView
             if (!Active() || await OnDiskAsync(path) != text || !Active()) return false;
             if (present && previous == text) return true; // Crash after applying but before committing the cursor.
             if (_contents.GetValueOrDefault(path) != previous || (Editing() && Editor.HasChanges)) return false;
+            _receivedNote = true;
             _contents[path] = text;
             if (present) RecordSaved(path, text);
             else { library.AddNote(path, text, Now); NotesChanged(); }

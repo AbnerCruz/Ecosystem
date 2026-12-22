@@ -69,15 +69,22 @@ def main():
     update.add_argument("candidate", type=Path)
     update.add_argument("sha256", type=digest_argument)
     coexist = actions.add_parser("coexist")
-    coexist.add_argument("beta_sha256", type=digest_argument, help="Digest confirmed by baseline or beta-update")
-    coexist.add_argument("numa_sha256", type=digest_argument)
-    coexist.add_argument("profile", type=Path)
-    coexist.add_argument("apk", type=Path)
-    for option in ("profile-sha256", "version-code", "version-name", "assetlinks",
-                   "assetlinks-origin", "assetlinks-sha256"):
-        coexist.add_argument("--" + option, required=True)
+    account_update = actions.add_parser("account-update")
+    for action in (coexist, account_update):
+        action.add_argument("beta_sha256", type=digest_argument, help="Digest confirmed by baseline or beta-update")
+        action.add_argument("numa_sha256", type=digest_argument)
+        action.add_argument("profile", type=Path)
+        action.add_argument("apk", type=Path)
+        for option in ("profile-sha256", "version-code", "version-name", "assetlinks",
+                       "assetlinks-origin", "assetlinks-sha256"):
+            action.add_argument("--" + option, required=True)
+    account_update.add_argument("--previous-apk", required=True, type=Path)
+    account_update.add_argument("--previous-sha256", required=True, type=digest_argument)
+    account_update.add_argument("--previous-version-code", required=True)
+    account_update.add_argument("--previous-version-name", required=True)
     for action, names in ((update, ("aapt2", "apksigner")),
-                          (coexist, ("aapt2", "apksigner", "apkanalyzer"))):
+                          (coexist, ("aapt2", "apksigner", "apkanalyzer")),
+                          (account_update, ("aapt2", "apksigner", "apkanalyzer"))):
         for name in names:
             action.add_argument("--" + name, default=name)
     args = parser.parse_args()
@@ -99,12 +106,44 @@ def main():
         code, name = verify_beta_update(args)
         check_installed(shell, BETA, args.sha256)
         print(f"Installed beta update: {BETA} {name} versionCode={code} SHA-256={args.sha256}")
+    elif args.action == "account-update":
+        check_account_update(args, shell, confirm_abihub_update)
     else:
-        package = verify_numa(args)
+        package = verify_numa(args, args.apk, args.numa_sha256, args.version_name, args.version_code)
         check_installed(shell, BETA, args.beta_sha256)
         check_installed(shell, package, args.numa_sha256)
         print(f"Both APKs verified: {BETA} SHA-256={args.beta_sha256}; {package} SHA-256={args.numa_sha256}")
     print("Read-only evidence. Installer attribution, consent and vault contents are outside this check.")
+
+
+def confirm_abihub_update():
+    if not sys.stdin.isatty():
+        raise Refused("Use an interactive terminal for the operator's AbiHub update")
+    try:
+        return input("Update through AbiHub with Android consent, then type CONFERIR: ") == "CONFERIR"
+    except EOFError:
+        return False
+
+
+def check_account_update(args, adb_shell, confirm):
+    codes = (args.previous_version_code, args.version_code)
+    if (not all(re.fullmatch(r"[1-9][0-9]{0,9}", code) for code in codes)
+            or int(codes[1]) <= int(codes[0]) or args.previous_sha256 == args.numa_sha256):
+        raise Refused("Account update requires distinct APKs and a strictly increasing versionCode")
+
+    # The same reviewed profile pins the package and sole certificate for both APKs.
+    previous = verify_numa(args, args.previous_apk, args.previous_sha256, args.previous_version_name, codes[0])
+    candidate = verify_numa(args, args.apk, args.numa_sha256, args.version_name, codes[1])
+    if previous != candidate or candidate == BETA:
+        raise Refused("Account update requires the same approved non-beta package")
+
+    check_installed(adb_shell, BETA, args.beta_sha256)
+    check_installed(adb_shell, previous, args.previous_sha256)
+    if not confirm():
+        raise Refused("Operator did not confirm the AbiHub update step")
+    check_installed(adb_shell, BETA, args.beta_sha256)
+    check_installed(adb_shell, candidate, args.numa_sha256)
+    print(f"Installed account update verified: {candidate} {codes[0]} → {codes[1]}, beta preserved")
 
 
 def verify_beta_update(args):
@@ -121,14 +160,15 @@ def verify_beta_update(args):
     return version
 
 
-def verify_numa(args):
-    options = ("profile-sha256", "version-code", "version-name", "assetlinks",
-               "assetlinks-origin", "assetlinks-sha256", "aapt2", "apksigner", "apkanalyzer")
-    command = [sys.executable, str(VERIFY), str(args.profile.resolve()), str(args.apk.resolve())]
+def verify_numa(args, apk, digest, version_name, version_code):
+    options = ("profile-sha256", "assetlinks", "assetlinks-origin", "assetlinks-sha256",
+               "aapt2", "apksigner", "apkanalyzer")
+    command = [sys.executable, str(VERIFY), str(args.profile.resolve()), str(apk.resolve()),
+               "--version-code", version_code, "--version-name", version_name]
     for name in options:
         command.extend(["--" + name, getattr(args, name.replace("-", "_"))])
     result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=200)
-    if result.returncode or result.stdout.strip() != f"Static Numa APK preflight passed (SHA-256 {args.numa_sha256})":
+    if result.returncode or result.stdout.strip() != f"Static Numa APK preflight passed (SHA-256 {digest})":
         raise Refused("The production Numa APK did not pass static verification for the expected digest")
     _, fields, _ = CHECK["REGISTRATION"]["read_profile"](args.profile, args.profile_sha256)
     return fields[0]

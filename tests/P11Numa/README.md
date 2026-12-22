@@ -160,37 +160,39 @@ Android o certificado previsto e o estado de domínio `verified` na
 ida e na volta pelo navegador. O SSO usa a sessão do navegador, com
 cliente e armazenamento próprios do Numa.
 
-Na bancada de empacotamento autorizada com o workload Android, confira
-o perfil do próprio projeto antes de assinar. Use o diretório preparado
-por `--android-release` e o nome e código de versão da revisão oficial.
-Sem os parâmetros de apresentação o projeto herdaria o título e a versão
-da prévia. Os comandos abaixo só consultam a configuração e executam o
-alvo de validação. Não geram o APK.
+Na bancada autorizada com workload Android, a preparação dos dois
+registros e a consulta dos alvos do projeto têm uma entrada única.
+Forneça área nova, feed local e os mesmos parâmetros revisados que o
+operador usará na rota oficial. Use um caminho absoluto sem espaços
+nem caracteres de controle do MSBuild.
 
 ```bash
-set -euo pipefail
-IFS='|' read -r package fingerprint issuer client audience host callback < "$work/NumaAndroid.profile"
-IFS='|' read -r origin instance < "$work/NumaSync.profile"
-[[ "$reviewed_version_code" =~ ^[1-9][0-9]*$ ]]
-[[ "$reviewed_version_name" =~ ^[A-Za-z0-9.+_-]+$ ]]
-profile_args=(-p:Configuration=Release -p:NumaIdentityPilot=true -p:NumaIdentityRelease=true
-  "-p:EcoIdentityPackageProps=$work/IdentityPackage.props" "-p:EcoIdentityFeed=$work/feed"
-  "-p:NumaReleaseProfileSha256=$reviewed_profile_sha256" "-p:NumaReleaseSyncSha256=$reviewed_sync_sha256"
-  "-p:ApplicationId=$package" "-p:NumaPackage=$package" "-p:NumaSigningSha256=$fingerprint"
-  "-p:NumaIssuer=$issuer" "-p:NumaClient=$client" "-p:NumaAudience=$audience"
-  "-p:NumaAppLinkHost=$host" "-p:NumaCallbackPath=$callback"
-  "-p:NumaSyncOrigin=$origin" "-p:NumaSyncInstance=$instance"
-  -p:ApplicationTitle=Numa "-p:ApplicationVersion=$reviewed_version_code"
-  "-p:ApplicationDisplayVersion=$reviewed_version_name")
-dotnet msbuild apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj \
-  "${profile_args[@]}" -target:RequireNumaIdentityReleaseProfile,ValidateNumaIdentityProfile \
-  -getProperty:ApplicationId,ApplicationTitle,ApplicationVersion,ApplicationDisplayVersion,AndroidManifest
+bash tests/P11Numa/prepare-account-apk.sh "$work" \
+  "$approved_profile" "$reviewed_profile_sha256" \
+  "$approved_sync_profile" "$reviewed_sync_sha256" \
+  "$reviewed_version_name" "$reviewed_version_code"
 ```
 
-Confira o pacote, os dois campos de versão e o manifesto de App Link.
-O workflow de beta usa `app.urbe.csharp` e a assinatura de desenvolvimento.
-A emissão dos bytes com esses parâmetros depende de um caminho oficial
-que tenha autorização para assinar a identidade própria do Numa.
+O comando confere a identidade do pacote, o título, a versão, o
+manifesto, o formato APK e a exigência de keystore. Após validar os dois
+registros no MSBuild ele grava `NumaAccount.rsp` e imprime seu SHA-256.
+Esse arquivo local contém as propriedades públicas do perfil e os
+caminhos absolutos do feed. Não o versione. O operador pode repetir a
+conferência no mesmo diretório.
+
+```bash
+dotnet msbuild apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj \
+  "@$work/NumaAccount.rsp" -nologo \
+  -target:RequireNumaIdentityReleaseProfile,ValidateNumaIdentityProfile
+```
+
+O ambiente autorizado de emissão deve conferir o hash do arquivo e
+consumir o mesmo conjunto de propriedades no projeto acima. Somente ele
+fornece os parâmetros de assinatura protegidos. A rotina de preparo não
+executa um alvo de empacotamento, assinatura ou publicação. A rota da
+beta gera `app.urbe.csharp` com certificado de desenvolvimento. Emitir
+o pacote próprio da Conta Abi ainda depende da rota aprovada e da
+custódia definida para esse pacote.
 
 ### Pré-validação estática do APK já assinado
 
@@ -199,8 +201,9 @@ Use ferramentas Android oficiais instaladas na bancada. A cópia do
 `/.well-known/assetlinks.json` no HTTPS do host aprovado, com origem e
 SHA-256 registrados pelo operador. O verificador não faz GET nem atesta
 de onde veio a cópia. O pacote, versão, manifesto, certificado único e
-associação são conferidos contra as entradas revisadas, sem imprimir
-caminhos, host ou certificado.
+associação são conferidos contra as entradas revisadas. A inspeção
+também exige `ACCESS_NETWORK_STATE` no manifesto do Numa com Conta Abi
+para a retomada de rede. Não imprime caminhos, host ou certificado.
 
 ```bash
 python3 tests/P11Numa/verify-apk.py "$work/NumaAndroid.profile" "$signed_apk" \
@@ -217,3 +220,100 @@ não reconhecido é recusada. O teste focal usa saídas controladas. O
 SHA-256 do APK reportado pelo verificador identifica a entrada estática
 para a próxima prova. O estado `verified` no Android, o retorno pelo
 navegador e a sessão após reabrir exigem a bancada Android autorizada.
+
+### Comprovação da instalação e atualização pelo AbiHub
+
+A DEC-0032 aprova somente o Lunet. Reutilize os controles de confiança
+do AbiHub (#1197) com aprovação própria do Numa para pacote, canal,
+certificado e configuração do catálogo. O operador preserva os recibos
+do canal e a evidência do consentimento e da confirmação pelo Android.
+
+Numa bancada descartável autorizada, registre a beta anterior antes de
+qualquer ação no AbiHub:
+
+```bash
+python3 tests/P11Numa/probe-abihub-transition.py --serial "$serial" baseline 79
+```
+
+Use `baseline 81` se apropriado. Após a instalação consentida do Numa
+com Conta Abi, confirme ambos os APKs com os hashes já revisados:
+
+```bash
+python3 tests/P11Numa/probe-abihub-transition.py --serial "$serial" coexist \
+  "$beta_sha256" "$numa_sha256" "$work/NumaAndroid.profile" "$signed_apk" \
+  --profile-sha256 "$reviewed_profile_sha256" \
+  --version-code "$reviewed_version_code" --version-name "$reviewed_version_name" \
+  --assetlinks "$operator_assetlinks" --assetlinks-origin "$reviewed_https_origin" \
+  --assetlinks-sha256 "$reviewed_assetlinks_sha256"
+```
+
+Para atualizar o Numa com Conta Abi, forneça os dois APKs aprovados e a
+mesma identidade revisada. A sonda valida ambos antes de consultar a
+bancada. Exige hashes diferentes e `versionCode` estritamente crescente.
+Confere a beta e o Numa anterior instalados, aguarda o operador
+atualizar pelo AbiHub, com consentimento Android, e confere os APKs
+instalados depois da confirmação:
+
+```bash
+python3 tests/P11Numa/probe-abihub-transition.py --serial "$serial" account-update \
+  "$beta_sha256" "$numa_sha256" "$work/NumaAndroid.profile" "$signed_apk" \
+  --previous-apk "$previous_apk" --previous-sha256 "$previous_sha256" \
+  --previous-version-code "$previous_version_code" --previous-version-name "$previous_version_name" \
+  --profile-sha256 "$reviewed_profile_sha256" \
+  --version-code "$reviewed_version_code" --version-name "$reviewed_version_name" \
+  --assetlinks "$operator_assetlinks" --assetlinks-origin "$reviewed_https_origin" \
+  --assetlinks-sha256 "$reviewed_assetlinks_sha256"
+```
+
+Se a transição precisar primeiro de uma atualização da beta para obter
+o exportador, use `beta-update <79|81> <apk> <sha256>`. Essa etapa
+verifica a família beta e o código crescente e tem aprovação própria.
+
+A sonda lê os hashes dos APKs instalados, sem transferir arquivos ou
+consultar o cofre. A abertura pelo toque, a preservação dos dados, o
+retorno de navegador e a sessão persistida são provas separadas.
+
+### Sincronização com o Numa aberto em dois aparelhos
+
+Use somente uma bancada Android descartável. Prepare duas instalações
+aprovadas de mesmo hash e perfil pela Biblioteca. Confira o APK e o
+App Link pelos passos acima. Reserve um espaço de teste isolado,
+com titularidade, vínculo e permissão já confirmados pelo servidor.
+A sonda observa a tela acessível e o PID de cada processo. Não simula
+o sinal do Android, não controla a rede e não grava telas nem tokens.
+
+1. Escolha um identificador inédito de oito dígitos hexadecimais
+   minúsculos em `case_id`. Nos dois aparelhos, mantenha aberta a mesma
+   nota em modo Fonte, com o único texto `Base-<case_id>`, já confirmado.
+2. Desconecte A pelo ponto de acesso de laboratório, sem sair do Numa.
+   Em A, substitua o texto inteiro por `Envio-<case_id>`. Aguarde a
+   indicação de salvamento local. Mantenha as telas ativas e execute
+   o observador. Use no conteúdo o valor escolhido, sem os sinais < e >.
+3. No primeiro aviso da sonda, restaure a rede externamente. Não toque
+   em A. Após as duas confirmações, edite apenas B para `Volta-<case_id>`.
+   O texto deve chegar ao mesmo editor em A. Não toque em sincronizar.
+4. Confira os recibos com um snapshot SQLite consistente e fechado do
+   histórico do laboratório, sem WAL. O script abre a cópia só para
+   leitura. Não use banco de produção.
+
+```bash
+python3 tests/P11Numa/probe-open-sync.py --case "$case_id" observe \
+  --a "$serial_a" --b "$serial_b" --apk-sha256 "$numa_sha256" \
+  --profile "$work/NumaAndroid.profile" --profile-sha256 "$reviewed_profile_sha256"
+python3 tests/P11Numa/probe-open-sync.py --case "$case_id" receipts "$lab_snapshot"
+```
+
+O observador exige o domínio `verified` nos dispositivos e os marcadores
+e estados na árvore de acessibilidade. Se a tela não puder ser lida,
+a prova fica pendente. As amostras de PID e tela precisam do registro
+do operador de que A ficou em primeiro plano. Uma única operação aceita
+por revisão comprova o efeito no histórico. Para contar envios HTTP,
+confira também a contagem do transporte descartável por operação.
+
+O perfil da Conta usa `ACCESS_NETWORK_STATE` para perceber a troca
+da rede padrão enquanto o app está visível. O sinal acorda a fila.
+O cliente confirma o vínculo e a concessão em cada operação. Com a
+conexão estável, a consulta incremental começa em três segundos e
+dobra o intervalo em páginas sem alterações até doze segundos durante
+a leitura ou até 48 segundos fora da nota e da tabela. Pausa, perda da
+rede e encerramento da sessão suspendem novas consultas automáticas.

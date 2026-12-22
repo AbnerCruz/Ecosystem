@@ -83,8 +83,8 @@ public sealed class UrbeAndroidApplication : AvaloniaAndroidApplication<UrbeApp>
         ConfigChanges.KeyboardHidden | ConfigChanges.Density)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
-#if URBE_P25_NETWORK_CHECK
-    private TableNetworkCheck? _tableNetwork;
+#if URBE_P25_NETWORK_CHECK || NUMA_IDENTITY_PILOT
+    private AccountNetworkMonitor? _tableNetwork;
 #endif
     private const int OpenVaultTreeRequest = 8416;
     private const int SpeechRequest = 8417;
@@ -243,15 +243,15 @@ public sealed class MainActivity : AvaloniaMainActivity
 #if NUMA_IDENTITY_PILOT
         Avalonia.Threading.Dispatcher.UIThread.Post(() => UrbeApp.ActiveView?.ResumeDeviceLogin());
 #endif
-#if URBE_P25_NETWORK_CHECK
-        _tableNetwork ??= TableNetworkCheck.Start(this, UrbeApp.ActiveView);
+#if URBE_P25_NETWORK_CHECK || NUMA_IDENTITY_PILOT
+        _tableNetwork ??= AccountNetworkMonitor.Start(this, UrbeApp.ActiveView);
 #endif
     }
 
     protected override void OnPause()
     {
         IsVisibleToUser = false;
-#if URBE_P25_NETWORK_CHECK
+#if URBE_P25_NETWORK_CHECK || NUMA_IDENTITY_PILOT
         Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
 #endif
         UiStallWatch.Pause();
@@ -261,7 +261,7 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     protected override void OnDestroy()
     {
-#if URBE_P25_NETWORK_CHECK
+#if URBE_P25_NETWORK_CHECK || NUMA_IDENTITY_PILOT
         Interlocked.Exchange(ref _tableNetwork, null)?.Stop();
 #endif
         if (ReferenceEquals(Current, this))

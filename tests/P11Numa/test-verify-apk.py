@@ -13,6 +13,7 @@ CERTIFICATE = "A1" * 32
 HOST = "account.example"
 CALLBACK = "/numa/account/callback"
 MANIFEST = f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <application><activity android:name="urbe.androidhost.NumaReturnActivity" android:exported="true">
     <intent-filter android:autoVerify="true">
       <action android:name="android.intent.action.VIEW"/>
@@ -109,6 +110,14 @@ class VerifyApk(unittest.TestCase):
                 self.fixture_output(name, altered)
                 self.assertNotEqual(0, self.verify().returncode)
                 self.fixture_output(name, approved)
+
+    def test_rejects_missing_or_version_limited_network_observation(self):
+        permission = '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>'
+        for altered in (MANIFEST.replace(permission, ""),
+                        MANIFEST.replace(permission, permission.replace("/>", ' android:maxSdkVersion="32"/>'))):
+            with self.subTest(manifest=altered):
+                self.fixture_output("print", altered)
+                self.assertIn("ACCESS_NETWORK_STATE", self.verify().stderr)
 
     def test_rejects_wrong_callback_and_dal_receipt(self):
         for altered in (MANIFEST.replace(HOST, "other.example"),

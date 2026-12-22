@@ -49,6 +49,11 @@ def verify_signer(output, expected):
 
 def verify_manifest(xml, host, path):
     root = XML.fromstring(xml)
+    permission = {ANDROID + "name": "android.permission.ACCESS_NETWORK_STATE"}
+    grants = [item for item in root.findall("uses-permission")
+              if item.get(ANDROID + "name") == permission[ANDROID + "name"]]
+    if len(grants) != 1 or grants[0].attrib != permission:
+        raise Refused("Manifest requires unrestricted ACCESS_NETWORK_STATE for Numa account reconnection")
     receiver = "urbe.androidhost.NumaReturnActivity"
     activities = root.findall("application/activity")
     matching = []

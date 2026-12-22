@@ -28,6 +28,7 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly HttpSyncAuthority _authority;
     private Task? _stopping;
+    private bool _readingWhileOpen;
     private readonly BoundDocuments? _documents;
     internal AccountNoteJournal? Notes { get; }
     private event Action? NoteCommitted;
@@ -77,16 +78,18 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     // UI transactions must never wait on a network request or escape with a store reference.
     internal T OnDevice<T>(Func<ITypedDataStore, T> operation)
     {
-        if (!_serial.Wait(0)) throw Unavailable();
+        // A passive pull must not lock the open grid for the duration of an HTTP exchange.
+        // The store serializes its own commits and applies deltas under the same store lock.
+        var exclusive = _serial.Wait(0);
         try
         {
             lock (_gate)
             {
-                if (_stopping != null) throw Unavailable();
+                if (_stopping != null || (!exclusive && !_readingWhileOpen)) throw Unavailable();
                 return operation(_store);
             }
         }
-        finally { _serial.Release(); }
+        finally { if (exclusive) _serial.Release(); }
     }
 
     internal static DataStoreException Unavailable() =>
@@ -110,7 +113,7 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         if (Notes.HasPending) NoteCommitted?.Invoke();
     }
 
-    public Task<TypedSyncSummary> SyncAsync() => Run(() =>
+    public Task<TypedSyncSummary> SyncAsync(bool readingWhileOpen = false) => Run(() =>
     {
         // One worker, bearer check and cancellation scope for both record types.
         var complete = Notes?.Sync(_authority, (delta, known, conflict) =>
@@ -118,7 +121,7 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         _lifetime.Token.ThrowIfCancellationRequested();
         var summary = _store.SyncForAccount(_authority, _scope);
         return complete ? summary : summary with { Interrupted = true };
-    });
+    }, readingWhileOpen);
 
     /// <summary>Run a short local operation inside the lease. Do not retain store references or reenter the lease.</summary>
     public Task<T> RunLocalAsync<T>(Func<ITypedDataStore, T> operation)
@@ -127,16 +130,23 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         return Run(() => operation(_store));
     }
 
-    private async Task<T> Run<T>(Func<T> operation)
+    private async Task<T> Run<T>(Func<T> operation, bool readingWhileOpen = false)
     {
         await _serial.WaitAsync().ConfigureAwait(false);
         try
         {
             lock (_gate)
+            {
                 ObjectDisposedException.ThrowIf(_stopping is not null, this);
+                _readingWhileOpen = readingWhileOpen;
+            }
             return await Task.Run(operation, _lifetime.Token).ConfigureAwait(false);
         }
-        finally { _serial.Release(); }
+        finally
+        {
+            lock (_gate) _readingWhileOpen = false;
+            _serial.Release();
+        }
     }
 
     public ValueTask DisposeAsync()

@@ -1,3 +1,8 @@
+### 2026-12-22 — Codex — ECO-1107 P25/P60 · Retomada com o Numa aberto
+
+- O perfil Android da Conta observa a disponibilidade da rede padrão no primeiro plano. O mesmo despachante reúne os avisos e as gravações, confirma o vínculo a cada operação e espaça a leitura incremental do cofre aberto. A beta segue sem ativar a Conta.
+- Duas janelas Avalonia headless com Eco Sync local confirmaram um envio com recibo retido, atualização da nota e da tabela, conservação do rascunho e pausa. A entrada de rede foi chamada na bancada. Faltam o perfil e a assinatura autorizados, Android instalado e validação humana. Handoff HO-20261222-numa-sync-aberto.
+
 ### 2026-12-22 — Codex — ECO-1107 P33/P34 · Revisar entrega da Mai
 
 - Mensagens permite revisar um texto entregue pela Mai e autorizar uma nova nota no cofre local. A permissão é específica da revisão e do destino. Sem concessão não há cópia.
