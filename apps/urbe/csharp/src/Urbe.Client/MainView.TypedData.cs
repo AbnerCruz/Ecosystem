@@ -40,16 +40,7 @@ public sealed partial class MainView
     {
         if (_typedStore is not null && _typedStoreDir == directory)
             return _typedStore.ConsistentSnapshot();
-
-        try
-        {
-            if (!Directory.EnumerateFileSystemEntries(directory).Any())
-                return null;
-        }
-        catch (DirectoryNotFoundException) { return null; }
-
-        OpenTypedStore(directory);
-        return _typedStore!.ConsistentSnapshot();
+        return FileTypedDataStore.ReadSnapshotForExport(directory);
     }
 
     /// <summary>Opens "Tabela de dados" on this vault's store; a store that cannot be opened is said in words.</summary>

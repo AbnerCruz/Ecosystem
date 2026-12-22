@@ -104,7 +104,7 @@ public sealed class FileTypedDataStore : ITypedDataStore
     // ---------- log ----------
     static string Checksum(string json) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16].ToLowerInvariant();
 
-    void ReplayLog()
+    void ReplayLog(bool repairTail = true)
     {
         var path = Path.Combine(_dir, LogName);
         if (!File.Exists(path)) return;
@@ -138,6 +138,8 @@ public sealed class FileTypedDataStore : ITypedDataStore
         }
         if (good < bytes.Length)
         {
+            if (!repairTail)
+                throw new DataStoreException(DataErrorCode.Corrupt, "O diário da tabela está incompleto. A exportação não alterou os dados.");
             // The torn tail is dropped from the live log so later commits can append. The original bytes stay beside it.
             var copy = path + ".preserved";
             if (File.Exists(copy)) copy += "." + Guid.NewGuid().ToString("N");
@@ -169,6 +171,26 @@ public sealed class FileTypedDataStore : ITypedDataStore
 
     /// <summary>The consistent snapshot from memory. The live snapshot and log files are not read or copied (NUM-R12).</summary>
     public byte[] ConsistentSnapshot() { lock (_gate) return SnapshotBytes(_state); }
+    // Read the same committed state as Open, without deleting partials, opening the log for writing, or repairing it.
+    public static byte[]? ReadSnapshotForExport(string directory)
+    {
+        static bool Present(string path)
+        {
+            try { _ = File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+        }
+
+        var snapshot = Path.Combine(directory, SnapshotName);
+        if (!Present(snapshot) && !Present(Path.Combine(directory, LogName))) return null;
+        // An unopened, restored snapshot does not yet have a writer lock. Only the lock file can be created.
+        using var lease = new FileStream(Path.Combine(directory, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var state = Present(snapshot) ? ParseSnapshot(File.ReadAllBytes(snapshot), out _) : new TypedState();
+        using var reader = new FileTypedDataStore(directory, lease, state, compactEvery: 1000);
+        reader.ReplayLog(repairTail: false);
+        return reader.ConsistentSnapshot();
+    }
+
     public IReadOnlyList<DataOp>? ReadOps(long afterSeq)
     {
         lock (_gate)

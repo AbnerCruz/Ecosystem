@@ -1676,17 +1676,19 @@ public sealed partial class MainView : Grid
         }
         try
         {
+            var snapshot = _snapshot;
             var typedDirectory = TypedDataDirectory();
             if (Editor.HasChanges && Editor.SaveOnClose && !await Editor.SaveAsync()) throw new IOException("a nota aberta não foi salva");
             await FlushPendingAsync();
             var files = await vault.ReadAllFilesAsync();
-            if (!ReferenceEquals(vault, _vault) || typedDirectory != TypedDataDirectory() || _snapshot is null)
+            if (!ReferenceEquals(vault, _vault) || !ReferenceEquals(snapshot, _snapshot) ||
+                typedDirectory != TypedDataDirectory())
                 throw new IOException("o vault mudou durante a exportação");
             var zip = VaultArchive.Export(files, new VaultArchiveExportOptions
             {
                 AppVersion = "urbe-native-preview",
                 VaultName = vault.VaultName,
-                VaultFormatVersion = _snapshot.VaultFormatVersion,
+                VaultFormatVersion = snapshot.VaultFormatVersion,
                 TypedDataSnapshot = SnapshotTypedDataForExport(typedDirectory),
                 // collectState: this device's preferences that travel with the export (tips, editor session, plugin approvals; never AI keys)
                 State = VaultExportStatePolicy.Collect(Customization.Device.All(), "Urbe")
