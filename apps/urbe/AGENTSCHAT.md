@@ -1,3 +1,9 @@
+### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25 e distribuição
+
+- Candidata local sobre 2b434d99. Registros de Android e Sync verificados separadamente, pacote Linux x64 e ferramenta de recuperação. Handoff HO-20261222-numa-sync-operacao.
+- Dois processos do núcleo Numa reabriram a mesma nota e tabela pelo serviço empacotado. A revogação persistiu em reversão e restauração. Identidade sintética e loopback.
+- A beta.81 tem certificado de desenvolvimento. Ainda faltam assinatura e canal próprios, revisão, App Links verificados, operação autorizada e jornada instalada em dois aparelhos.
+
 ### 2026-12-22 — Codex — ECO-1107 P11/P12/P13/P25
 
 - Candidata local sobre fb6cb868, com histórico de #1192 preservado. Novo handoff HO-20261222-numa-conta-sync e ADR-0059 proposto.
