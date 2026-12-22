@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-l4a-r13-structured-licenses-20261222",
   "base_commit": "bb2c457a841fa130a0c23b84e21bc26e3dbf9cf6",
-  "commit": null,
+  "commit": "4ae7c2ee3c2a8e407030ed047309381aeab6f8d6",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/Rights/StructuredLicense.cs",
