@@ -23,8 +23,13 @@ O empacotamento do #1183 é independente.
    não gera recibos para publicação.
 2. Conferir o pacote, o certificado, o código e o nome da versão, o SHA-256 do APK,
    as duas partidas a frio, a revisão do verificador e o hash da árvore gerada.
-   As versões 6 e 7 têm o mesmo nome visível. A candidata seguinte ao incidente
-   deve ter código 7 e hash medido após a assinatura. A preparação, o gerador direto e o registro
+   Como referência histórica, os códigos 6 e 7 tinham o mesmo nome visível.
+   A alfa pública tem código 9. A próxima candidata deve ser uma atualização
+   assinada com `versionCode` superior a 9 e ao último código publicado.
+   Medir o hash após a assinatura e validar a atualização sobre o APK público.
+   Na próxima validação assinada, guardar uma captura da Biblioteca na instalação
+   limpa, sem dados pessoais, identificada pelo código e pelo hash do APK.
+   A preparação, o gerador direto e o registro
    recusam indicadores de desenvolvimento (dev, development, debug e snapshot)
    inclusive em versão assinada com depuração desligada. Um APK que contenha
    esses marcadores exige nova compilação a partir da configuração de release,
@@ -33,6 +38,42 @@ O empacotamento do #1183 é independente.
    os campos e vir de uma fonte autenticada independente. O operador deve avaliar
    também os avisos de instalação, a retomada e a variação de rede previstas no
    #1182. A prova de abertura não certifica cadastro ou login.
+
+### Atualização sobre uma versão já publicada
+
+Uma preparação limpa não autoriza substituir um APK ativo. Para toda atualização,
+o operador deve instalar a candidata **por cima dos bytes públicos atuais**, com o
+mesmo pacote e assinante e `versionCode` maior, e conferir na bancada autorizada a
+preservação dos dados locais e da sessão/entrada com uma conta de teste. Depois da
+prova, o operador cria uma nova decisão manual no registro protegido. Ela traz
+`upgrade_from_sha256` com o SHA-256 do APK ativo e
+`upgrade_approval_reference` igual à referência opaca dessa própria decisão. O
+registro já liga a referência ao pacote, certificado, versionCode, hash candidato
+e evidências da bancada. A referência não contém conta, token ou dados pessoais e
+não pode ser calculada por uma função pública a partir dos hashes.
+
+O receptor reconfere o APK ativo e recusa a troca se a decisão manual estiver
+ausente, referenciar outro APK anterior ou repetir a decisão ativa. Retirar o APK do
+site não permite rebaixar aparelhos já atualizados; a correção seguinte continua
+exigindo código superior. A aprovação da primeira alfa pode omitir os dois campos,
+pois não substituía outra versão aprovada. Uma cópia limpa do site não transforma
+uma prova de instalação limpa em prova de atualização.
+
+O `versionCode` 9 é a primeira alfa pública canônica. Todo código superior a 9
+exige os dois campos de atualização mesmo quando o site estiver limpo, o APK tiver
+sido retirado ou a decisão anterior estiver revogada. A ausência temporária do
+download não reinicia a história do canal.
+
+Com o site limpo, a entrega local confere o hash de origem com o último APK
+confirmado pelo diário privado, respeitando o piso histórico. Sem essa referência
+ou com hash divergente, a atualização para antes da troca. A chamada direta de
+`activate` sem o leitor do diário também recusa a atualização de um site vazio.
+O registro independente continua sendo a única fonte de aprovação da candidata.
+
+Não há assinatura criptográfica adicional nem um ledger global de nonces: a
+autenticidade e a unicidade operacional dependem do registro pertencente ao UID
+separado. Portanto, este contrato não chama a referência de prova criptográfica
+nem de anti-replay.
 
 ## Diagnóstico separado de abertura e retomada sem rede
 
@@ -94,7 +135,9 @@ retirada. A página sem download não anuncia versão.
   ou `None` quando o registro autenticado confirma que não há aprovação vigente.
   Em caso de indisponibilidade ou resposta inconclusiva, o conector deve lançar
   uma exceção. Converter uma falha de consulta em `None` retiraria uma versão do ar.
-  Ao recuperar a evidência, manter `starts` como tupla. Nunca derivar
+  Ao recuperar a evidência, manter `starts` como tupla. Para uma atualização,
+  preservar também o par `upgrade_from_sha256`/`upgrade_approval_reference`; um campo sem o
+  outro é inválido. Nunca derivar
   a aprovação de um arquivo enviado, do resultado da CI ou de um sinal booleano.
 - `transfer(approval, files, external)` recebe apenas caminhos relativos e bytes
   conferidos de `work/public`. A transferência deve usar uma área privada nova.
@@ -128,6 +171,12 @@ do consumidor (no mínimo 6, versão inelegível do incidente); nunca a partir d
 notificação. Não iniciar com cursor recriado ou piso arbitrariamente menor após
 perda do histórico: reconciliar primeiro o maior código já publicado/tentado.
 Preservar o cursor nos reinícios.
+
+Ao reservar uma atualização, o cursor `pending` conserva em `last_verified`
+o código e o SHA-256 da última entrega confirmada a partir da alfa pública.
+A própria tentativa nunca serve como antecessora. O registro volta ao formato
+`verified` após as leituras externas e a reconfirmação da decisão. Os recibos
+anteriores sem campos de atualização conservam sua impressão original.
 
 O lock de diretório serializa as entregas. O cursor é substituído atomicamente e
 sincronizado em disco antes da transferência; uma queda entre troca pública e
