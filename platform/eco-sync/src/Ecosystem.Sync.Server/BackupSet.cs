@@ -221,6 +221,14 @@ public static class BackupSet
             if (hasAuthz) StageCopy(Path.Combine(directory, AuthzFile), stagedAuthz);
             if (carryRevocationsFrom is not null)
                 carried = CarryRevocations(carryRevocationsFrom, stagedAuthz);
+            else if (hasAuthz)
+            {
+                using var staged = new SqliteConnection(Cs(stagedAuthz, SqliteOpenMode.ReadWrite));
+                staged.Open();
+                using var snapshot = staged.BeginTransaction();
+                SqliteNumaVaultBindings.PreserveRestoreIntersection(snapshot, null);
+                snapshot.Commit();
+            }
             SqliteConnection.ClearAllPools();
 
             if (hasAuthz || carryRevocationsFrom is not null)
@@ -236,6 +244,10 @@ public static class BackupSet
             // authorization on a handled publication failure is not a crash-atomic two-file move.
             publish(stagedSync, syncDb);
             return new RestoreResult(carried, hasAuthz);
+        }
+        catch (NumaVaultSchemaException e)
+        {
+            throw new BackupException(e.Message);
         }
         catch
         {
@@ -258,9 +270,11 @@ public static class BackupSet
         using var dst = new SqliteConnection(Cs(stagedAuthz, SqliteOpenMode.ReadWrite));
         src.Open(); dst.Open();
         using var tx = dst.BeginTransaction();
+        using var current = src.BeginTransaction(deferred: true);
         using var read = src.CreateCommand();
+        read.Transaction = current;
         read.CommandText = "SELECT kind, value, at FROM revocations";
-        using var r = read.ExecuteReader();
+        using (var r = read.ExecuteReader())
         while (r.Read())
         {
             using var ins = dst.CreateCommand();
@@ -269,6 +283,7 @@ public static class BackupSet
             ins.Parameters.AddWithValue("$k", r.GetString(0)); ins.Parameters.AddWithValue("$v", r.GetString(1)); ins.Parameters.AddWithValue("$a", r.GetString(2));
             carried += ins.ExecuteNonQuery();
         }
+        SqliteNumaVaultBindings.PreserveRestoreIntersection(tx, current);
         tx.Commit();
         return carried;
     }

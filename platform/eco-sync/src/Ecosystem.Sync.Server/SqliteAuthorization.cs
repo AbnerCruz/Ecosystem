@@ -53,7 +53,7 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         }
     }
 
-    private SqliteConnection Open(string? connectionString = null)
+    internal SqliteConnection Open(string? connectionString = null)
     {
         var c = new SqliteConnection(connectionString ?? _connectionString);
         try
@@ -69,9 +69,13 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         }
     }
 
-    private static int Exec(SqliteConnection c, string sql, params (string Name, object? Value)[] p)
+    private static int Exec(SqliteConnection c, string sql, params (string Name, object? Value)[] p) =>
+        Exec(c, null, sql, p);
+
+    private static int Exec(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object? Value)[] p)
     {
         using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = sql;
         foreach (var (n, v) in p) cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
         return cmd.ExecuteNonQuery();
@@ -91,8 +95,11 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
         if (!Enum.IsDefined(access)) throw new ArgumentOutOfRangeException(nameof(access));
         if (!Validation.Token(space, 64)) throw new ArgumentException("espaço inválido", nameof(space));
         using var c = Open();
-        Exec(c, "INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,$a,$b,$n) ON CONFLICT(subject,space) DO UPDATE SET access=$a, granted_by=$b, at=$n",
+        using var tx = c.BeginTransaction();
+        Exec(c, tx, "INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,$a,$b,$n) ON CONFLICT(subject,space) DO UPDATE SET access=$a, granted_by=$b, at=$n",
             ("$s", subject), ("$p", space), ("$a", access == SpaceAccess.ReadWrite ? "rw" : "r"), ("$b", by), ("$n", Now()));
+        SqliteNumaVaultBindings.InvalidateWithoutWriteAccess(tx, subject, space);
+        tx.Commit();
     }
 
     /// <summary>
@@ -163,7 +170,11 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     public bool Revoke(string subject, string space)
     {
         using var c = Open();
-        return Exec(c, "DELETE FROM grants WHERE subject=$s AND space=$p", ("$s", subject), ("$p", space)) > 0;
+        using var tx = c.BeginTransaction();
+        var revoked = Exec(c, tx, "DELETE FROM grants WHERE subject=$s AND space=$p", ("$s", subject), ("$p", space)) > 0;
+        SqliteNumaVaultBindings.InvalidateWithoutWriteAccess(tx, subject, space);
+        tx.Commit();
+        return revoked;
     }
 
     public IReadOnlyDictionary<string, SpaceAccess> For(string subject)
@@ -191,7 +202,10 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
     {
         RequireToken(value, kind);
         using var c = Open();
-        Exec(c, "INSERT OR IGNORE INTO revocations(kind,value,at) VALUES($k,$v,$n)", ("$k", kind), ("$v", value), ("$n", Now()));
+        using var tx = c.BeginTransaction();
+        Exec(c, tx, "INSERT OR IGNORE INTO revocations(kind,value,at) VALUES($k,$v,$n)", ("$k", kind), ("$v", value), ("$n", Now()));
+        if (kind == "subject") SqliteNumaVaultBindings.InvalidateSubject(tx, value);
+        tx.Commit();
     }
 
     public bool IsRevoked(string subject, string? sessionId, string? tokenId)
