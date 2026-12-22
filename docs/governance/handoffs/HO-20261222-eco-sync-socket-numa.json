@@ -10,7 +10,7 @@
   "task_id": "ECO-1107",
   "component": "ecosystem",
   "state": "review",
-  "branch": "local/s1-numa-sync-operation",
+  "branch": "codex/s1-eco-sync-servico-20261222",
   "base_commit": "eff4003d1427b3a70b976c34817dcd8c034bb5d5",
   "commit": "10d0736ee7012f874933b2b74e6b29c1586d1d87",
   "pr": null,
@@ -24,6 +24,8 @@
     "reason": "Operação dedicada do Eco Sync, validação do cliente Numa e continuidade de permissões em uma restauração."
   },
   "files_changed": [
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/decisions.json",
     "platform/eco-sync/ops/README.md",
     "platform/eco-sync/ops/SERVICO.md",
     "platform/eco-sync/ops/numa-ops.py",
@@ -70,6 +72,7 @@
     }
   ],
   "known_issues": [
+    "A prévia de #1192 exclui a Conta Abi. O recibo de texto não comprova migração de notas existentes, transporte de bytes de anexos ou preservação diante de renomeação e exclusão concorrentes.",
     "A validação humana, a emissão do realm real, o TLS do proxy, a instalação Android e a sincronização em dois dispositivos não foram executados. A bancada isolada não gerencia o systemd de sistema. A prova usou o binário empacotado e o socket de teste, sem executar os limites de recursos no destino.",
     "A revogação local é consultada online. O término da sessão no provedor, por si só, não informa ao Sync a revogação de todos os JWT já emitidos.",
     "A recuperação exige autoridade ainda acessível, geração nova e recibo independente. A cópia fora da VPS continua uma validação operacional."
@@ -80,13 +83,17 @@
   "next_actions": [
     "Integrar a partir do head exato de #1192 e conferir as decisões de persistência e exposição. Seguir platform/eco-sync/ops/SERVICO.md somente com insumos e operação autorizados."
   ],
-  "decisions_required": [],
+  "decisions_required": [
+    "DEC-0078"
+  ],
   "normative_sources": [
     "AGENTS.md",
     "MANIFEST.md",
     "docs/eco/17-Contratos.md",
     "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
     "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/decisions.json",
     "docs/governance/responses/DEC-0074.md",
     "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
   ],
