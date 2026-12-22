@@ -1,0 +1,127 @@
+"""Exercise the operator entry point with a disposable, network-free kcadm substitute."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOL = Path(__file__).resolve().parents[2] / "platform/eco-sync/tools/provision-numa-client.py"
+PROFILE = ("org.example.numa|" + "1" * 64
+           + "|https://account.example/realms/eco|example-numa|example-sync"
+           + "|account.example|/numa/account/callback\n")
+KCADM = """#!/usr/bin/env python3
+from pathlib import Path
+import json
+import sys
+
+command, route, *options = sys.argv[1:]
+assert options[options.index("--server") + 1] == "http://127.0.0.1:17610"
+config = Path(options[options.index("--config") + 1])
+state = config.with_name("client.json")
+if command == "create":
+    assert route == "clients" and options[options.index("-f") + 1] == "-"
+    assert not state.exists()
+    state.write_text(sys.stdin.read())
+    sys.exit(0)
+assert command == "get"
+if route == "realms/eco":
+    result = {"realm": "eco", "defaultSignatureAlgorithm": "RS256",
+              "revokeRefreshToken": True, "refreshTokenMaxReuse": 0}
+elif route == "clients":
+    assert options[options.index("-q") + 1] == "clientId=example-numa"
+    result = [{"clientId": "example-numa", "id": "fixture-client"}] if state.exists() else []
+elif route == "client-scopes":
+    result = [{"id": "basic-scope", "name": "basic"}]
+elif route == "client-scopes/basic-scope/protocol-mappers/models":
+    result = [{"protocolMapper": "oidc-sub-mapper", "config": {}}]
+else:
+    client = json.loads(state.read_text())
+    if route == "clients/fixture-client":
+        result = client
+    elif route == "clients/fixture-client/default-client-scopes":
+        result = [{"name": name} for name in client["defaultClientScopes"]]
+    elif route == "clients/fixture-client/optional-client-scopes":
+        result = [{"name": name} for name in client["optionalClientScopes"]]
+    elif route == "clients/fixture-client/protocol-mappers/models":
+        result = client["protocolMappers"]
+    else:
+        raise AssertionError(route)
+print(json.dumps(result))
+"""
+
+
+class ProvisionNuma(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.profile = self.root / "NumaAndroid.profile"
+        self.profile.write_text(PROFILE)
+        self.digest = hashlib.sha256(self.profile.read_bytes()).hexdigest()
+        self.kcadm = self.root / "kcadm.sh"
+        self.kcadm.write_text(KCADM)
+        self.kcadm.chmod(0o700)
+        self.state = self.root / "client.json"
+
+    def run_tool(self, mode, digest=None, origin="http://127.0.0.1:17610"):
+        args = [sys.executable, str(TOOL), mode, str(self.profile), "--sha256", digest or self.digest]
+        if mode == "stage-disabled":
+            args.extend(["--kcadm", str(self.kcadm), "--admin-origin", origin,
+                         "--admin-config", str(self.root / "synthetic.config")])
+        return subprocess.run(args, text=True, capture_output=True, timeout=10)
+
+    def test_render_and_stage_use_exact_profile_then_repeat_without_write(self):
+        rendered = self.run_tool("render")
+        self.assertEqual(0, rendered.returncode, rendered.stderr)
+        self.assertFalse(self.state.exists())
+        config = json.loads(rendered.stdout)
+        self.assertEqual(["https://account.example/numa/account/callback"], config["redirectUris"])
+        self.assertEqual("S256", config["attributes"]["pkce.code.challenge.method"])
+        self.assertEqual("true", config["attributes"]["access.token.header.type.rfc9068"])
+        self.assertFalse(config["enabled"])
+        self.assertTrue(config["publicClient"])
+        self.assertNotIn("secret", config)
+        self.assertEqual([], config["optionalClientScopes"])
+        id_mapper, audience_mapper = config["protocolMappers"]
+        self.assertEqual("example-numa", id_mapper["config"]["claim.value"])
+        self.assertEqual("example-sync", audience_mapper["config"]["included.custom.audience"])
+        self.assertTrue(all(m["config"]["access.token.claim"] == "true" for m in (id_mapper, audience_mapper)))
+        first = self.run_tool("stage-disabled")
+        self.assertEqual(0, first.returncode, first.stderr)
+        initial = self.state.stat()
+        repeat = self.run_tool("stage-disabled")
+        self.assertEqual(0, repeat.returncode, repeat.stderr)
+        self.assertIn("already matches", repeat.stdout)
+        self.assertEqual(initial.st_mtime_ns, self.state.stat().st_mtime_ns)
+        self.assertEqual(config, json.loads(self.state.read_text()))
+
+    def test_drift_in_existing_client_is_never_modified(self):
+        config = json.loads(self.run_tool("render").stdout)
+        for field, value in (("enabled", True), ("optionalClientScopes", ["offline_access"]),
+                             ("redirectUris", ["https://account.example/*"]), ("protocolMappers", [])):
+            with self.subTest(field=field):
+                drifted = config | {field: value}
+                original = json.dumps(drifted)
+                self.state.write_text(original)
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+
+    def test_rejects_unreviewed_input_and_nonlocal_admin_before_writing(self):
+        self.assertNotEqual(0, self.run_tool("stage-disabled", digest="0" * 64).returncode)
+        self.assertNotEqual(0, self.run_tool("stage-disabled", origin="https://account.example").returncode)
+        for entry in (PROFILE.replace("example-numa", "eco-hub"),
+                      PROFILE.replace("org.example.numa", "app.urbe.nativepreview.p25check"),
+                      PROFILE.replace("/numa/account/callback", "/numa/account/*")):
+            with self.subTest(entry=entry):
+                self.profile.write_text(entry)
+                digest = hashlib.sha256(self.profile.read_bytes()).hexdigest()
+                self.assertNotEqual(0, self.run_tool("stage-disabled", digest=digest).returncode)
+        self.assertFalse(self.state.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

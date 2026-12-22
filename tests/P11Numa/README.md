@@ -58,3 +58,47 @@ A credencial de renovação fica cifrada em `NoBackupFilesDir`, com chave do And
 A chamada Android atual não fornece o par. Falta a fonte autorizada que o entregue. Até lá, a conta pode funcionar com perfil aprovado e as tabelas seguem locais. Com vínculo confirmado, a fila da conta é separada, recebe a carga inicial em um segundo cofre vazio e agenda um envio por alteração gravada, com nova tentativa ao voltar ao primeiro plano. Somente um recibo válido permite confirmar a operação. A volta da rede com a tela imóvel depende de sinal Android autorizado, disponível apenas na variante de verificação. Notas locais e anexos não são enviados automaticamente.
 
 O teste de bancada com duas janelas Avalonia, servidor HTTPS em loopback e conta sintética cobre a composição compartilhada. A prova instalada permanece pendente, incluindo verificação de domínio, SSO após login no Hub, rotação no Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.
+
+## Registro do Numa em realm existente
+
+O operador usa o mesmo `NumaAndroid.profile` aceito pelo build, com o
+SHA-256 conferido na revisão do registro. O emissor do piloto já existente
+e o perfil do Hub são referências de configuração. Para o Numa, `eco-numa`
+e `/numa/account/callback` são propostas para revisão. A audience deve vir
+do registro da instalação P12. O pacote Android privado, o certificado de
+distribuição e a associação Digital Asset Links do Numa ainda precisam de
+fonte autorizada. O pacote da beta e o perfil do Hub não servem a esse fim.
+
+Na raiz, a revisão offline usa a representação exata que seria enviada.
+
+```bash
+python3 platform/eco-sync/tools/provision-numa-client.py render \
+  "$work/NumaAndroid.profile" --sha256 "$reviewed_profile_sha256"
+python3 tests/P11Numa/test-provision-numa-client.py -v
+```
+
+Em uma etapa operacional separada e autorizada, confirme que a descoberta
+OIDC do Keycloak daquele listener local devolve o `NumaIssuer` aprovado,
+os endpoints do próprio realm e PKCE S256. Então o operador pode usar
+`stage-disabled` com o mesmo arquivo e hash, `--kcadm` apontando para o
+`kcadm.sh` oficial, `--admin-origin` com a origem administrativa loopback
+e `--admin-config` com o caminho absoluto da sessão administrativa já
+autorizada nesse listener. Nunca passe credenciais ao provisionador.
+Nenhuma chamada de administração ocorre em `render`.
+
+O provisionador exige a política RS256 e rotação do realm, cria somente
+um cliente público **desativado** quando ausente e aceita repetir se a
+configuração conferida continuar igual. Divergência recusa sem atualizar
+o cliente. Registra URI exata e PKCE S256, usa o escopo `basic` existente
+para o sujeito e não anexa escopos opcionais ou `offline_access`. A fixture P11 de 4fc5e354 registrou o mesmo tipo e `client_id`
+em um cliente Numa sintético no Keycloak 26.8.0. Os mappers próprios emitem `client_id` e a audience P12 somente no access
+token de tipo RFC 9068. A preparação não reimporta o realm, edita escopo
+compartilhado, habilita conta ou concede acesso a espaços.
+
+Antes de qualquer habilitação há de se conferir o registro e a associação
+Android e observar um token real do emissor por meio do validador P12 com
+o sujeito esperado, `client_id` do Numa, exatamente a audience P12 e
+`typ=at+jwt`. Aquele ensaio também deve verificar o SSO pelo mesmo
+navegador do Hub, reabertura e renovação em Keystore próprio. Os testes
+deste diretório usam um substituto local do CLI e não comprovam emissão
+de tokens no realm, App Links ou instalação.
