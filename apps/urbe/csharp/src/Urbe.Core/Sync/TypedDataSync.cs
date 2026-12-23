@@ -197,17 +197,39 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public int Adopt(ITypedDataStore local)
     {
         ArgumentNullException.ThrowIfNull(local);
+        return CopyInitial(local.Types, local.List, null, CancellationToken.None);
+    }
+
+    /// <summary>Explicit import only. Reuse the existing local transaction, never the source's owner, cursor or operation IDs.</summary>
+    public int CopyFirstTables(FileTypedDataStore.BackupTables backup, TypedSyncAccountScope scope, CancellationToken ct) =>
+        CopyInitial(backup.Types, backup.List, AccountSpaceKey(scope), ct);
+
+    int CopyInitial(IReadOnlyList<TypeDef> source, Func<string, IReadOnlyList<EntityView>> list,
+        string? expectedAccount, CancellationToken ct)
+    {
         List<DataOp> ops;
         int inserted;
+        bool committed;
         lock (_gate)
         {
-            if (_working.Types.Count > 0 || _journal.Pending.Count > 0 || _journal.Cursor is not null || local.Types.Count == 0) return 0;
+            ct.ThrowIfCancellationRequested();
+            var empty = _working.Types.Count == 0 && _journal.Pending.Count == 0;
+            if (expectedAccount == null)
+            {
+                if (!empty || _journal.Cursor is not null || source.Count == 0) return 0;
+            }
+            // A first successful empty pull already has a cursor. Preserve it. Any data,
+            // notice or prior transaction disqualifies this destination, including a retry.
+            else if (!empty || _journal.Space != expectedAccount || _otherSpace || _needsRebuild ||
+                _working.Seq != 0 || _confirmed.Seq != 0 || _journal.Notices.Count > 0 || source.Count == 0)
+                throw new DataStoreException(DataErrorCode.Constraint,
+                    "O cofre da conta precisa estar sem tabelas ou alterações de tabela anteriores.");
             // a type that others point to comes first, so references find their record inside the same transaction. Types that point
             // at each other (a cycle made by a migration) cannot all come first: the one taken out of the cycle is created without its
             // references to types not created yet, and those fields are added by a migration once every type exists, before any record.
             var order = new List<TypeDef>();
             var deferred = new List<(string Type, List<FieldDef> Fields)>();
-            var left = local.Types.ToList();
+            var left = source.ToList();
             while (left.Count > 0)
             {
                 bool Pending(FieldDef f, TypeDef of) => f.Kind == FieldKind.Reference && f.RefType != of.Name && left.Any(l => l.Name == f.RefType);
@@ -228,12 +250,12 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             foreach (var (type, fields) in deferred)
                 ops.Add(DataOp.Migrate(type, 1, fields.Select(f => new MigrationStep(MigrationKind.AddField, f)).ToList(),
                     "adopt:" + ReplicaId + ":type:" + type + ":refs"));
-            order = order.Select(t => local.Types.First(l => l.Name == t.Name)).ToList();   // records are placed with the whole shape
+            order = order.Select(t => source.First(l => l.Name == t.Name)).ToList();   // records are placed with the whole shape
 
             // records in dependency order (depth first: what a record points to goes in before it)
             var types = order.ToDictionary(t => t.Name);
             var all = new Dictionary<(string Type, string Id), EntityView>();
-            foreach (var t in order) foreach (var e in local.List(t.Name)) all[(t.Name, e.Id)] = e;
+            foreach (var t in order) foreach (var e in list(t.Name)) all[(t.Name, e.Id)] = e;
             var state = new Dictionary<(string, string), int>();   // 1 = being placed, 2 = placed
             var later = new List<(string Type, string Id, string Field, JsonNode? Value)>();
             void Place((string Type, string Id) key)
@@ -262,8 +284,10 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
             foreach (var g in later.GroupBy(l => (l.Type, l.Id)))
                 ops.Add(DataOp.Update(g.Key.Type, g.Key.Id, 1, g.ToDictionary(x => x.Field, x => (object?)x.Value),
                     "adopt:" + ReplicaId + ":" + g.Key.Type + ":" + g.Key.Id + ":refs"));
+            ct.ThrowIfCancellationRequested();
+            committed = CommitLocal(ops, splittable: true).Seq > 0;
         }
-        if (CommitLocal(ops, splittable: true).Seq > 0) Committed?.Invoke();
+        if (committed) Committed?.Invoke();
         return inserted;
     }
 

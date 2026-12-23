@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import runpy
 import unittest
+import zipfile
 
 PROBE = runpy.run_path(str(Path(__file__).with_name("probe-abihub-transition.py")))
 Refused = PROBE["Refused"]
@@ -83,6 +84,34 @@ class AccountUpdate(unittest.TestCase):
                               profile_sha256=sha(fixture.profile), assetlinks=str(fixture.dal),
                               assetlinks_origin=f"https://{verifier['HOST']}", assetlinks_sha256=sha(fixture.dal),
                               **{name: str(fixture.root / name) for name in ("aapt2", "apksigner", "apkanalyzer")})
+
+    def test_account_install_requires_the_two_signed_profiles_and_android_verification(self):
+        args = self.args
+        sync = b"https://sync.example/|test-instance\n"
+        args.sync_sha256 = hashlib.sha256(sync).hexdigest()
+        with zipfile.ZipFile(args.apk, "w") as apk:
+            apk.write(args.profile, "assets/numa/NumaAndroid.profile")
+            apk.writestr("assets/numa/NumaSync.profile", sync)
+        args.numa_sha256 = hashlib.sha256(args.apk.read_bytes()).hexdigest()
+        package_path = f"/data/app/~~fixture==/{self.package}-local==/base.apk"
+        host = args.assetlinks_origin.split("//")[1]
+        states = f"  {host}: verified\n"
+
+        def shell(*command):
+            return {("pm", "path", self.package): f"package:{package_path}\n",
+                    ("pm", "get-app-links", self.package): states,
+                    ("sha256sum", package_path): f"{args.numa_sha256}  {package_path}\n"}[command]
+
+        check = PROBE["installed_record"]
+        evidence = check(args, shell)
+        self.assertEqual((args.numa_sha256, args.sync_sha256, host),
+                         (evidence["apk"], evidence["NumaSync.profile"], evidence["verified"]))
+        for states in (f"{host}: selected", "other.example: verified", f"{host}: verified\n{host}: none"):
+            with self.subTest(state=states), self.assertRaisesRegex(Refused, "App Link"):
+                check(args, shell)
+        args.sync_sha256 = "f" * 64
+        with self.assertRaisesRegex(Refused, "NumaSync.profile"):
+            check(args, self.fail)
 
     def test_verifies_both_artifacts_and_installed_before_and_after(self):
         current = self.args.previous_sha256

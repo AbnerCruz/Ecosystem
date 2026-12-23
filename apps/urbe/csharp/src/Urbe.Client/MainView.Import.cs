@@ -37,29 +37,45 @@ public sealed partial class MainView
             await Dialogs.AlertAsync("Importar", NoVaultMessage);
             return;
         }
+        var generation = _tablesGeneration;
         _importBusy = true;
         try
         {
             List<DialogItem> options =
             [
                 new DialogItem("Arquivos", UrbeTheme.Icons.Upload, "Selecione um ou vários arquivos. O Numa identifica automaticamente o conteúdo."),
-                new DialogItem("Pasta inteira", UrbeTheme.Icons.Folder, "Selecione um vault ou uma pasta com seus documentos.")
+                new DialogItem("Pasta inteira", UrbeTheme.Icons.Folder, IsAccountImport
+                    ? "Revise quais notas e anexos de uma pasta local serão copiados para a conta."
+                    : "Selecione um vault ou uma pasta com seus documentos.")
             ];
             if (CanRestoreToDevice)
                 options.Add(new DialogItem("Restaurar em nova pasta", UrbeTheme.Icons.Restore,
                     "Escolha um ZIP do Numa e uma pasta local para criar outro cofre com as notas e tabelas."));
+            int? copyTables = null;
+            if (_accountTables is { Notes: not null } session && Current(session))
+            {
+                copyTables = options.Count;
+                options.Add(new DialogItem("Copiar tabelas de um backup", UrbeTheme.Icons.Upload,
+                    "Trazer tabelas de um ZIP para a Conta Abi, sem substituir tabelas existentes."));
+            }
             var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);
             if (mode is null) return;
             ImportSelection? selection;
-            try { selection = await PickImportAsync(mode == 1, mode == 2); }
+            try { selection = await PickImportAsync(mode == 1, mode == 2 || mode == copyTables); }
             catch (Exception ex)
             {
                 await Dialogs.AlertAsync("Não foi possível abrir a seleção", StorageProblems.Explain(ex));
                 return;
             }
             if (selection is null) return;
-            if (mode == 2) await RestoreLocalCopyAsync(selection);
-            else await ImportSelectionAsync(selection, folder);
+            if (mode == copyTables)
+            {
+                if (generation == _tablesGeneration) await CopyAccountTablesAsync(selection);
+                else ShowLifeNotice("O cofre mudou. Selecione o backup novamente.");
+            }
+            else if (mode == 2) await RestoreLocalCopyAsync(selection);
+            else if (generation == _tablesGeneration) await ImportSelectionAsync(selection, folder);
+            else ShowLifeNotice("O cofre mudou. Selecione os arquivos novamente.");
         }
         finally { _importBusy = false; }
     }
@@ -72,6 +88,7 @@ public sealed partial class MainView
             await Dialogs.AlertAsync("Nenhum arquivo encontrado", "A seleção está vazia. Escolha uma pasta com documentos ou um backup.");
             return;
         }
+        var generation = _tablesGeneration;
         ImportInspection inspection;
         try
         {
@@ -98,6 +115,16 @@ public sealed partial class MainView
         catch (InvalidDataException ex)
         {
             await Dialogs.AlertAsync("Não foi possível importar", StorageProblems.Explain(ex));
+            return;
+        }
+        if (generation != _tablesGeneration)
+        {
+            ShowLifeNotice("O cofre mudou. Selecione os arquivos novamente.");
+            return;
+        }
+        if (IsAccountImport)
+        {
+            await CopyIntoAccountAsync(inspection, folder);
             return;
         }
         if (inspection.Kind != ImportKind.Documents)
@@ -140,11 +167,17 @@ public sealed partial class MainView
             ShowLifeNotice("Importação cancelada.");
             return;
         }
+        if (generation != _tablesGeneration)
+        {
+            ShowLifeNotice("O cofre mudou. Selecione os arquivos novamente.");
+            return;
+        }
         int written = 0, total = plan.New.Count + plan.Attachments.Count;
         try
         {
             foreach (var (path, content) in plan.New)
             {
+                if (generation != _tablesGeneration || IsAccountImport) throw new InvalidOperationException("O cofre mudou.");
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
                 // the one mutation path (NUM-R16): verified write, document, event; the plan holds only paths that are not in the vault
                 await Mutations.ApplyAsync(new Urbe.Core.Mutation.NoteMutation(path, content, Urbe.Core.Mutation.MutationActor.Person, Urbe.Core.Mutation.MutationMode.Create));
@@ -153,10 +186,9 @@ public sealed partial class MainView
             if (plan.New.Count > 0) RefreshNotes();
             foreach (var (path, bytes) in plan.Attachments)
             {
+                if (generation != _tablesGeneration || IsAccountImport) throw new InvalidOperationException("O cofre mudou.");
                 if (written % 10 == 0) ShowLifeNotice($"Importando {written} de {total}…");
-                await EnsureFolderAsync(DirOf(path));
-                await _vault!.CreateBinaryFileAsync(path, bytes);
-                _attachments.Add(path);
+                await CreateImportedAttachmentAsync(path, bytes, CancellationToken.None);
                 written++;
             }
             if (plan.Attachments.Count > 0) RefreshNotes();
@@ -170,6 +202,16 @@ public sealed partial class MainView
         ShowLifeNotice($"Importação concluída. {written} arquivo(s) gravado(s); {plan.Unchanged} preservado(s), sem nova gravação.");
     }
 
+    private async Task CreateImportedAttachmentAsync(string path, byte[] bytes, CancellationToken token)
+    {
+        var storage = _vault!;
+        await EnsureFolderAsync(DirOf(path));
+        token.ThrowIfCancellationRequested();
+        if (storage != _vault) throw new InvalidOperationException("O cofre mudou.");
+        await CreateAccountAttachmentAsync(path, bytes, token: token);
+        if (storage == _vault) _attachments.Add(path);
+    }
+
     /// <summary>
     /// app.js importarEntradasDestino for a vault, an export or a backup: confirm, write the pending note, the notes'
     /// record and history, stop the record's saves, plan against the vault as it is on disk, confirm the replacements
@@ -179,6 +221,11 @@ public sealed partial class MainView
     /// </summary>
     private async Task RestoreSelectionAsync(ImportInspection inspection)
     {
+        if (IsAccountImport)
+        {
+            await Dialogs.AlertAsync("Backup local", "Use Restaurar em nova pasta para criar uma cópia local sem substituir o cofre da conta.");
+            return;
+        }
         if (_vault?.ImportStorage is not { } storage || _snapshot is null)
         {
             await Dialogs.AlertAsync("Não foi possível importar", NoVaultMessage);
@@ -189,11 +236,13 @@ public sealed partial class MainView
             await Dialogs.AlertAsync("Não foi possível importar", "O vault atual está protegido. Nenhum dado será alterado.");
             return;
         }
+        var generation = _tablesGeneration;
         if (!await Dialogs.ConfirmAsync("Vault para restauração", $"{inspection.DocumentCount} documento(s) e {inspection.AssetCount} arquivo(s). O vault de origem será restaurado com suas notas e metadados. Um backup do vault atual será preservado.", "Continuar"))
         {
             ShowLifeNotice("Importação cancelada.");
             return;
         }
+        if (generation != _tablesGeneration || IsAccountImport) return;
         bool suspended = false;
         try
         {
@@ -223,6 +272,7 @@ public sealed partial class MainView
                 }
                 plan = ImportPipeline.Plan(inspection, current, revision, plan.Conflicts.ToDictionary(c => c.Path, _ => ImportConflictChoice.Replace, StringComparer.OrdinalIgnoreCase));
             }
+            if (generation != _tablesGeneration || IsAccountImport) return;
             ShowLifeNotice("Importando…");
             var result = await ImportPipeline.ExecuteAsync(plan, new ImportTransaction(storage));
             suspended = false;

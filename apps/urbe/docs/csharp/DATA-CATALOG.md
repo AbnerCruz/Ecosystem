@@ -4,6 +4,14 @@ Autoridade de implementação: `Urbe.Core/Assistant/AssistantStore.cs`. Este cat
 descreve a evolução do cliente C#; o catálogo em `docs/v2/discovery/` permanece
 congelado como evidência histórica do JavaScript e não recebe formatos nativos.
 
+## Conta Abi — cofre confirmado e cópias voluntárias (22/12/2026, ADR-0059 proposto)
+
+No perfil da Conta, `account-v1/<vínculo>/Notas` guarda os arquivos. O diretório privado irmão `queue` separa os diários por dono e geração. Sair da conta mantém os arquivos e as pendências nessa área. O seletor de importação não os transfere a outro titular.
+
+* `notes/journal.json` admite a intenção de renomear ou excluir (`preparedMove`), a revisão anterior à exclusão (`deletedFrom`) e autoria de origem opcional em conflitos. Só a confirmação de uma operação local completa sua intenção. A ausência isolada de arquivo não inicia exclusão.
+* `attachments/journal.json` e seus conteúdos por hash registram apenas criações pelo aplicativo. No Sync, `numa.blob:<id>` transporta blocos de até 192 KiB antes da codificação base64. O registro final `numa.attachment` usa corpo `numa.attachment/1`, tamanho e SHA-256. A fila preserva IDs para retomar após perda de recibo. O receptor só cria um arquivo após validar o conjunto.
+* `tables/sync.json` usa o formato existente. Uma importação explícita de banco verificado copia tipos, linhas e referências para a primeira transação local. Mantém os identificadores de linha. O histórico da origem permanece na cópia original.
+
 ## Urbe C# — espaços por agente (25/10/2026, ADR-0041)
 
 Configuração privada atual `AssistantStore/config.json`: campos aditivos

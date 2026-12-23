@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-ativacao-decisao-direta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T20:47:12Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-u1d-activation",
+  "base_commit": "7f85258157344e41217329055b71093312d303f9",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1240",
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "architecture"
+    ],
+    "reason": "Reconhecer exclusivamente a resposta direta persistida DEC-0078 no guard de habilitação, sem mudar a aprovação de identidade no catálogo."
+  },
+  "files_changed": [
+    "platform/eco-sync/ops/activate-numa.py",
+    "platform/eco-sync/ops/test-activate-numa.py",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "work_completed": [
+    "Aceita o registro canônico específico da DEC-0078 aprovado diretamente, conforme communication.md §9, com opção, data, autor, resposta e URL exatos, sem fingir portal.",
+    "Mantém a exigência original da decisão do catálogo, inclusive hash da identidade privada, e acrescenta fixture de recusas."
+  ],
+  "verification": [
+    {
+      "check": "Sintaxe Python e guarda da decisão",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compile dos dois arquivos Python e 12 casos puros com a função candidata, registro real preparado e fake Path: aceita resposta exata e portal; recusa registros alterados, data/estado/caminho divergentes e resposta direta ao catálogo. Sem escrita de arquivo, operação IdP ou rede. A suíte do PR ainda não foi executada."
+    }
+  ],
+  "known_issues": [
+    "Este patch não integra a decisão, não cria identidade ativa do catálogo nem aprova a habilitação real. A autoridade só pode ser usada após registro da DEC e revisão oficial. Fixture nova deve ser rodados no checkout integrado."
+  ],
+  "blockers": [
+    "Reconciliar #1240 com #1239 aprovado e executar checks. Ainda são exigidos pin do catálogo, perfis revisados, TLS, App Link instalado e recibo do Android."
+  ],
+  "next_actions": [
+    "Aplicar no branch exato se ainda vigente, ou reconciliar sem perder alterações do #1239; executar tests/P11Numa e ops/test-activate-numa.py e encaminhar pelo integrador."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/decisions.json",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Patch e contraprovas documentados sem supor integração."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Exige a resposta direta específica persistida e não texto livre."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Não altera alternativa DEC-0078 nem substitui fluxo normativo."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Catálogo e autorização operacional permanecem com condições anteriores; não concede dados."
+    }
+  ]
+}

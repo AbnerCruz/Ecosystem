@@ -30,7 +30,8 @@ public sealed partial class MainView : IChatAttachmentVault
             string decoded = "";
             if (isText && !Urbe.Core.Assistant.AssistantTextAttachments.TryDecode(path, bytes!, out decoded, out var reason))
                 throw new InvalidDataException("Texto anexado inválido: " + reason);
-            await _vault!.CreateImportedFileAsync(path, bytes!);
+            if (isText) await _vault!.CreateImportedFileAsync(path, bytes!);
+            else await CreateAccountAttachmentAsync(path, bytes!, imported: true);
             if (isText)
             {
                 _contents[path] = decoded;

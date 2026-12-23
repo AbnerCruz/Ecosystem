@@ -317,7 +317,7 @@ public sealed partial class MainView : IAssistantApp
         RequireWritable();
         if (((IAssistantApp)this).FileExists(path)) throw new InvalidOperationException("Já existe " + path + ".");
         await EnsureFolderAsync(DirOf(path));
-        await _vault!.CreateBinaryFileAsync(path, bytes);
+        await CreateAccountAttachmentAsync(path, bytes);
         _attachments.Add(path);
         RefreshNotes();
     }

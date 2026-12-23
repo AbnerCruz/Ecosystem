@@ -1104,7 +1104,7 @@ public sealed partial class MainView : Grid
     /// </summary>
     public async Task RenameNoteAsync(string path, string? typedName = null)
     {
-        if (_library is not { } library || _store?.Get(path) is null) return;
+        if (_library is not { } library || _store?.Get(path) is not { } selected) return;
         if (!VaultWritable)
         {
             await Dialogs.AlertAsync("Renomear", "Abra a pasta do seu vault (Configurações → Pasta no dispositivo) para renomear notas.");
@@ -1112,7 +1112,7 @@ public sealed partial class MainView : Grid
         }
         var typed = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Renomear", Label: "Nome do arquivo",
             Value: NoteLibrary.FullNoteName(path), Hint: "Mantenha a extensão (.md, .txt, .html…) para preservar o tipo.", Confirm: "Renomear"));
-        if (typed is null) return;
+        if (typed is null || _library != library || !SelectedNoteUnchanged(selected)) return;
         var plan = library.PlanRename(path, typed);
         var editing = Editor.IsVisible && Editor.Current?.Path == path;
         if (editing && Editor.HasChanges && !await Editor.SaveAsync())
@@ -1121,10 +1121,11 @@ public sealed partial class MainView : Grid
             return;
         }
         if (string.Equals(plan.Path, path, StringComparison.Ordinal)) return;
-        var text = _contents.GetValueOrDefault(path) ?? _store.Get(path)?.Content;
+        if (_store.Get(path) is not { } source || _vault is not { } storage || _library != library) return;
+        var text = _contents.GetValueOrDefault(path, source.Content);
         bool caseOnly = string.Equals(plan.Path, path, StringComparison.OrdinalIgnoreCase);
-        if (!await WriteOrAskAsync("Não foi possível renomear", () => _vault!.MoveTextFileAsync(path, plan.Path),
-                async () => !caseOnly && text is not null && await OnDiskAsync(plan.Path) == text && await OnDiskAsync(path) is null))
+        if (!await WriteNoteMoveAsync(source, plan.Path, 0, "Não foi possível renomear", () => storage.MoveTextFileAsync(path, plan.Path),
+                async () => !caseOnly && await OnDiskAsync(plan.Path) == text && await OnDiskAsync(path) is null))
             return;
         if (_contents.Remove(path, out var content)) _contents[plan.Path] = content;
         // aplicarNomeCompletoNota: the same document at the new path, modified today
@@ -1151,8 +1152,9 @@ public sealed partial class MainView : Grid
     /// </summary>
     public async Task<bool> DeleteNoteAsync(string path, bool confirmed = false)
     {
-        if (_store?.Get(path) is null) return false;
-        if (!VaultWritable)
+        if (_store?.Get(path) is not { } selected) return false;
+        var storage = _vault;
+        if (!VaultWritable || storage == null)
         {
             await Dialogs.AlertAsync("Excluir", "Abra a pasta do seu vault (Configurações → Pasta no dispositivo) para excluir notas.");
             return false;
@@ -1165,17 +1167,18 @@ public sealed partial class MainView : Grid
         if (!confirmed && !await Dialogs.ConfirmAsync("Mover para a lixeira?",
                 "“" + NoteLibrary.FullNoteName(path) + "” poderá ser restaurada pela Lixeira, em Notas.", "Mover para a lixeira", danger: true))
             return false;
+        if (_vault != storage || !SelectedNoteUnchanged(selected)) return false;
         var editing = Editor.IsVisible && Editor.Current?.Path == path;
         if (editing && Editor.HasChanges && !await Editor.SaveAsync())
         {
             await Dialogs.AlertAsync("Não foi possível excluir", "A nota tem alterações que não foram salvas no vault.");
             return false;
         }
-        if (_store.Get(path) is not { } doc) return false;
+        if (_vault != storage || _store.Get(path) is not { } doc || doc.Id != selected.Id) return false;
         // the trash as it will be: nothing changes in memory until the vault holds it
         long now = Now;
         // the storage writes the trash, then removes the file: both on the disk means it is in the trash
-        if (!await WriteOrAskAsync("Não foi possível mover para a lixeira", () => _vault!.TrashTextFileAsync(path, _trash.ExportWith(doc, now)),
+        if (!await WriteNoteMoveAsync(doc, null, now, "Não foi possível mover para a lixeira", () => storage.TrashTextFileAsync(path, _trash.ExportWith(doc, now)),
                 async () => await OnDiskAsync(path) is null && await TrashOnDiskHoldsAsync(doc.Id)))
             return false;
         _trash.Trash(_store, doc.Id, now, "explorer.delete");
@@ -1593,7 +1596,16 @@ public sealed partial class MainView : Grid
             var impact = docs.Select(d => NoteUsage.Summary(usage[d.Id])).OfType<string>().ToList();
             if (impact.Count > 0) message += "\n\n" + string.Join("\n", impact.Take(3)) + "\nEsses itens vão mostrar a fonte como indisponível até você restaurar a nota.";
         }
+        var bound = _accountTables;
+        var single = bound?.Notes != null && notes.Count == 1 && folders.Count == 0 && files.Count == 0
+            ? _store?.Get(notes[0]) : null;
         if (!await Dialogs.ConfirmAsync(title, message, folders.Count > 0 || files.Count > 0 ? "Excluir" : "Mover para a lixeira", danger: true)) return;
+        if (single != null)
+        {
+            if (Current(bound!) && SelectedNoteUnchanged(single) && await DeleteNoteAsync(single.Path, confirmed: true))
+                Explorer.ClearSelection();
+            return;
+        }
         await InBatchAsync(notes.Count + folders.Sum(f => NoteLibrary.FolderDocuments(_store!, f).Count), async () =>
         {
             foreach (var f in folders)

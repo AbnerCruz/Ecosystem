@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-u1d-ativacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T19:41:49Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-u1d-activation",
+  "base_commit": "03797cbd351fc9b1b4a2d5e62ebe160372e344bf",
+  "commit": "a1391787d25e7379087124a1641466791893f03b",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "architecture"
+    ],
+    "reason": "Dados do titular, migração voluntária, autoridade do cliente e habilitação no realm existente."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountAttachments.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountMigration.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountNoteMoves.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Assistant.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AssistantAttachments.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountAttachmentJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountNoteJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncRecords.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountAttachmentUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountMigrationUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountNoteMovesUiTests.cs",
+    "apps/urbe/docs/csharp/DATA-CATALOG.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/activate-numa.py",
+    "platform/eco-sync/ops/test-activate-numa.py",
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/probe-abihub-transition.py",
+    "tests/P11Numa/probe-open-sync.py",
+    "tests/P11Numa/test-probe-abihub-transition.py"
+  ],
+  "work_completed": [
+    "Adicionada verificação dos dois perfis públicos no APK assinado e do domínio realmente verificado no Android. A operação valida a composição, catálogo, recibo e rotas antes de permitir habilitar apenas o UUID existente.",
+    "Importação de notas e anexos da pasta confirmada e de tabelas verificadas do ZIP em destino vazio, sem assumir dados locais antigos. Registros de anexo em blocos conferidos no transporte existente.",
+    "Renomeação e exclusão de notas individuais no diário da conta. A revisão concorrente é preservada separadamente e o conflito não provoca nova exclusão ao reabrir.",
+    "Reconhecimento somente da origem de migração do APK beta.82 na sonda. Mantidos o canal existente e a exigência de emissão separada para Conta Abi."
+  ],
+  "verification": [
+    {
+      "check": "Preparação de ativação, perfil e recusa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4e24cc1d6b1c7394cf06d9a8cc4c2688951b95d0",
+      "evidence": "Cinco casos de platform/eco-sync/ops/test-activate-numa.py com diretório e administração simulados, incluindo tentativa ambígua e desativação confirmada. Dois casos de registro desativado e dois da sonda de instalação exercitaram repetição, divergência, associação Android manual e perfis incompatíveis. Nenhum serviço externo foi configurado."
+    },
+    {
+      "check": "Cliente Numa Release, local e com Conta",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4351faf585ea40176c19956e4f2d634ae73efe58",
+      "evidence": "Compilação Linux x64 do cliente com e sem composição da Conta, sem erros ou avisos. Os sete casos AccountImport_*, AccountAttachment_* e P25_NotePath* em Urbe.Client.Tests passaram sem omissões na interface Avalonia headless. Incluem colisão, perda de permissão, recibo perdido e recuperação de exclusão."
+    },
+    {
+      "check": "Dois cofres do Numa e o serviço Eco Sync por HTTPS local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4351faf585ea40176c19956e4f2d634ae73efe58",
+      "evidence": "P25_VaultToAccountAcrossTwoDevices e P25_AccountConflictAfterLocalRestore passaram. Numa com PKCE sintético e SQLite real do Sync, DLL da distribuição Linux de árvore eb984094. Uma nota, uma transação, seis blocos e manifesto deram nove recibos. Segundo cofre conferiu 1100000 bytes após reabrir. Renomear e excluir preservaram a identidade e a lixeira. Em outro cenário o ZIP restaurado ficou local até confirmação e a exclusão concorrente preservou uma cópia visível da edição remota, sem reenvio."
+    },
+    {
+      "check": "Identidade da beta.82 para transição",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a1391787d25e7379087124a1641466791893f03b",
+      "evidence": "Release oficial urbe-csharp-v2.0.0-beta.82, ativo 923446521. SHA-256 b963aaafd3fe6f5fa2b0262e899ff9ad0cba9c0be3d99f639503eb9388599f59 conferido contra o release e o SHA256SUMS.txt. verify_beta_update com AAPT2 e apksigner 37 conferiu pacote app.urbe.csharp, código 2000082 superior a 2000079 e único certificado da beta. Nenhuma instalação."
+    }
+  ],
+  "known_issues": [
+    "Validação humana e Android instalado não executados. Linux usa janelas Avalonia headless, seletores injetados e identidade sintética. O emissor, App Link, Keystore, SAF, reinício do aparelho, autorização individual, proxy e restauração fora da VPS continuam sem prova operacional.",
+    "A criação de anexos até 32 MiB não implementa edição binária, renomeação ou exclusão do próprio anexo. As alterações de caminho e conflito aqui referem-se a notas de texto individuais. A reconciliação entre gerações após recuperação não foi habilitada.",
+    "O backup permanece local. Não há adoção automática de dados antigos, mesclagem de tabelas ocupadas, mudança da assinatura da beta ou ativação do canal normal."
+  ],
+  "blockers": [
+    "DEC-0078 pendente e ADR-0059 proposto. Falta a decisão específica de identidade de distribuição do Numa no catálogo do AbiHub. A assinatura pública da beta não supre o registro.",
+    "Faltam perfis revisados com pacote, certificado, cliente, audiência, retorno HTTPS, origem e instância do Sync. Uso real depende de associação Android e de autorização independente para titular, espaço e cofre."
+  ],
+  "next_actions": [
+    "Submeter o delta sobre o histórico do serviço #1239 à revisão oficial. Manter os heads remotos e a autoridade de integração.",
+    "Com decisões e emissão próprias, conferir o APK da Biblioteca conforme tests/P11Numa/README.md e executar o procedimento em platform/eco-sync/ops/SERVICO.md apenas pelo operador habilitado. Comprovar SSO, migração e sincronização em dois aparelhos com a origem preservada."
+  ],
+  "decisions_required": [
+    "DEC-0078"
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/decisions.json",
+    "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+    "docs/governance/responses/DEC-0074.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/urbe/AGENTS.md",
+    "docs/architecture/hub-android-products.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Base, SHA do código, artefato, ensaios e limites estão separados para a integração oficial."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053 rege a base de laboratório. A proposta ADR-0059 e a composição da DEC-0074 exigem revisão operacional e não foram promovidas pelo kit."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Nenhuma alteração em versão, assinatura, publicação, workflow ou integrador."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Emissor, audiência, sessão, domínio, titular, cofre e geração são conferidos. A ativação não cria uma concessão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A escolha de dados locais exige confirmação do titular. A cópia não substitui arquivos e a confirmação de texto não confirma os bytes do anexo."
+    }
+  ]
+}

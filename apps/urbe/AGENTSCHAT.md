@@ -1,3 +1,8 @@
+### 2026-12-22 — Codex — ECO-1107 U1-D · Cópia para a Conta Abi e conflitos
+
+- A cópia de dados locais exige confirmação no cofre vinculado. O mesmo despachante leva anexos em blocos verificados, a primeira transação de tabelas e as revisões de nota, inclusive renomeação e exclusão.
+- Duas janelas do Numa em Linux com Eco Sync HTTPS local e identidade sintética confirmaram a chegada de 1.100.000 bytes íntegros e a preservação de uma edição remota diante de exclusão offline. Android, assinatura, habilitação do realm, backup externo e validação humana permanecem pendentes. Handoff HO-20261222-numa-u1d-ativacao.
+
 ### 2026-12-22 — Codex — ECO-1107 P25/P60 · Retomada com o Numa aberto
 
 - O perfil Android da Conta observa a disponibilidade da rede padrão no primeiro plano. O mesmo despachante reúne os avisos e as gravações, confirma o vínculo a cada operação e espaça a leitura incremental do cofre aberto. A beta segue sem ativar a Conta.

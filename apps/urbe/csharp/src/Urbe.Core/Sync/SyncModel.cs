@@ -38,10 +38,19 @@ public sealed record SyncOperation(
 }
 
 /// <summary>What this replica knows of one note at the authority: the revision it applied (or acknowledged), and its path.</summary>
-public sealed record NoteSyncState(string Revision, string Path, bool Deleted, long Seq);
+public sealed record NoteSyncState(string Revision, string Path, bool Deleted, long Seq)
+{
+    // B2: never infer the deletion basis for legacy rows or from a later remote head.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeletedFrom { get; init; }
+}
 
 /// <summary>A delta that arrived while the note had local pending work; applied when that work is settled.</summary>
-public sealed record IncomingDelta(long Seq, string Revision, string Path, bool Deleted, string? ContentHash);
+public sealed record IncomingDelta(long Seq, string Revision, string Path, bool Deleted, string? ContentHash)
+{
+    // Optional in wire v1. Older rows do not identify an author.
+    public string? Author { get; init; }
+}
 
 /// <summary>Revisions are content addressed (SHA-256), so a chain of local edits can predict its own bases.</summary>
 public static class SyncRevision
@@ -96,7 +105,10 @@ public abstract record SyncPushResult
 }
 
 /// <summary>One change in the authority's ordered stream. <see cref="Content"/> is null for a tombstone.</summary>
-public sealed record SyncDelta(long Seq, string NoteId, string Revision, string Path, bool Deleted, string? Content);
+public sealed record SyncDelta(long Seq, string NoteId, string Revision, string Path, bool Deleted, string? Content)
+{
+    public string? Author { get; init; }
+}
 
 public sealed record SyncPullPage(IReadOnlyList<SyncDelta> Deltas, string? NextCursor, bool HasMore);
 

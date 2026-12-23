@@ -21,7 +21,11 @@ public abstract record RecordPushResult
 }
 
 /// <summary>One change of one record type. <see cref="Body"/> is null for a tombstone.</summary>
-public sealed record RecordDelta(long Seq, string RecordType, string RecordId, string Revision, string? Key, bool Deleted, string? Body);
+public sealed record RecordDelta(long Seq, string RecordType, string RecordId, string Revision, string? Key, bool Deleted, string? Body)
+{
+    /// <summary>Only the optional principal stamped by the authority on a pulled record.</summary>
+    public string? Author { get; init; }
+}
 
 public sealed record RecordPage(IReadOnlyList<RecordDelta> Deltas, string? NextCursor, bool HasMore);
 
