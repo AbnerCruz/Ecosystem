@@ -152,13 +152,13 @@ public sealed partial class HeadlessUiTests
                 await PickFromNotesMenu(view, "Importar arquivos", async () =>
                 {
                     ClickButtonWithText(view.Dialogs, "Arquivos");
-                    await Task.Delay(50);
-                    Dispatcher.UIThread.RunJobs();
+                    // Import planning includes asynchronous vault reads. Wait for the real confirmation dialog.
+                    await UntilDialogSays(view, "Continuar");
                     ClickButtonWithText(view.Dialogs, "Continuar");
-                    await Task.Delay(300);
-                    Dispatcher.UIThread.RunJobs();
                 });
                 Assert.Equal(sealedText, Disk("I.md"));
+                Assert.Equal(stripped, Disk("I (importado).md"));
+                Assert.Equal("junto\n", Disk("Junto.md"));
                 window.Close();
                 return true;
             }
