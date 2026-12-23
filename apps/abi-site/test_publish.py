@@ -123,6 +123,40 @@ class PublicationTests(unittest.TestCase):
                                              self.records.get, self.get))
         self.assertEqual([404, 200], [s for path, s, _ in self.history if path == '/Abihub.apk'])
 
+    def test_first_public_code_nine_can_start_from_blank_without_update_pair(self):
+        self.signed.write_bytes(b'first public alpha fixture')
+        os.environ['PILOT_CODE'] = '9'
+        evidence = p.prepare(self.signed, self.work)
+        approval = p.Approval('public-alpha-9', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        self.assertEqual(evidence.sha256,
+                         p.activate(self.base, self.incoming, approval,
+                                    self.records.get, self.get))
+
+    def test_blank_site_does_not_turn_code_above_nine_into_clean_install(self):
+        self.signed.write_bytes(b'candidate after public alpha fixture')
+        os.environ['PILOT_CODE'] = '10'
+        evidence = p.prepare(self.signed, self.work)
+        approval = p.Approval('candidate-10-without-upgrade', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        with self.assertRaisesRegex(p.Refused, 'Missing update evidence'):
+            p.activate(self.base, self.incoming, approval,
+                       self.records.get, self.get)
+        self.assert_offline_download()
+
+    def test_direct_activation_cannot_assume_a_predecessor_on_a_blank_site(self):
+        os.environ['PILOT_CODE'] = '10'
+        evidence = replace(p.prepare(self.signed, self.work),
+                           upgrade_from_sha256='b' * 64, upgrade_approval_reference='fixture-10')
+        approval = p.Approval('fixture-10', evidence)
+        self.records[evidence.sha256] = approval
+        self.upload(p._read(self.work / 'public'))
+        with self.assertRaises(p.Refused):
+            p.activate(self.base, self.incoming, approval, self.records.get, self.get)
+        self.assert_offline_download()
+
     def upload(self, files):
         self.incoming.mkdir()
         for name, data in files.items():
@@ -351,9 +385,63 @@ class PublicationTests(unittest.TestCase):
         self.incoming = self.incoming.with_name('incoming-next')
         os.environ['PILOT_CODE'] = '8'
         self.evidence = p.prepare(self.signed, self.work)
+        self.evidence = replace(
+            self.evidence,
+            upgrade_from_sha256=DIGEST,
+            upgrade_approval_reference='next-fixture',
+        )
         self.records[self.evidence.sha256] = p.Approval('next-fixture', self.evidence)
         self.upload(p._read(self.work / 'public'))
         return previous
+
+    def test_update_requires_distinct_manual_decision_bound_to_active_bytes(self):
+        self.review()
+        self.publish()
+        previous = p._read(self.live)
+        self.signed.write_bytes(b'next release')
+        next_work = self.work.with_name('bench-next-proof')
+        next_incoming = self.incoming.with_name('incoming-next-proof')
+        os.environ['PILOT_CODE'] = '8'
+        candidate = p.prepare(self.signed, next_work)
+
+        for change in (
+            {},
+            {'upgrade_from_sha256': 'f' * 64,
+             'upgrade_approval_reference': 'next-proof'},
+            {'upgrade_from_sha256': DIGEST,
+             'upgrade_approval_reference': 'unregistered-decision'},
+        ):
+            evidence = replace(candidate, **change)
+            approval = p.Approval('next-proof', evidence)
+            self.records[evidence.sha256] = approval
+            self.incoming = next_incoming
+            if not self.incoming.exists():
+                self.upload(p._read(next_work / 'public'))
+            with self.subTest(change=change), self.assertRaises(p.Refused):
+                p.activate(self.base, self.incoming, approval, self.records.get, self.get)
+            self.assertEqual(previous, p._read(self.live))
+
+        replayed = replace(
+            candidate,
+            upgrade_from_sha256=DIGEST,
+            upgrade_approval_reference=self.record.reference,
+        )
+        replayed_approval = p.Approval(self.record.reference, replayed)
+        self.records[replayed.sha256] = replayed_approval
+        with self.assertRaisesRegex(p.Refused, 'No update proof'):
+            p.activate(self.base, self.incoming, replayed_approval,
+                       self.records.get, self.get)
+        self.assertEqual(previous, p._read(self.live))
+
+        evidence = replace(
+            candidate,
+            upgrade_from_sha256=DIGEST,
+            upgrade_approval_reference='next-proof',
+        )
+        approval = p.Approval('next-proof', evidence)
+        self.records[evidence.sha256] = approval
+        self.assertEqual(candidate.sha256,
+                         p.activate(self.base, self.incoming, approval, self.records.get, self.get))
 
     def test_revoked_before_update_withdraws_active_release_and_keeps_it_private(self):
         previous = self.prepare_update()

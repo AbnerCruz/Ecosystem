@@ -2,7 +2,7 @@
 
 Este kit prepara uma instância privada em diretório próprio. A entrada `numa-lab` continua restrita ao loopback. A [operação do Numa por socket Unix](SERVICO.md) usa uma revisão distinta, um processo sem privilégios e o proxy HTTPS autorizado. A preparação não registra um serviço no sistema, não configura o proxy, não escolhe porta e não admite tokens estáticos. A conta do operador deve ser a proprietária dos diretórios privados, sem privilégios de root.
 
-A aprovação do piloto de identidade com Keycloak e PostgreSQL não determina o banco de produção do Sync. A implementação exercitada aqui usa duas bases SQLite separadas. A publicação depende da decisão conjunta de implantação da [DEC-0074](../../../docs/governance/responses/DEC-0074.md) e da revisão do [ADR-0059](../../../docs/adr/0059-cofre-da-conta-abi-no-numa.md). O binário exige a autoridade instalada, com acesso ao banco atual, para restaurar uma cópia. Ele não resolve perda simultânea da autoridade e do backup.
+A [DEC-0078 A](../../../docs/governance/responses/DEC-0078.md) resolve a escolha conjunta exigida pela DEC-0074: Keycloak existente, duas bases SQLite separadas para o Sync e uma instância na Qnax sob TLS, conforme [ADR-0059](../../../docs/adr/0059-cofre-da-conta-abi-no-numa.md). A identidade exclusiva permanente também foi autorizada; publicação depende dos registros, backup externo e provas operacionais. O binário exige a autoridade instalada, com acesso ao banco atual, para restaurar uma cópia. Ele não resolve perda simultânea da autoridade e do backup.
 
 ## Gerar e conferir os bytes
 

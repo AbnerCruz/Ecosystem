@@ -2756,7 +2756,7 @@
     },
     {
       "id": "DEC-0078",
-      "status": "pending",
+      "status": "decided",
       "component": "ecosystem",
       "blocking": true,
       "title": "Eco Sync na Qnax com a Conta Abi e persistência dedicada",
@@ -2781,7 +2781,11 @@
         "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
         "docs/governance/responses/DEC-0074.md",
         "platform/eco-sync/ops/SERVICO.md"
-      ]
+      ],
+      "decision": "A — Adotar o conjunto para uma instância ativa (confirmada diretamente pelo proprietário no ChatGPT; registro https://github.com/AbnerCruz/Ecosystem/pull/1239#issuecomment-7966865592).",
+      "decidedAt": "2026-12-22",
+      "record": "docs/governance/responses/DEC-0078.md",
+      "consequencesApplied": false
     }
   ]
 }

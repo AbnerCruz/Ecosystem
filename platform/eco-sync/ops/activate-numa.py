@@ -31,13 +31,45 @@ def read_json(raw):
     return json.loads(raw, object_pairs_hook=OPS["unique"])
 
 
+DIRECT_DEC_0078_SOURCE = "https://github.com/AbnerCruz/Ecosystem/pull/1239#issuecomment-7966865592"
+
+
+def direct_dec0078(row, name, option, record_text):
+    """Accept only the canonical record of this specific direct owner response."""
+    if (name != "DEC-0078" or option != OPTION or row.get("decidedAt") != "2026-12-22"
+            or row.get("decision") != OPTION + " (confirmada diretamente pelo proprietário no ChatGPT; registro "
+                + DIRECT_DEC_0078_SOURCE + ")."):
+        return False
+    lines = record_text.splitlines()
+    if not lines or lines[0] != "# Resposta à DEC-0078 — alternativa A":
+        return False
+    expected = {
+        "- **Autor:**": "- **Autor:** Abner Cruz, proprietário.",
+        "- **Momento:**": "- **Momento:** 22/12/2026, 17h36 BRT.",
+        "- **Alternativa:**": "- **Alternativa:** A — Adotar o conjunto para uma instância ativa.",
+        "- **Resposta selecionada:**": "- **Resposta selecionada:** “Aprovo essa combinação definitiva”.",
+        "- **Registro da resposta:**": "- **Registro da resposta:** " + DIRECT_DEC_0078_SOURCE,
+    }
+    return all([line for line in lines if line.startswith(prefix)] == [value]
+               for prefix, value in expected.items())
+
+
 def decision(entries, name, option):
     rows = [d for d in entries if d["id"] == name]
     record = f"docs/governance/responses/{name}.md"
-    require(len(rows) == 1 and rows[0].get("status") == "decided" and rows[0].get("record") == record
-            and rows[0].get("decision", "").startswith(
-                "Alternativa A — " + option + " (escolhida pelo proprietário pelo portal; Issue ")
-            and (ROOT / record).is_file(), f"{name}: alternativa A sem aceite registrado para esta composição")
+    path = ROOT / record
+    failure = f"{name}: alternativa A sem aceite registrado para esta composição"
+    require(len(rows) == 1 and rows[0].get("status") == "decided"
+            and rows[0].get("record") == record and path.is_file(), failure)
+    row = rows[0]
+    if row.get("decision", "").startswith(
+            "Alternativa A — " + option + " (escolhida pelo proprietário pelo portal; Issue "):
+        return
+    # communication.md §9 permits a direct response, but only this exact
+    # DEC-0078 source and response have been recorded. Catalog approvals
+    # still require the same exact portal option and digest as before.
+    require(name == "DEC-0078" and not path.is_symlink()
+            and direct_dec0078(row, name, option, path.read_text("utf-8")), failure)
 
 
 def authority():

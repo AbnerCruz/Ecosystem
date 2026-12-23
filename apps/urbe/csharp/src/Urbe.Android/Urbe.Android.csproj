@@ -89,6 +89,42 @@
            '$(NumaReleaseSyncSha256)' != '$(_NumaObservedReleaseSyncSha256)')"
            Text="The production Numa Sync record must match its independently reviewed SHA-256." />
   </Target>
+  <!-- Account release is packaged without a signer; the isolated VPS applies the
+       authorized key afterwards. Keep the complete #1182 Android target order. -->
+  <Target Name="RequireUnsignedNumaRelease" BeforeTargets="PrepareForBuild"
+          Condition="'$(NumaIdentityRelease)' == 'true'">
+    <Error Condition="'$(Configuration)' != 'Release' or '$(_NumaNativeSignIn)' != 'true' or
+          '$(UrbeChannel)' != '' or '$(UrbeEmulatorBuild)' == 'true' or
+          '$(AndroidBuildApplicationPackage)' != 'false' or '$(AndroidPackageFormats)' != 'apk' or
+          '$(AndroidPackageFormat)' != 'apk' or '$(AndroidCreatePackagePerAbi)' != 'false' or
+          '$(RuntimeIdentifiers)' != 'android-arm64' or
+          ('$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != 'android-arm64') or
+          '$(EmbedAssembliesIntoApk)' != 'true' or '$(AndroidUseSharedRuntime)' != 'false'"
+           Text="Numa account packaging requires a standalone, non-beta, ARM64 Release APK, without application signing." />
+    <Error Condition="'$(AndroidKeyStore)' != 'true' or
+          '$(AndroidSigningKeyStore)$(AndroidSigningKeyAlias)$(AndroidSigningStorePass)$(AndroidSigningKeyPass)' != ''"
+           Text="Numa signing material is forbidden in the packaging environment." />
+  </Target>
+  <Target Name="_BeginUnsignedNumaRelease"
+          DependsOnTargets="RequireNumaIdentityReleaseProfile;ValidateNumaIdentityProfile;RequireUnsignedNumaRelease">
+    <Error Condition="'$(NumaIdentityRelease)' != 'true'"
+           Text="PackageUnsignedNumaRelease requires the reviewed account release profile." />
+  </Target>
+  <Target Name="_PrepareUnsignedNumaRelease"
+          DependsOnTargets="_BeginUnsignedNumaRelease;AndroidPrepareForBuild;_CategorizeAndroidLibraries;_CreatePropertiesCache;_CleanIntermediateIfNeeded;_ValidateAndroidPackageProperties;BeforeBuild;CoreBuild;AfterBuild;_CompileDex">
+    <PropertyGroup>
+      <_NumaUnsignedPackagingReady>true</_NumaUnsignedPackagingReady>
+    </PropertyGroup>
+  </Target>
+  <Target Name="PackageUnsignedNumaRelease" DependsOnTargets="_PrepareUnsignedNumaRelease;_CopyPackage" />
+  <Target Name="_CheckNumaUnsignedReady" BeforeTargets="_CopyPackage" Condition="'$(NumaIdentityRelease)' == 'true'">
+    <Error Condition="'$(_NumaUnsignedPackagingReady)' != 'true'"
+           Text="Use PackageUnsignedNumaRelease to complete the build before copying the APK (incident #1182)." />
+  </Target>
+  <Target Name="RejectNumaReleaseSigning" BeforeTargets="SignAndroidPackage;_Sign;_SignApk"
+          Condition="'$(NumaIdentityRelease)' == 'true'">
+    <Error Text="Numa signing is restricted to the isolated authorized VPS." />
+  </Target>
   <!--
     DEC-0043 / ADR-0032 — head Android do cliente nativo (UC-33, prévia do gate G-N0).
     Identidade própria de prévia: instala ao lado da 1.8.4-beta e do beta MAUI, sem substituí-los.

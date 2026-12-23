@@ -61,6 +61,57 @@ class Activation(unittest.TestCase):
         self.assertFalse(self.changes.exists())
         self.assertFalse(self.state.exists())
 
+    def test_direct_owner_composition_record_does_not_approve_catalog_or_free_text(self):
+        decide = TOOL["decision"]
+        source = self.folder / "docs/governance/responses/DEC-0078.md"
+        source.parent.mkdir(parents=True)
+        link = TOOL["DIRECT_DEC_0078_SOURCE"]
+        option = TOOL["OPTION"]
+        row = dict(id="DEC-0078", status="decided", decidedAt="2026-12-22",
+                   record="docs/governance/responses/DEC-0078.md",
+                   decision=option + " (confirmada diretamente pelo proprietário no ChatGPT; registro " + link + ").")
+        canonical = (
+            "# Resposta à DEC-0078 — alternativa A\n\n"
+            "- **Autor:** Abner Cruz, proprietário.\n"
+            "- **Momento:** 22/12/2026, 17h36 BRT.\n"
+            "- **Alternativa:** A — Adotar o conjunto para uma instância ativa.\n"
+            "- **Resposta selecionada:** “Aprovo essa combinação definitiva”.\n"
+            "- **Registro da resposta:** " + link + "\n"
+        )
+        with patch.dict(decide.__globals__, ROOT=self.folder):
+            source.write_text(canonical, encoding="utf-8")
+            decide([row], "DEC-0078", option)
+            for invalid in (
+                canonical.replace("Aprovo essa combinação definitiva", "Ainda não aprovo"),
+                canonical.replace(link, "https://example.com/unrelated"),
+                canonical.replace("Abner Cruz, proprietário", "Agente"),
+                canonical + "- **Resposta selecionada:** “Não aprovo”.\n",
+                canonical.replace("alternativa A", "alternativa B"),
+            ):
+                source.write_text(invalid, encoding="utf-8")
+                with self.subTest(record=invalid), self.assertRaises(Refused):
+                    decide([row], "DEC-0078", option)
+            source.write_text(canonical, encoding="utf-8")
+            for invalid in (
+                row | {"decidedAt": "2026-12-21"},
+                row | {"decision": option + " aprovado no chat"},
+                row | {"record": "docs/governance/responses/OTHER.md"},
+                row | {"status": "pending"},
+            ):
+                with self.subTest(row=invalid), self.assertRaises(Refused):
+                    decide([invalid], "DEC-0078", option)
+            other = source.with_name("DEC-0079.md")
+            other.write_text(canonical, encoding="utf-8")
+            specific = row | {"id": "DEC-0079", "record": "docs/governance/responses/DEC-0079.md"}
+            with self.assertRaises(Refused):
+                decide([specific], "DEC-0079", option)
+            # Existing owner-portal approvals, including the catalog, retain
+            # precisely their original checking path.
+            portal = specific | {"decision": "Alternativa A — " + option
+                                 + " (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/42)."}
+            decide([portal], "DEC-0079", option)
+        self.assertFalse(self.changes.exists())
+
     def test_receipt_binds_public_profile_service_apk_and_domain(self):
         folder = self.folder
         (folder / "NumaAndroid.profile").write_text(SAMPLE["PROFILE"])

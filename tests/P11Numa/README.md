@@ -194,13 +194,48 @@ dotnet msbuild apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj \
   -target:RequireNumaIdentityReleaseProfile,ValidateNumaIdentityProfile
 ```
 
-O ambiente autorizado de emissão deve conferir o hash do arquivo e
-consumir o mesmo conjunto de propriedades no projeto acima. Somente ele
-fornece os parâmetros de assinatura protegidos. A rotina de preparo não
-executa um alvo de empacotamento, assinatura ou publicação. A rota da
-beta gera `app.urbe.csharp` com certificado de desenvolvimento. Emitir
-o pacote próprio da Conta Abi ainda depende da rota aprovada e da
-custódia definida para esse pacote.
+### Empacotamento ARM64 sem assinatura
+
+A rotina de preparo não executa empacotamento, assinatura ou publicação.
+O ambiente autorizado de compilação deve possuir .NET SDK 10.0.405 com
+workload Android, JDK e Android Build Tools; instale as dependências
+normais apenas na bancada autorizada e preserve o cache. Com Conta Abi
+desativada, restaure o projeto Android normal para aquecer o cache; gere
+o feed local fixado pelo empacotador da identidade em um diretório
+privado novo, fora do checkout. Confirme o SHA exato do código aprovado.
+
+```bash
+python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
+bash tests/P11Numa/build-unsigned-account-apk.sh "$work" \
+  "$approved_profile" "$reviewed_profile_sha256" \
+  "$approved_sync_profile" "$reviewed_sync_sha256" \
+  "$reviewed_version_name" "$reviewed_version_code" "$reviewed_source_sha"
+```
+
+O alvo `PackageUnsignedNumaRelease` usa a sequência completa adotada
+na correção do Hub (#1182), incluindo `CoreBuild` e `_CompileDex` antes
+de `_CopyPackage`; proíbe os alvos de assinatura para a composição de
+produção. A entrada valida os perfis, restaura e compila em saída
+isolada, exige um único APK ARM64 não-debuggable e confere pacote,
+versão, retorno HTTPS, bytes dos perfis embutidos, DEX, cliente nativo e
+ausência de assinatura. A prova estática não substitui instalar o APK
+final assinado. A saída privada contém somente `Numa-unsigned.apk`,
+`SHA256SUMS` e `build-record.txt`.
+
+A chave definitiva permanece exclusivamente na VPS autorizada: transfira
+o artefato pelo caminho aprovado, confira o hash no destino e faça
+zipalign/assinatura com as ferramentas oficiais no destino. Não passe
+keystore, senha ou alias ao MSBuild. Valide o arquivo assinado com
+`verify-apk.py`, o App Link real e a jornada Android instalada; só então
+encaminhe a distribuição oficial. A beta e a prévia não têm o perfil
+operacional e jamais substituem este artefato. Não reutilize o workflow
+privado do Hub nem fixe no código o registro de outra autoridade.
+
+`urbe-checks.yml` e `urbe-csharp-mobile-release.yml` atuais não aceitam
+este perfil: compilam prévia e beta, respectivamente. A execução deste
+alvo exige uma bancada Android autorizada ou o fluxo CI especificamente
+revisado para o Numa; nenhuma mudança de workflow está implícita nesta
+rotina. Não publique arquivo unsigned como release.
 
 ### Pré-validação estática do APK já assinado
 
