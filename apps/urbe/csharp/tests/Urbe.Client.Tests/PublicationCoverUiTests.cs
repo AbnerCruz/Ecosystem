@@ -37,6 +37,26 @@ public sealed partial class HeadlessUiTests
                 await create;
                 await Pump();
                 var studio = view.PublicationsStudio;
+                // ProjectChanged already started the save. Wait for its status on the UI thread,
+                // so a transient read during the exclusive write cannot be mistaken for empty JSON.
+                async Task AwaitAutoSave()
+                {
+                    if (studio.HasUnsavedChanges && studio.SaveError is null)
+                    {
+                        var status = studio.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Text == "Salvando composição…");
+                        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        void Changed(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+                        {
+                            if (e.Property == TextBlock.TextProperty && (!studio.HasUnsavedChanges || studio.SaveError is not null))
+                                done.TrySetResult();
+                        }
+                        status.PropertyChanged += Changed;
+                        try { await done.Task.WaitAsync(TimeSpan.FromSeconds(5)); } // same safety bound as ReadWhenWritten
+                        finally { status.PropertyChanged -= Changed; }
+                    }
+                    Assert.Null(studio.SaveError);
+                    Assert.False(studio.HasUnsavedChanges);
+                }
                 var capa = view.Documents!.Get("Capa.md")!;
                 studio.UpdateProject(studio.Project!.AddSource(capa.Id) with { Design = studio.Project.Design with { Layout = "book" } });
                 await Pump();
@@ -51,18 +71,18 @@ public sealed partial class HeadlessUiTests
                 { for (int k = 0; k < 30; k++) { Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(5); } window.CaptureRenderedFrame()!.Save(Path.Combine(outDir, "cover-phone.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
                 // the cover has no move button, and the piece after it moves down only if there is somewhere to go
                 Assert.False(Has("Mover fonte para baixo") || Has("Mover fonte para cima"));
-                string? saved = null;
-                for (int j = 0; j < 80 && saved?.Contains("\"cover\"") != true; j++)
-                {
-                    await Pump();
-                    try { saved = File.ReadAllText(target); }
-                    catch (IOException) { saved = null; }
-                }
-                Assert.Contains("\"cover\"", saved ?? "");
+                await AwaitAutoSave();
+                var saved = File.ReadAllText(target);
+                Assert.Contains("\"cover\"", saved);
+                Assert.Equal(capa.Id, PublicationProjectCodec.Parse(saved).Cover!.Source.DocumentId);
+                studio.Close();
+                await view.OpenPublicationAsync("Publicações/Águas.publication.json");
+                Assert.Equal(capa.Id, studio.Project!.Cover!.Source.DocumentId);
+                Assert.Equal(capa.Id, studio.Project.Sections[0].Source.DocumentId);
                 // the notes are untouched
                 Assert.Equal("# Águas\n\nContos de Lia Vale\n", File.ReadAllText(Path.Combine(vault, "Capa.md")));
                 Click(Named("Deixar de ser a capa"));
-                await Pump();
+                await AwaitAutoSave();
                 Assert.Null(studio.Project!.Cover);
                 return true;
             }

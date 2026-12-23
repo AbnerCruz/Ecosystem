@@ -231,7 +231,7 @@ public class HubLoaderTests
         Assert.Null(ArtifactDownloader.Ineligible(choice));
         Assert.False(choice.Stale);
         Assert.Empty(snapshot.Timeline.Notes);
-        Assert.Equal(4, fake.Urls.Count);
+        Assert.Equal(5, fake.Urls.Count);
         Assert.All(fake.Urls, url => Assert.False(url.Contains("governance") || url.Contains("ROADMAP")));
     }
 

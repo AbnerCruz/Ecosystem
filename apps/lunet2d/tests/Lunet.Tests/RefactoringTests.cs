@@ -228,9 +228,16 @@ public class IncrementalCompilerTests
         Assert.False(first.FromCache);
         Assert.Equal(0, first.ReusedFiles);
 
-        var same = compiler.Compile("G2", sources);
+        // Cache de resultado é por (modo, assemblyName, hash); o mesmo nome reaproveita o emit.
+        var same = compiler.Compile("G1", sources);
         Assert.True(same.FromCache);
         Assert.Equal(first.Assembly, same.Assembly);
+
+        // Nome diferente: novo emit, mas árvores brutas de A.cs/B.cs são reaproveitadas.
+        var renamed = compiler.Compile("G2", sources);
+        Assert.False(renamed.FromCache);
+        Assert.Equal(2, renamed.ReusedFiles);
+        Assert.True(renamed.Success);
 
         var changed = compiler.Compile("G3", [new("A.cs", "class A { }"), new("B.cs", "class B { int X => 2; }")]);
         Assert.False(changed.FromCache);

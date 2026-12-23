@@ -1,0 +1,67 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.project.create",
+  "description": "Cria um projeto Lunet novo na pasta/store autorizada do Host. Não aceita caminho físico arbitrário do agente; ownership permanece do usuário local. Sem ProjectStore autorizado devolve UNAVAILABLE.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Nome do projeto (pasta) a criar no store autorizado."
+        },
+        {
+          "name": "orientation",
+          "type": "string",
+          "required": false,
+          "description": "Orientação inicial: portrait ou landscape."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId estável do projeto criado."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Nome canônico do projeto criado."
+        },
+        {
+          "name": "packageId",
+          "type": "string",
+          "required": true,
+          "description": "PackageId Android do projeto."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "Nome, orientação ou demais entradas não satisfazem o contrato."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Criação fora do store/contexto autorizado (OCAP)."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Nenhum ProjectStore autorizado está ligado a este Host."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "A criação falhou sem expor detalhe interno arbitrário."
+        }
+      ],
+      "requiredPermissions": ["fs.write"],
+      "lifecycle": "stateless"
+    }
+  ]
+}

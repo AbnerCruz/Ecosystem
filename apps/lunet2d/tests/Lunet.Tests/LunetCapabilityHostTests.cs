@@ -20,10 +20,11 @@ public class LunetCapabilityHostTests
                 session.Context.Path.Select(step => step.Level));
             Assert.Equal(project.Manifest.GameId, session.Context.Path[2].Id);
 
-            var capability = Assert.Single(session.Discover());
-            Assert.Equal("text.inspect", capability.Capability);
+            var capability = Assert.Single(session.Discover(),
+                c => c.Capability == "text.inspect");
             Assert.Equal(new Version(1, 0, 0), capability.Version);
             Assert.Empty(capability.RequiredPermissions);
+            Assert.Contains(session.Discover(), c => c.Capability.StartsWith("lunet.", StringComparison.Ordinal));
 
             var response = await session.InvokeAsync(
                 capability.Capability,

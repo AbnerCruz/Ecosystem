@@ -1,0 +1,73 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.build.record.read",
+  "description": "Lê o registro de build persistido em .lunet/builds/ do projeto autorizado, como JSON bruto, sem depender de tipos internos de BuildRecord. Ausência de registro devolve UNAVAILABLE.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        },
+        {
+          "name": "buildId",
+          "type": "string",
+          "required": false,
+          "description": "Identificador do registro; ausente lista os disponíveis."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto."
+        },
+        {
+          "name": "builds",
+          "type": "array",
+          "required": false,
+          "description": "Lista de buildIds quando buildId está ausente."
+        },
+        {
+          "name": "buildId",
+          "type": "string",
+          "required": false,
+          "description": "Identificador do registro lido."
+        },
+        {
+          "name": "record",
+          "type": "object",
+          "required": false,
+          "description": "JSON bruto do registro persistido."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "Entrada inválida."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Leitura fora do projeto autorizado."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Pasta .lunet/builds/ ou registro solicitado inexistente neste Host/projeto."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha ao ler o registro persistido."
+        }
+      ],
+      "requiredPermissions": ["fs.read"],
+      "lifecycle": "stateless"
+    }
+  ]
+}

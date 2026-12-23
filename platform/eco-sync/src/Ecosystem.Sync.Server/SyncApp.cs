@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -18,16 +19,37 @@ public static class EcoSyncServer
         return CreateApp(options, resolver, laboratory: true);
     }
 
-    private static WebApplication CreateApp(EcoSyncOptions options, IPrincipalResolver resolver, bool laboratory)
+    internal static WebApplication CreateNumaLaboratory(EcoSyncOptions options, IPrincipalResolver resolver,
+        NumaSyncAccess access, X509Certificate2? loopbackCertificate)
+        => CreateApp(options, resolver, laboratory: true, access, loopbackCertificate);
+
+    internal static WebApplication CreateNumaService(EcoSyncOptions options, IPrincipalResolver resolver,
+        NumaSyncAccess access, Uri origin)
+        => CreateApp(options, resolver, laboratory: false, access, serviceOrigin: origin);
+
+    private static WebApplication CreateApp(EcoSyncOptions options, IPrincipalResolver resolver, bool laboratory,
+        NumaSyncAccess? numa = null, X509Certificate2? loopbackCertificate = null, Uri? serviceOrigin = null)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = serviceOrigin is null ? WebApplication.CreateBuilder() :
+            WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls(options.Url);
+        if (serviceOrigin is null) builder.WebHost.UseUrls(options.Url);
+        else builder.Configuration.Sources.Clear();
         builder.WebHost.ConfigureKestrel(k =>
         {
             // The default Kestrel endpoint configuration wins over UseUrls. The laboratory
             // uses only the guarded addresses, including after configuration reloads.
-            if (laboratory) k.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), reloadOnChange: false);
+            if (laboratory || serviceOrigin is not null)
+                k.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), reloadOnChange: false);
+            if (serviceOrigin is not null)
+            {
+                k.ListenHandle(NumaServiceSocket.Descriptor, endpoint => endpoint.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1);
+                k.Limits.MaxConcurrentConnections = 32;
+                k.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+                k.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+            }
+            if (loopbackCertificate is not null)
+                k.ConfigureHttpsDefaults(https => https.ServerCertificate = loopbackCertificate);
             k.AddServerHeader = false;
             k.Limits.MaxRequestBodySize = options.MaxRequestBytes;
         });
@@ -36,11 +58,29 @@ public static class EcoSyncServer
         var app = builder.Build();
         app.Lifetime.ApplicationStopped.Register(store.Dispose);
 
+        if (serviceOrigin is not null)
+            app.Use(async (context, next) =>
+            {
+                // Only the approved edge can connect. Do not derive identity, URLs
+                // or authority from forwarded headers. Require an exact route match.
+                context.Response.Headers.CacheControl = "no-store";
+                if (!string.Equals(context.Request.Host.Value, serviceOrigin.Authority, StringComparison.OrdinalIgnoreCase) ||
+                    context.Request.Headers["X-Forwarded-Proto"].ToString() != "https")
+                {
+                    context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+                    return;
+                }
+                await next();
+            });
+
         app.MapGet(Base + "/info", () => Results.Json(new InfoResponse(Wire.ContractName, Wire.ContractVersion, options.MaxBodyBytes, options.MaxPullLimit), Wire.Json));
+
+        if (numa is not null)
+            app.MapGet(Base + "/me/vault", (HttpRequest http, CancellationToken ct) => numa.Discover(http, ct));
 
         app.MapPost(Base + "/spaces/{space}/push", async (string space, HttpRequest http, CancellationToken ct) =>
         {
-            var auth = await Authorize(http, resolver, space, write: true, ct);
+            var auth = await Authorize(http, resolver, space, write: true, ct, numa);
             if (auth.Failure is { } denied) return denied;
             if (http.ContentLength > options.MaxRequestBytes)
             {
@@ -64,11 +104,14 @@ public static class EcoSyncServer
             IResult? refusal = null;
             async Task<bool> StillAuthorized()
             {
-                refusal = await Recheck(http, resolver, space, author, write: true, ct);
+                refusal = await Recheck(http, resolver, space, author, write: true, ct, numa);
                 return refusal is null;
             }
             try
             {
+                // Keep the authority reservation across the history commit in this profile.
+                // A concurrent operator withdrawal is serialized before or after this mutation.
+                using var reservation = numa?.HoldAuthorizationForWrite();
                 var response = await store.PushAuthorizedAsync(space, request, author, StillAuthorized, ct);
                 return response is null ? refusal ?? Unauthenticated() : Results.Json(response, Wire.Json);
             }
@@ -81,7 +124,7 @@ public static class EcoSyncServer
 
         app.MapGet(Base + "/spaces/{space}/pull", async (string space, HttpRequest http, CancellationToken ct) =>
         {
-            var auth = await Authorize(http, resolver, space, write: false, ct);
+            var auth = await Authorize(http, resolver, space, write: false, ct, numa);
             if (auth.Failure is { } denied) return denied;
             // each parameter at most once: "limit=5&limit=6x" must not be read as one thing by a proxy and another by us
             if (http.Query["cursor"].Count > 1 || http.Query["limit"].Count > 1 || http.Query["type"].Count > 1) return Error(400, "invalid_input", "parâmetro repetido");
@@ -98,7 +141,7 @@ public static class EcoSyncServer
                 http.HttpContext.Response.Headers.RetryAfter = "1";
                 return Results.StatusCode(503);
             }
-            if (await Recheck(http, resolver, space, auth.Principal!.Id, write: false, ct) is { } refusal)
+            if (await Recheck(http, resolver, space, auth.Principal!.Id, write: false, ct, numa) is { } refusal)
                 return refusal;
             return page is not null
                 ? Results.Json(page, Wire.Json)
@@ -111,20 +154,22 @@ public static class EcoSyncServer
     private readonly record struct Auth(Principal? Principal, IResult? Failure);
 
     private static async Task<IResult?> Recheck(HttpRequest http, IPrincipalResolver resolver, string space,
-        string subject, bool write, CancellationToken ct)
+        string subject, bool write, CancellationToken ct, NumaSyncAccess? numa)
     {
-        var current = await Authorize(http, resolver, space, write, ct);
+        var current = await Authorize(http, resolver, space, write, ct, numa);
         if (current.Failure is not null) return current.Failure;
         return current.Principal?.Id == subject ? null : Unauthenticated();
     }
 
-    private static async Task<Auth> Authorize(HttpRequest http, IPrincipalResolver resolver, string space, bool write, CancellationToken ct)
+    private static async Task<Auth> Authorize(HttpRequest http, IPrincipalResolver resolver, string space, bool write, CancellationToken ct, NumaSyncAccess? numa)
     {
         var header = http.Headers.Authorization.ToString();
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || header.Length <= 7)
-            return new(null, Unauthenticated());
+        var token = numa is null
+            ? header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && header.Length > 7 ? header[7..].Trim() : null
+            : NumaSyncAccess.Bearer(http);
+        if (token is null) return new(null, Unauthenticated());
         Principal? principal;
-        try { principal = await resolver.ResolveAsync(header[7..].Trim(), ct); }
+        try { principal = await resolver.ResolveAsync(token, ct); }
         catch (Microsoft.Data.Sqlite.SqliteException)
         {
             // Authorization is unavailable. Never fall back to cached grants or touch history.
@@ -136,7 +181,8 @@ public static class EcoSyncServer
         if (!Validation.Token(space, 64) || !principal.Spaces.TryGetValue(space, out var access))
             return new(principal, Error(404, "not_found", "espaço não encontrado")); // the same answer for "not yours" and "does not exist"
         if (write && access != SpaceAccess.ReadWrite) return new(principal, Error(403, "forbidden", "espaço somente leitura para este principal"));
-        return new(principal, null);
+        var refusal = numa is null ? null : await numa.RestrictAsync(http, principal.Id, token, space, ct);
+        return new(principal, refusal);
     }
 
     private static IResult Unauthenticated() => Error(401, "unauthenticated", "token ausente, inválido ou revogado", bearer: true);

@@ -17,6 +17,7 @@ public sealed partial class MainView
             if (_firstRun is not null) return _firstRun;
             _firstRun = new FirstRunView
             {
+                RestoreBackup = CanRestoreToDevice ? RestoreBackupAsync : null,
                 ChooseFolder = async () => { await OpenVaultAsync(); return _snapshot is not null; },
                 ChooseTheme = async id =>
                 {

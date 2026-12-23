@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-conta-sync",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T13:59:27Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-numa-client",
+  "base_commit": "fb6cb868c15af236d26fb87863ae5c24c42fb2fe",
+  "commit": "787a205439383c0543784cf4cdfc414ac09d0a5f",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Identidade, acesso a dados, restauração do servidor e continuidade da edição. Sem autorização de ativação, operação ou distribuição."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidNumaLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/NumaRefreshStore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Commands.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Data.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Opening.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/AccountNoteStatus.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeApp.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountNoteJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountNoteSaveIntent.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncJournal.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountNoteStatusUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/AccountNoteJournalTests.cs",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261222-numa-conta-sync.json",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/BackupSet.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncCommand.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaVaultBindingCommand.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaVaultConfirmation.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Program.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteNumaVaultBindings.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/NumaSyncHostTests.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/NumaVaultBindingsTests.cs",
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/P11Numa/Program.cs",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/RefreshStoreChecks.cs",
+    "tests/P11Numa/test-provision-numa-client.py",
+    "tests/P11Numa/test-verify-apk.py",
+    "tests/P11Numa/verify-apk.py",
+    "tests/P11Numa/verify-feed.sh"
+  ],
+  "work_completed": [
+    "A composição preserva #1192 reconciliado e o consumidor P11 de fb6cb868. ADR-0059 proposto para a descoberta restrita ao perfil de validação, sem ativar produção ou o canal beta.",
+    "O operador migra e administra o vínculo explicitamente. A leitura exige o titular, a permissão de escrita e a habilitação de edição local. A restauração mantém a interseção da mesma emissão ativa e reserva os identificadores antigos.",
+    "O registro do Numa usa o SDK aprovado. O preparador de Keycloak só cria cliente desativado em realm existente. A conferência do pacote e Digital Asset Links é estática.",
+    "Notas de texto e tabelas usam o mesmo ciclo da conta. A seleção local cifrada sobrevive a indisponibilidade de rede. O editor informa a revisão pendente ou confirmada e oferece recuperação manual em caso de falha."
+  ],
+  "verification": [
+    {
+      "check": "Vínculos no banco e recuperação sem reativar acesso",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "e27d59d6fb0e606a684ee8b7f0ac659813db8b75",
+      "evidence": "NumaVaultBindingsTests em Release no recorte independente b07dd45f com os mesmos arquivos. Migração, titularidade, revogação durante consulta, ambiguidade, interseção, backup antigo e recusa de esquema desconhecido."
+    },
+    {
+      "check": "Host HTTPS em loopback",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "eae691987334870a36a60fb7afaf319bb4015ace",
+      "evidence": "NumaSyncHostTests em Release no recorte independente 2b575fe0 com os mesmos arquivos. Dois casos, descoberta e restrição de escrita e leitura com dados descartáveis, preservando o host padrão."
+    },
+    {
+      "check": "Duas superfícies do cliente, notas e tabelas",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "dc9a566e7ee12ec1bd6c864754f052def6014d33",
+      "evidence": "Avalonia headless, Kestrel HTTPS local e SQLite. Seis testes sem falhas. Dois clientes, gravação automática, retomada, conflito com cópia visível e retenção da operação após mudança de geração. Conferência do perfil privado de sete entradas de identidade e duas do Sync sem APK."
+    },
+    {
+      "check": "Confirmação da revisão atual após reabrir sem rede",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d78c50d307c365b910a755191f8db5a3ab520b99",
+      "evidence": "P25_IndicatorRequiresCurrentEditReceiptAfterOfflineReopen. O servidor reteve a resposta de A. B permaneceu na fila após o recibo de A e a reabertura. Uma rotação sem navegador e um recibo por edição. Só o de B habilitou Sincronizado. Pasta sem vínculo indicou apenas o estado local."
+    },
+    {
+      "check": "Recusa de vínculo após interrupção no salvamento da nota",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "787a205439383c0543784cf4cdfc414ac09d0a5f",
+      "evidence": "P25_WithdrawalRetiresCachedSelectionAfterNativeWrite. Recuperação somente do texto correspondente à intenção nativa. Retirada da seleção cifrada na recusa do serviço, sem push adicional. Fila e arquivo intactos após reabertura e criação de nota homônima local. O compilador avisou sobre o campo de simulação não usado neste último reprodutor."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. A interface foi executada em Linux com Avalonia headless, duas janelas e dados sintéticos. Faltam Android instalado, domínio verificado, retorno do navegador, SSO com o Hub, Keystore e reinício do aparelho, dois aparelhos, revogação operacional e distribuição pelo AbiHub.",
+    "Nenhum teste usou a VPS ou material de assinatura. A restauração offline exige troca da geração externa antes de reabrir. Reconciliação integral B2 e prova de recuperação externa permanecem pendentes.",
+    "A sincronização de documentos neste recorte cobre criação e edição de notas de texto do cofre da conta. Anexos, adoção de arquivos locais, renomeação e exclusão completas e propagação instantânea com o segundo aparelho ocioso não estão demonstrados."
+  ],
+  "blockers": [
+    "Faltam perfil Android e certificado autorizados do Numa, associação de domínio confirmada e parâmetros revisados de cliente, retorno e audience. O registro do Hub ou da beta não serve para isso.",
+    "Faltam serviço de Sync operacional autorizado, origem e instância aprovadas, concessão, titularidade e vínculo explícitos e avaliação da geração do histórico."
+  ],
+  "next_actions": [
+    "Mai revisa as mudanças sobre #1192 e submete a proposta ADR-0059 ao fluxo próprio. Manter perfil fechado até o provisionamento e as provas independentes de instalação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "apps/urbe/docs/csharp/PRODUCT-DIRECTION.md",
+    "docs/eco/13-Numa.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O emissor e o serviço continuam sendo as autoridades. A sessão e o vínculo de sincronização são independentes."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Pacote verificado da plataforma. Sem dependência do código do Hub."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Abertura e edição local continuam sem conta ou Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Base, código, pendências e reprodutor identificados no checkpoint privado."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Compilação de fontes Android e execução headless não certificam o APK no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Dupla abertura, renovação de sessão e recibo foram conferidos somente no ambiente descartável."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Não há requisito de instalação do Hub para o editor. A distribuição continua sob o fluxo oficial."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053 e ADR-0057 preservados. A extensão no ADR-0059 é proposta para revisão, sem aprovação ou mudança no perfil padrão."
+    }
+  ]
+}

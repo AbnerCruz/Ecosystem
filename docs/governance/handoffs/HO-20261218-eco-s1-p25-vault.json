@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261218-eco-s1-p25-vault",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T03:41:04Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-p25-reconciliacao-20261220",
+  "base_commit": "044b3d35d8041fb387f2b765c0394515d921689f",
+  "commit": "56253fcf1d97658ee455abfd45335acc3cfb41f5",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1192",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AndroidBack.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/TypedDataTableView.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/HttpSyncAuthority.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/SyncRecords.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountTablesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/OpenAccountTablesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncAccountOwnershipTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/TypedSyncIdleTests.cs",
+    "docs/governance/handoffs/HO-20261218-eco-s1-p25-vault.json"
+  ],
+  "work_completed": [
+    "Reconciliação #1192. A fila de #1163 foi reaplicada com proteção de escrita, atualização de painéis e pull vazio sobre 044b3d35 em 56253fcf. O histórico original da fila está em codex/s1-p25-vault-1218 (base b1701cb54b084a6f83d48808554e53e831654412, resultado 1c80ca48438c19f6095c855520488e78e71eca57). As verificações de origem abaixo pertencem apenas àquela linha de trabalho.",
+    "P25 liga a fila do b1701cb5 ao Explorer do Numa. O host confiável deve chamar MainView.BindAccountTablesAsync após abertura do cofre gravável com chave estável, concessão verificada de edição offline e cancelamento atrelado ao login e concessão. Cancelar ao revogar ou trocar e aguardar CloseAccountTablesAsync. Sem provedor padrão.",
+    "Fila privada separada por cofre, origem, emissor, sujeito, instância e espaço. Tabela local, notas e formulários não migram automaticamente. Controles antigos não redirecionam gravação. Revisão Sol 6.2 motivou conferência de identidade do cofre durante a abertura e bloqueio em somente leitura."
+  ],
+  "verification": [
+    {
+      "check": "P25 · Preservação da fila em diário incompleto ou de versão desconhecida",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sobre df140068, 5 falhas em 10 casos antes da correção e 10/10 depois. Projeto xUnit isolado com arquivos reais de Sync, armazenamento e dependências locais, TypedSyncAccountOwnershipTests e TypedSyncIdleTests. Os casos novos recusam pending ausente, nulo ou de tipo incorreto e format ausente ou desconhecido antes de substituir working. A restauração do diário v1 recupera a pendência original. O formato de escrita permaneceu o mesmo. A suíte completa do Urbe ainda requer pacotes ausentes no cache local."
+    },
+    {
+      "check": "Reconciliação P25 · filiação e integridade textual",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "56253fcf1d97658ee455abfd45335acc3cfb41f5",
+      "evidence": "git rev-parse 56253fcf^ = 044b3d35. git merge-base --is-ancestor 044b3d35 56253fcf e git diff --check 044b3d35 56253fcf passaram. Os 15 caminhos vêm de git diff --name-only dessas revisões."
+    },
+    {
+      "check": "Origem #1163 · Urbe.Client.Tests Release .NET 10.0.405 com restore travado em cache local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Zero erros e avisos. 2/2 em AccountTables_OnlyVerifiedVaultAndGrantOwnOfflineEdits e TypedData_OpensFromTheCommandPaletteAndSurvivesReopeningTheApp. Avalonia headless, Explorer, pastas descartáveis, criação e linha offline, duas pendências após tentativa sem token, saída, troca, reabertura e isolamento."
+    },
+    {
+      "check": "Origem #1163 · TypedSyncAccountOwnershipTests.cs de b1701cb5 em projeto xUnit isolado contra Urbe.Core compilado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "2/2. Fila sem vínculo permanece intacta, conta, espaço e instância incompatíveis recusados."
+    }
+  ],
+  "known_issues": [
+    "Sem Android instalado, transporte autenticado ou continuidade remota demonstrada. O teste injeta concessão sintética sem credencial. Entrada interna inativa sem provisionamento. Sem migração de tabelas existentes.",
+    "Os testes de origem não comprovam a composição de #1192. Revalidar a fila e a edição no estado combinado antes de integrar."
+  ],
+  "blockers": [
+    "Falta autoridade nativa aprovada que forneça sujeito, emissor, origem HTTPS, instância, espaço, audiência Sync e concessão offline desse cofre com cancelamento."
+  ],
+  "next_actions": [
+    "Mai coordena revisão e integração. Ativação requer provisionamento e comprovação de continuidade autorizada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0014-fluxo-multiagente-minimo.md",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Cofres e sessões descartáveis apenas nos testes. Sem envio remoto ou credencial real."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "A base e o resultado são da branch de reconciliação. O texto preserva os dois commits originais, que não são ancestrais de 56253fcf."
+    }
+  ]
+}

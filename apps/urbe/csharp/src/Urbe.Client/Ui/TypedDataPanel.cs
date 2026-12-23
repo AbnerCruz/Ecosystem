@@ -43,7 +43,9 @@ public sealed class TypedDataPanel : Grid
         }
     }
 
-    public TypedDataPanel(ITypedDataStore store)
+    public TypedDataPanel(ITypedDataStore store) : this(store, null) { }
+
+    internal TypedDataPanel(ITypedDataStore store, Func<Task>? sync)
     {
         Table = new TypedDataTableView(store);
         IsVisible = false;
@@ -63,6 +65,18 @@ public sealed class TypedDataPanel : Grid
         var head = new DockPanel { Margin = new Thickness(UrbeTokens.Space.S, UrbeTokens.Space.S, UrbeTokens.Space.M, 0) };
         DockPanel.SetDock(back, Dock.Left);
         head.Children.Add(back);
+        if (sync != null)
+        {
+            var update = new UrbeButton("Sincronizar", ButtonKind.Secondary) { Focusable = false };
+            update.Click += async (_, _) =>
+            {
+                update.IsEnabled = false;
+                try { await sync(); }
+                finally { update.IsEnabled = true; }
+            };
+            DockPanel.SetDock(update, Dock.Right);
+            head.Children.Add(update);
+        }
         head.Children.Add(title);
         Children.Add(head);
         SetRow(Table, 1);
@@ -71,6 +85,8 @@ public sealed class TypedDataPanel : Grid
 
     /// <summary>What the caption says now (tests read it).</summary>
     public string SyncText => _where.Text ?? "";
+
+    internal void SetSyncText(string text) => _where.Text = text;
 
     public void Close()
     {

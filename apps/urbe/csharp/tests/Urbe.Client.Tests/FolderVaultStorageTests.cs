@@ -44,6 +44,26 @@ public sealed class FolderVaultStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task P33_ApprovedCopyIsCreateOnlyAndCannotFollowAFolderSwitch()
+    {
+        var folder = Vault;
+        var storage = new FolderVaultStorage(_ => Task.FromResult<string?>(folder), Selection);
+        Assert.NotNull(await storage.PickAsync(Ct));
+        var key = Assert.IsType<string>(storage.AtlasVaultSessionKey);
+        var original = File.ReadAllBytes(Path.Combine(folder, "Comece.md"));
+        await Assert.ThrowsAsync<IOException>(() => storage.CreateInSessionAsync(key, "Comece.md", "outra", Ct));
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(folder, "Comece.md")));
+        await Assert.ThrowsAnyAsync<IOException>(() => storage.CreateInSessionAsync(key, "Ausente/Nota.md", "x", Ct));
+        Assert.False(Directory.Exists(Path.Combine(folder, "Ausente")));
+
+        folder = Directory.CreateDirectory(Path.Combine(_dir, "outro")).FullName;
+        Assert.NotNull(await storage.PickAsync(Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.CreateInSessionAsync(key, "Nota.md", "x", Ct));
+        Assert.False(File.Exists(Path.Combine(Vault, "Nota.md")));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder));
+    }
+
+    [Fact]
     public async Task ReadAllFilesReturnsEveryFileAndTheFolderName()
     {
         var storage = Storage();

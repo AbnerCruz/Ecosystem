@@ -2753,6 +2753,39 @@
         "docs/eco/12-Hub.md"
       ],
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0078",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Eco Sync na Qnax com a Conta Abi e persistência dedicada",
+      "context": "A DEC-0074 A exige decidir o conjunto antes de implantar. O Keycloak já atende a Conta Abi e a configuração do Numa e do Sync na Qnax foi autorizada. O PostgreSQL do provedor permanece separado. O ADR-0053 aprovou o SQLite só em laboratório.",
+      "question": "Para a primeira instância do Eco Sync, adotar o Keycloak existente, duas bases SQLite próprias para histórico e autorização e a Qnax atual sob TLS, como proposto no ADR-0059?",
+      "alternatives": [
+        {
+          "option": "A — Adotar o conjunto para uma instância ativa",
+          "consequences": "Usar a implementação existente com cópia externa, verificação de restauração e preservação de revogações. Reavaliar a persistência antes de ter escritores em vários hosts."
+        },
+        {
+          "option": "B — Manter o Sync fora de produção e revisar a persistência",
+          "consequences": "Preservar a Conta Abi e o funcionamento local do Numa. Submeter outra composição conjunta antes de servir dados reais."
+        }
+      ],
+      "consequences": "O aceite do conjunto ainda exige registros de cliente e API, certificado e domínio verificados, titularidade e concessão explícitas e implantação pelo fluxo autorizado. Não concede acesso individual nem autoriza uma assinatura.",
+      "manifestCompatibility": "NN-006 e NN-016 exigem contrato e permissão explícita para sincronizar. NN-009 e NN-011 vinculam a decisão operacional ao ADR e ao registro de implantação.",
+      "recommendation": "A para a primeira instância, condicionada à restauração verificada e ao isolamento do serviço e do proxy.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-22",
+      "related": [
+        "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+        "docs/governance/responses/DEC-0074.md",
+        "platform/eco-sync/ops/SERVICO.md"
+      ],
+      "decision": "A — Adotar o conjunto para uma instância ativa (confirmada diretamente pelo proprietário no ChatGPT; registro https://github.com/AbnerCruz/Ecosystem/pull/1239#issuecomment-7966865592).",
+      "decidedAt": "2026-12-22",
+      "record": "docs/governance/responses/DEC-0078.md",
+      "consequencesApplied": false
     }
   ]
 }

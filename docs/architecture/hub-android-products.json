@@ -9,5 +9,17 @@
     "ApprovalOption": "A — Aprovar lunet2d, io.lunet.studio, AbnerCruz/Ecosystem, lunet2d-v, certificado 4807F9080BF5535D20734476E3E3BC9FE6446C70E384771486E6AC333EDD9207 (desenvolvimento público); configuração SHA-256 8D9AE31CBB8E82FED8DE6E635811A7E8395243EE897262F5564BFCAAD51EC216",
     "IdentitySource": "apps/lunet2d/src/Lunet.Android/Lunet.Android.csproj",
     "PublicDevelopmentKey": true
+  },
+  {
+    "ProductId": "urbe",
+    "PackageId": "com.abicruz.numa",
+    "Repository": "AbnerCruz/Ecosystem",
+    "TagPrefix": "urbe-account-v",
+    "CertificateSha256": "043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E",
+    "ApprovalDecision": "DEC-0079",
+    "ApprovalOption": "A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, urbe-account-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B",
+    "IdentitySource": "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "PublicDevelopmentKey": false,
+    "MigrationTagPrefix": "urbe-csharp-v"
   }
 ]

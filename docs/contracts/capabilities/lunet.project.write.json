@@ -1,0 +1,73 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.project.write",
+  "description": "Grava um arquivo de texto no projeto autorizado da sessão (OCAP). Path arbitrário fora do projeto é recusado.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": true,
+          "description": "Caminho relativo dentro do projeto autorizado."
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true,
+          "description": "Conteúdo texto a gravar."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto gravado."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": true,
+          "description": "Caminho relativo gravado."
+        },
+        {
+          "name": "bytes",
+          "type": "integer",
+          "required": true,
+          "description": "Quantidade de bytes UTF-8 gravados."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "path/content ausentes ou inválidos."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Escrita fora do projeto autorizado (OCAP), em lunet.json/.lunet/**, ou cujo alvo real (symlink) resolve para esses metadados."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Nenhum projeto está ligado à sessão/Host."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha local de gravação."
+        }
+      ],
+      "requiredPermissions": ["fs.write"],
+      "lifecycle": "stateless"
+    }
+  ]
+}

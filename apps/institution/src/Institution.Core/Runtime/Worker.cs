@@ -74,6 +74,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             var exec = J.O((string)r["payload"]!)["execution_id"]!.ToString();
             var prev = Db.Scalar(c, tx, "SELECT state FROM executions WHERE id=$i", ("$i", exec)) as string;
             if (prev is "running" or "acquired") Platform.LogExec(c, tx, exec, "recovered", new JsonObject { ["worker"] = Id, ["fence"] = (long)r["fence"]! }, now);
+            // R12: reclaiming a dead fence may leave held reservations; settle as uncertain (P31).
+            if (prev == "running") p.ReconcileOrphanedHolds(c, tx, exec);
             if (prev is not ("cancelled" or "completed" or "failed"))
                 Db.Exec(c, tx, "UPDATE executions SET state=CASE WHEN state='running' THEN 'running' ELSE 'acquired' END, updated_at=$n WHERE id=$i", ("$n", now), ("$i", exec));
             return new AgentRunner.Lease((string)r["id"]!, exec, (long)r["fence"]!, Id, (int)(long)r["attempts"]!);
@@ -108,7 +110,12 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
                         """, ("$s", failed ? "failed" : "queued"), ("$r", Ids.Ts(p.Clock.Now.AddSeconds(15 * lease.Attempts))),
                         ("$e", Platform.Truncate(ex.Message, 500)), ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker));
                     if (changed != 1) return 0;
-                    if (failed) Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", "internal: " + Platform.Truncate(ex.Message, 300)), ("$i", lease.ExecutionId));
+                    if (failed)
+                    {
+                        var err = "internal: " + Platform.Truncate(ex.Message, 300);
+                        Db.Exec(c, tx, "UPDATE executions SET state='failed', error=$e WHERE id=$i", ("$e", err), ("$i", lease.ExecutionId));
+                        p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", err);
+                    }
                     return 0;
                 });
             }
@@ -120,6 +127,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     /// <summary>Fires due schedule triggers and event triggers (by event cursor). Each firing is deduplicated.</summary>
     public void Tick()
     {
+        // R49: pending approvals past expires_at end their waits even when dispatch is paused.
+        p.ExpireDueApprovals();
         var now = p.Clock.Now;
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))

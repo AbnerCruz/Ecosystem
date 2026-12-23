@@ -135,6 +135,8 @@ public sealed class ShellActivity : AvaloniaActivity
             SettingsPath = Path.Combine(FilesDir!.AbsolutePath, "settings.json"),
             // P5: Gerar APK packs with the same runtime template and per-game Keystore key as the previous screen.
             PackageGameApk = PackageGameApk,
+            // LUN-R15: packaged runtime notices (licenses/**) for game/THIRD-PARTY.txt on device.
+            AndroidAssets = OpenAndroidAsset,
             KeepScreenOn = on => { if (on) Window?.AddFlags(WindowManagerFlags.KeepScreenOn); else Window?.ClearFlags(WindowManagerFlags.KeepScreenOn); },
             // P8: the paired IPC client of the previous screen, now offered by the shell's Conexões (optional, NN-003).
             EcosystemConnection = new Lunet.Client.Views.EcosystemConnection(
@@ -268,8 +270,9 @@ public sealed class ShellActivity : AvaloniaActivity
     private bool _paused;
 
     /// <summary>The previous screen's packing (MainActivity.GameBuild): runtime template from the app's assets, the
-    /// game's own signing key from the Android Keystore, so a new APK installs over the previous one.</summary>
-    private byte[] PackageGameApk(LunetProject project, IReadOnlyDictionary<string, byte[]> files)
+    /// game's own signing key from the Android Keystore, so a new APK installs over the previous one.
+    /// Returns APK + public signer fingerprint; <see cref="Lunet.Client.Views.ApkView"/> persists the single BuildRecord (LUN-R16).</summary>
+    private GameApkBuildResult PackageGameApk(LunetProject project, IReadOnlyDictionary<string, byte[]> files)
     {
         if (!Guid.TryParse(project.Manifest.GameId, out var gameId)) throw new InvalidDataException("GameId inválido em lunet.json.");
         using var template = Assets!.Open("templates/game-runtime.apk");
@@ -278,10 +281,21 @@ public sealed class ShellActivity : AvaloniaActivity
         if (buffer.Length < 1024) throw new InvalidDataException("Runtime Android do Lunet ausente no pacote.");
         try
         {
-            return OfflineGameApkBuilder.Build(buffer.ToArray(), files, project.Manifest.PackageId, project.Name,
-                new AndroidGameApkSigner(gameId), project.Manifest.Orientation);
+            var signer = new AndroidGameApkSigner(gameId);
+            var apk = OfflineGameApkBuilder.Build(buffer.ToArray(), files, project.Manifest.PackageId, project.Name,
+                signer, project.Manifest.Orientation);
+            return new GameApkBuildResult(apk, GameBuildPipeline.CertificateFingerprint(signer));
         }
         catch (Java.Lang.Exception e) { throw new InvalidOperationException("Assinatura no aparelho falhou: " + e.Message, e); }
+    }
+
+    /// <summary>Opens a packaged Android asset for LUN-R15 notices; returns null when absent.</summary>
+    private Stream? OpenAndroidAsset(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Assets is null) return null;
+        try { return Assets.Open(relativePath); }
+        catch (Java.Lang.Exception) { return null; }
+        catch (IOException) { return null; }
     }
 
     private async Task PlayWav(byte[] wav)

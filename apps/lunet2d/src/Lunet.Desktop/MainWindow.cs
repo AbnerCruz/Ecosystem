@@ -31,7 +31,7 @@ public sealed class MainWindow : Window
                 new FileSecretVault(Path.Combine(ai, "secrets.json"))), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
         Shell.Game.WgpuFactory = (compiled, project, fault) =>
-            new DesktopWgpuPreview(compiled, project, fault, Shell.Game.Write);
+            new DesktopWgpuPreview(compiled, project, fault, Shell.Game.Write, Shell.Game.RecordFrame);
         _sound = new DesktopWavPlayer(message => Shell.Report(message));
         Shell.PlaySound = _sound.Play;
         Shell.TryPlayPreparedWav = _sound.PlayFile;

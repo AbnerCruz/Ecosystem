@@ -23,6 +23,9 @@ public sealed partial class MainView
     /// <summary>persist(): the open tabs and the active note, on this device.</summary>
     private void SaveSession()
     {
+#if NUMA_IDENTITY_PILOT
+        if (_workspace != null) return; // The account's tabs never belong to the device folder.
+#endif
         // the note shown before the folder is read is not a session of its own (nor is a vault not open yet)
         if (_vault is not { IsConnected: true } || Editor.ShowingEarly) return;
         var o = new JsonObject

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-numa-q5-referencia-quebrada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T21:47:45Z",
+  "agent": {
+    "id": "doug",
+    "kind": "ai-agent",
+    "session": "bc-c84881d6-3308-5091-84e6-6c24dcfa504d"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "done",
+  "branch": "doug/q5-numa-referencia-quebrada-20261214",
+  "base_commit": "d5522266ebb8f9c3463cd93f6e8a1f88c834d8f5",
+  "commit": "c457e13ead7b9148dd5701cba1ba143dc65cc2d9",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1139",
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Client/ConnectionsPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Core/BrokenLinks.cs",
+    "apps/urbe/csharp/src/Urbe.Core/DocumentModel.cs",
+    "apps/urbe/csharp/src/Urbe.Core/KnowledgeIndex.cs",
+    "apps/urbe/csharp/src/Urbe.Core/LinkRename.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/BrokenLinksUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/BrokenLinksTests.cs",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorTabsUiTests.cs",
+    "docs/governance/handoffs/HO-20261214-numa-q5-referencia-quebrada.json"
+  ],
+  "work_completed": [
+    "FATO: fatia de links quebrados de 66372dda5 (commit 07bf56ce2). Wiki [[alvo]] e destino Markdown que não levam a uma nota, ou wiki cujo nome responde a mais de uma, entram em Conexões com o motivo. A leitura continua mostrando o nome escrito.",
+    "Jornada headless: com [[Alvo]] resolvido o painel não lista quebra; apagar Alvo mantém 'Alvo' na leitura e cria o item; restaurar tira o item. A nota que cita o alvo não é reescrita pelo diagnóstico.",
+    "FATO: não há painel separado na candidata. O painel é Conexões, seção Links quebrados.",
+    "FATO: o #1137 integrou em 2026-12-15. A main entrou neste branch por merge, sem force-push.",
+    "FATO: o combinado com a main d5522266e falhou em EmbeddedPatchnotesComeFromCanonicalPreparedVersion: o integrador subiu UrbeBetaVersion para 2.0.0-beta.81 e as notas ainda diziam 2.0.0-beta.80. Csproj, notas e histórico preparam a beta.81; a beta.80 foi para o histórico. Estágio beta, certificado e ApplicationId não mudaram.",
+    "FATO: csharp-portable do head de4b79b66 falhou em EditorTabs_NormalNavigationReusesOneTabAndPreservesTheNoteBeingLeft: File.ReadAllText de Comece.md correu enquanto a gravação verificada ainda segurava o arquivo. O teste agora lê com ReadWhenWritten, o mesmo caminho já usado por outros testes headless quando a escrita ainda não soltou o arquivo.",
+    "FATO: o integrador automático integrou o #1139 na main em 2026-12-21T21:46:53Z. Merge e77cb9e54217a73a1309a9c4234433bf17d7dcfc. Head do PR: c457e13ead7b9148dd5701cba1ba143dc65cc2d9. Na main: UrbeBetaVersion 2.0.0-beta.81 e seção Links quebrados em Conexões."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests BrokenLinks e suíte completa, Release, .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "BrokenLinks: 6/6. Suíte completa: 2081 testes, 0 falhas, no estado combinado anterior 2dbc27ec. A preparação da beta.81 não altera Core.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
+    },
+    {
+      "check": "Client headless BrokenLink, Connections e Semantic",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "BrokenLink e Connections_* / Semantic passaram no estado 2dbc27ec. Depois da beta.81: Connections_ListBrokenAndAmbiguousLinksWithWhy e BrokenLink_DeletingTheTarget passaram de novo. Avalonia headless no Linux. Não é aparelho.",
+      "tested_commit": "599828c34a117acc98d3a1fd14b4c6b59f0f90ce"
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1. Notas embutidas citam 2.0.0-beta.81, igual ao csproj.",
+      "tested_commit": "599828c34a117acc98d3a1fd14b4c6b59f0f90ce"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 no estado 2dbc27ec; reexecutado depois do handoff desta atualização.",
+      "tested_commit": "2dbc27ecbab39f22116b6330c8112a476eeb0b8c"
+    },
+    {
+      "check": "Notas e csproj alinhados na beta.81 depois do combinado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O combinado em 39148bb73 falhou com notas em beta.80 e csproj em beta.81 (execução 50895588929). Em 599828c34 as notas, o histórico e o csproj ficaram em 2.0.0-beta.81; EmbeddedPatchnotes 1/1.",
+      "tested_commit": "599828c34a117acc98d3a1fd14b4c6b59f0f90ce"
+    },
+    {
+      "check": "EditorTabs lê a nota só depois da gravação soltar o arquivo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O head de4b79b66 falhou em csharp-portable com IOException em Comece.md (execução 50898801616). Em c457e13ea o teste usa ReadWhenWritten. EditorTabs_* 5/5; BrokenLinks Core 6/6 e Client BrokenLink/Connections passaram. Check.cs 22/22.",
+      "tested_commit": "c457e13ead7b9148dd5701cba1ba143dc65cc2d9"
+    },
+    {
+      "check": "Integração do #1139 na main",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PR merged_at 2026-12-21T21:46:53Z pelo integrador (github-actions). Merge e77cb9e54217a73a1309a9c4234433bf17d7dcfc. Head c457e13ead7b9148dd5701cba1ba143dc65cc2d9. Main traz BrokenLinks.cs, KnowledgeIndex.Unresolved, Conexões com Links quebrados e beta.81.",
+      "tested_commit": "e77cb9e54217a73a1309a9c4234433bf17d7dcfc"
+    }
+  ],
+  "known_issues": [
+    "Headless no Linux não é aparelho, atualização nem release.",
+    "FATO: permissão negada e tipo incompatível não existem nesta fatia. SemanticReferenceStates da F1 declara que permissão, revogação e revisão expirada dependem de grants que não há. Não foram inventados.",
+    "FATO: ciclo de @Nome já é diagnóstico da F1 (inspetor e Conexões). Esta fatia não acrescenta outro ciclo.",
+    "INFERÊNCIA: o sublinhado do editor para @Nome sem destino é o da F1. Link wiki quebrado não ganhou dica flutuante nova; o motivo está na linha do painel.",
+    "O clique numa linha de link quebrado não abre outra nota: o alvo não existe. Notas vizinhas do mesmo painel continuam abrindo ao toque.",
+    "FATO: nesta VM, VideoRenderTests.TheReviewMeasuresTextAsDrawnAndTheSheetShowsTheRealFrames falha isolado. O mesmo teste já falhava em handoffs da main nesta VM. A fatia Q5 não toca vídeo.",
+    "INFERÊNCIA: TagStyles_ChosenInPersonalizationAndWrittenToTheVault falhou de novo na suíte Client paralela desta VM e passou sozinho. A fatia Q5 não toca tags.",
+    "FATO: a beta.81 entrou na main com este PR. O #1209 ainda aberto também preparava a beta.81; o agente do Q6 precisa reconciliar o número seguinte.",
+    "Headless ≠ aparelho. Nada desta fatia foi validado em aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0056-variaveis-e-referencias-semanticas-no-numa.md",
+    "apps/urbe/docs/csharp/SEMANTICS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O diagnóstico é projeção do texto e do índice de notas. Diagnosticar não grava a nota que cita o alvo. As notas da versão seguem UrbeBetaVersion."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhum ADR novo e nenhum ADR aceito. A fatia reusa o painel Conexões já existente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova automatizada headless. Aparelho fica em known_issues."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Contagens, SHAs, a falha do combinado e a falha de csharp-portable do head de4b79b66 estão no verification."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "broken-note-links",
+      "status": "product-specific",
+      "rationale": "O diagnóstico de [[alvo]] e de destino Markdown é do índice de notas do Numa. Sem segundo consumidor neste PR."
+    }
+  ]
+}

@@ -13,7 +13,8 @@ public sealed record HubSnapshot(
     IReadOnlyDictionary<string, Datum<IReadOnlyList<ReleaseInfo>>> ProductReleases,
     bool Stale,
     IReadOnlyDictionary<string, Datum<ReleaseChannel>>? ReleaseChannels = null,
-    bool DistributionProfileUnavailable = false);
+    bool DistributionProfileUnavailable = false,
+    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? MigrationReleaseChannels = null);
 
 /// <summary>
 /// Carrega o estado do Ecosystem a partir do repositório e do GitHub — só leitura, nada é gravado de volta, nada é inventado.
@@ -39,10 +40,10 @@ public sealed class HubLoader
     public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default)
     {
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
-        var (products, channels, unavailable) = await ReadLibraryChannels(files, ct).ConfigureAwait(false);
+        var (products, channels, unavailable, migration) = await ReadLibraryChannels(files, ct).ConfigureAwait(false);
         var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
         return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
-            DistributionProfileUnavailable: unavailable);
+            DistributionProfileUnavailable: unavailable, MigrationReleaseChannels: migration);
     }
 
     /// <summary>Instalar e Abrir releem o canal da Biblioteca e a decisão atual, sem confiar no cache da seleção.</summary>
@@ -52,22 +53,24 @@ public sealed class HubLoader
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
         var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
-        var library = ReadLibraryChannels(files, ct);
+        var library = ReadLibraryChannels(files, ct, catalog, decisions);
         await Task.WhenAll(catalog, decisions, library).ConfigureAwait(false);
-        if (catalog.Result is not { Availability: Availability.Derived, Value: { } json }
-            || library.Result.Channels.GetValueOrDefault(choice.ProductId) is not
+        if (library.Result.Channels.GetValueOrDefault(choice.ProductId) is not
                 { Availability: Availability.Derived, Value: { } channel }
             || channel != choice.Channel) return null;
 
-        var candidates = JsonSerializer.Deserialize<AndroidProductTrust[]>(json) ?? [];
-        var candidate = candidates.SingleOrDefault(x => x.ProductId == choice.ProductId);
-        if (candidate is null || !visiblePackages.Contains(candidate.PackageId)) return null;
+        var candidates = InstallationPolicy.CatalogCandidates(catalog.Result)
+            .Where(x => x.ProductId == choice.ProductId).Take(2).ToArray();
+        if (candidates.Length != 1 || !visiblePackages.Contains(candidates[0].PackageId)) return null;
+        var candidate = candidates[0];
         var approved = InstallationPolicy.Approved(candidate, decisions.Result);
         return approved is not null && InstallationPolicy.MatchesRelease(approved, choice) ? approved : null;
     }
 
     async Task<(IReadOnlyList<ProductSummary> Products, Dictionary<string, Datum<ReleaseChannel>> Channels,
-        bool Unavailable)> ReadLibraryChannels(RepositoryFileSource files, CancellationToken ct)
+        bool Unavailable, Dictionary<string, Datum<ReleaseChannel>> Migration)> ReadLibraryChannels(
+        RepositoryFileSource files, CancellationToken ct, Task<Datum<string>>? catalog = null,
+        Task<Datum<string>>? decisions = null)
     {
         var eco = files.ReadTextAsync("ecosystem.json", ct);
         var profile = files.ReadTextAsync(DistributionReader.ProfilePath, ct);
@@ -94,8 +97,52 @@ public sealed class HubLoader
             }
         }
 
-        return (products, channels, !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication);
+        var migration = new Dictionary<string, Datum<ReleaseChannel>>();
+        // The automatic release registry remains authoritative for the public development channel.
+        // A separate private APK channel is opt-in, with an explicit migration source AND
+        // current approval of its distinct package/repository/prefix/certificate tuple.
+        if (prefixes is not null && channels.Values.Any(c => c.Value?.TagPrefix is not null))
+        {
+            var currentCatalog = await (catalog ?? files.ReadTextAsync(
+                "docs/architecture/hub-android-products.json", ct)).ConfigureAwait(false);
+            var candidates = InstallationPolicy.CatalogCandidates(currentCatalog)
+                .GroupBy(t => t.ProductId)
+                .Where(g => g.Count() == 1)
+                .Select(g => g.Single())
+                .Where(t => t is { PublicDevelopmentKey: false, MigrationTagPrefix: { Length: > 0 },
+                    ProductId: { Length: > 0 }, TagPrefix: { Length: > 0 } }
+                    && t.Repository == _options.Repository.FullName
+                    && t.TagPrefix.StartsWith(t.ProductId + "-", StringComparison.Ordinal)
+                    && t.TagPrefix.EndsWith("-v", StringComparison.Ordinal)
+                    && t.TagPrefix.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-')
+                    && !prefixes.Values.Any(prefix => PrefixesOverlap(prefix, t.TagPrefix))
+                    && channels.GetValueOrDefault(t.ProductId) is { Availability: Availability.Derived, Value: { } channel }
+                    && channel.Repository.FullName == t.Repository && channel.TagPrefix == t.MigrationTagPrefix)
+                .ToArray();
+            if (candidates.Length > 0)
+            {
+                var currentDecisions = await (decisions ?? files.ReadTextAsync(
+                    "docs/governance/decisions.json", ct)).ConfigureAwait(false);
+                foreach (var candidate in candidates)
+                {
+                    if (candidates.Any(other => other.ProductId != candidate.ProductId &&
+                            PrefixesOverlap(other.TagPrefix, candidate.TagPrefix))
+                        || InstallationPolicy.Approved(candidate, currentDecisions) is null) continue;
+
+                    var beta = channels[candidate.ProductId];
+                    migration[candidate.ProductId] = beta;
+                    channels[candidate.ProductId] = Datum<ReleaseChannel>.From(
+                        beta.Value! with { TagPrefix = candidate.TagPrefix },
+                        $"{currentCatalog.Source}#{candidate.ProductId}");
+                }
+            }
+        }
+
+        return (products, channels, !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication, migration);
     }
+
+    static bool PrefixesOverlap(string first, string second) =>
+        first.StartsWith(second, StringComparison.Ordinal) || second.StartsWith(first, StringComparison.Ordinal);
 
     public async Task<HubSnapshot> LoadAsync(CancellationToken ct = default)
     {
@@ -255,6 +302,7 @@ public static class SnapshotCache
                 Products = s.Products.Select(p => p.AsStale()).ToList(), Stale = true,
                 ProductReleases = s.ProductReleases.ToDictionary(p => p.Key, p => p.Value.AsStale()),
                 ReleaseChannels = s.ReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
+                MigrationReleaseChannels = s.MigrationReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
             };
         }
         catch (JsonException) { return null; }
@@ -273,6 +321,10 @@ public static class SnapshotCache
             history is not null && (history.Value is null || history.Value.All(release =>
                 release is not null && !string.IsNullOrWhiteSpace(release.Tag) &&
                 (release.Artifacts is null || release.Artifacts.All(asset => asset is not null))))) &&
-        (s.ReleaseChannels is null || s.ReleaseChannels.Values.All(channel =>
-            channel is not null && (channel.Value is null || channel.Value.Repository is not null)));
+        (s.ReleaseChannels is null || ValidChannels(s.ReleaseChannels)) &&
+        (s.MigrationReleaseChannels is null || ValidChannels(s.MigrationReleaseChannels));
+
+    static bool ValidChannels(IReadOnlyDictionary<string, Datum<ReleaseChannel>> channels) =>
+        channels.Values.All(channel => channel is not null &&
+            (channel.Value is null || channel.Value.Repository is not null));
 }

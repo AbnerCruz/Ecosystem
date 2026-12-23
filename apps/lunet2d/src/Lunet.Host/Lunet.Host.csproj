@@ -8,5 +8,6 @@
     <ProjectReference Include="../Lunet.Compiler/Lunet.Compiler.csproj" />
     <ProjectReference Include="../Lunet.Runtime/Lunet.Runtime.csproj" />
     <ProjectReference Include="../Lunet.Networking/Lunet.Networking.csproj" />
+    <InternalsVisibleTo Include="Lunet.Tests" />
   </ItemGroup>
 </Project>

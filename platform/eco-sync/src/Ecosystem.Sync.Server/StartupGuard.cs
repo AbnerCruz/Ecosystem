@@ -5,7 +5,7 @@ namespace Ecosystem.Sync.Server;
 /// </summary>
 public static class StartupGuard
 {
-    /// <summary>Configuration names that belong to the operational identity route, which is not wired in this executable.</summary>
+    /// <summary>Configuration names that belong to the operational identity route, which cannot be mixed with the development resolver.</summary>
     public static readonly string[] OperationalKeys = ["ECO_SYNC_OIDC_ISSUER", "ECO_SYNC_OIDC_AUDIENCE", "ECO_SYNC_OIDC_JWKS_FILE"];
 
     /// <summary>Null when the static-token development mode may start; otherwise why it may not.</summary>

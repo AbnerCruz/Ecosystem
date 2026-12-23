@@ -61,6 +61,8 @@ public static class HubScreenBuilder
                     : "Nenhuma versão encontrada no canal consultado.";
             if (channel?.Value is not null && (channel.Availability == Availability.Stale || history.State == ReleaseHistoryState.Stale))
                 detail += " Mostrando o último estado conhecido.";
+            if (snapshot.MigrationReleaseChannels?.GetValueOrDefault(id)?.Value is { } previous)
+                detail += $"\nCanal anterior para migração: {previous.TagPrefix}. Preserve a instalação anterior e seus dados.";
             if (installed?.Invoke(id) is { } local)
                 detail += "\n" + local.StatusText;
             return new ScreenLine(product.Name.Value ?? id, detail, id);

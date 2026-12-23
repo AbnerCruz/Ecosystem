@@ -1,0 +1,71 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.build.apk",
+  "description": "Compila e empacota o APK do projeto autorizado. Sem signer/toolchain disponível no Host devolve UNAVAILABLE explícito — nunca inventa sucesso.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto empacotado."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "Status do empacotamento (ex.: built)."
+        },
+        {
+          "name": "artifactPath",
+          "type": "string",
+          "required": false,
+          "description": "Caminho relativo do artefato quando materializado no projeto."
+        },
+        {
+          "name": "diagnostics",
+          "type": "array",
+          "required": false,
+          "description": "Diagnósticos de compilação/empacotamento."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "Entrada inválida."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Build fora do projeto autorizado."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Signer, template ou toolchain de APK indisponível neste Host."
+        },
+        {
+          "code": "CANCELLED",
+          "description": "Build cancelado antes do sucesso."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha real de compilação/empacotamento."
+        }
+      ],
+      "requiredPermissions": ["execute.code"],
+      "lifecycle": "long-running"
+    }
+  ]
+}

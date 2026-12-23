@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-eco-sync-socket-numa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T18:25:47Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-eco-sync-servico-20261222",
+  "base_commit": "eff4003d1427b3a70b976c34817dcd8c034bb5d5",
+  "commit": "10d0736ee7012f874933b2b74e6b29c1586d1d87",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "architecture"
+    ],
+    "reason": "Operação dedicada do Eco Sync, validação do cliente Numa e continuidade de permissões em uma restauração."
+  },
+  "files_changed": [
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/decisions.json",
+    "platform/eco-sync/ops/README.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/numa-ops.py",
+    "platform/eco-sync/ops/stage-service.py",
+    "platform/eco-sync/ops/test-numa-ops.py",
+    "platform/eco-sync/ops/test-numa-service.py",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/EcoAccessTokenResolver.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaServiceSocket.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncCommand.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Program.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/StartupGuard.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/test-provision-numa-client.py"
+  ],
+  "work_completed": [
+    "Entrada Linux explícita com um socket Unix herdado, origem HTTPS conferida, perfis fixados, resolvedor P12 e verificação de vínculo, geração, concessão e revogação a cada operação.",
+    "Preparação idempotente offline das unidades do serviço sem privilégios, com limite de recursos, check de saúde, migração explícita e procedimento de cópia e reversão.",
+    "O registro desativado do Numa recusa o certificado beta e retorno de outra origem antes de chamar a administração do realm existente."
+  ],
+  "verification": [
+    {
+      "check": "Build Linux x64 fechado e composição do serviço",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "10d0736ee7012f874933b2b74e6b29c1586d1d87",
+      "evidence": "ops/build-linux.sh com SDK 10.0.405, runtime 10.0.16, grafo bloqueado e cache local. SHA-256 do tarball 1a18713272cef1ab6970d498f04a0cd312705905d3220be78911723fc20d90b2. ops/test-numa-service.py passou com systemd-socket-activate em socket Unix temporário. Preparação repetida conservou arquivos e slot. systemd-analyze --user verify passou e a saída divergente foi preservada."
+    },
+    {
+      "check": "Conta Abi, isolamento e recuperação do servidor",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "10d0736ee7012f874933b2b74e6b29c1586d1d87",
+      "evidence": "Contrato 1.0 e descoberta sem token 401. Cliente do Hub, token com audiência extra e origem incorreta recusados. Dados sintéticos com vínculo e autorização explícitos, recibo com autoria, leitura após reinício e retirada de acesso sem retorno ao restaurar cópia anterior."
+    },
+    {
+      "check": "Registro no realm sem escrita remota",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "10d0736ee7012f874933b2b74e6b29c1586d1d87",
+      "evidence": "Três controles de tests/P11Numa/test-provision-numa-client.py passaram com substituto local do kcadm. O leitor confere o perfil, o stage recusa a beta e o retorno divergente, o registro idêntico desativado dispensa nova escrita."
+    }
+  ],
+  "known_issues": [
+    "A prévia de #1192 exclui a Conta Abi. O recibo de texto não comprova migração de notas existentes, transporte de bytes de anexos ou preservação diante de renomeação e exclusão concorrentes.",
+    "A validação humana, a emissão do realm real, o TLS do proxy, a instalação Android e a sincronização em dois dispositivos não foram executados. A bancada isolada não gerencia o systemd de sistema. A prova usou o binário empacotado e o socket de teste, sem executar os limites de recursos no destino.",
+    "A revogação local é consultada online. O término da sessão no provedor, por si só, não informa ao Sync a revogação de todos os JWT já emitidos.",
+    "A recuperação exige autoridade ainda acessível, geração nova e recibo independente. A cópia fora da VPS continua uma validação operacional."
+  ],
+  "blockers": [
+    "Faltam registro revisado de aplicativo e API, certificado de distribuição, associação do domínio, pares públicos de origem e instância, autoridade de dados e confirmação do proxy e da persistência da instalação."
+  ],
+  "next_actions": [
+    "Integrar a partir do head exato de #1192 e conferir as decisões de persistência e exposição. Seguir platform/eco-sync/ops/SERVICO.md somente com insumos e operação autorizados.",
+    "Conferir pela origem HTTPS aprovada que GET /eco-sync/v1/info fornece os limites do contrato ao primeiro envio de tabela e que a descoberta anônima continua recusada. A comparação local dos quatro caminhos não exercitou o proxy real."
+  ],
+  "decisions_required": [
+    "DEC-0078"
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/decisions.json",
+    "platform/eco-sync/contract/eco-sync-wire.v1.schema.json",
+    "docs/governance/responses/DEC-0074.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Base, SHA do código, artefato, ensaios e limites estão separados para a integração oficial."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053 rege a base de laboratório. A proposta ADR-0059 e a composição da DEC-0074 exigem revisão operacional e não foram promovidas pelo kit."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Nenhuma alteração em versão, assinatura, publicação, workflow ou integrador."
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-numa-1192-reconciliacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T16:40:04Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "local/s1-1192-encaminhar",
+  "base_commit": "669f20029f5d0190814de3c02ab491f7ce8993ea",
+  "commit": "f6222eb3ac71d8ec0b72fb36d264525cb04f33bd",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution",
+      "architecture"
+    ],
+    "reason": "Composição de identidade, dados do cofre e distribuição no canal beta."
+  },
+  "files_changed": [
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj"
+  ],
+  "work_completed": [
+    "Preservados o head 669f2002 do #1192 e a cadeia c34925f3 na reconciliação 450da1c3 sobre 5b9dbca4. Mantidos os registros originais, os links quebrados de #1139 e os dois históricos. Este registro cobre a reconciliação e os três arquivos adicionais da versão.",
+    "O preparo local calculou 2.0.0-beta.82, código 2000082. A asserção de notas falhou com o texto da beta.81. A versão calculada e as notas agora coincidem. O canal automático continua sendo a beta local app.urbe.csharp."
+  ],
+  "verification": [
+    {
+      "check": "Reconciliação do #1192 e controle de versão",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "450da1c33657d8853ea830a552b3545f7a0815b4",
+      "evidence": "Dos 24 caminhos originais, 22 ficaram idênticos no transporte inicial. Preservados AGENTSCHAT e index.Unresolved de #1139. Reaplicados em índice isolado 40 deltas até c34925f3, com igualdade de árvore em cada etapa. main e head do PR são ancestrais locais de 450da1c3. O preparo confiável de 5b9dbca4 indicou somente urbe."
+    },
+    {
+      "check": "U1-C · valor da tabela na nota aberta e reaberta",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c34925f333082253521d86a0f8f391bb344420e8",
+      "evidence": "TypedTable_AFieldEditedOnTheScreen_ShowsInTheNote_AndSurvivesReopeningWithTheSameRowIdentity passou em Avalonia headless. Alterar Qtd de 100 para 77 refletiu na nota aberta. ID e revisão foram conservados ao reabrir, com Markdown intacto."
+    },
+    {
+      "check": "Versão preparada e notas incorporadas",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f6222eb3ac71d8ec0b72fb36d264525cb04f33bd",
+      "evidence": "O projeto normal Urbe.Client.Tests compilou em Release, com zero erros e avisos. EmbeddedPatchnotesComeFromCanonicalPreparedVersion passou 1/1 depois de alinhar a beta.82 ao preparo, sem alterar o teste."
+    }
+  ],
+  "known_issues": [
+    "A cópia local é rasa. Os cinco registros de origem do #1192 permanecem intactos e precisam do histórico completo para a conferência dos commits pelo integrador.",
+    "Não houve instalação Android, mudança de infraestrutura, assinatura, integração remota ou publicação. ADR-0059 permanece em revisão. As provas de #1197, #1215 e da ponte de exportação ficam nos históricos próprios."
+  ],
+  "blockers": [
+    "O fluxo de beta não ativa Conta Abi. A edição com Conta exige perfil, canal e certificado próprios, autoridade operacional e concessões explícitas."
+  ],
+  "next_actions": [
+    "Conferir a base, o head e a versão na fila oficial antes de atualizar o mesmo #1192. Se a base mudou, recalcular a versão e manter a correspondência com as notas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/urbe/AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/13-Numa.md",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O número e o código vêm do preparo da main."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Ancestrais, deltas, verificação nova e limites explícitos."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Estágio e assinatura inalterados. A barreira de distribuição continua vigente."
+    }
+  ]
+}

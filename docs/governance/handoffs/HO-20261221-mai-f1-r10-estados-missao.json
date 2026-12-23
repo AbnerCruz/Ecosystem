@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-mai-f1-r10-estados-missao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T13:20:00Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "doug/mai-f1-r10-estados-missao-20261221",
+  "base_commit": "addcf51ca488fda46208ec718e24239214ed55e5",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1207",
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/MissionFailureStateTests.cs",
+    "docs/governance/handoffs/HO-20261221-mai-f1-r10-estados-missao.json"
+  ],
+  "work_completed": [
+    "F1 R10 (MAI-R10): quando a execução falha ou fica em waiting, a missão passa a failed, blocked ou waiting_approval com causa em missions.result; checkpoint da execução permanece; ResumeExecution e reassignment reabrem a partir do progresso preservado.",
+    "TDD em MissionFailureStateTests: provider_rejected_request → failed; step_limit → failed com reassignment; budget → blocked + resume; approval → waiting_approval + resume com pending tools."
+  ],
+  "verification": [
+    {
+      "check": "Institution.Tests (MissionFailureStateTests + suíte)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test tests/Institution.Tests: 92 passed, 5 skipped (bubblewrap ausente), 0 failed. Quatro novos casos R10 passaram via runner in-process (-method '*MissionFailure*'). Modelo scripted/FailingModel e SQLite local.",
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 checks PASS na árvore local com as mudanças.",
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, critical_classes=[], products=[institution], handoff reconhecido. base-root=combined-root=. com a lista de arquivos do PR.",
+      "tested_commit": "1b352efa2a7c39c55fc613230a59b4c5c69ac055"
+    }
+  ],
+  "known_issues": [
+    "FATO: Linux/CI com modelo simulado e SQLite não é validação no aparelho Android (NN-017). UI de estados failed/blocked/waiting_approval já existia; não houve prova DEVICE de que a causa em missions.result aparece de forma legível no cliente.",
+    "FATO: D-05-01 (docs/product-plans/institution/05-Dominio-estados-e-falhas.md) permanece aberto — o modelo canônico blocked recuperável vs failed terminal ainda é proposta do dossiê. Esta entrega adota failed para falhas terminais de execução (step_limit, provider_rejected_request, esgotamento interno) e blocked/waiting_approval para esperas; refinamentos (ex.: step_limit como blocked explicado, wait_kind enumerado, quem decide/desde quando) ficam para decisão do proprietário sem travar o R10 técnico.",
+    "INFERÊNCIA: Requeue transitório (429/backoff) não propaga blocked à missão — só Wait e Complete(failed)/falha interna do Worker. Se o produto quiser 'próxima tentativa' visível na missão, falta fatia separada.",
+    "PROPOSTA: quando D-05-01 fechar, alinhar mapa wait_reason→estado e eventualmente coluna/campo dedicado de causa sem reutilizar result se o conflito com entregas submetidas for inaceitável."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir CI do PR e integração combinada com a main (atenção a sobreposição com PR #1202 em AgentRunner/Worker — esta fatia só toca Complete/Wait e o caminho de falha interna).",
+    "Não implantar; não alegar DEVICE."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/communication.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "docs/product-plans/institution/08-Matriz-de-capacidades-e-validacao.md",
+    "docs/product-plans/institution/09-Confronto-roadmap-e-mandato.md",
+    "docs/product-plans/institution/05-Dominio-estados-e-falhas.md",
+    "docs/eco/15-Mai.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Estado da missão continua em missions.state; causa usa missions.result existente; wait_reason da execução permanece a autoridade do bloqueio operacional da run."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261221-mai-f1-r10-estados-missao com evidência e known_issues."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes headless distintos de DEVICE; known_issues registra ausência de aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suíte Institution.Tests e Check.cs locais; CI do PR pendente de evidência no head."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mission-execution-state-propagation",
+      "status": "product-specific",
+      "rationale": "Propagação de falha/espera da execução para o estado da missão é do domínio Mai/Institution; sem segundo consumidor real no monorepo."
+    }
+  ]
+}

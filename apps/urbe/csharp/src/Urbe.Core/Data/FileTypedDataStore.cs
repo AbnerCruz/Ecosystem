@@ -104,7 +104,7 @@ public sealed class FileTypedDataStore : ITypedDataStore
     // ---------- log ----------
     static string Checksum(string json) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16].ToLowerInvariant();
 
-    void ReplayLog()
+    void ReplayLog(bool repairTail = true)
     {
         var path = Path.Combine(_dir, LogName);
         if (!File.Exists(path)) return;
@@ -137,7 +137,19 @@ public sealed class FileTypedDataStore : ITypedDataStore
             pos = nl + 1; good = pos;
         }
         if (good < bytes.Length)
+        {
+            if (!repairTail)
+                throw new DataStoreException(DataErrorCode.Corrupt, "O diário da tabela está incompleto. A exportação não alterou os dados.");
+            // The torn tail is dropped from the live log so later commits can append. The original bytes stay beside it.
+            var copy = path + ".preserved";
+            if (File.Exists(copy)) copy += "." + Guid.NewGuid().ToString("N");
+            using (var saved = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                saved.Write(bytes);
+                saved.Flush(true);
+            }
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) { fs.SetLength(good); fs.Flush(true); }
+        }
     }
 
     // ---------- reads ----------
@@ -156,6 +168,29 @@ public sealed class FileTypedDataStore : ITypedDataStore
                 : [];
     }
     public string ExportCanonical() { lock (_gate) return _state.ToJson().ToJsonString(); }
+
+    /// <summary>The consistent snapshot from memory. The live snapshot and log files are not read or copied (NUM-R12).</summary>
+    public byte[] ConsistentSnapshot() { lock (_gate) return SnapshotBytes(_state); }
+    // Read the same committed state as Open, without deleting partials, opening the log for writing, or repairing it.
+    public static byte[]? ReadSnapshotForExport(string directory)
+    {
+        static bool Present(string path)
+        {
+            try { _ = File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+        }
+
+        var snapshot = Path.Combine(directory, SnapshotName);
+        if (!Present(snapshot) && !Present(Path.Combine(directory, LogName))) return null;
+        // An unopened, restored snapshot does not yet have a writer lock. Only the lock file can be created.
+        using var lease = new FileStream(Path.Combine(directory, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var state = Present(snapshot) ? ParseSnapshot(File.ReadAllBytes(snapshot), out _) : new TypedState();
+        using var reader = new FileTypedDataStore(directory, lease, state, compactEvery: 1000);
+        reader.ReplayLog(repairTail: false);
+        return reader.ConsistentSnapshot();
+    }
+
     public IReadOnlyList<DataOp>? ReadOps(long afterSeq)
     {
         lock (_gate)
@@ -240,6 +275,11 @@ public sealed class FileTypedDataStore : ITypedDataStore
         byte[] bytes;
         try { bytes = File.ReadAllBytes(path); }
         catch (IOException e) { throw new DataStoreException(DataErrorCode.Io, "Backup ilegível: " + e.Message, inner: e); }
+        return VerifyBytes(bytes, path);
+    }
+
+    private static BackupInfo VerifyBytes(byte[] bytes, string path)
+    {
         var s = ParseSnapshot(bytes, out _);
         return new BackupInfo(path, s.Seq, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), s.Types.Count, s.Ents.Values.Sum(e => e.Count));
     }
@@ -247,16 +287,27 @@ public sealed class FileTypedDataStore : ITypedDataStore
     /// <summary>Restores a verified backup into a fresh (absent or empty) directory; never over an existing database.</summary>
     public static BackupInfo Restore(string backupPath, string freshDirectory)
     {
-        var info = VerifyBackup(backupPath);
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(backupPath); }
+        catch (IOException e) { throw new DataStoreException(DataErrorCode.Io, "Backup ilegível: " + e.Message, inner: e); }
+        return RestoreBytes(bytes, backupPath, freshDirectory);
+    }
+
+    private static BackupInfo RestoreBytes(byte[] bytes, string source, string freshDirectory)
+    {
+        var info = VerifyBytes(bytes, source);
         if (Directory.Exists(freshDirectory) && Directory.EnumerateFileSystemEntries(freshDirectory).Any())
             throw new DataStoreException(DataErrorCode.Constraint, "Restauração exige uma pasta nova ou vazia.");
         Directory.CreateDirectory(freshDirectory);
-        var bytes = File.ReadAllBytes(backupPath);
         var tmp = Path.Combine(freshDirectory, SnapshotName + ".partial");
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
-        File.Move(tmp, Path.Combine(freshDirectory, SnapshotName), overwrite: true);
+        using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { fs.Write(bytes); fs.Flush(true); }
+        File.Move(tmp, Path.Combine(freshDirectory, SnapshotName));
         return info;
     }
+
+    /// <summary>Verify and write the same bytes without putting a database copy in shared temporary storage.</summary>
+    public static BackupInfo RestoreSnapshot(ReadOnlyMemory<byte> snapshot, string freshDirectory) =>
+        RestoreBytes(snapshot.ToArray(), Path.Combine(freshDirectory, SnapshotName), freshDirectory);
 
     public void Dispose()
     {

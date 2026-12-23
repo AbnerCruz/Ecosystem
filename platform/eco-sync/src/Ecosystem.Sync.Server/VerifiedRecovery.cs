@@ -25,6 +25,20 @@ public static partial class VerifiedSyncHost
         catch { db.Dispose(); throw; }
     }
 
+    internal static void VerifyReceipt(string root, string issuer, string audience, string directory, RecoveryReceipt receipt)
+    {
+        EnsureReceipt(root, issuer, audience, directory, receipt);
+        var problems = BackupSet.Verify(directory);
+        if (problems.Count != 0) throw new BackupException("O conjunto não passou na verificação.");
+    }
+
+    private static void EnsureReceipt(string root, string issuer, string audience, string directory, RecoveryReceipt receipt)
+    {
+        if (receipt.SourceDirectory != DirectoryFor(root, issuer, audience) ||
+            Digest(directory) != receipt.ManifestSha256 || !File.Exists(Path.Combine(directory, BackupSet.AuthzFile)))
+            throw new BackupException("Conjunto incompatível com a autoridade.");
+    }
+
     // Offline only, in operator-controlled directories. Hold both writer reservations through
     // the two existing SQLite snapshots so no commit can separate the cuts.
     public static RecoveryReceipt BackupOffline(string root, string issuer, string audience, string directory)
@@ -47,15 +61,13 @@ public static partial class VerifiedSyncHost
         string directory, RecoveryReceipt receipt, string newRoot)
     {
         var destination = DirectoryFor(newRoot, issuer, audience);
-        if (Path.Exists(destination) || receipt.SourceDirectory != DirectoryFor(root, issuer, audience) ||
-            Digest(directory) != receipt.ManifestSha256 || !File.Exists(Path.Combine(directory, BackupSet.AuthzFile)))
-            throw new BackupException("Destino ocupado ou conjunto incompatível com a autoridade.");
+        if (Path.Exists(destination)) throw new BackupException("O destino de restauração já existe.");
+        EnsureReceipt(root, issuer, audience, directory, receipt);
         var current = AuthorizationPath(root, issuer, audience);
         _ = SqliteAuthorization.OpenExisting(current);
         using var db = Existing(current);
         using var freeze = db.BeginTransaction(deferred: false);
-        var scratch = Path.Combine(newRoot, ".restore-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(scratch);
+        var scratch = NumaSyncOffline.CreateStage(newRoot);
         try
         {
             var auth = Path.Combine(scratch, Path.GetFileName(current));
@@ -81,34 +93,45 @@ public static partial class VerifiedSyncHost
         // Keep only privileges common to both cuts. Ownership cannot be reassigned by restore.
         using var command = db.CreateCommand();
         command.Transaction = tx;
-        command.CommandText = "CREATE TEMP TABLE live(subject TEXT, space TEXT, access TEXT, PRIMARY KEY(subject,space))";
+        command.CommandText = """
+            CREATE TEMP TABLE live_grants(subject TEXT, space TEXT, access TEXT, PRIMARY KEY(subject,space));
+            CREATE TEMP TABLE live_owners(space TEXT PRIMARY KEY, owner TEXT);
+            """;
         command.ExecuteNonQuery();
-        using var read = current.CreateCommand();
-        read.Transaction = snapshot;
-        read.CommandText = "SELECT subject,space,access FROM grants UNION ALL SELECT owner,space,'owner' FROM owners";
-        using var rows = read.ExecuteReader();
-        while (rows.Read())
-        {
-            using var insert = db.CreateCommand();
-            insert.Transaction = tx;
-            insert.CommandText = "INSERT OR REPLACE INTO live VALUES($s,$p,$a)";
-            insert.Parameters.AddWithValue("$s", rows.GetString(0));
-            insert.Parameters.AddWithValue("$p", rows.GetString(1));
-            insert.Parameters.AddWithValue("$a", rows.GetString(2));
-            insert.ExecuteNonQuery();
-        }
+        CopyAuthorityRows(db, tx, current, snapshot, "SELECT subject,space,access FROM grants",
+            "INSERT INTO live_grants VALUES($a,$b,$c)", 3);
+        CopyAuthorityRows(db, tx, current, snapshot, "SELECT space,owner FROM owners",
+            "INSERT INTO live_owners VALUES($a,$b)", 2);
         command.CommandText = """
             SELECT COUNT(*) FROM owners o WHERE NOT EXISTS
-            (SELECT 1 FROM live WHERE subject=o.owner AND space=o.space AND access='owner')
+            (SELECT 1 FROM live_owners WHERE owner=o.owner AND space=o.space)
             """;
         if ((long)command.ExecuteScalar()! != 0) throw new BackupException("Titularidade divergente.");
         command.CommandText = """
             DELETE FROM grants WHERE NOT EXISTS
-              (SELECT 1 FROM live l WHERE l.subject=grants.subject AND l.space=grants.space);
+              (SELECT 1 FROM live_grants l WHERE l.subject=grants.subject AND l.space=grants.space);
             UPDATE grants SET access='r' WHERE EXISTS
-              (SELECT 1 FROM live l WHERE l.subject=grants.subject AND l.space=grants.space AND l.access='r');
+              (SELECT 1 FROM live_grants l WHERE l.subject=grants.subject AND l.space=grants.space AND l.access='r');
             """;
         command.ExecuteNonQuery();
         tx.Commit();
+    }
+
+    private static void CopyAuthorityRows(SqliteConnection destination, SqliteTransaction destinationTransaction,
+        SqliteConnection current, SqliteTransaction snapshot, string select, string insert, int columnCount)
+    {
+        using var read = current.CreateCommand();
+        read.Transaction = snapshot;
+        read.CommandText = select;
+        using var rows = read.ExecuteReader();
+        using var write = destination.CreateCommand();
+        write.Transaction = destinationTransaction;
+        write.CommandText = insert;
+        for (var i = 0; i < columnCount; i++) write.Parameters.Add(new("$" + (char)('a' + i), SqliteType.Text));
+        while (rows.Read())
+        {
+            for (var i = 0; i < columnCount; i++) write.Parameters[i].Value = rows.GetString(i);
+            write.ExecuteNonQuery();
+        }
     }
 }

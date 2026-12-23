@@ -27,7 +27,8 @@ PackageInstaller.Session exige consentimento Android; REQUEST_INSTALL_PACKAGES
 é restrita à UI. `package.install` e `package.open` são concessões separadas,
 sem capability pública ou ferramenta de agente. Não há QUERY_ALL_PACKAGES, root,
 Device Owner, desinstalação, exportação de APK, acesso a vault/projeto ou comandos
-arbitrários. Visibilidade só para `io.lunet.studio`; essa visibilidade não é confiança.
+arbitrários. Visibilidade limitada a `io.lunet.studio` e ao candidato
+`com.abicruz.numa`; essa visibilidade não é confiança.
 
 Resultado só é confirmado com callback da sessão/operação correta e consulta real
 do pacote/versionCode/certificado instalado. Duplicatas ou callbacks antigos não
@@ -90,3 +91,33 @@ imediato volte a acontecer. CI verde **não** substitui este teste no aparelho.
 HUB-204 é um endurecimento defensivo específico. Sem stack trace e prova DEVICE,
 não afirmar que ele corrigiu definitivamente o fechamento imediato anteriormente
 relatado pelo proprietário.
+
+## Canal próprio de Conta e migração (candidato)
+
+O registro candidato de Numa (`urbe`) no catálogo do Hub vincula
+`com.abicruz.numa`, `AbnerCruz/Ecosystem`, `urbe-account-v`, certificado
+exclusivo e a fonte de identidade do Android pela aprovação específica
+`DEC-0079`. **Não há decisão DEC-0079 registrada nesta alteração.** O registro
+não é autorização, assinatura, versão disponível, publicação nem prova Android.
+O SHA-256 da tupla existente é
+`B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B`.
+
+O campo opcional `MigrationTagPrefix` é uma referência ao canal anterior
+já declarado no registro de publicação automática, não uma aprovação nem
+uma nova origem de distribuição. A Biblioteca pode selecionar o canal distinto
+de Conta somente com Product/canal monorepo atuais, pin privado único de mesma
+origem e prefixo distinto sem colisões, e decisão específica e atual da tupla.
+Até lá, o canal automático permanece como hoje; o canal candidato não oferece
+APK nem permite instalar/abrir. Se aprovado, a Biblioteca separa o canal anterior
+como informação de migração (não como APK elegível do novo pacote). Mesmo que
+não exista ainda release de Conta, não apresenta a beta como se fosse o novo app.
+Retirada/indisponibilidade da decisão elimina a aprovação das ações. Instalar/abrir
+reconsulta canal e decisão, bytes, signatário, pacote e consentimento. O Android
+observa somente o pacote aprovado; não consulta, substitui ou apaga a instalação
+beta `app.urbe.csharp`. O usuário pode exportar os dados preservados antes de importar
+voluntariamente no novo Numa.
+
+O registro `automatic-releases.json`, workflow e tags `urbe-csharp-v` não mudam.
+A emissão/assinatura/publicação do canal novo ainda depende de integração
+e validação próprias. Não promover beta ou chave de desenvolvimento; confirmar
+instalação lado a lado e migração conforme `tests/P11Numa/README.md`.

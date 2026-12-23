@@ -1,0 +1,77 @@
+{
+  "$schema": "../schemas/capability-contract.schema.json",
+  "schemaVersion": 1,
+  "capability": "lunet.project.read",
+  "description": "Lê a árvore ou um arquivo do projeto autorizado na sessão (OCAP por projeto). Sem projeto ligado devolve UNAVAILABLE.",
+  "compatibility": "semver",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "inputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": false,
+          "description": "GameId do projeto; se informado, deve coincidir com o Context da sessão."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": false,
+          "description": "Caminho relativo dentro do projeto. Ausente lista a árvore autorizada."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gameId",
+          "type": "string",
+          "required": true,
+          "description": "GameId do projeto lido."
+        },
+        {
+          "name": "files",
+          "type": "array",
+          "required": false,
+          "description": "Lista de caminhos relativos quando path está ausente."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": false,
+          "description": "Caminho relativo lido."
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": false,
+          "description": "Conteúdo texto do arquivo quando path está presente."
+        }
+      ],
+      "errors": [
+        {
+          "code": "INVALID_INPUT",
+          "description": "Entrada malformada."
+        },
+        {
+          "code": "FORBIDDEN",
+          "description": "Acesso fora do projeto autorizado ou path com escape."
+        },
+        {
+          "code": "UNAVAILABLE",
+          "description": "Nenhum projeto está ligado à sessão/Host."
+        },
+        {
+          "code": "NOT_FOUND",
+          "description": "Arquivo inexistente no projeto autorizado."
+        },
+        {
+          "code": "EXECUTION_FAILED",
+          "description": "Falha local de leitura."
+        }
+      ],
+      "requiredPermissions": ["fs.read"],
+      "lifecycle": "stateless"
+    }
+  ]
+}

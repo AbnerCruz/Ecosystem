@@ -73,8 +73,8 @@ class ReconcileTests(unittest.TestCase):
         c.history.clear()
         self.assertIsNone(self.poll())
         self.assertFalse(c.history)
-        c.next_record(8)
-        newest = c.next_record(9)
+        c.next_record(8, upgrade_from=DIGEST)
+        newest = c.next_record(9, upgrade_from=DIGEST)
         self.assertEqual(newest.sha256, self.poll())
         self.assertEqual(newest.sha256, p._sha((c.live / p.APK).read_bytes()))
         p._checked(c.live, newest)
@@ -94,7 +94,7 @@ class ReconcileTests(unittest.TestCase):
         c = self.c
         self.poll()
         prior = p._read(c.live)
-        newest = c.next_record(8)
+        newest = c.next_record(8, upgrade_from=DIGEST)
         get = c.get
         def stale_version(path, limit):
             status, data = get(path, limit)

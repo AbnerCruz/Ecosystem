@@ -25,7 +25,7 @@ public sealed partial class MainActivity
     }
 
     // Scope of Android queries, not trust: the metadata/approval remains external and must match.
-    static readonly HashSet<string> VisiblePackages = ["io.lunet.studio"];
+    static readonly HashSet<string> VisiblePackages = ["io.lunet.studio", "com.abicruz.numa"];
 
     void AddInstallationControls(LinearLayout panel)
     {

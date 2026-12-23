@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Hub.Core;
 
 /// <summary>Vínculo de uso exclusivo da Biblioteca; não expõe autoridade para instalar ou abrir.</summary>
@@ -22,15 +20,11 @@ public sealed class LibraryInstallationBinding
         var result = new Dictionary<string, LibraryInstallationBinding>();
         // Nem a biblioteca offline nem o histórico de releases inferem um vínculo atual.
         if (snapshot is not { Stale: false, DistributionProfileUnavailable: false, ReleaseChannels: { } channels }
-            || catalog is not { Availability: Availability.Derived, Value: { } json }
+            || catalog is not { Availability: Availability.Derived, Value: not null }
             || decisions is not { Availability: Availability.Derived, Value: not null })
             return result;
 
-        AndroidProductTrust?[] candidates;
-        try { candidates = JsonSerializer.Deserialize<AndroidProductTrust?[]>(json) ?? []; }
-        catch (JsonException) { return result; }
-
-        foreach (var group in candidates.OfType<AndroidProductTrust>().GroupBy(x => x.ProductId))
+        foreach (var group in InstallationPolicy.CatalogCandidates(catalog).GroupBy(x => x.ProductId))
         {
             // Duplicidade é ambígua antes de filtrar por visibilidade.
             var candidate = group.Take(2).ToArray();
