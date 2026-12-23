@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261223-numa-account-unsigned-workflow",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-23T20:40:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-numa-account-unsigned-20261223",
+  "base_commit": "be3d67b1736a969d9e82dcd27d06f5799ae1ec58",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane"
+    ],
+    "reason": "Novo workflow manual de empacotamento sem assinatura, sem alterar verificações obrigatórias, integração ou publicação."
+  },
+  "files_changed": [
+    ".github/workflows/numa-account-unsigned.yml"
+  ],
+  "work_completed": [
+    "Rota manual isolada para preparar e verificar o APK ARM64 sem assinatura da futura edição do Numa com Conta Abi, utilizando a rotina integrada de #1240 e os perfis públicos existentes.",
+    "Exige repositório, main e workflow exatos, disparo pelo proprietário, SHA da origem e hashes revisados. Checkout sem persistir credenciais; permission contents:read. Transferência CMS AES-256-GCM usa um certificado público RSA de transferência dedicado e temporário, hash SHA-256 do DER conferido de forma independente, RSA >=3072 e OAEP com SHA-256/MGF1 SHA-256. Não acessa material privado de assinatura ou SSH, não altera serviços nem publica APK bruto.",
+    "Mantém intocados os fluxos de CI do Numa e distribuição beta, sem gatilhos automáticos."
+  ],
+  "verification": [
+    {
+      "check": "Validação estática e transferência CMS sintética",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PyYAML 6.0.3: somente workflow_dispatch, único job, contents:read, artefato somente CMS e checksum externo; cinco scripts passaram bash -n. Prova local temporária OpenSSL: RSA3072, certificado DER válido por um dia, dados e chave sintéticos; cifragem/decifragem byte por byte de três arquivos, fingerprint incorreto, DER com bytes extras e ciphertext adulterado recusados. Nenhum APK real, chave do usuário, dado real, GitHub runner ou VPS utilizado."
+    },
+    {
+      "check": "Execução real do workflow de compilação ARM64 e transferência cifrada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Nenhum build real ou destinatário operacional utilizado. Executar após integração e conferência independente do SHA-256 do certificado DER."
+    }
+  ],
+  "known_issues": [
+    "Inspeção estática não comprova build, transferência real, assinatura, instalação ou ativação. A chave privada de transferência permanece na operação autorizada, não no GitHub.",
+    "Repositório GitHub é público: o ciphertext temporário pode ser acessado por leitores, mas não constitui um APK utilizável; confiança no runner durante compilação, sem segredo privado em Actions. A custódia e a decifragem ficam na Qnax."
+  ],
+  "blockers": [
+    "Integrar rota manual e executar com SHA/perfis/versão revisados e certificado público RSA de transferência temporário conferido, sem dados privados.",
+    "Assinatura definitiva, catálogo, recibo Android e ativação permanecem etapas separadas."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo oficial; conferir a main e os valores revisados. Usar certificado dedicado de transferência com validade até 7 dias, distinto de assinatura e SSH.",
+    "Conferir SHA-256 externo, decifrar apenas na operação autorizada e verificar hash e recibo internos antes de assinar. Não publicar APK unsigned."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "tests/P11Numa/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registra base, escopo, verificações estáticas realizadas e prova de APK ainda pendente."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Novo workflow somente manual, nenhum gatilho redundante ou mudança na seleção de pipelines existentes."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Hash exato do código, perfis e DER de transferência conferidos; owner-only, leitura, sem chave privada ou transferência de APK plaintext."
+    }
+  ]
+}
