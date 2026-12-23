@@ -94,9 +94,9 @@ relatado pelo proprietário.
 
 ## Canal próprio de Conta e migração (candidato)
 
-O registro candidato de Numa (`urbe`) no catálogo do Hub vincula
-`com.abicruz.numa`, `AbnerCruz/Ecosystem`, `urbe-account-v`, certificado
-exclusivo e a fonte de identidade do Android pela aprovação específica
+O registro candidato de Conta no catálogo interprodutos
+`docs/architecture/hub-android-products.json` vincula pacote, repositório, canal,
+certificado exclusivo e a fonte de identidade do Android pela aprovação específica
 `DEC-0079`. **Não há decisão DEC-0079 registrada nesta alteração.** O registro
 não é autorização, assinatura, versão disponível, publicação nem prova Android.
 O SHA-256 da tupla existente é
@@ -114,10 +114,10 @@ não exista ainda release de Conta, não apresenta a beta como se fosse o novo a
 Retirada/indisponibilidade da decisão elimina a aprovação das ações. Instalar/abrir
 reconsulta canal e decisão, bytes, signatário, pacote e consentimento. O Android
 observa somente o pacote aprovado; não consulta, substitui ou apaga a instalação
-beta `app.urbe.csharp`. O usuário pode exportar os dados preservados antes de importar
+beta anterior identificada pelo canal de migração. O usuário pode exportar os dados preservados antes de importar
 voluntariamente no novo Numa.
 
-O registro `automatic-releases.json`, workflow e tags `urbe-csharp-v` não mudam.
+O registro `automatic-releases.json`, workflow e tags do canal anterior não mudam.
 A emissão/assinatura/publicação do canal novo ainda depende de integração
 e validação próprias. Não promover beta ou chave de desenvolvimento; confirmar
 instalação lado a lado e migração conforme `tests/P11Numa/README.md`.
