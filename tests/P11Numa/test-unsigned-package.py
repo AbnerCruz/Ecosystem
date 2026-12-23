@@ -43,6 +43,52 @@ class Targets(unittest.TestCase):
         self.assertIn("-p:AndroidSigningKeyStore= -p:AndroidSigningKeyAlias=", shell)
         subprocess.run(["bash", "-n", str(HERE / "build-unsigned-account-apk.sh")], check=True)
 
+    def test_account_launcher_label_is_distinct_from_preview(self):
+        root = ET.parse(PROJECT).getroot()
+        groups = [g for g in root.findall("PropertyGroup")
+                  if any("NUMA_IDENTITY_RELEASE" in (e.text or "")
+                         for e in g.findall("DefineConstants"))]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0].get("Condition"),
+                         "'$(_NumaNativeSignIn)' == 'true' and '$(NumaIdentityRelease)' == 'true'")
+        self.assertEqual(groups[0].findtext("DefineConstants"),
+                         "$(DefineConstants);NUMA_IDENTITY_RELEASE")
+        source = PROJECT.with_name("MainActivity.cs").read_text()
+        self.assertRegex(source, r'#if URBE_BETA \|\| NUMA_IDENTITY_RELEASE\s+public const string Name = "Numa";'
+                                  r'\s+#else\s+public const string Name = "Numa \(prévia\)";')
+        self.assertIn("[Application(Label = AppInfo.Name, Icon = ", source)
+
+    @unittest.skipUnless(shutil.which("dotnet"), "real MSBuild not installed")
+    def test_real_msbuild_launcher_label_symbols(self):
+        # Reuse the actual PropertyGroups with real MSBuild evaluation, without
+        # pulling in an Android build or passing any operational credentials.
+        local = ET.parse(PROJECT).getroot()
+        root = ET.Element("Project")
+        for group in local.findall("PropertyGroup"):
+            root.append(group)
+        cases = (
+            (dict(NumaIdentityPilot="true", NumaIdentityRelease="true"), {"NUMA_IDENTITY_RELEASE", "NUMA_IDENTITY_PILOT"}),
+            (dict(NumaIdentityPilot="true"), {"NUMA_IDENTITY_PILOT"}),
+            (dict(UrbeChannel="beta"), {"URBE_BETA"}),
+            (dict(), set()),
+            (dict(NumaIdentityPilot="true", NumaIdentityRelease="true", Configuration="Debug"), set()),
+            (dict(NumaIdentityPilot="true", NumaIdentityRelease="true", UrbeEmulatorBuild="true"), set()),
+            (dict(NumaIdentityPilot="true", NumaIdentityRelease="true", UrbeChannel="beta"), {"URBE_BETA"}),
+        )
+        with tempfile.TemporaryDirectory() as work:
+            ET.ElementTree(root).write(Path(work, "probe.proj"), encoding="utf-8")
+            for overrides, expected in cases:
+                props = dict(Configuration="Release", NumaIdentityPilot="false", NumaIdentityRelease="false",
+                             UrbeChannel="", UrbeEmulatorBuild="false") | overrides
+                with self.subTest(props=props):
+                    result = subprocess.run(["dotnet", "msbuild", "probe.proj", "-nologo",
+                                             "-getProperty:DefineConstants"] +
+                                            ["-p:" + key + "=" + value for key, value in props.items()],
+                                            cwd=work, capture_output=True, text=True, timeout=45)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    relevant = {"NUMA_IDENTITY_RELEASE", "NUMA_IDENTITY_PILOT", "URBE_BETA"}
+                    self.assertEqual(set(result.stdout.strip().split(";")) & relevant, expected)
+
     @unittest.skipUnless(shutil.which("dotnet"), "real MSBuild not installed")
     def test_real_msbuild_target_order_and_rejections(self):
         local = ET.parse(PROJECT).getroot()

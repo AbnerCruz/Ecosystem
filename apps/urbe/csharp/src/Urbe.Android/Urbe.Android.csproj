@@ -5,6 +5,9 @@
     <AndroidManifest>IdentityPilot/AndroidManifest.AppLink.xml</AndroidManifest>
     <AndroidManifestPlaceholders>numaAppLinkHost=$(NumaAppLinkHost);numaReturnPath=$(NumaCallbackPath)</AndroidManifestPlaceholders>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(_NumaNativeSignIn)' == 'true' and '$(NumaIdentityRelease)' == 'true'">
+    <DefineConstants>$(DefineConstants);NUMA_IDENTITY_RELEASE</DefineConstants>
+  </PropertyGroup>
   <Import Project="$(EcoIdentityPackageProps)" Condition="'$(_NumaNativeSignIn)' == 'true'" />
   <!-- The release verifier must be able to match both reviewed public records
        to the signed bytes. Neither the beta nor a pilot build includes them. -->
@@ -158,8 +161,8 @@
          After owner-authorized integration, the trusted integrator explicitly
          dispatches urbe-csharp-mobile-release: GITHUB_TOKEN push cannot trigger
          a second on:push workflow. Do not change the signed beta certificate. -->
-    <UrbeBetaVersion>2.0.0-beta.83</UrbeBetaVersion>
-    <UrbeBetaVersionCode>2000083</UrbeBetaVersionCode>
+    <UrbeBetaVersion>2.0.0-beta.84</UrbeBetaVersion>
+    <UrbeBetaVersionCode>2000084</UrbeBetaVersionCode>
     <!-- Corte oficial da beta.27: UC-88 Grafos (PR #748), assistente contextual/FAB (#747)
          e pesquisa publica sem chave (#750) integrados na main.
          A identidade app.urbe.csharp e o certificado beta estavel permanecem.
