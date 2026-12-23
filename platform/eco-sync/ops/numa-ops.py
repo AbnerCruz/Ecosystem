@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Offline Eco Sync staging. No discovery, host configuration, service manager or public listener."""
+"""Pinned Eco Sync staging, offline maintenance and opt-in Unix socket service. No public listener."""
 import argparse
+from contextlib import nullcontext
+from http.client import HTTPConnection, HTTPException
+import socket
+from urllib.parse import urlsplit
 import fcntl
 import hashlib
 import json
@@ -68,7 +72,13 @@ def inputs(folder, pin):
     ensure(set(record) == {*NAMES, "listen"} and all(HEX.fullmatch(record[name]) for name in NAMES),
            "Revisão incompleta")
     listen = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{3,4})", record["listen"])
-    ensure(listen and 1024 <= int(listen[1]) <= 65535, "Forneça uma única porta loopback autorizada")
+    if record["listen"].startswith("unix:"):
+        path = Path(record["listen"][5:])
+        ensure(path.is_absolute() and path.resolve() == path and str(path) == record["listen"][5:]
+               and len(str(path)) <= 107 and re.fullmatch(r"/[A-Za-z0-9_./-]+[.]sock", str(path)),
+               "Caminho de socket Unix inválido")
+    else:
+        ensure(listen and 1024 <= int(listen[1]) <= 65535, "Forneça uma única porta loopback autorizada")
     android, sync, keys = (regular(folder / name) for name in NAMES[:3])
     subprocess.run([sys.executable, "-I", PROFILE, "release-profile", android, "--sha256",
                     record[android.name], "--beta-certificate", BETA],
@@ -122,7 +132,9 @@ def stage(folder, root, archive_sha):
     with regular(folder / ARCHIVE, 256 << 20).open("rb") as payload:
         ensure(hashlib.file_digest(payload, "sha256").hexdigest() == archive_sha, "Arquivo de serviço divergente")
         payload.seek(0)
-        with tempfile.TemporaryDirectory(dir=root) as scratch, tarfile.open(fileobj=payload, mode="r|gz") as tar:
+        # A running service has a read-only installation except for the selected data slot.
+        work = nullcontext() if existing else tempfile.TemporaryDirectory(dir=root)
+        with work as scratch, tarfile.open(fileobj=payload, mode="r|gz") as tar:
             slot = target if existing else Path(scratch) / "bin"
             if not existing:
                 slot.mkdir()
@@ -172,15 +184,67 @@ def run(binary, *arguments, inherit=()):
     subprocess.run([binary, *arguments], env=CHILD_ENV, cwd=binary.parent, check=True, pass_fds=inherit)
 
 
+def verify_socket(path):
+    target = Path(path)
+    parent = target.parent.stat()
+    entry = target.lstat()
+    ensure(target.resolve() == target and parent.st_uid in (0, os.geteuid()) and not parent.st_mode & 0o022
+           and stat.S_ISSOCK(entry.st_mode) and entry.st_uid == os.geteuid()
+           and stat.S_IMODE(entry.st_mode) in (0o600, 0o660), "Socket fora do perímetro autorizado")
+
+
+def inherited_socket(path):
+    ensure(os.environ.get("LISTEN_PID") == str(os.getpid()) and os.environ.get("LISTEN_FDS") == "1",
+           "É necessário um único socket do gerenciador")
+    verify_socket(path)
+    with socket.socket(fileno=os.dup(3)) as listener:
+        ensure(listener.family == socket.AF_UNIX and listener.type == socket.SOCK_STREAM
+               and listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+               and listener.getsockname() == path, "Descritor de serviço divergente")
+    os.set_inheritable(3, True)
+    return {"LISTEN_PID": str(os.getpid()), "LISTEN_FDS": "1"}
+
+
+def health(path, origin):
+    verify_socket(path)
+    authority = urlsplit(origin).netloc
+    for route, status in (("info", 200), ("me/vault", 401)):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
+            channel.settimeout(15)
+            channel.connect(path)
+            http = HTTPConnection(authority, timeout=15)
+            http.sock = channel
+            try:
+                http.request("GET", "/eco-sync/v1/" + route,
+                             headers={"Host": authority, "X-Forwarded-Proto": "https", "Connection": "close"})
+                response = http.getresponse()
+                ensure(response.status == status and response.getheader("Cache-Control") == "no-store",
+                       "Resposta inesperada no socket do Numa")
+                payload = json.loads(response.read(4096), object_pairs_hook=unique)
+                if route == "info":
+                    ensure(payload.get("contract") == "eco-sync" and payload.get("version") == "1.0",
+                           "Contrato inesperado")
+                else:
+                    ensure(response.getheader("WWW-Authenticate") == "Bearer" and "error" in payload,
+                           "Descoberta sem autenticação")
+            finally:
+                http.close()
+    print("Eco Sync 1.0 disponível no socket privado. Descoberta anônima recusada.")
+
+
 def operate(destination, folder, pin, action, args):
     ensure(os.geteuid() != 0, "Use a conta de serviço sem privilégios")
     ensure(not any(k.startswith("ECO_SYNC_") and v for k, v in os.environ.items()),
            "Remova a configuração ambiente antes de usar a composição explícita")
     record, identity, keys = inputs(folder, pin)
+    service = record["listen"].startswith("unix:")
+    running = action in ("run-lab", "run-service")
+    if running or action == "health":
+        ensure(not args and service == (action != "run-lab"), "Perfil de transporte incorreto")
     lock = os.open(private(destination), os.O_RDONLY | os.O_DIRECTORY)
     # Revoking an existing grant must not require taking the service down. The server
     # serializes these reductions with pushes in the authorization database.
-    online = action in ("run-lab", "revoke", "grant-revoke")
+    online = running or action in ("health", "revoke", "grant-revoke")
     fcntl.flock(lock, (fcntl.LOCK_SH if online else fcntl.LOCK_EX) | fcntl.LOCK_NB)
     root = destination / "install"
     pair = [record[name] for name in NAMES[:2]]
@@ -218,6 +282,11 @@ def operate(destination, folder, pin, action, args):
     live = private(data / state["namespace"])
     for name in ("authorization.db", "history.db"):
         regular(live / name, (1 << 63) - 1)
+    if action == "health":
+        health(record["listen"][5:], identity[3])
+        return
+    if action == "run-service":
+        private(root / ("bin-" + record[ARCHIVE]))
     binary = stage(folder, root, record[ARCHIVE])
 
     def vault(*operation):
@@ -256,19 +325,21 @@ def operate(destination, folder, pin, action, args):
         state.update(generation=args[2], used=state["used"] + [args[2]], slot=new_data.name)
         write_state(root, state)
         print("Cópia verificada e selecionada offline. Serviço parado. Reconciliação necessária.")
-    elif action in ("check", "run-lab"):
+    elif running or action == "check":
         ensure(not args, "Argumentos inesperados")
-        if action == "run-lab":
+        if running:
             instance = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
             fcntl.flock(instance, fcntl.LOCK_EX | fcntl.LOCK_NB)
             os.set_inheritable(instance, True)
         values = host(data, state["generation"])
         run(binary, "numa-check", *values, inherit=(keys,))
-        if action == "run-lab":
+        if running:
             os.chdir(binary.parent)
             os.set_inheritable(lock, True)
             os.set_inheritable(keys, True)
-            os.execve(binary, [binary, "numa-lab", *values], CHILD_ENV)
+            transport = inherited_socket(record["listen"][5:]) if service else {}
+            mode = "numa-service" if service else "numa-lab"
+            os.execve(binary, [binary, mode, *values], CHILD_ENV | transport)
     else:
         if action in ("owner-assign", "grant-rw", "bind"):
             run(binary, "numa-check", *host(data, state["generation"]), inherit=(keys,))
@@ -283,12 +354,12 @@ if __name__ == "__main__":
     cli.add_argument("folder", type=Path, help="absolute, owner-only reviewed kit")
     cli.add_argument("sha256", help="independently pinned SHA-256 of review.json")
     cli.add_argument("action", choices=["prepare", "migrate", "check", "owner-assign", "grant-rw",
-        "grant-revoke", "bind", "revoke", "backup", "verify-backup", "restore", "select", "rollback", "run-lab"])
+        "grant-revoke", "bind", "revoke", "backup", "verify-backup", "restore", "select", "rollback", "run-lab", "run-service", "health"])
     cli.add_argument("args", nargs=argparse.REMAINDER)
     opt = cli.parse_args()
     try:
         operate(opt.root, opt.folder, opt.sha256, opt.action, opt.args)
     except BlockingIOError:
         sys.exit("Instância em uso. Pare o processo antes da manutenção.")
-    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError, tarfile.TarError, EOFError):
+    except (ValueError, OSError, KeyError, AttributeError, TypeError, HTTPException, subprocess.CalledProcessError, tarfile.TarError, EOFError):
         sys.exit("Operação recusada. Confira revisão, diretórios, compatibilidade e estado da instância.")

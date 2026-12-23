@@ -13,6 +13,7 @@ public sealed class EcoAccessTokenResolver : IPrincipalResolver
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
     private readonly TokenValidationParameters _parameters;
     private readonly HashSet<string> _clients;
+    internal bool RequireNumaAccessToken { get; init; }
     private readonly ISpaceGrants _grants;
     private readonly ISessionRevocations _revocations;
 
@@ -76,6 +77,14 @@ public sealed class EcoAccessTokenResolver : IPrincipalResolver
         if (claims.ValueKind != JsonValueKind.Object) return null;
         string? Text(string name) => claims.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
+        // The deployed Numa client has one resource audience, not a token shared
+        // across applications. Accept both JWT encodings of a single audience.
+        if (RequireNumaAccessToken && (jwt.Typ != "at+jwt" ||
+            !claims.TryGetProperty("aud", out var audience) ||
+            !(Text("aud") == _parameters.ValidAudience ||
+              (audience.ValueKind == JsonValueKind.Array && audience.GetArrayLength() == 1 &&
+               audience[0].ValueKind == JsonValueKind.String && audience[0].GetString() == _parameters.ValidAudience))))
+            return null;
         var sub = Text("sub");
         var jti = Text("jti");
         var sid = Text("sid");

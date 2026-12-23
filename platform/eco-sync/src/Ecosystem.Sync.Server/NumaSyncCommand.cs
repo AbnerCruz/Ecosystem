@@ -9,7 +9,7 @@ internal static class NumaSyncCommand
 {
     public const string Usage = """
         numa-vault <private-root> <issuer> <audience> <binding-command...>
-        numa-lab|numa-check <private-root> <issuer> <audience> <client> <service-origin> <instance> <history-generation> <public-jwks-file> <http-loopback-url>
+        numa-lab|numa-service|numa-check <private-root> <issuer> <audience> <client> <service-origin> <instance> <history-generation> <public-jwks-file> <lab-loopback-url|service-unix-socket>
         """;
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error)
@@ -21,7 +21,7 @@ internal static class NumaSyncCommand
             {
                 case ["numa-vault", var root, var issuer, var audience, .. var command]:
                     return NumaVaultOperatorCommand.Run(root, issuer, audience, command, output, error);
-                case [var mode and ("numa-lab" or "numa-check"), var root, var issuer, var audience, var client, var origin, var instance,
+                case [var mode and ("numa-lab" or "numa-check" or "numa-service"), var root, var issuer, var audience, var client, var origin, var instance,
                     var generation, var keys, var url]:
                     var options = new NumaSyncHost.Options(issuer, audience, client, new Uri(origin, UriKind.Absolute), instance, generation, url);
                     var publicKeys = ReadPublicRsaKeys(keys);
@@ -31,7 +31,9 @@ internal static class NumaSyncCommand
                         output.WriteLine("perfil Numa e bases locais conferidos sem ativação");
                         return 0;
                     }
-                    await using (var app = NumaSyncHost.CreateLaboratory(root, options, publicKeys))
+                    await using (var app = mode == "numa-service"
+                        ? NumaSyncHost.CreateService(root, options, publicKeys)
+                        : NumaSyncHost.CreateLaboratory(root, options, publicKeys))
                         await app.RunAsync();
                     return 0;
                 default:
@@ -44,7 +46,7 @@ internal static class NumaSyncCommand
             error.WriteLine(e.Message);
             return 2;
         }
-        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException or ArgumentException or
+        catch (Exception e) when (e is System.Net.Sockets.SocketException or SqliteException or IOException or UnauthorizedAccessException or ArgumentException or
             FormatException or JsonException or InvalidOperationException or KeyNotFoundException or CryptographicException)
         {
             error.WriteLine("composição Numa recusada: confira a autoridade local, configuração explícita e chaves públicas");

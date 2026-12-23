@@ -1,8 +1,8 @@
 # Eco Sync no Linux x64 para a Conta Abi
 
-Este kit prepara uma instância privada em diretório próprio. A execução de rede disponível é a entrada `numa-lab`, restrita ao loopback. A preparação não registra um serviço no sistema, não configura o proxy, não escolhe porta e não admite tokens estáticos. A conta do operador deve ser a proprietária dos diretórios privados, sem privilégios de root.
+Este kit prepara uma instância privada em diretório próprio. A entrada `numa-lab` continua restrita ao loopback. A [operação do Numa por socket Unix](SERVICO.md) usa uma revisão distinta, um processo sem privilégios e o proxy HTTPS autorizado. A preparação não registra um serviço no sistema, não configura o proxy, não escolhe porta e não admite tokens estáticos. A conta do operador deve ser a proprietária dos diretórios privados, sem privilégios de root.
 
-A aprovação do piloto de identidade com Keycloak e PostgreSQL não determina o banco de produção do Sync. A implementação exercitada aqui usa duas bases SQLite separadas. A publicação depende da decisão conjunta de implantação da [DEC-0074](../../../docs/governance/responses/DEC-0074.md) e da revisão do [ADR-0059](../../../docs/adr/0059-cofre-da-conta-abi-no-numa.md). O binário exige a autoridade instalada, com acesso ao banco atual, para restaurar uma cópia. Ele não resolve perda simultânea da autoridade e do backup.
+A [DEC-0078 A](../../../docs/governance/responses/DEC-0078.md) resolve a escolha conjunta exigida pela DEC-0074: Keycloak existente, duas bases SQLite separadas para o Sync e uma instância na Qnax sob TLS, conforme [ADR-0059](../../../docs/adr/0059-cofre-da-conta-abi-no-numa.md). A identidade exclusiva permanente também foi autorizada; publicação depende dos registros, backup externo e provas operacionais. O binário exige a autoridade instalada, com acesso ao banco atual, para restaurar uma cópia. Ele não resolve perda simultânea da autoridade e do backup.
 
 ## Gerar e conferir os bytes
 
@@ -35,9 +35,9 @@ Use uma pasta privada absoluta para o conjunto de entrada e outra, inicialmente 
 | `NumaAndroid.profile` | Mesmo registro de sete campos aceito pelo aplicativo. Pacote e certificado próprios, emissor, cliente, audiência, host do App Link e caminho do retorno |
 | `NumaSync.profile` | Os mesmos bytes do Numa, `origem-https-com-barra-final\|instância` em uma linha UTF-8 com LF |
 | `public.jwks.json` | Conjunto público RS256 do emissor conferido pela autoridade. Somente `keys` com `kty`, `kid`, `n`, `e` e, opcionalmente, `use=sig` e `alg=RS256` |
-| `review.json` | Quatro hashes SHA-256 em hexadecimal minúsculo, cada um sob o nome literal do arquivo, e o campo `listen` com o endereço HTTP de loopback autorizado |
+| `review.json` | Quatro hashes SHA-256 em hexadecimal minúsculo, cada um sob o nome literal do arquivo, e o campo `listen` com o socket de serviço ou o endereço HTTP de laboratório |
 
-O valor de `listen` deve usar `127.0.0.1` e uma porta explícita não privilegiada. Não copie a porta do provedor ou do banco. O hash de `review.json` deve vir do registro independente da revisão. Calcular o hash da cópia recebida não comprova sua origem. Os hashes de ambos os perfis devem coincidir com os do [preflight do APK](../../../tests/P11Numa/README.md). O script fixa os bytes das chaves públicas em memória entre verificação e início. A rotação exige um novo conjunto revisado.
+No serviço, `listen` é `unix:/run/eco-sync.sock`. Somente no laboratório, o valor de `listen` deve usar `127.0.0.1` e uma porta explícita não privilegiada. Não copie a porta do provedor ou do banco. O hash de `review.json` deve vir do registro independente da revisão. Calcular o hash da cópia recebida não comprova sua origem. Os hashes de ambos os perfis devem coincidir com os do [preflight do APK](../../../tests/P11Numa/README.md). O script fixa os bytes das chaves públicas em memória entre verificação e início. A rotação exige um novo conjunto revisado.
 
 ## Preparação e concessões
 

@@ -4,7 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Ecosystem.Sync.Server;
 
-/// <summary>Explicit laboratory composition. The trusted caller supplies an already provisioned namespace.</summary>
+/// <summary>Explicit Numa composition. The trusted caller supplies an already provisioned namespace.</summary>
 public static class NumaSyncHost
 {
     public sealed record Options(string Issuer, string Audience, string Client, Uri ServiceOrigin,
@@ -24,27 +24,48 @@ public static class NumaSyncHost
         }, profile.Resolver, profile.Access, loopbackCertificate);
     }
 
+    internal static WebApplication CreateService(string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys)
+    {
+        NumaServiceSocket.RequireListener(options.Url);
+        var profile = ValidateProfile(instanceRoot, options, publicKeys, null, preflight: false, service: true);
+        return EcoSyncServer.CreateNumaService(new EcoSyncOptions
+        {
+            Url = options.Url, DatabasePath = profile.HistoryPath, RequireExistingHistory = true
+        }, profile.Resolver, profile.Access, options.ServiceOrigin);
+    }
+
     internal static void Check(string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys)
     {
-        var profile = ValidateProfile(instanceRoot, options, publicKeys, null, preflight: true);
+        var profile = ValidateProfile(instanceRoot, options, publicKeys, null, preflight: true,
+            service: options.Url.StartsWith("unix:", StringComparison.Ordinal));
         SyncDatabaseHistory.CheckOffline(profile.HistoryPath);
     }
 
     private static (EcoAccessTokenResolver Resolver, NumaSyncAccess Access, string HistoryPath) ValidateProfile(
         string instanceRoot, Options options, IEnumerable<RsaSecurityKey> publicKeys, X509Certificate2? loopbackCertificate,
-        bool preflight)
+        bool preflight, bool service = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(publicKeys);
         RefuseAmbientConfiguration(Environment.GetEnvironmentVariable);
         if (!Validation.Token(options.HistoryGeneration, 64))
             throw new ArgumentException("Expected an explicit external history generation.", nameof(options));
-        if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var address) || address.PathAndQuery != "/" ||
-            address.UserInfo.Length != 0 || address.Fragment.Length != 0 || options.Url.Contains(';') ||
-            StartupGuard.DevModeProblem(options.Url, Environment.GetEnvironmentVariable) is not null)
-            throw new ArgumentException("Expected one loopback listen address.", nameof(options));
-        if ((address.Scheme == Uri.UriSchemeHttps) != (loopbackCertificate is not null) || loopbackCertificate is { HasPrivateKey: false })
-            throw new ArgumentException("HTTPS verification requires an explicit laboratory certificate.", nameof(loopbackCertificate));
+        if (service)
+        {
+            NumaServiceSocket.Validate(options.Url);
+            if (options.Client.Equals("eco-hub", StringComparison.OrdinalIgnoreCase) ||
+                options.Audience.Equals("eco-hub", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The Hub registration cannot serve Numa.");
+        }
+        else
+        {
+            if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var address) || address.PathAndQuery != "/" ||
+                address.UserInfo.Length != 0 || address.Fragment.Length != 0 || options.Url.Contains(';') ||
+                StartupGuard.DevModeProblem(options.Url, Environment.GetEnvironmentVariable) is not null)
+                throw new ArgumentException("Expected one loopback listen address.", nameof(options));
+            if ((address.Scheme == Uri.UriSchemeHttps) != (loopbackCertificate is not null) || loopbackCertificate is { HasPrivateKey: false })
+                throw new ArgumentException("HTTPS verification requires an explicit laboratory certificate.", nameof(loopbackCertificate));
+        }
 
         instanceRoot = NumaSyncOffline.RequirePrivateDirectory(instanceRoot);
         var authorityPath = VerifiedSyncHost.AuthorizationPath(instanceRoot, options.Issuer, options.Audience);
@@ -56,7 +77,8 @@ public static class NumaSyncHost
         var bindings = new SqliteNumaVaultBindings(authority);
         bindings.RequireMigrated();
         var keys = publicKeys.Take(17).ToArray();
-        var resolver = new EcoAccessTokenResolver(options.Issuer, options.Audience, keys, [options.Client], authority, authority);
+        var resolver = new EcoAccessTokenResolver(options.Issuer, options.Audience, keys, [options.Client], authority, authority)
+        { RequireNumaAccessToken = service };
         var confirmation = new NumaVaultConfirmationService(options.Issuer, options.Audience, options.Client,
             options.ServiceOrigin, options.ServiceInstance, keys, authority, bindings);
         var access = new NumaSyncAccess(authority, bindings, resolver, confirmation, options.HistoryGeneration);
@@ -67,7 +89,7 @@ public static class NumaSyncHost
     {
         if (new[] { "ECO_SYNC_DEV_TOKENS", "ECO_SYNC_DB", "ECO_SYNC_URL" }.Concat(StartupGuard.OperationalKeys)
             .Any(name => !string.IsNullOrWhiteSpace(env(name))))
-            throw new InvalidOperationException("Explicit Numa laboratory configuration cannot accompany ambient Sync configuration.");
+            throw new InvalidOperationException("Explicit Numa configuration cannot accompany ambient Sync configuration.");
     }
 }
 

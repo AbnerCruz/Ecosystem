@@ -254,14 +254,19 @@ def main():
         sys.stdout.buffer.write(f"{origin}|{instance}\n".encode("utf-8"))
         return
     raw, fields, (realm, client, audience, redirect) = read_profile(args.profile, args.sha256)
-    if args.mode == "release-profile":
-        beta = "".join(args.beta_certificate.read_text(encoding="ascii").split()).replace(":", "").upper()
+    if args.mode in ("release-profile", "stage-disabled"):
+        # Even a disabled registration is a write to the existing realm. Check the
+        # exact same reviewed bytes before invoking the administrative client.
+        beta_file = (args.beta_certificate if args.mode == "release-profile" else
+                     Path(__file__).resolve().parents[3] / "apps/urbe/tools/urbe-dev.certificate.sha256")
+        beta = "".join(beta_file.read_text(encoding="ascii").split()).replace(":", "").upper()
         if not re.fullmatch(r"[0-9A-F]{64}", beta) or fields[1] == beta:
             raise Refused("An approved production Numa signer distinct from the beta is required")
         if urlsplit(fields[2]).netloc != fields[5]:
             raise Refused("Production Numa App Link and issuer must share the approved HTTPS authority")
-        sys.stdout.buffer.write(raw)
-        return
+        if args.mode == "release-profile":
+            sys.stdout.buffer.write(raw)
+            return
     expected = representation(client, audience, redirect)
     if args.mode == "render":
         print(json.dumps(expected, indent=2))
