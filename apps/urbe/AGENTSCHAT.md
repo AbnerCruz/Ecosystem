@@ -752,3 +752,8 @@
 - Feito: o nome do launcher do perfil de Conta Abi agora usa o símbolo exclusivo da composição Release, preservando beta e prévia.
 - Evidência: run 51452811318 compilou ARM64 e foi recusado pelo verificador original do rótulo. Nove testes locais passaram; dois de MSBuild aguardam o executor com SDK.
 - Próximo: integrar pelo fluxo oficial e repetir a compilação exata; sem afrouxar o verificador.
+
+### 2026-12-23 — Mai — ECO-1107 P11 / #1242
+- Estado: correção focal após integração combinada recusada (run 51457428920, job 159017368461).
+- Feito: lifecycle.py prepara beta.84/2000084 e mantém PATCHNOTES.md no número anterior; alinhados os registros ao mesmo incremento já produzido, com histórico da beta.83. O teste EmbeddedPatchnotesComeFromCanonicalPreparedVersion é preservado integralmente.
+- Evidência: estado combinado 237024bb tem beta.84 no csproj e beta.83 nas notas; a mesma etapa preserva a versão explícita quando maior que main, sem incrementar novamente. Validação oficial pendente; nenhum APK de conta publicado. Beta não habilita Conta Abi.

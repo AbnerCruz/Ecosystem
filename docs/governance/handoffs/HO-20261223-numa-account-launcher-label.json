@@ -25,11 +25,14 @@
     "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
     "tests/P11Numa/test-unsigned-package.py",
-    "apps/urbe/AGENTSCHAT.md"
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md"
   ],
   "work_completed": [
     "Reproduz a causa por inspeção do run 51452811318: ApplicationTitle=Numa não substitui o atributo Application(Label = AppInfo.Name). O símbolo condicionado ao perfil de Conta Abi Release evita a etiqueta de prévia; beta e prévia permanecem intactas.",
-    "Testes estáticos e prova de avaliação MSBuild dos símbolos para conta/beta/prévia e composições recusadas; o verificador de APK continua estrito."
+    "Testes estáticos e prova de avaliação MSBuild dos símbolos para conta/beta/prévia e composições recusadas; o verificador de APK continua estrito.",
+    "Run 51457428920 recusado exclusivamente pelo desalinhamento entre beta.84 preparada por lifecycle.py e PATCHNOTES.md em beta.83. Explicita o mesmo incremento .84/2000084 que o integrador produziu, mantendo histórico .83 e sem mudar regras/classe de distribuição, testes ou workflows."
   ],
   "verification": [
     {
@@ -43,10 +46,17 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Executar no workflow oficial após integração, sem publicar APK bruto."
+    },
+    {
+      "check": "Igualdade estática automatizada de UrbeBetaVersion, UrbeBetaVersionCode e marcador PATCHNOTES; histórico .83",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Job 159017368461 falhou porque esperava .84. A correção explicita .84/2000084 (main .83/2000083) e atualiza o marcador nas notas. lifecycle.py:142 preserva versão explícita; linha 151 não incrementa code já maior. Asserções JavaScript executadas nesta bancada de conector sobre o conteúdo exato do candidato."
     }
   ],
   "known_issues": [
-    "A compilação e inspeção reais do candidato corrigido não foram executadas nesta bancada. A assinatura e ativação são etapas independentes."
+    "A compilação e inspeção reais do candidato corrigido não foram executadas nesta bancada. A assinatura e ativação são etapas independentes.",
+    "A validação oficial do novo head ainda está pendente; nenhuma alteração ao canal de Conta Abi ou publicação autônoma."
   ],
   "blockers": [
     "Aguardar verificações oficiais do PR e integração."
