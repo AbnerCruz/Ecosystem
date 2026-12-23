@@ -16,10 +16,10 @@ using Urbe.Client;
 
 namespace Urbe.AndroidHost;
 
-/// <summary>The name on the launcher: the beta channel (DEC-0048) or the preview built for each PR.</summary>
+/// <summary>The name on the launcher: the beta channel (DEC-0048), reviewed account release, or preview.</summary>
 internal static class AppInfo
 {
-#if URBE_BETA
+#if URBE_BETA || NUMA_IDENTITY_RELEASE
     public const string Name = "Numa";
 #else
     public const string Name = "Numa (prévia)";

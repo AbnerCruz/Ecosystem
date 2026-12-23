@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261223-numa-account-launcher-label",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-23T22:32:03.981Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/s1-numa-account-label-20261223",
+  "base_commit": "898a949dc88c940c8e7492b5c5d4bd41361e12cf",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Corrige apenas o nome no launcher do APK da composição de Conta Abi, preservando identidade e canais existentes."
+  },
+  "files_changed": [
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Android/MainActivity.cs",
+    "tests/P11Numa/test-unsigned-package.py",
+    "apps/urbe/AGENTSCHAT.md"
+  ],
+  "work_completed": [
+    "Reproduz a causa por inspeção do run 51452811318: ApplicationTitle=Numa não substitui o atributo Application(Label = AppInfo.Name). O símbolo condicionado ao perfil de Conta Abi Release evita a etiqueta de prévia; beta e prévia permanecem intactas.",
+    "Testes estáticos e prova de avaliação MSBuild dos símbolos para conta/beta/prévia e composições recusadas; o verificador de APK continua estrito."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -I tests/P11Numa/test-unsigned-package.py -v",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "9 testes locais passaram, 2 ignorados por falta do SDK .NET nesta bancada; teste estático novo passou."
+    },
+    {
+      "check": "Avaliação MSBuild real e APK unsigned ARM64",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar no workflow oficial após integração, sem publicar APK bruto."
+    }
+  ],
+  "known_issues": [
+    "A compilação e inspeção reais do candidato corrigido não foram executadas nesta bancada. A assinatura e ativação são etapas independentes."
+  ],
+  "blockers": [
+    "Aguardar verificações oficiais do PR e integração."
+  ],
+  "next_actions": [
+    "Executar a compilação manual exata após integração, com hashes dos perfis conferidos e certificado público temporário válido. Não alterar verificações, identidade, versão/canal beta ou assinatura."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "tests/P11Numa/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff registra origem, erro observado e evidência local."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Só a etiqueta muda no perfil Release autorizado; verificações originais do APK e assinatura preservadas."
+    }
+  ]
+}
