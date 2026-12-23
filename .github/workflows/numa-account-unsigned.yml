@@ -1,0 +1,155 @@
+name: numa-account-unsigned
+
+# Manual review entrypoint only; the normal checks and beta release are unchanged.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Reviewed exact current main commit'
+        type: string
+        required: true
+      identity_sha256:
+        description: 'Independently reviewed public identity profile SHA-256'
+        type: string
+        required: true
+      sync_sha256:
+        description: 'Independently reviewed public Sync profile SHA-256'
+        type: string
+        required: true
+      transfer_certificate_der_b64:
+        description: 'Dedicated short-lived RSA transfer PUBLIC certificate (base64 DER)'
+        type: string
+        required: true
+      transfer_certificate_sha256:
+        description: 'Separately verified SHA-256 of the DER transfer certificate'
+        type: string
+        required: true
+      version_name:
+        description: 'Reviewed Numa account APK versionName'
+        type: string
+        required: true
+      version_code:
+        description: 'Reviewed Numa account APK versionCode'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Require manual dispatch of the reviewed main source
+        env:
+          SOURCE: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "AbnerCruz/Ecosystem" &&
+             "$GITHUB_REF" == "refs/heads/main" &&
+             "$GITHUB_WORKFLOW_REF" == "AbnerCruz/Ecosystem/.github/workflows/numa-account-unsigned.yml@refs/heads/main" &&
+             "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" &&
+             "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" &&
+             "$SOURCE" =~ ^[0-9a-f]{40}$ && "$SOURCE" == "$GITHUB_SHA" ]] || {
+            echo "Requires owner dispatch of the exact reviewed main commit" >&2
+            exit 2
+          }
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Restore ordinary Android dependency cache
+        run: |
+          set -euo pipefail
+          dotnet workload install android
+          dotnet restore apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj \
+            -p:Configuration=Release -p:UrbeChannel= -p:NumaIdentityPilot=false \
+            --artifacts-path "$RUNNER_TEMP/numa-account-restore"
+      - name: Verify packaging controls with real MSBuild
+        run: python3 -B -I tests/P11Numa/test-unsigned-package.py -v
+      - name: Package reviewed Numa account ARM64 without signing
+        env:
+          SOURCE: ${{ inputs.source_sha }}
+          PROFILE_SHA: ${{ inputs.identity_sha256 }}
+          SYNC_SHA: ${{ inputs.sync_sha256 }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$PROFILE_SHA" =~ ^[0-9a-f]{64}$ && "$SYNC_SHA" =~ ^[0-9a-f]{64}$ &&
+             "$VERSION_NAME" =~ ^[A-Za-z0-9.+_-]+$ && "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || exit 2
+          profile="$GITHUB_WORKSPACE/docs/architecture/numa-account-candidate/NumaAndroid.profile"
+          sync_profile="$GITHUB_WORKSPACE/docs/architecture/numa-account-candidate/NumaSync.profile"
+          printf '%s  %s\n' "$PROFILE_SHA" "$profile" "$SYNC_SHA" "$sync_profile" | sha256sum -c -
+          work="$RUNNER_TEMP/numa-account-build"
+          mkdir -m700 "$work"
+          python3 platform/eco-sync/tools/pack-identity.py "$work/feed"
+          export AAPT2="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt2 -type f | sort -V | tail -1)"
+          export APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)"
+          export APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name apkanalyzer -type f | sort -V | tail -1)"
+          test -x "$AAPT2" && test -x "$APKSIGNER" && test -x "$APKANALYZER"
+          bash tests/P11Numa/build-unsigned-account-apk.sh "$work" \
+            "$profile" "$PROFILE_SHA" "$sync_profile" "$SYNC_SHA" \
+            "$VERSION_NAME" "$VERSION_CODE" "$SOURCE"
+      - name: Encrypt the inspected unsigned artifact for the approved transfer certificate
+        env:
+          TRANSFER_CERT_DER_B64: ${{ inputs.transfer_certificate_der_b64 }}
+          TRANSFER_CERT_SHA256: ${{ inputs.transfer_certificate_sha256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export LC_ALL=C
+          [[ "$TRANSFER_CERT_SHA256" =~ ^[A-Fa-f0-9]{64}$ &&
+             ${#TRANSFER_CERT_DER_B64} -le 32768 ]] || exit 2
+          work="$(mktemp -d "$RUNNER_TEMP/numa-transfer-cms.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          chmod 700 "$work"
+          printf '%s' "$TRANSFER_CERT_DER_B64" | base64 --decode > "$work/recipient.der"
+          printf '%s  %s\n' "${TRANSFER_CERT_SHA256,,}" "$work/recipient.der" | sha256sum -c -
+          # Reject non-certificate input and extra trailing bytes; use exactly the reviewed DER.
+          openssl x509 -inform DER -in "$work/recipient.der" -outform DER -out "$work/checked.der"
+          cmp -s "$work/recipient.der" "$work/checked.der"
+          openssl x509 -inform DER -in "$work/checked.der" -out "$work/recipient.pem"
+          # Only a currently valid, self-signed short-lived RSA certificate is accepted.
+          openssl verify -CAfile "$work/recipient.pem" -check_ss_sig "$work/recipient.pem"
+          start="$(openssl x509 -in "$work/recipient.pem" -noout -startdate)"
+          end="$(openssl x509 -in "$work/recipient.pem" -noout -enddate)"
+          not_before="$(date -u -d "${start#notBefore=}" +%s)"
+          expires="$(date -u -d "${end#notAfter=}" +%s)"
+          now="$(date -u +%s)"
+          (( not_before <= now && expires > now && expires <= now+604800 ))
+          openssl x509 -in "$work/recipient.pem" -noout -text > "$work/cert-info"
+          grep -Eq '^ *Public Key Algorithm: rsaEncryption$' "$work/cert-info"
+          bits="$(sed -nE 's/^ *Public-Key: \(([0-9]+) bit\)$/\1/p' "$work/cert-info")"
+          [[ "$bits" =~ ^[0-9]+$ ]] && (( bits >= 3072 ))
+          source="$RUNNER_TEMP/numa-account-build/unsigned"
+          dest="$RUNNER_TEMP/numa-account-transfer"
+          mkdir -m700 "$dest"
+          (cd "$source"; sha256sum -c SHA256SUMS)
+          # The plaintext tar is temporary and private; only ciphertext is uploaded.
+          tar -C "$source" -cf "$work/archive.tar" Numa-unsigned.apk SHA256SUMS build-record.txt
+          openssl cms -encrypt -binary -aes-256-gcm \
+            -in "$work/archive.tar" -outform DER -out "$dest/Numa-unsigned.tar.cms" \
+            -recip "$work/recipient.pem" -keyopt rsa_padding_mode:oaep \
+            -keyopt rsa_oaep_md:sha256 -keyopt rsa_mgf1_md:sha256
+          rm -- "$work/archive.tar"
+          (cd "$dest"; sha256sum Numa-unsigned.tar.cms > SHA256SUMS)
+      - name: Preserve only the encrypted transfer archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: numa-account-transfer-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/numa-account-transfer/Numa-unsigned.tar.cms
+            ${{ runner.temp }}/numa-account-transfer/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
