@@ -6,7 +6,7 @@ namespace Hub.Tests;
 
 public sealed class AccountChannelTests
 {
-    const string Beta = "fixture-beta-v";
+    const string Beta = "fixture-account-beta-v";
     const string Account = "fixture-account-v";
     const string Package = "com.example.accountfixture";
     const string Certificate = "043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E";
@@ -41,7 +41,7 @@ public sealed class AccountChannelTests
     {
         public string Catalog = JsonSerializer.Serialize(new[] { Pin() });
         public string? Decisions = JsonSerializer.Serialize(new { decisions = new[] { Decision(Pin()) } });
-        public string Automatic = """{"products":{"fixture-account":{"tagPrefix":"fixture-beta-v"},"fixture-other":{"tagPrefix":"fixture-other-v"}}}""";
+        public string Automatic = """{"products":{"fixture-account":{"tagPrefix":"fixture-account-beta-v"},"fixture-other":{"tagPrefix":"fixture-other-v"}}}""";
         public bool IncludeAccountRelease = true;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
@@ -77,7 +77,7 @@ public sealed class AccountChannelTests
         Assert.Equal(Beta, snapshot.MigrationReleaseChannels!["fixture-account"].Value!.TagPrefix);
         Assert.Equal("fixture-other-v", snapshot.ReleaseChannels["fixture-other"].Value!.TagPrefix);
         var line = Assert.Single(Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections).Lines, l => l.ProductId == "fixture-account");
-        Assert.Contains("Canal anterior para migração: fixture-beta-v", line.Detail);
+        Assert.Contains("Canal anterior para migração: fixture-account-beta-v", line.Detail);
         Assert.EndsWith(Digest, Pin().ApprovalOption);
         var choice = Assert.Single(ArtifactCatalog.Choices(snapshot), c => c.ProductId == "fixture-account");
         Assert.Equal(Account + "1", choice.Tag);
@@ -123,8 +123,8 @@ public sealed class AccountChannelTests
             case "duplicate-decision": transport.Decisions = JsonSerializer.Serialize(new { decisions = new[] { Decision(pin), Decision(pin) } }); break;
             case "duplicate-product": transport.Catalog = JsonSerializer.Serialize(new[] { pin, pin }); break;
             case "duplicate-property": transport.Catalog = transport.Catalog.Replace("\"ProductId\":", "\"ProductId\":\"fixture-account\",\"ProductId\":"); break;
-            case "wrong-migration": transport.Catalog = JsonSerializer.Serialize(new[] { Pin("fixture-old-v") }); break;
-            case "namespace-overlap": transport.Automatic = """{"products":{"fixture-account":{"tagPrefix":"fixture-beta-v"},"fixture-overlap":{"tagPrefix":"fixture-account-v"}}}"""; break;
+            case "wrong-migration": transport.Catalog = JsonSerializer.Serialize(new[] { Pin("fixture-account-old-v") }); break;
+            case "namespace-overlap": transport.Automatic = """{"products":{"fixture-account":{"tagPrefix":"fixture-account-beta-v"},"fixture":{"tagPrefix":"fixture-account-v"}}}"""; break;
             case "public-key":
                 pin = pin with { PublicDevelopmentKey = true };
                 pin = pin with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(pin) };
