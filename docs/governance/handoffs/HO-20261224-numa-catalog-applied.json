@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261224-numa-catalog-applied",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-24T03:04:49Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/s1-numa-dec0079-apply",
+  "base_commit": "e3a41a43adb29f2b5791f874082acfcb3faa8876",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Aplica associação privada de identidade/canal aprovada na DEC-0079 A. Sem alterar código, chaves, estágio ou publicar."
+  },
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/numa-account-candidate/README.md",
+    "docs/governance/handoffs/HO-20261223-numa-catalog-decision.json"
+  ],
+  "work_completed": [
+    "DEC-0079 A registrada automaticamente por #1244; copia a única linha urbe do catálogo candidato #1197 head 1601a1eb, exatamente com MigrationTagPrefix urbe-csharp-v e ApprovalOption B477F476…1AB0B. A linha Lunet não muda.",
+    "Registra consequências aplicadas e encerra handoff da pergunta. O Hub main ainda limita VisiblePackages a io.lunet.studio, e não seleciona o canal urbe-account-v; #1197 permanece necessário e separado. Pin sozinho não habilita instalação, cliente, serviço ou publicação."
+  ],
+  "verification": [
+    {
+      "check": "activate-numa.py authority() (código real da main, arquivos em memória)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "DEC-0078 e DEC-0079 reais + registros/ADR reais e catálogo inteiro candidato. Função original aceitou o pacote e certificado aprovados; recusou falta do pin, canal errado, duplicação e certificado alterado. Somente I/O de arquivo substituído para teste, sem chamada à Qnax."
+    },
+    {
+      "check": "Comparação estruturada de tupla, registro portal e decisões",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Linha urbe e catálogo completos idênticos ao candidato #1197; DEC original coincide exatamente com ApprovalOption e Issue #1244. Única mudança no decisions.json = consequencesApplied true no DEC-0079. Nenhuma decisão anterior ou linha Lunet alterada."
+    }
+  ],
+  "known_issues": [
+    "#1197 ainda necessário à seleção/visibilidade do canal de conta no AbiHub. Sem prova de instalação nem publicação neste PR.",
+    "P12, DAL, dispositivo, cliente, backup e concessões sujeitos a respectivas verificações e autorizações."
+  ],
+  "blockers": [
+    "Integrar pelo fluxo oficial e conferir authority() no checkout integrado."
+  ],
+  "next_actions": [
+    "Após integração, reconciliar #1197 semanticamente preservando a linha idêntica, sem duplicar registro; seguir CI oficial.",
+    "Executar authority() no checkout integrado; preservar gate instalado e de ativação, sem confundir aprovação do pin com publicação, estágio ou concessão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/responses/DEC-0079.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "tests/P11Numa/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-009",
+      "evidence": "Aprovação registrada pelo portal #1244, sem mudança do teor da decisão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Identidade aprovada, beta e Lunet preservados; sem mudança de confiança do código/cliente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova focal autoridade não equivale a instalação ou publicação."
+    }
+  ]
+}
