@@ -52,6 +52,28 @@ python3 -I "$tool" stage-disabled "$android" --sha256 "$SHA_ANDROID" \
 
 Esta operação não reimporta o realm nem edita o Hub. Exige RS256, rotação do refresh token e reutilização máxima zero. O cliente público OIDC usa Authorization Code e PKCE S256, apenas o escopo padrão `basic` com `sub`, sem fluxo implícito, senha direta, conta de serviço, escopos opcionais, `offline_access` ou segredo. Os mappers `numa-client-id` e `numa-sync-audience` emitem `client_id` próprio e somente a audiência P12 no access token RFC 9068. Cadastro repetido idêntico e ainda desativado é idempotente. Configuração divergente é recusada. Não alterar o realm inteiro para fazer a checagem passar.
 
+### Recuperação administrativa e retomada do edge
+
+A falta de uma sessão administrativa autorizada é um bloqueio da operação, não uma razão para promover uma conta comum, abrir a administração no proxy ou editar o banco diretamente. Preferir a credencial administrativa já existente, validada no listener local. Se não houver, o [procedimento oficial de recuperação do Keycloak](https://www.keycloak.org/server/bootstrap-admin-recovery) exige todos os nós Keycloak parados para `bootstrap-admin`. A recuperação por cliente administrativo temporário requer autorização específica para a interrupção e para criar/revogar essa credencial; executar somente a operação autorizada, sem criar conta de usuário, alterar o realm inteiro ou reutilizar segredo do banco como credencial de administração.
+
+Antes de qualquer manutenção autorizada, confirmar cópia verificada do banco dedicado e registrar dependências e estado atual das unidades. A configuração histórica do edge da Conta Abi ([6dd3b2a3](https://github.com/AbnerCruz/Ecosystem/blob/6dd3b2a3b0c87321e5ed6cf5a3244791dea27103/p11-edge.sh#L117-L118)) declara `Requires=eco-p11-keycloak.service` e `After=eco-p11-keycloak.service`; conforme [systemd.unit](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Requires=), parar explicitamente a dependência pode parar também o edge. Não supor que iniciar o Keycloak depois o fará voltar.
+
+```bash
+systemctl show eco-p11-keycloak.service eco-p11-edge.service \
+  --property=Requires,After,PartOf,BindsTo,ActiveState
+```
+
+Se ambas as unidades estavam ativas e a dependência for confirmada na instalação vigente, a rotina de retomada deve restaurar ambas, inclusive após falha ou interrupção da recuperação autorizada. Não reiniciar PostgreSQL, Caddy público, Eco Sync, Instituição ou serviços alheios para compensar uma falha de login.
+
+```bash
+systemctl start eco-p11-keycloak.service
+systemctl start eco-p11-edge.service
+systemctl is-active --quiet eco-p11-keycloak.service
+systemctl is-active --quiet eco-p11-edge.service
+```
+
+Conferir discovery em loopback e na origem HTTPS autorizada, JWKS e emissor preservados, associação do Hub e metadados/discovery anônimo do Sync. Registrar duração e qualquer interrupção; a saúde de um processo não prova o caminho HTTPS. Se houve bootstrap temporário, remover somente o cliente administrativo efêmero identificado, conferir que uma nova emissão de token dele é recusada e eliminar as credenciais/configuração temporárias privadas somente após confirmar a revogação. Estado incerto ou cleanup incompleto exige interromper a próxima mutação e recuperar a custódia, sem repetir o bootstrap às cegas. O procedimento não autoriza habilitar o Numa; a habilitação continua sendo uma etapa separada, com os seus critérios próprios.
+
 A associação Android requer uma entrada adicional autorizada para esse pacote e certificado no Digital Asset Links do domínio, mantendo a do Hub. A habilitação depende da identidade real, do retorno HTTPS verificado e do contrato aprovado. Validar o navegador de sistema com a sessão SSO existente, a renovação no Keystore próprio e o logout pela [jornada P11](../../../tests/P11Numa/README.md). Nunca copiar tokens do Hub. Reentrada no mesmo navegador só dispensa senha enquanto a sessão no provedor estiver válida.
 
 ### Conferência da autoridade e do Android
