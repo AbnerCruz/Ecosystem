@@ -9,7 +9,7 @@
   },
   "task_id": "ECO-1107",
   "component": "hub",
-  "state": "review",
+  "state": "done",
   "branch": "mai/s1-numa-dec0079-proposal",
   "base_commit": "69fc2edbf97933cdc2121468efa3f71cde0c7d8b",
   "commit": null,
@@ -28,7 +28,8 @@
   "work_completed": [
     "DEC-0079 pendente e opção exata ligada à identidade privada; nenhuma resposta do proprietário ou pin ativo.",
     "APK assinado reportado pela operação, pendências DAL/P12 registradas e gates oficiais preservados.",
-    "Alinhada a única DEC-0079 pendente à tupla já proposta no #1197 (urbe-account-v; referência de migração urbe-csharp-v); não alterar o código da Biblioteca."
+    "Alinhada a única DEC-0079 pendente à tupla já proposta no #1197 (urbe-account-v; referência de migração urbe-csharp-v); não alterar o código da Biblioteca.",
+    "Pendência integrada, aceite exato pelo proprietário em #1244. A aprovação não implica publicação."
   ],
   "verification": [
     {
@@ -45,18 +46,13 @@
     }
   ],
   "known_issues": [
-    "Sem aprovação portal DEC-0079, pin ou integração #1197; sem DAL Numa, P12 e prova instalada."
+    "A DEC-0079 foi aceita em #1244 e pin tratado no novo handoff. #1197 permanece pendente; sem prova instalada, DAL/Sync operacionais ou publicação por este recorte."
   ],
-  "blockers": [
-    "Registrar DEC-0079 pendente via integrador antes de solicitar aceite portal."
-  ],
+  "blockers": [],
   "next_actions": [
-    "Após aceite, aplicar pin idêntico no catálogo, confirmar estágio da release separadamente.",
-    "Preparar P12, backup externo, DAL e cliente desativado; probe account-installed, check/check-routes, enable e jornada em dois aparelhos."
+    "DEC-0079 A registrada pelo proprietário em #1244. Aplicação do pin tratada no handoff HO-20261224-numa-catalog-applied; demais gates permanecem separados."
   ],
-  "decisions_required": [
-    "DEC-0079"
-  ],
+  "decisions_required": [],
   "normative_sources": [
     "AGENTS.md",
     "MANIFEST.md",
