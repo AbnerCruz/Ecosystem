@@ -139,9 +139,9 @@ public class AuthenticatedHostGatewayTests
             new Version(1, 0, 0), Input(), TimeSpan.FromMilliseconds(25), TestContext.Current.CancellationToken);
         Assert.Equal("DEADLINE_EXCEEDED", timedOut.TransportError);
 
-        var retry = await gateway.InvokeAsync("peer", session, "r2", "text.inspect", "inspect",
-            new Version(1, 0, 0), Input(), TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        Assert.True(retry.Succeeded);
+        Assert.Null(timedOut.Output);
+        await AssertSessionRecoversAsync(gateway, session);
+        Assert.Equal(2, calls);
     }
 
     [Fact]
@@ -211,6 +211,14 @@ public class AuthenticatedHostGatewayTests
         Assert.Equal("SESSION_BUSY", whileLate.TransportError);
 
         release.TrySetResult();
+        await AssertSessionRecoversAsync(gateway, session);
+        Assert.Equal(2, calls);
+    }
+
+    // The deadline can reach the caller before ObserveLateAsync releases the
+    // session, even when the provider honors cancellation. Only BUSY is transient.
+    private static async Task AssertSessionRecoversAsync(AuthenticatedHostGateway gateway, string session)
+    {
         GatewayInvokeResult? recovered = null;
         for (var i = 0; i < 50 && recovered is null; i++)
         {
@@ -226,7 +234,6 @@ public class AuthenticatedHostGatewayTests
 
         Assert.NotNull(recovered);
         Assert.True(recovered!.Succeeded);
-        Assert.Equal(2, calls);
     }
 
     [Fact]

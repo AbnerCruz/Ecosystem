@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-p11-return",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T20:41:17Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "eco/p11-hub-self-registration-review-20261220",
+  "base_commit": "979f4b85c8ae49a3e636020bb8593db2191b200c",
+  "commit": "963d20d4e9b5c7e2ab216e0a6de0602628e635c3",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "docs/governance/handoffs/HO-20261220-eco-s1-p11-return.json"
+  ],
+  "work_completed": [
+    "Cobertura de retorno OIDC, rotação, encerramento e troca de instalação."
+  ],
+  "verification": [
+    {
+      "check": "Regressão local p11-return",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "963d20d4e9b5c7e2ab216e0a6de0602628e635c3",
+      "evidence": "SDK 10.0.100 Release com fontes do piloto e AccountSession, emissor em memória. Retorno alheio ignorado, retorno único aceito, reabertura com rotação, revogação e limpeza verificadas."
+    }
+  ],
+  "known_issues": [
+    "Sem Android, pacote distribuído ou cadastro externo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar pacote em CI e jornada instalada com App Link."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/eco/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Apenas dados sintéticos. Nenhuma credencial ou operação de produção."
+    }
+  ]
+}

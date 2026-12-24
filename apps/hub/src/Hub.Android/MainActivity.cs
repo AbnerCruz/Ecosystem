@@ -11,7 +11,7 @@ namespace HubApp;
 /// Tela única do Hub: lê o estado (Hub.Core), escolhe o que mostrar (SnapshotPolicy) e desenha o HubScreen. Leituras do repositório são somente leitura:
 /// nada é gravado no repositório; cache e APKs conferidos ficam na área privada do app.
 /// </summary>
-[Activity(Label = "Ecosystem Hub", MainLauncher = true, Exported = true,
+[Activity(Label = "Abihub", Theme = "@android:style/Theme.Material.Light.NoActionBar", MainLauncher = true, Exported = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.ScreenLayout)]
 public sealed partial class MainActivity : Activity
 {
@@ -30,8 +30,6 @@ public sealed partial class MainActivity : Activity
     bool _destroyed;
     bool _startupFailed;
 
-    string CacheFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "hub-snapshot.json");
-
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
@@ -47,45 +45,70 @@ public sealed partial class MainActivity : Activity
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
         root.SetOnApplyWindowInsetsListener(new SystemBarsPadding());
 
+        root.SetBackgroundColor(global::Android.Graphics.Color.ParseColor("#F1F5FB"));
+        int gap = ScreenRenderer.Dp(this, 16);
         var header = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        header.SetPadding(ScreenRenderer.Dp(this, 16), ScreenRenderer.Dp(this, 12), ScreenRenderer.Dp(this, 16), ScreenRenderer.Dp(this, 4));
+        header.SetPadding(gap, gap, gap, 0);
         header.SetGravity(GravityFlags.CenterVertical);
-        var title = new TextView(this) { Text = "Ecosystem Hub", TextSize = 22 };
-        title.SetTypeface(null, global::Android.Graphics.TypefaceStyle.Bold);
-        header.AddView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
-        _refresh = new Button(this) { Text = "Atualizar" };
+        header.AddView(HomeStyle.Label(this, "Abihub", 27, true),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+        _refresh = HomeStyle.ActionButton(this, "Atualizar");
         _refresh.Click += (_, _) => Refresh();
-        header.AddView(_refresh, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        header.AddView(_refresh);
         root.AddView(header);
-
-        _status = new TextView(this) { TextSize = 13, Alpha = 0.7f };
-        _status.SetPadding(ScreenRenderer.Dp(this, 16), 0, ScreenRenderer.Dp(this, 16), ScreenRenderer.Dp(this, 8));
+        _status = HomeStyle.Label(this, "", 14);
+        _status.SetPadding(gap, 0, gap, gap);
         root.AddView(_status);
 
         var content = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        content.SetPadding(gap, 0, gap, gap);
+#if HUB_IDENTITY_PILOT
+        var account = HomeStyle.Card(this);
+        account.AddView(HomeStyle.Label(this, "Conta Abi", 19, true));
+        AddIdentityPilotControls(account);
+        content.AddView(account);
+#endif
+        var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        content.AddView(productsContent);
+        var downloads = HomeStyle.Card(this);
+        AddDownloads(downloads);
+        AddGroup(content, "Downloads", downloads, HubDownloads.Session.Status.Active || HubInstaller.HasOperation(this));
+
+        var local = HomeStyle.Card(this);
         _tools = new LocalToolsDialog(this);
         var tools = new Button(this) { Text = "Analisar texto" };
         tools.Click += (_, _) => _tools.Show();
-        content.AddView(tools);
-        AddIpcControls(content);
-        AddDownloads(content);
-        var productsContent = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        content.AddView(productsContent);
+        local.AddView(tools);
+        AddIpcControls(local);
+        AddGroup(content, "Ferramentas locais", local, false);
         var scroll = new ScrollView(this);
         scroll.AddView(content);
         root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
         SetContentView(root);
 
-        _releaseNotes = new ReleaseNotesDialogs(this);
-        _renderer = new ScreenRenderer(this, productsContent, id => _releaseNotes.ShowHistory(ReleaseHistoryBuilder.Build(_snapshot, id, loading: _refreshing)));
+        _releaseNotes = new ReleaseNotesDialogs(this, ObserveLibraryInstallation);
+        _renderer = new ScreenRenderer(this, productsContent, id => _releaseNotes.ShowHistory(_snapshot, id, _refreshing));
 
-        // Mostra já o último estado conhecido (marcado como tal) e só então tenta a leitura atual.
-        var cached = SnapshotPolicy.Choose(null, ReadCache());
-        _snapshot = cached.Show;
-        _renderer.Render(HubScreenBuilder.Build(cached.Show));
-        ShowDownloadChoices(cached.Show);
-        Refresh();
+        Refresh(initial: true);
     }
+
+    void AddGroup(LinearLayout parent, string name, LinearLayout group, bool expanded)
+    {
+        var toggle = HomeStyle.ActionButton(this, name);
+        void Show(bool open)
+        {
+            group.Visibility = open ? ViewStates.Visible : ViewStates.Gone;
+            toggle.Text = name + (open ? "  −" : "  +");
+            toggle.ContentDescription = (open ? "Recolher " : "Expandir ") + name;
+        }
+        Show(expanded);
+        toggle.Click += (_, _) => Show(group.Visibility != ViewStates.Visible);
+        parent.AddView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent,
+            ViewGroup.LayoutParams.WrapContent) { BottomMargin = ScreenRenderer.Dp(this, 8) });
+        parent.AddView(group);
+    }
+
+    void RenderLibrary() => _renderer?.Render(HubScreenBuilder.BuildLibrary(_snapshot, ObserveLibraryInstallation, _refreshing));
 
     private void HandleStartupFailure(Exception error)
     {
@@ -93,9 +116,12 @@ public sealed partial class MainActivity : Activity
         _load?.Cancel();
         // Callbacks de operações iniciadas antes da falha não podem visitar
         // controles parcialmente construídos. OnDestroy também é idempotente.
+#if HUB_IDENTITY_PILOT
+        PilotIdentityUi.Changed -= RenderIdentityPilot;
+#endif
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
-        _approvedPackages.Clear();
+        ClearInstallationTrust();
         _refreshing = false;
         if (_refresh is not null) _refresh.Enabled = false;
 
@@ -105,7 +131,7 @@ public sealed partial class MainActivity : Activity
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
         root.SetPadding(ScreenRenderer.Dp(this, 20), ScreenRenderer.Dp(this, 40),
             ScreenRenderer.Dp(this, 20), ScreenRenderer.Dp(this, 20));
-        var title = new TextView(this) { Text = "Ecosystem Hub não iniciou", TextSize = 22 };
+        var title = new TextView(this) { Text = "Abihub não iniciou", TextSize = 22 };
         title.SetTypeface(null, global::Android.Graphics.TypefaceStyle.Bold);
         var detail = new TextView(this) { Text = diagnostic.Explanation, TextSize = 16 };
         var code = new TextView(this) { Text = "Diagnóstico: " + diagnostic.Id, TextSize = 14 };
@@ -127,6 +153,9 @@ public sealed partial class MainActivity : Activity
 
     protected override void OnDestroy()
     {
+#if HUB_IDENTITY_PILOT
+        PilotIdentityUi.Changed -= RenderIdentityPilot;
+#endif
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
         _prepareInstall?.Cancel();
@@ -147,6 +176,8 @@ public sealed partial class MainActivity : Activity
             ObserveDownloads();
             HubInstaller.Recover(this);
             UpdateInstallationControls();
+            RenderLibrary();
+            _releaseNotes?.Refresh(_snapshot, _refreshing);
             PromptPendingIpcPairing();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -160,9 +191,11 @@ public sealed partial class MainActivity : Activity
         base.OnStop();
     }
 
-    async void Refresh()
+    async void Refresh(bool initial = false)
     {
-        if (_startupFailed || HubDownloads.Session.Status.Active || _destroyed) return;
+        if (_startupFailed || _destroyed) return;
+        var cacheOnly = HubDownloads.Session.Status.Active;
+        if (cacheOnly && !initial) return;
         _load?.Cancel();
         // Uma atualização anterior pode terminar depois da nova. Só a atualização
         // ainda ativa pode reabilitar controles ou publicar resultados.
@@ -173,36 +206,55 @@ public sealed partial class MainActivity : Activity
         try
         {
             _refreshing = true;
+            ClearInstallationTrust(); // nenhuma confiança da consulta anterior enquanto revalidamos
+            if (!initial) RenderLibrary();
             _refresh!.Enabled = false;
             UpdateDownloadControls();
-            _status!.Text = "Atualizando…";
+            _status!.Text = cacheOnly ? "Carregando biblioteca salva…" : "Atualizando…";
             _releaseNotes?.Refresh(_snapshot, true);
 
-            HubSnapshot? fresh = null;
-            try { fresh = await Task.Run(() => new HubLoader(Http, Options).LoadAsync(ct), ct); }
-            catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception) { /* rede/catálogo falhou; política usa último estado bom */ }
+            bool Current() => !ct.IsCancellationRequested && !_destroyed && !_startupFailed
+                && ReferenceEquals(_load, request);
 
-            if (ct.IsCancellationRequested || _destroyed || _startupFailed || !ReferenceEquals(_load, request)) return;
+            void Preview(HubSnapshot cached)
+            {
+                if (!Current()) return;
+                _snapshot = cached;
+                RenderLibrary();
+                _releaseNotes?.Refresh(cached, true);
+                ShowDownloadChoices(cached);
+            }
 
-            var choice = SnapshotPolicy.Choose(fresh, ReadCache());
-            if (choice.ToCache is { } json) WriteCache(json);
+            // Resolva o caminho na UI. A leitura em segundo plano não acessa a Activity.
+            var cachePath = FilesDir?.AbsolutePath is { } dir
+                ? System.IO.Path.Combine(dir, "hub-snapshot.json") : null;
+            var (fresh, choice) = await SnapshotPolicy.LoadLibraryAsync(
+                () => cachePath is null ? null : File.ReadAllText(cachePath),
+                cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token),
+                initial ? Preview : null, ct);
+            if (!Current()) return;
+            if (cachePath is not null && choice.ToCache is { } json)
+            {
+                await SnapshotCache.SaveAsync(cachePath, json, ct);
+                if (!Current()) return;
+            }
             _snapshot = choice.Show;
-            _renderer!.Render(HubScreenBuilder.Build(choice.Show));
+            _refreshing = false;
+            RenderLibrary();
             _releaseNotes?.Refresh(_snapshot, false);
             ShowDownloadChoices(choice.Show);
-            _status.Text = choice.Show is null ? "Nada para mostrar."
-                : choice.Show.Stale ? "Último estado conhecido — a leitura atual falhou."
-                : $"Atualizado às {DateTime.Now:HH:mm}.";
+            _status.Text = HubScreenBuilder.LibraryStatus(choice.Show, DateTime.Now);
+            UpdateDownloadControls();
 
-            try { await RefreshInstallationTrust(ct); }
+            if (cacheOnly) return;
+            try { await RefreshInstallationTrust(fresh, ct); }
             catch (System.OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception)
             {
                 // Falha de rede/parsing da aprovação não pode virar exceção solta
                 // de async void nem autorização antiga para instalar/abrir.
                 if (ct.IsCancellationRequested || _destroyed || _startupFailed || !ReferenceEquals(_load, request)) return;
-                _approvedPackages.Clear();
+                ClearInstallationTrust();
                 _status.Text += " Confiança de instalação indisponível; instalação bloqueada.";
                 UpdateInstallationControls();
             }
@@ -213,7 +265,7 @@ public sealed partial class MainActivity : Activity
             // Nunca inferir sucesso; manter apenas a última projeção já exibida.
             if (!_destroyed && !_startupFailed && !ct.IsCancellationRequested && ReferenceEquals(_load, request))
             {
-                _approvedPackages.Clear();
+                ClearInstallationTrust();
                 _status!.Text = "Falha ao atualizar o Hub. Tente novamente; instalações bloqueadas.";
                 UpdateInstallationControls();
             }
@@ -232,18 +284,6 @@ public sealed partial class MainActivity : Activity
             }
             request.Dispose();
         }
-    }
-
-    string? ReadCache()
-    {
-        try { return File.Exists(CacheFile) ? File.ReadAllText(CacheFile) : null; }
-        catch (Exception) { return null; }
-    }
-
-    void WriteCache(string json)
-    {
-        try { File.WriteAllText(CacheFile, json); }
-        catch (Exception) { /* sem cache o Hub continua funcionando, só não mostra o último estado offline */ }
     }
 
     /// <summary>Evita que o conteúdo fique sob as barras do sistema (Android 15+ desenha de borda a borda).</summary>

@@ -12,7 +12,9 @@ public sealed record HubSnapshot(
     PastNowNext Timeline,
     IReadOnlyDictionary<string, Datum<IReadOnlyList<ReleaseInfo>>> ProductReleases,
     bool Stale,
-    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? ReleaseChannels = null);
+    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? ReleaseChannels = null,
+    bool DistributionProfileUnavailable = false,
+    IReadOnlyDictionary<string, Datum<ReleaseChannel>>? MigrationReleaseChannels = null);
 
 /// <summary>
 /// Carrega o estado do Ecosystem a partir do repositório e do GitHub — só leitura, nada é gravado de volta, nada é inventado.
@@ -33,6 +35,114 @@ public sealed class HubLoader
         _options = options;
         _releaseProvider = releaseProvider;
     }
+
+    /// <summary>Biblioteca do usuário: lê identidade, distribuição e versões publicadas, sem consultar desenvolvimento.</summary>
+    public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default)
+    {
+        var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
+        var (products, channels, unavailable, migration) = await ReadLibraryChannels(files, ct).ConfigureAwait(false);
+        var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
+        return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
+            DistributionProfileUnavailable: unavailable, MigrationReleaseChannels: migration);
+    }
+
+    /// <summary>Instalar e Abrir releem o canal da Biblioteca e a decisão atual, sem confiar no cache da seleção.</summary>
+    public async Task<AndroidProductTrust?> LoadInstallationTrustAsync(ArtifactChoice choice,
+        IReadOnlySet<string> visiblePackages, CancellationToken ct = default)
+    {
+        var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
+        var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
+        var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
+        var library = ReadLibraryChannels(files, ct, catalog, decisions);
+        await Task.WhenAll(catalog, decisions, library).ConfigureAwait(false);
+        if (library.Result.Channels.GetValueOrDefault(choice.ProductId) is not
+                { Availability: Availability.Derived, Value: { } channel }
+            || channel != choice.Channel) return null;
+
+        var candidates = InstallationPolicy.CatalogCandidates(catalog.Result)
+            .Where(x => x.ProductId == choice.ProductId).Take(2).ToArray();
+        if (candidates.Length != 1 || !visiblePackages.Contains(candidates[0].PackageId)) return null;
+        var candidate = candidates[0];
+        var approved = InstallationPolicy.Approved(candidate, decisions.Result);
+        return approved is not null && InstallationPolicy.MatchesRelease(approved, choice) ? approved : null;
+    }
+
+    async Task<(IReadOnlyList<ProductSummary> Products, Dictionary<string, Datum<ReleaseChannel>> Channels,
+        bool Unavailable, Dictionary<string, Datum<ReleaseChannel>> Migration)> ReadLibraryChannels(
+        RepositoryFileSource files, CancellationToken ct, Task<Datum<string>>? catalog = null,
+        Task<Datum<string>>? decisions = null)
+    {
+        var eco = files.ReadTextAsync("ecosystem.json", ct);
+        var profile = files.ReadTextAsync(DistributionReader.ProfilePath, ct);
+        var automatic = files.ReadTextAsync(DistributionReader.AutomaticReleasesPath, ct);
+        await Task.WhenAll(eco, profile, automatic).ConfigureAwait(false);
+
+        // Versão no código e versão publicada são informações distintas.
+        var products = eco.Result is { Availability: Availability.Derived, Value: { } json }
+            ? EcosystemReader.ReadProducts(json, _ => null, eco.Result.Source) : [];
+        var channels = ReadChannels(products, profile.Result.Availability == Availability.Derived
+            ? profile.Result : Datum<string>.Missing(profile.Result.Source, profile.Result.Note));
+        var prefixes = DistributionReader.ReadAutomaticTagPrefixes(automatic.Result);
+        bool missedDirectPublication = false;
+        foreach (var product in products)
+        {
+            var entry = channels[product.Id];
+            if (entry.Value is not { TagPrefix: not null } direct) continue;
+            if (prefixes is not null && prefixes.TryGetValue(product.Id, out var prefix))
+                channels[product.Id] = Datum<ReleaseChannel>.From(direct with { TagPrefix = prefix }, entry.Source);
+            else
+            {
+                missedDirectPublication = true;
+                channels[product.Id] = Datum<ReleaseChannel>.Missing(entry.Source, "prefixo atual de publicação indisponível");
+            }
+        }
+
+        var migration = new Dictionary<string, Datum<ReleaseChannel>>();
+        // The automatic release registry remains authoritative for the public development channel.
+        // A separate private APK channel is opt-in, with an explicit migration source AND
+        // current approval of its distinct package/repository/prefix/certificate tuple.
+        if (prefixes is not null && channels.Values.Any(c => c.Value?.TagPrefix is not null))
+        {
+            var currentCatalog = await (catalog ?? files.ReadTextAsync(
+                "docs/architecture/hub-android-products.json", ct)).ConfigureAwait(false);
+            var candidates = InstallationPolicy.CatalogCandidates(currentCatalog)
+                .GroupBy(t => t.ProductId)
+                .Where(g => g.Count() == 1)
+                .Select(g => g.Single())
+                .Where(t => t is { PublicDevelopmentKey: false, MigrationTagPrefix: { Length: > 0 },
+                    ProductId: { Length: > 0 }, TagPrefix: { Length: > 0 } }
+                    && t.Repository == _options.Repository.FullName
+                    && t.TagPrefix.StartsWith(t.ProductId + "-", StringComparison.Ordinal)
+                    && t.TagPrefix.EndsWith("-v", StringComparison.Ordinal)
+                    && t.TagPrefix.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-')
+                    && !prefixes.Values.Any(prefix => PrefixesOverlap(prefix, t.TagPrefix))
+                    && channels.GetValueOrDefault(t.ProductId) is { Availability: Availability.Derived, Value: { } channel }
+                    && channel.Repository.FullName == t.Repository && channel.TagPrefix == t.MigrationTagPrefix)
+                .ToArray();
+            if (candidates.Length > 0)
+            {
+                var currentDecisions = await (decisions ?? files.ReadTextAsync(
+                    "docs/governance/decisions.json", ct)).ConfigureAwait(false);
+                foreach (var candidate in candidates)
+                {
+                    if (candidates.Any(other => other.ProductId != candidate.ProductId &&
+                            PrefixesOverlap(other.TagPrefix, candidate.TagPrefix))
+                        || InstallationPolicy.Approved(candidate, currentDecisions) is null) continue;
+
+                    var beta = channels[candidate.ProductId];
+                    migration[candidate.ProductId] = beta;
+                    channels[candidate.ProductId] = Datum<ReleaseChannel>.From(
+                        beta.Value! with { TagPrefix = candidate.TagPrefix },
+                        $"{currentCatalog.Source}#{candidate.ProductId}");
+                }
+            }
+        }
+
+        return (products, channels, !DistributionReader.IsCurrentProfile(profile.Result) || missedDirectPublication, migration);
+    }
+
+    static bool PrefixesOverlap(string first, string second) =>
+        first.StartsWith(second, StringComparison.Ordinal) || second.StartsWith(first, StringComparison.Ordinal);
 
     public async Task<HubSnapshot> LoadAsync(CancellationToken ct = default)
     {
@@ -85,9 +195,30 @@ public sealed class HubLoader
         timeline = TimelineGitHub.AddGitHub(timeline, ghT.Result, o.Branch);
         timeline = timeline with { Notes = notes.Concat(timeline.Notes).ToList() };
 
-        // Canal operacional declarado pelo perfil. SOURCE e DISTRIBUTION não são intercambiáveis.
-        var releases = new Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>>();
-        var channels = products.ToDictionary(p => p.Id, p => DistributionReader.ReleaseChannelFor(p, profileT.Result, o.Repository));
+        var channels = ReadChannels(products, profileT.Result);
+        var releases = await ReadProductReleases(products, channels, ghT.Result.Releases, ct).ConfigureAwait(false);
+        return new HubSnapshot(products, timeline, releases, Stale: false, channels,
+            DistributionProfileUnavailable: !DistributionReader.IsCurrentProfile(profileT.Result));
+    }
+
+    Dictionary<string, Datum<ReleaseChannel>> ReadChannels(IEnumerable<ProductSummary> products, Datum<string> profile) =>
+        products.ToDictionary(p => p.Id, p => DistributionReader.ReleaseChannelFor(p, profile, _options.Repository));
+
+    async Task<Dictionary<string, Datum<IReadOnlyList<ReleaseInfo>>>> ReadProductReleases(
+        IEnumerable<ProductSummary> products, IReadOnlyDictionary<string, Datum<ReleaseChannel>> channels,
+        Datum<IReadOnlyList<ReleaseInfo>>? ownReleases, CancellationToken ct)
+    {
+        // A resposta do mesmo repositório pode atender vários canais, cada um com seu filtro declarado.
+        var byRepository = new Dictionary<string, Task<Datum<IReadOnlyList<ReleaseInfo>>>>(StringComparer.OrdinalIgnoreCase);
+        if (ownReleases is not null) byRepository[_options.Repository.FullName] = Task.FromResult(ownReleases);
+        Task<Datum<IReadOnlyList<ReleaseInfo>>> Read(ReleaseChannel channel)
+        {
+            if (_releaseProvider is not null) return _releaseProvider(channel).ReadReleasesAsync(ct);
+            var repo = channel.Repository;
+            if (!byRepository.TryGetValue(repo.FullName, out var request))
+                byRepository[repo.FullName] = request = new GitHubReader(_http, repo, _options.Token).ReadReleasesAsync(ct);
+            return request;
+        }
         var releaseTasks = products
             .Select(async p =>
             {
@@ -96,8 +227,7 @@ public sealed class HubLoader
                     return (p.Id, Data: Datum<IReadOnlyList<ReleaseInfo>>.Missing(channel.Source, channel.Note));
                 try
                 {
-                    var data = _releaseProvider is null && c.Repository.FullName.Equals(o.Repository.FullName, StringComparison.OrdinalIgnoreCase)
-                        ? ghT.Result.Releases : await (_releaseProvider?.Invoke(c) ?? new GitHubReader(_http, c.Repository, o.Token)).ReadReleasesAsync(ct).ConfigureAwait(false);
+                    var data = await Read(c).ConfigureAwait(false);
                     return (p.Id, Data: GitHubReader.ForChannel(data, c));
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -105,9 +235,7 @@ public sealed class HubLoader
                 { return (p.Id, Data: Datum<IReadOnlyList<ReleaseInfo>>.Missing(channel.Source, "provider de releases indisponível")); }
             })
             .ToList();
-        foreach (var (id, data) in await Task.WhenAll(releaseTasks).ConfigureAwait(false)) releases[id] = data;
-
-        return new HubSnapshot(products, timeline, releases, Stale: false, channels);
+        return (await Task.WhenAll(releaseTasks).ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.Data);
     }
 
     static async Task<Dictionary<string, string?>> ReadAll(RepositoryFileSource files, IEnumerable<string> paths, CancellationToken ct)
@@ -129,6 +257,36 @@ public sealed class HubLoader
 /// <summary>Cache do último <see cref="HubSnapshot"/> para funcionar offline. Projeção, não autoridade: tudo que volta dele sai com <c>Stale = true</c>.</summary>
 public static class SnapshotCache
 {
+    // One private cache per app process. Serializing writers also lets a new
+    // Activity reclaim an interrupted write without deleting a live staging file.
+    static readonly object WriteGate = new();
+
+    public static Task SaveAsync(string path, string json, CancellationToken ct) => Task.Run(() =>
+    {
+        lock (WriteGate)
+        {
+            ct.ThrowIfCancellationRequested();
+            var pending = path + ".next";
+            try
+            {
+                File.WriteAllText(pending, json);
+                ct.ThrowIfCancellationRequested();
+                if (File.ReadAllText(pending) != json) return;
+                ct.ThrowIfCancellationRequested();
+                File.Move(pending, path, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A full disk or a read-only directory must not hide the live catalog.
+            }
+            finally
+            {
+                try { File.Delete(pending); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }, ct);
+
     public static string Serialize(HubSnapshot snapshot) => JsonSerializer.Serialize(snapshot);
 
     /// <summary>Conteúdo ausente ou inválido vira <c>null</c> (sem estado anterior), nunca exceção.</summary>
@@ -138,13 +296,35 @@ public static class SnapshotCache
         try
         {
             var s = JsonSerializer.Deserialize<HubSnapshot>(cached);
-            return s is null || s.Products is null || s.Timeline is null || s.ProductReleases is null ? null : s with
+            if (s is null || !HasRequiredData(s)) return null;
+            return s with
             {
                 Products = s.Products.Select(p => p.AsStale()).ToList(), Stale = true,
                 ProductReleases = s.ProductReleases.ToDictionary(p => p.Key, p => p.Value.AsStale()),
                 ReleaseChannels = s.ReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
+                MigrationReleaseChannels = s.MigrationReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
             };
         }
         catch (JsonException) { return null; }
     }
+
+    // JSON válido pode conter membros obrigatórios ausentes ou nulos. Não deixar uma
+    // projeção parcial chegar à tela nem contaminar a escolha do próximo catálogo.
+    static bool HasRequiredData(HubSnapshot s) =>
+        s.Products is not null && s.Products.All(p => p is
+            { Name: not null, Type: not null, Status: not null, Version: not null,
+              Repository: not null, PublicUrl: not null } && !string.IsNullOrWhiteSpace(p.Id)) &&
+        s.Timeline is { Past: not null, Now: not null, Next: not null, Notes: not null } t &&
+        t.Past.All(e => e is not null) && t.Now.All(e => e is not null) &&
+        t.Next.All(e => e is not null) && t.Notes.All(n => n is not null) &&
+        s.ProductReleases is not null && s.ProductReleases.Values.All(history =>
+            history is not null && (history.Value is null || history.Value.All(release =>
+                release is not null && !string.IsNullOrWhiteSpace(release.Tag) &&
+                (release.Artifacts is null || release.Artifacts.All(asset => asset is not null))))) &&
+        (s.ReleaseChannels is null || ValidChannels(s.ReleaseChannels)) &&
+        (s.MigrationReleaseChannels is null || ValidChannels(s.MigrationReleaseChannels));
+
+    static bool ValidChannels(IReadOnlyDictionary<string, Datum<ReleaseChannel>> channels) =>
+        channels.Values.All(channel => channel is not null &&
+            (channel.Value is null || channel.Value.Repository is not null));
 }

@@ -6,10 +6,36 @@ namespace Hub.Core;
 // Local Hub policy, not a shared capability or an authority for Product build identity.
 public sealed record AndroidProductTrust(string ProductId, string PackageId, string Repository,
     string TagPrefix, string CertificateSha256, string ApprovalDecision, string ApprovalOption,
-    string IdentitySource, bool PublicDevelopmentKey);
+    string IdentitySource, bool PublicDevelopmentKey, string? MigrationTagPrefix = null);
 public sealed record AndroidPackageEvidence(string PackageId, long VersionCode, string? VersionName,
     IReadOnlyList<string> CurrentSigners);
 public sealed record InstallVerdict(bool Allowed, string Message);
+public enum InstalledObservationState { Unverified, NotFoundOrHidden, Untrusted, Verified }
+public sealed record InstalledObservation(InstalledObservationState State, string? VersionName = null, long? VersionCode = null)
+{
+    bool HasVerifiedVersion => State == InstalledObservationState.Verified && !string.IsNullOrWhiteSpace(VersionName);
+
+    public string StatusText => State switch
+    {
+        InstalledObservationState.Verified when HasVerifiedVersion => $"Instalado: {VersionName}.",
+        InstalledObservationState.Verified => "Instalado. Versão não informada.",
+        InstalledObservationState.NotFoundOrHidden => "Não encontrado ou não visível no Android.",
+        InstalledObservationState.Untrusted => "Pacote encontrado; identidade não confirmada.",
+        _ => "Instalação não verificada.",
+    };
+
+    public string ActionText => State switch
+    {
+        InstalledObservationState.Verified => "Atualizar",
+        InstalledObservationState.Untrusted => "Conferir pacote",
+        _ => "Instalar",
+    };
+
+    // O histórico não compara nem divulga versão que não foi confirmada pelo SO e pelo vínculo aprovado.
+    public Datum<string> AsHistoryVersion() => HasVerifiedVersion
+        ? Datum<string>.From(VersionName!, "Android") with { Note = StatusText }
+        : Datum<string>.Missing("Android", StatusText);
+}
 
 public static class InstallationPolicy
 {
@@ -22,6 +48,19 @@ public static class InstallationPolicy
         return $"A — Aprovar {t.ProductId}, {t.PackageId}, {t.Repository}, {t.TagPrefix}, certificado {NormalizeFingerprint(t.CertificateSha256)}"
             + (t.PublicDevelopmentKey ? " (desenvolvimento público)" : " (chave privada)") + $"; configuração SHA-256 {binding}";
     }
+    internal static IReadOnlyList<AndroidProductTrust> CatalogCandidates(Datum<string> catalog)
+    {
+        if (catalog is not { Availability: Availability.Derived, Value: { } json }) return [];
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            var values = doc.RootElement.Deserialize<AndroidProductTrust?[]>();
+            return values is not null && values.All(v => v is not null)
+                ? values.OfType<AndroidProductTrust>().ToArray() : [];
+        }
+        catch (JsonException) { return []; }
+    }
+
     public static AndroidProductTrust? Approved(AndroidProductTrust candidate, Datum<string> decisions)
     {
         // Never accept permission from a cached/stale snapshot or approval of another fingerprint/channel.
@@ -29,7 +68,7 @@ public static class InstallationPolicy
             !Valid(candidate)) return null;
         try
         {
-            using var doc = JsonDocument.Parse(decisions.Value);
+            using var doc = JsonDocument.Parse(decisions.Value, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var matches = doc.RootElement.GetProperty("decisions").EnumerateArray()
                 .Where(d => d.GetProperty("id").GetString() == candidate.ApprovalDecision).ToArray();
             if (matches.Length != 1) return null;
@@ -43,6 +82,8 @@ public static class InstallationPolicy
     }
 
     static bool Valid(AndroidProductTrust t) => !string.IsNullOrWhiteSpace(t.ProductId) &&
+        !string.IsNullOrEmpty(t.PackageId) && !string.IsNullOrEmpty(t.CertificateSha256) &&
+        !string.IsNullOrEmpty(t.ApprovalDecision) && !string.IsNullOrEmpty(t.IdentitySource) &&
         System.Text.RegularExpressions.Regex.IsMatch(t.PackageId, @"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$") &&
         NormalizeFingerprint(t.CertificateSha256) is { Length: 64 } f && f.All(Uri.IsHexDigit) &&
         !string.IsNullOrWhiteSpace(t.Repository) && !string.IsNullOrWhiteSpace(t.TagPrefix) &&
@@ -53,14 +94,23 @@ public static class InstallationPolicy
         package.CurrentSigners is { Count: 1 } &&
         NormalizeFingerprint(package.CurrentSigners[0]) == NormalizeFingerprint(trust.CertificateSha256);
 
+    /// <summary>Observação local para a Biblioteca; por si só não permite iniciar nem atualizar o pacote.</summary>
+    public static InstalledObservation ObserveInstalled(AndroidProductTrust? trust, AndroidPackageEvidence? package) =>
+        trust is null ? new(InstalledObservationState.Unverified)
+        : package is null ? new(InstalledObservationState.NotFoundOrHidden)
+        : !TrustedPackage(trust, package) ? new(InstalledObservationState.Untrusted)
+        : new(InstalledObservationState.Verified, package.VersionName, package.VersionCode);
+
+    internal static bool MatchesRelease(AndroidProductTrust trust, ArtifactChoice choice) =>
+        choice.ProductId == trust.ProductId && choice.Channel.Repository.FullName == trust.Repository &&
+        choice.Channel.TagPrefix == trust.TagPrefix && choice.Tag.StartsWith(trust.TagPrefix, StringComparison.Ordinal);
+
     public static InstallVerdict Evaluate(AndroidProductTrust? trust, ArtifactChoice choice,
         AndroidPackageEvidence? candidate, AndroidPackageEvidence? installed, bool explicitConsent)
     {
         if (trust is null) return Denied("Identidade/certificado sem aprovação atual; use o canal independente.");
         if (!explicitConsent) return Denied("Instalação exige ação explícita do usuário.");
-        if (ArtifactDownloader.Ineligible(choice) is not null || choice.ProductId != trust.ProductId ||
-            choice.Channel.Repository.FullName != trust.Repository || choice.Channel.TagPrefix != trust.TagPrefix ||
-            !choice.Tag.StartsWith(trust.TagPrefix, StringComparison.Ordinal))
+        if (ArtifactDownloader.Ineligible(choice) is not null || !MatchesRelease(trust, choice))
             return Denied("APK não pertence ao Product/canal aprovado.");
         if (candidate is null || !TrustedPackage(trust, candidate))
             return Denied("Identidade, versão ou assinatura do APK não corresponde à aprovação.");

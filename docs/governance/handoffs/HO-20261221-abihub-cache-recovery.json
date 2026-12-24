@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-cache-recovery",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T05:45:31.211Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "cb99f3b6ff20643dad2211fcca663f9cd5ad61ff",
+  "commit": "c4ba14113ba056539c9d986e7b6d3096b03767f9",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-cache-recovery.json"
+  ],
+  "work_completed": [
+    "P40. Cache com estrutura incompleta passa a ser descartado antes de AsStale, da Biblioteca e da combinação com o catálogo atual. Preserva caches de formato anterior com campos opcionais ausentes."
+  ],
+  "verification": [
+    {
+      "check": "dotnet run --project tests/Hub.Tests --no-restore em Debug e Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c4ba14113ba056539c9d986e7b6d3096b03767f9",
+      "evidence": "xUnit v3 em processo com SDK 10.0.405. Antes 9/314 falharam, quatro com NullReferenceException. Após a correção, 314/314 em cada configuração. dotnet test não abriu o pipe local. Dependências restauradas do cache local."
+    },
+    {
+      "check": "CI no head e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1197/checks"
+    }
+  ],
+  "known_issues": [
+    "Sem teste Android nesta revisão. Não há evidência de que o cache tenha causado o timeout da alfa assinada a partir de cb99f3b6."
+  ],
+  "blockers": [
+    "Composição em rascunho sobre #1178. Nenhuma alteração na assinatura ou na publicação."
+  ],
+  "next_actions": [
+    "Validar nova abertura com cache parcial em bancada Android e garantir que o catálogo possa ser atualizado sem limpar a conta."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/recuperacao-inicializacao.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Cache nunca autoriza instalação e não substitui fonte atual."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Teste do núcleo separado da prova Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Casos reproduzíveis com dados sintéticos e nenhuma afirmação de publicação."
+    }
+  ]
+}

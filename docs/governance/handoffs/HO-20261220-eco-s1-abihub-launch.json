@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261220-eco-s1-abihub-launch",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-20T22:46:22Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "eco/p11-hub-self-registration-review-20261220",
+  "base_commit": "70414126bce8e26648f02daaf55720494538a517",
+  "commit": "304c157767700ebe770d5b74ff104cc123709ced",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1178",
+  "files_changed": [
+    "apps/abi-site/build.py",
+    "apps/abi-site/test_build.py",
+    "apps/abi-site/test_launch.py",
+    "apps/hub/tools/check-pilot-launch.sh",
+    "docs/governance/handoffs/HO-20261220-eco-s1-abihub-launch.json"
+  ],
+  "work_completed": [
+    "Ordem #1113, comentário 7895722325. No #1178, hub-ci conferiu o Debug e seu certificado de desenvolvimento. A entrega do piloto usava outro pacote, assinado separadamente. O gerador do site aceitava esse certificado e calculava o hash sem consumir a prova de abertura.",
+    "Ao receber Abihub.apk, o gerador executa o teste de duas partidas da própria revisão antes de criar public/. Usa os mesmos bytes na validação e na saída. Recusa resultados de arquivos externos ou de outro APK.",
+    "O teste identifica o pacote do piloto, rejeita debuggable, confere o SHA-256 do base.apk instalado e emite um resultado por partida após processo estável e botão de entrada. O gerador exige os dois resultados ordenados com pacote, SHA-256, certificado e API 33 do caso relatado.",
+    "Composição do candidato local a3828d3b com o head 70414126. O verificador rejeita outra API antes da instalação, remove capturas antigas e volta a conferir o processo depois de ler a tela."
+  ],
+  "verification": [
+    {
+      "check": "python3 -B -m unittest discover -s apps/abi-site -v",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "304c157767700ebe770d5b74ff104cc123709ced",
+      "evidence": "6 testes, incluindo 11 cenários do gerador e Bash com ferramentas Android simuladas. Antes, a troca de processo durante a captura produzia recibo. Agora falha sem criar public/. Verificados também divergência dos bytes instalados, recibos inválidos, UI ausente, API incompatível, diretório existente e site sem APK."
+    },
+    {
+      "check": "bash -n apps/hub/tools/check-pilot-launch.sh e git diff --cached --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "304c157767700ebe770d5b74ff104cc123709ced",
+      "evidence": "Sintaxe Bash e diff locais conferidos."
+    }
+  ],
+  "known_issues": [
+    "Sem prova do piloto v7 assinado ou de cadastro no aparelho. A comparação de empacotamento em emulador usa o Hub avulso de desenvolvimento.",
+    "Vínculo local no gerador de apps/abi-site. O recibo vem do processo filho em uma bancada confiável. Não há atestado portátil ou garantia sobre cópia externa feita por outro caminho.",
+    "O checkout do piloto reserva io.ecosystem.hub.pilot a Release. O teste verifica pacote, certificado e ausência de depuração no manifesto. O comando de build e sua proveniência continuam sob responsabilidade do empacotador privado.",
+    "Sem mudança de versão, assinatura, VPS ou publicação. O efeito de distribuição dos arquivos do Hub exige revisão antes de integrar."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "A P11 pode validar o gerador na bancada autorizada de Android 13 ARM64 com adb, apksigner e apkanalyzer. A etapa de transferência deve consumir apenas a saída bem-sucedida dessa execução e preservar o SHA-256."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "apps/hub/docs/assinatura-de-desenvolvimento.md",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/communication.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração do ciclo de versão de qualquer produto."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Controles sintéticos distintos de teste em emulador ou aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Resultados locais fixados no commit do código."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reuso do verificador do piloto sem nova infraestrutura compartilhada."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-launch",
+      "status": "product-specific",
+      "rationale": "O gerador deste piloto usa o verificador Android já existente. A regra de repetir a conferência dos bytes na entrega pode ser adotada em outros produtos no ciclo próprio."
+    }
+  ]
+}

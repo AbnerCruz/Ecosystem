@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run only in a fresh disposable emulator. No user accounts or app data.
+set -euo pipefail
+: "${ANDROID_SERIAL:?Select a disposable emulator}"
+[[ "$ANDROID_SERIAL" == emulator-* && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 2
+apk=${1:?Signed pilot APK required}
+expected=${2:?Expected APK SHA256 required}
+[[ "$expected" =~ ^[0-9a-f]{64}$ && "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]] || exit 3
+cert=3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e
+signers=$(apksigner verify --print-certs "$apk")
+grep -Fxi "Signer #1 certificate SHA-256 digest: $cert" <<<"$signers" >/dev/null || exit 4
+pkg=io.ecosystem.hub.pilot
+application=$(apkanalyzer manifest application-id "$apk")
+debuggable=$(apkanalyzer manifest debuggable "$apk")
+[[ "$application" == "$pkg" && "$debuggable" == false ]] || exit 8
+packages=$(adb shell pm list packages "$pkg")
+if grep -q "^package:" <<<"$packages"; then
+    echo 'Use a clean emulator.' >&2
+    exit 5
+fi
+abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+[[ ",$abis," == *,arm64-v8a,* ]] || { echo 'ARM64 required' >&2; exit 7; }
+api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+[[ "$api" == 33 ]] || exit 9
+adb install "$apk"
+# The pilot ships one APK. Bind both starts to the bytes installed by Android.
+installed=$(adb shell pm path "$pkg" | tr -d '\r')
+[[ "$installed" =~ ^package:/data/app/[[:alnum:]_./~+=-]+/base\.apk$ ]] || exit 10
+digest=$(adb exec-out cat "${installed#package:}" | sha256sum | cut -d' ' -f1)
+[[ "$digest" == "$expected" ]] || { echo 'Installed APK differs.' >&2; exit 11; }
+launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
+[[ "$launcher" == "$pkg/"*MainActivity ]] || exit 6
+for attempt in 1 2; do
+    adb shell am force-stop "$pkg"
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher"
+    # am start may return Status: ok even when the app dies during startup.
+    trap 'adb shell dumpsys activity exit-info "$pkg" | grep -E "reason=|subreason=" | head -5 >&2 || true' ERR
+    first=$(adb shell pidof "$pkg")
+    [[ -n "$first" ]]
+    sleep 12
+    [[ "$(adb shell pidof "$pkg")" == "$first" ]]
+    # A failed UI capture can leave the previous dump in place.
+    adb shell rm -f /sdcard/abi-launch.xml
+    adb shell uiautomator dump /sdcard/abi-launch.xml >/dev/null
+    xml=$(adb shell cat /sdcard/abi-launch.xml)
+    adb shell rm /sdcard/abi-launch.xml
+    python3 -c '
+import sys, xml.etree.ElementTree as ET
+nodes = ET.fromstring(sys.stdin.read()).iter("node")
+if not any(n.get("package") == sys.argv[1] and n.get("text") == "Entrar ou criar Conta Abi" for n in nodes):
+    sys.exit("Abihub login control missing")
+' "$pkg" <<<"$xml"
+    [[ "$(adb shell pidof "$pkg")" == "$first" ]]
+    trap - ERR
+    printf 'PASS launch %s package=%s sha256=%s cert=%s api=%s\n' "$attempt" "$pkg" "$digest" "$cert" "$api"
+done

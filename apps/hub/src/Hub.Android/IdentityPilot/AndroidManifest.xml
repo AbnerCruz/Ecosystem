@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Only the proposed allowlisted packages; identity sources are recorded in hub-android-products.json.
+       Visibility is not trust; runtime denies actions without an exact current decision. -->
+  <application android:debuggable="false" android:usesCleartextTraffic="false" android:allowBackup="false" />
+  <!-- App Link declaration is deliberately withheld until owner-confirmed DNS and private certificate are verified. -->
+  <queries>
+    <package android:name="io.lunet.studio" />
+    <package android:name="com.abicruz.numa" />
+  </queries>
+</manifest>

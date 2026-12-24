@@ -36,20 +36,20 @@ sealed class ScreenRenderer(Context context, LinearLayout container, Action<stri
     {
         var view = new TextView(context) { Text = title, TextSize = 18 };
         view.SetTypeface(null, TypefaceStyle.Bold);
-        view.SetPadding(Dp(context, 16), Dp(context, 20), Dp(context, 16), Dp(context, 6));
+        view.SetTextColor(HomeStyle.Ink);
+        view.SetPadding(0, Dp(context, 8), 0, Dp(context, 12));
         return view;
     }
 
     LinearLayout Line(ScreenLine line)
     {
-        var box = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        box.SetPadding(Dp(context, 16), Dp(context, 4), Dp(context, 16), Dp(context, 4));
-        box.AddView(new TextView(context) { Text = line.Text, TextSize = 16 });
+        var box = HomeStyle.Card(context);
+        box.AddView(HomeStyle.Label(context, line.Text, 18, true));
         if (line.Detail is { } detail)
-            box.AddView(new TextView(context) { Text = detail, TextSize = 13, Alpha = 0.7f });
+            box.AddView(HomeStyle.Label(context, detail, 14));
         if (line.ProductId is { } productId && openChanges is not null)
         {
-            var changes = new Button(context) { Text = "Ver mudanças" };
+            var changes = HomeStyle.ActionButton(context, "Ver versões");
             changes.Click += (_, _) => openChanges(productId);
             box.AddView(changes);
         }

@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <HubVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</HubVersion>
+    <HubVersion Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)PILOT_VERSION').Trim())</HubVersion>
     <Version>$(HubVersion)</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

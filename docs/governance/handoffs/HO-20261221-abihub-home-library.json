@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-home-library",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T03:25:32Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "298e9bff948bd1c80c9815e8a55f475e24ff2c86",
+  "commit": "c1351e7885f464222feabd646b221534d670aac5",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/README.md",
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Android/HomeStyle.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Downloads.cs",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Ipc.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Android/ReleaseNotesDialogs.cs",
+    "apps/hub/src/Hub.Android/ScreenRenderer.cs",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/src/Hub.Core/LibraryInstallationBinding.cs",
+    "apps/hub/src/Hub.Core/SnapshotPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "apps/hub/tests/Hub.Tests/InstallationPolicyTests.cs",
+    "apps/hub/tests/Hub.Tests/LibraryHomeTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-home-library.json"
+  ],
+  "work_completed": [
+    "Composição de P11 (#1178) com Biblioteca P40 (#1114, #1145, #1189), perfil e canais preservados. Conta em destaque, ferramentas recolhidas e estados de carregamento separados."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c1351e7885f464222feabd646b221534d670aac5",
+      "evidence": "301/301 testes locais do núcleo com SDK 10.0.405, incluindo LibraryHomeTests. Compilação C# separada de conferência com referências Android 36 e símbolos de identidade. Sem empacotamento."
+    }
+  ],
+  "known_issues": [
+    "Sem execução Android desta composição. Catálogo da v7 vazio no relato, causa de rede ou de leitura não isolada. Sem alteração no site ou no provedor."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar a composição em conjunto com as bases, executar piloto Android e provas do #1182."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-018",
+      "evidence": "Apenas dados sintéticos. Nenhuma credencial ou operação de produção."
+    }
+  ]
+}

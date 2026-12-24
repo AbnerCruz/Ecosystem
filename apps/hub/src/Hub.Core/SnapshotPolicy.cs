@@ -11,12 +11,49 @@ public sealed record SnapshotChoice(HubSnapshot? Show, string? ToCache);
 /// </summary>
 public static class SnapshotPolicy
 {
-    public static SnapshotChoice Choose(HubSnapshot? fresh, string? cachedJson)
+    public static SnapshotChoice Choose(HubSnapshot? fresh, string? cachedJson) =>
+        ChooseWithPrevious(fresh, SnapshotCache.Load(cachedJson));
+
+    /// <summary>
+    /// Lê e decodifica o cache uma vez fora da UI. A prévia volta ao contexto do chamador.
+    /// Sem consulta (transferência em andamento), só devolve a projeção local.
+    /// Fresh mantém a resposta original separada do histórico reaproveitado.
+    /// </summary>
+    public static async Task<(HubSnapshot? Fresh, SnapshotChoice Choice)> LoadLibraryAsync(
+        Func<string?> readCache, Func<CancellationToken, Task<HubSnapshot>>? fetch,
+        Action<HubSnapshot>? preview, CancellationToken ct)
+    {
+        var previous = await Task.Run(() =>
+        {
+            try { return SnapshotCache.Load(readCache()); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        }, ct);
+        ct.ThrowIfCancellationRequested();
+        if (fetch is null) return (null, new SnapshotChoice(previous, null));
+        if (previous is not null) preview?.Invoke(previous);
+        ct.ThrowIfCancellationRequested();
+
+        HubSnapshot? fresh = null;
+        try { fresh = await Task.Run(() => fetch(ct), ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception error) when (error is not OutOfMemoryException) { /* manter a última leitura */ }
+        ct.ThrowIfCancellationRequested();
+        var choice = await Task.Run(() => ChooseWithPrevious(fresh, previous), ct);
+        ct.ThrowIfCancellationRequested();
+        return (fresh, choice);
+    }
+
+    static SnapshotChoice ChooseWithPrevious(HubSnapshot? fresh, HubSnapshot? cachedHistory)
     {
         if (fresh is { Products.Count: > 0 })
         {
+            // Sem perfil atual válido não sabemos se os canais mudaram. Mostre a
+            // indisponibilidade sem reusar um canal antigo nem apagar o último cache.
+            if (fresh.DistributionProfileUnavailable && cachedHistory is { DistributionProfileUnavailable: false })
+                return new SnapshotChoice(fresh, null);
+
             // Uma falha parcial não apaga releases confiáveis; nunca cruza canais ou transforma vazio válido em fallback.
-            if (SnapshotCache.Load(cachedJson) is { } cachedHistory)
+            if (cachedHistory is not null)
             {
                 var releases = fresh.ProductReleases.ToDictionary(x => x.Key, x => x.Value);
                 foreach (var (id, failed) in fresh.ProductReleases)
@@ -30,7 +67,7 @@ public static class SnapshotPolicy
             return new SnapshotChoice(fresh, SnapshotCache.Serialize(fresh));
         }
 
-        if (SnapshotCache.Load(cachedJson) is { } previous)
+        if (cachedHistory is { } previous)
             return new SnapshotChoice(previous, null);
 
         // Sem estado anterior: mostra o que a leitura trouxe (as notas explicam o que falhou) em vez de esconder.

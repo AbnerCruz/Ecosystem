@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-saida-local",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T07:48:17.588Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "6cf69b9499ebf18ff65f7d7ce7f2f6e274511b7f",
+  "commit": "5c918864aeb6ae0fbcedeaffa72a78aaab64b48d",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    ".github/workflows/hub-ci.yml",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/MainActivity.IdentityPilot.cs",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-saida-local.json"
+  ],
+  "work_completed": [
+    "P11/P41. Encerrar a sessão persistida antes da descoberta OIDC. Se o cofre falhar na limpeza, parar antes da rede e propagar o erro. A revogação usa somente uma cópia temporária para o mesmo perfil. Cancelar entrada após o prazo informa expiração sem encerrar a conta.",
+    "Executar a prova portátil no hub-ci com o pacote de identidade verificado e emissor em memória."
+  ],
+  "verification": [
+    {
+      "check": "Hub.IdentityPilot.Tests Release e Hub.Tests Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "29bfe259705f7e8538d546c58b58283c65e90a24",
+      "evidence": "Em 6cf69b94, bloqueando a descoberta com TaskCompletionSource, o teste falhou com Local credential remained restorable during discovery. Após a mudança o cenário passou incluindo nova instância antes da retomada, revogação da credencial rotacionada, limpeza após falha, cancelamento, expiração e troca de perfil. Hub.Tests 321/321. Empacotamento 7/7."
+    },
+    {
+      "check": "Bloco de comandos da nova etapa hub-ci executado localmente",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "5c918864aeb6ae0fbcedeaffa72a78aaab64b48d",
+      "evidence": "SDK 10.0.405. Feed privado novo, verificação dos hashes do pacote e da biblioteca, build portátil com zero avisos e erros, três grupos PASS."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1197/checks"
+    }
+  ],
+  "known_issues": [
+    "Teste com cofre e emissor sintéticos. Compilação adicional de conferência contra referências Android com símbolos do piloto, 37 avisos e zero erros. Sem APK, morte real de processo, Keystore ou rede externa. Revogação remota não é garantida quando o processo termina."
+  ],
+  "blockers": [
+    "PR de composição sobre #1178 em revisão. Sem promoção do APK."
+  ],
+  "next_actions": [
+    "Repetir a saída em bancada Android com perda de rede e reinício de processo. Conferir a sessão local e o resultado remoto separadamente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A sessão durável continua sob responsabilidade do cofre do piloto."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova portátil separada da prova no Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes com identidade sintética sem cadastro público ou credenciais reais."
+    }
+  ]
+}

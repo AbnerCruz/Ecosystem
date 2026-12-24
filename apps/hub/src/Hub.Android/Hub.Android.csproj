@@ -11,7 +11,7 @@
     <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
     <AndroidApplication>true</AndroidApplication>
     <ApplicationId>io.ecosystem.hub</ApplicationId>
-    <ApplicationTitle>Ecosystem Hub</ApplicationTitle>
+    <ApplicationTitle>Abihub</ApplicationTitle>
     <ApplicationDisplayVersion>$(HubVersion)</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' != ''">$(GITHUB_RUN_NUMBER)</ApplicationVersion>
     <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' == ''">1</ApplicationVersion>
@@ -34,9 +34,64 @@
     <AndroidAsset Include="..\..\..\..\docs\contracts\bindings\android-binder-v1.trust.json" Link="Assets\ecosystem\android-binder-v1.trust.json" />
   </ItemGroup>
   <ItemGroup>
-    <AndroidAsset Include="..\..\..\..\docs\contracts\bindings\android-binder-v1.trust.json" Link="Assets\ecosystem\android-binder-v1.trust.json" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Hub.Core\Hub.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">
+    <DefineConstants>$(DefineConstants);HUB_IDENTITY_PILOT</DefineConstants>
+    <DefineConstants Condition="'$(EcoPilotAppLinkHost)' != ''">$(DefineConstants);HUB_PILOT_APP_LINK</DefineConstants>
+    <ApplicationId>io.ecosystem.hub.pilot</ApplicationId>
+    <ApplicationTitle>Abihub</ApplicationTitle>
+    <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>
+    <AndroidManifest>IdentityPilot/AndroidManifest.xml</AndroidManifest>
+    <AndroidManifest Condition="'$(EcoPilotAppLinkHost)' != ''">IdentityPilot/AndroidManifest.AppLink.xml</AndroidManifest>
+    <AndroidManifestPlaceholders Condition="'$(EcoPilotAppLinkHost)' != ''">ecoPilotAppLinkHost=$(EcoPilotAppLinkHost)</AndroidManifestPlaceholders>
+    <AndroidSigningKeyStore>$(EcoPilotKeyStore)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>$(EcoPilotKeyAlias)</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>$(EcoPilotStorePassRef)</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>$(EcoPilotKeyPassRef)</AndroidSigningKeyPass>
+  </PropertyGroup>
+  <Import Project="$(EcoIdentityVerifiedProps)" Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'" />
+  <ItemGroup Condition="'$(HubIdentityPilot)' == 'true' and '$(Configuration)' == 'Release'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>EcoPilotIssuer</_Parameter1><_Parameter2>$(EcoPilotIssuer)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>EcoPilotClient</_Parameter1><_Parameter2>$(EcoPilotClient)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>EcoPilotAppLinkHost</_Parameter1><_Parameter2>$(EcoPilotAppLinkHost)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>EcoPilotSigningSha256</_Parameter1><_Parameter2>$(EcoPilotSigningSha256)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <Target Name="RequireAuthorizedHubPilotBuild" BeforeTargets="PrepareForBuild" Condition="'$(HubIdentityPilot)' == 'true'">
+    <!-- Private unsigned packaging only. CI has no access to the signing key. -->
+    <Error Condition="'$(GITHUB_ACTIONS)' != 'true' or '$(GITHUB_REPOSITORY)' != 'AbnerCruz/Eco-Hub-Transfer-P11' or '$(GITHUB_WORKFLOW_REF)' != 'AbnerCruz/Eco-Hub-Transfer-P11/.github/workflows/hub-p11-android-check.yml@refs/heads/main' or '$(GITHUB_EVENT_NAME)' != 'push'" Text="Private pilot packaging workflow required." />
+    <Error Condition="'$(Configuration)' != 'Release' or '$(ApplicationId)' != 'io.ecosystem.hub.pilot' or '$(AndroidManifest)' != 'IdentityPilot/AndroidManifest.AppLink.xml' or '$(EcoPilotClient)' != 'eco-hub' or '$(EcoPilotIssuer)' != 'https://$(EcoPilotAppLinkHost)/realms/eco' or !Exists('$(EcoIdentityVerifiedProps)')" Text="Invalid pilot configuration." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotAppLinkHost)', '^conta[.]abicruz[.]com[.]br$')) or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(EcoPilotSigningSha256)', '^[A-F0-9]{64}$'))" Text="Missing pilot host or signing certificate." />
+    <Error Condition="'$(AndroidSigningKeyStore)$(AndroidSigningKeyAlias)$(AndroidSigningStorePass)$(AndroidSigningKeyPass)' != '' or '$(AndroidKeyStore)' != 'true'" Text="Signing material is forbidden in the packaging job." />
+  </Target>
+  <!-- #1182: the v6 Compile -> _CopyPackage shortcut installed but crashed before the UI.
+       Keep the complete tested sequence in one entry point. Build also runs _Sign. -->
+  <Target Name="_BeginUnsignedHubPilot" DependsOnTargets="RequireAuthorizedHubPilotBuild">
+    <Error Condition="'$(HubIdentityPilot)' != 'true' or '$(AndroidBuildApplicationPackage)' != 'false' or '$(AndroidPackageFormats)' != 'apk'"
+           Text="Unsigned Hub pilot requires HubIdentityPilot=true, AndroidBuildApplicationPackage=false and AndroidPackageFormats=apk." />
+  </Target>
+  <Target Name="_PrepareUnsignedHubPilot"
+          DependsOnTargets="_BeginUnsignedHubPilot;AndroidPrepareForBuild;_CategorizeAndroidLibraries;_CreatePropertiesCache;_CleanIntermediateIfNeeded;_ValidateAndroidPackageProperties;BeforeBuild;CoreBuild;AfterBuild;_CompileDex">
+    <PropertyGroup>
+      <_HubPilotPackagingReady>true</_HubPilotPackagingReady>
+    </PropertyGroup>
+  </Target>
+  <Target Name="PackageUnsignedHubPilot" DependsOnTargets="_PrepareUnsignedHubPilot;_CopyPackage" />
+  <!-- Android prepares nested project instances without outer target state.
+       Enforce sequence completion at package copy in the producing instance. -->
+  <Target Name="_CheckHubPilotReady" BeforeTargets="_CopyPackage" Condition="'$(HubIdentityPilot)' == 'true'">
+    <Error Condition="'$(_HubPilotPackagingReady)' != 'true'"
+           Text="Use PackageUnsignedHubPilot to complete the build before copying the APK (incident #1182)." />
+  </Target>
+  <Target Name="RejectHubPilotSigning" BeforeTargets="SignAndroidPackage;_Sign;_SignApk" Condition="'$(HubIdentityPilot)' == 'true'">
+    <Error Text="Pilot signing is restricted to the isolated signing host." />
+  </Target>
 </Project>

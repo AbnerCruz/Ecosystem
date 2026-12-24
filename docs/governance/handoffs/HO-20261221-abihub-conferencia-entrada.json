@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-conferencia-entrada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T08:53:42.566Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "6b35e9e9d4c4052981736847ad83c01719833e25",
+  "commit": "7405c8567233359d523aba8bb23afad427ca3f4d",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md",
+    "apps/hub/src/Hub.Android/PilotAccountSession.cs",
+    "apps/hub/src/Hub.Android/PilotBrowserLogin.cs",
+    "apps/hub/src/Hub.Android/PilotSessionLifetime.cs",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "apps/hub/tests/Hub.Tests/AuthenticatedHostGatewayTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-conferencia-entrada.json"
+  ],
+  "work_completed": [
+    "P11. A primeira credencial fica em memória até conferir novamente a instalação após a troca de código. O piloto recusa substituir outra sessão, confere os bytes lidos do cofre e encaminha as rotações seguintes ao armazenamento persistente. Em commit separado, o teste de recuperação do gateway respeita o encerramento assíncrono do provedor."
+  ],
+  "verification": [
+    {
+      "check": "Hub.IdentityPilot.Tests em Release com pacote local verificado e emissor sintético",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7405c8567233359d523aba8bb23afad427ca3f4d",
+      "evidence": "Na base o novo teste falhou com Unverified return survived process loss. Passaram os quatro grupos após a correção, incluindo abertura de outra instância antes de aceitar, perda de confiança, cofre divergente, troca de sessão, renovação da instância ativa, retomada e saída. Zero avisos e erros na compilação portátil."
+    },
+    {
+      "check": "Hub.Tests em Release e verificação de empacotamento",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7405c8567233359d523aba8bb23afad427ca3f4d",
+      "evidence": "O teste de prazo falhou de forma intermitente com SESSION_BUSY e uma só chamada. A mesma espera limitada do provedor tardio só repete SESSION_BUSY, exige sucesso e duas chamadas. Seis execuções completas consecutivas de 321/321. Empacotamento 7/7. Sem alteração do gateway."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1197/checks"
+    }
+  ],
+  "known_issues": [
+    "Prova de interrupção por nova instância sobre armazenamento sintético. Sem morte de processo Android real, atestado do Keystore ou teste de login no dispositivo."
+  ],
+  "blockers": [
+    "Composição sobre #1178 em revisão. A alteração não valida nem promove a alfa de #1182."
+  ],
+  "next_actions": [
+    "Validar troca de Activity e encerramento de processo durante a entrada em Android com App Link verificado. Confirmar retomada só após a conferência final."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/src/Hub.Android/IdentityPilot/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A sessão durável continua sob responsabilidade do cofre do piloto."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova portátil separada da prova no Android."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes com identidade sintética sem cadastro público ou credenciais reais."
+    }
+  ]
+}

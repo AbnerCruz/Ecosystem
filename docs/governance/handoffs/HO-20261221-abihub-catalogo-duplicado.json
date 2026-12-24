@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261221-abihub-catalogo-duplicado",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-21T12:38:41.177Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "ko/abihub-home-account-library",
+  "base_commit": "cf6da29091ec586b7574f2d738b47a4ce3c4eb6b",
+  "commit": "3884ade5ad461a75b02c1f2341310b117257d274",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1197",
+  "files_changed": [
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "docs/governance/handoffs/HO-20261221-abihub-catalogo-duplicado.json"
+  ],
+  "work_completed": [
+    "P40 · A Biblioteca recusa perfis e declarações de prefixos com propriedades JSON repetidas. Uma última declaração ambígua podia selecionar outra origem de distribuição."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests em Release com .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3884ade5ad461a75b02c1f2341310b117257d274",
+      "evidence": "Três falhas antes da correção para products, tagPrefix e locationFrom repetidos. 327 de 327 após a correção."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3884ade5ad461a75b02c1f2341310b117257d274",
+      "evidence": "22 verificações locais passaram. A execução de CI com o inventário das issues é separada."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR após a atualização da branch."
+    }
+  ],
+  "known_issues": [
+    "Fontes sintéticas. Nenhuma duplicata foi observada nos arquivos atuais. A causa do catálogo vazio visto no piloto continua sem comprovação."
+  ],
+  "blockers": [
+    "PR empilhado sobre #1178. A composição com a main atual conflita nos arquivos antigos do site trazidos pela base."
+  ],
+  "next_actions": [
+    "Preservar apps/abi-site da main ao reconciliar a cadeia e conferir o catálogo com dados reais no Android."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mantida a autoridade da fonte de distribuição. Leitura do catálogo não aprova instalação."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes locais são distintos da validação no aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem credenciais ou dados pessoais nos testes e no registro."
+    }
+  ]
+}

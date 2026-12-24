@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261222-abihub-p40-canal-instalacao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-22T11:50:10Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "local/abihub-p40-1197",
+  "base_commit": "3ce9322265af14d546c8116576118d1d3a3c6fc3",
+  "commit": "963a47fd59d4dcd488494e08492399740cc7856f",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "docs/governance/handoffs/HO-20261222-abihub-p40-canal-instalacao.json"
+  ],
+  "work_completed": [
+    "Sobre #1197, a Biblioteca e as ações Instalar e Abrir resolvem o canal pela mesma leitura atual do perfil e dos prefixos declarados. A revalidação mantém a igualdade integral com a seleção sem consultar releases novamente.",
+    "O repositório, o prefixo e a tag precisam corresponder ao vínculo aprovado também ao abrir. Não há alteração de catálogo, visibilidade Android, decisão ou estágio de publicação."
+  ],
+  "verification": [
+    {
+      "check": "Seleção e revalidação com transporte em memória",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "963a47fd59d4dcd488494e08492399740cc7856f",
+      "evidence": "No head 3ce93222, o método LoadTrust recusava a escolha urbe-csharp-v ao derivar urbe-v. Em bancada portátil, o método corrigido e Hub.Core aceitaram o vínculo sintético correto. Recusaram prefixo alterado, fonte ausente, URL diferente, decisão retirada, falta de consentimento e assinante divergente."
+    },
+    {
+      "check": "Testes portáteis do AbiHub",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "963a47fd59d4dcd488494e08492399740cc7856f",
+      "evidence": "Em apps/hub, dotnet test --project tests/Hub.Tests --no-restore -c Release passou 328/328, sem omissões, com .NET 10.0.405. Regressão InstallationAndOpenRevalidateTheDeclaredLibraryChannel."
+    },
+    {
+      "check": "Composição local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "963a47fd59d4dcd488494e08492399740cc7856f",
+      "evidence": "git merge-tree --write-tree com a main 5b9dbca4 preservou a árvore de apps/hub. O delta dos cinco arquivos contra #1197 foi idêntico ao delta entre as composições locais."
+    }
+  ],
+  "known_issues": [
+    "A prova portátil usou catálogo, pacote e decisões sintéticos. A instalação e a abertura em Android permanecem sem verificação.",
+    "O Numa ainda depende do artefato e da aprovação específica de pacote, canal e certificado, além da visibilidade Android. DEC-0032 abrange apenas o Lunet."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Mai revisa o delta sobre #1197 antes do fluxo oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/eco/12-Hub.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/governance/responses/DEC-0032.md",
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/docs/instalar-e-abrir.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O canal atual usa a fonte de prefixos da Biblioteca. Somente a identidade do catálogo com decisão vinculada pode sustentar confiança."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "A regra independe de nomes específicos de produtos."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O teste portátil não comprova instalação Android."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-installation-channel",
+      "status": "product-specific",
+      "rationale": "A Biblioteca e o instalador reutilizam a mesma resolução no Hub.Core sem novas dependências entre produtos."
+    }
+  ]
+}
