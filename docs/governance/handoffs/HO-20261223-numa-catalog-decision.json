@@ -27,14 +27,15 @@
   ],
   "work_completed": [
     "DEC-0079 pendente e opção exata ligada à identidade privada; nenhuma resposta do proprietário ou pin ativo.",
-    "APK assinado reportado pela operação, pendências DAL/P12 registradas e gates oficiais preservados."
+    "APK assinado reportado pela operação, pendências DAL/P12 registradas e gates oficiais preservados.",
+    "Alinhada a única DEC-0079 pendente à tupla já proposta no #1197 (urbe-account-v; referência de migração urbe-csharp-v); não alterar o código da Biblioteca."
   ],
   "verification": [
     {
       "check": "Hash da tupla e preservação de decisões anteriores",
       "kind": "automated",
       "result": "passed",
-      "evidence": "hashlib de JSON compacto = A035F68889301A0D572452A8EE1BA9C26A2E74D0855C797E1C4EC71D8923D7D9; JSON anterior preservado por comparação."
+      "evidence": "SHA-256 JSON ASCII compacto da tupla #1197 (head 1601a1eb), recalculado em JS com teste conhecido abc e igual à opção existente: B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B; decisões anteriores preservadas."
     },
     {
       "check": "HTTPS DAL e Sync",

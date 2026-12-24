@@ -2793,11 +2793,11 @@
       "component": "hub",
       "blocking": true,
       "title": "Aprovar identidade definitiva, canal e certificado do Numa com Conta Abi",
-      "context": "DEC-0078 aprovou composição permanente, sem fingerprint/canal, versão ou estágio. A operação reportou APK assinado na Qnax, com.abicruz.numa, 2.0.0, versionCode 2000084, SHA-256 b0df821883ac8fd9528f695d2737fd3f73d2b09709850f5944ea85191cdc890d, fonte 69fc2edbf97933cdc2121468efa3f71cde0c7d8b. O catálogo atual não tem linha urbe; beta e cofre preservados.",
+      "context": "DEC-0078 aprovou composição permanente, sem fingerprint/canal, versão ou estágio. A operação reportou APK assinado na Qnax, com.abicruz.numa, 2.0.0, versionCode 2000084, SHA-256 b0df821883ac8fd9528f695d2737fd3f73d2b09709850f5944ea85191cdc890d, fonte 69fc2edbf97933cdc2121468efa3f71cde0c7d8b. A main ainda não tem linha urbe; #1197 (head 1601a1eb) traz a candidata com TagPrefix urbe-account-v e MigrationTagPrefix urbe-csharp-v, sem aprovação; beta e cofre preservados.",
       "question": "Aprovar exatamente pacote, canal, origem e certificado privado do Numa para instalação e atualização pelo AbiHub, conforme DEC-0030?",
       "alternatives": [
         {
-          "option": "A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, numa-android-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 A035F68889301A0D572452A8EE1BA9C26A2E74D0855C797E1C4EC71D8923D7D9",
+          "option": "A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, urbe-account-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B",
           "consequences": "Permite acrescentar o pin exato no catálogo, com aprovação atual, consentimento explícito e conferência de pacote, hash, versionCode, assinatura e instalação. Não autoriza publicação automática, estágio, teste DEVICE, habilitação do cliente ou concessão Sync."
         },
         {
