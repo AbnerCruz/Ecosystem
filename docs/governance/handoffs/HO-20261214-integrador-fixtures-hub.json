@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261214-integrador-fixtures-hub",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-14T19:03:46Z",
+  "agent": {
+    "id": "chatgpt",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "integrator",
+  "state": "verifying",
+  "branch": "chatgpt/fix-hub-integrator-release-fixtures-20261213",
+  "base_commit": "4d66473b7fa93b143d4a035dfa9cac8e9921f61f",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1118",
+  "files_changed": [
+    ".github/integrator/simulate.sh",
+    "docs/governance/handoffs/HO-20261214-integrador-fixtures-hub.json"
+  ],
+  "work_completed": [
+    "Correção exclusivamente da bancada simulate.sh para representar releases completas herdadas, distinguir novas intenções ausentes e testar retentativa Hub pelo SHA de origem quando há anexo ausente. Não altera integrate.sh, lifecycle.py, política, credenciais, versão ou release real.",
+    "Registro de evidência do recorte existente, sem nova alteração de código. Compare em 14/12 com main 09bffc801b0f95c349033f2d7b929634beaaec19 e head 34ad064a: um commit à frente da base, 33 atrás, somente simulate.sh (+54/-2)."
+  ],
+  "verification": [
+    {
+      "check": "QA independente focal da Mai, cenário 13b",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "34ad064a9283670e47cc857e2d5882ab921abb97",
+      "evidence": "Relato https://github.com/AbnerCruz/Ecosystem/pull/1118#issuecomment-7683388616: 5/5 na base .71 e 5/5 com intenção Hub dev.22 herdada; não é suíte integral."
+    },
+    {
+      "check": "CI consistency do head original",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "34ad064a9283670e47cc857e2d5882ab921abb97",
+      "evidence": "Workflow 49183477868, completed/success, conferido pela API GitHub. Não atribuir ao novo head documental ou à main combinada atual."
+    },
+    {
+      "check": "Reprodução independente do Rog, estados combinados locais",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/pull/1118#issuecomment-7702777344: c1d9a8c4 oficial sem correção reproduz 2 falhas; f06969a2 com #1118 68/68 em três rodadas; e555dc48 com #1110 76/76; ba5c8be4 e 0c99f47b sobre main 68affece repetem 68/68 e 76/76. Resultados reportados por Rog, não executados pela fiscalização. Seis falhas adicionais não se reproduziram isoladamente; interferência concorrente é hipótese, não causa comprovada."
+    },
+    {
+      "check": "CI do novo head e combinado oficial sobre main viva",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Novo handoff altera head. Manter draft até verificar CI e disponibilidade da ref; nenhum resultado anterior equivale ao novo combinado."
+    }
+  ],
+  "known_issues": [
+    "Falha oficial do combinado #1114 por dois cenários de simulação, run 49314340933. Correção ainda não integrada; não afirmar Hub desbloqueado.",
+    "Run 49317140106 abortou no fetch refs/pull/1118/head; Mai devolveu #1118 a draft (7703897744). Ref ainda precisa ser verificada; #1110 trata classe distinta do problema e aguarda review explícita.",
+    "Fiscalização não executou suíte local; evidência vem de CI e agentes identificados nos comentários. Não há prova de release real nem alteração do comportamento operacional do integrador."
+  ],
+  "blockers": [
+    "Classe extreme: revisão explícita do proprietário vinculada ao head exato, além dos checks oficiais. Não inferir autorização da ordem geral.",
+    "Disponibilidade da ref e teste combinado atual ainda não confirmados."
+  ],
+  "next_actions": [
+    "Confirmar CI do novo head e ref acessível; coordenar ordem com #1110 sem duplicar mudanças ou invalidar review. Só retirar draft quando condições objetivas atendidas.",
+    "Encaminhar head exato para review extreme do proprietário e integração oficial; não contornar portões.",
+    "Após integração legítima, reavaliar #1114 sobre main viva, confirmar consistência, testes do Hub e condição de publicação; preservar código e histórico."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff canônico registra evidência, limites, branch e PR."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mudança extreme permanece condicionada à review do proprietário no head exato."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado verifying; nenhum merge, release ou CI novo alegado."
+    }
+  ]
+}
