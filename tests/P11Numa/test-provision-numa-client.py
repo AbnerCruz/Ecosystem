@@ -15,6 +15,7 @@ PROFILE = ("org.example.numa|" + "1" * 64
 KCADM = """#!/usr/bin/env python3
 from pathlib import Path
 import json
+import re
 import sys
 
 command, route, *options = sys.argv[1:]
@@ -36,7 +37,9 @@ elif route == "clients":
 elif route == "client-scopes":
     result = [{"id": "basic-scope", "name": "basic"}]
 elif route == "client-scopes/basic-scope/protocol-mappers/models":
-    result = [{"protocolMapper": "oidc-sub-mapper", "config": {}}]
+    basic = config.with_name("basic-mappers.json")
+    result = json.loads(basic.read_text()) if basic.exists() else [
+        {"protocolMapper": "oidc-sub-mapper", "config": {"claim.name": "sub"}}]
 else:
     client = json.loads(state.read_text())
     if route == "clients/fixture-client":
@@ -49,6 +52,36 @@ else:
         result = client["protocolMappers"]
     else:
         raise AssertionError(route)
+# Model only the field syntax exercised here, following Keycloak 26.8.3 GetCmd
+# and ReturnFields: unexpanded objects become {}, scalar arrays remain arrays.
+def project(value, fields):
+    if isinstance(value, list):
+        return [project(item, fields) for item in value]
+    if not isinstance(value, dict):
+        return value
+    selected = {}
+    for field in fields.split(","):
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9]*)(?:\\((\\*)\\))?", field)
+        if not match:
+            raise AssertionError(field)
+        name, children = match.groups()
+        if name not in value:
+            continue
+        item = value[name]
+        if children:
+            # For this fixture the projected attribute/config maps have scalar values.
+            assert isinstance(item, dict) and all(not isinstance(v, (dict, list)) for v in item.values())
+            selected[name] = item
+        elif isinstance(item, dict):
+            selected[name] = {}
+        elif isinstance(item, list):
+            selected[name] = [{} if isinstance(v, dict) else v for v in item]
+        else:
+            selected[name] = item
+    return selected
+
+if "--fields" in options:
+    result = project(result, options[options.index("--fields") + 1])
 print(json.dumps(result))
 """
 
@@ -109,6 +142,49 @@ class ProvisionNuma(unittest.TestCase):
                 result = self.run_tool("stage-disabled")
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+
+    def test_projected_managed_attributes_and_mapper_configuration_still_reject_drift(self):
+        self.assertEqual(0, self.run_tool("stage-disabled").returncode)
+        expected = json.loads(self.state.read_text())
+        for key in expected["attributes"]:
+            for value in (None, "not-expected"):
+                with self.subTest(attribute=key, value=value):
+                    drifted = json.loads(json.dumps(expected))
+                    if value is None:
+                        drifted["attributes"].pop(key)
+                    else:
+                        drifted["attributes"][key] = value
+                    original = json.dumps(drifted)
+                    self.state.write_text(original)
+                    result = self.run_tool("stage-disabled")
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn("managed attributes; no update attempted", result.stderr)
+                    self.assertEqual(original, self.state.read_text())
+        for mapper_index in range(len(expected["protocolMappers"])):
+            with self.subTest(mapper=mapper_index):
+                drifted = json.loads(json.dumps(expected))
+                drifted["protocolMappers"][mapper_index]["config"]["access.token.claim"] = "false"
+                original = json.dumps(drifted)
+                self.state.write_text(original)
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("Unexpected Numa token mappers; no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+
+    def test_projected_basic_scope_config_rejects_cross_audience_or_client_id(self):
+        self.assertEqual(0, self.run_tool("stage-disabled").returncode)
+        original = self.state.read_text()
+        basic = self.root / "basic-mappers.json"
+        for claim in ("aud", "client_id"):
+            with self.subTest(claim=claim):
+                basic.write_text(json.dumps([
+                    {"protocolMapper": "oidc-sub-mapper", "config": {"claim.name": "sub"}},
+                    {"protocolMapper": "oidc-hardcoded-claim-mapper", "config": {"claim.name": claim}},
+                ]))
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("Unexpected subject, audience or client ID mappers", result.stderr)
                 self.assertEqual(original, self.state.read_text())
 
     def test_release_profile_requires_the_reviewed_bytes_and_independent_signer(self):

@@ -183,7 +183,9 @@ def inspect_client(args, realm, expected, *, existing_id=None):
     basic = [scope["id"] for scope in scopes if scope.get("name") == "basic"]
     if len(basic) != 1 or not safe_id(basic[0]):
         raise Refused("Expected the existing basic OIDC scope")
-    mappers = query(f"client-scopes/{basic[0]}/protocol-mappers/models", "--fields", "protocolMapper,config")
+    # kcadm 26.8.3 filters fields locally. A selected object without an
+    # explicit child projection becomes {}, not the server representation.
+    mappers = query(f"client-scopes/{basic[0]}/protocol-mappers/models", "--fields", "protocolMapper,config(*)")
     if (not any(m.get("protocolMapper") == "oidc-sub-mapper" for m in mappers)
             or any("audience" in m.get("protocolMapper", "")
                    or m.get("config", {}).get("claim.name") in ("aud", "client_id") for m in mappers)):
@@ -202,7 +204,7 @@ def inspect_client(args, realm, expected, *, existing_id=None):
     endpoint = f"clients/{clients[0]['id']}"
     excluded = {"protocolMappers", "defaultClientScopes", "optionalClientScopes"}
     keys = {key: value for key, value in expected.items() if key not in excluded}
-    actual = query(endpoint, "--fields", ",".join(keys))
+    actual = query(endpoint, "--fields", ",".join("attributes(*)" if key == "attributes" else key for key in keys))
     if existing_id is not None:
         keys.pop("enabled")
         if type(actual.get("enabled")) is not bool:
@@ -216,7 +218,7 @@ def inspect_client(args, realm, expected, *, existing_id=None):
     for ending, names in (("default-client-scopes", ["basic"]), ("optional-client-scopes", [])):
         if sorted(row["name"] for row in query(f"{endpoint}/{ending}", "--fields", "name")) != names:
             raise Refused(f"Unexpected {ending}; no update attempted")
-    mapper_fields = "name,protocol,protocolMapper,config"
+    mapper_fields = "name,protocol,protocolMapper,config(*)"
     mappers = query(f"{endpoint}/protocol-mappers/models", "--fields", mapper_fields)
     if sorted(mappers, key=lambda m: m["name"]) != sorted(expected["protocolMappers"], key=lambda m: m["name"]):
         raise Refused("Unexpected Numa token mappers; no update attempted")

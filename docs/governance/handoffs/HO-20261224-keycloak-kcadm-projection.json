@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261224-keycloak-kcadm-projection",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-24T03:49:02.125Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent",
+    "session": "controle independente P11"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "verifying",
+  "branch": "mai/s1-keycloak-kcadm-projection-20261224",
+  "base_commit": "fb9ed4a828ea59990e3bc2400d1c3d92873f5c90",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "A projeção do CLI administrativo deve preservar a leitura e conferência de todos os atributos e mappers; nenhuma política é alterada."
+  },
+  "files_changed": [
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/P11Numa/test-provision-numa-client.py"
+  ],
+  "work_completed": [
+    "Em execução operacional, o provisionador criou o perfil Numa desativado e recusou a releitura com divergência de atributos; não ativou cliente. O operador confirmou os quatro atributos esperados no armazenamento e revogou a credencial administrativa temporária. Não houve nova leitura operacional por este revisor.",
+    "A fonte upstream Keycloak 26.8.3, GetCmd.java linhas 102–112 e ReturnFields.java, demonstra que --fields sem filhos explícitos transforma objetos em {}. ModelToRepresentation.java linhas 717–726 e 892 mantém os atributos relevantes. A causa é a projeção local do kcadm, não redução da política do cliente. Links: https://github.com/keycloak/keycloak/blob/26.8.3/integration/client-cli/admin-cli/src/main/java/org/keycloak/client/admin/cli/commands/GetCmd.java#L102-L112 e https://github.com/keycloak/keycloak/blob/26.8.3/server-spi-private/src/main/java/org/keycloak/models/utils/ModelToRepresentation.java#L717-L726.",
+    "Explicita attributes(*) e config(*) nos três pontos de leitura dos objetos, preservando as verificações exatas e sem modificar a representação, mappers, concessões, cliente existente ou mecanismo de autorização. Fixture reproduz a projeção documentada; a verificação de ativação compartilha essa fixture."
+  ],
+  "verification": [
+    {
+      "check": "Python, prova em memória sobre fontes (sem arquivos, sem rede, sem Keycloak)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "16 casos: recusa anterior reproduzida com perfil correto, criação/repetição e leitura com UUID selecionado no candidato, oito divergências de atributos, duas de config dos mappers dedicados e dois conflitos no basic recusados sem escrita. Sintaxe de fonte, testes e fixture compilada. O cenário é sintético, não valida a REST real."
+    },
+    {
+      "check": "python3 -B -I tests/P11Numa/test-provision-numa-client.py -v; python3 -B -I platform/eco-sync/ops/test-activate-numa.py -v",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executor local somente leitura e sem Keycloak; executar testes completos no ambiente habilitado contra o head exato."
+    },
+    {
+      "check": "Keycloak 26.8.3 isolado: kcadm, atributos e config(*); concessões de fluxo recusadas e perfil OIDC",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Confirmar a projeção no binário real com realm sintético e comparar atributos, scopes e mappers lidos; nenhuma autorização no realm de produção, nenhuma ativação e nenhum uso de dados reais."
+    }
+  ],
+  "known_issues": [
+    "O resultado ainda precisa do teste real com o binário Keycloak 26.8.3, além da suíte de regressão completa. A prova in-memory reproduz o filtro documentado, não é execução do CLI real."
+  ],
+  "blockers": [
+    "Validação real do CLI e regressões completas antes de fechar rascunho; evidência de CI e integração oficial ainda pendentes."
+  ],
+  "next_actions": [
+    "Executar testes de bancada isolada com Keycloak 26.8.3 e dados descartáveis; manter da leitura de atributos até a rejeição de fluxos inseguros sem alterar as comparações existentes.",
+    "Revisar e integrar pelo processo oficial se todas as verificações aplicáveis passarem. Nenhum uso da correção em produção antes da revisão; cliente Numa permanece desativado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registra causa, origem, limite dos testes e ações restantes."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Mantém os mesmos atributos, mappers, escopos, autorizações, identidade e gates; não modifica regra de autoridade."
+    }
+  ]
+}
