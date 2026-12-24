@@ -2786,6 +2786,38 @@
       "decidedAt": "2026-12-22",
       "record": "docs/governance/responses/DEC-0078.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0079",
+      "status": "pending",
+      "component": "hub",
+      "blocking": true,
+      "title": "Aprovar identidade definitiva, canal e certificado do Numa com Conta Abi",
+      "context": "DEC-0078 aprovou composição permanente, sem fingerprint/canal, versão ou estágio. A operação reportou APK assinado na Qnax, com.abicruz.numa, 2.0.0, versionCode 2000084, SHA-256 b0df821883ac8fd9528f695d2737fd3f73d2b09709850f5944ea85191cdc890d, fonte 69fc2edbf97933cdc2121468efa3f71cde0c7d8b. A main ainda não tem linha urbe; #1197 (head 1601a1eb) traz a candidata com TagPrefix urbe-account-v e MigrationTagPrefix urbe-csharp-v, sem aprovação; beta e cofre preservados.",
+      "question": "Aprovar exatamente pacote, canal, origem e certificado privado do Numa para instalação e atualização pelo AbiHub, conforme DEC-0030?",
+      "alternatives": [
+        {
+          "option": "A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, urbe-account-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B",
+          "consequences": "Permite acrescentar o pin exato no catálogo, com aprovação atual, consentimento explícito e conferência de pacote, hash, versionCode, assinatura e instalação. Não autoriza publicação automática, estágio, teste DEVICE, habilitação do cliente ou concessão Sync."
+        },
+        {
+          "option": "B — Manter instalação com Conta Abi bloqueada até revisão da composição",
+          "consequences": "Preserva beta e cofre local; identidade nova permanece inativa."
+        }
+      ],
+      "consequences": "A alternativa A exata registrada pelo portal e pin posterior com mesmo digest são exigidos. Mudança de pacote, canal, origem ou certificado exige nova aprovação. Prova instalada e ativação Sync independentes; #1197 separado.",
+      "manifestCompatibility": "NN-001, NN-009, NN-011, NN-016, NN-017: decisão explícita e rastreável; identidade e aceite operacional independentes; beta e dados preservados.",
+      "recommendation": "A — liberar somente o pin exato; preservar demais gates.",
+      "related": [
+        "docs/architecture/numa-account-candidate/README.md",
+        "docs/architecture/hub-android-products.json",
+        "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+        "platform/eco-sync/ops/SERVICO.md",
+        "docs/adr/0059-cofre-da-conta-abi-no-numa.md"
+      ],
+      "raisedBy": "mai",
+      "raisedAt": "2026-12-23",
+      "consequencesApplied": false
     }
   ]
 }
