@@ -219,9 +219,25 @@ def inspect_client(args, realm, expected, *, existing_id=None):
         if sorted(row["name"] for row in query(f"{endpoint}/{ending}", "--fields", "name")) != names:
             raise Refused(f"Unexpected {ending}; no update attempted")
     mapper_fields = "name,protocol,protocolMapper,config(*)"
-    mappers = query(f"{endpoint}/protocol-mappers/models", "--fields", mapper_fields)
-    if sorted(mappers, key=lambda m: m["name"]) != sorted(expected["protocolMappers"], key=lambda m: m["name"]):
+    expected_mappers = sorted([
+        m | {"config": m["config"] | {"userinfo.token.claim": "false"}}
+        if m["protocolMapper"] == "oidc-audience-mapper" else m
+        for m in expected["protocolMappers"]
+    ], key=lambda m: m["name"])
+    # In a real Keycloak 26.8.3 realm the client GET materializes the false
+    # UserInfo default on the audience mapper. Its separate mapper endpoint
+    # calls getEffectiveModel(), adding the true access-token introspection
+    # default. Verify both exact shapes, not a filtered/normalized response.
+    stored = query(endpoint, "--fields", f"protocolMappers({mapper_fields})")
+    if sorted(stored.get("protocolMappers", []), key=lambda m: m["name"]) != expected_mappers:
         raise Refused("Unexpected Numa token mappers; no update attempted")
+    effective_expected = [
+        m | {"config": m["config"] | {"introspection.token.claim": "true"}}
+        for m in expected_mappers
+    ]
+    mappers = query(f"{endpoint}/protocol-mappers/models", "--fields", mapper_fields)
+    if sorted(mappers, key=lambda m: m["name"]) != effective_expected:
+        raise Refused("Unexpected Numa effective token mappers; no update attempted")
     if existing_id is None:
         print("Disabled Numa client staged" if created else "Disabled Numa client already matches")
         print("Registration ID: " + clients[0]["id"])

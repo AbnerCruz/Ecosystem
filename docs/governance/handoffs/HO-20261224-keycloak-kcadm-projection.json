@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261224-keycloak-kcadm-projection",
   "category": "HANDOFF",
-  "timestamp": "2026-12-24T03:49:02.125Z",
+  "timestamp": "2026-12-24T03:55:38.058Z",
   "agent": {
     "id": "mai",
     "kind": "ai-agent",
@@ -24,12 +24,15 @@
   },
   "files_changed": [
     "platform/eco-sync/tools/provision-numa-client.py",
-    "tests/P11Numa/test-provision-numa-client.py"
+    "tests/P11Numa/test-provision-numa-client.py",
+    "platform/eco-sync/ops/test-activate-numa.py"
   ],
   "work_completed": [
     "Em execução operacional, o provisionador criou o perfil Numa desativado e recusou a releitura com divergência de atributos; não ativou cliente. O operador confirmou os quatro atributos esperados no armazenamento e revogou a credencial administrativa temporária. Não houve nova leitura operacional por este revisor.",
     "A fonte upstream Keycloak 26.8.3, GetCmd.java linhas 102–112 e ReturnFields.java, demonstra que --fields sem filhos explícitos transforma objetos em {}. ModelToRepresentation.java linhas 717–726 e 892 mantém os atributos relevantes. A causa é a projeção local do kcadm, não redução da política do cliente. Links: https://github.com/keycloak/keycloak/blob/26.8.3/integration/client-cli/admin-cli/src/main/java/org/keycloak/client/admin/cli/commands/GetCmd.java#L102-L112 e https://github.com/keycloak/keycloak/blob/26.8.3/server-spi-private/src/main/java/org/keycloak/models/utils/ModelToRepresentation.java#L717-L726.",
-    "Explicita attributes(*) e config(*) nos três pontos de leitura dos objetos, preservando as verificações exatas e sem modificar a representação, mappers, concessões, cliente existente ou mecanismo de autorização. Fixture reproduz a projeção documentada; a verificação de ativação compartilha essa fixture."
+    "Explicita attributes(*) e config(*) nos três pontos de leitura dos objetos, preservando as verificações exatas e sem modificar a representação, mappers, concessões, cliente existente ou mecanismo de autorização. Fixture reproduz a projeção documentada; a verificação de ativação compartilha essa fixture.",
+    "Na bancada isolada com a distribuição oficial Keycloak 26.8.3 (SHA256 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641), o operador executou a revisão inicial deste PR: projeção expandida devolveu os quatro atributos exatos; cliente permaneceu desativado. A releitura dos mappers revelou os defaults efetivos do servidor. O GET bruto do cliente contém userinfo.token.claim=false no mapper de audiência; o endpoint GET de mappers inclui introspection.token.claim=true em ambos. A fonte upstream ProtocolMappersResource.java:215–255 chama getEffectiveModel(); AbstractOIDCProtocolMapper.java:177–190 e OIDCAttributeMapperHelper.java:428–447 explicam os defaults. A introspecção descreve o access token para o consumidor autenticado e não concede grant, ID token ou UserInfo adicional.",
+    "Preserva integralmente payload de criação e compara exatamente duas representações: a bruta (somente UserInfo false da audiência acrescido) e a efetiva (somente introspection=true em ambos acrescido). Qualquer outra chave, ausência ou valor divergente é recusado, inclusive divergência bruta invisibilizada pela normalização. Não altera configuração, realm, ativação ou gate."
   ],
   "verification": [
     {
@@ -39,27 +42,47 @@
       "evidence": "16 casos: recusa anterior reproduzida com perfil correto, criação/repetição e leitura com UUID selecionado no candidato, oito divergências de atributos, duas de config dos mappers dedicados e dois conflitos no basic recusados sem escrita. Sintaxe de fonte, testes e fixture compilada. O cenário é sintético, não valida a REST real."
     },
     {
-      "check": "python3 -B -I tests/P11Numa/test-provision-numa-client.py -v; python3 -B -I platform/eco-sync/ops/test-activate-numa.py -v",
+      "check": "Testes Python completos da revisão inicial 37934e4",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Executor local somente leitura e sem Keycloak; executar testes completos no ambiente habilitado contra o head exato."
+      "result": "passed",
+      "tested_commit": "37934e4f88c3fd36902197bf8ba3b32883867753",
+      "evidence": "O operador executou em ambiente gravável isolado: testes de provisionamento 9/9 e ativação 6/6, ambos exit 0. Prova daquela revisão; repetir no novo head."
     },
     {
-      "check": "Keycloak 26.8.3 isolado: kcadm, atributos e config(*); concessões de fluxo recusadas e perfil OIDC",
+      "check": "Keycloak 26.8.3 real: releitura de atributos e mappers na revisão inicial",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "37934e4f88c3fd36902197bf8ba3b32883867753",
+      "evidence": "O operador confirmou os quatro atributos expandidos exatamente e enabled=false. Os endpoints brute/effective exibiram defaults distintos e o check inicial recusou mappers. Evidência do laboratório isolado, sem VPS/dados reais. Essa falha motivou a correção atual; não é resultado do candidato revisado."
+    },
+    {
+      "check": "Prova in-memory da correção revisada (sem rede ou gravação)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "24 casos: recusa da revisão inicial reproduzida, 3 controles positivos (create/repetição/UUID selecionado), 20 rejeições de divergências de atributos, mappers brutos, efetivos e basic sem mutações. Sintaxe das três fontes e fixture conferida."
+    },
+    {
+      "check": "python3 -B -I tests/P11Numa/test-provision-numa-client.py -v e python3 -B -I platform/eco-sync/ops/test-activate-numa.py -v, head revisado",
       "kind": "automated",
       "result": "pending",
-      "evidence": "Confirmar a projeção no binário real com realm sintético e comparar atributos, scopes e mappers lidos; nenhuma autorização no realm de produção, nenhuma ativação e nenhum uso de dados reais."
+      "evidence": "Aguardando execução completa no head revisado. Não substituir pelos resultados da revisão inicial."
+    },
+    {
+      "check": "Keycloak 26.8.3 isolado, cliente existente desativado e realm novo",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Reexecutar revisão corrigida em ambos, verificar a mesma identidade, atributos, scopes e mappers; negativas de drift e fluxos não autorizados. Nenhum dado ou configuração de produção."
     }
   ],
   "known_issues": [
-    "O resultado ainda precisa do teste real com o binário Keycloak 26.8.3, além da suíte de regressão completa. A prova in-memory reproduz o filtro documentado, não é execução do CLI real."
+    "Testes completos e Keycloak real no head revisado pendentes; as observações reais e 15 testes da revisão inicial não se tornam automaticamente provas do novo head."
   ],
   "blockers": [
-    "Validação real do CLI e regressões completas antes de fechar rascunho; evidência de CI e integração oficial ainda pendentes."
+    "Executar regressões e as duas formas de staging em Keycloak 26.8.3 isolado no head revisado; manter cliente real desativado."
   ],
   "next_actions": [
-    "Executar testes de bancada isolada com Keycloak 26.8.3 e dados descartáveis; manter da leitura de atributos até a rejeição de fluxos inseguros sem alterar as comparações existentes.",
-    "Revisar e integrar pelo processo oficial se todas as verificações aplicáveis passarem. Nenhum uso da correção em produção antes da revisão; cliente Numa permanece desativado."
+    "QA no head revisado em realm isolado preexistente e novo, verificar atributos/mappers e nenhuma mudança na repetição. Se o servidor retornar divergência não documentada, recusar e registrar sem reduzir controle.",
+    "Após aprovação, integração oficial; a preparação real/ativação permanecem etapas separadas com seus próprios critérios e autorizações."
   ],
   "decisions_required": [],
   "normative_sources": [

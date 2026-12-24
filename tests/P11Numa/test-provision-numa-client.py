@@ -25,7 +25,12 @@ state = config.with_name("client.json")
 if command == "create":
     assert route == "clients" and options[options.index("-f") + 1] == "-"
     assert not state.exists()
-    state.write_text(sys.stdin.read())
+    created = json.loads(sys.stdin.read())
+    # Observed Keycloak 26.8.3 client GET normalizes this persisted field.
+    for mapper in created["protocolMappers"]:
+        if mapper["protocolMapper"] == "oidc-audience-mapper":
+            mapper["config"].setdefault("userinfo.token.claim", "false")
+    state.write_text(json.dumps(created))
     sys.exit(0)
 assert command == "get"
 if route == "realms/eco":
@@ -49,41 +54,63 @@ else:
     elif route == "clients/fixture-client/optional-client-scopes":
         result = [{"name": name} for name in client["optionalClientScopes"]]
     elif route == "clients/fixture-client/protocol-mappers/models":
-        result = client["protocolMappers"]
+        effective = config.with_name("effective-mappers.json")
+        result = json.loads(effective.read_text()) if effective.exists() else client["protocolMappers"]
+        if not effective.exists():
+            # AbstractOIDCProtocolMapper.getEffectiveModel() in Keycloak 26.8.3.
+            for mapper in result:
+                cfg = mapper["config"]
+                if "id.token.claim" in cfg:
+                    cfg["userinfo.token.claim"] = str(cfg.get("userinfo.token.claim", cfg["id.token.claim"]) == "true").lower()
+                if "access.token.claim" in cfg:
+                    cfg["introspection.token.claim"] = str(cfg.get("introspection.token.claim", cfg["access.token.claim"]) == "true").lower()
     else:
         raise AssertionError(route)
-# Model only the field syntax exercised here, following Keycloak 26.8.3 GetCmd
-# and ReturnFields: unexpanded objects become {}, scalar arrays remain arrays.
+# Model the field syntax exercised here, following Keycloak 26.8.3 GetCmd,
+# ReturnFields and FilterUtil: omitted child projections return empty objects.
+def split_fields(fields):
+    depth = start = 0
+    for i, ch in enumerate(fields):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            yield fields[start:i]
+            start = i + 1
+    assert depth == 0
+    if fields:
+        yield fields[start:]
+
 def project(value, fields):
     if isinstance(value, list):
         return [project(item, fields) for item in value]
     if not isinstance(value, dict):
         return value
     selected = {}
-    for field in fields.split(","):
-        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9]*)(?:\\((\\*)\\))?", field)
+    for field in split_fields(fields):
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9]*|\\*)(?:\\((.*)\\))?", field)
         if not match:
             raise AssertionError(field)
         name, children = match.groups()
-        if name not in value:
-            continue
-        item = value[name]
-        if children:
-            # For this fixture the projected attribute/config maps have scalar values.
-            assert isinstance(item, dict) and all(not isinstance(v, (dict, list)) for v in item.values())
-            selected[name] = item
-        elif isinstance(item, dict):
-            selected[name] = {}
-        elif isinstance(item, list):
-            selected[name] = [{} if isinstance(v, dict) else v for v in item]
-        else:
-            selected[name] = item
+        for key in value if name == "*" else [name]:
+            if key in value:
+                selected[key] = project(value[key], children or "")
     return selected
 
 if "--fields" in options:
     result = project(result, options[options.index("--fields") + 1])
 print(json.dumps(result))
 """
+
+
+def stored_client_fixture(client):
+    """The exact persisted mapper shape observed in Keycloak 26.8.3."""
+    stored = json.loads(json.dumps(client))
+    for mapper in stored["protocolMappers"]:
+        if mapper["protocolMapper"] == "oidc-audience-mapper":
+            mapper["config"]["userinfo.token.claim"] = "false"
+    return stored
 
 
 class ProvisionNuma(unittest.TestCase):
@@ -129,10 +156,10 @@ class ProvisionNuma(unittest.TestCase):
         self.assertEqual(0, repeat.returncode, repeat.stderr)
         self.assertIn("already matches", repeat.stdout)
         self.assertEqual(initial.st_mtime_ns, self.state.stat().st_mtime_ns)
-        self.assertEqual(config, json.loads(self.state.read_text()))
+        self.assertEqual(stored_client_fixture(config), json.loads(self.state.read_text()))
 
     def test_drift_in_existing_client_is_never_modified(self):
-        config = json.loads(self.run_tool("render").stdout)
+        config = stored_client_fixture(json.loads(self.run_tool("render").stdout))
         for field, value in (("enabled", True), ("optionalClientScopes", ["offline_access"]),
                              ("redirectUris", ["https://account.example/*"]), ("protocolMappers", [])):
             with self.subTest(field=field):
@@ -170,6 +197,48 @@ class ProvisionNuma(unittest.TestCase):
                 result = self.run_tool("stage-disabled")
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("Unexpected Numa token mappers; no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+
+    def test_stored_and_effective_mappers_are_both_exact(self):
+        self.assertEqual(0, self.run_tool("stage-disabled").returncode)
+        expected = json.loads(self.state.read_text())
+        # A normalization at the effective endpoint must not hide raw drift.
+        for key, value in (("introspection.token.claim", "false"),
+                           ("userinfo.token.claim", "invalid"),
+                           ("userinfo.token.claim", None),
+                           ("unexpected.config", "true")):
+            with self.subTest(stored=key, value=value):
+                drifted = json.loads(json.dumps(expected))
+                if value is None:
+                    drifted["protocolMappers"][1]["config"].pop(key)
+                else:
+                    drifted["protocolMappers"][1]["config"][key] = value
+                original = json.dumps(drifted)
+                self.state.write_text(original)
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("Unexpected Numa token mappers; no update attempted", result.stderr)
+                self.assertEqual(original, self.state.read_text())
+        original = json.dumps(expected)
+        self.state.write_text(original)
+        effective = self.root / "effective-mappers.json"
+        actual = json.loads(json.dumps(expected["protocolMappers"]))
+        for mapper in actual:
+            mapper["config"].update({"userinfo.token.claim": "false", "introspection.token.claim": "true"})
+        for key, value in (("introspection.token.claim", "false"),
+                           ("userinfo.token.claim", "true"),
+                           ("introspection.token.claim", None),
+                           ("unexpected.config", "false")):
+            with self.subTest(effective=key, value=value):
+                drifted = json.loads(json.dumps(actual))
+                if value is None:
+                    drifted[1]["config"].pop(key)
+                else:
+                    drifted[1]["config"][key] = value
+                effective.write_text(json.dumps(drifted))
+                result = self.run_tool("stage-disabled")
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("Unexpected Numa effective token mappers; no update attempted", result.stderr)
                 self.assertEqual(original, self.state.read_text())
 
     def test_projected_basic_scope_config_rejects_cross_audience_or_client_id(self):
