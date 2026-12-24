@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261223-numa-catalog-decision",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-24T01:24:29Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/s1-numa-dec0079-proposal",
+  "base_commit": "69fc2edbf97933cdc2121468efa3f71cde0c7d8b",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Proposta de aprovação específica de identidade/canal Numa, sem pin ativo ou publicação."
+  },
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/architecture/numa-account-candidate/README.md"
+  ],
+  "work_completed": [
+    "DEC-0079 pendente e opção exata ligada à identidade privada; nenhuma resposta do proprietário ou pin ativo.",
+    "APK assinado reportado pela operação, pendências DAL/P12 registradas e gates oficiais preservados."
+  ],
+  "verification": [
+    {
+      "check": "Hash da tupla e preservação de decisões anteriores",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "hashlib de JSON compacto = A035F68889301A0D572452A8EE1BA9C26A2E74D0855C797E1C4EC71D8923D7D9; JSON anterior preservado por comparação."
+    },
+    {
+      "check": "HTTPS DAL e Sync",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "curl DAL 200 só Hub; /me/vault 404; /info e discovery timeout. Evidência de pendência, não de operação funcional."
+    }
+  ],
+  "known_issues": [
+    "Sem aprovação portal DEC-0079, pin ou integração #1197; sem DAL Numa, P12 e prova instalada."
+  ],
+  "blockers": [
+    "Registrar DEC-0079 pendente via integrador antes de solicitar aceite portal."
+  ],
+  "next_actions": [
+    "Após aceite, aplicar pin idêntico no catálogo, confirmar estágio da release separadamente.",
+    "Preparar P12, backup externo, DAL e cliente desativado; probe account-installed, check/check-routes, enable e jornada em dois aparelhos."
+  ],
+  "decisions_required": [
+    "DEC-0079"
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "tests/P11Numa/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-009",
+      "evidence": "DEC pendente aponta a objeto sem registrar resposta."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Pin não ativo, catálogo e identidade beta preservados."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "HTTPS não equivale a prova instalada."
+    }
+  ]
+}
