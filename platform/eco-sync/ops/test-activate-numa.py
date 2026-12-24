@@ -49,6 +49,7 @@ class Activation(unittest.TestCase):
         self.fields = SAMPLE["PROFILE"].strip().split("|")
         self.realm, *identity = REG["profile"](self.fields)
         self.expected = REG["representation"](*identity)
+        self.stored_expected = SAMPLE["stored_client_fixture"](self.expected)
 
     def test_missing_decision_precedes_all_kit_or_admin_operations(self):
         # No dependency on the eventual decision in a real checkout.
@@ -190,10 +191,10 @@ class Activation(unittest.TestCase):
         with self.assertRaisesRegex(Refused, "absent"):
             self.enable()
         self.assertFalse(self.state.exists())
-        self.state.write_text(json.dumps(self.expected | {"optionalClientScopes": ["offline_access"]}))
+        self.state.write_text(json.dumps(self.stored_expected | {"optionalClientScopes": ["offline_access"]}))
         with self.assertRaisesRegex(Refused, "optional-client-scopes"):
             self.enable()
-        self.state.write_text(json.dumps(self.expected))
+        self.state.write_text(json.dumps(self.stored_expected))
         self.args.staged_id = "different"
         with self.assertRaisesRegex(Refused, "changed"):
             self.enable()
@@ -201,16 +202,16 @@ class Activation(unittest.TestCase):
         self.args.staged_id = "fixture-client"
         self.enable()
         self.enable()
-        self.assertEqual(self.expected | {"enabled": True}, json.loads(self.state.read_bytes()))
+        self.assertEqual(self.stored_expected | {"enabled": True}, json.loads(self.state.read_bytes()))
         self.assertEqual(["enabled=true"], self.changes.read_text().splitlines())
 
     def test_uncertain_update_disables_only_this_uuid_and_rechecks(self):
-        self.state.write_text(json.dumps(self.expected))
+        self.state.write_text(json.dumps(self.stored_expected))
         (self.folder / "interrupt").touch()
         with self.assertRaisesRegex(Refused, "conferido desativado"):
             self.enable()
         self.assertEqual(["enabled=true", "enabled=false"], self.changes.read_text().splitlines())
-        self.assertEqual(self.expected, json.loads(self.state.read_bytes()))
+        self.assertEqual(self.stored_expected, json.loads(self.state.read_bytes()))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261224-keycloak-kcadm-projection",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-24T03:57:12.874Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent",
+    "session": "controle independente P11"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-keycloak-kcadm-projection-20261224",
+  "base_commit": "fb9ed4a828ea59990e3bc2400d1c3d92873f5c90",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1246",
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "A projeção do CLI administrativo deve preservar a leitura e conferência de todos os atributos e mappers; nenhuma política é alterada."
+  },
+  "files_changed": [
+    "platform/eco-sync/tools/provision-numa-client.py",
+    "tests/P11Numa/test-provision-numa-client.py",
+    "platform/eco-sync/ops/test-activate-numa.py"
+  ],
+  "work_completed": [
+    "Em execução operacional, o provisionador criou o perfil Numa desativado e recusou a releitura com divergência de atributos; não ativou cliente. O operador confirmou os quatro atributos esperados no armazenamento e revogou a credencial administrativa temporária. Não houve nova leitura operacional por este revisor.",
+    "A fonte upstream Keycloak 26.8.3, GetCmd.java linhas 102–112 e ReturnFields.java, demonstra que --fields sem filhos explícitos transforma objetos em {}. ModelToRepresentation.java linhas 717–726 e 892 mantém os atributos relevantes. A causa é a projeção local do kcadm, não redução da política do cliente. Links: https://github.com/keycloak/keycloak/blob/26.8.3/integration/client-cli/admin-cli/src/main/java/org/keycloak/client/admin/cli/commands/GetCmd.java#L102-L112 e https://github.com/keycloak/keycloak/blob/26.8.3/server-spi-private/src/main/java/org/keycloak/models/utils/ModelToRepresentation.java#L717-L726.",
+    "Explicita attributes(*) e config(*) nos três pontos de leitura dos objetos, preservando as verificações exatas e sem modificar a representação, mappers, concessões, cliente existente ou mecanismo de autorização. Fixture reproduz a projeção documentada; a verificação de ativação compartilha essa fixture.",
+    "Na bancada isolada com a distribuição oficial Keycloak 26.8.3 (SHA256 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641), o operador executou a revisão inicial deste PR: projeção expandida devolveu os quatro atributos exatos; cliente permaneceu desativado. A releitura dos mappers revelou os defaults efetivos do servidor. O GET bruto do cliente contém userinfo.token.claim=false no mapper de audiência; o endpoint GET de mappers inclui introspection.token.claim=true em ambos. A fonte upstream ProtocolMappersResource.java:215–255 chama getEffectiveModel(); AbstractOIDCProtocolMapper.java:177–190 e OIDCAttributeMapperHelper.java:428–447 explicam os defaults. A introspecção descreve o access token para o consumidor autenticado e não concede grant, ID token ou UserInfo adicional.",
+    "Preserva integralmente payload de criação e compara exatamente duas representações: a bruta (somente UserInfo false da audiência acrescido) e a efetiva (somente introspection=true em ambos acrescido). Qualquer outra chave, ausência ou valor divergente é recusado, inclusive divergência bruta invisibilizada pela normalização. Não altera configuração, realm, ativação ou gate.",
+    "O operador comprovou o head 8a0485da4b02d86767192d5bdd8ced36c84f609a com a distribuição oficial Keycloak 26.8.3 de SHA-256 verificado. Em um realm sintético já existente, a releitura estrita bruta e efetiva foi aceita sem alterar o UUID nem ativar o cliente; em um segundo realm sintético novo, a preparação desativada e sua repetição foram aceitas com UUID estável. O perfil conferido mantém cliente público e somente Authorization Code, sem grants diretos, implícitos ou de conta de serviço, scopes e mappers exatos. O processo de laboratório foi encerrado com saída zero. Nenhuma administração de produção ou habilitação ocorreu nesta rodada."
+  ],
+  "verification": [
+    {
+      "check": "Python, prova em memória sobre fontes (sem arquivos, sem rede, sem Keycloak)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "16 casos: recusa anterior reproduzida com perfil correto, criação/repetição e leitura com UUID selecionado no candidato, oito divergências de atributos, duas de config dos mappers dedicados e dois conflitos no basic recusados sem escrita. Sintaxe de fonte, testes e fixture compilada. O cenário é sintético, não valida a REST real."
+    },
+    {
+      "check": "Testes Python completos da revisão inicial 37934e4",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "37934e4f88c3fd36902197bf8ba3b32883867753",
+      "evidence": "O operador executou em ambiente gravável isolado: testes de provisionamento 9/9 e ativação 6/6, ambos exit 0. Prova daquela revisão; repetir no novo head."
+    },
+    {
+      "check": "Keycloak 26.8.3 real: releitura de atributos e mappers na revisão inicial",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "37934e4f88c3fd36902197bf8ba3b32883867753",
+      "evidence": "O operador confirmou os quatro atributos expandidos exatamente e enabled=false. Os endpoints brute/effective exibiram defaults distintos e o check inicial recusou mappers. Evidência do laboratório isolado, sem VPS/dados reais. Essa falha motivou a correção atual; não é resultado do candidato revisado."
+    },
+    {
+      "check": "Prova in-memory da correção revisada (sem rede ou gravação)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "24 casos: recusa da revisão inicial reproduzida, 3 controles positivos (create/repetição/UUID selecionado), 20 rejeições de divergências de atributos, mappers brutos, efetivos e basic sem mutações. Sintaxe das três fontes e fixture conferida."
+    },
+    {
+      "check": "Python: provisionamento e ativação, revisão corrigida",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8a0485da4b02d86767192d5bdd8ced36c84f609a",
+      "evidence": "O operador reconstruiu os bytes do head exato em ambiente gravável isolado. `python3 -B -I tests/P11Numa/test-provision-numa-client.py -v`: 10/10. `python3 -B -I platform/eco-sync/ops/test-activate-numa.py -v`: 6/6. Ambos saída zero. Inclui negativos de drift de atributos, configuração bruta/efetiva dos mappers e colisão de claims no basic; nenhum uso de realm real."
+    },
+    {
+      "check": "Keycloak 26.8.3 verdadeiro: staging desativado existente e novo",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8a0485da4b02d86767192d5bdd8ced36c84f609a",
+      "evidence": "Distribuição oficial SHA-256 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641, duas bancadas descartáveis em loopback. Realm existente: `Disabled Numa client already matches`, UUID inalterado. Realm novo: `Disabled Numa client staged`, depois `Disabled Numa client already matches`, mesmo UUID. Verificações bruta e efetiva exatas, quatro atributos, scopes e mappers; estado disabled confirmado, publicClient=true, standardFlowEnabled=true, directAccessGrantsEnabled=false, implicitFlowEnabled=false, serviceAccountsEnabled=false. Script integral exit 0, Keycloak encerrado. Evidência executada pelo operador, sem acesso administrativo ou mutação de produção, sem ativação ou token/dados reais."
+    },
+    {
+      "check": "CI oficial do novo head documental e integrador oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O commit seguinte registra exclusivamente a evidência anterior; código e fixtures não mudam. Preservar rascunho até checks oficiais no head exato e revisão do diff. Não extrapolar a prova para login/ativação reais."
+    }
+  ],
+  "known_issues": [
+    "A prova real do provisionador foi na versão Keycloak 26.8.3, em realm sintético, não no realm operacional. Numa permanece desativado em produção; esta correção não representa login, concessão, ativação, distribuição ou Sync autenticado."
+  ],
+  "blockers": [
+    "Aguardar CI oficial do head documental exato; encaminhar pelo integrador oficial sem bypass."
+  ],
+  "next_actions": [
+    "Após CI do head exato e revisão, deixar o integrador avaliar o combinado com a main viva. Nenhuma edição de código nova para registrar esta prova.",
+    "Qualquer nova preparação operacional do cliente desativado deve usar a revisão integrada; a habilitação continua sujeita aos critérios independentes do SERVICO.md."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registra causa, origem, limite dos testes e ações restantes."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Mantém os mesmos atributos, mappers, escopos, autorizações, identidade e gates; não modifica regra de autoridade."
+    }
+  ]
+}
