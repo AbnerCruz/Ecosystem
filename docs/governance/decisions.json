@@ -2789,7 +2789,7 @@
     },
     {
       "id": "DEC-0079",
-      "status": "pending",
+      "status": "decided",
       "component": "hub",
       "blocking": true,
       "title": "Aprovar identidade definitiva, canal e certificado do Numa com Conta Abi",
@@ -2817,7 +2817,10 @@
       ],
       "raisedBy": "mai",
       "raisedAt": "2026-12-23",
-      "consequencesApplied": false
+      "consequencesApplied": false,
+      "decision": "Alternativa A — A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, urbe-account-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1244).",
+      "decidedAt": "2026-12-24",
+      "record": "docs/governance/responses/DEC-0079.md"
     }
   ]
 }
