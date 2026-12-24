@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261224-keycloak-edge-retomada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-24T03:51:16.889Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent",
+    "session": "controle operacional P11"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-keycloak-edge-runbook-20261224",
+  "base_commit": "fb9ed4a828ea59990e3bc2400d1c3d92873f5c90",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "work_completed": [
+    "Registra restrição de recuperação administrativa: sessão existente preferencial, autorização pontual de interrupção e cliente efêmero somente quando necessária, sem promover usuário comum ou abrir administração.",
+    "A fonte da instalação original 6dd3b2a3 (p11-edge.sh, linhas 117–118) e a documentação primária systemd.unit confirmam dependência Requires/After. A retomada de Keycloak não garante retorno de edge após parada explícita. O texto exige conferir unidades reais e retomar ambas apenas se estavam ativas, incluindo falha/interrupção; a configuração não é alterada.",
+    "A prova pública posterior deve separar saúde dos processos de disponibilidade HTTPS e exigir revogação verificável da credencial temporária. Não modifica código, serviço, regra de autorização ou configuração."
+  ],
+  "verification": [
+    {
+      "check": "Revisão documental: dependência histórica e documentação primária do systemd/Keycloak",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Asserção no conteúdo de 6dd3b2a3: Requires=eco-p11-keycloak.service e After=eco-p11-keycloak.service. Comparação focal do SERVICO.md preserva demais bytes e não altera scripts."
+    }
+  ],
+  "known_issues": [
+    "A recuperação administrativa futura é condicional à autorização específica e ao inventário da instalação vigente. Nenhuma janela de produção é executada ou aprovada por este documento."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar e integrar a correção exclusivamente documental pelo integrador oficial. Seguir os critérios de ativação separados; não repetir manutenção apenas para provar o texto."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "platform/eco-sync/ops/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro reproduzível, fonte do risco e limite da revisão."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Não substitui autoridade nem altera portões."
+    }
+  ]
+}
