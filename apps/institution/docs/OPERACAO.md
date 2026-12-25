@@ -18,6 +18,8 @@ institution restore arquivo.tar.gz --data /pasta/vazia [--passphrase-file f]
 
 O backup é feito também pelo app, em Gestão → Backup, com senha opcional (AES-GCM, PBKDF2). A restauração só aceita uma pasta vazia e inicia com o despacho pausado. Os hashes do manifesto são verificados.
 
+A restauração prepara e migra os dados em uma pasta temporária ao lado do destino. Só depois da validação do banco e da pausa do despacho ela move a pasta para o caminho final. Se o SQLite rejeitar o banco ou a migração falhar, o caminho continua ausente ou a pasta permanece vazia, conforme o estado inicial. Repita a operação no mesmo destino com um backup válido, sem apagar nada. Uma pasta ocupada é recusada.
+
 O CI executa `tests/p61-operational.py` contra o binário Linux self-contained real. A prova sobe uma
 instância limpa somente em loopback, cria uma identidade, produz backup online, recusa arquivo
 corrompido e destino ocupado, restaura em outra raiz e confirma identidade preservada e worker

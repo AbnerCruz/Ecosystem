@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -494,6 +495,64 @@ public class OperationsTests
         // Single scheduler per data dir
         using var w1 = new Worker(p2); w1.AcquireSingleton();
         using var w2 = new Worker(p2); Assert.Throws<InvalidOperationException>(() => w2.AcquireSingleton());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Failed_restore_never_leaves_a_partial_target_that_blocks_retry(bool initiallyEmpty, bool trailingSeparator)
+    {
+        using var t = new Inst();
+        var backup = t.P.ExportBackup(null);
+        var root = Path.Combine(t.Dir, "restore-failure");
+        var unpacked = Path.Combine(root, "unpacked");
+        Directory.CreateDirectory(unpacked);
+        using (var input = File.OpenRead(backup))
+        using (var gzip = new GZipStream(input, CompressionMode.Decompress))
+            TarFile.ExtractToDirectory(gzip, unpacked, overwriteFiles: false);
+
+        var database = Path.Combine(unpacked, "db", "institution.db");
+        File.WriteAllText(database, "not a sqlite database");
+        var manifestPath = Path.Combine(unpacked, "manifest.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+        var databaseEntry = manifest["files"]!.AsArray().Single(file =>
+            file!["path"]!.ToString() == "db/institution.db")!.AsObject();
+        databaseEntry["sha256"] = Ids.Sha256(File.ReadAllBytes(database));
+        databaseEntry["size"] = new FileInfo(database).Length;
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+        var corrupt = Path.Combine(root, "corrupt.tar.gz");
+        using (var output = File.Create(corrupt))
+        using (var gzip = new GZipStream(output, CompressionLevel.NoCompression))
+            TarFile.CreateFromDirectory(unpacked, gzip, includeBaseDirectory: false);
+
+        var target = Path.Combine(root, "restored");
+        if (trailingSeparator) target += Path.DirectorySeparatorChar;
+        if (initiallyEmpty) Directory.CreateDirectory(target);
+        var failure = Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => Platform.Restore(corrupt, target, null));
+        Assert.Equal(26, failure.SqliteErrorCode); // SQLITE_NOTADB: the manifest matched, SQLite rejected the file.
+        Assert.Equal(initiallyEmpty, Directory.Exists(target));
+        if (initiallyEmpty) Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+        Assert.Empty(Directory.EnumerateDirectories(root, ".restored.restore-*"));
+
+        // Retry at the same path without cleaning or recreating it.
+        var receipt = Platform.Restore(backup, target, null);
+        Assert.True(receipt["restored"]!.GetValue<bool>());
+        var restoredDb = Path.Combine(target, "institution.db");
+        Assert.True(File.Exists(restoredDb));
+        var restored = new Platform(new PlatformOptions { DataDir = target });
+        Assert.Equal(t.P.Setting("instance.id"), restored.Setting("instance.id"));
+        Assert.Equal(t.Owner.PrincipalId, restored.Authenticate(t.OwnerToken)?.PrincipalId);
+        Assert.Equal("true", restored.Setting("dispatch.paused"));
+
+        var marker = Path.Combine(target, "keep.txt");
+        File.WriteAllText(marker, "keep");
+        var before = File.ReadAllBytes(restoredDb);
+        Ex.Throws(() => Platform.Restore(backup, target, null), "target_not_empty");
+        Assert.Equal("keep", File.ReadAllText(marker));
+        Assert.Equal(before, File.ReadAllBytes(restoredDb));
     }
 
     [Fact] // A24
