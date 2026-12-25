@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-mai-p30-event-authority",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T19:57:55Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p30-event-authority-reconciled",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "829d3dcb0319ac818489e21e410be75df2d40aa3",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/docs/MODELO-DE-AMEACAS.md",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEventScopeTests.cs",
+    "docs/governance/handoffs/HO-20261225-mai-p30-event-authority.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: #1202 não está incorporado na main. Reconciliado o P30, revalidando o criador original, sua concessão atual triggers.fire e participação canônica na conversa no início de cada etapa da regra, inclusive retomada. Sem concessão, espera antes do modelo ou de ferramentas. Preserva as verificações de projeção execution.queued atuais."
+  ],
+  "verification": [
+    {
+      "check": "RED/green: ConversationEventScopeTests + SharedConversationAuthorityTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "829d3dcb0319ac818489e21e410be75df2d40aa3",
+      "evidence": "Com testes novos e código exato da main, duas falhas reais (chamada indevida após revogação, primeira etapa e retomada). Com correção, 12/12 testes focais passaram. Árvore exata 1a00eac3574cd7e01d2e5ab6145be718ba75ab02 corresponde ao commit local 54225ad662b569d03983615e0a0e140d211a15c4."
+    },
+    {
+      "check": "Suíte Institution.Tests Release",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "829d3dcb0319ac818489e21e410be75df2d40aa3",
+      "evidence": "119 aprovados, 6 ignorados, 3 falhas em testes de web (DNS/worker fetch) também reproduzidas com código base. Nenhuma falha focal. Build sem erros; três avisos preexistentes de analisador."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "829d3dcb0319ac818489e21e410be75df2d40aa3",
+      "evidence": "22/22 checks locais passaram no working tree com handoff e código reconciliados; instantâneo externo das issues e combinação seguem CI."
+    },
+    {
+      "check": "CI e integração combinada",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Conferir no PR pelo integrador; nenhuma implantação."
+    }
+  ],
+  "known_issues": [
+    "Limite a regras de evento. Não cancela chamada em andamento; ativação direta por mensagem é frente separada. Ambiente local sem bubblewrap e resolução DNS necessária a três testes de web. Sem prova em produção."
+  ],
+  "blockers": [
+    "CI oficial deve revalidar isolamento e os três testes de web, além do estado combinado."
+  ],
+  "next_actions": [
+    "Substituir candidato histórico #1202 por PR reconciliado, preservar branch anterior. Aguardar integrador oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/docs/MODELO-DE-AMEACAS.md",
+    "docs/eco/15-Mai.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "Concessão e participação atuais resolvidas no banco, não no evento."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Prova local e CI claramente distintas, sem alegar produção."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem segredos ou dados pessoais."
+    }
+  ]
+}
