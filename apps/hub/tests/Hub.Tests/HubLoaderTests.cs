@@ -148,6 +148,12 @@ public class HubLoaderTests
         var visible = new HashSet<string> { package };
         string? currentPrefix = prefix;
         var catalog = pin with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(pin) };
+        var release = $$"""
+                {"tag_name":"alpha-native-v1","assets":[{"name":"alpha.apk","size":42,
+                  "digest":"sha256:{{new string('a', 64)}}",
+                  "browser_download_url":"https://github.com/acme/hubrepo/releases/download/alpha-native-v1/alpha.apk"}]}
+                """;
+        string? releases = "[" + release + "]";
         var (loader, transport) = Make(r => r.RequestUri!.AbsolutePath switch
         {
             "/acme/hubrepo/main/ecosystem.json" => Ok(Eco),
@@ -157,11 +163,7 @@ public class HubLoaderTests
                 """),
             "/acme/hubrepo/main/docs/distribution/automatic-releases.json" when currentPrefix is not null =>
                 Ok(JsonSerializer.Serialize(new { products = new { alpha = new { tagPrefix = currentPrefix } } })),
-            "/repos/acme/hubrepo/releases" => Ok($$"""
-                [{"tag_name":"alpha-native-v1","assets":[{"name":"alpha.apk","size":42,
-                  "digest":"sha256:{{new string('a', 64)}}",
-                  "browser_download_url":"https://github.com/acme/hubrepo/releases/download/alpha-native-v1/alpha.apk"}]}]
-                """),
+            "/repos/acme/hubrepo/releases" => releases is null ? Status(HttpStatusCode.ServiceUnavailable) : Ok(releases),
             "/acme/hubrepo/main/docs/architecture/hub-android-products.json" => Ok(JsonSerializer.Serialize(new[] { catalog })),
             "/acme/hubrepo/main/docs/governance/decisions.json" => Ok(JsonSerializer.Serialize(new
             {
@@ -183,6 +185,26 @@ public class HubLoaderTests
         Assert.False(InstallationPolicy.Evaluate(trust, choice, other, null, explicitConsent: true).Allowed);
         Assert.False(InstallationPolicy.TrustedPackage(trust!, other));
 
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice with { Stale = true }, visible, T));
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice with
+            { Asset = choice.Asset with { Sha256 = new string('b', 64) } }, visible, T));
+        using var releaseJson = JsonDocument.Parse(release);
+        var asset = releaseJson.RootElement.GetProperty("assets")[0].GetRawText();
+        var duplicateName = release.Replace(asset, asset + "," + asset.Replace(new string('a', 64), new string('b', 64), StringComparison.Ordinal), StringComparison.Ordinal);
+        var malformedEntry = release.Replace(asset, asset + ",{}", StringComparison.Ordinal);
+        foreach (var changed in new string?[] { null, "[]", "[" + release + "," + release + "]",
+                     "[" + duplicateName + "]", "[" + malformedEntry + "]",
+                     "[" + release.Replace("42", "43", StringComparison.Ordinal) + "]",
+                     "[" + release.Replace(new string('a', 64), new string('b', 64), StringComparison.Ordinal) + "]",
+                     "[" + release.Replace("\"assets\":[", "\"draft\":true,\"assets\":[", StringComparison.Ordinal) + "]" })
+        {
+            releases = changed;
+            Assert.Null(await loader.LoadInstallationTrustAsync(choice, visible, T));
+        }
+        releases = "[" + release + "]";
+        Assert.Equal(catalog, await loader.LoadInstallationTrustAsync(choice, visible, T));
+        var releaseReads = transport.Urls.Count(url => url.Contains("/repos/acme/hubrepo/releases"));
+
         Assert.Null(await loader.LoadInstallationTrustAsync(choice, new HashSet<string>(), T));
         Assert.Null(await loader.LoadInstallationTrustAsync(choice with { Tag = "alpha-v1" }, visible, T));
         currentPrefix = "alpha-v";
@@ -196,7 +218,7 @@ public class HubLoaderTests
         currentPrefix = null;
         var legacy = choice with { Tag = "alpha-v1", Channel = choice.Channel with { TagPrefix = "alpha-v" } };
         Assert.Null(await loader.LoadInstallationTrustAsync(legacy, visible, T));
-        Assert.Single(transport.Urls, url => url.Contains("/repos/acme/hubrepo/releases"));
+        Assert.Equal(releaseReads, transport.Urls.Count(url => url.Contains("/repos/acme/hubrepo/releases")));
     }
 
     [Fact]

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-abihub-revalidacao-asset-reconciled",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T20:02:45Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/hub-revalidate-asset-reconciled",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "09efae0bae11d13804281be3377e0ce0e5cf5988",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1228",
+  "files_changed": [
+    "apps/hub/docs/modelo-de-instalacao.md",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/tests/Hub.Tests/AccountChannelTests.cs",
+    "apps/hub/tests/Hub.Tests/HubLoaderTests.cs",
+    "docs/governance/handoffs/HO-20261225-abihub-revalidacao-asset-reconciled.json"
+  ],
+  "work_completed": [
+    "O head da main já possui a correção de namespace de #1228 por HubLoader.ReadLibraryChannels; conserva automatic-releases, perfil vigente, aprovação e migração do Numa já registrada.",
+    "A parte ainda ausente falhava em teste: escolha antiga, retirada ou substituída conservava autorização só porque canal/certificado ainda eram aprovados. A revalidação consulta agora as releases apenas do Product alvo depois dos demais gates, exige metadados atuais completos e identificação única de tag/nome, URL, tamanho e SHA-256 idênticos à escolha.",
+    "Instalar/Abrir continuam usando a mesma entrada real de confiança. A nova consulta não permite fallback para cache ou beta; nenhum certificado, pacote, workflow, release ou política de distribuição mudou.",
+    "Árvore da correção 2655db37e3f85f67f9b8ec1c46c8b8b6811246de verificada byte a byte no GitHub; commit remoto tem a mesma árvore do commit local 78bf0e630fa82f90bcc3e62ebd2b06778fd71c6e testado."
+  ],
+  "verification": [
+    {
+      "check": "TDD revalidação de escolha atual",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "09efae0bae11d13804281be3377e0ce0e5cf5988",
+      "evidence": "Caso estendido InstallationAndOpenRevalidateTheDeclaredLibraryChannel falhou na base 69e7c0c por aceitar stale. Passou depois, incluindo retirada, troca de SHA/tamanho, indisponibilidade, rascunho, duplicidade de tag/nome e metadado inválido. Mudança de namespace/aprovação continua recusada antes de chamar releases."
+    },
+    {
+      "check": "Suíte Hub.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "09efae0bae11d13804281be3377e0ce0e5cf5988",
+      "evidence": "341/341 testes passaram na .NET 10.0.405, incluindo AccountChannelTests: aprovação vigente seleciona canal privado, arquivo retirado recusa ação e não cai para canal anterior, retorno do asset recupera confiança. Build 0 avisos/erros. Os quatro primeiros erros de checkout esparso sumiram ao repor arquivos canônicos exatos da main."
+    },
+    {
+      "check": "CI oficial do Hub, Android e consistência",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O CI deve compilar o app Android e verificar o estado combinado. Não houve build, instalação ou distribuição em aparelho local."
+    }
+  ],
+  "known_issues": [
+    "A consulta adicional é limitada ao repositório/canal alvo e só ocorre se a confiança de catálogo ainda for válida. Se a API estiver indisponível, não instala/abre por seleção antiga; a abertura standalone pelo launcher Android não muda.",
+    "Não é prova de instalação real nem publica APK. Os gates de assinatura, hash, downgrade e consentimento Android continuam existentes."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Reconciliar o head oficial de #1228 com a main atual e executar hub-ci/consistency pelo integrador. Não substituir o registro vigente do Numa nem o trabalho independente #1212."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/architecture/distribution.md",
+    "docs/governance/responses/DEC-0079.md",
+    "apps/hub/docs/modelo-de-instalacao.md",
+    "apps/hub/docs/catalogo-de-releases.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A Biblioteca e a ação usam a mesma leitura de canais atuais; nenhuma nova autoridade paralela."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Cache, retirada, substituição, ambiguidade, aprovação incompatível e metadados ausentes negam ação."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Testes de Core não representam Android ou distribuição."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Handoff permanece review; CI combinado pendente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "android-installation-trust-revalidation",
+      "status": "product-specific",
+      "rationale": "Continua localizada no Hub.Core, consumido pela interface Android do Hub."
+    }
+  ]
+}
