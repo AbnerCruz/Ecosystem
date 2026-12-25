@@ -117,6 +117,81 @@ public sealed class NumaSyncHostTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstActivationIsExplicitPrivateConcurrentAndNeverReissuesWithdrawnAccess()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var auth = new SqliteAuthorization(VerifiedSyncHost.AuthorizationPath(_root.FullName, Issuer, Audience));
+        var bindings = new SqliteNumaVaultBindings(auth);
+        bindings.Migrate();
+        using (var history = new SyncStore(VerifiedSyncHost.HistoryPath(_root.FullName, Issuer, Audience), 8192)) { }
+        using var identity = RSA.Create(2048);
+        var key = new RsaSecurityKey(identity) { KeyId = "test-key" };
+        var pub = new RsaSecurityKey(identity.ExportParameters(false)) { KeyId = key.KeyId };
+        var options = new NumaSyncHost.Options(Issuer, Audience, Client, Origin, "lab-instance", "history-two", "http://127.0.0.1:0");
+        await using var app = NumaSyncHost.CreateLaboratory(_root.FullName, options, [pub]);
+        await app.StartAsync(ct);
+        using var http = new HttpClient { BaseAddress = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()) };
+        var a = Token(key, "alice", "a");
+        var b = Token(key, "alice", "b");
+        var other = Token(key, "bob", "c");
+        using var lookup = await Send(http, HttpMethod.Get, "/me/vault", a);
+        Assert.Equal(HttpStatusCode.NotFound, lookup.StatusCode);
+        Assert.Empty(auth.For("alice"));
+        using var anonymous = await Send(http, HttpMethod.Post, "/me/vault/activate", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var wrongClient = await Send(http, HttpMethod.Post, "/me/vault/activate", Token(key, "alice", "hub", "hub-lab"));
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongClient.StatusCode);
+        using var injected = await Send(http, HttpMethod.Post, "/me/vault/activate", a, requestBody: new { subject = "bob", space = "their-space" });
+        Assert.Equal(HttpStatusCode.BadRequest, injected.StatusCode);
+        using var injectedQuery = await Send(http, HttpMethod.Post, "/me/vault/activate?subject=bob", a);
+        Assert.Equal(HttpStatusCode.BadRequest, injectedQuery.StatusCode);
+        Assert.Empty(auth.For("alice"));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => Send(http, HttpMethod.Post, "/me/vault/activate", i % 2 == 0 ? a : b)));
+        JsonObject? mine = null;
+        foreach (var result in results)
+        {
+            using (result)
+            {
+                Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+                Assert.True(result.Headers.CacheControl?.NoStore);
+                var current = await result.Content.ReadFromJsonAsync<JsonObject>(ct);
+                Assert.NotNull(current);
+                if (mine == null) mine = current;
+                else Assert.True(JsonNode.DeepEquals(mine, current));
+            }
+        }
+        Assert.NotNull(mine);
+        var space = (string)mine["space"]!;
+        var vault = (string)mine["vaultId"]!;
+        Assert.NotEqual(space, vault);
+        Assert.Equal("alice", auth.OwnerOf(space));
+        Assert.Single(auth.For("alice"));
+        Assert.Equal(SpaceAccess.ReadWrite, auth.For("alice")[space]);
+        using var second = await Send(http, HttpMethod.Get, "/me/vault", b);
+        Assert.True(JsonNode.DeepEquals(mine, await second.Content.ReadFromJsonAsync<JsonObject>(ct)));
+        using var denied = await Send(http, HttpMethod.Get, $"/spaces/{space}/pull", other, vault, "history-two");
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var otherActivation = await Send(http, HttpMethod.Post, "/me/vault/activate", other);
+        Assert.Equal(HttpStatusCode.OK, otherActivation.StatusCode);
+        var theirs = await otherActivation.Content.ReadFromJsonAsync<JsonObject>(ct);
+        Assert.NotEqual(space, (string?)theirs!["space"]);
+        Assert.NotEqual(vault, (string?)theirs["vaultId"]);
+
+        auth.Revoke("alice", space);
+        using var revoked = await Send(http, HttpMethod.Post, "/me/vault/activate", b);
+        Assert.Equal(HttpStatusCode.NotFound, revoked.StatusCode);
+        auth.Grant("alice", space, SpaceAccess.ReadWrite, "operator");
+        using var stillRevoked = await Send(http, HttpMethod.Post, "/me/vault/activate", a);
+        Assert.Equal(HttpStatusCode.NotFound, stillRevoked.StatusCode);
+        Assert.Single(auth.For("alice"));
+        auth.RevokeSubject("charlie");
+        using var blocked = await Send(http, HttpMethod.Post, "/me/vault/activate", Token(key, "charlie", "d"));
+        Assert.Equal(HttpStatusCode.Unauthorized, blocked.StatusCode);
+        Assert.Empty(auth.For("charlie"));
+    }
+
+    [Fact]
     public async Task DefaultHostHasNoDiscoveryAndRequiresNoNumaHeader()
     {
         await using var defaultHost = await TestHost.StartAsync();

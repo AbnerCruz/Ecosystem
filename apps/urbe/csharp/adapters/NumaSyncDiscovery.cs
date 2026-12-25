@@ -45,10 +45,17 @@ public sealed class NumaSyncDiscovery
     private static bool Token(string? value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or ':');
 
-    internal async ValueTask<NumaTableBinding?> ReadAsync(string bearer, Uri issuer, string audience,
-        string client, CancellationToken ct)
+    internal ValueTask<NumaTableBinding?> ReadAsync(string bearer, Uri issuer, string audience,
+        string client, CancellationToken ct) => ResolveAsync(bearer, issuer, audience, client, ct, activate: false);
+
+    internal ValueTask<NumaTableBinding?> ActivateAsync(string bearer, Uri issuer, string audience,
+        string client, CancellationToken ct) => ResolveAsync(bearer, issuer, audience, client, ct, activate: true);
+
+    private async ValueTask<NumaTableBinding?> ResolveAsync(string bearer, Uri issuer, string audience,
+        string client, CancellationToken ct, bool activate)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_origin, "eco-sync/v1/me/vault"));
+        using var request = new HttpRequestMessage(activate ? HttpMethod.Post : HttpMethod.Get,
+            new Uri(_origin, activate ? "eco-sync/v1/me/vault/activate" : "eco-sync/v1/me/vault"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
         using var result = await Http.SendAsync(request, ct).ConfigureAwait(false);

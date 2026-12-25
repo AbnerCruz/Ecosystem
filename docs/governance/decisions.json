@@ -2821,6 +2821,38 @@
       "decision": "Alternativa A — A — Aprovar urbe, com.abicruz.numa, AbnerCruz/Ecosystem, urbe-account-v, certificado 043ECC64A4B8A71F60DAB70392C8F49C236DC6A2F2111E0D26AFC221E1C94A2E (chave privada); configuração SHA-256 B477F4762343E64EE044880EB739F7B36A4CF97C4A1D0340F1C1D9DEC801AB0B (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1244).",
       "decidedAt": "2026-12-24",
       "record": "docs/governance/responses/DEC-0079.md"
+    },
+    {
+      "id": "DEC-0080",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Ativação autônoma do primeiro cofre privado do Numa",
+      "context": "A publicação da Conta Abi e do Numa revelou que o ADR-0059 exigia operação individual para o primeiro vínculo, impedindo o uso autônomo. O proprietário confirmou em conversa direta que o servidor deve criar automaticamente um cofre privado por conta quando a pessoa ativar o Sync pela primeira vez.",
+      "question": "Permitir emissão inicial autônoma pelo servidor para a Conta Abi autenticada, com um único cofre privado e sem intervenção manual?",
+      "alternatives": [
+        {
+          "option": "A — Ativação explícita pelo titular autenticado e emissão isolada pelo servidor",
+          "consequences": "O servidor usa o sub verificado; não aceita identidade ou destino do cliente, não duplica cofre nem reemite acesso revogado."
+        },
+        {
+          "option": "B — Manter emissão individual manual",
+          "consequences": "Preserva a regra original, mas exige operador para cada novo titular."
+        }
+      ],
+      "consequences": "Substituir apenas a exigência de operação manual na primeira emissão de conta sem vínculo ou autoridade anterior. Autorização do servidor, confirmação atual, revogação, privacidade, isolamento, backup e recuperação permanecem. A implantação deve usar uma revisão e rota aprovadas; não alterar chaves, outras contas ou dados existentes.",
+      "manifestCompatibility": "NN-001/006/009/011/016/018: autoridade única, contrato explícito, decisão persistida, isolamento e evidência.",
+      "raisedBy": "mai",
+      "raisedAt": "2026-12-24",
+      "related": [
+        "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+        "platform/eco-sync/ops/SERVICO.md",
+        "tests/P11Numa/README.md"
+      ],
+      "decision": "A — Confirmada diretamente pelo proprietário em resposta à pergunta explícita de 24/12/2026 às 21h27 BRT.",
+      "decidedAt": "2026-12-24",
+      "record": "docs/governance/responses/DEC-0080.md",
+      "consequencesApplied": false
     }
   ]
 }

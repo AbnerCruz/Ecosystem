@@ -73,6 +73,8 @@ Um aparelho que já montou o cofre pode reabri-lo offline após falha de transpo
 
 O editor salva automaticamente. O estado da nota distingue gravação no aparelho, pendência, falta de conexão, envio, confirmação, erro e conflito. O recibo identifica a operação, nota e revisão. A confirmação de uma edição anterior não confirma a próxima. O menu da nota permite tentar outra vez após uma falha ou consultar a cópia em conflito. Uma pasta sem vínculo mostra somente o estado local.
 
+Pela DEC-0080, o comando explícito **Ativar sincronização / abrir cofre** no menu do Numa chama POST /eco-sync/v1/me/vault/activate sem enviar parâmetros ou corpo. Uma conta nova recebe seu cofre privado vazio; uma conta com acesso vigente recebe o mesmo vínculo. Uma conta anteriormente desvinculada permanece bloqueada. A descoberta na abertura e a revalidação nos envios continuam GET, sem criar ou ressuscitar acessos. Validar a ação em dois aparelhos da mesma conta e contas independentes.
+
 A fila dispara após gravar, na abertura, ao voltar ao primeiro plano e na retomada da rede. O mesmo despachante cuida de notas, tabelas e criação de anexos. Consulte abaixo os intervalos de leitura com o app aberto. A confirmação do texto de uma nota não atesta a chegada de seu anexo.
 
 A verificação em Linux com Avalonia sem aparelho cobre o editor e as tabelas unidos a um servidor HTTPS em loopback. A prova instalada permanece pendente, incluindo associação de domínio, SSO após login no Hub, renovação pelo Keystore, reinício do aparelho, desconexão, reconexão, segundo aparelho e revogação.

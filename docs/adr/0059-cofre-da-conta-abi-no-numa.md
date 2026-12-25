@@ -4,6 +4,8 @@
 
 Aceito no escopo da composição operacional de P11, P12, P13 e P25 pela [DEC-0078 A](../governance/responses/DEC-0078.md), com identidade própria permanente do Numa e migração voluntária. A beta mantém o perfil de desenvolvimento, sem Conta Abi. Habilitação, concessões individuais, certificado, perfis e prova de publicação continuam sujeitos aos controles aplicáveis.
 
+**Complemento:** ADR-0061 (DEC-0080 A) substitui apenas a exigência de operação manual na primeira emissão para uma conta inédita, mantendo as verificações e proibição de reemissão.
+
 ## Contexto
 
 O Numa precisa reconhecer a mesma pessoa em dois dispositivos e continuar útil sem conexão. O provedor confirma a identidade, o produto controla a gravação local e a autoridade de Sync decide quais dados podem circular. A aprovação de um cliente no provedor não equivale a uma concessão de espaço.

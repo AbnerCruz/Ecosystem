@@ -60,8 +60,8 @@ public sealed partial class MainView
             yield return new DialogItem(stored ? "Retomar Conta Abi" : "Entrar com a Conta Abi", Run: () =>
                 AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
         if (hasSession && device.Discovery != null && _accountTables == null)
-            yield return new DialogItem("Abrir cofre da Conta Abi", Detail: "Sua pasta local não será enviada.", Run: () =>
-                AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
+            yield return new DialogItem("Ativar sincronização / abrir cofre", Detail: "Cria um cofre privado vazio somente se for seu primeiro acesso. Sua pasta local não será enviada.", Run: () =>
+                AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: true));
         if (hasSession || stored)
             yield return new DialogItem("Sair da Conta Abi neste aparelho", Detail: "Os arquivos locais permanecem no cofre.",
                 Run: async () =>
@@ -95,7 +95,7 @@ public sealed partial class MainView
         HttpRequestException or TimeoutException or TaskCanceledException { InnerException: TimeoutException }
         or SessionException { Code: "issuer_unavailable" or "discovery_unavailable" };
 
-    private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested)
+    private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested, bool activate = false)
     {
         bool SameVault() => generation == _tablesGeneration && key == _typedVaultKey &&
             key == _vault?.AtlasVaultSessionKey && _snapshot is { IsReadOnly: false };
@@ -117,12 +117,14 @@ public sealed partial class MainView
                     // A local folder stays local. Auto-open only a new device or a selection
                     // previously confirmed in this device's authenticated session store.
                     if (_snapshot != null && _workspace == null && !requested && selection == null) return;
-                    host = await device.DiscoverAsync(CancellationToken.None);
+                    host = await device.DiscoverAsync(CancellationToken.None, activate);
                     if (generation != _tablesGeneration || _accountTables != null) return;
                     if (host == null)
                     {
                         device.RememberSelection(null);
-                        ShowLifeNotice("Conta conectada. Nenhum cofre com acesso de sincronização confirmado.", ToastKind.Warning);
+                        ShowLifeNotice(activate
+                            ? "Não foi possível ativar o cofre. Nenhum acesso retirado é reaberto automaticamente."
+                            : "Conta conectada. Para iniciar a sincronização, escolha Ativar sincronização / abrir cofre no menu.", ToastKind.Warning);
                         return;
                     }
                 }

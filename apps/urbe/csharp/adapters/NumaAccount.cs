@@ -12,6 +12,7 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
     private Uri? _redirect;
     private string? _clientId;
     private Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? _confirm;
+    private Func<string, CancellationToken, ValueTask<NumaTableBinding?>>? _activate;
     internal CancellationToken SignedOut => _logout.Token;
     internal bool SignedIn => !_logout.IsCancellationRequested && account.State == SessionState.SignedIn;
     private int _opening;
@@ -20,7 +21,8 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
     // non-redirecting transport and browser backed by verified HTTPS App Links.
     public static NumaAccount ForBrowser(HttpClient http, IssuerEndpoints profile,
         IRefreshTokenStore store, Func<Uri, CancellationToken, Task<Uri>> verifiedBrowser,
-        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null)
+        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null,
+        Func<string, CancellationToken, ValueTask<NumaTableBinding?>>? activate = null)
     {
         ArgumentNullException.ThrowIfNull(verifiedBrowser);
         if (string.IsNullOrWhiteSpace(profile.ClientId) ||
@@ -34,7 +36,8 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
             _verifiedBrowser = verifiedBrowser,
             _redirect = profile.RedirectUri,
             _clientId = profile.ClientId,
-            _confirm = confirm
+            _confirm = confirm,
+            _activate = activate
         };
     }
 
@@ -83,9 +86,9 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
     }
 
     // Called only for the registered service after native sign-in or restoration.
-    internal async Task<NumaTableBinding?> DiscoverAsync(CancellationToken ct)
+    internal async Task<NumaTableBinding?> DiscoverAsync(CancellationToken ct, bool activate = false)
     {
-        if (_confirm is null || !SignedIn) return null;
+        if (_confirm is null || !SignedIn || (activate && _activate is null)) return null;
         using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
         var access = await account.GetAccessTokenAsync(pending.Token).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(access))
@@ -93,7 +96,9 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
             if (account.State == SessionState.Ended) Dispose();
             return null;
         }
-        var binding = await _confirm(access, string.Empty, pending.Token).ConfigureAwait(false);
+        var binding = activate
+            ? await _activate!(access, pending.Token).ConfigureAwait(false)
+            : await _confirm(access, string.Empty, pending.Token).ConfigureAwait(false);
         pending.Token.ThrowIfCancellationRequested();
         return binding;
     }

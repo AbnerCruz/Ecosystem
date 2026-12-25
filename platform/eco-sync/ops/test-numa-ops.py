@@ -43,10 +43,10 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def token(key, *, client=CLIENT, audience=AUD, typ="at+jwt"):
+def token(key, *, client=CLIENT, audience=AUD, typ="at+jwt", subject=SUBJECT):
     now = int(time.time())
     header = dict(typ=typ, alg="RS256", kid="test-only")
-    claims = dict(iss=ISSUER, aud=audience, client_id=client, sub=SUBJECT, iat=now, exp=now + 180, jti=uuid4().hex)
+    claims = dict(iss=ISSUER, aud=audience, client_id=client, sub=subject, iat=now, exp=now + 180, jti=uuid4().hex)
     code = ".".join(b64(json.dumps(part).encode()) for part in (header, claims))
     return code + "." + b64(key.sign(code.encode(), padding.PKCS1v15(), hashes.SHA256()))
 
