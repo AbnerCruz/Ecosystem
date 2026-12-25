@@ -97,6 +97,41 @@ public sealed class ConversationEventScopeTests
         Assert.Equal(["manual"], Sources(deniedCreator));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Event_delivery_rechecks_scheduler_grant_on_each_lease(bool revoke, bool resume)
+    {
+        using var lab = new Inst();
+        var org = lab.Org("Equipe");
+        var agent = lab.Agent("Participante", org);
+        var member = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Membro" }));
+        DisableMessageActivation(lab, agent);
+        lab.Grant(member.PrincipalId, "triggers.create", "org:" + org);
+        var grant = lab.Id("grants.create", new() { ["subject_id"] = member.PrincipalId,
+            ["action"] = "triggers.fire", ["scope"] = "org:" + org });
+        lab.W.Tick();
+        var rule = Trigger(lab, agent, "message.created", member);
+        var conv = Conversation(lab, member, agent);
+        lab.Do("messages.send", new() { ["conversation_id"] = conv, ["body"] = "Mensagem" }, member);
+        lab.W.Tick();
+        var execution = Assert.Single(Runs(lab, agent, rule));
+        if (resume)
+        {
+            lab.Do("providers.update", new() { ["id"] = lab.ProviderId, ["state"] = "disabled" });
+            await lab.Drain();
+            Assert.Empty(lab.Model.Calls);
+            lab.Do("providers.update", new() { ["id"] = lab.ProviderId, ["state"] = "active" });
+        }
+        if (revoke) lab.Do("grants.revoke", new() { ["id"] = grant });
+        await lab.Drain();
+        Assert.Equal(revoke ? 0 : 1, lab.Model.Calls.Count);
+        Assert.Equal(revoke ? "waiting" : "completed", lab.P.Db.Read(c =>
+            Db.Scalar(c, null, "SELECT state FROM executions WHERE id=$i", ("$i", execution)) as string));
+    }
+
     private static void DisableMessageActivation(Inst lab, string agent)
         => lab.Do("agents.update", new() { ["id"] = agent, ["activation"] = new JsonObject { ["on_message"] = false } });
 
