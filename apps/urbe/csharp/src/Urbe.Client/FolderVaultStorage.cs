@@ -12,7 +12,7 @@ namespace Urbe.Client;
 /// note after checking that nothing changed outside Urbe, that the canonical writer agrees,
 /// with a recovery copy beside it, and verifying every file of the vault afterwards.
 /// </summary>
-public sealed class FolderVaultStorage : ISessionNoteStorage
+public sealed class FolderVaultStorage : IAccountFileStorage
 {
     /// <summary>
     /// DEC-0059: the vault has no limit of items, size or depth. Only a data file this large that is not a note nor of
@@ -192,13 +192,24 @@ public sealed class FolderVaultStorage : ISessionNoteStorage
         finally { _gate.Release(); }
     }
 
-    public async Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
+    public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) =>
+        CreateDirectoryCoreAsync(path, cancellationToken);
+
+    public Task CreateDirectoryInSessionAsync(string vaultKey, string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultKey);
+        return CreateDirectoryCoreAsync(path, cancellationToken, vaultKey);
+    }
+
+    private async Task CreateDirectoryCoreAsync(string path, CancellationToken cancellationToken, string? vaultKey = null)
     {
         IUrbeVaultStorage.EnsureWritableFolderPath(path);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var root = _root ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            if (vaultKey is not null && !string.Equals(vaultKey, Path.GetFullPath(root), StringComparison.Ordinal))
+                throw new InvalidOperationException("O cofre selecionado mudou. A pasta não foi criada.");
             if (_baseline is null) throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
@@ -212,12 +223,37 @@ public sealed class FolderVaultStorage : ISessionNoteStorage
                 {
                     current = Path.Combine(current, segment);
                     if (File.Exists(current)) throw new IOException("Já existe um arquivo com esse nome: " + path);
-                    if (Directory.Exists(current) && new DirectoryInfo(current).LinkTarget is not null)
+                    if (new DirectoryInfo(current).LinkTarget is not null)
                         throw new IOException("A pasta é um atalho e não pode ser usada: " + path);
                 }
                 Directory.CreateDirectory(full);
+                // Re-read each step, including the provider-created destination, before claiming success.
+                current = rootFull;
+                foreach (var segment in Segments(path))
+                {
+                    current = Path.Combine(current, segment);
+                    if (!Directory.Exists(current) || new DirectoryInfo(current).LinkTarget is not null)
+                        throw new IOException("A pasta criada não passou na verificação: " + path);
+                }
                 if (!Directory.Exists(full)) throw new IOException("A pasta criada não passou na verificação: " + path);
             }, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task CreateMigrationFileAsync(string path, byte[] bytes, CancellationToken token)
+    {
+        ManagedVaultMigration.EnsureContentPath(path);
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var root = _root ?? throw new IOException("Pasta indisponível.");
+            await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (File.Exists(Inside(root, path))) throw new IOException("O destino da migração mudou.");
+                WriteVerified(root, path, bytes, create: true);
+            }, token).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
     }

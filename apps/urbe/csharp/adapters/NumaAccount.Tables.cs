@@ -1,5 +1,6 @@
 using Ecosystem.Identity.Client;
 using Urbe.Client.Ui;
+using Urbe.Core;
 using Urbe.Core.Data.Typed;
 using Urbe.Core.Sync;
 
@@ -20,6 +21,45 @@ public sealed partial class MainView
     private NumaWorkspace? _workspace;
     private IUrbeVaultStorage? _localVault;
     private bool _mounting;
+    private sealed record PendingActivation(NumaDeviceLogin Device, NumaAccount Account,
+        IUrbeVaultStorage Storage, string Key, long Generation);
+    private PendingActivation? _pendingActivation;
+    private int _activationWakeQueued;
+
+    private bool ActivationMatches(PendingActivation pending) =>
+        _pendingActivation == pending && _device == pending.Device &&
+        pending.Device.AuthenticatedAccount == pending.Account &&
+        _vault == pending.Storage && _vault?.AtlasVaultSessionKey == pending.Key &&
+        _typedVaultKey == pending.Key && _tablesGeneration == pending.Generation &&
+        _snapshot is { IsReadOnly: false } && _accountTables == null && !_mounting;
+
+    private bool HasPendingActivation => _pendingActivation is { } pending && ActivationMatches(pending);
+
+    private bool TryResumeInitialActivation()
+    {
+        if (_pendingActivation is not { } pending) return false;
+        if (!ActivationMatches(pending)) { _pendingActivation = null; return false; }
+        if (!TableResumePaused && !_networkSignal.Offline && AccountStartup.IsCompleted && !pending.Device.Busy)
+            AccountStartup = ConnectAsync(pending.Key, pending.Generation, pending.Device,
+                requested: false, activate: true, resume: pending);
+        return true;
+    }
+
+    // This notification can arrive before the first cofre has a mounted lease.
+    // Coalesce hints and retry only the original authenticated account+folder intent.
+    private void WakeInitialActivation()
+    {
+        if (Volatile.Read(ref _pendingActivation) == null || Interlocked.Exchange(ref _activationWakeQueued, 1) != 0) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                await AccountStartup;
+                if (UrbeApp.ActiveView == this && _networkSignal.Connected) TryResumeInitialActivation();
+            }
+            finally { Volatile.Write(ref _activationWakeQueued, 0); }
+        });
+    }
 
     partial void DeviceVaultReady()
     {
@@ -33,12 +73,29 @@ public sealed partial class MainView
             StartVaultAccount();
     }
 
+    private bool CanConnectAccountOnboarding => (_device ?? DeviceLogin)?.Discovery is not null;
+
+    private async Task<bool> ConnectFirstRunAccountAsync()
+    {
+        _device ??= DeviceLogin;
+        if (_device is not { Discovery: not null } device || _snapshot is not { IsReadOnly: false } || _vault is null)
+            return false;
+        await AccountStartup;
+        if (_accountTables is not null && _workspace is not null) return true;
+        if (device.Busy) return false;
+        // Explicit first-run intent; no separate activation action, no upload of local folders.
+        await (AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: true));
+        return _workspace is not null && _accountTables is not null;
+    }
+
     partial void StartVaultAccount()
     {
+        if (TryResumeInitialActivation()) return;
         if (_device != null && _workspace == null)
             Editor.GetNoteSyncState = (_, _) => AccountNoteStatus.LocalOnly;
-        if (_device != null && !_mounting && _accountTables == null)
-            AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, _device, requested: false);
+        if (_device is { Busy: false } device && !_mounting && _accountTables == null && AccountStartup.IsCompleted &&
+            (device.HasSession || device.MayHaveStoredSession))
+            AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: false);
     }
 
     private IEnumerable<DialogItem> IdentityActions()
@@ -56,24 +113,44 @@ public sealed partial class MainView
         }
         var hasSession = device.HasSession;
         var stored = !hasSession && device.MayHaveStoredSession;
-        if (!hasSession && _workspace == null)
-            yield return new DialogItem(stored ? "Retomar Conta Abi" : "Entrar com a Conta Abi", Run: () =>
-                AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true));
-        if (hasSession && device.Discovery != null && _accountTables == null)
-            yield return new DialogItem("Ativar sincronização / abrir cofre", Detail: "Cria um cofre privado vazio somente se for seu primeiro acesso. Sua pasta local não será enviada.", Run: () =>
-                AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: true));
+        if (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null)
+            yield return new DialogItem(stored ? "Retomar Conta Abi" : "Conectar à Conta Abi",
+                Detail: "Conecta e sincroniza o cofre privado da conta. Sua pasta local não será enviada automaticamente.", Run: () =>
+                {
+                    if (device.Discovery != null && _snapshot is null) { ShowFirstRun(); return Task.CompletedTask; }
+                    if (device.Discovery != null && Customization.Device.Get(RecoveredLocalKey) == "1" && _workspace == null)
+                        return ConnectRecoveredLocalAsync(device);
+                    return AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: device.Discovery != null);
+                });
+        if (_workspace is { HasPhysicalContent: false } legacy && _accountTables != null && _localVault is IManagedNumaFolderHost)
+        {
+            yield return new DialogItem(legacy.HasPendingPhysicalMigration ? "Retomar cópia para a pasta Numa" : "Mover cofre para a pasta Numa",
+                Detail: "Copia seus arquivos, confere os dados e mantém o original.", Run: MigrateAccountToPhysicalAsync);
+            if (legacy.HasPendingPhysicalMigration)
+                yield return new DialogItem("Reiniciar cópia para a pasta Numa", Detail: "Preserva a tentativa anterior e cria uma nova cópia.", Run: async () =>
+                {
+                    if (_workspace != legacy || _mounting || !await Dialogs.ConfirmAsync("Criar outra cópia?", "O cofre original e a tentativa anterior serão mantidos.", "Criar nova cópia")) return;
+                    if (_workspace != legacy || _mounting) return;
+                    legacy.ArchivePendingMigration();
+                    await MigrateAccountToPhysicalAsync();
+                });
+        }
         if (hasSession || stored)
             yield return new DialogItem("Sair da Conta Abi neste aparelho", Detail: "Os arquivos locais permanecem no cofre.",
                 Run: async () =>
                 {
                     try
                     {
-                        if (_workspace != null && !await ReadyToLeaveWorkspaceAsync()) return;
+                        if (_workspace != null && !await ReadyToLeaveWorkspaceAsync(requirePhysicalCopy: false)) return;
+                        var previousTables = _accountTables;
                         var ending = device.SignOutAsync();
                         await CloseAccountTablesAsync();
                         if (_workspace != null) await ReturnToDeviceAsync();
                         await ending;
-                        ShowLifeNotice("Você saiu da Conta Abi neste aparelho.");
+                        if (previousTables?.PhysicalTablesStatus is { } physical &&
+                            physical != "Cópia de tabelas verificada na pasta Numa.")
+                            ShowLifeNotice("Você saiu da Conta Abi. As tabelas locais foram preservadas; a cópia na pasta Numa não foi confirmada.", ToastKind.Warning);
+                        else ShowLifeNotice("Você saiu da Conta Abi neste aparelho.");
                     }
                     catch (SessionException e) when (e.Code == "remote_revocation_unconfirmed")
                     { ShowLifeNotice("Sessão local encerrada. A revogação no servidor continua sem confirmação.", ToastKind.Warning); }
@@ -82,8 +159,41 @@ public sealed partial class MainView
                 });
     }
 
+    private async Task ConnectRecoveredLocalAsync(NumaDeviceLogin device)
+    {
+        if (_workspace != null || _mounting || Assistant.Running ||
+            UrbeApp.VaultStorageFactory?.Invoke() is not IManagedNumaFolderHost selected ||
+            !await ReadyToLeaveWorkspaceAsync()) return;
+        if (!await Dialogs.ConfirmAsync("Conectar a Conta Abi?",
+            "A pasta anterior fica guardada no aparelho, sem envio automático. Escolha onde o Numa criará a nova pasta da conta. Você poderá copiar arquivos e recuperar tabelas separadamente.", "Escolher pasta")) return;
+        var original = _vault;
+        var generation = _tablesGeneration;
+        _mounting = true;
+        bool ready = false;
+        try
+        {
+            // User explicitly chose a new installation's folder. A previous
+            // visible Numa tree cannot authorize or be silently adopted by this account.
+            VaultSnapshot? chosen = null;
+            try { chosen = await selected.RestoreManagedNumaFolderAsync(CancellationToken.None); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+            chosen ??= await selected.PickNewNumaFolderAsync(CancellationToken.None, replaceRemembered: true);
+            if (chosen == null || _vault != original || generation != _tablesGeneration || _workspace != null ||
+                Assistant.Running || !await ReadyToLeaveWorkspaceAsync()) return;
+            RetireStalePhysicalMount(selected);
+            await ShowVaultAsync(chosen);
+            Customization.Device.Set(RecoveredLocalKey, null);
+            ready = selected.IsConnected && _snapshot is { IsReadOnly: false };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException)
+        { ShowLifeNotice("Não foi possível criar a pasta Numa. A pasta anterior continua guardada.", ToastKind.Warning); }
+        finally { _mounting = false; }
+        if (ready) await (AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: true));
+    }
+
     partial void EndVaultAccount()
     {
+        _pendingActivation = null;
         DetachAccountNotes();
         var previous = _accountConnection;
         _accountConnection = null;
@@ -95,8 +205,11 @@ public sealed partial class MainView
         HttpRequestException or TimeoutException or TaskCanceledException { InnerException: TimeoutException }
         or SessionException { Code: "issuer_unavailable" or "discovery_unavailable" };
 
-    private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested, bool activate = false)
+    private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested, bool activate = false,
+        PendingActivation? resume = null)
     {
+        if (resume != null && !ActivationMatches(resume)) return;
+        if (requested && activate) _pendingActivation = null;
         bool SameVault() => generation == _tablesGeneration && key == _typedVaultKey &&
             key == _vault?.AtlasVaultSessionKey && _snapshot is { IsReadOnly: false };
         CancellationTokenSource? connection = null;
@@ -109,16 +222,23 @@ public sealed partial class MainView
             bool offline = false;
             try
             {
-                if (!await device.ConnectAsync(requested)) return;
+                if (!await device.ConnectAsync(requested, restoreOnly: !requested)) return;
+                if (resume != null && !ActivationMatches(resume)) return;
                 if (requested) ShowLifeNotice("Conta Abi conectada.");
                 if (_accountTables != null || generation != _tablesGeneration) return;
+                if (requested && activate && selection == null && SameVault() && key != null &&
+                    _vault is { } local && device.AuthenticatedAccount is { } account)
+                    _pendingActivation = new(device, account, local, key, generation);
                 if (device.Discovery != null)
                 {
                     // A local folder stays local. Auto-open only a new device or a selection
                     // previously confirmed in this device's authenticated session store.
-                    if (_snapshot != null && _workspace == null && !requested && selection == null) return;
+                    if (_snapshot != null && _workspace == null && !requested && selection == null && resume == null) return;
+                    if (activate && selection == null && (!HasPendingActivation || _networkSignal.Offline)) return;
                     host = await device.DiscoverAsync(CancellationToken.None, activate);
                     if (generation != _tablesGeneration || _accountTables != null) return;
+                    // Success and definitive refusal both conclude the POST intent.
+                    if (activate) _pendingActivation = null;
                     if (host == null)
                     {
                         device.RememberSelection(null);
@@ -142,6 +262,15 @@ public sealed partial class MainView
             {
                 workspace = discovery.Workspace(expected);
                 if (_workspace != null && _workspace != workspace) throw new NumaScopeChangedException();
+                if (_workspace != null && !workspace.MatchesMountedStorage(_vault))
+                {
+                    if (!workspace.HasPhysicalContent) throw new NumaScopeChangedException();
+                    // Recover from a failed post-pointer visual transition. The old
+                    // storage must never be allowed to bind the confirmed queue.
+                    RetireStalePhysicalMount(_localVault);
+                    key = _typedVaultKey;
+                    generation = _tablesGeneration;
+                }
                 if (_workspace == null)
                 {
                     if (!await MountWorkspaceAsync(workspace, generation,
@@ -150,7 +279,8 @@ public sealed partial class MainView
                     generation = _tablesGeneration;
                 }
             }
-            if (string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null) return;
+            if (string.IsNullOrEmpty(key) || !SameVault() || _store == null || _accountTables != null ||
+                (workspace != null && !workspace.MatchesMountedStorage(_vault))) return;
             connection = host == null ? new CancellationTokenSource()
                 : CancellationTokenSource.CreateLinkedTokenSource(host.Account.SignedOut, host.OfflineGrantEnd);
             _accountConnection = connection;
@@ -180,13 +310,14 @@ public sealed partial class MainView
 
             var documents = workspace == null ? null : new BoundDocuments(workspace.Queue, workspace.Owner,
                 expected.VaultId, expected.HistoryGeneration!, (delta, known, conflict, token) =>
-                    ApplyAccountNote(workspace, delta, known, conflict, token));
+                    ApplyAccountNote(workspace, delta, known, conflict, token), _vault as IPhysicalTypedSnapshotStorage);
             // Bind closes the previous lease. Do not let that cleanup cancel this pending one.
             _accountConnection = null;
             bound = await BindAccountTablesAsync(key, new(expected.Scope, expected.Origin, Read, documents),
                 lifetime, sendOnCommit: true);
             if (!bound) return;
             _accountConnection = connection;
+            if (_firstRun is { IsVisible: true, IsConnectingAccount: false } && workspace != null) _firstRun.CompleteAccountSetup();
             if (workspace != null && host != null)
             {
                 try { device.RememberSelection(host); }
@@ -202,8 +333,13 @@ public sealed partial class MainView
                     await SyncAccountTablesAsync(tables, automatic: false);
             }
         }
+        catch (Exception ex) when (activate && TemporaryFailure(ex) && HasPendingActivation)
+        {
+            ShowLifeNotice("Conta conectada. A sincronização será retomada quando a conexão voltar.", ToastKind.Warning);
+        }
         catch (NumaScopeChangedException)
         {
+            if (activate) _pendingActivation = null;
             if (generation == _tablesGeneration && _accountTables == null)
             {
                 try { device.RememberSelection(null); }
@@ -216,6 +352,7 @@ public sealed partial class MainView
             UnauthorizedAccessException or InvalidDataException or
             SessionException or System.Text.Json.JsonException or InvalidOperationException or DataStoreException)
         {
+            if (activate) _pendingActivation = null;
             if (generation == _tablesGeneration && connection?.IsCancellationRequested != true)
                 ShowLifeNotice("Conta Abi indisponível. Os dados locais continuam acessíveis.", ToastKind.Warning);
         }

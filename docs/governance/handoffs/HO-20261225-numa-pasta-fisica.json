@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-numa-pasta-fisica",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T20:37:16Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent",
+    "session": "S1 · pasta física Numa e recuperação local, execução delegada"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/numa-physical-safety",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility"
+    ],
+    "reason": "Altera a localização do conteúdo do cofre e a jornada de ativação do cliente. Preserva autorização, credenciais, fila, histórico, fonte local e compatibilidade de identidade de instalação. Não altera política do servidor, portão, estágio, chaves ou versão; revisão combinada obrigatória."
+  },
+  "files_changed": [
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Managed.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Migration.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.PhysicalTables.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FirstRunView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FolderVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountAttachments.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountNoteMoves.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.DiskMirror.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.FirstRun.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Session.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ManagedNumaFolder.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ManagedVaultMigration.cs",
+    "apps/urbe/csharp/src/Urbe.Client/PhysicalTableSnapshot.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountFirstRunUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedAccountWorkspaceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedNumaFolderTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PhysicalTableSnapshotTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/Urbe.Client.Tests.csproj",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/handoffs/HO-20261225-numa-pasta-fisica.json"
+  ],
+  "work_completed": [
+    "DECISÃO: a DEC-0080 A autoriza a primeira emissão autônoma pelo servidor após ação explícita do titular. A orientação de produto de 25/12, 16h02–16h05 BRT, registrada no complemento do ADR-0061, exige escolha de pasta real no dispositivo e a ação Conectar, seguida de sincronização automática. Não cria nova concessão ou decisão de autorização.",
+    "FATO OBSERVADO: o candidato cria pasta Numa/Local via SAF persistente do provedor local e usa filhos físicos de conta distintos com associação privada exata, IDs opacos e testemunha de criação não secreta. Nomes/IDs sem associação não são aceitos. A escolha de pasta não abre o navegador nem inicia emissão; Conectar após sessão verificada usa POST idempotente, recuperação passiva usa GET. Falha transitória pode repetir a intenção apenas na mesma instância autenticada, seleção e geração; revogação/recusa/troca interrompem.",
+    "FATO OBSERVADO: o cofre privado anterior não é movido por login. A ação explícita de migração drena sessão e edições, copia e confirma notas, anexos, metadados e pastas, gera snapshot portátil de tabelas, verifica de novo os bytes sem cache, troca atomicamente a seleção privada e impede vincular a origem antiga à fila ativa após o ponteiro mudar. Origem, fila e tentativa interrompida permanecem preservadas.",
+    "FATO OBSERVADO: os dados tipados geram cópias físicas imutáveis, verificadas por hash e com recibo privado; motor, réplica de conta, operação pendente, ID de operação, cursor, tokens e autoridade não saem da área privada. Dreno ordenado não descarta cópia em trânsito; a edição privada durável e a confirmação física têm estados distintos. Retirada de acesso não fica condicionada a uma cópia bem-sucedida.",
+    "FATO OBSERVADO: em reinstalação, abrir pasta antiga é opção somente local, sem adoção de cofre ou conta. Recuperar snapshot portátil valida formato, tamanho e hash e exige destino local vazio e escolha explícita. Nenhum arquivo compartilhado reconstrói fila, autenticação ou grants.",
+    "FATO OBSERVADO: estado do código efetivamente testado ee4b00d9a1cac543bfc47b4dc5a7730cd610f52d; árvore Git b37eb20f183043945dbba11e9f36c8cbdf7822b1, subárvore apps/urbe/csharp bd7501f990cda87328ffa08d3697a173d1924703. Este handoff e os dois ADRs são apenas documentação posterior; não alteram os bytes de código testados nem a versão da beta."
+  ],
+  "verification": [
+    {
+      "check": "Perfil Conta Abi Release e regressões focais da pasta Numa",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK .NET 10.0.405 e pacote imutável Ecosystem.Identity.Client.0.1.0 SHA-256 303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81; build 0 erros/0 warnings. 46/46 testes selecionados PASS: 8 provisionamento; 9 workspace/migração (interrupção, destino divergente, falha de tabelas, falha visual pós-ponteiro, arquivo modificado mantendo tamanho/mtime); 10 gerações/recuperação/dreno de tabelas; 19 regressões de conta, notas/anexos, importação, restore beta e primeira abertura. Testes headless e providers de teste; eventos de rede simulados. Não é prova de dispositivo. Árvore local testada e preservada no patch/handoff original (não publicada no histórico do GitHub): ee4b00d9a1cac543bfc47b4dc5a7730cd610f52d."
+    },
+    {
+      "check": "Urbe.Core: ownership, idle e arquivos de dados tipados",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build Release 0 erros/0 warnings. 51/51 testes selecionados PASS: TypedSyncAccountOwnershipTests 35, TypedSyncIdleTests 7, VaultArchiveTypedDataTests 9. Sem servidor de produção, sem escrever dados do titular. Árvore local testada e preservada no patch/handoff original (não publicada no histórico do GitHub): ee4b00d9a1cac543bfc47b4dc5a7730cd610f52d."
+    },
+    {
+      "check": "Composição normal sem Conta Abi",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build normal Release 0 erros/0 warnings; 1/1 teste de configuração inicial legado PASS. Árvore local testada e preservada no patch/handoff original (não publicada no histórico do GitHub): ee4b00d9a1cac543bfc47b4dc5a7730cd610f52d."
+    },
+    {
+      "check": "Verificação de tipos dos fontes AndroidVaultStorage da candidata",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compilação dos arquivos AndroidVaultStorage*.cs contra Mono.Android.Ref 36.1.2 oficial, pacote Microsoft.Android.Ref SHA-256 219adb33c965dc55a97bec397f8a4a5265c373e4c021f23bf6862074a7b2cf. 0 erros/0 warnings, usando apenas tipo MainActivity simulado no pequeno harness. Não é build de APK, assinatura, instalação nem acesso real a SAF. Não mistura DEVICE com verificação de tipos. Árvore local testada e preservada no patch/handoff original (não publicada no histórico do GitHub): ee4b00d9a1cac543bfc47b4dc5a7730cd610f52d."
+    }
+  ],
+  "known_issues": [
+    "Não houve APK completo do candidato, assinatura, publicação, execução em Android físico nem ensaio do SAF real. A prova de Sync em Numa 2.0.1 público pertence à revisão anterior, não a este candidato. Permanecem sem comprovação no candidato a atualização em aparelho, duas sessões instaladas, retomada de sessão e sincronização de notas/tabelas/anexos offline e depois da reconexão. NN-017: não apresentar resultado local como DEVICE.",
+    "A pasta gerenciada exige provedor local Android com permissão SAF persistente. O limite de recuperação de um snapshot portátil é 128 MiB; não houve ensaio de escala de migração de cofres grandes ou morte de processo/desinstalação antes do recibo físico. Cópia física pendente ou recusada não equivale a recuperação garantida após remover dados privados. Abrir arquivos anteriores é somente local; recuperação de tabela exige destino local vazio.",
+    "A recuperação portátil não reconstitui operações pendentes de conta, revogações, cursores ou autoridade. A criptografia de conteúdo visível no gerenciador de arquivos não foi implementada; a proteção desses arquivos depende do armazenamento e permissões do dispositivo. A saída de conta não apaga arquivos locais.",
+    "A integração deve reconciliar a main efetiva, a frente Q6 e o guard de templates em andamento. Nenhuma versão beta, patchnotes de lançamento ou catálogo foi alterado neste candidato; a versão monotônica deve ser definida no combinado após a integração Q6, não por este handoff.",
+    "A identidade do commit local de teste está preservada em texto; o campo tested_commit opcional não referencia SHA indisponível no histórico remoto após reconciliação por nova árvore. As verificações da árvore combinada constam do handoff independente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Reconciliar semântica e arquivos com a main atual e as frentes Numa em integração. Executar a validação combinada oficial nos dois perfis de cliente, Core e verificações de consistência; não apresentar testes da árvore ee4b00d9 como resultado do commit combinado.",
+    "Coordenar a próxima versão monotônica e notas de release com Q6 e guard de templates; não publicar APK manual, não alterar chave, certificado, estágio ou política de integração.",
+    "Compilar e verificar APK Android real pelo fluxo oficial; inspecionar picker SAF, permissão persistente, migração sem perda do Numa já instalado, recuperação local após reinstalação, criação offline de nota/tabela/anexo, reconexão e sincronização em duas sessões. Informar claramente o que foi observado em aparelho e o que segue pendente.",
+    "Manter S1 (#1107) em revisão: este incremento não conclui todos os aceites operacionais de S1 nem substitui a avaliação de backup/restauração independente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/responses/DEC-0080.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Conta e Sync mantêm autoridade única para identidade e vínculo; seleção, fila e recibos privados. Snapshots no dispositivo são projeções portáteis verificadas, não outbox ou grant."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Pasta local, edição e recuperação permanecem disponíveis sem rede e sem identidade Hub; conectar à Conta Abi é ação explícita."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Reutiliza POST existente, GET passivo e perfil Sync já provado; sem alterar contrato público, endpoint, esquema ou porta."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Diff, testes e SHA exatos no handoff; publicação e integração não alegadas."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "DEC-0080 A preservada; direção de primeira abertura e pasta física registrada no complemento ADR-0061."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Complementos documentam escopo autorizado e extensão candidata do armazenamento; ADR-0055 continua proposto, sem aprovar G2 ou mudar decisão de banco."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Nenhuma mudança de número de versão, canal, assinatura ou estágio; coordenação de Numa independente e reconciliação com Q6 antes de lançamento."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum vínculo inferido de arquivo, URI ou identidade local; revogação interrompe retomada; testemunha não é credencial. Sem reemissão automática após recusa ou geração desconhecida."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Resultados descritos como automatizados/headless ou typecheck; ausência de APK, publicação e DEVICE explicitada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "98 testes selecionados PASS na árvore indicada; estado review até integração combinada e verificação real. Nenhuma conclusão S1 por contagem de testes."
+    },
+    {
+      "id": "NN-019",
+      "evidence": "Associação privada exata do cofre usa IDs opacos e testemunha criada pelo app; troca do ponteiro preserva sujeito, vínculo, geração e fila; não altera identidade do pacote."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reusa host Android e motor de dados do Product; nenhum novo runtime, dependência nativa ou extração de plataforma."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "managed-local-content-tree",
+      "status": "product-specific",
+      "rationale": "O comportamento de pasta física, cofre e metadados pertence à jornada Numa; não existe segundo consumidor provado nem contrato de plataforma separado."
+    },
+    {
+      "subject": "portable-typed-table-snapshot",
+      "status": "product-specific",
+      "rationale": "É representação portátil do modelo tipado Numa e seu motor privado; não generaliza autoridade, replicação ou formato para outros Products."
+    }
+  ],
+  "cost": "Sem serviço novo, custo pago ou assinatura adicional. Testes locais em SDK existente; não publicado."
+}

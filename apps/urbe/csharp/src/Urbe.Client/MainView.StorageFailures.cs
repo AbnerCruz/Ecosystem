@@ -29,10 +29,12 @@ public sealed partial class MainView
     /// Runs <paramref name="write"/>. When it fails, <paramref name="happened"/> looks at the disk: if the write is there,
     /// it counts as done. Otherwise "<paramref name="failure"/>" says why, with Tentar de novo. False when the person closes it.
     /// </summary>
-    private async Task<bool> WriteOrAskAsync(string failure, Func<Task> write, Func<Task<bool>> happened)
+    private async Task<bool> WriteOrAskAsync(string failure, Func<Task> write, Func<Task<bool>> happened,
+        Func<bool>? stillCurrent = null)
     {
         while (true)
         {
+            if (stillCurrent is not null && !stillCurrent()) return false;
             try
             {
                 await write();
@@ -40,7 +42,9 @@ public sealed partial class MainView
             }
             catch (Exception error)
             {
+                if (stillCurrent is not null && !stillCurrent()) return false;
                 if (await happened()) return true;
+                if (stillCurrent is not null && !stillCurrent()) return false;
                 if (!await Dialogs.ConfirmAsync(failure, StorageProblems.Explain(error) + "\n\nNada foi alterado no vault.", "Tentar de novo", cancel: "Fechar"))
                     return false;
             }

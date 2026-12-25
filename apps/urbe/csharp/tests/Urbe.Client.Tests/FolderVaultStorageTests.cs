@@ -64,6 +64,37 @@ public sealed class FolderVaultStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task ExplicitDirectoryCreationStaysInCapturedSessionAndDoesNotWeakenApprovedCopy()
+    {
+        var folder = Vault;
+        var storage = new FolderVaultStorage(_ => Task.FromResult<string?>(folder), Selection);
+        Assert.NotNull(await storage.PickAsync(Ct));
+        var key = Assert.IsType<string>(storage.AtlasVaultSessionKey);
+        var destination = "Publicações/Portfólio";
+        await storage.CreateDirectoryInSessionAsync(key, destination, Ct);
+        await storage.CreateDirectoryInSessionAsync(key, destination, Ct); // idempotent, not a renamed duplicate
+        Assert.True(Directory.Exists(Path.Combine(Vault, "Publicações", "Portfólio")));
+        await storage.CreateInSessionAsync(key, destination + "/Texto.md", "texto", Ct);
+        Assert.Equal("texto", File.ReadAllText(Path.Combine(Vault, "Publicações", "Portfólio", "Texto.md")));
+        await Assert.ThrowsAnyAsync<IOException>(() => storage.CreateInSessionAsync(key, "Ausente/Nota.md", "x", Ct));
+        Assert.False(Directory.Exists(Path.Combine(Vault, "Ausente")));
+        await Assert.ThrowsAnyAsync<IOException>(() => storage.CreateDirectoryInSessionAsync(key, "Comece.md/Subpasta", Ct));
+        if (!OperatingSystem.IsWindows())
+        {
+            var outside = Directory.CreateDirectory(Path.Combine(_dir, "externa")).FullName;
+            Directory.CreateSymbolicLink(Path.Combine(Vault, "Atalho"), outside);
+            await Assert.ThrowsAnyAsync<IOException>(() => storage.CreateDirectoryInSessionAsync(key, "Atalho/Subpasta", Ct));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(outside));
+        }
+        var before = Directory.GetFileSystemEntries(Vault);
+        folder = Directory.CreateDirectory(Path.Combine(_dir, "outro")).FullName;
+        Assert.NotNull(await storage.PickAsync(Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.CreateDirectoryInSessionAsync(key, "Outra", Ct));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder));
+        Assert.Equal(before.Order(StringComparer.Ordinal), Directory.GetFileSystemEntries(Vault).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task ReadAllFilesReturnsEveryFileAndTheFolderName()
     {
         var storage = Storage();

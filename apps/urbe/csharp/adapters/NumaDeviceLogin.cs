@@ -46,6 +46,8 @@ public sealed class NumaDeviceLogin
     internal bool CanCancel => _opening != null && !_signingOut;
     private bool _resumed;
     internal bool HasSession => _resumed && _session?.SignedIn == true;
+    // In-memory identity only; a sign-out or account replacement cannot resume the intent.
+    internal NumaAccount? AuthenticatedAccount => !_signingOut && _session is { SignedIn: true } account ? account : null;
     internal MessagesInbox? CurrentMessages => HasSession && !_signingOut && _messages is { IsActive: true } session
         ? session.Inbox : null;
 

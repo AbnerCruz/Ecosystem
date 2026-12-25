@@ -167,4 +167,16 @@ public sealed class FormsTests
         Assert.Equal("2000-01-01 {{data}}", output);
     }
 
+    [Fact]
+    public void DraftKeysSeparateEqualNamedVaultsAndDestinationFoldersAndLegacy()
+    {
+        var first = FormDraftStore.ScopedTemplateKey("/first/Notas", "Modelos/Ficha.md", "P/Nota.md");
+        var second = FormDraftStore.ScopedTemplateKey("/second/Notas", "Modelos/Ficha.md", "P/Nota.md");
+        var otherFolder = FormDraftStore.ScopedTemplateKey("/first/Notas", "Modelos/Ficha.md", "Q/Nota.md");
+        Assert.NotEqual(first, second);
+        Assert.NotEqual(first, otherFolder);
+        Assert.NotEqual(first, FormDraftStore.Key("Notas", "Modelos/Ficha.md", "Nota"));
+        Assert.DoesNotContain("Notas", first);
+        Assert.Equal(first, FormDraftStore.ScopedTemplateKey("/first/Notas", "Modelos/Ficha.md", "P/Nota.md"));
+    }
 }

@@ -5,6 +5,14 @@ namespace Urbe.Core;
 public sealed class FormDraftStore(IAssistantStorage storage)
 {
     public static string Key(string vault, string path, string title) => "form-template-" + FormSession.Hash(vault + "\0" + path + "\0" + title) + ".json";
+    /// <summary>Private draft identity: use the native vault session key, not the visible folder name;
+    /// include the complete target path. Legacy name-only keys are intentionally never adopted.</summary>
+    public static string ScopedTemplateKey(string vaultSessionKey, string templatePath, string destinationPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultSessionKey);
+        return "form-template-v2-" + FormSession.Hash(vaultSessionKey + "\0" + templatePath + "\0" + destinationPath) + ".json";
+    }
+
     public FormSession LoadOrCreate(string key, FormDefinition definition, string source) => LoadOrCreate(key, definition, source, out _);
 
     /// <summary>

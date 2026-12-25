@@ -10,7 +10,7 @@ namespace Urbe.AndroidHost;
 
 /// <summary>Native Android SAF host, extracted from the already-tested MAUI AndroidVaultHost.
 /// The authority is the user's physical folder; no hidden app copy of notes.</summary>
-public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreTreeHost
+public sealed partial class AndroidVaultStorage : IAccountFileStorage, IManagedNumaFolderHost, IRestoreTreeHost
 {
     private const string PreferenceKey = "urbe.native.android.vault.tree.v1";
     private const string DirectoryMime = "vnd.android.document/directory";
@@ -30,15 +30,15 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     /// <summary>The bytes of a listed file: from the cache when nothing about it changed, else read and kept.</summary>
     private static byte[] ReadListed(AndroidUri uri, Entry entry)
     {
-        if (entry.Modified > 0 && entry.Size >= 0 && FileCache.TryGetValue(entry.DocumentId, out var hit) &&
+        if (entry.Modified > 0 && entry.Size >= 0 && FileCache.TryGetValue(uri.ToString()!, out var hit) &&
             hit.Size == entry.Size && hit.Modified == entry.Modified && hit.Bytes.LongLength == entry.Size)
             return hit.Bytes;
         var bytes = ReadBytes(uri);
         // only notes-sized files are kept (images and media are read again), so the cache stays small
         if (entry.Modified > 0 && bytes.LongLength == entry.Size && bytes.LongLength <= 512 * 1024 &&
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - entry.Modified > 3000)
-            FileCache[entry.DocumentId] = (entry.Size, entry.Modified, bytes);
-        else FileCache.TryRemove(entry.DocumentId, out _);
+            FileCache[uri.ToString()!] = (entry.Size, entry.Modified, bytes);
+        else FileCache.TryRemove(uri.ToString()!, out _);
         return bytes;
     }
     /// <summary>
@@ -69,7 +69,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     /// <summary>The folder for ImportTransaction: every file (attachments and .urbe too), under the host's lock.</summary>
     private sealed class Importer(AndroidVaultStorage host) : IImportStorage
     {
-        private AndroidUri Tree => host._tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+        private AndroidUri Tree => host.CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
 
         public async ValueTask<IAsyncDisposable> AcquireExclusiveAsync(CancellationToken cancellationToken)
         {
@@ -81,7 +81,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         {
             public ValueTask DisposeAsync()
             {
-                try { if (host._tree is { } tree) host._baseline = Snapshot(ReadFiles(tree, CancellationToken.None)); }
+                try { if (host.CurrentTree() is { } tree) host._baseline = Snapshot(ReadFiles(tree, CancellationToken.None)); }
                 finally { host._gate.Release(); }
                 return ValueTask.CompletedTask;
             }
@@ -113,6 +113,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
 
     public async Task<VaultSnapshot?> PickAsync(CancellationToken cancellationToken = default)
     {
+        if (_fixedScope != null) return await OpenFixedScopeAsync(cancellationToken);
         var activity = MainActivity.Current
             ?? throw new InvalidOperationException("A Activity do Numa ainda não está pronta.");
         var pending = new TaskCompletionSource<AndroidUri?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -133,8 +134,9 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
             _listing = listing;
             _folderListing = folders;
             _tree = selected;
+            _managedLocalScope = null;
             _baseline = Snapshot(files);
-            Preferences.Edit()?.PutString(PreferenceKey, selected.ToString())?.Apply();
+            Preferences.Edit()?.PutString(PreferenceKey, selected.ToString())?.Remove(ManagedPreferenceKey)?.Apply();
             return snapshot;
         }
         finally { _gate.Release(); }
@@ -143,6 +145,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     public async Task<VaultSnapshot?> RestoreAsync(CancellationToken cancellationToken = default)
     {
         if (IsConnected) return null;
+        if (_fixedScope != null) return await OpenFixedScopeAsync(cancellationToken);
         var stored = Preferences.GetString(PreferenceKey, string.Empty);
         if (string.IsNullOrWhiteSpace(stored)) return null;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -150,6 +153,8 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         {
             var selected = AndroidUri.Parse(stored)
                 ?? throw new IOException("Pasta Android anteriormente selecionada é inválida.");
+            var remembered = ReadManagedPreference();
+            if (remembered != null && !ValidateScope(remembered).Equals(selected)) throw new IOException("A seleção da pasta Numa não foi confirmada.");
             var listing = new List<string>();
             var folders = new List<string>();
             var files = await Task.Run(() => ReadFiles(selected, cancellationToken, listing: listing, folders: folders), cancellationToken).ConfigureAwait(false);
@@ -157,6 +162,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
             _listing = listing;
             _folderListing = folders;
             _tree = selected;
+            _managedLocalScope = remembered;
             _baseline = Snapshot(files);
             return snapshot;
         }
@@ -165,6 +171,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
 
     public Task<string?> PeekTextAsync(string path, CancellationToken cancellationToken = default)
     {
+        if (_fixedScope != null && _tree is null) return Task.FromResult<string?>(null);
         var stored = _tree?.ToString() ?? Preferences.GetString(PreferenceKey, string.Empty);
         if (string.IsNullOrWhiteSpace(stored)) return Task.FromResult<string?>(null);
         // one file of the remembered folder, outside the gate: the whole reading may start meanwhile
@@ -172,7 +179,9 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         {
             try
             {
-                if (AndroidUri.Parse(stored) is not { } tree || FindDocument(tree, path) is not { } uri) return null;
+                if (AndroidUri.Parse(stored) is not { } tree) return null;
+                if (_fixedScope == null && ReadManagedPreference() is { } remembered && !ValidateScope(remembered).Equals(tree)) return null;
+                if (FindDocument(tree, path) is not { } uri) return null;
                 return new UTF8Encoding(false, true).GetString(ReadBytes(uri)).TrimStart('\uFEFF');
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or DecoderFallbackException or Java.Lang.Exception or ArgumentException) { return null; }
@@ -184,7 +193,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_tree is not { } tree) return null;
+            if (CurrentTree() is not { } tree) return null;
             var listing = new List<string>();
             var folders = new List<string>();
             var files = await Task.Run(() => ReadFiles(tree, cancellationToken, listing: listing, folders: folders), cancellationToken).ConfigureAwait(false);
@@ -203,7 +212,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     /// </summary>
     public async Task<VaultSnapshot?> ReloadQuietlyAsync(CancellationToken cancellationToken = default)
     {
-        if (_tree is not { } tree) return null;
+        if (CurrentTree() is not { } tree) return null;
         long generation = Interlocked.Read(ref _generation);
         var listing = new List<string>();
         var folders = new List<string>();
@@ -250,7 +259,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             if (_baseline is null) throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
@@ -282,16 +291,59 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     public Task SaveExistingTextFileAsync(string path, string content, CancellationToken cancellationToken = default) =>
         WriteTextFileAsync(path, content, create: false, cancellationToken);
 
-    public async Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
+    public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) =>
+        CreateDirectoryCoreAsync(path, cancellationToken);
+
+    public Task CreateDirectoryInSessionAsync(string vaultKey, string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultKey);
+        return CreateDirectoryCoreAsync(path, cancellationToken, vaultKey);
+    }
+
+    private async Task CreateDirectoryCoreAsync(string path, CancellationToken cancellationToken, string? vaultKey = null)
     {
         IUrbeVaultStorage.EnsureWritableFolderPath(path);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            if (vaultKey is not null && !string.Equals(vaultKey, tree.ToString(), StringComparison.Ordinal))
+                throw new InvalidOperationException("O cofre selecionado mudou. A pasta não foi criada.");
             if (_baseline is null) throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (vaultKey is not null)
+                {
+                    // A provider may normalize names, create a sibling, or return an alias.
+                    // A scoped caller accepts only the unique, named directory under the actual parent.
+                    var scopedParent = Root(tree);
+                    var ancestors = new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        DocumentsContract.GetDocumentId(scopedParent) ?? throw new IOException("Pasta sem identidade.")
+                    };
+                    foreach (var segment in Segments(path))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var before = Children(tree, scopedParent).ToArray();
+                        var matching = before.Where(x => string.Equals(x.Name, segment, StringComparison.Ordinal)).ToArray();
+                        if (matching.Length > 1) throw new IOException("Nome ambíguo na pasta do vault: " + segment);
+                        string id;
+                        if (matching.Length == 0)
+                        {
+                            var created = DocumentsContract.CreateDocument(Resolver, scopedParent, DirectoryMime, segment)
+                                ?? throw new IOException("Não foi possível criar a pasta " + segment);
+                            id = DocumentsContract.GetDocumentId(created) ?? throw new IOException("Pasta sem identidade.");
+                            if (before.Any(x => x.DocumentId == id)) throw new IOException("O provedor retornou uma pasta existente.");
+                        }
+                        else id = matching[0].DocumentId;
+                        var observed = Children(tree, scopedParent).Where(x => string.Equals(x.Name, segment, StringComparison.Ordinal)).ToArray();
+                        if (observed.Length != 1 || observed[0].DocumentId != id || observed[0].MimeType != DirectoryMime || !ancestors.Add(id))
+                            throw new IOException("A pasta aprovada não passou na verificação: " + segment);
+                        scopedParent = DocumentUri(tree, id);
+                    }
+                    return;
+                }
                 // a segment that exists as a file is refused (EnsureDirectory would walk into it)
                 var parent = Root(tree);
                 foreach (var segment in Segments(path))
@@ -312,7 +364,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     {
         get
         {
-            if (_tree is not { } tree) return null;
+            if (CurrentTree() is not { } tree) return null;
             try
             {
                 using var cursor = Resolver.Query(Root(tree), [DisplayNameColumn], null, null, null);
@@ -327,7 +379,11 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            // A physical copy/restore proof must not reuse a folder enumeration
+            // or file cache from UI opening. The provider may retain size/mtime.
+            _folderListing = null;
+            _listing = null;
             return await Task.Run(() => ReadFiles(tree, cancellationToken, includeAll: true), cancellationToken).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
@@ -338,7 +394,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             // the walk that just read the vault listed it already (once: later the folder may have changed)
             if (Interlocked.Exchange(ref _listing, null) is { } fresh) return fresh;
             return await Task.Run(() =>
@@ -367,7 +423,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             // the walk that just read the vault found them already (once: later the folder may have changed)
             if (Interlocked.Exchange(ref _folderListing, null) is { } fresh) return fresh;
             return await Task.Run(() =>
@@ -399,7 +455,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
@@ -435,7 +491,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
@@ -454,7 +510,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
@@ -499,7 +555,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_tree is not { } tree) return null;
+            if (CurrentTree() is not { } tree) return null;
             return await Task.Run(() =>
             {
                 AndroidUri? uri;
@@ -541,7 +597,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_tree is not { } tree) return null;
+            if (CurrentTree() is not { } tree) return null;
             try { return await Task.Run(() => FindDocument(tree, path), cancellationToken).ConfigureAwait(false); }
             catch (InvalidDataException) { return null; }
         }
@@ -554,7 +610,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_tree is not { } tree) return false;
+            if (CurrentTree() is not { } tree) return false;
             AndroidUri? uri;
             try { uri = await Task.Run(() => FindDocument(tree, path), cancellationToken).ConfigureAwait(false); }
             catch (InvalidDataException) { return false; }
@@ -579,7 +635,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_tree is not { } tree) return false;
+            if (CurrentTree() is not { } tree) return false;
             AndroidUri? uri;
             try { uri = await Task.Run(() => FindDocument(tree, path), cancellationToken).ConfigureAwait(false); }
             catch (InvalidDataException) { return false; }
@@ -605,7 +661,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             if (_baseline is null) throw new InvalidOperationException("Reabra a pasta do vault.");
             return await Task.Run(() =>
             {
@@ -635,7 +691,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             if (vaultKey is not null && !string.Equals(vaultKey, tree.ToString(), StringComparison.Ordinal))
                 throw new InvalidOperationException("O cofre selecionado mudou. A nota não foi criada.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
@@ -694,7 +750,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             var files = await Task.Run(() => Known(tree, baseline, [from]), cancellationToken).ConfigureAwait(false);
             var (source, bytes, caseOnly) = IUrbeVaultStorage.PlanMove(files, from, to);
@@ -745,7 +801,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             var files = await Task.Run(() => Known(tree, baseline, [path, LegacyTrash.Path]), cancellationToken).ConfigureAwait(false);
             var (source, trashPath, trashBytes) = IUrbeVaultStorage.PlanTrash(files, path, trashJson);
@@ -776,7 +832,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             var files = await Task.Run(() => Known(tree, baseline, [.. paths, LegacyTrash.Path]), cancellationToken).ConfigureAwait(false);
             var (sources, trashPath, trashBytes) = IUrbeVaultStorage.PlanTrashMany(files, paths, trashJson);
@@ -840,7 +896,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var tree = _tree ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
             var baseline = _baseline ?? throw new InvalidOperationException("Reabra a pasta do vault.");
             var (target, plannedBytes) = plan([.. baseline.Values]);
             // only the file written is checked against the disk (it was planned on what is known of it)
@@ -868,7 +924,8 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
     private sealed record Entry(string Name, string DocumentId, string MimeType, long Size = -1, long Modified = 0);
 
     private static AndroidUri Root(AndroidUri tree) =>
-        DocumentsContract.BuildDocumentUriUsingTree(tree, DocumentsContract.GetTreeDocumentId(tree))
+        DocumentsContract.BuildDocumentUriUsingTree(tree, tree.PathSegments?.Count == 4
+            ? DocumentsContract.GetDocumentId(tree) : DocumentsContract.GetTreeDocumentId(tree))
         ?? throw new IOException("Não foi possível acessar a raiz da pasta selecionada.");
 
     private static IReadOnlyList<Entry> Children(AndroidUri tree, AndroidUri parent)
@@ -916,12 +973,17 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         void Walk(AndroidUri dir, string prefix, int depth, bool hidden)
         {
             token.ThrowIfCancellationRequested();
-            if (DocumentsContract.GetDocumentId(dir) is { } id && !visited.Add(id)) return;
+            if (DocumentsContract.GetDocumentId(dir) is { } id && !visited.Add(id))
+            {
+                if (includeAll) throw new InvalidDataException("Identidades duplicadas ao conferir os arquivos.");
+                return;
+            }
 
             foreach (var entry in Children(tree, dir))
             {
                 token.ThrowIfCancellationRequested();
 
+                if (prefix.Length == 0 && entry.Name == WitnessName && tree.PathSegments?.Count == 4) continue;
                 if (prefix.Length == 0 && entry.Name == DocumentTreeRestore.Pending)
                     throw new InvalidDataException("Restauração incompleta. Escolha outro cofre ou restaure novamente.");
                 var path = prefix + entry.Name;
@@ -951,7 +1013,7 @@ public sealed partial class AndroidVaultStorage : ISessionNoteStorage, IRestoreT
         {
             Parallel.For(0, wanted.Count, new ParallelOptions { MaxDegreeOfParallelism = ReadersAtOnce, CancellationToken = token }, i =>
             {
-                read[i] = ReadListed(wanted[i].Uri, wanted[i].Entry);
+                read[i] = includeAll ? ReadBytes(wanted[i].Uri) : ReadListed(wanted[i].Uri, wanted[i].Entry);
             });
         }
         catch (System.AggregateException e) when (e.InnerExceptions.Count > 0)

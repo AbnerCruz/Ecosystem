@@ -103,13 +103,17 @@ public static partial class NoteTemplateEngine
     /// without a value stays as written. Values are inserted literally and never read again as placeholders.
     /// </summary>
     public static string Fill(string? markdown, string title, DateTime date, IReadOnlyDictionary<string, string>? values) =>
+        FillCore(markdown, title, date, values, blankMissing: false);
+
+    // Evaluate only matches from the template. Inserted titles/answers are literal user text.
+    private static string FillCore(string? markdown, string title, DateTime date, IReadOnlyDictionary<string, string>? values, bool blankMissing) =>
         FieldRegex().Replace(WithoutFormMetadata(markdown ?? string.Empty), match => match.Groups[1].Value switch
         {
             var name when markdown?.Contains("<!-- urbe-form ", StringComparison.Ordinal) == true && values is not null && values.TryGetValue(name, out var explicitValue) => explicitValue,
             "titulo" or "título" => title,
             "data" => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             var name when values is not null && values.TryGetValue(name, out var v) => v ?? string.Empty,
-            _ => match.Value
+            _ => blankMissing ? string.Empty : match.Value
         });
 
     /// <summary>The fields the person is asked for when a note is made from the template: every distinct placeholder but
@@ -122,7 +126,7 @@ public static partial class NoteTemplateEngine
     /// applied, {{titulo}} and {{data}} as always, and every field not answered is left blank to be written there.
     /// </summary>
     public static string FillPartially(string? markdown, string title, DateTime date, IReadOnlyDictionary<string, string> answered) =>
-        FieldRegex().Replace(Fill(markdown, title, date, answered), "");
+        FillCore(markdown, title, date, answered, blankMissing: true);
 
     /// <summary>
     /// CST-046: text written in [brackets] as if it were a field ("[Nome]"): it is not one. Links, tasks, notes,

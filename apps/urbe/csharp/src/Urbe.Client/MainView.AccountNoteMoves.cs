@@ -107,7 +107,7 @@ public sealed partial class MainView
     internal async Task<bool> ApplyAccountNoteDeltaAsync(SyncDelta delta, NoteSyncState? known, bool conflict,
         CancellationToken ct, Func<bool> sameWorkspace, Action received)
     {
-        if (_accountTables is not { Notes: not null } session || _vault is not FolderVaultStorage storage ||
+        if (_accountTables is not { Notes: not null } session || _vault is not IAccountFileStorage storage ||
             _library is not { } library || _store is not { } store || _applyingAccountNote) return false;
         bool Active() => !ct.IsCancellationRequested && Current(session) && sameWorkspace() &&
             _vault == storage && _library == library && !_refreshingFromDisk && _batch == 0;

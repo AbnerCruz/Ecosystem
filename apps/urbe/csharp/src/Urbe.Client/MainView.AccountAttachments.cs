@@ -8,7 +8,7 @@ public sealed partial class MainView
 {
     private void BindAccountAttachments(TypedSyncAccountSession session)
     {
-        if (session.Attachments == null || _vault is not FolderVaultStorage storage || !Current(session)) return;
+        if (session.Attachments == null || _vault is not IAccountFileStorage storage || !Current(session)) return;
         // Only this native account vault may receive a remote file. Neither callback can
         // follow a later selection, including another folder opened by the same person.
         session.ReadAttachment = (path, ct) => Dispatcher.UIThread.InvokeAsync<byte[]?>(async () =>
@@ -24,7 +24,7 @@ public sealed partial class MainView
     }
 
     private async Task<bool> ReceiveAccountAttachmentAsync(TypedSyncAccountSession session,
-        FolderVaultStorage storage, string path, byte[] bytes, CancellationToken ct)
+        IAccountFileStorage storage, string path, byte[] bytes, CancellationToken ct)
     {
         bool Active() => Current(session) && !ct.IsCancellationRequested && _vault == storage &&
             !_refreshingFromDisk && _batch == 0 && _library != null;
@@ -65,7 +65,7 @@ public sealed partial class MainView
         token.ThrowIfCancellationRequested();
         Task Write() => imported ? storage.CreateImportedFileAsync(path, bytes, token) :
             storage.CreateBinaryFileAsync(path, bytes, token);
-        if (storage is not FolderVaultStorage || _accountTables is not { Attachments: { } journal } session ||
+        if (storage is not IAccountFileStorage || _accountTables is not { Attachments: { } journal } session ||
             !Current(session) || session.ApplyAttachment == null)
         {
             await Write();

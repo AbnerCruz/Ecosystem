@@ -1,11 +1,12 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.86
+**Versão canônica preparada:** 2.0.0-beta.87
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** pelo workflow oficial depois da integração.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
-- No cálculo, `20 por cento de 150` vale 30; a palavra “de” não vira uma multiplicação por causa de uma porcentagem em outra parte da expressão.
-- Ao incorporar arquivos localmente, um anexo com nome ocupado e conteúdo não confirmado como igual é copiado com nome livre, mantendo o original. Arquivos comprovadamente iguais não são duplicados. A cópia para a Conta Abi continua recusando colisões para preservar as referências.
-- A exportação HTML, ZIP e impressão de Publicações não prossegue se uma imagem local estiver ausente ou vazia.
-- Esta beta permanece local; a edição com Conta Abi mantém seu perfil de distribuição separado.
+- Na primeira abertura, escolha uma pasta; o Numa cria sua própria pasta de dados. Pastas antigas são preservadas, com migração assistida e verificada.
+- Tabelas incluem uma representação portátil verificável, sem expor as credenciais ou a fila privada da conta.
+- Notas por modelo respeitam o cofre e o destino originais; campos literais e rascunhos de formulários ficam isolados.
+- A edição separada Conta Abi prepara o fluxo Conectar, ativação automática e reconexão ao mesmo cofre autenticado. Esta beta continua somente local e não habilita a Conta Abi.
+- A edição Conta Abi ainda exige seu próprio build, assinatura, distribuição e validação; nenhum lançamento é comprovado por estas notas.

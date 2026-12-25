@@ -49,4 +49,13 @@ public sealed class NoteTemplateIdentityTests
         var note = NoteTemplateEngine.FillPartially("# {{titulo}}\n\nNome: {{Nome}}\nIdade: {{Idade}}\n", "Ana", new DateTime(2026, 10, 28), new Dictionary<string, string> { ["Nome"] = "Ana Silva" });
         Assert.Equal("# Ana\n\nNome: Ana Silva\nIdade: \n", note);
     }
+    [Fact]
+    public void PartialFillPreservesBracesInInsertedTitleAndAnswer()
+    {
+        var note = NoteTemplateEngine.FillPartially("# {{titulo}}\nNome: {{Nome}}\nFalta: {{Falta}}",
+            "Projeto {{literal}}", new DateTime(2026, 12, 25),
+            new Dictionary<string, string> { ["Nome"] = "Ana {{data}} e {{não_editar}}" });
+        Assert.Equal("# Projeto {{literal}}\nNome: Ana {{data}} e {{não_editar}}\nFalta: ", note);
+    }
+
 }

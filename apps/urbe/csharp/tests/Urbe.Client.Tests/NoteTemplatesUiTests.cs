@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Urbe.Client;
 using Urbe.Core;
+using Urbe.Core.Assistant;
+using Urbe.Core.Sync;
 
 namespace Urbe.Client.Tests;
 
@@ -28,6 +30,14 @@ public sealed partial class HeadlessUiTests
         {
             var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
             var window = new Window { Width = 412, Height = 860, Content = view };
+            var syncCreated = new List<(string Path, string Text)>();
+            var journal = new AccountNoteJournal(Path.Combine(dir, "queue"), "owner/generation");
+            view.AccountNoteCreated = (path, content) =>
+            {
+                Assert.Equal(content, File.ReadAllText(Path.Combine(vault, path)));
+                syncCreated.Add((path, content));
+                journal.Save(path, content, created: true);
+            };
             window.Show();
             await view.OpenVaultAsync();
             await Settle(window, view);
@@ -55,6 +65,11 @@ public sealed partial class HeadlessUiTests
             var today = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
             Assert.Equal("# Gandalf\n\n:::ficha Gandalf\nCriada em " + today + "\nMago {{data}}\n:::\n", File.ReadAllText(made));
             Assert.True(view.Editor.IsVisible);
+            // Account-backed vaults enqueue the exact initial generated note without a second edit.
+            var queued = Assert.Single(syncCreated);
+            Assert.Equal("Gandalf.md", queued.Path);
+            Assert.Equal(File.ReadAllText(made), queued.Text);
+            Assert.Equal(AccountNoteJournalStatus.Pending, journal.Inspect(queued.Path, queued.Text));
             // the template itself is untouched
             Assert.Equal("# {{titulo}}\n\n:::ficha {{titulo}}\nCriada em {{data}}\n{{classe}}\n:::\n", File.ReadAllText(Path.Combine(vault, "Modelos", "Ficha de personagem.md")));
 
@@ -64,6 +79,7 @@ public sealed partial class HeadlessUiTests
             ClickButtonWithText(view.Dialogs, "Cancelar formulário");
             await Settled();
             Assert.False(File.Exists(Path.Combine(vault, "Saruman.md")));
+            Assert.Single(syncCreated);
             window.Close();
             return true;
         }
@@ -73,6 +89,115 @@ public sealed partial class HeadlessUiTests
             try { Directory.Delete(dir, true); } catch (IOException) { }
         }
     }
+
+    [Fact]
+    public async Task TemplateFormNeverResumesAnAmbiguousLegacyDraftFromAnEqualNamedVault() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-template-draft-" + Guid.NewGuid().ToString("N"));
+            var vault = Path.Combine(dir, "second", "Notas");
+            var previous = UrbeApp.AssistantFolder;
+            UrbeApp.AssistantFolder = Path.Combine(dir, "app", "forms");
+            Directory.CreateDirectory(Path.Combine(vault, "Modelos"));
+            const string templatePath = "Modelos/Ficha.md";
+            const string templateText = "# {{titulo}}\nValor: {{nome}}";
+            const string title = "Teste";
+            File.WriteAllText(Path.Combine(vault, templatePath), templateText);
+
+            var storage = new FolderAssistantStorage(UrbeApp.AssistantFolder);
+            var drafts = new FormDraftStore(storage);
+            var legacyKey = FormDraftStore.Key("Notas", templatePath, title);
+            var draft = drafts.LoadOrCreate(legacyKey, FormDefinition.FromTemplate("Ficha", templateText), templateText);
+            draft.Values["nome"] = "RESPOSTA_PRIVADA_DE_OUTRO_COFRE";
+            drafts.Save(legacyKey, draft);
+            var original = storage.Read(legacyKey);
+
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            window.Show();
+            try
+            {
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                await UntilNotesSaved(view);
+                var create = view.CreateNoteFromTemplateAsync(templatePath, title, "");
+                await Settle(window, view);
+                var field = view.Dialogs.GetVisualDescendants().OfType<TextBox>().Single();
+                var shown = field.Text;
+                ClickButtonWithText(view.Dialogs, "Cancelar formulário");
+                await create;
+                Assert.True(string.IsNullOrEmpty(shown), "O campo não pode receber respostas de um cofre com o mesmo nome.");
+                Assert.Equal(original, storage.Read(legacyKey)); // legacy data remains intact, never deleted or resumed
+                Assert.False(File.Exists(Path.Combine(vault, title + ".md")));
+
+                // Same real vault and exact destination resume; an equal note name in another project does not.
+                Directory.CreateDirectory(Path.Combine(vault, "Projetos"));
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                await UntilNotesSaved(view);
+                var scoped = FormDraftStore.ScopedTemplateKey(Path.GetFullPath(vault), templatePath, "Projetos/" + title + ".md");
+                var own = drafts.LoadOrCreate(scoped, FormDefinition.FromTemplate("Ficha", templateText), templateText);
+                own.Values["nome"] = "resposta deste cofre e projeto";
+                drafts.Save(scoped, own);
+                var different = view.CreateNoteFromTemplateAsync(templatePath, title, "");
+                await Settle(window, view);
+                Assert.True(string.IsNullOrEmpty(view.Dialogs.GetVisualDescendants().OfType<TextBox>().Single().Text));
+                ClickButtonWithText(view.Dialogs, "Cancelar formulário");
+                await different;
+                Assert.NotNull(storage.Read(scoped));
+                var matching = view.CreateNoteFromTemplateAsync(templatePath, title, "Projetos");
+                await Settle(window, view);
+                Assert.Equal("resposta deste cofre e projeto", view.Dialogs.GetVisualDescendants().OfType<TextBox>().Single().Text);
+                ClickButtonWithText(view.Dialogs, "Criar nota");
+                await matching;
+                Assert.Contains("resposta deste cofre e projeto", File.ReadAllText(Path.Combine(vault, "Projetos", title + ".md")));
+                Assert.Null(storage.Read(scoped)); // remove only the completed draft
+                Assert.Equal(original, storage.Read(legacyKey)); // ambiguous legacy draft is still intact
+                return true;
+            }
+            finally
+            {
+                window.Close();
+                UrbeApp.AssistantFolder = previous;
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }, CancellationToken.None));
+
+    [Fact]
+    public async Task TemplateCreationDoesNotFollowAChangedVaultAfterForm()
+        => Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "urbe-template-scope-" + Guid.NewGuid().ToString("N"));
+            var first = Path.Combine(dir, "first");
+            var second = Path.Combine(dir, "second");
+            Directory.CreateDirectory(first);
+            Directory.CreateDirectory(second);
+            var selected = first;
+            var storage = new FolderVaultStorage(_ => Task.FromResult<string?>(selected), Path.Combine(dir, "app", "sel.json"));
+            var view = new MainView(storage);
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            int enqueued = 0;
+            view.AccountNoteCreated = (_, _) => enqueued++;
+            window.Show();
+            try
+            {
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                var form = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var creation = view.CreateNoteInNotesAsync("Gerada", contentFor: _ => form.Task, syncGeneratedNote: true);
+                Assert.False(creation.IsCompleted);
+                selected = second;
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                form.SetResult("Resposta do primeiro cofre");
+                Assert.Null(await creation);
+                Assert.False(File.Exists(Path.Combine(first, "Gerada.md")));
+                Assert.False(File.Exists(Path.Combine(second, "Gerada.md")));
+                Assert.Equal(0, enqueued);
+                return true;
+            }
+            finally { window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }, CancellationToken.None));
 
     [Fact]
     public async Task NoteContainers_AreBoxesInVisualAndATapEditsTheWholeBlock() =>

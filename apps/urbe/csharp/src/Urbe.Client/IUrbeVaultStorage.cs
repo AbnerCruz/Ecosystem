@@ -591,6 +591,10 @@ public interface IUrbeVaultStorage
 public interface ISessionNoteStorage : IUrbeVaultStorage
 {
     Task CreateInSessionAsync(string vaultKey, string path, string content, CancellationToken cancellationToken);
+    /// <summary>Explicitly creates the named destination under the same captured vault lock; never implicit in note creation.</summary>
+    Task CreateDirectoryInSessionAsync(string vaultKey, string path, CancellationToken cancellationToken)
+        => throw new NotSupportedException("O armazenamento não oferece criação de pasta vinculada à sessão.");
+
 }
 
 /// <summary>A file read for its preview: its size, and its bytes when they were within the limit asked.</summary>

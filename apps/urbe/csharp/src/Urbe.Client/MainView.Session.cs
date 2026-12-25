@@ -51,6 +51,7 @@ public sealed partial class MainView
     /// </summary>
     public async Task ReturnFromBackgroundAsync()
     {
+        if (_copyingPhysicalVault) return;
         if (Assistant.Running || ProductionSession.Continues(Customization.LastActive, SessionClock(), Customization.SessionPause))
         {
             Touch(force: true);

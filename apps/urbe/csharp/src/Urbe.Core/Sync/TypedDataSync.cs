@@ -144,6 +144,7 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
     public EntityView? Get(string type, string id) { lock (_gate) return _working.Get(type, id); }
     public IReadOnlyList<EntityView> List(string type) { lock (_gate) return _working.List(type); }
     public string ExportCanonical() { lock (_gate) return _working.ExportCanonical(); }
+    public byte[] PortableSnapshot() { lock (_gate) return _working.PortableSnapshot(); }
     public BackupInfo Backup(string directory) { lock (_gate) return _working.Backup(directory); }
     public IReadOnlyList<DataOp>? ReadOps(long afterSeq) { lock (_gate) return _working.ReadOps(afterSeq); }
 
