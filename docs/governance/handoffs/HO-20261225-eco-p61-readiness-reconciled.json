@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-eco-p61-readiness-reconciled",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T20:00:39Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "eco-sync",
+  "state": "review",
+  "branch": "mai/p61-sync-readiness-reconciled",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "9dde81031ad3862d0d2cf73db0b770f68641671b",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1216",
+  "files_changed": [
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/numa-ops.py",
+    "platform/eco-sync/ops/test-numa-service.py",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/EcoAccessTokenResolver.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/Principals.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteAuthorization.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteNumaVaultBindings.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncStore.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/OperationalHealthTests.cs",
+    "docs/governance/handoffs/HO-20261225-eco-p61-readiness-reconciled.json"
+  ],
+  "work_completed": [
+    "Reconcilia a intenção do #1216 no servidor Numa atual: sonda de vida HTTP separada da sondagem de prontidão do histórico, autorização e esquema de vínculo.",
+    "As duas sondas são privadas ao transporte local aprovado; as cinco rotas externas não mudam. O hook de saúde do serviço recusa 503 e continua conferindo contrato 1.0 e descoberta anônima recusada.",
+    "Verificação de prontidão usa conexões SQLite somente leitura sem criar arquivo ou migrar esquema. Respostas fixas sem dados nem diagnósticos internos.",
+    "Árvore da correção 17ae7327e6656bcb55f8255c935c9bed3d79b09d verificada byte a byte no GitHub; commit remoto tem a mesma árvore do commit local 9421f36396302d553d1cdd38006c43af2d99596c testado."
+  ],
+  "verification": [
+    {
+      "check": "TDD prontidão Numa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9dde81031ad3862d0d2cf73db0b770f68641671b",
+      "evidence": "5 casos inicialmente falharam contra 69e7c0c (404), depois passaram. Falta de histórico/autoridade, coluna de concessões ausente, vínculo removido e versão de histórico incompatível retornam 503; liveness permanece 200, no-store, sem conteúdo adicional ou recriação de arquivo. Metadados e descoberta pública preservados."
+    },
+    {
+      "check": "Suíte Eco Sync (.NET 10.0.405, Linux x64)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9dde81031ad3862d0d2cf73db0b770f68641671b",
+      "evidence": "134/134 testes passaram, incluindo ativação concorrente e revogação. Build 0 erros/avisos."
+    },
+    {
+      "check": "Arquivo self-contained Linux x64",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "9dde81031ad3862d0d2cf73db0b770f68641671b",
+      "evidence": "ops/build-linux.sh verificou grafo bloqueado e hashes de runtime 10.0.16. SHA-256 tarball e8ac7435ccd862f5f78db93479e2f0e2787d674102327031ca1dc74061f8380e. Ensaio de unidades de test-numa-service.py passou (preparação repetida, análise sintática e recusa de sobrescrita)."
+    },
+    {
+      "check": "Sondagem empacotada via socket no CI oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Ambiente local recusa AF_UNIX bind (EPERM), inclusive com teste isolado; não alcançou a prova HTTP empacotada. O teste de socket existente foi ampliado para esquema de vínculos indisponível, CLI recusando 503, recuperação da prontidão e origem divergente; executar no integrador."
+    },
+    {
+      "check": "Consistência e estado combinado com main",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Checkout esparso local; roteiro oficial valida o estado combinado. git diff --check e sintaxe Python sem erro."
+    }
+  ],
+  "known_issues": [
+    "Prontidão não prova capacidade de escrita, integridade completa, IdP, TLS externo, recuperação independente ou Android.",
+    "Nenhuma implantação, mutação de dados operacionais ou nova exposição HTTP foi feita. O script e o binário precisam pertencer à mesma revisão; o proxy não deve encaminhar /health/*.",
+    "O teste empacotado local não avançou após gate do socket por restrição de ambiente; testes HTTP do host de laboratório passaram."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar o CI oficial e reconciliar o head de #1216 com a main corrente; preservar gates oficiais.",
+    "Usar somente após revisão do binário e script, sem ampliar proxy; não contar como teste operacional na VPS."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/governance/responses/DEC-0080.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A sondagem consulta as autoridades existentes; não cria ou corrige autoridades."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Base, SHA do código, hash do pacote e resultados locais separados do CI e da operação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sondas não expõem dados de usuário, credenciais nem caminhos e não ampliam rotas públicas."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Prontidão não é a prova operacional integral e o CI combinado continua pendente."
+    }
+  ]
+}
