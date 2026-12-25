@@ -9,27 +9,12 @@ namespace HubApp;
 internal static class HubDownloads
 {
     internal static readonly ArtifactTransferSession Session = new();
-    static readonly object MarkerGate = new();
+    static readonly ArtifactTransferMarker TransferMarker = new();
     internal static string Directory(Context context) => Path.Combine(context.CacheDir!.AbsolutePath, "hub-artifacts");
     internal static string Marker(Context context) => Path.Combine(Directory(context), "active-transfer");
-    internal static void WriteMarker(Context context, Guid operation)
-    {
-        lock (MarkerGate)
-        {
-            System.IO.Directory.CreateDirectory(Directory(context));
-            File.WriteAllText(Marker(context), operation.ToString());
-        }
-    }
-    internal static void ClearMarker(Context context, Guid operation)
-    {
-        lock (MarkerGate)
-            if (File.Exists(Marker(context)) && File.ReadAllText(Marker(context)) == operation.ToString())
-                File.Delete(Marker(context));
-    }
-    internal static void Recover(Context context)
-    {
-        if (File.Exists(Marker(context))) Session.RecoverInterrupted();
-    }
+    internal static void WriteMarker(Context context, Guid operation) => TransferMarker.Write(Marker(context), operation);
+    internal static void ClearMarker(Context context, Guid operation) => TransferMarker.Clear(Marker(context), operation);
+    internal static void Recover(Context context) => TransferMarker.Recover(Marker(context), Session);
 }
 
 // Serviço interno de um download explicitamente solicitado; não é Service/capability compartilhado do Ecosystem.

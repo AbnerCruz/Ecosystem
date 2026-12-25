@@ -106,16 +106,18 @@ public sealed class ArtifactTransferSession
         Notify();
     }
 
-    public void RecoverInterrupted()
+    /// <summary>Retorna verdadeiro somente quando a interrupção foi projetada nesta sessão.</summary>
+    public bool RecoverInterrupted()
     {
         lock (_gate)
         {
-            if (_status.Phase != ArtifactTransferPhase.Idle) return;
+            if (_status.Phase != ArtifactTransferPhase.Idle) return false;
             _status = new(Guid.Empty, ArtifactTransferPhase.Finished, Result: new(ArtifactDownloadState.Failed,
                 ArtifactDownloadError.Interrupted,
                 "Tentativa anterior sem resultado recuperável: o Android pode ter encerrado o processo. Selecione o APK e tente novamente."));
         }
         Notify();
+        return true;
     }
 
     void Report(Guid operation, ArtifactDownloadProgress progress)
