@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261225-numa-combined-reconcile",
   "category": "HANDOFF",
-  "timestamp": "2026-12-25T21:22:00Z",
+  "timestamp": "2026-12-25T21:39:00Z",
   "agent": {
     "id": "mai-q6-reconcile",
     "kind": "ai-agent",
@@ -69,7 +69,10 @@
     "docs/governance/handoffs/HO-20261225-numa-combined-reconcile.json",
     "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/PATCHNOTES.md",
-    "apps/urbe/csharp/PATCHNOTES-HISTORY.md"
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/src/Urbe.Client/IUrbeVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Publications.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FolderVaultStorageTests.cs"
   ],
   "work_completed": [
     "Árvores locais de código físico ee4b00d9 e correção de modelos b2f3c727 conciliadas sem conflito sobre main 776f9466, depois rebase na main ce3301fe (PR #1166 apenas documentação). Subárvore compilada apps/urbe/csharp idêntica antes/depois do rebase.",
@@ -78,7 +81,8 @@
     "ADR0055/0061 e handoff físico originários de 2f13d02f incorporados. Referências a SHA local de teste ee4b00d9 preservadas como texto de evidência (SHA nunca publicado, não usar campo opcional tested_commit que exigir existência no histórico remoto).",
     "Adicionada regressão de jornada real Avalonia: ação Escolher pasta e Conectar, POST OIDC/Sync sintético com vínculo aceito, perda de rede após POST, cofre físico simulado com real armazenamento em disco e CreateNoteFromTemplateAsync com BindAccountNotes de produção; nota e fila verificadas. Nenhum agente tocou cofre ou serviço real.",
     "PR #1257 integrado oficialmente às 21:15:47 UTC; patch combinado recuperado integralmente SHA256 128c17bd2dc33fd3b6b69d8d73478a932a3e08b6cc93ce5bb88b0e7c98bbb95a, git apply --check limpo sobre main ea91e668. Preparada beta.87 monotônica, preservado Q6 beta.86 no histórico.",
-    "Reconciliado patch exato sobre main #1257 sem conflito e revisada versão beta.87; testes focais passam no estado de código combinado."
+    "Reconciliado patch exato sobre main #1257 sem conflito e revisada versão beta.87; testes focais passam no estado de código combinado.",
+    "CI oficial do primeiro head da96fb2: 2173 Core aprovados; Client 841 aprovados, 5 skipped por ferramentas ausentes, e 1 regressão real PageConversionUiTests. A reprodução local exata falhou antes do ajuste. Correção mantém CreateInSessionAsync estritamente create-only sem criar pais; conversão cria explicitamente a pasta Publicações dentro da sessão capturada, com trava e verificação da identidade no desktop/SAF e aborta se trocar cofre. Nenhum atalho para cópia aprovada ou sync."
   ],
   "verification": [
     {
@@ -122,6 +126,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "dotnet run tests/consistency/Check.cs: 22/22. Checkout raso: alcance histórico de commits e snapshot de Issues não verificados; CI oficial completo ainda necessário."
+    },
+    {
+      "check": "Regressão de conversão de página e diretório explícito vinculado à sessão",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "CI anterior Urbe checks run 51850014504, job 160300379635: PageConversionUiTests.cs:32 falhou; reprodução local específica FAIL antes. Após correção no head candidato: Release portátil 0 erros/avisos; 3 focais PASS (conversão original intacta, criação explícita idempotente/caminho ocupado/link/stale vault, cópia aprovada continua sem pais e sem sobrescrita). AndroidVaultStorage*.cs typecheck via Mono.Android API36.1 refs e stub somente da Activity de teste: 0 erros/avisos, não APK nem SAF físico. Suíte oficial combinada ainda pendente."
     }
   ],
   "known_issues": [

@@ -291,16 +291,59 @@ public sealed partial class AndroidVaultStorage : IAccountFileStorage, IManagedN
     public Task SaveExistingTextFileAsync(string path, string content, CancellationToken cancellationToken = default) =>
         WriteTextFileAsync(path, content, create: false, cancellationToken);
 
-    public async Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
+    public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) =>
+        CreateDirectoryCoreAsync(path, cancellationToken);
+
+    public Task CreateDirectoryInSessionAsync(string vaultKey, string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultKey);
+        return CreateDirectoryCoreAsync(path, cancellationToken, vaultKey);
+    }
+
+    private async Task CreateDirectoryCoreAsync(string path, CancellationToken cancellationToken, string? vaultKey = null)
     {
         IUrbeVaultStorage.EnsureWritableFolderPath(path);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var tree = CurrentTree() ?? throw new InvalidOperationException("Selecione a pasta do vault.");
+            if (vaultKey is not null && !string.Equals(vaultKey, tree.ToString(), StringComparison.Ordinal))
+                throw new InvalidOperationException("O cofre selecionado mudou. A pasta não foi criada.");
             if (_baseline is null) throw new InvalidOperationException("Reabra a pasta do vault.");
             await Task.Run(() =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (vaultKey is not null)
+                {
+                    // A provider may normalize names, create a sibling, or return an alias.
+                    // A scoped caller accepts only the unique, named directory under the actual parent.
+                    var scopedParent = Root(tree);
+                    var ancestors = new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        DocumentsContract.GetDocumentId(scopedParent) ?? throw new IOException("Pasta sem identidade.")
+                    };
+                    foreach (var segment in Segments(path))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var before = Children(tree, scopedParent).ToArray();
+                        var matching = before.Where(x => string.Equals(x.Name, segment, StringComparison.Ordinal)).ToArray();
+                        if (matching.Length > 1) throw new IOException("Nome ambíguo na pasta do vault: " + segment);
+                        string id;
+                        if (matching.Length == 0)
+                        {
+                            var created = DocumentsContract.CreateDocument(Resolver, scopedParent, DirectoryMime, segment)
+                                ?? throw new IOException("Não foi possível criar a pasta " + segment);
+                            id = DocumentsContract.GetDocumentId(created) ?? throw new IOException("Pasta sem identidade.");
+                            if (before.Any(x => x.DocumentId == id)) throw new IOException("O provedor retornou uma pasta existente.");
+                        }
+                        else id = matching[0].DocumentId;
+                        var observed = Children(tree, scopedParent).Where(x => string.Equals(x.Name, segment, StringComparison.Ordinal)).ToArray();
+                        if (observed.Length != 1 || observed[0].DocumentId != id || observed[0].MimeType != DirectoryMime || !ancestors.Add(id))
+                            throw new IOException("A pasta aprovada não passou na verificação: " + segment);
+                        scopedParent = DocumentUri(tree, id);
+                    }
+                    return;
+                }
                 // a segment that exists as a file is refused (EnsureDirectory would walk into it)
                 var parent = Root(tree);
                 foreach (var segment in Segments(path))
