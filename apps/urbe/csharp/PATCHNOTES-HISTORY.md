@@ -2,6 +2,11 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.85 — versão preparada anterior
+-  Preparação interna da edição separada com Conta Abi: ativação explícita e autônoma do cofre privado e descoberta do mesmo cofre em outro aparelho da mesma conta.
+- Esta beta continua local, com notas, tabelas e anexos. Não habilita Conta Abi nem sincronização entre dispositivos.
+- O recurso da Conta Abi depende da implantação do servidor e da atualização assinada da edição própria; estes passos não são comprovados pela publicação da beta.
+
 ## 2.0.0-beta.84 — versão preparada anterior
 - Nome do launcher alinhado ao perfil da edição com Conta Abi. A beta permanece local e a edição com Conta Abi é separada.
 

@@ -655,7 +655,27 @@ public sealed partial class MainView
             await Dialogs.AlertAsync("Fontes indisponíveis", "Resolva as notas ausentes antes de exportar: " + result.MissingDocumentIds.Count + " referência(s).");
             return null;
         }
-        return (project, result with { Html = await EmbedVaultImagesAsync(result.Html) });
+        var generation = _tablesGeneration;
+        var vault = _vault;
+        try
+        {
+            var embedded = await EmbedVaultImagesAsync(result.Html, vault, _attachments.ToArray());
+            if (generation != _tablesGeneration || !ReferenceEquals(vault, _vault) ||
+                !ReferenceEquals(_publicationDraft, draft) || !ReferenceEquals(_store, draft.Store) || draft.Dirty) return null;
+            if (embedded.Missing.Count > 0)
+            {
+                var names = string.Join(", ", embedded.Missing.Take(6));
+                if (embedded.Missing.Count > 6) names += $" e mais {embedded.Missing.Count - 6}";
+                await Dialogs.AlertAsync("Imagens indisponíveis", "Estas imagens não foram encontradas ou lidas no vault: " + names + ". A exportação não foi feita.");
+                return null;
+            }
+            return (project, result with { Html = embedded.Html });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            await Dialogs.AlertAsync("Imagens indisponíveis", "A exportação não foi feita. " + StorageProblems.Explain(ex));
+            return null;
+        }
     }
 
     /// <summary>A file a note names (image, audio, video): the exact vault path, else the one file with that name (as ![[foto.png]] finds it).</summary>
@@ -666,14 +686,20 @@ public sealed partial class MainView
         : _attachments.FirstOrDefault(a => string.Equals(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(reference), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>CST-162: the publication's images read from the vault and carried inside the HTML (works offline, anywhere).</summary>
-    private async Task<string> EmbedVaultImagesAsync(string html)
+    private async Task<(string Html, IReadOnlyList<string> Missing)> EmbedVaultImagesAsync(string html,
+        IUrbeVaultStorage? vault, IReadOnlyList<string> attachments)
     {
         var read = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         foreach (var reference in PublicationAssets.References(html))
         {
-            read[reference] = await ReadVaultImageAsync(Uri.UnescapeDataString(reference));
+            var name = Uri.UnescapeDataString(reference);
+            var path = attachments.Contains(name) ? name : attachments.FirstOrDefault(a =>
+                string.Equals(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(name), StringComparison.OrdinalIgnoreCase));
+            read[reference] = path is not null && vault is not null
+                ? (await vault.ReadFileAsync(path, FilePreviewPanel.MaxBytes))?.Bytes : null;
         }
-        return PublicationAssets.Embed(html, r => read.GetValueOrDefault(r));
+        byte[]? Bytes(string reference) => read.GetValueOrDefault(reference);
+        return (PublicationAssets.Embed(html, Bytes), PublicationAssets.MissingImages(html, Bytes));
     }
 
     /// <summary>Uses the platform's print service; opening its dialog is not proof that a PDF was saved.</summary>
