@@ -42,13 +42,18 @@
     "tests/P11Numa/README.md",
     "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
     "docs/governance/responses/DEC-0080.md",
-    "docs/governance/handoffs/HO-20261224-numa-self-activation.json"
+    "docs/governance/handoffs/HO-20261224-numa-self-activation.json",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ExplorerMultiDragUiTests.cs"
   ],
   "work_completed": [
     "DEC-0080 A confirmada pelo proprietário em 24/12 às 21h28 BRT. ADR-0061 complementa ADR-0059 no escopo da primeira emissão de cofre.",
     "POST explícito de ativação no perfil Numa, sem parâmetros, identidade resolvida pelo servidor e criação atômica dos três registros; concorrência converge, histórico incerto recusa, vínculos anteriores inclusive revogados impedem reemissão. GET permanece leitura.",
     "Ação explícita no Numa, preserva diretórios locais, token próprio e confirmação de todas as operações; pacote/assinatura/canal não mudam.",
-    "Roteiro de implantação exige revisão do binário e rota exata POST adicional, cópia, restauração, publicação de nova revisão e jornada instalada."
+    "Roteiro de implantação exige revisão do binário e rota exata POST adicional, cópia, restauração, publicação de nova revisão e jornada instalada.",
+    "Acompanhamento do CI combinado 51702451604: versão beta.85 preparada no candidato junto às notas e histórico, mantendo estágio e pacote; teste de arraste espera o término da operação assíncrona completa, sem suprimir asserções e verificando ambos os conteúdos e ausência das origens."
   ],
   "verification": [
     {
@@ -71,7 +76,8 @@
     }
   ],
   "known_issues": [
-    "A revisão atual ainda não foi implantada, a rota do proxy está inalterada e o Numa público é a versão anterior. Prova física/instalada e saúde após implantação continuam independentes. Teste de serviço empacotado e prova da ação instalada devem ser executados antes da promoção."
+    "A revisão atual ainda não foi implantada, a rota do proxy está inalterada e o Numa público é a versão anterior. Prova física/instalada e saúde após implantação continuam independentes. Teste de serviço empacotado e prova da ação instalada devem ser executados antes da promoção.",
+    "No primeiro CI combinado, as notas embutidas ainda diziam beta.84 após incremento automático para beta.85, e o teste de arraste aguardava só um dos dois arquivos movidos; ambos os oráculos corrigidos. A mesma execução também terminou o processo de testes com código 139; nova execução oficial deve confirmar o resultado integral."
   ],
   "blockers": [],
   "next_actions": [
