@@ -150,11 +150,92 @@ public sealed class ArtifactTransferSessionTests
     [Fact]
     public void ProcessRecoveryDoesNotReuseVerifiedFileOrResumeAndCannotOverwriteActiveState()
     {
-        var session = new ArtifactTransferSession(); session.RecoverInterrupted();
+        var session = new ArtifactTransferSession();
+        Assert.True(session.RecoverInterrupted());
         Assert.False(session.Status.Active);
         Assert.Equal(ArtifactDownloadError.Interrupted, session.Status.Result!.Error);
         Assert.Null(session.Status.Result.LocalPath); Assert.Null(session.Status.Choice);
-        var operation = Queue(session); session.RecoverInterrupted();
+        Assert.False(session.RecoverInterrupted());
+        var operation = Queue(session);
+        Assert.False(session.RecoverInterrupted());
         Assert.True(session.Status.Active); Assert.Equal(operation, session.Status.Operation);
+    }
+
+    [Fact]
+    public void InterruptedMarkerIsConsumedOnceAcrossProcessRestarts()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hub-test-" + Guid.NewGuid());
+        var path = Path.Combine(directory, "active-transfer");
+        try
+        {
+            var marker = new ArtifactTransferMarker();
+            marker.Write(path, Guid.NewGuid());
+            var firstProcess = new ArtifactTransferSession();
+            marker.Recover(path, firstProcess);
+            Assert.Equal(ArtifactDownloadError.Interrupted, firstProcess.Status.Result!.Error);
+            Assert.Null(firstProcess.Status.Result.LocalPath);
+            Assert.False(File.Exists(path));
+
+            var nextProcess = new ArtifactTransferSession();
+            new ArtifactTransferMarker().Recover(path, nextProcess);
+            Assert.Equal(ArtifactTransferPhase.Idle, nextProcess.Status.Phase);
+            Assert.Null(nextProcess.Status.Result);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task LiveAndSuccessorMarkersAreNotConsumedByOldRecovery()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hub-test-" + Guid.NewGuid());
+        var path = Path.Combine(directory, "active-transfer");
+        try
+        {
+            var marker = new ArtifactTransferMarker();
+            var session = new ArtifactTransferSession();
+            var old = Queue(session);
+            marker.Write(path, old);
+            marker.Recover(path, session);
+            Assert.Equal(old.ToString(), File.ReadAllText(path));
+            Assert.True(session.Status.Active);
+            await session.ExecuteAsync(old, (_, _, _) => Task.FromResult(Verified()));
+
+            var current = Queue(session);
+            marker.Write(path, current);
+            marker.Clear(path, old);
+            marker.Recover(path, session);
+            Assert.Equal(current.ToString(), File.ReadAllText(path));
+            Assert.Equal(current, session.Status.Operation);
+            Assert.True(session.Status.Active);
+            marker.Clear(path, current);
+            Assert.False(File.Exists(path));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void RecoveryObserverCannotDeleteMarkerForNewlyQueuedOperation()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hub-test-" + Guid.NewGuid());
+        var path = Path.Combine(directory, "active-transfer");
+        try
+        {
+            var marker = new ArtifactTransferMarker();
+            marker.Write(path, Guid.NewGuid());
+            var session = new ArtifactTransferSession();
+            Guid? successor = null;
+            session.Changed += () =>
+            {
+                if (session.Status.Result?.Error != ArtifactDownloadError.Interrupted) return;
+                successor = Queue(session);
+                marker.Write(path, successor.Value);
+            };
+            marker.Recover(path, session);
+            Assert.NotNull(successor);
+            Assert.Equal(successor.Value.ToString(), File.ReadAllText(path));
+            Assert.Equal(successor.Value, session.Status.Operation);
+            Assert.True(session.Status.Active);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 }
