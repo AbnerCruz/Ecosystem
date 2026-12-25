@@ -2,6 +2,9 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.84 — versão preparada anterior
+- Nome do launcher alinhado ao perfil da edição com Conta Abi. A beta permanece local e a edição com Conta Abi é separada.
+
 ## 2.0.0-beta.83 — versão preparada anterior
 - Preparação interna para a futura edição com Conta Abi: cópia voluntária do cofre e tabelas, sincronização de anexos e preservação de conflitos de notas. A beta continua local, sem Conta Abi ou sincronização entre dispositivos.
 

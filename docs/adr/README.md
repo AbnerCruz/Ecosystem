@@ -88,3 +88,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0057](0057-cliente-interno-da-conta-eco.md) | Cliente interno da Conta Eco | Aceito (ECO-DP-01, SDK interno) |
 | [0058](0058-mai-migracao-de-esquema-com-backup-previo.md) | Mai/Instituição: migração de esquema versionada com backup prévio | Proposto |
 | [0059](0059-cofre-da-conta-abi-no-numa.md) | Cofre da Conta Abi no Numa e retomada por revisão | Aceito |
+| [0061](0061-ativacao-autonoma-cofre-numa.md) | Ativação autônoma do primeiro cofre privado do Numa | Aceito (DEC-0080-A) |

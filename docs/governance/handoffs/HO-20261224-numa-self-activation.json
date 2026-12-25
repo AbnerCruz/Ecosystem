@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261224-numa-self-activation",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T00:35:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent",
+    "session": "S1 ativação autônoma"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/s1-numa-self-activation-20261224",
+  "base_commit": "cea5943bc8cc1231a1988d7cff3d1b147130d7a0",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "data"
+    ],
+    "reason": "A primeira emissão autônoma altera a política de autorização do Sync; operação transacional, isolada e revogável, com autorização do proprietário registrada na DEC-0080."
+  },
+  "files_changed": [
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/adr/README.md",
+    "docs/governance/decisions.json",
+    "platform/eco-sync/ops/README.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/test-numa-ops.py",
+    "platform/eco-sync/ops/test-numa-service.py",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/NumaSyncHost.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SqliteNumaVaultBindings.cs",
+    "platform/eco-sync/src/Ecosystem.Sync.Server/SyncApp.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/NumaSyncHostTests.cs",
+    "tests/P11Numa/README.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/responses/DEC-0080.md",
+    "docs/governance/handoffs/HO-20261224-numa-self-activation.json",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ExplorerMultiDragUiTests.cs"
+  ],
+  "work_completed": [
+    "DEC-0080 A confirmada pelo proprietário em 24/12 às 21h28 BRT. ADR-0061 complementa ADR-0059 no escopo da primeira emissão de cofre.",
+    "POST explícito de ativação no perfil Numa, sem parâmetros, identidade resolvida pelo servidor e criação atômica dos três registros; concorrência converge, histórico incerto recusa, vínculos anteriores inclusive revogados impedem reemissão. GET permanece leitura.",
+    "Ação explícita no Numa, preserva diretórios locais, token próprio e confirmação de todas as operações; pacote/assinatura/canal não mudam.",
+    "Roteiro de implantação exige revisão do binário e rota exata POST adicional, cópia, restauração, publicação de nova revisão e jornada instalada.",
+    "Acompanhamento do CI combinado 51702451604: versão beta.85 preparada no candidato junto às notas e histórico, mantendo estágio e pacote; teste de arraste espera o término da operação assíncrona completa, sem suprimir asserções e verificando ambos os conteúdos e ausência das origens."
+  ],
+  "verification": [
+    {
+      "check": "NumaSyncHostTests – compilação e execução em loopback após a mudança de detecção de corpo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405, build 0 warnings/0 errors; xUnit 3/3; uma nova prova com seis POSTs simultâneos, dois sujeitos, corpo/query recusados e revogação sem reemissão."
+    },
+    {
+      "check": "Ecosystem.Sync.Tests – suíte completa anterior à proteção adicional de body detection",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "129/129 em 84,643s; nenhum erro ou teste ignorado. A prova focal acima reexecutada após a alteração."
+    },
+    {
+      "check": "P11Numa Release – composição real do cliente e SDK privado, login e armazenamento",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405, build 0 warnings/0 errors; programas P11Numa normal e --store terminaram zero (PKCE, cancelamento/retorno, renovação, saída, armazenamento cifrado e seleção). Não prova a nova ação instalada."
+    }
+  ],
+  "known_issues": [
+    "A revisão atual ainda não foi implantada, a rota do proxy está inalterada e o Numa público é a versão anterior. Prova física/instalada e saúde após implantação continuam independentes. Teste de serviço empacotado e prova da ação instalada devem ser executados antes da promoção.",
+    "No primeiro CI combinado, as notas embutidas ainda diziam beta.84 após incremento automático para beta.85, e o teste de arraste aguardava só um dos dois arquivos movidos; ambos os oráculos corrigidos. A mesma execução também terminou o processo de testes com código 139; nova execução oficial deve confirmar o resultado integral."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Concluir pacote Linux real e teste socket; rever diff e integrar apenas pelo portão oficial. Implantar versão e rota exatas e publicar Numa assinado, mantendo a beta e recuperação externa. Comprovar ativação inicial, sessão, dois aparelhos, notas, tabelas, anexos e reconexão.",
+    "Registrar consequências aplicadas após ativação operacional comprovada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/responses/DEC-0080.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A mesma base de autorização atribui proprietário, grant e vínculo. O cliente não concede acesso."
+    },
+    {
+      "id": "NN-006",
+      "evidence": "Ação separada POST, resposta compatível com a descoberta, no-store, sem corpo ou query."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Decisão explícita registrada na DEC-0080 e ADR-0061."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mudança aprovada pelo proprietário, explicitamente limitada à primeira emissão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sub verificado, audiência/cliente fixos, revogação serializada, sem identidade fornecida pelo cliente."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Provas automatizadas identificadas; sem alegar publicação ou DEVICE."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-first-vault-activation",
+      "status": "product-specific",
+      "rationale": "O contrato aplica-se ao cofre privado Numa; não generaliza concessões a outros apps."
+    }
+  ]
+}

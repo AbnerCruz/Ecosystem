@@ -76,7 +76,10 @@ public static class EcoSyncServer
         app.MapGet(Base + "/info", () => Results.Json(new InfoResponse(Wire.ContractName, Wire.ContractVersion, options.MaxBodyBytes, options.MaxPullLimit), Wire.Json));
 
         if (numa is not null)
+        {
             app.MapGet(Base + "/me/vault", (HttpRequest http, CancellationToken ct) => numa.Discover(http, ct));
+            app.MapPost(Base + "/me/vault/activate", (HttpRequest http, CancellationToken ct) => numa.Activate(http, ct));
+        }
 
         app.MapPost(Base + "/spaces/{space}/push", async (string space, HttpRequest http, CancellationToken ct) =>
         {

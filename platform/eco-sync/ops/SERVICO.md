@@ -121,7 +121,7 @@ stage=(python3 -I "$ops/stage-service.py" "$RAIZ_PRIVADA" "$KIT" "$SHA_REVISAO" 
 
 O comando pode ser repetido com os mesmos parâmetros. Ele não instala unidades ou concede acesso. O grupo exclusivo permite ao proxy comunicar-se pelo socket 0660, sem adicionar o Sync aos grupos do proxy. As unidades geradas executam somente a revisão conferida. A única área persistente gravável pelo serviço é o conjunto de dados selecionado. A proposta inicial limita CPU a 50% de um núcleo, memória a 512 MiB, sem swap para o serviço, e 32 conexões. São limites, não medição de pico. A aplicação opera com requisições de até 2.162.688 bytes.
 
-Para o titular confirmado do espaço, e **somente** com a autorização individual de cada etapa, executar ainda com o processo parado. O sujeito é o `sub` verificado do emissor sob o registro Numa, nunca um e-mail. Os identificadores são opacos. A descoberta não concede titularidade ou direitos.
+Para casos excepcionais de associação manual de um titular confirmado, e **somente** com autorização individual de cada etapa, executar ainda com o processo parado. Pela [DEC-0080](../../../docs/governance/responses/DEC-0080.md), um titular novo pode ativar seu primeiro cofre autonomamente via servidor; a operação manual abaixo não é pré-requisito para esse fluxo. O sujeito é o `sub` verificado do emissor sob o registro Numa, nunca um e-mail. Os identificadores são opacos. A descoberta não concede titularidade ou direitos.
 
 ```bash
 "${sync[@]}" owner-assign "$SUJEITO" "$ESPACO" "$OPERADOR"
@@ -135,16 +135,19 @@ Use diretórios distintos de custódia fora da instalação para cópia e recibo
 
 ### Fronteira HTTPS
 
-Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles do proxy. Encaminhar para `/run/eco-sync.sock` via HTTP/1.1 somente os quatro casos abaixo. Recusar outros métodos e caminhos nesse prefixo, sem interferir em outras rotas. O serviço não precisa de DNS, credenciais administrativas ou conexão de saída.
+Manter a regra de acesso aprovada para a origem, o domínio TLS e os controles do proxy. Encaminhar para `/run/eco-sync.sock` via HTTP/1.1 somente os cinco casos abaixo. Recusar outros métodos e caminhos nesse prefixo, sem interferir em outras rotas. O serviço não precisa de DNS, credenciais administrativas ou conexão de saída.
 
 | Método | Caminho exato |
 | --- | --- |
 | GET | `/eco-sync/v1/info` sem query |
 | GET | `/eco-sync/v1/me/vault` sem query |
+| POST | `/eco-sync/v1/me/vault/activate` sem query nem corpo |
 | POST | `/eco-sync/v1/spaces/{space}/push` |
 | GET | `/eco-sync/v1/spaces/{space}/pull` com a query original |
 
 `space` contém 1 a 64 caracteres de `[A-Za-z0-9._:-]`. Preservar `Authorization`, `X-Numa-Vault`, `X-Numa-History`, tipo e corpo. O proxy substitui `Host` pela autoridade exata da origem aprovada e `X-Forwarded-Proto` por `https`, sem herdar esses campos do solicitante. Sem cache, redirecionamento, registro de tokens, query ou conteúdo. Nunca publicar a administração. Não interromper Instituição, web, correio ou provedor.
+
+O POST de ativação é exclusivo do perfil Numa e não aceita IDs ou concessões do aparelho: valida o access token, cria três registros em uma transação e retorna o mesmo vínculo vigente em repetição; uma retirada anterior bloqueia reemissão. Conferir resposta sem cache, recusa a token ausente/Hub, concorrência, dois titulares isolados e dois aparelhos do mesmo titular. A alteração da rota é restrita ao método e caminho exatos, sem ampliar a rota de administração.
 
 Antes do primeiro envio de tabela, o Numa consulta `GET /eco-sync/v1/info` para obter `maxBodyBytes`. O [contrato v1](../contract/eco-sync-wire.v1.schema.json) dispensa token somente para esses metadados. Pela origem HTTPS aprovada, conferir 200 com `contract=eco-sync`, `version=1.0`, `maxBodyBytes` e `maxPullLimit` iguais aos da instalação. A descoberta sem token deve continuar retornando 401. Dados e vínculo exigem autorização vigente. Validar a primeira edição de tabela em uma sessão nova e a reconexão entre dois clientes autorizados.
 

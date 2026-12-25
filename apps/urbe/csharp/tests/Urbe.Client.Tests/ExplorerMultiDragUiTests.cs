@@ -58,9 +58,16 @@ public sealed partial class HeadlessUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(e.Dragging);
             window.MouseUp(to, MouseButton.Left);
-            for (int i = 0; i < 100 && !File.Exists(Path.Combine(vault, "Bairro", "Um.md")); i++) await Settled();
+            // MoveRequested awaits each file serially, and clears the selection after the whole batch.
+            // The first destination appearing is not a completion signal for the second file.
+            for (int i = 0; i < 100 && e.SelectedPaths.Count > 0; i++) await Settled();
+            Assert.Empty(e.SelectedPaths);
             Assert.True(File.Exists(Path.Combine(vault, "Bairro", "Um.md")));
             Assert.True(File.Exists(Path.Combine(vault, "Bairro", "Dois.md")));
+            Assert.False(File.Exists(Path.Combine(vault, "Um.md")));
+            Assert.False(File.Exists(Path.Combine(vault, "Dois.md")));
+            Assert.Equal("# Um\n", File.ReadAllText(Path.Combine(vault, "Bairro", "Um.md")));
+            Assert.Equal("# Dois\n", File.ReadAllText(Path.Combine(vault, "Bairro", "Dois.md")));
             Assert.Null(view.Editor.Current);   // nothing was opened by the hold or the drop
             await UntilNotesSaved(view);
             return true;

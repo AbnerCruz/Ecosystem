@@ -66,6 +66,50 @@ public sealed class SqliteNumaVaultBindings(SqliteAuthorization authority) : INu
         return VaultBindResult.Created;
     }
 
+    // The authenticated first-activation endpoint is the only online writer for new
+    // namespaces. Keep all three rows in one authority transaction; an old binding
+    // (including inactive/reserved) is a permanent barrier to automatic reissuance.
+    internal async Task<bool?> ActivateFirstAsync(string subject, ISpaceHistory history,
+        Func<CancellationToken, ValueTask<Principal?>> verify, CancellationToken ct)
+    {
+        RequireSubject(subject);
+        using var connection = authority.Open();
+        using var tx = connection.BeginTransaction(deferred: false);
+        if (!HasSchema(tx)) throw new NumaVaultSchemaException("Vault bindings must be migrated explicitly.");
+        // Serialize the final authentication/revocation check with every authority change.
+        if (await verify(ct) is not { } principal || principal.Id != subject) return false;
+        ct.ThrowIfCancellationRequested();
+        using (var previous = Command(tx, """
+            SELECT 1 WHERE EXISTS(SELECT 1 FROM numa_vault_bindings WHERE subject=$s)
+                OR EXISTS(SELECT 1 FROM grants WHERE subject=$s)
+                OR EXISTS(SELECT 1 FROM owners WHERE owner=$s)
+            """, ("$s", subject)))
+            if (previous.ExecuteScalar() is not null) return false;
+        var vault = "vault-" + Guid.NewGuid().ToString("N");
+        var space = "space-" + Guid.NewGuid().ToString("N");
+        // Never claim existing history or authority, even after an unlikely random ID collision.
+        using (var collision = Command(tx, """
+            SELECT 1 WHERE EXISTS(SELECT 1 FROM numa_vault_bindings WHERE vault=$v OR space=$p)
+                OR EXISTS(SELECT 1 FROM grants WHERE space=$p)
+                OR EXISTS(SELECT 1 FROM owners WHERE space=$p)
+            """, ("$v", vault), ("$p", space)))
+            if (collision.ExecuteScalar() is not null) return null;
+        if (history.HasHistory(space) != false) return null;
+        ct.ThrowIfCancellationRequested();
+        const string policy = "numa-self-activation";
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        using (var insert = Command(tx, """
+            INSERT INTO owners(space,owner,how,assigned_by,at) VALUES($p,$s,'created',$b,$n);
+            INSERT INTO grants(subject,space,access,granted_by,at) VALUES($s,$p,'rw',$b,$n);
+            INSERT INTO numa_vault_bindings(vault,subject,space,issuance,bound_by,active)
+                VALUES($v,$s,$p,$i,$b,1);
+            """, ("$s", subject), ("$p", space), ("$v", vault), ("$b", policy), ("$n", now),
+            ("$i", Guid.NewGuid().ToString("N"))))
+            insert.ExecuteNonQuery();
+        tx.Commit();
+        return true;
+    }
+
     public bool Revoke(string subject, string vaultId)
     {
         RequireSubject(subject);

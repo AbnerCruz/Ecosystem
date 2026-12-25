@@ -1,0 +1,7 @@
+{
+  "product": "urbe",
+  "version": "2.0.0-beta.85",
+  "head": "ad0594dec1688ad1e9bb89de2f7a3550c8f5967e",
+  "workflow": "urbe-csharp-mobile-release.yml",
+  "tag": "urbe-csharp-v2.0.0-beta.85"
+}

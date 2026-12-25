@@ -81,7 +81,7 @@ public static class NumaSyncHost
         { RequireNumaAccessToken = service };
         var confirmation = new NumaVaultConfirmationService(options.Issuer, options.Audience, options.Client,
             options.ServiceOrigin, options.ServiceInstance, keys, authority, bindings);
-        var access = new NumaSyncAccess(authority, bindings, resolver, confirmation, options.HistoryGeneration);
+        var access = new NumaSyncAccess(authority, bindings, resolver, confirmation, options.HistoryGeneration, new SyncDatabaseHistory(historyPath));
         return (resolver, access, historyPath);
     }
 
@@ -94,7 +94,7 @@ public static class NumaSyncHost
 }
 
 internal sealed class NumaSyncAccess(SqliteAuthorization authority, SqliteNumaVaultBindings bindings,
-    EcoAccessTokenResolver resolver, NumaVaultConfirmationService confirmation, string generation)
+    EcoAccessTokenResolver resolver, NumaVaultConfirmationService confirmation, string generation, ISpaceHistory history)
 {
     private const string VaultHeader = "X-Numa-Vault", HistoryHeader = "X-Numa-History";
 
@@ -131,17 +131,50 @@ internal sealed class NumaSyncAccess(SqliteAuthorization authority, SqliteNumaVa
             if (principal is null) return TenantFailure(NumaVaultConfirmationStatus.Unauthenticated);
             var result = await Confirm(principal.Id, token, ct);
             if (result.Binding is not { } binding) return TenantFailure(result.Status);
-            return Results.Json(new
-            {
-                binding.Issuer, binding.Audience, binding.Client, binding.ServiceOrigin, binding.ServiceInstance,
-                binding.Subject, binding.VaultId, binding.Space, AllowLocalEdits = true, HistoryGeneration = generation
-            }, Wire.Json);
+            return BindingResult(binding);
         }
         catch (Exception e) when (e is SqliteException or NumaVaultSchemaException)
         {
             return TenantFailure(NumaVaultConfirmationStatus.Unavailable);
         }
     }
+
+    public async Task<IResult> Activate(HttpRequest request, CancellationToken ct)
+    {
+        request.HttpContext.Response.Headers.CacheControl = "no-store";
+        // No body, query, path ID or cookies influence which subject/space is allocated.
+        if (request.QueryString.HasValue || request.ContentLength is > 0 ||
+            request.Headers.ContainsKey("Transfer-Encoding") ||
+            request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+            return Failure(400, "invalid_input", "ativação não aceita parâmetros nem corpo");
+        var token = Bearer(request);
+        if (token is null) return TenantFailure(NumaVaultConfirmationStatus.Unauthenticated);
+        try
+        {
+            var principal = await resolver.ResolveAsync(token, ct);
+            if (principal is null) return TenantFailure(NumaVaultConfirmationStatus.Unauthenticated);
+            var existing = await Confirm(principal.Id, token, ct);
+            if (existing.Binding is { } previous) return BindingResult(previous);
+            if (existing.Status != NumaVaultConfirmationStatus.NotFound) return TenantFailure(existing.Status);
+            var created = await bindings.ActivateFirstAsync(principal.Id, history,
+                pending => resolver.ResolveAsync(token, pending), ct);
+            if (created is null) return TenantFailure(NumaVaultConfirmationStatus.Unavailable);
+            // Concurrent activation, existing manual authorization or revocation: the
+            // same live confirmation path decides what may be revealed. No rebind.
+            if (await resolver.ResolveAsync(token, ct) is not { } current || current.Id != principal.Id)
+                return TenantFailure(NumaVaultConfirmationStatus.Unauthenticated);
+            var result = await Confirm(principal.Id, token, ct);
+            return result.Binding is { } binding ? BindingResult(binding) : TenantFailure(result.Status);
+        }
+        catch (Exception e) when (e is SqliteException or NumaVaultSchemaException)
+        { return TenantFailure(NumaVaultConfirmationStatus.Unavailable); }
+    }
+
+    private IResult BindingResult(NumaVaultBinding binding) => Results.Json(new
+    {
+        binding.Issuer, binding.Audience, binding.Client, binding.ServiceOrigin, binding.ServiceInstance,
+        binding.Subject, binding.VaultId, binding.Space, AllowLocalEdits = true, HistoryGeneration = generation
+    }, Wire.Json);
 
     public async Task<IResult?> RestrictAsync(HttpRequest request, string subject, string token, string space, CancellationToken ct)
     {

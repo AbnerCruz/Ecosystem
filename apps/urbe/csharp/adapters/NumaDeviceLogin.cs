@@ -15,6 +15,7 @@ public sealed class NumaDeviceLogin
     private readonly Action _verify;
     private readonly Func<string, NumaTableGrant?>? _grant;
     private readonly Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? _confirm;
+    private readonly Func<string, CancellationToken, ValueTask<NumaTableBinding?>>? _activate;
     internal NumaSyncDiscovery? Discovery { get; }
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _opening;
@@ -36,6 +37,7 @@ public sealed class NumaDeviceLogin
         Discovery = discovery;
         _grant = grant;
         _confirm = discovery is null ? confirm : (token, _, ct) => discovery.ReadAsync(token, _issuer, _audience, _client, ct);
+        _activate = discovery is null ? null : (token, ct) => discovery.ActivateAsync(token, _issuer, _audience, _client, ct);
     }
 
     private static bool Https(Uri u) => u is { IsAbsoluteUri: true } && u.Scheme == Uri.UriSchemeHttps &&
@@ -134,7 +136,7 @@ public sealed class NumaDeviceLogin
             _verify();
             opening.Token.ThrowIfCancellationRequested();
             _session?.Dispose();
-            _session = NumaAccount.ForBrowser(_http, endpoints, _store, _browser, _confirm);
+            _session = NumaAccount.ForBrowser(_http, endpoints, _store, _browser, _confirm, _activate);
             return _resumed = restoreOnly ? await _session.ResumeAsync(opening.Token)
                 : await _session.ConnectAsync(opening.Token);
         }
@@ -145,10 +147,10 @@ public sealed class NumaDeviceLogin
         }
     }
 
-    internal async Task<NumaVaultSession?> DiscoverAsync(CancellationToken ct)
+    internal async Task<NumaVaultSession?> DiscoverAsync(CancellationToken ct, bool activate = false)
     {
         if (Discovery is null || _signingOut || !_resumed || _session is not { SignedIn: true } account) return null;
-        var binding = await account.DiscoverAsync(ct);
+        var binding = await account.DiscoverAsync(ct, activate);
         if (binding == null || _signingOut || _session != account || !account.SignedIn) return null;
         return new(account, binding, account.SignedOut);
     }

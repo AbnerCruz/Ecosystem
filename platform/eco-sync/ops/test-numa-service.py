@@ -73,7 +73,7 @@ def run(archive, expected, tmp):
         result = subprocess.run(cli + list(args), timeout=35, capture_output=True, text=True)
         require((result.returncode != 0) == reject, f"{args[0]}: {result.returncode}, {result.stderr[:300]}")
 
-    def request(route, auth=None, extra=None, data=None):
+    def request(route, auth=None, extra=None, data=None, method=None):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
             channel.settimeout(10)
             channel.connect(str(endpoint))
@@ -85,7 +85,7 @@ def run(archive, expected, tmp):
                     fields["Authorization"] = "Bearer " + auth
                 if data:
                     fields["Content-Type"] = "application/json"
-                conn.request("POST" if data else "GET", "/eco-sync/v1/" + route,
+                conn.request(method or ("POST" if data else "GET"), "/eco-sync/v1/" + route,
                              json.dumps(data) if data else None, fields)
                 res = conn.getresponse()
                 body = res.read()
@@ -122,6 +122,21 @@ def run(archive, expected, tmp):
     call("run-service", reject=True)
     with start():
         require(request("me/vault", token(key))[0] == 404, "implicit access")
+        activation = "me/vault/activate"
+        require(request(activation, method="POST")[0] == 401, "anonymous activation")
+        for altered in (dict(client="eco-hub"), dict(audience="eco-hub"),
+                        dict(audience=[lab["AUD"], "eco-hub"]), dict(typ="JWT")):
+            require(request(activation, token(key, **altered), method="POST")[0] == 401, "wrong activation token")
+        fresh = token(key, subject="fresh-op-test")
+        require(request(activation, fresh, data={"space": space})[0] == 400, "caller-chosen space")
+        status, new = request(activation, fresh, method="POST")
+        require(status == 200 and new["subject"] == "fresh-op-test" and new["space"] != space,
+                "self activation wrongly scoped")
+        require(request(activation, token(key, subject="fresh-op-test"), method="POST") == (200, new),
+                "repeat activation changed the vault")
+        require(request(f"spaces/{new['space']}/pull", token(key),
+                        {"X-Numa-Vault": new["vaultId"], "X-Numa-History": generation})[0] == 404,
+                "other account accessed vault")
         require(request("info", extra={"Host": "other.example.invalid"})[0] == 421, "host mismatch")
         require(request("info", extra={"X-Forwarded-Proto": "http"})[0] == 421, "scheme mismatch")
         call("owner-assign", subject, space, "operator", reject=True)
@@ -158,6 +173,12 @@ def run(archive, expected, tmp):
     call("restore", backups / "initial", receipts / "initial", "second-generation")
     with start():
         require(request("me/vault", token(key))[0] in (403, 404), "restored revoked binding")
+        require(request("me/vault/activate", token(key), method="POST")[0] in (403, 404),
+                "restore caused automatic reissuance")
+        status, recovered = request("me/vault", token(key, subject="fresh-op-test"))
+        require(status == 200 and recovered["vaultId"] == new["vaultId"] and recovered["space"] == new["space"]
+                and recovered["historyGeneration"] == "second-generation", "self activation lost on recovery")
+
     print("service: restart, verified backup, live revocation and offline restore preserved withdrawal OK", flush=True)
 
 
