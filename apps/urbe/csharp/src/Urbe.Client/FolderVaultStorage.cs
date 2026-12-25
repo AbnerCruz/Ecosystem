@@ -12,7 +12,7 @@ namespace Urbe.Client;
 /// note after checking that nothing changed outside Urbe, that the canonical writer agrees,
 /// with a recovery copy beside it, and verifying every file of the vault afterwards.
 /// </summary>
-public sealed class FolderVaultStorage : ISessionNoteStorage
+public sealed class FolderVaultStorage : IAccountFileStorage
 {
     /// <summary>
     /// DEC-0059: the vault has no limit of items, size or depth. Only a data file this large that is not a note nor of
@@ -218,6 +218,23 @@ public sealed class FolderVaultStorage : ISessionNoteStorage
                 Directory.CreateDirectory(full);
                 if (!Directory.Exists(full)) throw new IOException("A pasta criada não passou na verificação: " + path);
             }, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task CreateMigrationFileAsync(string path, byte[] bytes, CancellationToken token)
+    {
+        ManagedVaultMigration.EnsureContentPath(path);
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var root = _root ?? throw new IOException("Pasta indisponível.");
+            await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (File.Exists(Inside(root, path))) throw new IOException("O destino da migração mudou.");
+                WriteVerified(root, path, bytes, create: true);
+            }, token).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
     }

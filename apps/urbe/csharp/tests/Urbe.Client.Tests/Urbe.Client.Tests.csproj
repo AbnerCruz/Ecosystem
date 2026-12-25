@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(NumaIdentityPilot)' == 'true' and '$(Configuration)' == 'Release' and '$(UrbeChannel)' == '' and '$(UrbeEmulatorBuild)' != 'true'">
+    <DefineConstants>$(DefineConstants);NUMA_IDENTITY_PILOT</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.1" />

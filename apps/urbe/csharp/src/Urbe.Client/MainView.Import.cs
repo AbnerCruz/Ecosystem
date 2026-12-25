@@ -18,7 +18,8 @@ public sealed partial class MainView
     /// <summary>Replaces the system picker (tests, other platforms): true = a whole folder, false = files.</summary>
     public Func<bool, Task<ImportSelection?>>? ImportPicker { get; set; }
 
-    private bool VaultWritable => _vault is { IsConnected: true } && _snapshot is { IsReadOnly: false };
+    private bool _copyingPhysicalVault = false;
+    private bool VaultWritable => !_copyingPhysicalVault && _vault is { IsConnected: true } && _snapshot is { IsReadOnly: false };
 
     private bool _importBusy;
 
@@ -58,8 +59,20 @@ public sealed partial class MainView
                 options.Add(new DialogItem("Copiar tabelas de um backup", UrbeTheme.Icons.Upload,
                     "Trazer tabelas de um ZIP para a Conta Abi, sem substituir tabelas existentes."));
             }
+            int? recoverPortable = null;
+            if (CanRecoverPortableTables)
+            {
+                recoverPortable = options.Count;
+                options.Add(new DialogItem("Recuperar tabelas de arquivo .numa", UrbeTheme.Icons.Restore,
+                    "Escolha uma geração portátil. A recuperação é local, sem envio automático."));
+            }
             var mode = await Dialogs.ChooseAsync("O que deseja importar?", options);
             if (mode is null) return;
+            if (mode == recoverPortable)
+            {
+                if (generation == _tablesGeneration) await RecoverPortableTablesAsync();
+                return;
+            }
             ImportSelection? selection;
             try { selection = await PickImportAsync(mode == 1, mode == 2 || mode == copyTables); }
             catch (Exception ex)

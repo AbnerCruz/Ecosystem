@@ -59,9 +59,11 @@ public sealed class FileTypedDataStore : ITypedDataStore
     }
 
     // ---------- snapshot files ----------
-    static byte[] SnapshotBytes(TypedState s)
+    static byte[] SnapshotBytes(TypedState s, bool includeOperationIds = true)
     {
-        var body = Encoding.UTF8.GetBytes(s.ToJson().ToJsonString());
+        var state = s.ToJson();
+        if (!includeOperationIds) state["opIds"] = new JsonArray();
+        var body = Encoding.UTF8.GetBytes(state.ToJsonString());
         var header = new JsonObject
         {
             ["format"] = SnapshotFormat, ["seq"] = s.Seq, ["bytes"] = body.Length,
@@ -189,6 +191,8 @@ public sealed class FileTypedDataStore : ITypedDataStore
 
     /// <summary>The consistent snapshot from memory. The live snapshot and log files are not read or copied (NUM-R12).</summary>
     public byte[] ConsistentSnapshot() { lock (_gate) return SnapshotBytes(_state); }
+    // User data only: operation ledger remains private.
+    public byte[] PortableSnapshot() { lock (_gate) return SnapshotBytes(_state, includeOperationIds: false); }
     // Read the same committed state as Open, without deleting partials, opening the log for writing, or repairing it.
     public static byte[]? ReadSnapshotForExport(string directory)
     {
@@ -219,7 +223,14 @@ public sealed class FileTypedDataStore : ITypedDataStore
     }
 
     // ---------- writes ----------
+    public event Action? Committed;
     public CommitResult Commit(IReadOnlyList<DataOp> ops)
+    {
+        var result = CommitCore(ops);
+        if (result.Seq > 0) Committed?.Invoke();
+        return result;
+    }
+    private CommitResult CommitCore(IReadOnlyList<DataOp> ops)
     {
         ArgumentNullException.ThrowIfNull(ops);
         if (ops.Count == 0) throw new DataStoreException(DataErrorCode.Invalid, "Transação vazia.");
@@ -326,6 +337,42 @@ public sealed class FileTypedDataStore : ITypedDataStore
     /// <summary>Verify and write the same bytes without putting a database copy in shared temporary storage.</summary>
     public static BackupInfo RestoreSnapshot(ReadOnlyMemory<byte> snapshot, string freshDirectory) =>
         RestoreBytes(snapshot.ToArray(), Path.Combine(freshDirectory, SnapshotName), freshDirectory);
+
+    public const int MaxPortableRecoveryBytes = 128 * 1024 * 1024;
+
+    /// <summary>Checks the portable snapshot's internal length, digest, format and canonical structure.
+    /// This is integrity, not proof of account ownership or permission.</summary>
+    public static BackupInfo VerifyPortableSnapshot(ReadOnlyMemory<byte> snapshot)
+    {
+        if (snapshot.Length > MaxPortableRecoveryBytes)
+            throw new DataStoreException(DataErrorCode.Invalid, "A cópia de tabelas ultrapassa o limite de recuperação neste aparelho.");
+        var bytes = snapshot.ToArray();
+        var state = ParseSnapshot(bytes, out _);
+        if (state.Seq < 0 || state.OpIds.Count != 0 || !SnapshotBytes(state, includeOperationIds: false).AsSpan().SequenceEqual(bytes))
+            throw new DataStoreException(DataErrorCode.Corrupt, "A cópia não é uma geração portável canônica de tabelas.");
+        return new BackupInfo("cópia portável", state.Seq, Convert.ToHexStringLower(SHA256.HashData(bytes)),
+            state.Types.Count, state.Ents.Values.Sum(rows => rows.Count));
+    }
+
+    public static bool IsEmptyLocalRecoveryTarget(string directory) => !Directory.Exists(directory) ||
+        !Directory.EnumerateFileSystemEntries(directory).Select(Path.GetFileName)
+            .Any(name => name is not (LockName or "physical-tables"));
+
+    /// <summary>Explicit local-content recovery only. A surviving physical receipt is allowed;
+    /// no existing table or journal is replaced, and no account queue or cursor is restored.</summary>
+    public static BackupInfo RecoverPortableSnapshotToEmptyLocalStore(ReadOnlyMemory<byte> snapshot, string directory)
+    {
+        var info = VerifyPortableSnapshot(snapshot);
+        Directory.CreateDirectory(directory);
+        using var lease = new FileStream(Path.Combine(directory, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        if (!IsEmptyLocalRecoveryTarget(directory))
+            throw new DataStoreException(DataErrorCode.Constraint, "Já existem dados ou diários. Escolha uma pasta local vazia para recuperar.");
+        var partial = Path.Combine(directory, SnapshotName + ".partial");
+        using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        { output.Write(snapshot.Span); output.Flush(true); }
+        File.Move(partial, Path.Combine(directory, SnapshotName), overwrite: false);
+        return info;
+    }
 
     public void Dispose()
     {

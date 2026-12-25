@@ -17,21 +17,24 @@ public sealed partial class MainView
     private async Task<bool> MountWorkspaceAsync(NumaWorkspace workspace, long generation, CancellationToken ct, bool existingOnly)
     {
         if (_mounting || _workspace != null || !await ReadyToLeaveWorkspaceAsync()) return false;
-        var storage = workspace.Open(existingOnly);
+        var managed = _vault as IManagedNumaFolderHost;
+        if (managed == null && workspace.HasPhysicalContent)
+            managed = UrbeApp.VaultStorageFactory?.Invoke() as IManagedNumaFolderHost;
+        var storage = await workspace.OpenAsync(managed, existingOnly, ct);
         var snapshot = await storage.PickAsync(ct);
-        if (snapshot is not { IsReadOnly: false } || generation != _tablesGeneration || _workspace != null ||
+        if (snapshot is not { IsReadOnly: false } || !workspace.MatchesMountedStorage(storage) || generation != _tablesGeneration || _workspace != null ||
             _mounting || _refreshingFromDisk || TableResumePaused || Editor.IsVisible || ct.IsCancellationRequested)
             return false;
         _mounting = true;
         try
         {
-            _localVault = _vault;
+            _localVault = _vault ?? managed;
             SelectStorage(storage);
             _workspace = workspace;
             await ShowVaultAsync(snapshot);
-            if (_firstRun != null) _firstRun.IsVisible = false;
+            // The wizard completes only after binding, not just mounting.
             Explorer.HomeTitle = Workspace.Title = "Conta Abi";
-            return _workspace == workspace && !ct.IsCancellationRequested && _typedVaultKey == workspace.Notes;
+            return _workspace == workspace && !ct.IsCancellationRequested && _typedVaultKey == storage.AtlasVaultSessionKey;
         }
         finally { _mounting = false; }
     }
@@ -43,7 +46,7 @@ public sealed partial class MainView
         Editor.Pinned.Storage = FilePreview.Storage = Editor.Split.Preview.Storage = value;
     }
 
-    private async Task<bool> ReadyToLeaveWorkspaceAsync()
+    private async Task<bool> ReadyToLeaveWorkspaceAsync(bool requirePhysicalCopy = true)
     {
         if (_batch > 0 || _refreshingFromDisk || !Editor.CanSwitchAccountVault || AccountTables?.Table.HasCellDraft == true ||
             TypedDataPanel?.Table.HasCellDraft == true)
@@ -60,7 +63,9 @@ public sealed partial class MainView
             await Editor.CloseToHomeAsync();
             if (Editor.IsVisible) return false;
         }
-        await FlushPendingAsync();
+        await FlushPendingWritesAsync();
+        var physicalConfirmed = await FlushPhysicalTablesAsync();
+        if (requirePhysicalCopy && !physicalConfirmed) return false;
         return Editor.CanSwitchAccountVault && !Editor.IsVisible;
     }
 
@@ -75,7 +80,7 @@ public sealed partial class MainView
             WriteDraftNow();
             await DraftWrites;
             if (_accountTables == session && _workspace != null &&
-                await ReadyToLeaveWorkspaceAsync() && _accountTables == session)
+                await ReadyToLeaveWorkspaceAsync(requirePhysicalCopy: false) && _accountTables == session)
                 await ReturnToDeviceAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DataStoreException
@@ -87,6 +92,82 @@ public sealed partial class MainView
         {
             if (_accountTables == session) await CloseAccountTablesAsync();
         }
+    }
+
+    private async Task MigrateAccountToPhysicalAsync()
+    {
+        if (_workspace is not { HasPhysicalContent: false } workspace ||
+            _accountTables is not { } account || !Current(account) || _mounting || _syncingTables || Assistant.Running ||
+            UrbeApp.VaultStorageFactory?.Invoke() is not IManagedNumaFolderHost selected) return;
+        if (!await Dialogs.ConfirmAsync("Mover cofre para uma pasta do aparelho?",
+            "O Numa vai copiar e conferir notas, anexos e tabelas. Seu cofre original e as alterações pendentes serão mantidos. A pasta escolhida ficará acessível no gerenciador de arquivos.", "Escolher pasta")) return;
+        if (!Current(account) || _workspace != workspace || !await ReadyToLeaveWorkspaceAsync()) return;
+        var enabled = IsEnabled;
+        _mounting = true;
+        var stopped = false;
+        try
+        {
+            VaultSnapshot? chosen = null;
+            try { chosen = await selected.RestoreManagedNumaFolderAsync(CancellationToken.None); }
+            catch (Exception ex) when (!workspace.HasPendingPhysicalMigration && ex is (IOException or UnauthorizedAccessException or System.Text.Json.JsonException))
+            { /* choose another parent explicitly, never erase original files */ }
+            chosen ??= await selected.PickNewNumaFolderAsync(CancellationToken.None, replaceRemembered: true);
+            if (chosen == null || !Current(account) || _workspace != workspace || Assistant.Running || !await ReadyToLeaveWorkspaceAsync()) return;
+            IsEnabled = false;
+            _copyingPhysicalVault = true;
+            ShowLifeNotice("Copiando e conferindo os arquivos do cofre…");
+            stopped = true;
+            await CloseAccountTablesAsync();
+            await Task.Run(() => workspace.MigrateLegacyContentAsync(selected, CancellationToken.None));
+            await CompletePhysicalSwitchAsync(workspace, selected, () => ShowVaultAsync(chosen));
+            _copyingPhysicalVault = false;
+            ShowLifeNotice("Arquivos conferidos na pasta Numa. O cofre original foi mantido.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or DataStoreException or System.Text.Json.JsonException)
+        {
+            ShowLifeNotice(stopped ? "Cópia interrompida. O cofre original e as alterações pendentes foram mantidos." :
+                "A pasta não pôde ser aberta. Se já existir uma pasta Numa, escolha outro local. O cofre atual foi mantido.", ToastKind.Warning);
+        }
+        finally
+        {
+            _copyingPhysicalVault = false;
+            IsEnabled = enabled;
+            _mounting = false;
+            if (stopped) ResumeDeviceLogin();
+        }
+    }
+
+    // The migration pointer is durable before any visual refresh. Invalidate all
+    // old mount and editor authority synchronously; even a failed UI refresh
+    // cannot rebind a private Notes path to the now-physical account queue.
+    internal Task CompletePhysicalSwitchAsync(NumaWorkspace expected, IUrbeVaultStorage? local, Func<Task> showNewLocal)
+    {
+        if (_workspace != expected || !expected.HasPhysicalContent)
+            throw new IOException("A nova associação física não foi confirmada.");
+        RetireStalePhysicalMount(local);
+        return showNewLocal();
+    }
+
+    private void RetireStalePhysicalMount(IUrbeVaultStorage? local)
+    {
+        _notesSave?.Stop();
+        _notesSave = null;
+        _workspace = null;
+        _localVault = null;
+        _snapshot = null;
+        _typedVaultKey = null;
+        _vault = local;
+        _store = null;
+        _library = null;
+        _contents.Clear();
+        _attachments.Clear();
+        ReleaseTypedData();
+        // Visual operations follow the authority invalidation, never precede it.
+        SelectStorage(local);
+        Editor.IsVisible = false;
+        LoadHistory(_ => null);
+        LoadArea(null);
+        Explorer.HomeTitle = Workspace.Title = "Numa";
     }
 
     private async Task ChooseDeviceFolderAsync()
@@ -122,7 +203,7 @@ public sealed partial class MainView
         LoadArea(null);
         await LoadAsync([]);
         Explorer.HomeTitle = Workspace.Title = "Numa";
-        snapshot ??= _vault == null ? null : await _vault.RestoreAsync();
+        snapshot ??= _vault == null ? null : await _vault.ReloadAsync() ?? await _vault.RestoreAsync();
         if (snapshot != null) await ShowVaultAsync(snapshot);
     }
 

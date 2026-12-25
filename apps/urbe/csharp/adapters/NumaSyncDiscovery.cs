@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Urbe.Core.Sync;
+using Urbe.Core.Data.Typed;
 
 namespace Urbe.Client;
 
@@ -22,6 +23,7 @@ public sealed class NumaSyncDiscovery
 {
     private readonly Uri _origin;
     private readonly string _instance, _privateRoot;
+    private readonly HttpClient _http;
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16 * 1024 };
     private static readonly JsonSerializerOptions Json = new()
@@ -32,14 +34,17 @@ public sealed class NumaSyncDiscovery
     private sealed record Response(string Issuer, string Audience, string Client, string ServiceOrigin,
         string ServiceInstance, string Subject, string VaultId, string Space, bool AllowLocalEdits, string HistoryGeneration);
 
-    public NumaSyncDiscovery(Uri origin, string instance, string privateRoot)
+    public NumaSyncDiscovery(Uri origin, string instance, string privateRoot) : this(origin, instance, privateRoot, Http) { }
+    internal NumaSyncDiscovery(Uri origin, string instance, string privateRoot, HttpClient transport)
     {
+        ArgumentNullException.ThrowIfNull(transport);
         if (origin is not { IsAbsoluteUri: true } || origin.Scheme != Uri.UriSchemeHttps ||
             origin.Host.Length == 0 || origin.UserInfo.Length != 0 || origin.PathAndQuery != "/" ||
             origin.Fragment.Length != 0 || origin.OriginalString != origin.AbsoluteUri || !Token(instance) ||
             !Path.IsPathFullyQualified(privateRoot))
             throw new ArgumentException("Registro do Sync inválido.");
         (_origin, _instance, _privateRoot) = (origin, instance, privateRoot);
+        _http = transport;
     }
 
     private static bool Token(string? value) => value is { Length: > 0 and <= 64 } &&
@@ -58,7 +63,7 @@ public sealed class NumaSyncDiscovery
             new Uri(_origin, activate ? "eco-sync/v1/me/vault/activate" : "eco-sync/v1/me/vault"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
-        using var result = await Http.SendAsync(request, ct).ConfigureAwait(false);
+        using var result = await _http.SendAsync(request, ct).ConfigureAwait(false);
         if (result.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
             return null;
         if ((int)result.StatusCode >= 500 || result.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests)
@@ -111,9 +116,86 @@ internal sealed record NumaWorkspace(string Root, string Owner, NumaTableBinding
     internal string Notes => Path.Combine(Root, "Notas");
     internal string Queue => Path.Combine(Root, "queue");
 
-    internal FolderVaultStorage Open(bool existingOnly = false)
+    private string ActiveContent => Path.Combine(Root, "account-content.v1.json");
+    private string PendingContent => Path.Combine(Root, "account-content.pending.json");
+    internal bool HasPhysicalContent => File.Exists(ActiveContent);
+    internal bool MatchesMountedStorage(IUrbeVaultStorage? storage)
     {
-        if (existingOnly && (!Directory.Exists(Notes) || !Directory.Exists(Queue)))
+        if (storage is not IAccountFileStorage { IsConnected: true } account) return false;
+        try
+        {
+            return HasPhysicalContent
+                ? ReadPointer(ActiveContent) is { } pointer && account.ManagedContentSelection == pointer.Selection
+                : account.ManagedContentSelection == null && account.AtlasVaultSessionKey == Notes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return false; }
+    }
+    internal bool HasPendingPhysicalMigration => !HasPhysicalContent && File.Exists(PendingContent);
+    private sealed record ContentPointer(string FolderName, string Selection);
+    private ContentPointer? ReadPointer(string path)
+    {
+        if (!File.Exists(path)) return null;
+        var pointer = JsonSerializer.Deserialize<ContentPointer>(File.ReadAllText(path)) ?? throw new IOException("Seleção física inválida.");
+        var prefix = "Conta-" + Owner;
+        if (pointer.FolderName is not { } name || !name.StartsWith(prefix + "-", StringComparison.Ordinal) ||
+            name.Length != prefix.Length + 13 || name[(prefix.Length + 1)..].Any(c => !char.IsAsciiHexDigitLower(c)) ||
+            string.IsNullOrWhiteSpace(pointer.Selection)) throw new IOException("Identidade física inválida.");
+        return pointer;
+    }
+    private string NewContentName() => "Conta-" + Owner + "-" + Guid.NewGuid().ToString("N")[..12];
+    private static void WritePointer(string path, ContentPointer pointer)
+    {
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".partial";
+        using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        { output.Write(JsonSerializer.SerializeToUtf8Bytes(pointer)); output.Flush(true); }
+        File.Move(temporary, path, overwrite: false);
+    }
+
+    internal void ArchivePendingMigration()
+    {
+        if (!HasPendingPhysicalMigration) return;
+        File.Move(PendingContent, PendingContent + "." + Guid.NewGuid().ToString("N") + ".preserved", overwrite: false);
+    }
+
+    /// <summary>Explicit same-account copy; caller must freeze editing and drain Sync.</summary>
+    internal async Task MigrateLegacyContentAsync(IManagedNumaFolderHost managed, CancellationToken token)
+    {
+        if (HasPhysicalContent || !Directory.Exists(Notes) || !Directory.Exists(Queue))
+            throw new IOException("O cofre anterior não está disponível para migração.");
+        var source = await OpenAsync(null, existingOnly: true, token).ConfigureAwait(false);
+        if (await source.PickAsync(token).ConfigureAwait(false) is not { IsReadOnly: false })
+            throw new IOException("O cofre anterior não está disponível para migração.");
+        var selection = ReadPointer(PendingContent);
+        var name = selection?.FolderName ?? NewContentName();
+        var content = await managed.OpenAccountContentAsync(selection?.Selection, name, token).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(content.Selection) || (selection != null && content.Selection != selection.Selection))
+            throw new IOException("O destino da migração não foi confirmado.");
+        if (selection == null) WritePointer(PendingContent, new(name, content.Selection));
+        if (await content.Storage.PickAsync(token).ConfigureAwait(false) is not { IsReadOnly: false })
+            throw new IOException("A pasta escolhida não está disponível para migração.");
+        var copiedRevision = await ManagedVaultMigration.CopyAndVerifyAsync(source, content.Storage, token).ConfigureAwait(false);
+        if (content.Storage is not IPhysicalTypedSnapshotStorage { PhysicalSnapshotIdentity: { } identity } physical)
+            throw new IOException("A nova pasta não aceita dados portáveis de tabelas.");
+        using (var tables = SyncedTypedDataStore.OpenForAccount(Path.Combine(Queue, "tables"), Binding.Scope))
+        {
+            var publisher = new PhysicalTableSnapshotPublisher(physical, identity, Path.Combine(Queue, "physical-tables", "receipt.json"));
+            await publisher.PublishAsync(tables.PortableSnapshot(), token).ConfigureAwait(false);
+        }
+        await content.Storage.VerifyContentAsync(token).ConfigureAwait(false);
+        if (await content.Storage.ReloadAsync(token).ConfigureAwait(false) is not { IsReadOnly: false })
+            throw new IOException("A nova pasta não pôde ser reaberta.");
+        await ManagedVaultMigration.VerifyStillCurrentAsync(source, content.Storage, copiedRevision, token).ConfigureAwait(false);
+        if (File.ReadAllText(Path.Combine(Root, "account.scope")) != Owner + "\n" + Binding.HistoryGeneration + "\n")
+            throw new NumaScopeChangedException();
+        token.ThrowIfCancellationRequested();
+        // All bytes verified; same private queue and owner marker, original untouched.
+        File.Move(PendingContent, ActiveContent, overwrite: false);
+    }
+
+    internal async Task<IAccountFileStorage> OpenAsync(IManagedNumaFolderHost? managed, bool existingOnly, CancellationToken token)
+    {
+        var selectionFile = ActiveContent;
+        if (existingOnly && ((!Directory.Exists(Notes) && !File.Exists(selectionFile)) || !Directory.Exists(Queue)))
             throw new NumaScopeChangedException();
         Directory.CreateDirectory(Root);
         var marker = Path.Combine(Root, "account.scope");
@@ -126,8 +208,25 @@ internal sealed record NumaWorkspace(string Root, string Owner, NumaTableBinding
         }
         if (!File.Exists(marker) || File.ReadAllText(marker) != expected)
             throw new NumaScopeChangedException();
+        if (Directory.Exists(Queue) && !Directory.Exists(Notes) && !File.Exists(selectionFile))
+            throw new NumaScopeChangedException();
+        // Only the private recorded association can identify physical account content.
+        // Legacy private workspaces remain intact until explicit migration.
+        if (File.Exists(selectionFile) || (!Directory.Exists(Notes) && managed?.HasManagedNumaFolder == true))
+        {
+            if (managed is null || (existingOnly && !File.Exists(selectionFile))) throw new IOException("A pasta física do cofre não está disponível.");
+            var recorded = ReadPointer(selectionFile);
+            var name = recorded?.FolderName ?? NewContentName();
+            var content = await managed.OpenAccountContentAsync(recorded?.Selection, name, token);
+            if (string.IsNullOrEmpty(content.Selection) || (recorded != null && content.Selection != recorded.Selection))
+                throw new IOException("A identidade da pasta do cofre não foi confirmada.");
+            token.ThrowIfCancellationRequested();
+            if (recorded == null) WritePointer(selectionFile, new(name, content.Selection));
+            return content.Storage;
+        }
+        if (managed != null && !Directory.Exists(Notes)) throw new IOException("Selecione primeiro uma pasta Numa neste aparelho.");
         Directory.CreateDirectory(Notes);
-        // Always choose the computed directory. Never follow a previous path stored in a selection file.
+        // Legacy storage, never adopt a local folder on login.
         return new FolderVaultStorage(_ => Task.FromResult<string?>(Notes), Path.Combine(Root, "folder.json"));
     }
 }

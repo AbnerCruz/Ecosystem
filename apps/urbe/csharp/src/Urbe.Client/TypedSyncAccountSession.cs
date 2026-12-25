@@ -12,7 +12,7 @@ internal sealed record ProvisionedTypedSyncSession(TypedSyncAccountScope Scope, 
     Func<CancellationToken, string?> ReadVerifiedToken, BoundDocuments? Documents = null);
 
 internal sealed record BoundDocuments(string Queue, string Owner, string VaultId, string HistoryGeneration,
-    Func<SyncDelta, NoteSyncState?, bool, CancellationToken, bool> Apply);
+    Func<SyncDelta, NoteSyncState?, bool, CancellationToken, bool> Apply, IPhysicalTypedSnapshotStorage? PhysicalStorage = null);
 
 /// <summary>
 /// One account lease over a dedicated app-private queue. The host must await disposal before activating a
@@ -30,6 +30,10 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
     private Task? _stopping;
     private bool _readingWhileOpen;
     private readonly BoundDocuments? _documents;
+    private readonly PhysicalTablePublicationLoop? _physicalTables;
+    private readonly object _physicalGate = new();
+    internal string? PhysicalTablesStatus => _physicalTables?.Status;
+    internal event Action? PhysicalTablesChanged;
     internal AccountNoteJournal? Notes { get; }
     internal AccountAttachmentJournal? Attachments { get; }
     internal Func<string, CancellationToken, byte[]?>? ReadAttachment { get; set; }
@@ -64,12 +68,21 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
                     Attachments = new AccountAttachmentJournal(Path.Combine(documents.Queue, "attachments"),
                         documents.Owner + "/" + documents.HistoryGeneration);
                     _documents = documents;
+                    if (documents.PhysicalStorage is { PhysicalSnapshotIdentity: { } identity } physical)
+                    {
+                        _physicalTables = new PhysicalTablePublicationLoop(new PhysicalTableSnapshotPublisher(physical,
+                            identity, Path.Combine(documents.Queue, "physical-tables", "receipt.json")));
+                        _physicalTables.Changed += () => PhysicalTablesChanged?.Invoke();
+                        _store.Committed += QueuePhysicalTables;
+                    }
                 }
                 _authority = new HttpSyncAuthority(_http, _scope.Space, ReadToken, _lifetime.Token);
             }
             catch { _http.Dispose(); throw; }
         }
         catch { _store.Dispose(); _lifetime.Dispose(); throw; }
+
+        QueuePhysicalTables();
 
         string ReadToken()
         {
@@ -78,6 +91,27 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
             _lifetime.Token.ThrowIfCancellationRequested();
             return !string.IsNullOrWhiteSpace(token) ? token : throw new IOException("Sessão de sincronização indisponível.");
         }
+    }
+
+    private void QueuePhysicalTables()
+    {
+        if (_physicalTables == null || _lifetime.IsCancellationRequested) return;
+        lock (_physicalGate)
+        {
+            if (_lifetime.IsCancellationRequested) return;
+            try { _physicalTables.Queue(_store.PortableSnapshot()); }
+            catch (Exception ex) when (ex is IOException or DataStoreException or InvalidOperationException)
+            { _physicalTables.MarkCaptureFailed(); }
+        }
+    }
+
+    internal async Task<bool> FlushPhysicalTablesAsync(CancellationToken token)
+    {
+        if (_physicalTables == null) return true;
+        // Retry a previous capture or provider failure from the still-private committed data.
+        // The UI need not wait indefinitely for a concurrent pull or slow provider.
+        await Task.Run(QueuePhysicalTables).WaitAsync(token).ConfigureAwait(false);
+        return await _physicalTables.DrainAsync(token).ConfigureAwait(false);
     }
 
     // UI transactions must never wait on a network request or escape with a store reference.
@@ -134,7 +168,9 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         var complete = Notes?.Sync(_authority, (delta, known, conflict) =>
             _documents!.Apply(delta, known, conflict, _lifetime.Token), _lifetime.Token) ?? true;
         _lifetime.Token.ThrowIfCancellationRequested();
-        var summary = _store.SyncForAccount(_authority, _scope);
+        TypedSyncSummary summary;
+        try { summary = _store.SyncForAccount(_authority, _scope); }
+        finally { QueuePhysicalTables(); }
         if (!summary.Interrupted && !summary.OtherSpace && Attachments is { } files &&
             ReadAttachment is { } read && ApplyAttachment is { } apply)
         {
@@ -192,8 +228,24 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
             await _serial.WaitAsync().ConfigureAwait(false);
             try
             {
-                try { _store.Dispose(); }
-                finally { _http.Dispose(); _lifetime.Dispose(); }
+                _store.Committed -= QueuePhysicalTables;
+                lock (_physicalGate)
+                {
+                    // All sync operations have drained; capture the final committed state
+                    // even though the network lease has ended. This never reopens authority.
+                    if (_physicalTables != null)
+                    {
+                        try { _physicalTables.Queue(_store.PortableSnapshot()); }
+                        catch (Exception ex) when (ex is IOException or DataStoreException or InvalidOperationException)
+                        { _physicalTables.MarkCaptureFailed(); }
+                    }
+                }
+                try { if (_physicalTables != null) await _physicalTables.CompleteAsync().ConfigureAwait(false); }
+                finally
+                {
+                    try { _store.Dispose(); }
+                    finally { _http.Dispose(); _lifetime.Dispose(); }
+                }
             }
             finally { _serial.Release(); }
         }

@@ -381,7 +381,9 @@ public sealed partial class MainView : Grid
         }
     }
 
-    public async Task OpenVaultAsync()
+    public async Task OpenVaultAsync() => await OpenVaultAsync(false);
+
+    private async Task OpenVaultAsync(bool provisionManagedFolder)
     {
         UiStallWatch.Doing("abrir o vault");
 #if NUMA_IDENTITY_PILOT
@@ -395,10 +397,13 @@ public sealed partial class MainView : Grid
         if (!await Editor.Pinned.TryUnpinAsync()) return;
         if (!await Editor.Split.Preview.TryCloseAsync()) return;
         CloseSplit();
+        if (!await FlushPhysicalTablesAsync()) return;
         try
         {
             Explorer.Opening = Workspace.Opening = true;   // only shows while the list is empty
-            var snapshot = await _vault.PickAsync();
+            var snapshot = provisionManagedFolder && _vault is IManagedNumaFolderHost managed
+                ? await managed.PickNewNumaFolderAsync(CancellationToken.None)
+                : await _vault.PickAsync();
             if (snapshot is not null) await ShowVaultAsync(snapshot);
         }
         catch (Exception ex)
@@ -629,7 +634,14 @@ public sealed partial class MainView : Grid
     /// <summary>flushPending: write a pending record now (window closing, app going to the background).</summary>
     public async Task FlushPendingAsync()
     {
-        WriteDraftNow();   // CST-144: the typed text is kept even if the save below cannot finish before the app is gone
+        if (_copyingPhysicalVault) return;
+        await FlushPendingWritesAsync();
+        await FlushPhysicalTablesAsync();
+    }
+
+    private async Task FlushPendingWritesAsync()
+    {
+        WriteDraftNow();   // the typed text is kept even if the save cannot finish before the app is gone
         if (_notesSave is { } notes) await notes.FlushAsync();
         await ReadingState.FlushAsync();
     }
@@ -752,7 +764,7 @@ public sealed partial class MainView : Grid
     /// replace a regenerated block's seal or drop a deleted block's; the person's routes keep the guard below.</param>
     private async Task SaveNoteAsync(CityNote note, string? expectedUndoContent, bool sealsByEngine = false)
     {
-        if (_vault is null || !_vault.IsConnected || _snapshot is null)
+        if (_copyingPhysicalVault || _vault is null || !_vault.IsConnected || _snapshot is null)
             throw new InvalidOperationException("Selecione uma pasta real para gravar.");
         if (_snapshot.IsReadOnly)
             throw new InvalidOperationException("Vault em modo somente leitura.");
@@ -1351,6 +1363,9 @@ public sealed partial class MainView : Grid
         if (NoteTemplateEngine.Templates(_contents.Keys).Count > 0)
             items.Insert(1, new("A partir de um modelo", UrbeTheme.Icons.File, "Uma nota de “" + NoteTemplateEngine.Folder + "” ou um arquivo " + NoteTemplateEngine.Suffix + ". " + NotesWhere(folder),
                 Run: () => CreateNoteFromTemplateAsync()));
+        if (CanRecoverPortableTables)
+            items.Add(new("Recuperar tabelas de arquivo .numa", UrbeTheme.Icons.Restore,
+                "Recupera dados em uma pasta local vazia, sem sincronizar automaticamente.", Run: RecoverPortableTablesAsync));
         if (QuickVoiceItem() is { } voice) items.Add(voice);
         return Dialogs.MenuAsync("Criar", items);
     }
@@ -1362,6 +1377,12 @@ public sealed partial class MainView : Grid
     /// </summary>
     public async Task CreateNoteFromTemplateAsync(string? templatePath = null, string? typedName = null, string? folder = null)
     {
+        var sourceVault = _vault;
+        var sourceKey = sourceVault?.AtlasVaultSessionKey;
+        var sourceStore = _store;
+        var sourceAccount = AccountNoteCreated;
+        bool SameTemplateVault() => ReferenceEquals(_vault, sourceVault) && sourceKey == _vault?.AtlasVaultSessionKey &&
+            ReferenceEquals(_store, sourceStore) && ReferenceEquals(AccountNoteCreated, sourceAccount);
         var templates = NoteTemplateEngine.Templates(_contents.Keys);
         if (templates.Count == 0) return;
         if (templatePath is null)
@@ -1372,7 +1393,7 @@ public sealed partial class MainView : Grid
             if (pick is not { } i) return;
             templatePath = templates[i];
         }
-        if (!_contents.TryGetValue(templatePath, out var template)) return;
+        if (!SameTemplateVault() || !_contents.TryGetValue(templatePath, out var template)) return;
         // CST-046: [Nome] written as if it were a field is not one; say so, and offer to make it one
         if (NoteTemplateEngine.InputFields(template).Count == 0 && NoteTemplateEngine.BracketPlaceholders(template) is { Count: > 0 } brackets)
         {
@@ -1382,7 +1403,7 @@ public sealed partial class MainView : Grid
                 new DialogItem("Converter em campos", UrbeTheme.Icons.Pencil, "Troca no modelo cada [Texto] por {{Texto}}, que o formulário pergunta."),
                 new DialogItem("Usar como está", UrbeTheme.Icons.File, "Os colchetes ficam como texto na nota nova.")
             ], "Este modelo tem " + shown + ". Texto entre colchetes não vira pergunta: um campo do modelo se escreve {{Nome}}.");
-            if (choice is null) return;
+            if (choice is null || !SameTemplateVault()) return;
             if (choice == 0 && _store?.Get(templatePath) is { } templateDoc)
             {
                 try
@@ -1395,11 +1416,12 @@ public sealed partial class MainView : Grid
                 { await Dialogs.AlertAsync("Modelo não alterado", error.Message); return; }
             }
         }
+        if (!SameTemplateVault()) return;
         folder ??= Explorer.CurrentFolder;
         FormDraftStore? completedDrafts = null;
         bool fillInEditor = false;
         string? completedKey = null, completedPath = null;
-        await CreateNoteInNotesAsync(typedName, folder, async name =>
+        var createdPath = await CreateNoteInNotesAsync(typedName, folder, async name =>
         {
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             if (NoteTemplateEngine.InputFields(template).Count > 0 || template.Contains("<!-- urbe-form ", StringComparison.Ordinal))
@@ -1407,21 +1429,28 @@ public sealed partial class MainView : Grid
                 try
                 {
                     var definition = FormDefinition.FromTemplate(NoteTemplateEngine.NameOf(templatePath), template);
-                    IAssistantStorage storage = UrbeApp.AssistantFolder is { } formFolder ? new FolderAssistantStorage(formFolder) : new MemoryAssistantStorage();
+                    if (!SameTemplateVault()) return null;
+                    // Only persist/resume a draft when the native storage can identify its exact vault.
+                    // Old name-only keys cannot safely prove which cofre (or account) owned an answer.
+                    var destination = (folder.Length > 0 ? folder + "/" : "") + name + (ArtifactModel.IsText(name) ? "" : ".md");
+                    IAssistantStorage storage = !string.IsNullOrEmpty(sourceKey) && UrbeApp.AssistantFolder is { } formFolder
+                        ? new FolderAssistantStorage(formFolder) : new MemoryAssistantStorage();
                     var drafts = new FormDraftStore(storage);
-                    var key = FormDraftStore.Key(_vault?.VaultName ?? "", templatePath, name);
+                    var key = FormDraftStore.ScopedTemplateKey(string.IsNullOrEmpty(sourceKey) ? "ephemeral" : sourceKey, templatePath, destination);
                     var session = drafts.LoadOrCreate(key, definition, template, out var left);
                     if (left.Count > 0)
                         await Dialogs.AlertAsync("O modelo mudou", "As respostas que você deixou continuam onde o modelo ainda tem os mesmos campos. Estas não cabem mais nele:\n\n" +
                             string.Join("\n", left.Select(l => "• " + l.Label + ": " + l.Value)));
+                    if (!SameTemplateVault()) return null;
                     var (answers, inEditor) = await Dialogs.TemplateFormAsync(session, () => drafts.Save(key, session),
                         _store?.List().Where(d => ArtifactModel.IsNote(d.Path)).Select(d => d.Path).ToArray(), _library?.Folders);
+                    if (!SameTemplateVault()) return null; // leave the originating draft intact
                     if (answers is null) { drafts.Delete(key); return null; }
                     foreach (var entry in session.TemplateValues()) values[entry.Key] = entry.Value;
                     fillInEditor = inEditor;
                     completedDrafts = drafts;
                     completedKey = key;
-                    completedPath = (folder.Length > 0 ? folder + "/" : "") + name + (ArtifactModel.IsText(name) ? "" : ".md");
+                    completedPath = destination;
                 }
                 catch (Exception error) when (error is ArgumentException or IOException or System.Text.Json.JsonException)
                 { await Dialogs.AlertAsync("Formulário do modelo", error.Message); return null; }
@@ -1431,8 +1460,9 @@ public sealed partial class MainView : Grid
             return fillInEditor
                 ? NoteTemplateEngine.FillPartially(template, title, DateTime.Now, values.Where(v => v.Value.Length > 0).ToDictionary(v => v.Key, v => v.Value))
                 : NoteTemplateEngine.Fill(template, title, DateTime.Now, values);
-        });
-        if (completedDrafts is not null && completedKey is not null && completedPath is not null && _contents.ContainsKey(completedPath))
+        }, syncGeneratedNote: true);
+        if (SameTemplateVault() && completedDrafts is not null && completedKey is not null &&
+            completedPath is not null && createdPath == completedPath && _contents.ContainsKey(completedPath))
         {
             try { completedDrafts.Delete(completedKey); }
             catch (IOException error) { ShowLifeNotice("A nota foi criada, mas o rascunho não pôde ser removido: " + error.Message); }
@@ -1465,9 +1495,10 @@ public sealed partial class MainView : Grid
         if (path is not null) _notice.Show("Página salva em " + path + ".", TimeSpan.FromSeconds(8), "Abrir", () => { CloseNotesOverEditor(); Editor.Open(new CityNote(path, _contents.GetValueOrDefault(path, content))); });
     }
 
-    public async Task<string?> CreateNoteInNotesAsync(string? typedName = null, string? folder = null, Func<string, Task<string?>>? contentFor = null, bool open = true)
+    public async Task<string?> CreateNoteInNotesAsync(string? typedName = null, string? folder = null, Func<string, Task<string?>>? contentFor = null, bool open = true,
+        bool syncGeneratedNote = false)
     {
-        if (_library is not { } library || _store is null) return null;
+        if (_library is not { } library || _store is not { } store || _vault is not { } vault) return null;
         if (!VaultWritable)
         {
             await Dialogs.AlertAsync("Nova nota", "Abra a pasta do seu vault (Configurações → Pasta no dispositivo) para criar notas.");
@@ -1479,22 +1510,36 @@ public sealed partial class MainView : Grid
             if (!ArtifactModel.IsText(name)) name += ".md";
             return (folder.Length > 0 ? folder + "/" : "") + name;
         }
-        var accountCreate = contentFor is null ? AccountNoteCreated : null;
-        var vaultKey = _vault?.AtlasVaultSessionKey;
+        // Only explicit user-created notes (including template notes) are eligible here.
+        // Do not change the policy for other generated/received content at this entry point.
+        var accountCreate = contentFor is null || syncGeneratedNote ? AccountNoteCreated : null;
+        var currentAccount = AccountNoteCreated;
+        var vaultKey = vault.AtlasVaultSessionKey;
+        bool SameTarget() => ReferenceEquals(vault, _vault) && vaultKey == _vault?.AtlasVaultSessionKey &&
+            ReferenceEquals(store, _store) && ReferenceEquals(library, _library) &&
+            ReferenceEquals(currentAccount, AccountNoteCreated) && VaultWritable;
         var raw = typedName ?? await Dialogs.PromptAsync(new PromptOptions("Nova nota", Label: "Nome", Placeholder: "Ex.: Ideias",
             Hint: NotesWhere(folder) + " Sem extensão, será salva como .md.", Confirm: "Criar nota",
-            Validate: v => CleanNoteName(v) is not { Length: > 0 } n ? "Use um nome válido." : _store.Get(PathOf(n)) is not null ? "Já existe uma nota com esse nome aqui." : null));
+            Validate: v => CleanNoteName(v) is not { Length: > 0 } n ? "Use um nome válido." : store.Get(PathOf(n)) is not null ? "Já existe uma nota com esse nome aqui." : null));
         var name = CleanNoteName(raw);
-        if (name.Length == 0) return null;
+        if (name.Length == 0 || !SameTarget()) return null;
         var path = PathOf(name);
-        if (_store.Get(path) is not null || _contents.ContainsKey(path)) return null;
+        if (store.Get(path) is not null || _contents.ContainsKey(path)) return null;
         // UC-44: a note made from a template starts with its filled-in content (null: the person gave up)
         var content = contentFor is null ? "" : await contentFor(name);
-        if (content is null) return null;
+        if (content is null || !SameTarget() || store.Get(path) is not null || _contents.ContainsKey(path)) return null;
+        if (accountCreate is not null && (vault is not ISessionNoteStorage || string.IsNullOrEmpty(vaultKey))) return null;
         PrepareAccountNoteWrite(accountCreate, vaultKey, path, content, created: true);
-        // a template's filled-in form is not lost to a failed write: it can be tried again
-        if (!await WriteOrAskAsync("Não foi possível criar a nota", () => _vault!.CreateTextFileAsync(path, content),
-                async () => await OnDiskAsync(path) == content))
+        // The same captured vault and account must still own the write after a form or retry.
+        Task Write()
+        {
+            if (!SameTarget()) throw new InvalidOperationException("O cofre mudou durante a criação da nota.");
+            return vault is ISessionNoteStorage session && !string.IsNullOrEmpty(vaultKey)
+                ? session.CreateInSessionAsync(vaultKey, path, content, CancellationToken.None)
+                : vault.CreateTextFileAsync(path, content);
+        }
+        if (!await WriteOrAskAsync("Não foi possível criar a nota", Write,
+                async () => SameTarget() && await OnDiskAsync(path) == content, SameTarget) || !SameTarget())
             return null;
         library.AddNote(path, content, Now);
         _contents[path] = content;

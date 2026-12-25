@@ -15,7 +15,7 @@ public sealed partial class MainView
     /// <summary>Reads the open vault again and shows it when the folder changed outside the app. True when it did.</summary>
     public async Task<bool> RefreshFromDiskAsync()
     {
-        if (_refreshingFromDisk || _vault is not { IsConnected: true } vault || _snapshot is null || _library is null || _batch > 0) return false;
+        if (_copyingPhysicalVault || _refreshingFromDisk || _vault is not { IsConnected: true } vault || _snapshot is null || _library is null || _batch > 0) return false;
         // what is being written stays on the screen: the next save checks the folder and the next return refreshes
         if (Editor.IsVisible && Editor.HasChanges) return false;
         _refreshingFromDisk = true;

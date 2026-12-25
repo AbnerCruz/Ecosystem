@@ -38,7 +38,13 @@ public sealed partial class MainView
 #if NUMA_IDENTITY_PILOT
     private int _successfulAccountChecks;
 #endif
-    public void NotifyTableNetworkAvailable() => _networkSignal.Available();
+    public void NotifyTableNetworkAvailable()
+    {
+        _networkSignal.Available();
+#if NUMA_IDENTITY_PILOT
+        WakeInitialActivation();
+#endif
+    }
     public void NotifyTableNetworkLost() => _networkSignal.Lost();
     public void StopTableNetworkObservation()
     {
@@ -106,6 +112,10 @@ public sealed partial class MainView
             return false;
         }
         _accountTables = session;
+        session.PhysicalTablesChanged += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (Current(session)) AccountTables?.SetSyncText(AccountTableLocation(session));
+        });
         _grantEnd = grantEnd;
         RecoverNoteMove(session);
         BindAccountNotes(session);
@@ -258,7 +268,7 @@ public sealed partial class MainView
                     };
                 }
                 var panel = AccountTables;
-                panel.SetSyncText("Espaço da Conta Abi. Alterações ficam na fila deste aparelho até sincronizar.");
+                panel.SetSyncText(AccountTableLocation(session));
                 if (!_stage.Children.Contains(panel)) _stage.Children.Add(panel);
                 panel.IsVisible = true;
                 return Task.CompletedTask;
@@ -279,6 +289,10 @@ public sealed partial class MainView
         if (!checkRemote && !session.HasPending) return null;
         return () => SyncAccountTablesAsync(session, automatic: true, checkRemote);
     }
+
+    private static string AccountTableLocation(TypedSyncAccountSession session) =>
+        "Espaço da Conta Abi. Alterações ficam na fila deste aparelho até sincronizar." +
+        (session.PhysicalTablesStatus is { } physical ? "\n" + physical : "");
 
     private async Task SyncAccountTablesAsync(TypedSyncAccountSession session, bool automatic, bool checkRemote = false)
     {
@@ -302,6 +316,16 @@ public sealed partial class MainView
         NoteSyncStarting(session);
         try
         {
+            if (session.Notes != null && _vault is IAccountFileStorage storage)
+            {
+                try { await storage.VerifyContentAsync(_grantEnd); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (Current(session)) ShowLifeNotice("A pasta física do cofre não está disponível. A sincronização foi suspensa.", ToastKind.Warning);
+                    return;
+                }
+                if (!Current(session)) return;
+            }
             var result = await session.SyncAsync(readingWhileOpen);
             if (!Current(session)) return;
             interrupted = result.Interrupted;

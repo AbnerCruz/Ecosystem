@@ -4,6 +4,7 @@ namespace Urbe.Client;
 public sealed partial class MainView
 {
     private const string FirstRunKey = "urbe.primeiraAbertura";
+    private const string RecoveredLocalKey = "urbe.pastaAnteriorSomenteLocal";
     private FirstRunView? _firstRun;
 
     /// <summary>Whether a first opening without a folder offers the guided setup (the real heads; tests turn it on).</summary>
@@ -18,7 +19,7 @@ public sealed partial class MainView
             _firstRun = new FirstRunView
             {
                 RestoreBackup = CanRestoreToDevice ? RestoreBackupAsync : null,
-                ChooseFolder = async () => { await OpenVaultAsync(); return _snapshot is not null; },
+                ChooseFolder = async () => { await OpenVaultAsync(provisionManagedFolder: CanProvisionManagedFolder); return _snapshot is not null; },
                 ChooseTheme = async id =>
                 {
                     if (!VaultWritable) return;
@@ -26,6 +27,22 @@ public sealed partial class MainView
                     if (result.Errors.Count > 0) ShowLifeNotice("O tema não foi guardado: " + result.Errors[0].Message, Ui.ToastKind.Warning);
                 }
             };
+#if NUMA_IDENTITY_PILOT
+            if (CanConnectAccountOnboarding)
+            {
+                _firstRun.ConnectAccount = ConnectFirstRunAccountAsync;
+                if (_vault is IManagedNumaFolderHost)
+                    _firstRun.OpenExistingFolder = async () =>
+                    {
+                        await OpenVaultAsync(provisionManagedFolder: false);
+                        if (_snapshot is null) return false;
+                        // Selecting old user files does not confer a cloud cofre binding.
+                        Customization.Device.Set(RecoveredLocalKey, "1");
+                        return true;
+                    };
+                _firstRun.ConnectionPending = () => HasPendingActivation;
+            }
+#endif
             _firstRun.Finished += connect =>
             {
                 Customization.Device.Set(FirstRunKey, "1");
@@ -39,8 +56,28 @@ public sealed partial class MainView
     /// <summary>Configurações → Configuração inicial, or the first opening with no folder yet.</summary>
     public void ShowFirstRun() => FirstRun.Start(_snapshot is null ? 0 : 1);
 
+    private bool CanProvisionManagedFolder
+    {
+        get
+        {
+#if NUMA_IDENTITY_PILOT
+            return CanConnectAccountOnboarding && _snapshot is null;
+#else
+            return false;
+#endif
+        }
+    }
+
     private void OfferFirstRun()
     {
-        if (OffersFirstRun && _snapshot is null && Customization.Device.Get(FirstRunKey) is null) ShowFirstRun();
+        if (!OffersFirstRun || Customization.Device.Get(FirstRunKey) is not null) return;
+#if NUMA_IDENTITY_PILOT
+        if (CanConnectAccountOnboarding && _device is { MayHaveStoredSession: false, HasSession: false })
+        {
+            ShowFirstRun();
+            return;
+        }
+#endif
+        if (_snapshot is null) ShowFirstRun();
     }
 }

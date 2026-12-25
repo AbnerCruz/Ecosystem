@@ -2,6 +2,10 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.86 — versão preparada anterior
+- Corrigido cálculo de porcentagens; importação local preserva anexos de mesmo nome sem sobrescrever conteúdo; Publicações verifica imagens locais antes da exportação.
+- Beta local; a edição Conta Abi permanece separada.
+
 ## 2.0.0-beta.85 — versão preparada anterior
 -  Preparação interna da edição separada com Conta Abi: ativação explícita e autônoma do cofre privado e descoberta do mesmo cofre em outro aparelho da mesma conta.
 - Esta beta continua local, com notas, tabelas e anexos. Não habilita Conta Abi nem sincronização entre dispositivos.

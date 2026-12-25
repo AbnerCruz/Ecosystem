@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-numa-combined-reconcile",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T21:22:00Z",
+  "agent": {
+    "id": "mai-q6-reconcile",
+    "kind": "ai-agent",
+    "session": "ECO-1107 · reconciliação pasta física + modelos"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/s1-numa-physical-connect-87",
+  "base_commit": "ea91e668f7c9e2e7780bc673e628e58e0eb466f0",
+  "commit": null,
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility"
+    ],
+    "reason": "Reúne a nova jornada de cofre físico e a criação explícita de notas por modelos, isolando rascunhos e preservando a autoridade/credenciais/filas privadas. Sem mudança do servidor, signer, canal, estágio, política de permissões ou integrador."
+  },
+  "files_changed": [
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Managed.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Migration.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.PhysicalTables.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FirstRunView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FolderVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountAttachments.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountNoteMoves.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.DiskMirror.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.FirstRun.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Session.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.StorageFailures.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TypedData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ManagedNumaFolder.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ManagedVaultMigration.cs",
+    "apps/urbe/csharp/src/Urbe.Client/PhysicalTableSnapshot.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Data/FileTypedDataStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/FormDraftStore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/NoteTemplateEngine.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountFirstRunUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CombinedAccountTemplateUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedAccountWorkspaceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedNumaFolderTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NoteTemplatesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PhysicalTableSnapshotTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/Urbe.Client.Tests.csproj",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/FormsTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/NoteTemplateIdentityTests.cs",
+    "apps/urbe/docs/csharp/DATA-CATALOG.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/handoffs/HO-20261225-numa-pasta-fisica.json",
+    "docs/governance/handoffs/HO-20261225-numa-combined-reconcile.json",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md"
+  ],
+  "work_completed": [
+    "Árvores locais de código físico ee4b00d9 e correção de modelos b2f3c727 conciliadas sem conflito sobre main 776f9466, depois rebase na main ce3301fe (PR #1166 apenas documentação). Subárvore compilada apps/urbe/csharp idêntica antes/depois do rebase.",
+    "Notas explícitas de modelo usam criação na sessão original e o diário privado da conta, campos literais preservados; rascunho de formulário isolado por vault nativo e destino. Rascunhos legados ambíguos não são lidos ou excluídos automaticamente.",
+    "Primeira abertura permite escolher pasta real Numa ou abrir pasta anterior local; ação Conectar solicita ativação autenticada, retoma intent original após conectividade e não emite de cofre revogado. Arquivos do cofre físico separados por conta, origem antiga e fila privada preservadas em migração/cópia verificada. Geração portátil de tabelas mantém snapshot verificável, fechamento drena dados sem bloquear revogação, recuperação é local explícita.",
+    "ADR0055/0061 e handoff físico originários de 2f13d02f incorporados. Referências a SHA local de teste ee4b00d9 preservadas como texto de evidência (SHA nunca publicado, não usar campo opcional tested_commit que exigir existência no histórico remoto).",
+    "Adicionada regressão de jornada real Avalonia: ação Escolher pasta e Conectar, POST OIDC/Sync sintético com vínculo aceito, perda de rede após POST, cofre físico simulado com real armazenamento em disco e CreateNoteFromTemplateAsync com BindAccountNotes de produção; nota e fila verificadas. Nenhum agente tocou cofre ou serviço real.",
+    "PR #1257 integrado oficialmente às 21:15:47 UTC; patch combinado recuperado integralmente SHA256 128c17bd2dc33fd3b6b69d8d73478a932a3e08b6cc93ce5bb88b0e7c98bbb95a, git apply --check limpo sobre main ea91e668. Preparada beta.87 monotônica, preservado Q6 beta.86 no histórico.",
+    "Reconciliado patch exato sobre main #1257 sem conflito e revisada versão beta.87; testes focais passam no estado de código combinado."
+  ],
+  "verification": [
+    {
+      "check": "NUMA_IDENTITY_PILOT Release compilado com pacote privado pinado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Checkpoint anterior, antes de #1257: SDK 10.0.405. Pacote Ecosystem.Identity.Client.0.1.0.nupkg hash 303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81, verificação de pacote/assembly nos próprios targets. Build Client+Core testes 0 warnings, 0 errors."
+    },
+    {
+      "check": "Urbe.Core.Tests · modelos, formulário, typed store, ownership, idle",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Checkpoint anterior, antes de #1257: 110/110 focais sobre a subárvore de código combinada. Não é suíte total."
+    },
+    {
+      "check": "Urbe.Client.Tests · workspace gerenciado, migração, snapshots/dreno/recuperação, primeiro uso/ativação, reconnect, cópia de conta, nota por modelo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Checkpoint anterior, antes de #1257: 38/38 focais no perfil privado Release para o código combinado; após adicionar regressão de fixture, subset afetado 14/14 novamente (contando a regressão de ativação positiva)."
+    },
+    {
+      "check": "AccountFirstRun_ActivatedPhysicalVaultEnqueuesTemplateWhileOffline",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Checkpoint anterior, antes de #1257: 1/1 via tela real headless: POST autenticado sintético e vínculo positivo, host físico simulado sobre arquivos reais, perda de rede, nota criada com texto literal e bytes conferidos, AccountNoteJournal Pending em fila privada pelo callback real da composição, intenção concluída, cofre local anterior e modelo intactos, nenhum transporte remoto de dados. Não é Android DEVICE ou servidor live."
+    },
+    {
+      "check": "Estado combinado com #1257 e beta.87 · SDK oficial perfil NUMA_IDENTITY_PILOT",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Main exata ea91e668, pacote oficial pinado checksum 303a1b3f… reproduzido, props 9a72b316… verificado. Build Release Client e Core: zero erros/avisos. 143 Core, 27 armazenamento/geração/migração, 9 headless primeiro uso e modelo; regressões Q6 24 Core, 4 importação, 5 UI; total 212 execuções focais aprovadas. Sem Android físico/SAF nativo/produção."
+    },
+    {
+      "check": "Perfil beta local sem Conta Abi",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build Debug Client sem perfil privado: zero erros/avisos, 8 jornadas de modelo/importação/publicação aprovadas. Não APK Android."
+    },
+    {
+      "check": "Consistência da fundação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs: 22/22. Checkout raso: alcance histórico de commits e snapshot de Issues não verificados; CI oficial completo ainda necessário."
+    }
+  ],
+  "known_issues": [
+    "A beta.87 permanece local; a edição distinta com Conta Abi precisa de build, assinatura e publicação oficiais. Não representa release pronta.",
+    "O build Android nativo assinado, UI/aparelho ARM físico/SAF real e jornada em dois dispositivos/servidor live não foram testados por esta reconciliação. Perfil Release privado no host de teste e fake SAF não são prova de aparelho.",
+    "Validações focais e evidência anterior preservada; CI oficial deve verificar combinação atual e perfil beta local. Rascunho legado ambíguo preservado sem migração automática."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "CI oficial do PR e integrador combinado com main atual; após integração, preparar edição Conta Abi assinada via canal existente, preservar credenciais e dados e verificar jornada Android real sem confundir bancada com produção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0055-dados-tipados-do-numa-arquivo-e-log.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "apps/urbe/docs/csharp/DATA-CATALOG.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Autoridade do cofre/queue única; arquivos portáteis derivados de gerações verificadas e não credenciais."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Bases, escopo, provas e próximo passo preservados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Escopo exato de conta/cofre, idempotência, revogação e isolamento de rascunhos; nenhuma ampliação externa."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Headless e provider sintético não são aparelho nem prova do servidor."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Resultados focais e gates pendentes descritos sem alegar S1 concluído."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Alterações internas do Numa, sem dependência entre Products ou extração de componente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-physical-scoped-template",
+      "status": "product-specific",
+      "rationale": "O produto mantém os contratos nativos de arquivo, cofre e diário existentes; nada extraído sem consumidor real."
+    }
+  ]
+}
