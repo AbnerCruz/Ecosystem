@@ -329,6 +329,7 @@ public sealed partial class MainView
 
     partial void StopAccountWakeup()
     {
+        StopInitialActivationRetry();
         _noteRetry?.Cancel();
         _noteRetry = null;
     }

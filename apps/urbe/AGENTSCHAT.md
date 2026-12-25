@@ -1,3 +1,9 @@
+### 2026-12-25 — Codex e Astra — ECO-1107 · Ativação com rede estável
+
+- Extraímos o tratamento de falha transitória da V5 sem incorporar as telas. Depois de Conectar, a tentativa autenticada permanece vinculada à mesma pasta e conta enquanto o app está em primeiro plano. Troca de pasta ou recusa encerra a tentativa.
+- Na interface portátil da main 90fc0566, o novo caso de 503 com a mesma rede falhou. Após o ajuste passaram os quatro casos de rede e pasta, inclusive a recusa 403, e a conferência das notas da beta preparada. A identidade e o servidor eram sintéticos.
+- Rascunho para revisão conjunta. A edição Conta Abi ainda exige build e assinatura próprios. Não houve distribuição nem validação de SAF, reinício offline ou dois dispositivos Android.
+
 ### 2026-12-22 — Codex — ECO-1107 U1-D · Cópia para a Conta Abi e conflitos
 
 - A cópia de dados locais exige confirmação no cofre vinculado. O mesmo despachante leva anexos em blocos verificados, a primeira transação de tabelas e as revisões de nota, inclusive renomeação e exclusão.
