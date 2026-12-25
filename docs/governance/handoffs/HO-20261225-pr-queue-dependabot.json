@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-pr-queue-dependabot",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T19:46:20Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1251",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "mai/pr-queue-version-updates",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "76dc3f99a03bcd830ddc840773a08633fa7e8c67",
+  "pr": null,
+  "files_changed": [
+    ".github/dependabot.yml",
+    "docs/governance/handoffs/HO-20261225-pr-queue-dependabot.json"
+  ],
+  "work_completed": [
+    "Limpeza solicitada pelo proprietário: desabilitar apenas PRs de versão no ecossistema JS/Gradle congelado por DEC-0059; preservar alertas e atualizações de segurança.",
+    "Limitar PRs de versão de GitHub Actions a 1 simultâneo e agrupar somente versões minor/patch. Versões major continuam isoladas para revisão."
+  ],
+  "verification": [
+    {
+      "check": "Validação YAML e teste estrutural da configuração",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PyYAML lê o arquivo; três ecossistemas mantidos, limites 0/0/1, grupos somente version-updates minor/patch, agendamento semanal intacto e nenhuma regra ignore ou de desabilitação de segurança."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Sem erros de whitespace; a mudança de configuração é a única alteração além do handoff."
+    }
+  ],
+  "known_issues": [
+    "A criação de PRs do bot ainda não foi observada com esta configuração; verificar ciclo seguinte após integração. Nenhuma mudança nos workflows do integrador, nos checks, ou na configuração de segurança."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar a integração oficial. Verificar configuração e comportamento no próximo ciclo do Dependabot. Reconciliar as cinco mudanças major antigas de Actions no estado atual, sem só trocar versão sem ensaio."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0033-urbe-sem-paridade-com-a-1-8-4-e-sem-limitadores.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Escopo da ordem de limpeza; preserva código, branches, e governo do repositório."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Validação estrutural executada; efeito no serviço hospedado não alegado."
+    }
+  ]
+}
