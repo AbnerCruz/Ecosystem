@@ -49,6 +49,51 @@ public sealed partial class HeadlessUiTests
         finally { window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
     }, CancellationToken.None));
 
+    [Theory]
+    [InlineData("html")]
+    [InlineData("zip")]
+    [InlineData("print")]
+    public async Task Publication_MissingVaultImageCancelsOutput(string output) => Assert.True(await Session.Dispatch<bool>(async () =>
+    {
+        var previousPrinter = ContentViewers.Printer;
+        var dir = Path.Combine(Path.GetTempPath(), "urbe-missingimg-" + Guid.NewGuid().ToString("N"));
+        var vault = Path.Combine(dir, "vault");
+        Directory.CreateDirectory(vault);
+        File.WriteAllText(Path.Combine(vault, "Fonte.md"), "# Fonte\n\n![[sumiu.png]]\n");
+        var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "app", "sel.json")));
+        var window = new Window { Width = 412, Height = 860, Content = view };
+        window.Show();
+        try
+        {
+            await view.OpenVaultAsync();
+            await Settle(window, view);
+            var create = view.CreatePublicationAsync("Fonte.md");
+            Dispatcher.UIThread.RunJobs();
+            view.Dialogs.GetLogicalDescendants().OfType<TextBox>().First().Text = "Livro";
+            ClickButtonWithText(view.Dialogs, "Criar");
+            await create;
+            await Settle(window, view);
+            bool saved = false;
+            view.SavePageFile = (_, _) => { saved = true; return Task.FromResult<bool?>(true); };
+            ContentViewers.Printer = (_, _, _) => { saved = true; return Task.CompletedTask; };
+            var task = output switch
+            {
+                "html" => view.ExportPublicationHtmlAsync(),
+                "zip" => view.ExportPublicationPackageAsync(),
+                _ => view.PrintPublicationAsync()
+            };
+            for (int i = 0; i < 300 && !task.IsCompleted && !view.Dialogs.IsOpen; i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            var texts = view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+            if (view.Dialogs.IsOpen) ClickButtonWithText(view.Dialogs, "Ok");
+            await task;
+            Assert.False(saved);
+            Assert.Contains(texts, t => t.Contains("sumiu.png", StringComparison.Ordinal));
+            Assert.Null(view.PublicationsStudio!.Project!.LastExport);
+            return true;
+        }
+        finally { ContentViewers.Printer = previousPrinter; window.Close(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }, CancellationToken.None));
+
     /// <summary>CST-153: saving a note that feeds a publication names it, once per session.</summary>
     [Fact]
     public async Task Publication_SavingASourceNamesTheAffectedPublication() => Assert.True(await Session.Dispatch<bool>(async () =>

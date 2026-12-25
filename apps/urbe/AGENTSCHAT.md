@@ -757,3 +757,9 @@
 - Estado: correção focal após integração combinada recusada (run 51457428920, job 159017368461).
 - Feito: lifecycle.py prepara beta.84/2000084 e mantém PATCHNOTES.md no número anterior; alinhados os registros ao mesmo incremento já produzido, com histórico da beta.83. O teste EmbeddedPatchnotesComeFromCanonicalPreparedVersion é preservado integralmente.
 - Evidência: estado combinado 237024bb tem beta.84 no csproj e beta.83 nas notas; a mesma etapa preserva a versão explícita quando maior que main, sem incrementar novamente. Validação oficial pendente; nenhum APK de conta publicado. Beta não habilita Conta Abi.
+
+### 2026-12-25 — Mai/Q6 — ECO-1107 (NUM-R08/11/13, UC-63, CST-162/206)
+- Estado: review, candidato local `mai/q6-reconcile` sobre `69e7c0c4`, sem integração nem publicação.
+- Feito: reconciliar #1209/#1190 (por cento, guarda de anexos locais em cópia com nome livre, bloqueio de exportação com imagem local ausente/vazia), sem mudar o gate de colisão da Conta Abi. Beta.86 preparada.
+- Evidência: TDD vermelho em sete casos de cálculo e quatro casos de UI; verde em 120 Core + 24 Client + 22 checks de consistência, inclusive fluxo real de cópia para Conta Abi e notas de versão. Não testado no aparelho.
+- Próximo: integrador oficial e verificação combinada. Handoff `docs/governance/handoffs/HO-20261225-numa-q6-reconcile.json`.

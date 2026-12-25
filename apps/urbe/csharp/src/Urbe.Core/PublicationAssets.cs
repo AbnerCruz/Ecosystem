@@ -22,10 +22,17 @@ public static partial class PublicationAssets
             .Concat(Img().Matches(html).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).Where(Local))
             .Where(p => Mimes.ContainsKey(Path.GetExtension(p))).Distinct(StringComparer.Ordinal).ToList();
 
+    /// <summary>Missing or empty local image files are acceptable as a preview warning, never as exported output.</summary>
+    public static IReadOnlyList<string> MissingImages(string html, Func<string, byte[]?> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        return References(html).Where(reference => read(reference) is not { Length: > 0 }).ToList();
+    }
+
     public static string Embed(string html, Func<string, byte[]?> read)
     {
         string Picture(string reference, string alt) =>
-            read(reference) is { } bytes
+            read(reference) is { Length: > 0 } bytes
                 ? "<img src=\"data:" + Mimes[Path.GetExtension(reference)] + ";base64," + Convert.ToBase64String(bytes) + "\" alt=\"" + WebUtility.HtmlEncode(alt) + "\">"
                 : "<span class=\"missing-image\">[imagem não encontrada: " + WebUtility.HtmlEncode(reference) + "]</span>";
         html = WikiImage().Replace(html, m =>

@@ -17,6 +17,17 @@ public sealed class PublicationAssetsTests
     }
 
     [Fact]
+    public void ExportWarningsDoNotTreatAnEmptyImageAsAvailable()
+    {
+        var html = MarkdownEngine.Render("![[foto.png]]\n\n![Vazia](vazia.jpg)\n\n![[sumiu.png]]\n\n![web](https://x.org/a.png)", (_, _) => "");
+        Assert.Equal(["sumiu.png", "vazia.jpg"], PublicationAssets.MissingImages(html, p => p switch
+        {
+            "foto.png" => [1, 2, 3], "vazia.jpg" => [], _ => null
+        }));
+        Assert.Contains("[imagem não encontrada: vazia.jpg]", PublicationAssets.Embed(html, _ => []));
+    }
+
+    [Fact]
     public void WikiImageEmbedsBecomeMarkdownImagesOutsideCode() =>
         Assert.Equal("![mapa velho](Pasta/mapa%20velho.png) e ![[Nota]]\n```\n![[x.png]]\n```\n![b](b.jpg)",
             PublicationAssets.WikiImagesToMarkdown("![[Pasta/mapa velho.png|300]] e ![[Nota]]\n```\n![[x.png]]\n```\n![[b.jpg]]"));

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-numa-q6-reconcile",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T19:59:00Z",
+  "agent": {
+    "id": "mai-q6-reconcile",
+    "kind": "ai-agent",
+    "session": "ECO-1107 · reconciliação Q6"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "mai/q6-reconcile",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Import.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Publications.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Calculus/MathParser.cs",
+    "apps/urbe/csharp/src/Urbe.Core/PublicationAssets.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/CreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportAttachmentsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PublicationImagesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/MathPercentOfTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/PublicationAssetsTests.cs",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ImportBinaryKeepBothTests.cs",
+    "apps/urbe/AGENTSCHAT.md",
+    "docs/governance/handoffs/HO-20261225-numa-q6-reconcile.json"
+  ],
+  "work_completed": [
+    "Reconciliados #1209 (head da08dbb25) e correção adicional de #1190 (head 93561b3de) na main de 25/12. Por cento por extenso e contexto preciso do operador de porcentagem; derivadas e cálculos anteriores preservados.",
+    "Importação local de binários mantém o original e o recebido em nome livre, comparando bytes confirmados sem guardar a duplicata de todos os arquivos atuais na memória; prévia informa cópia e que os links não são reescritos. Importação da Conta Abi continua recusando colisões, sem mudança de concessão, fila ou destino.",
+    "Preparação real de HTML, ZIP e impressão aborta quando imagem local falta ou está vazia; prévia pode informar faltante; os outros formatos preservam os próprios checks. Leitura usa o vault capturado e a geração/rascunho de origem é conferida antes de entregar saída.",
+    "Versão beta.86 preparada com notas e histórico da beta.85, mantendo perfil local e sem publicar ou trocar chave/pacote do canal de conta."
+  ],
+  "verification": [
+    {
+      "check": "TDD no base_commit: porcentagens, importação e Publicações",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "RED reproduzido: 7/14 casos de cálculo falharam; 4/4 casos de interface falharam (colisão de binário e HTML/ZIP/impressão exportavam imagem ausente). GREEN nos filtros abaixo."
+    },
+    {
+      "check": "Urbe.Core.Tests · cálculo, compatibilidade, ativos, EPUB, Office, pipeline de importação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "120/120, SDK 10.0.100, 0 erros/avisos de compilação."
+    },
+    {
+      "check": "Urbe.Client.Tests · importação local, nomes livres, colisões de Conta Abi, publicação, impressão, plugin histórico e patchnotes",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "24/24; UI headless Avalonia abre o vault real de teste, compara bytes no disco, cancela exportação sem invocar gravação/impressão, mantém sessão e fila no teste de cópia para a conta. Não é aparelho."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22; clone raso e snapshot de Issues ausente, histórico/estado externo seguem para CI oficial. Avisos preexistentes do SDK/AOT ILCompiler e pendências DEC não foram alterados."
+    }
+  ],
+  "known_issues": [
+    "Não testado em aparelho físico, nem release/instalação; a edição de Conta Abi não é a beta local. A resolução de referências não é migrada e links não passam automaticamente a apontar para cópia renomeada.",
+    "Não altera e não prova os demais critérios NUM-R08, NUM-R11, NUM-R13 ou S1. Suítes focais, não suíte total."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar somente pelo integrador oficial, com validação da main combinada e sem reaplicar versões antigas; registrar PR oficial."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/ROADMAP.md",
+    "docs/product-plans/urbe/Numa_Consolidacao_2.6.md",
+    "docs/product-plans/numa-dinamico/auditoria-p24-20261214.md",
+    "docs/governance/addenda/ADD-0033-urbe-sem-paridade-com-a-1-8-4-e-sem-limitadores.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Arquivo existente permanece fonte; cópia local explícita recebe nome próprio e prévia não equivale à exportação."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Escopo, base, candidato, limites e provas registrados neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Cópia para conta mantém gate de colisão, consentimento, vínculo e fila; nenhum novo acesso."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Headless e Core não são aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "RED/GREEN e verificações concretas registradas sem declaração de conclusão integrada."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Correções internas no produto, sem extrair contrato compartilhado."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "q6-local-import-calculator-publication",
+      "status": "product-specific",
+      "rationale": "Só Numa consome os componentes atuais. Sem novo contrato ou consumidor comprovado."
+    }
+  ]
+}
