@@ -44,7 +44,7 @@ ECO_SYNC_DEV_TOKENS='[{"token":"dev","principal":"eu","spaces":{"meu-espaco":"rw
 
 ## Recuperação, backup e limites (Prova C)
 
-Backup, restauração e capacidade operacional pertencem a P13; nenhum runbook de produção é aprovado aqui.
+Backup, restauração e capacidade operacional pertencem a P13/P61. A composição dedicada do Numa autorizada pelas DEC-0078 e DEC-0080 tem instruções em [ops/SERVICO.md](ops/SERVICO.md); as sondas privadas distinguem processo vivo de dependências locais prontas, sem criar autoridade ou alterar rotas públicas. Este README não autoriza implantação.
 Autoria: cada revisão leva `author` (aditivo, opcional), carimbado pelo servidor a partir do token; recibos de idempotência são por principal.
 
 ## Capacidade (medida local, indicativa)

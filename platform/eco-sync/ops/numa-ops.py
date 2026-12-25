@@ -208,20 +208,23 @@ def inherited_socket(path):
 def health(path, origin):
     verify_socket(path)
     authority = urlsplit(origin).netloc
-    for route, status in (("info", 200), ("me/vault", 401)):
+    for route, status in (("/health/live", 200), ("/health/ready", 200),
+                          ("/eco-sync/v1/info", 200), ("/eco-sync/v1/me/vault", 401)):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
             channel.settimeout(15)
             channel.connect(path)
             http = HTTPConnection(authority, timeout=15)
             http.sock = channel
             try:
-                http.request("GET", "/eco-sync/v1/" + route,
+                http.request("GET", route,
                              headers={"Host": authority, "X-Forwarded-Proto": "https", "Connection": "close"})
                 response = http.getresponse()
                 ensure(response.status == status and response.getheader("Cache-Control") == "no-store",
                        "Resposta inesperada no socket do Numa")
                 payload = json.loads(response.read(4096), object_pairs_hook=unique)
-                if route == "info":
+                if route in ("/health/live", "/health/ready"):
+                    ensure(payload == {"status": route.rsplit("/", 1)[1]}, "Sonda operacional inesperada")
+                elif route == "/eco-sync/v1/info":
                     ensure(payload.get("contract") == "eco-sync" and payload.get("version") == "1.0",
                            "Contrato inesperado")
                 else:
@@ -229,7 +232,7 @@ def health(path, origin):
                            "Descoberta sem autenticação")
             finally:
                 http.close()
-    print("Eco Sync 1.0 disponível no socket privado. Descoberta anônima recusada.")
+    print("Eco Sync 1.0 vivo e pronto no socket privado. Descoberta anônima recusada.")
 
 
 def operate(destination, folder, pin, action, args):

@@ -9,7 +9,7 @@ namespace Ecosystem.Sync.Server;
 /// another process takes effect on the next request of the running server. No HTTP surface: provisioning is an operator
 /// action, the wire contract does not change.
 /// </summary>
-public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
+public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations, IReadinessProbe
 {
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS grants(
@@ -65,6 +65,24 @@ public sealed class SqliteAuthorization : ISpaceGrants, ISessionRevocations
 
     private static void ValidateExisting(SqliteConnection existing) =>
         Exec(existing, "SELECT subject, space, access FROM grants LIMIT 0; SELECT owner, space FROM owners LIMIT 0; SELECT kind, value FROM revocations LIMIT 0");
+
+    internal SqliteConnection OpenReadinessConnection() => SyncStore.OpenReadinessConnection(_connectionString);
+
+    public bool IsReady()
+    {
+        try
+        {
+            using var c = OpenReadinessConnection();
+            // Include columns used by first activation, not just grant/revocation lookup.
+            Exec(c, """
+                SELECT subject, space, access, granted_by, at FROM grants LIMIT 0;
+                SELECT owner, space, how, assigned_by, at FROM owners LIMIT 0;
+                SELECT kind, value, at FROM revocations LIMIT 0;
+                """);
+            return true;
+        }
+        catch (SqliteException) { return false; }
+    }
 
     internal SqliteConnection Open(string? connectionString = null)
     {
