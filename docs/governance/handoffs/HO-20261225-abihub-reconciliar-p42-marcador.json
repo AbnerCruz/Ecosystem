@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-abihub-reconciliar-p42-marcador",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T19:57:49Z",
+  "agent": {
+    "id": "mai-hub-download-reconcile",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/reconcile-1212-download-marker",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "5e6351f44810cfc86c5176d3697ff080d435f1f7",
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/download-em-segundo-plano.md",
+    "apps/hub/src/Hub.Android/ArtifactDownloadService.cs",
+    "apps/hub/src/Hub.Core/ArtifactTransferMarker.cs",
+    "apps/hub/src/Hub.Core/ArtifactTransferSession.cs",
+    "apps/hub/tests/Hub.Tests/ArtifactTransferSessionTests.cs",
+    "docs/governance/handoffs/HO-20261225-abihub-reconciliar-p42-marcador.json"
+  ],
+  "work_completed": [
+    "Reconciliação semântica do #1212 (head 3a308a7cb36bed204923bfc3965ccf6ae8a752bf): a main ainda projetava a interrupção sem consumir o arquivo. O host Android agora usa o mesmo marcador em Hub.Core que a regressão executa no sistema de arquivos.",
+    "Consumir o marcador apenas após transição ociosa para interrupção; repetição em outro processo e recuperação durante transferência ativa ficam corretas. Limpeza de resultado antigo não elimina marcador sucessor, inclusive quando um observador síncrono inicia nova tentativa.",
+    "Sem modificar política de confiança, catálogo, permissões, assinatura, publicação, versão/cofre ou retomada automática.",
+    "Árvore da correção 144efa4a2b044d2a5ec178101fac94ed7a0cd9c4 verificada byte a byte no GitHub; o commit remoto aponta para a mesma árvore do commit local 6afc75e9edf521019277f80397c65efb3ea95bbf testado."
+  ],
+  "verification": [
+    {
+      "check": "Regressão RED antes da correção",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Extração mecânica do comportamento da main na classe de marcador reproduziu a falha: InterruptedMarkerIsConsumedOnceAcrossProcessRestarts esperava inexistência do marcador; File.Exists retornou true. Teste de transferência viva passou."
+    },
+    {
+      "check": "Hub.Tests completo em .NET SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "5e6351f44810cfc86c5176d3697ff080d435f1f7",
+      "evidence": "Build Release: 0 warnings, 0 erros; xUnit v3 344 testes, 0 falhas, 0 ignorados, usando metadados/manifests canônicos exatos da main materializados no checkout sparse. Três regressões de marcador real no disco e teste da sessão incluídos."
+    },
+    {
+      "check": "git diff --check",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "5e6351f44810cfc86c5176d3697ff080d435f1f7",
+      "evidence": "Diff local sem erros de whitespace."
+    },
+    {
+      "check": "CI combinado oficial Hub/consistency",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar pelo fluxo oficial sobre a main vigente; Android workload não disponível na bancada local."
+    }
+  ],
+  "known_issues": [
+    "A classe compartilhada pelo host Android foi testada com arquivos reais no Linux, não com encerramento do processo Android em aparelho. Falhas de permissão/IO ao excluir preservam o marcador para tentativa posterior; o aviso pode reaparecer nessa situação.",
+    "Checkout local sparse; checks de consistência completos dependem dos demais arquivos do monorepo. Não é evidência de APK compilado, assinado ou distribuído."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir/reconciliar o candidato do #1212 preservando a branch original e executar hub-ci e consistency combinados pelo integrador oficial. Nenhum merge direto ou publicação nesta etapa."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/hub/docs/download-em-segundo-plano.md",
+    "docs/distribution/direct-releases.md",
+    "docs/architecture/distribution.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Marcador identifica tentativa sem resultado, nunca autoridade de sucesso; estado atual segue ArtifactTransferSession."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Correção fica no Hub; nenhuma dependência de produto criada."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Distinção entre teste local real do marcador, CI combinado e Android em aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Estado review, integração oficial ainda pendente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abihub-download-recovery",
+      "status": "product-specific",
+      "rationale": "Extração limitada ao próprio Hub.Core que permite executar os mesmos métodos chamados pelo host Android; não cria abstração de plataforma."
+    }
+  ]
+}
