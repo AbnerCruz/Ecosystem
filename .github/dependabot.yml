@@ -5,13 +5,26 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /apps/urbe
+    # Urbe JS 1.8.4-beta permanece intocado (DEC-0059 / ADD-0033).
+    # Somente PRs de versão são suspensos; atualizações de segurança permanecem independentes.
+    open-pull-requests-limit: 0
     schedule:
       interval: weekly
   - package-ecosystem: gradle
     directory: /apps/urbe/native/android
+    # A edição vigente do Numa é C# nativa; o Gradle antigo é histórico.
+    open-pull-requests-limit: 0
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
     directory: /
+    # Revisar uma atualização de versão por vez; aglutinar somente mudanças compatíveis.
+    # PRs de segurança têm limite próprio, não alterado por esta configuração.
+    open-pull-requests-limit: 1
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: weekly
