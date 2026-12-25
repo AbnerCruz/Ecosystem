@@ -1,0 +1,133 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-p61-restore-reconciled",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T19:57:44Z",
+  "agent": {
+    "id": "mai-p61-restore-reconcile",
+    "kind": "ai-agent"
+  },
+  "task_id": "P61-3",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/p61-restore-reconciled-20261225",
+  "base_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+  "commit": "8f7d9d826371698e22c510789f03d55b9509de84",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Operations.cs",
+    "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/governance/handoffs/HO-20261225-p61-restore-reconciled.json"
+  ],
+  "work_completed": [
+    "Reconciliação seletiva de #1231: somente os três blobs reparados de 64fa7aa06b7bfea3a4d9dffb40a8d10f32c67e43 sobre main 69e7c0c4; não importa outras alterações empilhadas.",
+    "A restauração migra e pausa o despacho em uma raiz temporária irmã antes da promoção; mantém destino inexistente ou vazio em falha SQLite pós-hash e permite nova tentativa. Normaliza separador final e recusa destino ocupado.",
+    "Auditoria de #1229: teste de migração byte a byte idêntico; main já inclui 8a20113f54d0384423b6ffdc56b57a7e0b63cd4a, rollback e compensação mais fortes e prova operacional real em CI. Reaplicar #1229 regrediria as guardas.",
+    "Árvore da correção 141eac61432c220477fa21da0f9ca7248659afb2 verificada byte a byte no GitHub; o commit remoto aponta para a mesma árvore do commit local 0cbf9a589d18bdf68d8ba8009befb7341c0c80a0 testado."
+  ],
+  "verification": [
+    {
+      "check": "RED: quatro combinações de destino ausente/vazio, com/sem separador final",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Somente os testes novos sobre main: 4/4 falham pelo destino parcial deixado após SQLITE_NOTADB, manifesto com hash correto."
+    },
+    {
+      "check": "Build Release; OperationsTests e SchemaMigrationTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8f7d9d826371698e22c510789f03d55b9509de84",
+      "evidence": "SDK 10.0.405: build sem erros/avisos no estado candidato, 14/14 testes passam, incluindo nova tentativa e rejeição de destino ocupado."
+    },
+    {
+      "check": "Rollback de main com fixture descartável (estado já integrado)",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "69e7c0c4aabd0ec1b622ea98347369879951c6b6",
+      "evidence": "tests/test-rollback.sh: restauração+troca válida, falhas de compensação stop/move/start/is-active, isolamento de backup inválido e guarda de migração."
+    },
+    {
+      "check": "Ciclo operacional Linux no executável self-contained local",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "8f7d9d826371698e22c510789f03d55b9509de84",
+      "evidence": "dotnet publish linux-x64 e tests/p61-operational.py PASS: live/ready, backup online, restore fail-closed, identidade e worker pausado; compensações completas. SHA256 daa9c6788451ff6e6a5bc93cd773609b4ea5c4e5584fdc412726c88a89f5ee2d."
+    },
+    {
+      "check": "Consistency e institution-ci no estado combinado do integrador",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "CI oficial obrigatório; prova local não é distribuição, systemd real nem implantação."
+    }
+  ],
+  "known_issues": [
+    "Não prova falha física de energia durante promoção nem restauração em Qnax.",
+    "Backup off-host e recuperação dos segredos ficam fora desta correção localizada. Nenhuma alteração de produção ou publicação.",
+    "Nova CI deve testar o estado combinado atual; nenhuma alegação de integração. A prova operacional local complementa o resultado de 24/12 registrado em #1231."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir candidato de integração oficial baseado na main exata; vincular #1231, preservar sua branch e encerrar apenas após nova integração ou substituição rastreável.",
+    "Confirmar CI oficial institution-ci/consistency no estado combinado. Arquivar #1229 com as provas de supersessão, sem apagar a branch."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/adr/0058-mai-migracao-de-esquema-com-backup-previo.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/definition-of-done.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A única autoridade permanece a raiz final; staging nunca é exposto como instância restaurada."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Commits de base e resultado, escopo, testes e limites estão registrados."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consultados contrato operacional, SPEC, ADR de migração, plano P61 e política."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente fixtures locais; sem dados reais, credenciais ou novas permissões."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Não há alegação de produção ou aparelho; CI combinado ainda obrigatório."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "RED reproduzido e GREEN comprovado nos 14 testes focais; integração pendente."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Correção específica ao formato e operação da Mai, sem extração prematura."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data"
+    ],
+    "reason": "Restauração de dados, sem mudança de autoridade, formato ou portão."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "institution-atomic-restore",
+      "status": "product-specific",
+      "rationale": "Operação de arquivos, SQLite e schema da Mai; não há segundo consumidor real."
+    }
+  ]
+}
