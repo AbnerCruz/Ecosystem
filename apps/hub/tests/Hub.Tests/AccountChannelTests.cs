@@ -83,6 +83,10 @@ public sealed class AccountChannelTests
         Assert.Equal(Account + "1", choice.Tag);
         var trust = await loader.LoadInstallationTrustAsync(choice, Visible, T);
         Assert.Equal(Pin(), trust);
+        transport.IncludeAccountRelease = false;
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, Visible, T));
+        transport.IncludeAccountRelease = true;
+        Assert.Equal(Pin(), await loader.LoadInstallationTrustAsync(choice, Visible, T));
         var account = new AndroidPackageEvidence(Package, 100, "1", [Certificate]);
         var beta = account with { PackageId = "com.example.betafixture" };
         Assert.True(InstallationPolicy.Evaluate(trust, choice, account, null, true).Allowed);

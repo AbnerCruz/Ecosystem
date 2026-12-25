@@ -46,10 +46,11 @@ public sealed class HubLoader
             DistributionProfileUnavailable: unavailable, MigrationReleaseChannels: migration);
     }
 
-    /// <summary>Instalar e Abrir releem o canal da Biblioteca e a decisão atual, sem confiar no cache da seleção.</summary>
+    /// <summary>Instalar e Abrir releem o canal, a decisão e o APK publicado, sem confiar no cache da seleção.</summary>
     public async Task<AndroidProductTrust?> LoadInstallationTrustAsync(ArtifactChoice choice,
         IReadOnlySet<string> visiblePackages, CancellationToken ct = default)
     {
+        if (choice.Stale || ArtifactDownloader.Ineligible(choice) is not null) return null;
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
         var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
@@ -64,7 +65,21 @@ public sealed class HubLoader
         if (candidates.Length != 1 || !visiblePackages.Contains(candidates[0].PackageId)) return null;
         var candidate = candidates[0];
         var approved = InstallationPolicy.Approved(candidate, decisions.Result);
-        return approved is not null && InstallationPolicy.MatchesRelease(approved, choice) ? approved : null;
+        if (approved is null || !InstallationPolicy.MatchesRelease(approved, choice)) return null;
+
+        // Recheck only this Product's current release namespace, not all repositories.
+        // A prior verified download or signer approval does not authorize a removed,
+        // replaced, draft or ambiguous asset. Do not fall back to cached release metadata.
+        var products = library.Result.Products.Where(p => p.Id == choice.ProductId).Take(2).ToArray();
+        if (products.Length != 1) return null;
+        var releases = await ReadProductReleases(products, library.Result.Channels, ownReleases: null, ct).ConfigureAwait(false);
+        if (releases.GetValueOrDefault(choice.ProductId) is not { Availability: Availability.Derived, Value: { } data }) return null;
+        var matching = data.Where(r => r.Tag == choice.Tag).Take(2).ToArray();
+        if (matching.Length != 1 || matching[0].Artifacts is not { } assets || assets.Count != matching[0].Assets) return null;
+        var named = assets.Where(a => a.Name == choice.Asset.Name).Take(2).ToArray();
+        if (named.Length != 1 || named[0] != choice.Asset) return null;
+        var current = new HubSnapshot(products, new PastNowNext([], [], []), releases, false, library.Result.Channels);
+        return ArtifactCatalog.Choices(current).Count(item => item == choice) == 1 ? approved : null;
     }
 
     async Task<(IReadOnlyList<ProductSummary> Products, Dictionary<string, Datum<ReleaseChannel>> Channels,
