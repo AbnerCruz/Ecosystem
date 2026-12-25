@@ -73,6 +73,30 @@ public static class EcoSyncServer
                 await next();
             });
 
+        // Operations-only routes. Keep them outside the edge's exact /eco-sync/v1 allow-list.
+        // No changes to public client metadata, authority checks or the approved proxy routes.
+        if (laboratory || serviceOrigin is not null)
+        {
+            app.MapGet("/health/live", (HttpResponse response) =>
+            {
+                response.Headers.CacheControl = "no-store";
+                return Results.Json(new { status = "live" }, Wire.Json);
+            });
+            app.MapGet("/health/ready", (HttpResponse response) =>
+            {
+                response.Headers.CacheControl = "no-store";
+                var ready = false;
+                try
+                {
+                    ready = store.IsReady() && (resolver is not IReadinessProbe probe || probe.IsReady()) &&
+                            (numa is null || numa.IsReady());
+                }
+                catch { /* Fixed fail-closed operational response, never disclose paths or diagnostics. */ }
+                return Results.Json(new { status = ready ? "ready" : "unavailable" }, Wire.Json,
+                    statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+            });
+        }
+
         app.MapGet(Base + "/info", () => Results.Json(new InfoResponse(Wire.ContractName, Wire.ContractVersion, options.MaxBodyBytes, options.MaxPullLimit), Wire.Json));
 
         if (numa is not null)

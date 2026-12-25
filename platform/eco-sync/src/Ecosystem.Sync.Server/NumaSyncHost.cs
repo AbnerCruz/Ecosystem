@@ -98,6 +98,8 @@ internal sealed class NumaSyncAccess(SqliteAuthorization authority, SqliteNumaVa
 {
     private const string VaultHeader = "X-Numa-Vault", HistoryHeader = "X-Numa-History";
 
+    internal bool IsReady() => bindings.IsReady();
+
     public IDisposable HoldAuthorizationForWrite()
     {
         var connection = authority.Open();

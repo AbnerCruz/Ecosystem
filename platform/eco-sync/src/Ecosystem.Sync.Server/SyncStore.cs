@@ -8,7 +8,7 @@ namespace Ecosystem.Sync.Server;
 /// per space and allocated inside the same transaction) and the receipt together: a crash leaves all of it or none.
 /// Writes are serialised by one writer connection; reads use their own connections (WAL readers never block the writer).
 /// </summary>
-public sealed class SyncStore : IDisposable
+public sealed class SyncStore : IDisposable, IReadinessProbe
 {
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -113,6 +113,46 @@ public sealed class SyncStore : IDisposable
         try { _writer.Dispose(); }
         finally { _writeLock.Release(); }
         SqliteConnection.ClearAllPools();
+    }
+
+    // A new read-only connection checks the selected file, not the existing writer's handle.
+    // Missing history is not a reason to create a fresh database or run a migration.
+    internal static SqliteConnection OpenReadinessConnection(string connectionString)
+    {
+        var settings = new SqliteConnectionStringBuilder(connectionString)
+        {
+            Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = 1
+        };
+        var c = new SqliteConnection(settings.ToString());
+        try { c.Open(); return c; }
+        catch { c.Dispose(); throw; }
+    }
+
+    public bool IsReady()
+    {
+        try
+        {
+            if (_writer.State != System.Data.ConnectionState.Open) return false;
+            using var c = OpenReadinessConnection(_connectionString);
+            using var tx = c.BeginTransaction(deferred: true);
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','spaces','records','log','receipts')";
+            if (Convert.ToInt64(cmd.ExecuteScalar()) != 5) return false;
+            cmd.CommandText = "SELECT v FROM meta WHERE k='schema'";
+            if (cmd.ExecuteScalar() is not string value || !int.TryParse(value, out var version) || version != SchemaVersion)
+                return false;
+            cmd.CommandText = """
+                SELECT space, head_seq FROM spaces LIMIT 0;
+                SELECT space, type, id, revision, key, key_fold, body, body_hash, author, deleted, seq FROM records LIMIT 0;
+                SELECT space, seq, type, id, revision, key, body, deleted, author FROM log LIMIT 0;
+                SELECT space, replica, op, fingerprint, outcome, record_id, revision, seq, canonical, reason, message, author FROM receipts LIMIT 0;
+                """;
+            cmd.ExecuteNonQuery();
+            return true;
+        }
+        catch (SqliteException) { return false; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     private static string ScopedReplica(string author, string replica) => author + "/" + replica; // replica ids have no '/', so the split is unambiguous

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual packaged systemd entry point using private AF_UNIX sockets only."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 from http.client import HTTPConnection
 import json
@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import runpy
 import socket
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -85,7 +86,7 @@ def run(archive, expected, tmp):
                     fields["Authorization"] = "Bearer " + auth
                 if data:
                     fields["Content-Type"] = "application/json"
-                conn.request(method or ("POST" if data else "GET"), "/eco-sync/v1/" + route,
+                conn.request(method or ("POST" if data else "GET"), route if route.startswith("/") else "/eco-sync/v1/" + route,
                              json.dumps(data) if data else None, fields)
                 res = conn.getresponse()
                 body = res.read()
@@ -137,10 +138,28 @@ def run(archive, expected, tmp):
         require(request(f"spaces/{new['space']}/pull", token(key),
                         {"X-Numa-Vault": new["vaultId"], "X-Numa-History": generation})[0] == 404,
                 "other account accessed vault")
+        require(request("/health/live") == (200, {"status": "live"}), "liveness")
+        require(request("/health/ready") == (200, {"status": "ready"}), "readiness")
+        current = json.loads((state / "install/current.json").read_bytes())
+        authority = state / "install" / current["slot"] / current["namespace"] / "authorization.db"
+        # A disposable instance only. Without the binding schema the anonymous
+        # discovery (401) and metadata (200) alone would still report false green.
+        with closing(sqlite3.connect(authority)) as connection:
+            connection.execute("PRAGMA user_version=999")
+        try:
+            require(request("/health/live") == (200, {"status": "live"}), "process not live")
+            require(request("/health/ready") == (503, {"status": "unavailable"}), "false readiness")
+            require(request("me/vault")[0] == 401 and request("info")[0] == 200, "changed public contract")
+            call("health", reject=True)
+        finally:
+            with closing(sqlite3.connect(authority)) as connection:
+                connection.execute("PRAGMA user_version=1")
+        call("health")
+        require(request("/health/ready", extra={"Host": "other.example.invalid"})[0] == 421, "probe host mismatch")
         require(request("info", extra={"Host": "other.example.invalid"})[0] == 421, "host mismatch")
         require(request("info", extra={"X-Forwarded-Proto": "http"})[0] == 421, "scheme mismatch")
         call("owner-assign", subject, space, "operator", reject=True)
-    print("service: migration, socket-only startup, health 200/401, origin and offline lock OK", flush=True)
+    print("service: migration, socket-only startup, liveness/readiness, unavailable authority rejected by health, origin and offline lock OK", flush=True)
     call("owner-assign", subject, space, "operator")
     call("grant-rw", subject, space, "operator")
     call("bind", subject, vault, space, "operator", "--allow-local-edits")

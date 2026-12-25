@@ -235,6 +235,17 @@ public sealed class SqliteNumaVaultBindings(SqliteAuthorization authority) : INu
         if (!HasSchema(transaction)) throw new NumaVaultSchemaException("Vault bindings must be migrated explicitly.");
     }
 
+    internal bool IsReady()
+    {
+        try
+        {
+            using var connection = authority.OpenReadinessConnection();
+            using var tx = connection.BeginTransaction(deferred: true);
+            return HasSchema(tx);
+        }
+        catch (Exception e) when (e is SqliteException or NumaVaultSchemaException) { return false; }
+    }
+
     private static bool HasSchema(SqliteTransaction tx)
     {
         using var versionQuery = Command(tx, "PRAGMA user_version");
