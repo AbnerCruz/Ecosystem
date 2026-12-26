@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-instalacao-isolada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T22:07:50Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-virgem-1226",
+  "base_commit": "48b70cf548c1e8f08d7d1186b895e3269ea839dc",
+  "commit": "310b3e197c0fd34ae0bbe916aa4284fd9575b404",
+  "pr": null,
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261226-numa-instalacao-isolada.json",
+    "docs/governance/responses/DEC-0086.md"
+  ],
+  "work_completed": [
+    "Registro documental da DEC-0086. Dispensa G2 da #1107 para implementação, sem aprovação de G2, ativação ou emissão."
+  ],
+  "verification": [
+    {
+      "check": "Limite do registro documental",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "310b3e197c0fd34ae0bbe916aa4284fd9575b404",
+      "evidence": "git diff --name-only HEAD^ HEAD e leitura do registro JSON. Apenas resposta DEC-0086 e índice de decisões no commit indicado."
+    },
+    {
+      "check": "CI e simulação oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Instalação e validação humana em produção pendentes. DEVICE/SAF/Sync offline permanece pendente."
+  ],
+  "blockers": [
+    "Sem efeitos operacionais por este PR."
+  ],
+  "next_actions": [
+    "Conferir pré-condições em manutenção autorizada antes da primeira instalação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/adr/0065-numa-rotacao-local.md",
+    "docs/governance/responses/DEC-0085.md",
+    "docs/governance/responses/DEC-0086.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0086."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0065 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Escrita restrita ao job protegido da versão autorizada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}
