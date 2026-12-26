@@ -1,9 +1,15 @@
 name: numa-account-unsigned
 
-# Manual review entrypoint only; the normal checks and beta release are unchanged.
+run-name: Numa ${{ inputs.coordinator }} ${{ inputs.intent }}
 on:
   workflow_dispatch:
     inputs:
+      coordinator:
+        type: string
+        required: false
+      intent:
+        type: string
+        required: false
       source_sha:
         description: 'Reviewed exact current main commit'
         type: string
@@ -41,28 +47,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Require manual dispatch of the reviewed main source
+      - name: Require reviewed main and an admitted dispatcher
         env:
+          COORD: ${{ inputs.coordinator }}
+          INTENT: ${{ inputs.intent }}
+          ADMITTED: ${{ vars.NUMA_ADMITTED_DEFINITION }}
           SOURCE: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == "AbnerCruz/Ecosystem" &&
              "$GITHUB_REF" == "refs/heads/main" &&
              "$GITHUB_WORKFLOW_REF" == "AbnerCruz/Ecosystem/.github/workflows/numa-account-unsigned.yml@refs/heads/main" &&
-             "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" &&
-             "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" &&
+             "$GITHUB_ACTOR" == "$GITHUB_TRIGGERING_ACTOR" &&
+             ( ( "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" && -z "$COORD" && -z "$INTENT" ) ||
+               ( "$GITHUB_ACTOR_ID" == 41898282 && "$GITHUB_ACTOR" == 'github-actions[bot]' &&
+                 "$GITHUB_RUN_ATTEMPT" == 1 && "$COORD" =~ ^[1-9][0-9]*$ && "$ADMITTED" =~ ^[0-9a-f]{64}$ &&
+                 "$INTENT" =~ ^[0-9a-f]{64}$ ) ) &&
              "$SOURCE" =~ ^[0-9a-f]{40}$ && "$SOURCE" == "$GITHUB_SHA" ]] || {
-            echo "Requires owner dispatch of the exact reviewed main commit" >&2
+            echo "Requires authorized dispatch of the exact reviewed main commit" >&2
             exit 2
           }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '10.0.405'
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: '21'
@@ -144,7 +156,7 @@ jobs:
           rm -- "$work/archive.tar"
           (cd "$dest"; sha256sum Numa-unsigned.tar.cms > SHA256SUMS)
       - name: Preserve only the encrypted transfer archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: numa-account-transfer-${{ github.sha }}-${{ github.run_attempt }}
           path: |
@@ -153,3 +165,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+      - id: binding
+        if: inputs.coordinator != ''
+        run: |
+          set -euo pipefail
+          apk=$(sha256sum "$RUNNER_TEMP/numa-account-build/unsigned/Numa-unsigned.apk" | cut -d' ' -f1)
+          cms=$(sha256sum "$RUNNER_TEMP/numa-account-transfer/Numa-unsigned.tar.cms" | cut -d' ' -f1)
+          echo "numa-hashes-$apk-$cms" > "$RUNNER_TEMP/binding.txt"
+          echo "name=numa-hashes-$apk-$cms" >> "$GITHUB_OUTPUT"
+      - if: inputs.coordinator != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.binding.outputs.name }}
+          path: ${{ runner.temp }}/binding.txt
+          if-no-files-found: error
+          retention-days: 7

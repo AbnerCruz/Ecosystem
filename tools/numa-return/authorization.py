@@ -1,0 +1,146 @@
+"""DEC-0083. Pure admission checks shared with custody. No permissions granted here."""
+import base64
+import hashlib
+import json
+import re
+import time
+import numa as n
+
+OWNER = 64279184
+BOT = 41898282
+ENV = "numa-account-promotion"
+PARENT = "release-reconcile.yml"
+BUILD = "numa-account-unsigned.yml"
+PROMOTE = "numa-account-promote.yml"
+NEXT = "docs/distribution/numa-next.json"
+REPO = "/repos/" + n.pull.SOURCE_REPO
+MODE = "numa-delegated-build-v1"
+require = n.require
+
+
+def canonical(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+
+
+def intent(i, prior):
+    require(set(i) == {"base","versionCode","versionName","previous","expires","assetlinks_sha256",
+                       "transfer_certificate","return_cert_sha256","environment_id","notes","mode"}
+            and i["mode"] == MODE and re.fullmatch("[0-9a-f]{40}",i["base"])
+            and type(i["expires"]) is int and time.time() < i["expires"] <= time.time()+604800
+            and type(i["environment_id"]) is int and i["environment_id"] > 0
+            and isinstance(i["notes"],str) and 0 < len(i["notes"].strip()) <= 2000
+            and n.pull.HEX.fullmatch(i["assetlinks_sha256"])
+            and n.pull.HEX.fullmatch(i["return_cert_sha256"]), "invalid or expired intent")
+    require(i["previous"] == prior and set(prior) == {"versionCode","versionName","package","signer_sha256","signed_sha256"}
+            and prior["package"] == n.PACKAGE and prior["signer_sha256"] == n.CERT
+            and n.pull.HEX.fullmatch(prior["signed_sha256"])
+            and re.fullmatch("[1-9][0-9]{0,9}", prior["versionCode"])
+            and i["versionCode"] == str(int(prior["versionCode"])+1)
+            and int(i["versionCode"]) <= 2100000000 and n.version(i["versionName"]) > n.version(prior["versionName"]),
+            "wrong predecessor")
+    cert = base64.b64decode(i["transfer_certificate"],validate=True)
+    transfer = hashlib.sha256(cert).hexdigest()
+    require(0 < len(cert) <= 4096 and len({transfer,i["return_cert_sha256"],n.CERT}) == 3, "certificate roles")
+    return transfer
+
+
+def source(get, sha):
+    require(re.fullmatch("[0-9a-f]{40}",sha) and get("/git/ref/heads/main")["object"]["sha"] == sha,
+            "detached source")
+    r = get("/contents/"+NEXT+"?ref="+sha)
+    require(r["type"]=="file" and r["path"]==NEXT and r["encoding"]=="base64" and 0 < r["size"] <= 16384,"intent")
+    i = json.loads(base64.b64decode("".join(r["content"].split()),validate=True),object_pairs_hook=n.approval.unique)
+    intent(i,i["previous"])
+    commit = get("/git/commits/"+sha)
+    require(commit["sha"] == sha and commit["parents"][0]["sha"] == i["base"]
+            and ("Integration-Main: "+i["base"]) in commit["message"].splitlines(), "not an integrated intent")
+    return i
+
+
+def workflow(r, name, sha):
+    require(r["head_sha"] == sha and r["repository"]["id"] == r["head_repository"]["id"] == n.pull.SOURCE_ID
+            and r["head_branch"] == "main" and r["run_attempt"] == 1
+            and r["path"] == ".github/workflows/"+name, "workflow mismatch")
+
+
+def runs(api, name, sha):
+    page = api(f"workflows/{name}/runs?head_sha={sha}&branch=main&per_page=100")
+    require(page["total_count"] == len(page["workflow_runs"]) < 100,"ambiguous history")
+    return page["workflow_runs"]
+
+
+def checks(api, sha):
+    for name in ("consistency.yml","integrate.yml"):
+        rows = runs(api,name,sha)
+        require(rows and all(r["conclusion"] == "success" for r in rows), "checks incomplete")
+        require(any(r["actor"]["id"] == BOT and r["event"]=="workflow_dispatch" for r in rows), "official checks")
+
+
+def child(api, name, sha, i, completed):
+    r, = runs(api,name,sha)
+    workflow(r,name,sha)
+    require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT and r["event"] == "workflow_dispatch"
+            and (r["status"],r["conclusion"]) == (("completed","success") if completed else ("in_progress",None)),
+            "wrong initiator or state")
+    match = re.fullmatch(r"Numa ([1-9][0-9]*) ([0-9a-f]{64})",r["display_title"])
+    require(match and match[2] == n.seal(i),"intent not bound")
+    parent = api("runs/"+match[1])
+    workflow(parent,PARENT,sha)
+    require(str(parent["id"]) == match[1] and parent["event"] == "schedule" and parent["conclusion"] == "success",
+            "coordinator not verified")
+    artifact, = api("runs/"+match[1]+"/artifacts")["artifacts"]
+    require(artifact["name"] == f'numa-dispatch-{r["id"]}-{n.seal(i)}' and artifact["expired"] is False,
+            "dispatch receipt missing")
+    return r
+
+
+def build(api,sha,i,prior):
+    transfer = intent(i,prior)
+    r = child(api,BUILD,sha,i,True)
+    rows = api(f'runs/{r["id"]}/artifacts')
+    require(rows["total_count"] == len(rows["artifacts"]) == 2 and all(not a["expired"] for a in rows["artifacts"]),
+            "missing build proof")
+    a, = [a for a in rows["artifacts"] if a["name"] == "numa-account-transfer-"+sha+"-1"]
+    receipt, = [b["name"] for b in rows["artifacts"] if b["name"].startswith("numa-hashes-")]
+    match = re.fullmatch("numa-hashes-([a-f0-9]{64})-([a-f0-9]{64})",receipt)
+    require(match and re.fullmatch("sha256:[a-f0-9]{64}",a["digest"]) and 0<a["size_in_bytes"]<=n.pull.LIMIT,"bad build")
+    return dict(source=sha, package=n.PACKAGE, signer_sha256=n.CERT, versionName=i["versionName"],
+                versionCode=i["versionCode"], identityProfileSha256=n.IDENTITY, syncProfileSha256=n.SYNC,
+                run_id=r["id"],attempt=1,artifact_id=a["id"],zip_sha256=a["digest"][7:],
+                apk_sha256=match[1],envelope_sha256=match[2],transfer_cert_sha256=transfer,
+                return_cert_sha256=i["return_cert_sha256"])
+
+
+def environment(get, i):
+    env = get("/environments/"+ENV)
+    rule, = [r for r in env["protection_rules"] if r["type"]=="required_reviewers"]
+    require(env["id"]==i["environment_id"] and env["name"]==ENV and env["can_admins_bypass"] is False
+            and env["deployment_branch_policy"]=={"protected_branches":False,"custom_branch_policies":True}
+            and rule["prevent_self_review"] is True
+            and [(v["type"],v["reviewer"]["id"]) for v in rule["reviewers"]]==[("User",OWNER)],
+            "unprotected environment")
+
+
+def owner(api, run, i):
+    review, = api(f'runs/{run}/approvals')
+    env, = review["environments"]
+    require(review["state"] == "approved" and review["user"]["id"] == OWNER
+            and env["id"] == i["environment_id"] and env["name"] == ENV, "missing owner approval")
+
+
+def policy(i, fields, rid, report=None):
+    out = dict(app="numa",mode="numa-test-v1",allow_publication=False,versionCode=i["versionCode"],
+               versionName=i["versionName"],source=fields["source"],previous_sha256=n.seal(i["previous"]),
+               run=rid,intent=n.seal(i),expires=i["expires"],build=n.seal(fields),environment_id=i["environment_id"])
+    if report is not None:
+        evidence = report["evidence"]
+        require(set(report) == {"evidence","receipt_sha256","validation"} and report["validation"] == n.seal(out)
+                and n.pull.HEX.fullmatch(report["receipt_sha256"])
+                and set(evidence)=={"source","previous_sha256","signed_sha256","clean_install","upgrade",
+                                    "app_link_verified","offline_restart_two_clients"}
+                and evidence["source"] == fields["source"] and evidence["previous_sha256"] == i["previous"]["signed_sha256"]
+                and all(n.pull.HEX.fullmatch(v) for k,v in evidence.items() if k!="source"), "bad validation receipt")
+        out.update(allow_publication=True,mode="numa-promote-v1",notes=i["notes"],
+                   signed_sha256=evidence["signed_sha256"],receipt_sha256=report["receipt_sha256"],
+                   evidence_sha256=n.seal(evidence))
+    return out
