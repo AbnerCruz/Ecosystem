@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261226-numa-rotacao-local",
   "category": "HANDOFF",
-  "timestamp": "2026-12-26T21:17:18Z",
+  "timestamp": "2026-12-26T21:17:37Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/numa-rotacao-local-1226",
   "base_commit": "508a745d7cbc931944cdafa0e1dfb29d965b7749",
-  "commit": "0c38aab58d0f2ecd87edd7b9315ea81cf26ab93d",
+  "commit": "2c530195a969ba55cba588d30331832b020b02f7",
   "pr": null,
   "files_changed": [
     "docs/adr/0065-numa-rotacao-local.md",
@@ -32,7 +32,7 @@
       "check": "Leitura de transporte limitada e validade do certificado",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "0c38aab58d0f2ecd87edd7b9315ea81cf26ab93d",
+      "tested_commit": "2c530195a969ba55cba588d30331832b020b02f7",
       "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_transport passou 2 testes com certificado descartável. Recusa de redirecionamento, validade, tamanho e campos. Sem contato operacional."
     },
     {
