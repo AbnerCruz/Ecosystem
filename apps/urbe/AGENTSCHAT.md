@@ -1,3 +1,9 @@
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Numa aprovado para a primeira versão pública
+
+- Reuni a interface aprovada, a escolha da pasta, Conectar e o tratamento de falha transitória no mesmo histórico. Árvore de código `04272ac7` em `210137cd`, idêntica à candidata revisada. O aceite visual se limita ao Numa.
+- Revi o delta, caminhos locais, guardas de sessão e revisão. Mantive os quatro casos de retomada. As provas anteriores de interface são headless com dados sintéticos. Ainda faltam SAF, reinício offline e dois aparelhos com a edição Conta Abi assinada.
+- Rascunho para CI. A integração enfileira a beta local preparada. Aguardar decisão sobre os canais antes de marcar pronto. Não houve emissão, assinatura ou distribuição.
+
 ### 2026-12-25 — Codex e Astra — ECO-1107 · Ativação com rede estável
 
 - Extraímos o tratamento de falha transitória da V5 sem incorporar as telas. Depois de Conectar, a tentativa autenticada permanece vinculada à mesma pasta e conta enquanto o app está em primeiro plano. Troca de pasta ou recusa encerra a tentativa.
