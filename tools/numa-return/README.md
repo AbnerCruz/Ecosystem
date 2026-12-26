@@ -17,3 +17,11 @@ DEC-0083/ADR-0063 substituem os dois PRs de emissão e o disparo humano do ADR-0
 - Suspender retirando a admissão, cancelando a execução em curso, retirando a delegação e a oferta e fechando a rota. A remoção da variável não revoga sozinha um run iniciado. Conservar o histórico de recusa, autorização, rascunhos e recibos. Não repetir o disparo, a assinatura ou a publicação em caso ambíguo.
 
 Verificação local sem rede pela pasta dos helpers com `python3 -B -m unittest -v test_single test_job`. Não substitui a prova Android, o ambiente protegido nem a observação no serviço de custódia.
+
+## Observador do laboratório
+
+O kit baixa observer.py de tools/numa-lab no mesmo SHA dos demais verificadores. As duas funções do receptor conferem o kit inteiro em cada fase. No job de revisão, somente após a sonda original observar A pendente e B inalterado, o observador libera a rede de A. Só depois da confirmação nos dois editores ele permite a resposta em B. A versão final visível nos dois e a saída bem-sucedida são obrigatórias. O digest do snapshot fechado entra no vínculo das provas. Falta de sinal, ordem incorreta, caso diferente, troca de bytes ou erro interrompem a autorização.
+
+O pull de Eco Sync v1 não expõe opId nem outcome. A sequência e o conteúdo visíveis não substituem a correspondência com operações aceitas. Não usar o banco global no runner. O laboratório continua dependendo de isolamento da conta sintética, da preparação do condutor e da proveniência do recorte de recibos. Este código não provisiona esses recursos.
+
+Verificação local sem aparelho ou autenticação por `python3 -IB tools/numa-return/test_observer.py -v`.

@@ -20,6 +20,8 @@ def available(pin):
 
 def prove(cfg, apk, receipt, previous, pin):
     available(pin)
+    # The verified receiver kit stages the observer next to this file.
+    observe = runpy.run_path(str(Path(__file__).with_name("observer.py")))["observe"]
     case = secrets.token_hex(4)
     tests = cfg["trusted_checkout"]/"tests/P11Numa"
     n.require(n.sign.digest(tests/"probe-open-sync.py")=="599daf4d0a37211d0a4e885b8b04cdd39e6be843a80c759b9a6ce6739fca9720"
@@ -32,7 +34,7 @@ def prove(cfg, apk, receipt, previous, pin):
     def lab(step):
         available(pin)
         data = subprocess.check_output([DRIVER,step,case,apk,sha,previous["signed_sha256"]],
-            timeout=180,env={"PATH":"/usr/bin:/bin"},stderr=subprocess.DEVNULL)
+            timeout=360 if step in ("reserve", "install-and-upgrade") else 180,env={"PATH":"/usr/bin:/bin"},stderr=subprocess.DEVNULL)
         return json.loads(data,object_pairs_hook=n.approval.unique)
     clients = lab("reserve")
     try:
@@ -60,18 +62,23 @@ def prove(cfg, apk, receipt, previous, pin):
         # Driver restores the external network and performs only the return edit on B.
         n.require(lab("arm-reconnection")=={"armed":case},"not armed")
         args = ["python3","-IB",tests/"probe-open-sync.py","--case",case]
-        subprocess.run(args+["observe","--profile",cfg["trusted_checkout"]/
-                            "docs/architecture/numa-account-candidate/NumaAndroid.profile",
-                            "--profile-sha256",n.IDENTITY,"--apk-sha256",sha,"--a",a,"--b",b],
-                       check=True,timeout=260,stdout=subprocess.DEVNULL)
+        # Bound even an interrupted line of probe output. The observer releases
+        # each action only after its independent UI barrier, never by elapsed time.
+        observe(["/usr/bin/timeout","-k","5","300"] + args + [
+            "observe","--profile",cfg["trusted_checkout"]/
+            "docs/architecture/numa-account-candidate/NumaAndroid.profile",
+            "--profile-sha256",n.IDENTITY,"--apk-sha256",sha,"--a",a,"--b",b], lab, case)
         n.require(lab("snapshot")=={"closed":case},"snapshot missing")
         snapshot = LAB/"snapshots"/(case+".sqlite")
         n.require(snapshot.resolve(strict=True)==snapshot,"unexpected snapshot")
-        subprocess.run(args+["receipts",snapshot],check=True,timeout=30,stdout=subprocess.DEVNULL)
+        snapshot_hash = n.sign.digest(snapshot)
+        subprocess.run(args+["receipts",snapshot],check=True,timeout=30,stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL,env={"PATH":"/usr/bin:/bin"})
+        n.require(n.sign.digest(snapshot)==snapshot_hash, "changed receipt evidence")
         inspect()
         n.require(n.sign.digest(apk)==sha,"changed during tests")
         binding = dict(source=fields["source"], signed_sha256=sha,previous_sha256=previous["signed_sha256"])
-        return dict(binding,**{step:n.seal([binding,step,case,pin,n.seal(receipt)]) for step in
+        return dict(binding,**{step:n.seal([binding,step,case,pin,snapshot_hash,n.seal(receipt)]) for step in
                     ("clean_install","upgrade","app_link_verified","offline_restart_two_clients")})
     finally:
         n.require(lab("dispose")=={"disposed":case},"disposal failed")
