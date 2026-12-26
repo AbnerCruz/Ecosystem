@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-validacao-artefato",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T16:00:11Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-dec84-1226",
+  "base_commit": "97166c94f1b09cc615ff84e3cd3685a60402e3fe",
+  "commit": "379a180d410582825be1670fd4237eb2e8bc0b0c",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/adr/README.md",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261226-numa-validacao-artefato.json",
+    "docs/governance/responses/DEC-0084.md",
+    "tools/numa-return/README.md",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/promotion.py",
+    "tools/numa-return/single.py",
+    "tools/numa-return/test_single.py"
+  ],
+  "work_completed": [
+    "DEC-0084 e ADR-0064. Separar a jornada em dois Androids do controle do artefato, mantendo a autorização protegida para o APK exato. Dispensa G2 para implementação da #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Validação de artefato e aprovação por versão",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "379a180d410582825be1670fd4237eb2e8bc0b0c",
+      "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_single test_job passou 5 testes locais. Verificação focal de perfis passou após extração da função comum. YAML dos três fluxos lido e comandos bash -n verificados. Sem publicação ou credencial operacional."
+    },
+    {
+      "check": "CI e simulação oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Validação humana e DEVICE/SAF/Sync offline pendentes. A jornada não é condição de promoção conforme DEC-0084. Nenhuma versão ou emissão neste PR."
+  ],
+  "blockers": [
+    "A admissão permanece ausente até conciliar hashes de custódia e verificar os controles operacionais."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo oficial e conferir hashes em ambos os lados. Manter a aprovação exclusiva do proprietário por versão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/governance/responses/DEC-0084.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0084."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0064 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Escrita restrita ao job protegido da versão autorizada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}

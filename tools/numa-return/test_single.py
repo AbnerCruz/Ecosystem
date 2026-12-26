@@ -1,4 +1,4 @@
-"""DEC-0083 contract. Synthetic metadata only. No APK, token, network or publication."""
+"""DEC-0083/0084 contract. Synthetic metadata only. No APK, token, network or publication."""
 import time
 import unittest
 from unittest.mock import patch
@@ -13,21 +13,21 @@ class Flow(unittest.TestCase):
         self.sha="1"*40
         self.previous=dict(package=n.PACKAGE,signer_sha256=n.CERT,signed_sha256="b"*64,
                            versionName="1.0.0",versionCode="1")
-        self.i=dict(mode=a.MODE,base="2"*40,previous=self.previous,environment_id=32,notes="Synthetic",
+        self.i=dict(mode=a.MODE,base="2"*40,previous=self.previous,environment_id=a.ENV_ID,notes="Synthetic",
                     versionName="1.0.1",versionCode="2",expires=int(time.time())+400,
                     transfer_certificate="YWJj",return_cert_sha256="c"*64,assetlinks_sha256="d"*64)
         self.digest=n.seal(self.i)
         self.env=dict(GITHUB_SHA=self.sha,GITHUB_RUN_ID="8",GITHUB_RUN_ATTEMPT="1",COORDINATOR="7",
-                      EXPECTED_MAIN=self.sha,INTENT=self.digest,ENVIRONMENT_ID="32",GITHUB_ACTOR_ID=str(a.BOT))
+                      EXPECTED_MAIN=self.sha,INTENT=self.digest,ENVIRONMENT_ID=str(a.ENV_ID),GITHUB_ACTOR_ID=str(a.BOT))
         self.protection=dict(type="required_reviewers",prevent_self_review=True,
                              reviewers=[dict(type="User",reviewer=dict(id=a.OWNER))])
-        self.review=dict(state="approved",user=dict(id=a.OWNER),environments=[dict(name=a.ENV,id=32)])
+        self.review=dict(state="approved",user=dict(id=a.OWNER),environments=[dict(name=a.ENV,id=a.ENV_ID)])
         self.api={"/git/ref/heads/main":{"object":{"sha":self.sha}},
             "/git/commits/"+self.sha:dict(sha=self.sha,parents=[dict(sha=self.i["base"])],
                                            message="Integration-Main: "+self.i["base"]),
             "/contents/"+a.NEXT+"?ref="+self.sha:dict(path=a.NEXT,type="file",encoding="base64",
                 size=900,content=base64.b64encode(a.canonical(self.i)).decode()),
-            "/environments/"+a.ENV:dict(id=32,name=a.ENV,can_admins_bypass=False,
+            "/environments/"+a.ENV:dict(id=a.ENV_ID,name=a.ENV,can_admins_bypass=False,
                  deployment_branch_policy=dict(protected_branches=False,custom_branch_policies=True),
                  protection_rules=[self.protection]),"/actions/runs/8/approvals":[]}
         self.rows={}
@@ -75,8 +75,7 @@ class Flow(unittest.TestCase):
         _,fields,read=self.admit()
         self.assertFalse(read["allow_publication"])
         report=dict(receipt_sha256="7"*64,validation=n.seal(read),
-             evidence=dict(source=self.sha,previous_sha256=self.previous["signed_sha256"],signed_sha256="8"*64,
-                           clean_install="a"*64,upgrade="b"*64,app_link_verified="c"*64,offline_restart_two_clients="d"*64))
+             evidence=a.artifact(fields,self.previous,"8"*64,"a"*64))
         with self.assertRaises(ValueError):
             self.admit(report)
         key="/actions/runs/8/approvals"
@@ -84,6 +83,12 @@ class Flow(unittest.TestCase):
         _,_,approved=self.admit(report)
         self.assertTrue(approved["allow_publication"])
         self.assertNotEqual(n.seal(read),n.seal(approved))
+        self.assertEqual("pending",report["evidence"]["device_saf_sync"])
+        for change in [dict(device_saf_sync="passed"),dict(upgrade="c"*64),
+                       dict(previous_sha256="1"*64),dict(build="f"*64),dict(validation_scope="unknown"),
+                       dict(signed_sha256=fields["apk_sha256"]),dict(signed_sha256=self.previous["signed_sha256"])]:
+            with self.assertRaises(ValueError):
+                self.admit(dict(report,evidence=dict(report["evidence"],**change)))
         for reviews in [[dict(self.review,state="rejected")],[self.review]*2,[dict(self.review,user={"id":a.BOT})],
                         [dict(self.review,environments=[dict(name=a.ENV,id=31)])]]:
             self.api[key]=reviews
@@ -106,6 +111,33 @@ class Flow(unittest.TestCase):
                 (self.api["/git/ref/heads/main"],dict(object=dict(sha="8"*40)))]:
             with patch.dict(target,change),self.assertRaises(ValueError):
                 self.admit()
-        for change in [dict(versionCode="1"),dict(versionCode="3"),dict(expires=1)]:
+        for change in [dict(environment_id=32),dict(versionCode="1"),dict(versionCode="3"),dict(expires=1)]:
             with self.assertRaises(ValueError):
                 a.intent(dict(self.i,**change),self.previous)
+
+    def test_receipt_requires_the_same_bytes_and_static_checks(self):
+        from pathlib import Path
+        import tempfile
+        import zipfile
+        _,fields,_=self.admit()
+        with tempfile.TemporaryDirectory() as folder:
+            apk=Path(folder)/"fixture.zip"
+            with zipfile.ZipFile(apk,"w") as z:
+                z.writestr("AndroidManifest.xml",b"fixture")
+                profiles=Path(__file__).resolve().parents[2]/"docs/architecture/numa-account-candidate"
+                for name in ("NumaAndroid.profile","NumaSync.profile"):
+                    z.write(profiles/name,"assets/numa/"+name)
+            r=dict(input=fields,state="signed-private-not-published",signed_size=apk.stat().st_size,
+                   signed_sha256=n.sign.digest(apk),payload_sha256=n.sign.payload(apk))
+            with patch.object(n.sign,"inspect") as inspect,patch.object(n,"static") as static:
+                proof=single.verify_artifact({},apk,r,fields,self.previous)
+                self.assertEqual(r["signed_sha256"],proof["signed_sha256"])
+                inspect.assert_called_once_with({},apk,n.CERT)
+                static.assert_called_once_with({},apk,fields)
+                for change in [dict(state="unknown"),dict(input=dict(fields,package="other")),
+                               dict(signed_size=1),dict(signed_sha256="0"*64),dict(payload_sha256="0"*64)]:
+                    with self.assertRaises(ValueError):
+                        single.verify_artifact({},apk,dict(r,**change),fields,self.previous)
+                static.side_effect=ValueError("profile")
+                with self.assertRaises(ValueError):
+                    single.verify_artifact({},apk,r,fields,self.previous)

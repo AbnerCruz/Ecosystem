@@ -6,6 +6,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
+import authorization
 import numa
 import numa as n
 from numa import require,sign
@@ -34,6 +35,13 @@ NAME = "Numa-signed.apk"
 MEDIA = "application/vnd.android.package-archive"
 
 
+def verify_profiles(apk):
+    with zipfile.ZipFile(apk) as archive:
+        for name, digest in (("NumaAndroid", numa.IDENTITY), ("NumaSync", numa.SYNC)):
+            require(numa.hashlib.sha256(archive.read("assets/numa/"+name+".profile")).hexdigest() == digest,
+                    "profile changed")
+
+
 def validate(policy, previous, receipt, apk, evidence):
     require(policy["allow_publication"] is True and policy["expires"] > numa.time.time(),
             "separate promotion decision required")
@@ -49,16 +57,18 @@ def validate(policy, previous, receipt, apk, evidence):
     require(receipt["signed_sha256"] != data["apk_sha256"] and receipt["signed_sha256"] == policy["signed_sha256"] == sign.digest(apk)
             and apk.stat().st_size == receipt["signed_size"] and sign.payload(apk) == receipt["payload_sha256"],
             "wrong signed bytes")
-    with zipfile.ZipFile(apk) as archive:
-        for name, digest in (("NumaAndroid", numa.IDENTITY), ("NumaSync", numa.SYNC)):
-            require(numa.hashlib.sha256(archive.read("assets/numa/"+name+".profile")).hexdigest() == digest,
-                    "profile changed")
+    verify_profiles(apk)
     require(numa.seal(evidence) == policy["evidence_sha256"]
             and evidence["signed_sha256"] == receipt["signed_sha256"]
             and evidence["previous_sha256"] == previous["signed_sha256"]
-            and evidence["source"] == data["source"], "different installed evidence")
-    for key in ("clean_install", "upgrade", "app_link_verified", "offline_restart_two_clients"):
-        require(numa.pull.HEX.fullmatch(evidence[key]), "missing reviewed evidence")
+            and evidence["source"] == data["source"], "different reviewed evidence")
+    if "validation_scope" in policy:
+        require(policy["validation_scope"] == authorization.SCOPE and
+                evidence == authorization.artifact(data, previous, receipt["signed_sha256"],
+                                                     receipt["payload_sha256"]), "wrong validation scope")
+    else:
+        for key in ("clean_install", "upgrade", "app_link_verified", "offline_restart_two_clients"):
+            require(numa.pull.HEX.fullmatch(evidence[key]), "missing reviewed evidence")
     return data
 
 

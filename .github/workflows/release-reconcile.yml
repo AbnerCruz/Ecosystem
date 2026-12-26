@@ -28,7 +28,7 @@ jobs:
     if: >-
       github.event_name == 'schedule' && github.repository_id == '1398477796' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      vars.NUMA_LAB_DRIVER_SHA256 != '' && vars.NUMA_APPROVED_RETURN_HOST != '' &&
+      vars.NUMA_APPROVED_RETURN_HOST != '' &&
       vars.NUMA_ADMITTED_DEFINITION != '' && vars.NUMA_ENVIRONMENT_ID != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f ../../docs/distribution/numa-next.json || exit 0
-          sha256sum approval.py authorization.py dispatch.py numa.py pull.py sign.py | sha256sum | grep -Fxq '39422941c9a6160339609b3dc8bcd1eb13de2ec86b45b026315c6a4313bc027a  -'
+          sha256sum approval.py authorization.py dispatch.py numa.py pull.py sign.py | sha256sum | grep -Fxq '9c42cf409c886d1a7e84e2c55743a7d807e8c3555844c882b2f5560301679bab  -'
           python3 -ISB dispatch.py
       - if: steps.dispatch.outputs.receipt != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

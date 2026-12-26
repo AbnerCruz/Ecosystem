@@ -2953,6 +2953,38 @@
       "decidedAt": "2026-12-26",
       "record": "docs/governance/responses/DEC-0083.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0084",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Separar a prova em dois Androids da promoção do Numa Conta Abi",
+      "context": "A jornada de atualização, SAF, reinício offline e Sync em dois aparelhos permanece sem prova real. O proprietário vetou o APK universal e uma nova conta ou projeto externo para esse fim.",
+      "question": "A jornada em dois aparelhos deve continuar bloqueando a promoção do APK verificado?",
+      "alternatives": [
+        {
+          "option": "A — Separar o aceite em aparelhos",
+          "consequences": "Manter a prova pendente e a bancada preservada. Verificar o APK exato antes e depois da aprovação protegida."
+        },
+        {
+          "option": "B — Manter a jornada obrigatória",
+          "consequences": "A publicação dependeria de bancada e autorização para realizar essa prova."
+        }
+      ],
+      "consequences": "Somente Numa Conta Abi. Nenhuma dispensa de integridade, identidade, consentimento, assinatura, revisão ou autorização por versão. Nenhuma admissão ou versão nova nesta decisão.",
+      "manifestCompatibility": "NN-008/009/011/014/016/018. Preservar integrador, isolamento e autorização final. ADR-0064 aceito.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-26",
+      "related": [
+        "docs/adr/0064-numa-validacao-artefato.md",
+        "docs/adr/0063-numa-autorizacao-por-versao.md",
+        "docs/governance/responses/DEC-0083.md"
+      ],
+      "decision": "A — Dispensar apenas a jornada de dois Androids como condição de promoção",
+      "decidedAt": "2026-12-26",
+      "record": "docs/governance/responses/DEC-0084.md",
+      "consequencesApplied": false
     }
   ]
 }

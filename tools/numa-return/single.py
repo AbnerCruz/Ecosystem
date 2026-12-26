@@ -7,7 +7,6 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import authorization as a
 from authorization import n,require
-import devices
 import job
 import recipient
 import promotion
@@ -42,6 +41,17 @@ def admitted(env, token, report):
     return i,fields,a.policy(i,fields,rid,report)
 
 
+def verify_artifact(cfg, apk, r, fields, previous):
+    require(r["state"] == "signed-private-not-published" and r["input"] == fields
+            and apk.stat().st_size == r["signed_size"] and n.sign.digest(apk) == r["signed_sha256"]
+            and n.sign.payload(apk) == r["payload_sha256"], "wrong signed artifact")
+    n.sign.check_version(fields, previous)
+    n.sign.inspect(cfg, apk, n.CERT)
+    promotion.verify_profiles(apk)
+    n.static(cfg, apk, fields)
+    return a.artifact(fields, previous, r["signed_sha256"], r["payload_sha256"])
+
+
 def run(phase,env):
     os.umask(0o077)
     token=os.environ.pop("GH_TOKEN")
@@ -55,8 +65,6 @@ def run(phase,env):
     raw=a.canonical(policy)
     work=Path(env["RUNNER_TEMP"])/"numa-delivery"
     if phase=="issue":
-        if not publish:
-            devices.available(env["LAB_DRIVER_SHA256"])
         work.mkdir(mode=0o700)
         job.verified_tools(env,i,work)
         ticket,cap=recipient.issue(work,rid,digest,raw)
@@ -69,19 +77,16 @@ def run(phase,env):
     require(session["binding"]==n.seal(ticket) and ticket["run"]==rid and ticket["attempt"]==1,"session changed")
     cfg=job.verified_tools(env,i,work)
     apk,r=job.fetch(env["APPROVED_RETURN_HOST"],ticket,session["cap"],recipient.resume(work,ticket,digest,raw))
-    require(r["input"]==fields,"wrong build")
-    n.sign.inspect(cfg,apk,n.CERT)
-    n.static(cfg,apk,fields)
+    evidence=verify_artifact(cfg,apk,r,fields,i["previous"])
     def guard():
         require(admitted(env,token,report)==(i,fields,policy),"revoked")
     if not publish:
-        evidence=devices.prove(cfg,apk,r,i["previous"],env["LAB_DRIVER_SHA256"])
         guard()
         result=dict(evidence=evidence,receipt_sha256=n.seal(r),validation=digest)
         target=a.policy(i,fields,rid,result)
         n.record(work/"report.json",result)
         with open(env["GITHUB_STEP_SUMMARY"],"a") as out:
-            print("### Numa Conta Abi · solicitação de publicação\n\n```json",file=out)
+            print("### Numa Conta Abi · solicitação de publicação\n\nDEC-0084 · APK verificado. Prova em dispositivo, SAF e Sync offline pendente.\n\n```json",file=out)
             print(json.dumps(dict(run=rid,attempt=1,environment=a.ENV,definition=env["DEFINITION"],
                   candidate=fields,previous=i["previous"],proof=result,expires=i["expires"],
                   publication=n.seal(target)),indent=2),file=out)
@@ -90,8 +95,9 @@ def run(phase,env):
             print("report="+a.canonical(result).decode(),file=out)
             print("signed="+r["signed_sha256"],file=out)
         return
+    require(report["evidence"] == evidence and report["receipt_sha256"] == n.seal(r), "artifact changed")
     guard()
-    result=promotion.reconcile(promotion.GitHub(token),policy,i["previous"],r,apk,report["evidence"],guard)
+    result=promotion.reconcile(promotion.GitHub(token),policy,i["previous"],r,apk,evidence,guard)
     print(json.dumps({k:result[k] for k in ("state","tag","release","asset","source","signed_sha256")}))
 
 
@@ -99,4 +105,4 @@ if __name__=="__main__":
     try:
         run(sys.argv[1],os.environ)
     except Exception:
-        sys.exit("Numa stopped. Check admission, Android lab, receipt, deployment review and custody ledger.")
+        sys.exit("Numa stopped. Check admission, artifact, receipt, deployment review and custody ledger.")
