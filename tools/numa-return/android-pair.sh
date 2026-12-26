@@ -10,7 +10,7 @@ umask 077
 [[ $(awk '/MemAvailable:/{print $2}' /proc/meminfo) -ge 6291456 ]] || exit 2
 base=$(mktemp -d "$RUNNER_TEMP/numa-avd.XXXXXXXX")
 export ANDROID_AVD_HOME="$base/avd" ANDROID_USER_HOME="$base/home"
-export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 unset ANDROID_SERIAL
 mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
 pids=()
