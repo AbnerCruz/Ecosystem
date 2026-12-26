@@ -1,3 +1,8 @@
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Compatibilidade da candidata aprovada
+
+- Tema Abi preservado. A forma antiga do esquema e das mensagens permanece compatível. No XML do emulador, o seletor encontrou o bloco pelo título visível Abertura após o botão de renomear, sem confundir a lista com o editor.
+- Aguardar o CI deste head e a integração da política #1263 antes de encaminhar o rascunho. Sem emissão.
+
 ### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Numa aprovado para a primeira versão pública
 
 - Reuni a interface aprovada, a escolha da pasta, Conectar e o tratamento de falha transitória no mesmo histórico. Árvore de código `04272ac7` em `210137cd`, idêntica à candidata revisada. O aceite visual se limita ao Numa.

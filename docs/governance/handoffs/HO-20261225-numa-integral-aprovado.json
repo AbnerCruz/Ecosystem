@@ -10,12 +10,12 @@
     "Definir se a beta local com a interface final pode acompanhar esta integração ou se o canal exige alteração prévia em decisão própria."
   ],
   "message_id": "HO-20261225-numa-integral-aprovado",
-  "timestamp": "2026-12-26T00:11:20Z",
+  "timestamp": "2026-12-26T00:27:10Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
   },
-  "commit": "210137cd03bf7fa04036c7e69ac06db09ca6fe52",
+  "commit": "06924c6483c2d2305c07db61a04ccabee1ede1bf",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1261",
   "criticality": {
     "declared": "critical",
@@ -26,9 +26,13 @@
     "reason": "Cofre, indicação de sincronização e arquivos locais. Preserva as autoridades existentes, sem alterar políticas, assinaturas, canal ou estágio."
   },
   "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
     "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
     "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
     "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Managed.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/src/Urbe.Client/Customization.cs",
     "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.cs",
     "apps/urbe/csharp/src/Urbe.Client/ExplorerState.cs",
@@ -47,6 +51,7 @@
     "apps/urbe/csharp/src/Urbe.Client/TouchIntent.cs",
     "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.cs",
     "apps/urbe/csharp/src/Urbe.Client/WorkspaceView.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Assistant/AssistantCustomizeTools.cs",
     "apps/urbe/csharp/src/Urbe.Core/LegacyCustomize.cs",
     "apps/urbe/csharp/src/Urbe.Core/LegacyCustomizeTheme.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountAttachmentUiTests.cs",
@@ -69,12 +74,15 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/UxFoundationUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/LegacyCustomizeThemeOracleTests.cs",
-    "apps/urbe/AGENTSCHAT.md",
-    "docs/governance/handoffs/HO-20261225-numa-integral-aprovado.json"
+    "apps/urbe/csharp/tools/android-e2e.sh",
+    "docs/governance/handoffs/HO-20261225-numa-ativacao-rede-estavel.json",
+    "docs/governance/handoffs/HO-20261225-numa-integral-aprovado.json",
+    "tests/android/urbe-update-preserve.sh"
   ],
   "work_completed": [
     "Reunião no #1261 da interface do Numa aprovada pelo proprietário em 25/12/2026 BRT com a seleção de pasta, Conectar, indicação de Sync e retomada. A aprovação visual não altera estágio nem autoriza publicação intermediária. Dispensa de G2 para iniciar na #1107 mantida.",
-    "Código e testes na árvore 04272ac7a6d2539a283c1ae82e5e1031f0cec721. O delta em relação a e53deea5 preserva a retomada única e as quatro combinações de rede e pasta. O rótulo da pasta não fornece acesso. Não há nova permissão, login implícito ou troca de perfil de distribuição."
+    "Código e testes na árvore 04272ac7a6d2539a283c1ae82e5e1031f0cec721. O delta em relação a e53deea5 preserva a retomada única e as quatro combinações de rede e pasta. O rótulo da pasta não fornece acesso. Não há nova permissão, login implícito ou troca de perfil de distribuição.",
+    "Preservados o tema nativo e a tela aprovada. O vocabulário do contrato anterior continua igual. A sonda do editor ancora o título sem extensão no botão de renomear e mantém o nome de arquivo para a prévia anterior."
   ],
   "verification": [
     {
@@ -85,6 +93,13 @@
       "evidence": "SHA-256 do patch sobre e53deea5 b6a6010590af16968fbd6acfa494fc79c01fa5d10a06131bd63bec9755a0a52a. git write-tree confere com a árvore revisada. Patch completo 211c48fe8caaacef8e138c6ab6f54d2d1a61a38b7bf95ab002d1a4b81dcfa93f conferido com git apply --reverse --check. git diff --check passou. Delta de código restrito a 43 arquivos C# do Numa."
     },
     {
+      "check": "Paleta, compatibilidade de nomes e localização no XML do emulador",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "06924c6483c2d2305c07db61a04ccabee1ede1bf",
+      "evidence": "No .NET 10 com as duas classes reais, a normalização de abi e a cor de fundo foram preservadas, com a lista e a mensagem original. As duas sondas localizaram o corpo em 307,615 no 07-nota-original.xml do artefato 17880892094, run 51869077059. Ambas recusaram uma tela com o nome somente na lista. bash -n passou. A jornada Android após o toque ainda depende do CI."
+    },
+    {
       "check": "CI da composição completa",
       "kind": "automated",
       "result": "pending",
@@ -93,10 +108,10 @@
   ],
   "known_issues": [
     "Provas anteriores da equipe em Avalonia headless e identidade sintética. Sem repetir os quatro casos e sem declarar prova Android. Falta validar pasta SAF e fila após reiniciar offline, volta da rede em primeiro plano e entrega única no segundo aparelho.",
-    "O preparo atual enfileira urbe-csharp-v2.0.0-beta.88. A edição Conta Abi exige o workflow privado na main revisada e assinatura separada."
+    "A main anterior à DEC-0081 ainda enfileira a beta local. Aguardar integração de #1263 e reavaliação do combinado. Emissão da Conta Abi separada."
   ],
   "next_actions": [
-    "Manter em rascunho para o CI. Encaminhar ao integrador apenas quando houver autorização compatível com o efeito nos dois canais."
+    "Aguardar checks e integração de #1263. Reavaliar canal e validações oficiais antes de tirar do rascunho."
   ],
   "decisions_required": [],
   "normative_sources": [
