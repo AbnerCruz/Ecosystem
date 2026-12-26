@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-promocao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T04:20:19Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-promocao-autorizada-1226",
+  "base_commit": "e5184a880424c70859a67af3a52bd6bbaf7a13a1",
+  "commit": "542668892d6ce17969dfca5e3bfbd8f3c7f06982",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/adr/README.md",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0082.md",
+    "tools/numa-return/README.md",
+    "tools/numa-return/approval.py",
+    "tools/numa-return/job.py",
+    "tools/numa-return/numa.py",
+    "tools/numa-return/promotion.py",
+    "tools/numa-return/pull.py",
+    "tools/numa-return/recipient.py",
+    "tools/numa-return/sign.py",
+    "tools/numa-return/test_job.py",
+    "docs/governance/handoffs/HO-20261226-numa-promocao.json"
+  ],
+  "work_completed": [
+    "Registrar a DEC-0082 e separar a leitura da promoção protegida. O mesmo job recebe CMS, valida o APK e reconcilia uma única publicação autorizada."
+  ],
+  "verification": [
+    {
+      "check": "Promoção e repetição sem escrita adicional",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "542668892d6ce17969dfca5e3bfbd8f3c7f06982",
+      "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_job passou com API e conteúdo sintéticos, incluindo recusa de head incorreto. YAML lido, comandos bash -n e digests dos verificadores conferidos."
+    },
+    {
+      "check": "CI e simulação oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Validação humana e implantação pendentes. Nenhuma emissão, assinatura, transferência real ou prova Android nesta alteração."
+  ],
+  "blockers": [
+    "Execução operacional exige ambiente protegido, leitor e rota verificados, aprovação independente da versão e titular distinto do proponente."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo oficial após revisão e checks. Conferir o ambiente antes de qualquer admissão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0082."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0062 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Escrita restrita ao job protegido da versão autorizada."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}
