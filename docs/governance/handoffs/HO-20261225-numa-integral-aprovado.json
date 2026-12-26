@@ -7,15 +7,15 @@
   "base_commit": "90fc0566c338f0439277c1909374fe5866ccc709",
   "state": "review",
   "blockers": [
-    "Definir se a beta local com a interface final pode acompanhar esta integração ou se o canal exige alteração prévia em decisão própria."
+    "A política de canal já foi decidida. Manter este PR em rascunho até a integração de #1263 e a reavaliação do combinado."
   ],
   "message_id": "HO-20261225-numa-integral-aprovado",
-  "timestamp": "2026-12-26T00:27:10Z",
+  "timestamp": "2026-12-26T00:54:18Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
   },
-  "commit": "06924c6483c2d2305c07db61a04ccabee1ede1bf",
+  "commit": "afc231eaa2b4e4af1a9b70025ea6441dda4d17f6",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1261",
   "criticality": {
     "declared": "critical",
@@ -50,6 +50,7 @@
     "apps/urbe/csharp/src/Urbe.Client/PropertiesPanel.cs",
     "apps/urbe/csharp/src/Urbe.Client/TouchIntent.cs",
     "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeTokens.cs",
     "apps/urbe/csharp/src/Urbe.Client/WorkspaceView.cs",
     "apps/urbe/csharp/src/Urbe.Core/Assistant/AssistantCustomizeTools.cs",
     "apps/urbe/csharp/src/Urbe.Core/LegacyCustomize.cs",
@@ -60,17 +61,26 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountNoteStatusUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantCompactUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantContextualUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ClockInEditorUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ConnectionsUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorChromeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorLeaveTimingUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorRedesignUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FirstRunBackupUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.Customize.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/LiveHtmlPreviewUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedAccountWorkspaceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ProjectTagsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PropertiesPreserveUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PropertiesUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/RadialNavUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/RenameUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticRenameUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/ShareUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/StartupLazinessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataCreateMenuUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/UxFoundationUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/LegacyCustomizeThemeOracleTests.cs",
@@ -82,7 +92,8 @@
   "work_completed": [
     "Reunião no #1261 da interface do Numa aprovada pelo proprietário em 25/12/2026 BRT com a seleção de pasta, Conectar, indicação de Sync e retomada. A aprovação visual não altera estágio nem autoriza publicação intermediária. Dispensa de G2 para iniciar na #1107 mantida.",
     "Código e testes na árvore 04272ac7a6d2539a283c1ae82e5e1031f0cec721. O delta em relação a e53deea5 preserva a retomada única e as quatro combinações de rede e pasta. O rótulo da pasta não fornece acesso. Não há nova permissão, login implícito ou troca de perfil de distribuição.",
-    "Preservados o tema nativo e a tela aprovada. O vocabulário do contrato anterior continua igual. A sonda do editor ancora o título sem extensão no botão de renomear e mantém o nome de arquivo para a prévia anterior."
+    "Preservados o tema nativo e a tela aprovada. O vocabulário do contrato anterior continua igual. A sonda do editor ancora o título sem extensão no botão de renomear e mantém o nome de arquivo para a prévia anterior.",
+    "Os testes acompanham o menu, a expansão persistente de pastas, os controles contextuais e o tema Abi. O leitor de persistência aguarda o conteúdo gravado. Os valores da tipografia e da paleta de código são idênticos aos da interface aprovada."
   ],
   "verification": [
     {
@@ -100,10 +111,17 @@
       "evidence": "No .NET 10 com as duas classes reais, a normalização de abi e a cor de fundo foram preservadas, com a lista e a mensagem original. As duas sondas localizaram o corpo em 307,615 no 07-nota-original.xml do artefato 17880892094, run 51869077059. Ambas recusaram uma tela com o nome somente na lista. bash -n passou. A jornada Android após o toque ainda depende do CI."
     },
     {
+      "check": "Falhas de Urbe.Client.Tests no job 160367249631",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "afc231eaa2b4e4af1a9b70025ea6441dda4d17f6",
+      "evidence": "Release .NET 10 no Linux, xUnit -method por nome das 20 falhas de 488e8f5c. Quinze passaram na primeira execução. Nos cinco restantes, corrigidas as interações com propriedades, assistente compacto, navegação e leitura do arquivo gerado. Apenas esses cinco foram reexecutados e passaram. Sem nova execução completa local. Cores e tamanhos literais 60/136 sob limites inalterados de 69/139. git diff --check passou."
+    },
+    {
       "check": "CI da composição completa",
       "kind": "automated",
       "result": "pending",
-      "evidence": "A execução anterior de e53deea5 cobre somente a primeira parte do PR. Aguardar os checks do novo head."
+      "evidence": "O job Android 160367249349 de 488e8f5c passou. Aguardar os checks independentes do head corrigido. A prévia não valida a edição Conta Abi."
     }
   ],
   "known_issues": [
