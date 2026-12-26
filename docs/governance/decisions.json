@@ -2853,6 +2853,39 @@
       "decidedAt": "2026-12-24",
       "record": "docs/governance/responses/DEC-0080.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0081",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Publicar somente o Numa Conta Abi e tornar a beta local manual",
+      "context": "A integração de código compartilhado do Numa também emitia uma beta local, sem a Conta Abi.",
+      "question": "Reservar o canal público do Numa à edição Conta Abi e tornar a beta local opcional e manual?",
+      "alternatives": [
+        {
+          "option": "A — Somente Conta Abi pública",
+          "consequences": "Preparar beta local apenas sob pedido explícito do proprietário, sem release."
+        },
+        {
+          "option": "B — Manter beta automática",
+          "consequences": "A integração continuaria distribuindo uma edição sem a Conta Abi."
+        }
+      ],
+      "consequences": "Exceção ao ADD-0034 limitada à distribuição da beta nativa. Preservar CI, versão, assinatura, validação e histórico. A edição Conta Abi mantém a emissão autorizada separada.",
+      "manifestCompatibility": "NN-001/008/009/014/016/018. Autoridade de versão preservada e autorização explícita por canal.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-25",
+      "related": [
+        "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+        "docs/distribution/automatic-releases.json",
+        ".github/workflows/urbe-csharp-mobile-release.yml",
+        ".github/workflows/numa-account-unsigned.yml"
+      ],
+      "decision": "A — Resposta direta do proprietário em 25/12/2026 às 21h14min54s BRT.",
+      "decidedAt": "2026-12-25",
+      "record": "docs/governance/responses/DEC-0081.md",
+      "consequencesApplied": false
     }
   ]
 }

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-numa-canal-manual",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T00:21:57Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-canal-manual-1225",
+  "base_commit": "90fc0566c338f0439277c1909374fe5866ccc709",
+  "commit": "188a3f164eb2c98f62f6d6dbe72bd9815914e0fe",
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/integrator/lifecycle.py",
+    ".github/integrator/simulate.sh",
+    ".github/integrator/tests/test_lifecycle.py",
+    ".github/workflows/urbe-csharp-mobile-release.yml",
+    "docs/distribution/automatic-releases.json",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/handoffs/HO-20261225-numa-canal-manual.json"
+  ],
+  "work_completed": [
+    "DEC-0081. Guardar a versão, o estágio e os testes do Numa. A política confiável exclui a beta local do despacho direto, de novas intenções e da reconciliação histórica.",
+    "O workflow local aceita somente o proprietário na main exata e com confirmação explícita. Preserva testes, assinatura de desenvolvimento e hashes, sem permissão de escrita nem publicação. O fluxo Conta Abi permanece separado e inalterado."
+  ],
+  "verification": [
+    {
+      "check": "Ciclo de vida e preparo do Numa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "188a3f164eb2c98f62f6d6dbe72bd9815914e0fe",
+      "evidence": "python3 -m unittest discover -s .github/integrator/tests passou 14 testes. O preparo dos 49 caminhos do #1261 em 09a4f214 manteve 2.0.0-beta.88/2000088, release_products=[] e nenhuma fila nova. A função de despacho não chamou gh. Conferidos YAML, bash -n e esquema de decisões."
+    },
+    {
+      "check": "CI e simulação oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Validação humana de instalação e atualização Android continua pendente. Nenhum APK, assinatura de produção ou execução manual nesta alteração.",
+    "No primeiro land o integrador anterior ainda pode solicitar o fluxo sem confirmação. Os jobs ficam inativos."
+  ],
+  "blockers": [
+    "A classe extreme exige revisão APPROVED do proprietário no head exato, distinta da decisão sobre o canal."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo oficial após revisão e checks. Reavaliar #1261 na nova main antes de liberar a edição Conta Abi."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O seletor de publicação usa a configuração confiável da main."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff e evidência vinculados ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Resposta do proprietário registrada na DEC-0081."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas e fluxo existentes consultados."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Exceção restrita à publicação da beta do Numa, sob revisão independente."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Versão preparada antes dos checks sem emissão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "O preparo manual exige o proprietário, a main exata e apenas leitura."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação humana inferida."
+    }
+  ]
+}

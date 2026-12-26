@@ -79,6 +79,17 @@ def config():
     return json.loads((ROOT / CONFIG).read_text())['products']
 
 
+def publication_mode(product):
+    # DEC-0081: missing/unknown Numa policy must not resurrect automatic delivery.
+    cfg = config()[product]
+    if product != 'urbe':
+        return 'automatic'
+    mode = cfg.get('publication')
+    if mode not in ('manual', 'automatic'):
+        raise ValueError('Invalid Numa publication policy')
+    return mode
+
+
 def affected(paths):
     result = set()
     for product, cfg in config().items():
@@ -155,6 +166,8 @@ def prepare(work, base, head, files):
             codepath = work / cfg['versionCodeFile']
             oldcode = int(git('show', f'{base}:{cfg["versionCodeFile"]}'))
             codepath.write_text(str(max(oldcode + 1, int(codepath.read_text()))) + '\n')
+        if publication_mode(product) == 'manual':
+            continue  # keep version, stage approval and product checks, without a release intent
         plan = {'product':product, 'version':version, 'head':head, 'workflow':cfg['workflow'], 'tag':cfg['tagPrefix']+version}
         queue = work / 'docs/distribution/release-queue' / product / (version + '.json')
         queue.parent.mkdir(parents=True, exist_ok=True)
@@ -164,10 +177,13 @@ def prepare(work, base, head, files):
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('command', choices=['prepare','authorize','dispatch','checks'])
+    p = argparse.ArgumentParser(); p.add_argument('command', choices=['prepare','authorize','dispatch','checks','numa-publication'])
     p.add_argument('--work'); p.add_argument('--base'); p.add_argument('--head'); p.add_argument('--files')
     p.add_argument('--integrator-run'); p.add_argument('--checks'); p.add_argument('--statuses'); p.add_argument('--reviews'); p.add_argument('--owner'); p.add_argument('--repo'); p.add_argument('--sha')
     a = p.parse_args()
+    if a.command == 'numa-publication':
+        print(publication_mode('urbe'))
+        return
     if a.command == 'checks':
         checks = json.loads(Path(a.checks).read_text())
         ignored = integrator_suites(checks, a.repo, a.integrator_run) if a.repo and a.integrator_run else set()
@@ -188,6 +204,8 @@ def main():
     for filename in files:
         if not filename.endswith('.json'): continue
         plan = json.loads(git('show', f'{revision}:{filename}'))
+        if publication_mode(plan['product']) == 'manual':
+            continue  # historical intents stay immutable, including incomplete ones
         cfg = config()[plan['product']]
         view = subprocess.run(['gh','release','view',plan['tag'],'--repo',a.repo,'--json','assets'], capture_output=True, text=True)
         if view.returncode == 0 and len(json.loads(view.stdout)['assets']) >= cfg['minimumAssets']: continue

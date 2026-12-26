@@ -194,8 +194,8 @@ dispatch_hub_release() {
 
 # GITHUB_TOKEN merges never trigger downstream on:push workflows.
 # The *native* Urbe 2.0 beta channel is versioned by its canonical Android csproj.
-# Once a critical release change was owner-authorized and tested, dispatch the exact
-# existing signed native release workflow; the legacy urbe-v* tag channel stays separate.
+# Select the trusted main's publication policy before the selective automatic
+# dispatch. DEC-0081 keeps the native local beta manual, including version bumps.
 URBE_CSHARP_RELEASE_PATHS=(
   'apps/urbe/csharp/src/**'
   'apps/urbe/csharp/Directory.Build.props'
@@ -204,6 +204,13 @@ URBE_CSHARP_RELEASE_PATHS=(
 )
 
 dispatch_urbe_csharp_release() {
+  local mode
+  mode="$(python3 .github/integrator/lifecycle.py numa-publication)" || return 1
+  case "$mode" in
+    manual) return 0 ;;
+    automatic) ;;
+    *) return 1 ;;
+  esac
   local result=0 paths=() path
   for path in "${URBE_CSHARP_RELEASE_PATHS[@]}"; do paths+=(":(glob)$path"); done
   # Compare the immutable authorized base and the exact combined commit that was pushed.
@@ -326,8 +333,8 @@ land() {
   fi
   if ! dispatch_urbe_csharp_release; then
     publication_result=1
-    echo "::error::Urbe nativo integrado, mas falhou o dispatch da release beta assinada."
-    echo "**Publicação nativa do Urbe pendente:** falhou o dispatch de urbe-csharp-mobile-release; execute o workflow oficial na main e verifique a tag antes de declarar release." >> "$body"
+    echo "::error::Falha ao avaliar a distribuição nativa do Numa."
+    echo "**Numa:** confira a política de distribuição na main antes de qualquer operação manual." >> "$body"
     comment "$PR" "$body"
   fi
   if ! python3 .github/integrator/lifecycle.py dispatch --repo "$repo" --sha "$COMBINED"; then
