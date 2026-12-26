@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261226-numa-condutor",
   "category": "HANDOFF",
-  "timestamp": "2026-12-26T14:22:48Z",
+  "timestamp": "2026-12-26T14:30:30Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/numa-condutor-1226",
   "base_commit": "c20b4e9475f6d16f136022bd7bf0eb267c7195e1",
-  "commit": "be3c641915bc2c774326fcf7c6ba588886d56369",
+  "commit": "efe1ef1a88196aba2056043fac8db840319b0e0f",
   "pr": null,
   "files_changed": [
     ".github/workflows/numa-lab-preflight.yml",
@@ -21,7 +21,8 @@
     "tools/numa-lab/check.py",
     "tools/numa-lab/install.sh",
     "tools/numa-lab/journey",
-    "tools/numa-lab/observer.py"
+    "tools/numa-lab/observer.py",
+    "tools/numa-return/android-pair.sh"
   ],
   "work_completed": [
     "Condutor do laboratório Android, instalação efêmera por hash e preflight de DocumentsUI. Dispensa G2 para implementação da #1107, sem aprovação de G2."
@@ -31,7 +32,7 @@
       "check": "Contrato local do condutor e instalador",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "be3c641915bc2c774326fcf7c6ba588886d56369",
+      "tested_commit": "efe1ef1a88196aba2056043fac8db840319b0e0f",
       "evidence": "python3 -IB tools/numa-lab/check.py (4 testes) e bash -n tools/numa-lab/install.sh."
     },
     {
