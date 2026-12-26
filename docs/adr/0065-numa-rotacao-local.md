@@ -8,6 +8,10 @@ Aceito conforme DEC-0085 A. Implantação pendente e admissão desligada.
 
 A custódia externa exigia estação persistente ou reposição periódica. Os executores hospedados são descartáveis. Os jobs de validação e de publicação já geram destinatários independentes.
 
+## Problema
+
+Como renovar destinatários temporários sem exportar privadas, exigir estação externa nem delegar a publicação?
+
 ## Opções
 
 1. Gerar os dois pares de transporte sob custódias locais isoladas e ler somente dois campos públicos por HTTPS.
@@ -24,3 +28,7 @@ O hash canônico da intenção cobre os dois campos, predecessor, versão e praz
 ## Consequências
 
 O site revela material público temporário. A confidencialidade da entrada depende da autenticidade do HTTPS na preparação e da revisão dos pins antes do envio. A verificação local posterior impede assinar com material divergente. A indisponibilidade, divergência ou revogação exige parada. Na retirada interromper a admissão, fechar a oferta, retirar a delegação e preservar o histórico. Sem credencial distribuída, permissão nova ou liberação de uma versão. A prova DEVICE permanece pendente conforme ADR-0064.
+
+## Alternativas rejeitadas
+
+Uma estação permanente exige custódia e acesso ainda indisponíveis. Um executor efêmero não conserva a identidade entre execuções. Ampliar a validade das privadas impediria o descarte por operação.
