@@ -50,10 +50,14 @@ import sys
 import xml.etree.ElementTree as ET
 
 path, title, needle = sys.argv[1:]
+# The explorer also has a TextBlock with the stem. Anchor the current title to the rename button.
+in_title = title.endswith(".md")  # previous beta.72 still shows the exact filename
 in_editor = False
 for node in ET.parse(path).iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))
-    if values[0] == title and node.get("class") == "TextBlock":
+    if node.get("class") == "Button" and values[0].startswith(title + " — ") and "Toque para renomear" in values[0]:
+        in_title = True
+    if in_title and values[0] == title and node.get("class") == "TextBlock":
         in_editor = True
         continue
     if not in_editor:
@@ -400,7 +404,7 @@ reopen_marker_visible() {
   sleep 12
   adb shell am start --activity-single-top -n "$activity" -a app.urbe.e2e.OPEN --es urbe.open "$UPDATE_NOTE" >/dev/null || return 1
   for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    if screen > "$OUT/update-${label}-reopened.xml" && note_point "$OUT/update-${label}-reopened.xml" "Abertura.md" "$UPDATE_MARKER" >/dev/null; then
+    if screen > "$OUT/update-${label}-reopened.xml" && note_point "$OUT/update-${label}-reopened.xml" "Abertura" "$UPDATE_MARKER" >/dev/null; then
       shot "update-${label}-reopened"
       return 0
     fi

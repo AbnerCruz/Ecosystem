@@ -17,7 +17,8 @@ public static class LegacyCustomize
     public const string Folder = "Personalização";
     public const string FilePath = Folder + "/tema.json";
 
-    public static readonly string[] Presets = ["escuro", "meia-noite", "floresta", "oceano", "vinho", "claro", "sepia", "alto-contraste", "abi"];
+    // Vocabulary of the original file diagnostics and assistant schema. Native palettes are resolved separately.
+    public static readonly string[] Presets = ["escuro", "meia-noite", "floresta", "oceano", "vinho", "claro", "sepia", "alto-contraste"];
     public static readonly string[] Colors = ["fundo", "superficie", "superficie2", "superficie3", "linha", "linha2", "texto", "texto2", "texto3", "destaque", "perigo", "sucesso", "aviso", "codigo"];
     public static readonly string[] Fonts = ["sistema", "arredondada", "humanista", "serifada", "leitura", "mono", "manuscrita"];
     public static readonly string[] Corners = ["retos", "suaves", "redondos"];
@@ -236,7 +237,7 @@ public static class LegacyCustomize
             else errors.Add(new Issue("css", "texto com regras CSS"));
         }
         var theme = (string)c["tema"]!;
-        if (!Presets.Contains(theme) && !ObjectPrototype.Contains(theme) && !SavedTheme(theme, savedTheme))
+        if (LegacyCustomizeTheme.PresetById(theme) is null && !ObjectPrototype.Contains(theme) && !SavedTheme(theme, savedTheme))
             warnings.Add(new Issue("tema", "tema \"" + theme + "\" não encontrado; usando Escuro"));
         return new Result(c, errors, warnings);
     }

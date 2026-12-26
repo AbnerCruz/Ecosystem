@@ -106,10 +106,14 @@ import sys
 import xml.etree.ElementTree as ET
 
 path, title, needle = sys.argv[1:]
+# The explorer also has a TextBlock with the stem. Anchor the current title to the rename button.
+in_title = False
 in_editor = False
 for node in ET.parse(path).iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))
-    if values[0] == title and node.get("class") == "TextBlock":
+    if node.get("class") == "Button" and values[0].startswith(title + " — ") and "Toque para renomear" in values[0]:
+        in_title = True
+    if in_title and values[0] == title and node.get("class") == "TextBlock":
         in_editor = True
         continue
     if not in_editor:
@@ -152,7 +156,7 @@ body='O Urbe transforma notas em vídeos de motion graphics editáveis.'
 marker='EcoImeProbe731'
 adb shell am start --activity-single-top -n "$ACTIVITY" -a app.urbe.e2e.OPEN --es urbe.open "$note" >/dev/null || ime_failure "não abriu a nota"
 expect "Toque para renomear" 07-nota-original
-point=$(note_point "$OUT/07-nota-original.xml" "Abertura.md" "$body") || ime_failure "bloco não encontrado no editor"
+point=$(note_point "$OUT/07-nota-original.xml" "Abertura" "$body") || ime_failure "bloco não encontrado no editor"
 # Safe split: note_point emits exactly two integer coordinates.
 read -r x y <<< "$point"
 adb shell input tap "$x" "$y" || ime_failure "toque no editor falhou"
@@ -210,7 +214,7 @@ adb shell am start --activity-single-top -n "$ACTIVITY" -a app.urbe.e2e.OPEN --e
 reopened=false
 for i in $(seq 1 12); do
   if screen > "$OUT/09-nota-reaberta.xml" &&
-    note_point "$OUT/09-nota-reaberta.xml" "Abertura.md" "$marker" >/dev/null; then
+    note_point "$OUT/09-nota-reaberta.xml" "Abertura" "$marker" >/dev/null; then
     reopened=true
     break
   fi
