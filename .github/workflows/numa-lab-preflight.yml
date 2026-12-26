@@ -1,0 +1,31 @@
+name: numa-lab-preflight
+on:
+  pull_request:
+    paths:
+      - 'tools/numa-lab/**'
+      - '.github/workflows/numa-lab-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  picker:
+    if: >-
+      github.repository_id == '1398477796' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.base_ref == 'main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/numa-return
+            tools/numa-lab
+      - name: Check exact journey driver on clean DocumentsUI, cancel before grant
+        working-directory: tools/numa-lab
+        run: |
+          set -euo pipefail
+          python3 -IB check.py
+          bash ../numa-return/android-pair.sh bash -ec '
+            bash install.sh "$1"
+            exec env -i PATH=/usr/bin:/bin /opt/numa-lab/journey preflight
+          ' -- ef9556acbd2d5aa9fd7447ebe63aa275920ca62d97c97084b19e4d12de71caa3

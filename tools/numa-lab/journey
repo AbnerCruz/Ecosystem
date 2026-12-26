@@ -1,0 +1,409 @@
+#!/usr/bin/python3 -I
+"""Single-use Android controller. No GitHub client, credentials or service API."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import time
+from xml.etree import ElementTree as ET
+
+LAB = Path("/opt/numa-lab")
+ADB = "/usr/local/lib/android/sdk/platform-tools/adb"
+PACKAGE = "com.abicruz.numa"
+HOST = "conta.abicruz.com.br"
+PICKERS = ("com.android.documentsui", "com.google.android.documentsui")
+SERIALS = ("emulator-5554", "emulator-5556")
+PENDING = "Salvo aqui · aguardando conexão"
+SENT = "Sincronizado"
+HEX = re.compile("[0-9a-f]{64}")
+
+
+class Stop(Exception):
+    pass
+
+
+def need(ok, reason):
+    if not ok:
+        raise Stop(reason)
+
+
+def trusted(p):
+    need(p.resolve(strict=True) == p and p.stat().st_uid == 0
+         and not p.stat().st_mode & 0o022, "untrusted lab input")
+    return p
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def wait(fn, reason, seconds=24):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        value = fn()
+        if value:
+            return value
+        time.sleep(0.5)
+    raise Stop(reason)
+
+
+def xml_fields(nodes):
+    return {n.get(k, "") for n in nodes for k in ("text", "content-desc")} - {""}
+
+
+def target(nodes, names):
+    hits = set()
+    for n in nodes:
+        if n.get("enabled") != "true" or not xml_fields([n]).intersection(names):
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+        if match:
+            x, y, r, b = map(int, match.groups())
+            if x < r and y < b:
+                hits.add(((x+r)//2, (y+b)//2))
+    need(len(hits) == 1, "missing or ambiguous control")
+    return hits.pop()
+
+
+class Android:
+    def __init__(self, serial, case):
+        need(serial in SERIALS and re.fullmatch("[0-9a-f]{8}", case), "invalid reservation")
+        self.serial = serial
+        self.folder = "NumaLab-" + case
+        self.path = "/sdcard/Documents/" + self.folder
+        self.title = "Jornada-" + case
+
+    def adb(self, *args, optional=False, timeout=15):
+        p = subprocess.run([ADB, "-s", self.serial, *args], timeout=timeout,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if optional and p.returncode:
+            return ""
+        need(p.returncode == 0, "Android command failed")
+        return p.stdout.decode("utf-8").strip()
+
+    def shell(self, *args, **kw):
+        return self.adb("shell", *args, **kw)
+
+    def boot(self):
+        return self.shell("cat", "/proc/sys/kernel/random/boot_id", optional=True)
+
+    def clean(self):
+        need(self.shell("getprop", "ro.kernel.qemu") == "1"
+             and self.shell("getprop", "ro.build.version.sdk") == "33"
+             and "arm64-v8a" in self.shell("getprop", "ro.product.cpu.abilist").split(",")
+             and not self.shell("pm", "list", "packages", PACKAGE), "requires fresh API 33 AVD")
+
+    def ui(self, packages=(PACKAGE,)):
+        # Never capture browser, password/SSO or system account screens.
+        def read():
+            top = self.shell("dumpsys", "window")
+            if not any(re.search(r"mCurrentFocus=.*\s" + re.escape(p) + "/", top) for p in packages):
+                return []
+            out = self.adb("exec-out", "uiautomator", "dump", "/dev/tty", optional=True)
+            start, end = out.find("<hierarchy"), out.find("</hierarchy>")
+            if not 0 <= start < end:
+                return []
+            nodes = ET.fromstring(out[start:end+12]).iter("node")
+            return [n for n in nodes if n.get("package") in packages and n.get("password") != "true"]
+        return wait(read, "expected app not in foreground", 30)
+
+    def wait_text(self, *names, packages=(PACKAGE,), seconds=24):
+        def find():
+            nodes = self.ui(packages)
+            return nodes if xml_fields(nodes).intersection(names) else None
+        return wait(find, "expected control not visible", seconds)
+
+    def tap(self, *names, packages=(PACKAGE,)):
+        nodes = self.wait_text(*names, packages=packages)
+        x, y = target(nodes, names)
+        self.shell("input", "tap", str(x), str(y))
+
+    def picker(self, rehearsal):
+        # Exercise Android's real DocumentsUI, restricted to this empty directory.
+        if rehearsal:
+            self.shell("am", "start", "-W", "-a", "android.intent.action.OPEN_DOCUMENT_TREE",
+                       "--eu", "android.provider.extra.INITIAL_URI",
+                       "content://com.android.externalstorage.documents/document/primary%3ADocuments")
+        else:
+            self.tap("Escolher pasta")
+        current = xml_fields(self.ui(PICKERS))
+        if self.folder not in current:
+            self.tap("Documents", "Documentos", packages=PICKERS)
+        self.tap(self.folder, packages=PICKERS)
+        names = ("Use this folder", "USE THIS FOLDER", "Usar esta pasta", "USAR ESTA PASTA")
+        page = self.wait_text(*names, packages=PICKERS)
+        need(self.folder in xml_fields(page), "wrong SAF folder")
+        self.tap(*names, packages=PICKERS)
+        allow = ("Allow", "ALLOW", "Permitir", "PERMITIR")
+        prompt = self.wait_text(*allow, packages=PICKERS)
+        need(any(self.folder in x for x in xml_fields(prompt)), "unverified SAF confirmation")
+        if rehearsal:
+            self.shell("input", "keyevent", "KEYCODE_BACK")
+            need(not xml_fields(self.ui(PICKERS)).intersection(allow), "picker did not cancel")
+            self.shell("input", "keyevent", "KEYCODE_BACK")
+            self.shell("rmdir", self.path)
+        else:
+            self.tap(*allow, packages=PICKERS)
+            self.wait_text("Conectar à Conta Abi")
+            self.witness()
+
+    def witness(self):
+        path = self.path + "/Numa/Local/.numa-installation.json"
+        h = self.shell("sha256sum", path).split()[0]
+        need(HEX.fullmatch(h), "missing managed folder")
+        return h
+
+    def install(self, apk, expected, upgrade=False):
+        need(digest(apk) == expected, "APK digest mismatch")
+        result = self.adb("install", *(["-r"] if upgrade else []), str(apk), timeout=65)
+        need(result.splitlines()[-1] == "Success", "install failed")
+        path = self.shell("pm", "path", PACKAGE)
+        need(re.fullmatch(r"package:/data/app/[A-Za-z0-9+/~_=.:-]+/base\.apk", path), "unexpected APK path")
+        need(self.shell("sha256sum", path[8:]).split()[0] == expected, "installed digest mismatch")
+        def verified():
+            states = re.findall(r"(?m)^\s*" + re.escape(HOST) + r":[ \t]+([^\r\n]+)",
+                                self.shell("pm", "get-app-links", PACKAGE))
+            return states == ["verified"]
+        wait(verified, "App Link not verified", 55)
+
+    def uid(self):
+        result = self.shell("pm", "list", "packages", "-U", PACKAGE)
+        need(re.fullmatch(r"package:com\.abicruz\.numa uid:\d+", result), "missing UID")
+        return result
+
+    def launch(self):
+        component = self.shell("cmd", "package", "resolve-activity", "--brief", PACKAGE).splitlines()[-1]
+        need(re.fullmatch(re.escape(PACKAGE) + r"/[A-Za-z0-9_.]+", component), "unexpected launcher")
+        self.shell("am", "start", "-W", "-n", component, timeout=30)
+
+    def connect(self):
+        self.tap("Conectar")
+        # Only the native browser may reuse a pre-authorized disposable session.
+        # No credentials, callback, account selection or consent supplied here.
+        self.wait_text("Novo", self.title, self.title + ".md", seconds=42)
+
+    def type_marker(self, value):
+        need(re.fullmatch("(Jornada|Base|Envio|Volta)-[0-9a-f]{8}", value), "not a test marker")
+        self.shell("input", "text", value)
+
+    def create(self, base):
+        self.tap("Novo")
+        self.tap("Nota")
+        self.tap("Nome", "Ex.: Ideias")
+        self.type_marker(self.title)
+        self.tap("Criar nota")
+        self.tap("Texto da nota")
+        self.type_marker(base)
+        self.confirm(base, SENT)
+
+    def confirm(self, text, state):
+        def visible():
+            fields = xml_fields(self.ui())
+            need(not fields.intersection({"Escolher pasta", "Conectar", "Retomar Conta Abi"}),
+                 "session or folder unavailable")
+            return {text, state} <= fields
+        wait(visible, "note and exact status missing", 40)
+
+    def reopen(self, text, state):
+        shown = xml_fields(self.ui())
+        need(not shown.intersection({"Escolher pasta", "Conectar"}), "setup required again")
+        if text not in shown:
+            if "Arquivos soltos" in shown and self.title not in shown:
+                self.tap("Arquivos soltos")
+            self.tap(self.title, self.title + ".md")
+        self.confirm(text, state)
+
+    def edit(self, before, after):
+        self.tap(before)
+        self.shell("input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
+        self.type_marker(after)
+
+    def network(self, online):
+        wanted = r"\d+" if online else r"(?:none|null)"
+        return re.search(r"Active default network: " + wanted, self.shell("dumpsys", "connectivity"))
+
+    def switch(self, online):
+        self.shell("cmd", "connectivity", "airplane-mode", "disable" if online else "enable")
+        for service in ("data", "wifi"):
+            self.shell("svc", service, "enable" if online else "disable")
+        wait(lambda: self.network(online), "network transition not observed")
+
+    def reboot_offline(self):
+        before = self.boot()
+        need(before and self.network(False), "not offline")
+        self.adb("reboot")
+        def ready():
+            return self.shell("getprop", "sys.boot_completed", optional=True) == "1" and self.boot() not in ("", before)
+        wait(ready, "reboot not observed", 96)
+        need(self.network(False), "network returned prematurely")
+        self.shell("input", "keyevent", "KEYCODE_WAKEUP")
+        self.shell("wm", "dismiss-keyguard")
+        self.launch()
+
+
+def identities(pair):
+    ids = [d.boot() for d in pair]
+    need(len(set(ids)) == 2 and all(re.fullmatch("[0-9a-f-]{36}", s) for s in ids), "wrong devices")
+    return ids
+
+
+def preflight():
+    need(not (LAB/"lease.json").exists() and not (LAB/"previous.apk").exists(), "not an empty lab")
+    case = secrets.token_hex(4)
+    pair = [Android(s, case) for s in SERIALS]
+    identities(pair)
+    for d in pair:
+        d.clean()
+        d.shell("mkdir", d.path)
+        d.picker(rehearsal=True)
+        print("PASS", d.serial, "DocumentsUI confirmation observed and cancelled; no app or grant")
+    try:
+        trusted(LAB/"lease.json")
+    except FileNotFoundError:
+        print("STOP before account: lab admission absent")
+        return
+    raise Stop("unexpected admission")
+
+
+# A local custodian must isolate the already reserved test subject, its sessions,
+# the two disposable AVDs and a closed per-case snapshot. No secret is an input.
+def admission(sha, previous):
+    path = trusted(LAB/"lease.json")
+    lease = json.loads(path.read_bytes())
+    need(set(lease) == {"mode", "expires", "boots", "apk", "previous", "driver"} and
+         lease["mode"] == "isolated-synthetic-only" and type(lease["expires"]) is int
+         and time.time() < lease["expires"] <= time.time()+3600
+         and lease["apk"] == sha and lease["previous"] == previous
+         and lease["driver"] == digest(LAB/"journey"), "no current isolated lab admission")
+    trusted(LAB/"snapshots")
+    prior = trusted(LAB/"previous.apk")
+    need(digest(prior) == previous, "wrong predecessor")
+    return digest(path), lease["boots"], prior
+
+
+def run(step, case, path, sha, previous):
+    need(HEX.fullmatch(sha) and HEX.fullmatch(previous) and sha != previous, "wrong digest")
+    pair = [Android(s, case) for s in SERIALS]
+    a, b = pair
+    state = LAB/"run"
+    need(state.resolve(strict=True) == state and state.stat().st_uid == os.getuid()
+         and state.stat().st_mode & 0o077 == 0, "unsafe state directory")
+    record = state/"reservation"
+    if step == "dispose":
+        saved = json.loads(record.read_bytes())
+        need(saved["binding"] == [case, sha, previous] and saved["boots"] == identities(pair), "wrong cleanup target")
+        for d in pair:
+            d.adb("emu", "kill")
+        for d in pair:
+            wait(lambda: not d.boot(), "emulator still responding")
+        record.unlink()
+        return {"disposed":case}
+    apk = Path(path)
+    need(apk.is_absolute() and apk.resolve(strict=True) == apk and digest(apk) == sha, "wrong candidate")
+    lease, initial, prior = admission(sha, previous)
+    ids = identities(pair)
+    base, first, second = (label+"-"+case for label in ("Base","Envio","Volta"))
+    if step == "reserve":
+        need(initial == ids, "wrong reservation")
+        for d in pair:
+            d.clean()
+        saved = dict(binding=[case, sha, previous], boots=ids, lease=lease)
+        with record.open("x") as f:
+            json.dump(saved, f)
+    else:
+        saved = json.loads(record.read_bytes())
+        need(saved["binding"] == [case, sha, previous] and saved["lease"] == lease
+             and saved["boots"] == ids and saved["next"] == step, "stale or out-of-order step")
+    # Consume the phase before any UI writes. Never replay edits after interruption.
+    saved["next"] = None
+    record.write_text(json.dumps(saved))
+    if step == "reserve":
+        for d in pair:
+            d.shell("mkdir", d.path)
+        b.install(prior, previous)
+        b.launch()
+        b.picker(False)
+        b.connect()
+        b.create(base)
+        saved.update(uid=b.uid(), right=b.witness())
+        result = dict(devices=SERIALS,disposable=True,isolated=True)
+        following = "install-and-upgrade"
+    elif step == "install-and-upgrade":
+        b.install(apk, sha, upgrade=True)
+        need(b.uid() == saved["uid"] and b.witness() == saved["right"], "upgrade lost state")
+        b.launch()
+        b.reopen(base, SENT)
+        a.install(apk, sha)
+        a.launch()
+        a.picker(False)
+        saved["left"] = a.witness()
+        a.connect()
+        a.reopen(base, SENT)
+        result, following = {"preserved":case}, "edit-offline-and-reboot"
+    elif step == "edit-offline-and-reboot":
+        a.switch(False)
+        need(b.network(True), "peer disconnected")
+        a.edit(base, first)
+        a.confirm(first, PENDING)
+        a.reboot_offline()
+        need(a.witness() == saved["left"] and b.network(True), "folder or peer changed")
+        a.reopen(first, PENDING)
+        b.confirm(base, SENT)
+        saved["boots"] = identities(pair)
+        result, following = {"pending":case,"picker":False,"login":False}, "arm-reconnection"
+    elif step == "arm-reconnection":
+        need(a.network(False) and b.network(True), "not ready for observation")
+        result, following = {"armed":case}, "resume"
+    elif step == "resume":
+        # The independent observer has seen A pending while B still has Base.
+        need(a.network(False) and b.network(True), "already connected")
+        a.switch(True)
+        result, following = {"online":case}, "reply"
+    elif step == "reply":
+        # Only after both editors have shown Envio and its confirmation.
+        b.confirm(first, SENT)
+        b.edit(first, second)
+        result, following = {"edited":case}, "snapshot"
+    elif step == "snapshot":
+        snap = LAB/"snapshots"/(case+".sqlite")
+        wait(snap.is_file, "closed isolated snapshot unavailable", 30)
+        trusted(snap)
+        need(snap.stat().st_nlink == 1 and snap.stat().st_size > 0
+             and not any(Path(str(snap)+s).exists() for s in ("-shm","-wal","-journal")),
+             "unsealed snapshot")
+        # The existing independent probe verifies receipts. Never construct them here.
+        result, following = {"closed":case}, "dispose"
+    else:
+        raise Stop("unsupported step")
+    need(admission(sha, previous)[0] == lease and saved["boots"] == identities(pair),
+         "admission changed")
+    saved["next"] = following
+    record.write_text(json.dumps(saved))
+    return result
+
+
+def main():
+    os.umask(0o077)
+    need(sys.flags.isolated and os.getuid() != 0 and set(os.environ) <= {"PATH","LC_CTYPE"}
+         and os.environ["PATH"] == "/usr/bin:/bin", "requires isolated environment")
+    trusted(LAB)
+    need(trusted(Path(__file__)) == LAB/"journey", "wrong driver location")
+    if sys.argv[1:] == ["preflight"]:
+        preflight()
+    else:
+        need(len(sys.argv) == 6, "wrong arguments")
+        print(json.dumps(run(*sys.argv[1:])))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Stop as error:
+        sys.exit(str(error))
+    except Exception:
+        sys.exit("lab stopped: missing or invalid dependency")
