@@ -1,4 +1,4 @@
-"""DEC-0083. Pure admission checks shared with custody. No permissions granted here."""
+"""DEC-0083 / DEC-0084. Pure admission checks shared with custody. No permissions granted here."""
 import base64
 import hashlib
 import json
@@ -6,6 +6,8 @@ import re
 import time
 import numa as n
 
+ENV_ID = 32218457850
+SCOPE = "DEC-0084"
 OWNER = 64279184
 BOT = 41898282
 ENV = "numa-account-promotion"
@@ -27,7 +29,7 @@ def intent(i, prior):
                        "transfer_certificate","return_cert_sha256","environment_id","notes","mode"}
             and i["mode"] == MODE and re.fullmatch("[0-9a-f]{40}",i["base"])
             and type(i["expires"]) is int and time.time() < i["expires"] <= time.time()+604800
-            and type(i["environment_id"]) is int and i["environment_id"] > 0
+            and type(i["environment_id"]) is int and i["environment_id"] == ENV_ID
             and isinstance(i["notes"],str) and 0 < len(i["notes"].strip()) <= 2000
             and n.pull.HEX.fullmatch(i["assetlinks_sha256"])
             and n.pull.HEX.fullmatch(i["return_cert_sha256"]), "invalid or expired intent")
@@ -114,7 +116,7 @@ def build(api,sha,i,prior):
 def environment(get, i):
     env = get("/environments/"+ENV)
     rule, = [r for r in env["protection_rules"] if r["type"]=="required_reviewers"]
-    require(env["id"]==i["environment_id"] and env["name"]==ENV and env["can_admins_bypass"] is False
+    require(env["id"]==i["environment_id"]==ENV_ID and env["name"]==ENV and env["can_admins_bypass"] is False
             and env["deployment_branch_policy"]=={"protected_branches":False,"custom_branch_policies":True}
             and rule["prevent_self_review"] is True
             and [(v["type"],v["reviewer"]["id"]) for v in rule["reviewers"]]==[("User",OWNER)],
@@ -125,21 +127,27 @@ def owner(api, run, i):
     review, = api(f'runs/{run}/approvals')
     env, = review["environments"]
     require(review["state"] == "approved" and review["user"]["id"] == OWNER
-            and env["id"] == i["environment_id"] and env["name"] == ENV, "missing owner approval")
+            and env["id"] == i["environment_id"] == ENV_ID and env["name"] == ENV, "missing owner approval")
+
+
+def artifact(fields, previous, signed, payload):
+    require(n.pull.HEX.fullmatch(signed) and n.pull.HEX.fullmatch(payload)
+            and signed not in (fields["apk_sha256"], previous["signed_sha256"]), "invalid signed artifact")
+    return dict(source=fields["source"], previous_sha256=previous["signed_sha256"],
+                build=n.seal(fields), signed_sha256=signed, payload_sha256=payload,
+                validation_scope=SCOPE, device_saf_sync="pending")
 
 
 def policy(i, fields, rid, report=None):
-    out = dict(app="numa",mode="numa-test-v1",allow_publication=False,versionCode=i["versionCode"],
+    out = dict(validation_scope=SCOPE,app="numa",mode="numa-test-v1",allow_publication=False,versionCode=i["versionCode"],
                versionName=i["versionName"],source=fields["source"],previous_sha256=n.seal(i["previous"]),
                run=rid,intent=n.seal(i),expires=i["expires"],build=n.seal(fields),environment_id=i["environment_id"])
     if report is not None:
         evidence = report["evidence"]
         require(set(report) == {"evidence","receipt_sha256","validation"} and report["validation"] == n.seal(out)
                 and n.pull.HEX.fullmatch(report["receipt_sha256"])
-                and set(evidence)=={"source","previous_sha256","signed_sha256","clean_install","upgrade",
-                                    "app_link_verified","offline_restart_two_clients"}
-                and evidence["source"] == fields["source"] and evidence["previous_sha256"] == i["previous"]["signed_sha256"]
-                and all(n.pull.HEX.fullmatch(v) for k,v in evidence.items() if k!="source"), "bad validation receipt")
+                and evidence == artifact(fields, i["previous"], evidence["signed_sha256"],
+                                         evidence["payload_sha256"]), "bad validation receipt")
         out.update(allow_publication=True,mode="numa-promote-v1",notes=i["notes"],
                    signed_sha256=evidence["signed_sha256"],receipt_sha256=report["receipt_sha256"],
                    evidence_sha256=n.seal(evidence))

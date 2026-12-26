@@ -91,3 +91,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0061](0061-ativacao-autonoma-cofre-numa.md) | Ativação autônoma do primeiro cofre privado do Numa | Aceito (DEC-0080-A) |
 | [0062](0062-promocao-numa-conta-abi.md) | Retorno protegido do Numa Conta Abi | Aceito (DEC-0082-A) |
 | [0063](0063-numa-autorizacao-por-versao.md) | Autorização única por versão do Numa Conta Abi | Aceito (DEC-0083-A) |
+| [0064](0064-numa-validacao-artefato.md) | Evidência do artefato Numa Conta Abi e prova pendente em aparelhos | Aceito (DEC-0084-A) |

@@ -32,8 +32,6 @@ jobs:
     outputs:
       report: ${{ steps.finish.outputs.report }}
       signed: ${{ steps.finish.outputs.signed }}
-    env:
-      LAB_DRIVER_SHA256: ${{ vars.NUMA_LAB_DRIVER_SHA256 }}
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'AbnerCruz/Ecosystem' &&
       github.repository_id == '1398477796' && github.ref == 'refs/heads/main' &&
@@ -57,8 +55,6 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/workflows/numa-account-promote.yml
-            /tests/P11Numa/probe-open-sync.py
-            /tests/P11Numa/probe-abihub-transition.py
             /tests/P11Numa/verify-apk.py
             /tests/P11Numa/verify-unsigned-apk.py
             /platform/eco-sync/tools/provision-numa-client.py
@@ -78,15 +74,14 @@ jobs:
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
           mkdir "$RUNNER_TEMP/numa-kit"
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
+          files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
           for file in "${files[@]}"; do
             dir=numa-return
-            if [[ $file == observer.py ]]; then dir=numa-lab; fi
             gh api "repos/AbnerCruz/Ecosystem/contents/tools/$dir/$file?ref=$EXPECTED_MAIN" |
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
+          pin=51c1c0bb8ad65f0611f9e743d325fbd5661319a9b76b1a113ae6f99cddccd7ed
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -106,8 +101,8 @@ jobs:
           set -euo pipefail
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
+          files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
+          pin=51c1c0bb8ad65f0611f9e743d325fbd5661319a9b76b1a113ae6f99cddccd7ed
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
       - name: Preserve only public proof digests
@@ -156,8 +151,6 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/workflows/numa-account-promote.yml
-            /tests/P11Numa/probe-open-sync.py
-            /tests/P11Numa/probe-abihub-transition.py
             /tests/P11Numa/verify-apk.py
             /tests/P11Numa/verify-unsigned-apk.py
             /platform/eco-sync/tools/provision-numa-client.py
@@ -178,15 +171,14 @@ jobs:
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
           mkdir "$RUNNER_TEMP/numa-kit"
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
+          files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
           for file in "${files[@]}"; do
             dir=numa-return
-            if [[ $file == observer.py ]]; then dir=numa-lab; fi
             gh api "repos/AbnerCruz/Ecosystem/contents/tools/$dir/$file?ref=$EXPECTED_MAIN" |
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
+          pin=51c1c0bb8ad65f0611f9e743d325fbd5661319a9b76b1a113ae6f99cddccd7ed
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -206,8 +198,8 @@ jobs:
           set -euo pipefail
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
+          files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
+          pin=51c1c0bb8ad65f0611f9e743d325fbd5661319a9b76b1a113ae6f99cddccd7ed
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
           tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="public-download-verified-awaiting-abihub")' >>"$GITHUB_STEP_SUMMARY"
