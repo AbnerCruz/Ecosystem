@@ -154,21 +154,41 @@ class Android:
                        "content://com.android.externalstorage.documents/document/primary%3ADocuments")
         else:
             self.tap("Escolher pasta")
-        current = xml_fields(self.ui(PICKERS))
-        if rehearsal:
-            print("SAF picker ready", self.folder in current, "Documents" in current, flush=True)
-        if self.folder not in current:
-            self.tap("Documents", "Documentos", packages=PICKERS)
-        self.tap(self.folder, packages=PICKERS)
+        # The activity gains focus before its directory listing and breadcrumb
+        # arrive. Never click the title while the requested listing loads.
+        def open_child(label, reason):
+            def row():
+                page = self.ui(PICKERS)
+                matching = [n for n in page if xml_fields([n]).intersection(label)]
+                rows = [n for n in matching if n.get("resource-id") == "android:id/title"]
+                if rows:
+                    return target(rows, label)
+                if len(matching) == 1 and matching[0].get("enabled") == "true":
+                    return target(matching, label)
+                if rehearsal:
+                    print("SAF listing", reason, "matches", len(matching),
+                          "enabled", sum(n.get("enabled") == "true" for n in matching), flush=True)
+                return None
+            x, y = wait(row, reason, 25)
+            self.shell("input", "tap", str(x), str(y))
+        if not rehearsal and self.folder not in xml_fields(self.ui(PICKERS)):
+            open_child(("Documents", "Documentos"), "documents directory")
+        open_child((self.folder,), "private directory")
         if rehearsal:
             print("SAF folder tapped", flush=True)
-        names = ("Use this folder", "USE THIS FOLDER", "Usar esta pasta", "USAR ESTA PASTA")
+        names = ("Use this folder", "USE THIS FOLDER", "Use This Folder", "Usar esta pasta", "USAR ESTA PASTA")
         def selected():
             nodes = self.ui(PICKERS)
+            if rehearsal:
+                print("SAF inside target", self.folder in xml_fields(nodes),
+                      "select button", len([n for n in nodes if xml_fields([n]).intersection(names)]), flush=True)
             return self.folder in xml_fields(nodes) and any(
                 n.get("enabled") == "true" and xml_fields([n]).intersection(names) for n in nodes)
         wait(selected, "wrong SAF folder")
-        self.tap(*names, packages=PICKERS)
+        page = self.ui(PICKERS)
+        need(self.folder in xml_fields(page), "SAF selection changed")
+        x, y = target(page, names)
+        self.shell("input", "tap", str(x), str(y))
         if rehearsal:
             print("SAF confirmation requested", flush=True)
         allow = ("Allow", "ALLOW", "Permitir", "PERMITIR")
