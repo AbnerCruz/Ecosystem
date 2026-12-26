@@ -25,6 +25,100 @@ public sealed partial class MainView
         IUrbeVaultStorage Storage, string Key, long Generation);
     private PendingActivation? _pendingActivation;
     private int _activationWakeQueued;
+    private bool _accountConnecting, _syncReceiptSeen, _syncNeedsAttention;
+    private CancellationTokenSource? _initialRetry;
+    private int _initialRetryAttempts;
+
+    // A temporary service failure can recover on the same network (no new
+    // ConnectivityManager callback). Retry only the exact in-memory activation
+    // intent while foreground/online; never retry a definitive grant denial.
+    private void StopInitialActivationRetry(bool reset = false)
+    {
+        var source = _initialRetry;
+        _initialRetry = null;
+        source?.Cancel();
+        if (reset) _initialRetryAttempts = 0;
+    }
+
+    private void ScheduleInitialActivationRetry()
+    {
+        if (_pendingActivation is not { } pending || !ActivationMatches(pending) ||
+            _initialRetry != null || TableResumePaused || !_networkSignal.Connected || UrbeApp.ActiveView != this) return;
+        var source = _initialRetry = CancellationTokenSource.CreateLinkedTokenSource(pending.Account.SignedOut);
+        var delay = TimeSpan.FromSeconds(2 << _initialRetryAttempts);
+        _initialRetryAttempts = Math.Min(_initialRetryAttempts + 1, 5);
+        _ = RetryInitialActivationAsync(pending, source, delay);
+    }
+
+    private async Task RetryInitialActivationAsync(PendingActivation pending, CancellationTokenSource source, TimeSpan delay)
+    {
+        try
+        {
+            await Task.Delay(delay, source.Token);
+            if (_initialRetry != source || source.IsCancellationRequested || !ActivationMatches(pending) ||
+                !_networkSignal.Connected || TableResumePaused || UrbeApp.ActiveView != this) return;
+            _initialRetry = null;
+            TryResumeInitialActivation();
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (_initialRetry == source) _initialRetry = null;
+            source.Dispose();
+        }
+    }
+
+    // A connection is not a receipt. Identity, connectivity, a mounted grant and
+    // the successful queue pass are separate facts; labels describe only what is known.
+    partial void UpdateAccountPresentation()
+    {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAccountPresentation);
+            return;
+        }
+        if (!CanConnectAccountOnboarding) return;
+        string status;
+        if (_snapshot == null) status = "Sem pasta";
+        else if (_accountTables is { } session && Current(session))
+        {
+            if (_networkSignal.Offline) status = session.HasPending ? "Offline · salvo aqui" : "Offline · arquivos locais";
+            else if (_syncingTables) status = "Sincronizando…";
+            else if (_syncNeedsAttention) status = "Sincronização não confirmada";
+            else if (session.HasPending) status = "Aguardando sincronização";
+            else status = _syncReceiptSeen ? "Sincronizado" : "Conta Abi · verificando";
+        }
+        else if (HasPendingActivation) status = _networkSignal.Connected ? "Conta Abi · preparando cofre" : "Conta Abi · aguardando conexão";
+        else if (_accountConnecting) status = "Conectando à Conta Abi…";
+        else if (_device?.AuthenticatedAccount != null || _device?.MayHaveStoredSession == true)
+            status = "Conta Abi · cofre não confirmado";
+        else status = "Somente local";
+        Workspace.SetAccountStatus(status);
+        Editor.RefreshNoteSyncStatus();
+        _firstRun?.RefreshAccountSetup();
+    }
+
+    partial void AccountLeasePresentationChanged()
+    {
+        _syncReceiptSeen = _syncNeedsAttention = false;
+    }
+
+    partial void AccountSyncObserved(TypedSyncAccountSession session, TypedSyncSummary? result)
+    {
+        if (!Current(session)) return;
+        _syncNeedsAttention = result == null || result.Interrupted || result.OtherSpace || result.Error != null || result.Rejected > 0;
+        _syncReceiptSeen = !_syncNeedsAttention && result is { Pending: 0 } && !session.HasPending;
+        UpdateAccountPresentation();
+    }
+
+    private string AccountStorageDescription()
+    {
+        string location = _vault?.VaultDisplayPath ?? (_snapshot == null ? "Nenhuma pasta escolhida" : "Pasta disponível neste aparelho");
+        return (Workspace.AccountStatus ?? "Somente local") + "\nPasta: " + location + "\n" +
+            (_accountTables is { } session && Current(session)
+                ? "Notas, anexos e tabelas da conta sincronizam automaticamente. Sem internet, suas alterações ficam neste aparelho até o envio ser confirmado."
+                : "Os arquivos desta pasta são locais. Conecte a Conta Abi uma vez para preparar o cofre da conta. Arquivos já existentes não são enviados sem sua escolha.");
+    }
 
     private bool ActivationMatches(PendingActivation pending) =>
         _pendingActivation == pending && _device == pending.Device &&
@@ -38,10 +132,13 @@ public sealed partial class MainView
     private bool TryResumeInitialActivation()
     {
         if (_pendingActivation is not { } pending) return false;
-        if (!ActivationMatches(pending)) { _pendingActivation = null; return false; }
+        if (!ActivationMatches(pending)) { _pendingActivation = null; StopInitialActivationRetry(reset: true); return false; }
         if (!TableResumePaused && !_networkSignal.Offline && AccountStartup.IsCompleted && !pending.Device.Busy)
+        {
+            StopInitialActivationRetry();
             AccountStartup = ConnectAsync(pending.Key, pending.Generation, pending.Device,
                 requested: false, activate: true, resume: pending);
+        }
         return true;
     }
 
@@ -49,13 +146,13 @@ public sealed partial class MainView
     // Coalesce hints and retry only the original authenticated account+folder intent.
     private void WakeInitialActivation()
     {
-        if (Volatile.Read(ref _pendingActivation) == null || Interlocked.Exchange(ref _activationWakeQueued, 1) != 0) return;
+        if (Volatile.Read(ref _pendingActivation) is not { } observed || Interlocked.Exchange(ref _activationWakeQueued, 1) != 0) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
             try
             {
                 await AccountStartup;
-                if (UrbeApp.ActiveView == this && _networkSignal.Connected) TryResumeInitialActivation();
+                if (UrbeApp.ActiveView == this && _networkSignal.Connected && ReferenceEquals(observed, _pendingActivation) && ActivationMatches(observed)) TryResumeInitialActivation();
             }
             finally { Volatile.Write(ref _activationWakeQueued, 0); }
         });
@@ -90,7 +187,8 @@ public sealed partial class MainView
 
     partial void StartVaultAccount()
     {
-        if (TryResumeInitialActivation()) return;
+        if (TryResumeInitialActivation()) { UpdateAccountPresentation(); return; }
+        UpdateAccountPresentation();
         if (_device != null && _workspace == null)
             Editor.GetNoteSyncState = (_, _) => AccountNoteStatus.LocalOnly;
         if (_device is { Busy: false } device && !_mounting && _accountTables == null && AccountStartup.IsCompleted &&
@@ -113,8 +211,8 @@ public sealed partial class MainView
         }
         var hasSession = device.HasSession;
         var stored = !hasSession && device.MayHaveStoredSession;
-        if (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null)
-            yield return new DialogItem(stored ? "Retomar Conta Abi" : "Conectar à Conta Abi",
+        if (!HasPendingActivation && (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null))
+            yield return new DialogItem(stored || hasSession ? "Retomar Conta Abi" : "Conectar à Conta Abi",
                 Detail: "Conecta e sincroniza o cofre privado da conta. Sua pasta local não será enviada automaticamente.", Run: () =>
                 {
                     if (device.Discovery != null && _snapshot is null) { ShowFirstRun(); return Task.CompletedTask; }
@@ -194,6 +292,7 @@ public sealed partial class MainView
     partial void EndVaultAccount()
     {
         _pendingActivation = null;
+        StopInitialActivationRetry(reset: true);
         DetachAccountNotes();
         var previous = _accountConnection;
         _accountConnection = null;
@@ -209,11 +308,13 @@ public sealed partial class MainView
         PendingActivation? resume = null)
     {
         if (resume != null && !ActivationMatches(resume)) return;
-        if (requested && activate) _pendingActivation = null;
+        if (requested && activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
         bool SameVault() => generation == _tablesGeneration && key == _typedVaultKey &&
             key == _vault?.AtlasVaultSessionKey && _snapshot is { IsReadOnly: false };
         CancellationTokenSource? connection = null;
         var bound = false;
+        _accountConnecting = true;
+        UpdateAccountPresentation();
         try
         {
             var selection = device.LastSelection();
@@ -224,7 +325,6 @@ public sealed partial class MainView
             {
                 if (!await device.ConnectAsync(requested, restoreOnly: !requested)) return;
                 if (resume != null && !ActivationMatches(resume)) return;
-                if (requested) ShowLifeNotice("Conta Abi conectada.");
                 if (_accountTables != null || generation != _tablesGeneration) return;
                 if (requested && activate && selection == null && SameVault() && key != null &&
                     _vault is { } local && device.AuthenticatedAccount is { } account)
@@ -238,13 +338,13 @@ public sealed partial class MainView
                     host = await device.DiscoverAsync(CancellationToken.None, activate);
                     if (generation != _tablesGeneration || _accountTables != null) return;
                     // Success and definitive refusal both conclude the POST intent.
-                    if (activate) _pendingActivation = null;
+                    if (activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
                     if (host == null)
                     {
                         device.RememberSelection(null);
                         ShowLifeNotice(activate
                             ? "Não foi possível ativar o cofre. Nenhum acesso retirado é reaberto automaticamente."
-                            : "Conta conectada. Para iniciar a sincronização, escolha Ativar sincronização / abrir cofre no menu.", ToastKind.Warning);
+                            : "Conta conectada, mas o cofre não foi confirmado. Seus arquivos locais continuam disponíveis.", ToastKind.Warning);
                         return;
                     }
                 }
@@ -335,11 +435,12 @@ public sealed partial class MainView
         }
         catch (Exception ex) when (activate && TemporaryFailure(ex) && HasPendingActivation)
         {
-            ShowLifeNotice("Conta conectada. A sincronização será retomada quando a conexão voltar.", ToastKind.Warning);
+            if (resume == null) ShowLifeNotice("Conta conectada. A preparação do cofre será retomada automaticamente.", ToastKind.Warning);
+            ScheduleInitialActivationRetry();
         }
         catch (NumaScopeChangedException)
         {
-            if (activate) _pendingActivation = null;
+            if (activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
             if (generation == _tablesGeneration && _accountTables == null)
             {
                 try { device.RememberSelection(null); }
@@ -352,12 +453,14 @@ public sealed partial class MainView
             UnauthorizedAccessException or InvalidDataException or
             SessionException or System.Text.Json.JsonException or InvalidOperationException or DataStoreException)
         {
-            if (activate) _pendingActivation = null;
+            if (activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
             if (generation == _tablesGeneration && connection?.IsCancellationRequested != true)
                 ShowLifeNotice("Conta Abi indisponível. Os dados locais continuam acessíveis.", ToastKind.Warning);
         }
         finally
         {
+            _accountConnecting = false;
+            UpdateAccountPresentation();
             if (!bound)
             {
                 if (ReferenceEquals(_accountConnection, connection)) _accountConnection = null;

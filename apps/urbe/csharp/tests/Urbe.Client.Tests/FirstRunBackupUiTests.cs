@@ -55,7 +55,7 @@ public sealed partial class HeadlessUiTests
                 async Task Tap(string text)
                 {
                     await Settle(window, view);
-                    var button = view.FirstRun.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == text);
+                    var button = view.FirstRun.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == text);
                     Assert.True(button.IsEffectivelyVisible);
                     EditorFlowUiTests.Click(window, button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value);
                 }

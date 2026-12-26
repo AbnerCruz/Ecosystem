@@ -42,7 +42,7 @@ public sealed partial class HeadlessUiTests
     }
 
     [Fact]
-    public async Task Workspace_ProjectsAreGlassBoxesThatOpenIntoTheirFolder() =>
+    public async Task Workspace_ProjectsAreCompactCardsThatOpenIntoTheirFolder() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "urbe-area-" + Guid.NewGuid().ToString("N"));
@@ -62,22 +62,24 @@ public sealed partial class HeadlessUiTests
                 // the root: one box per project, the loose notes apart, a new project at the end
                 Assert.Equal(["Matemática", "Personagens"], w.Index.Projects.Select(p => p.Folder));
                 var texts = w.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-                Assert.Contains("Soltas", texts);
-                Assert.Contains("curso de calculo", texts);   // the subfolder, seen through the glass
-                Assert.Contains("Um curso de estatística depois.", texts);   // a card shows the start of the note
-                Assert.Contains("Novo projeto", texts);
+                Assert.Contains("Arquivos soltos", texts);
+                Assert.DoesNotContain("curso de calculo", texts); // no duplicate hierarchy on the home page
+                Assert.DoesNotContain("Um curso de estatística depois.", texts); // no preview-card promotion
+                Assert.Contains(w.GetLogicalDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Novo");
 
                 // a box opens into its folder, with the way back
                 Click(Named(w, "Matemática"));
                 Assert.Equal("Matemática", w.Folder);
                 Click(Named(w, "curso de calculo"));
-                Assert.Equal("Matemática/curso de calculo", w.Folder);
+                Assert.Equal("Matemática", w.Folder);
+                Assert.True(w.TreeFolderExpanded("Matemática/curso de calculo"));
                 texts = w.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
                 Assert.Contains("Módulo 1", texts);
                 Assert.Contains("Matriz curricular", texts);
                 Assert.Contains("Plano de Aulas", texts);
                 Snapshot(window, "native-area-phone-box.png");
-                ClickButtonWithText(w, "Matemática");   // the crumb
+                Click(Named(w, "curso de calculo"));
+                Assert.False(w.TreeFolderExpanded("Matemática/curso de calculo"));
                 Assert.Equal("Matemática", w.Folder);
 
                 // a card opens its note in the editor, over the Área de trabalho
@@ -160,7 +162,7 @@ public sealed partial class HeadlessUiTests
                 await view.OpenVaultAsync();
                 await Settle(window, view);
                 // an empty vault invites to the first project
-                Assert.Contains("Cada projeto é uma pasta do vault, mostrada como uma caixa: o que está dentro aparece através do vidro.",
+                Assert.Contains("Comece criando um projeto para organizar suas notas e arquivos.",
                     view.Workspace.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
                 Snapshot(window, "native-area-empty.png");
                 await view.CreateProjectAsync("Romance");
@@ -193,6 +195,7 @@ public sealed partial class HeadlessUiTests
                 await Settle(window, view);
                 var w = view.Workspace;
                 // a hold (here the right click that stands for it) on a card: the sheet, and nothing opens
+                Click(Named(w, "Personagens")); await Settle(window, view);
                 var card = Named(w, "Herói");
                 card.RaiseEvent(new ContextRequestedEventArgs());
                 Dispatcher.UIThread.RunJobs();
@@ -267,10 +270,13 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(WorkspaceOrder.Name, w.Order);
                 Assert.Equal(["Matriz curricular", "Plano de Aulas"], Shown());
                 // as a list: rows instead of cards
+                w.ToggleWorkspaceFilters();
+                if (w.AsList) Click(Named(w, "Ver em grade"));
+                Assert.False(w.AsList);
                 Click(Named(w, "Ver em lista"));
                 Assert.True(w.AsList);
                 Assert.All(w.GetLogicalDescendants().OfType<Button>().Where(b => ToolTip.GetTip(b) is string t && t.StartsWith("Matemática/", StringComparison.Ordinal) && t.EndsWith(".md", StringComparison.Ordinal)),
-                    b => Assert.Equal(56, b.MinHeight));
+                    b => Assert.True(b.MinHeight >= 48));
                 Snapshot(window, "native-area-list.png");
 
                 // at the root, a kind looks in every project, grouped by box
@@ -424,6 +430,11 @@ public sealed partial class HeadlessUiTests
                 window.Show();
                 await view.OpenVaultAsync();
                 await Settle(window, view);
+                // The recent list is deliberately bounded. Open the project to
+                // access its full list before dragging a note onto another project.
+                // Mark Herói as a recent item via the real navigation route.
+                view.OpenNoteByPath("Personagens/Herói.md"); await Settle(window, view);
+                await view.Editor.BackAsync(); await Settle(window, view);
                 var card = Named(view.Workspace, "Herói");
                 var box = view.Workspace.GetLogicalDescendants().OfType<Control>().First(c => c.Classes.Contains("ws-drop") && c.Tag as string == "Matemática");
                 var from = card.TranslatePoint(new Point(card.Bounds.Width / 2, card.Bounds.Height / 2), window)!.Value;
@@ -483,6 +494,8 @@ public sealed partial class HeadlessUiTests
                 var window = new Window { Width = 1280, Height = 800, Content = view };
                 window.Show();
                 await view.OpenVaultAsync();
+                await Settle(window, view);
+                Click(Named(view.Workspace, "Menu de navegação"));
                 await Settle(window, view);
                 Click(Named(view.Workspace, "Constelação"));
                 for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
@@ -793,4 +806,259 @@ public sealed partial class HeadlessUiTests
             }
             finally { UrbeApp.LocalStatePath = previous; try { Directory.Delete(dir, true); } catch (IOException) { } }
         }, CancellationToken.None));
+    [Fact]
+    public async Task AbiFinal_DefaultDrawerContextEditorCreateAndSaveOnBothSizes()
+    {
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "abi-final-" + Guid.NewGuid().ToString("N"));
+            var previousState = UrbeApp.LocalStatePath;
+            try
+            {
+                foreach (var width in new[] { 412.0, 1100.0 })
+                {
+                    var c = Path.Combine(dir, width.ToString());
+                    var original = WorkspaceVault(c);
+                    var vault = Path.Combine(c, "Numa"); Directory.Move(original, vault);
+                    var pesquisa = Path.Combine(vault, "Pesquisa");
+                    Directory.CreateDirectory(Path.Combine(pesquisa, "Referências"));
+                    foreach (var name in new[] { "Objetivos", "Método", "Cronograma", "Dados iniciais", "Reunião", "Hipóteses" })
+                        File.WriteAllText(Path.Combine(pesquisa, name + ".md"), "# " + name + "\n\nUma nota comum do projeto.\n");
+                    File.WriteAllText(Path.Combine(pesquisa, "Referências", "Leituras.md"), "# Leituras\n\nReferências da revisão.\n");
+                    UrbeApp.LocalStatePath = Path.Combine(c, "state.json");
+                    var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(c, "sel.json")));
+                    var window = new Window { Width = width, Height = 860, Content = view }; window.Show();
+                    Button VisibleNamed(Control root, string name) => root.GetLogicalDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b)==name);
+                    string snap(string stage) => $"abi-fiel-{width}-{stage}.png";
+                    try
+                    {
+                        await view.OpenVaultAsync(); await Settle(window, view);
+                        Assert.False(view.Editor.IsVisible);
+                        Assert.Equal("#F5F3EF", UrbeTheme.Current(UrbeTheme.Bg), ignoreCase: true);
+                        var create = VisibleNamed(view.Workspace, "Novo");
+                        Assert.True(create.Bounds.Height >= 44);
+                        var position = create.TranslatePoint(new Point(0,0), window);
+                        Assert.True(position?.Y < 60);
+                        Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
+                        Assert.False(view.Navigation.IsEffectivelyVisible);
+                        Snapshot(window, snap("inicio"));
+                        Click(VisibleNamed(view.Workspace, "Menu de navegação")); await Settle(window, view);
+                        Assert.True(view.Workspace.NavigationDrawerOpen);
+                        Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
+                        Snapshot(window, snap("menu"));
+                        Click(VisibleNamed(view.Workspace, "Buscar"));
+                        await Settle(window, view);
+                        Assert.False(view.Workspace.NavigationDrawerOpen);
+                        Assert.True(view.Workspace.Search.IsEffectivelyVisible);
+                        Snapshot(window, snap("busca-filtros"));
+                        view.Workspace.Open(""); await Settle(window, view);
+                        Click(VisibleNamed(view.Workspace, "Pesquisa")); await Settle(window, view);
+                        Assert.Equal("Pesquisa",view.Workspace.Folder);
+                        Snapshot(window, snap("projeto-populado"));
+                        Click(VisibleNamed(view.Workspace, "Referências")); await Settle(window, view);
+                        Snapshot(window, snap("colecao"));
+                        Click(VisibleNamed(view.Workspace, "Leituras")); await Settle(window, view);
+                        Assert.Equal("Pesquisa/Referências/Leituras.md", view.Editor.Current?.Path);
+                        await view.Editor.BackAsync(); await Settle(window,view);
+                        view.Workspace.Open(""); await Settle(window,view);
+                        var recent = VisibleNamed(view.Workspace,"Leituras");
+                        Assert.Equal("Pesquisa/Referências/Leituras.md", ToolTip.GetTip(recent));
+                        Assert.Equal(48, recent.MinHeight);
+                        Click(recent); await Settle(window,view);
+                        Assert.Equal("Pesquisa/Referências/Leituras.md", view.Editor.Current?.Path);
+                        Assert.Equal("", view.Workspace.Folder);
+                        Snapshot(window,snap("nota-recente"));
+                        await view.Editor.BackAsync(); await Settle(window,view);
+                        Assert.Equal("", view.Workspace.Folder);
+                        Click(VisibleNamed(view.Workspace,"Pesquisa")); await Settle(window,view);
+                        Assert.True(view.Workspace.TreeFolderExpanded("Pesquisa/Referências"));
+                        Click(VisibleNamed(view.Workspace,"Leituras")); await Settle(window,view);
+                        Assert.Equal("Pesquisa/Referências/Leituras.md", view.Editor.Current?.Path);
+                        Snapshot(window, snap("editor"));
+                        Assert.False(view.Editor.Properties.IsVisible);
+                        Assert.DoesNotContain(view.Editor.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content,"Fonte"));
+
+                        Click(VisibleNamed(view.Editor, "Mais ações")); await Settle(window, view);
+                        Assert.True(view.Dialogs.IsOpen);
+                        Snapshot(window, snap("menu-nota"));
+                        ClickButtonWithText(view.Dialogs,"Propriedades"); await Settle(window, view);
+                        Assert.True(view.Editor.Properties.IsVisible);
+                        Snapshot(window, snap("propriedades"));
+                        Assert.True(view.HandleSystemBack()); await Settle(window, view);
+                        Assert.False(view.Editor.Properties.IsVisible);
+                        Click(VisibleNamed(view.Editor, "Mais ações")); await Settle(window, view);
+                        ClickButtonWithText(view.Dialogs,"Editar fonte"); await Settle(window,view);
+                        Assert.Equal(EditorMode.Fonte,view.Editor.Mode);
+                        view.Editor.Editor.Text += "\n\nRevisão final Abi.\n";
+                        var saved = await ReadWhenWritten(Path.Combine(pesquisa, "Referências", "Leituras.md"), text => text.Contains("Revisão final Abi."));
+                        Assert.Contains("Revisão final Abi.", saved);
+                        Snapshot(window,snap("edicao"));
+                        view.Editor.Editor.CaretIndex=9; view.Editor.Editor.SelectionStart=3; view.Editor.Editor.SelectionEnd=9;
+                        var before=view.Editor.Editor.Text; var caretBefore=view.Editor.Editor.CaretIndex; var selectionStart=view.Editor.Editor.SelectionStart; var selectionEnd=view.Editor.Editor.SelectionEnd;
+                        Click(VisibleNamed(view.Editor,"Mais ações")); await Settle(window,view);
+                        ClickButtonWithText(view.Dialogs,"Pastas"); await Settle(window,view);
+                        Assert.True(view.NotesOverEditor); Snapshot(window,snap("navegacao"));
+                        for(int i=0;i<3 && view.NotesOverEditor;i++){Assert.True(view.HandleSystemBack()); await Pump(30);}
+                        Assert.False(view.NotesOverEditor); Assert.Equal(before,view.Editor.Editor.Text); Assert.Equal(caretBefore,view.Editor.Editor.CaretIndex); Assert.Equal(selectionStart,view.Editor.Editor.SelectionStart); Assert.Equal(selectionEnd,view.Editor.Editor.SelectionEnd);
+                        await view.Editor.BackAsync(); await Settle(window,view);
+                        // Inline expansion leaves the project as the creation destination.
+                        Assert.Equal("Pesquisa", view.Workspace.Folder);
+                        Click(VisibleNamed(view.Workspace,"Novo"));
+                        await UiWait.UntilAsync(()=>view.Dialogs.IsOpen,"menu criar",5000,()=>Dispatcher.UIThread.RunJobs());
+                        Snapshot(window,snap("criar")); ClickButtonWithText(view.Dialogs,"Nota");
+                        await UiWait.UntilAsync(()=>view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(t=>t.IsEffectivelyVisible),"nome",5000,()=>Dispatcher.UIThread.RunJobs());
+                        view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Single(t=>t.IsEffectivelyVisible).Text="Registro G4";
+                        ClickButtonWithText(view.Dialogs,"Criar nota");
+                        await UiWait.UntilAsync(()=>File.Exists(Path.Combine(pesquisa,"Registro G4.md")) && view.Editor.IsVisible,"nota real",8000,()=>Dispatcher.UIThread.RunJobs());
+                        Snapshot(window,snap("nota-criada"));
+                        Assert.Equal("Pesquisa/Registro G4.md", view.Editor.Current?.Path);
+                        Assert.False(view.Editor.Properties.IsVisible);
+                        await view.Editor.BackAsync(); await Settle(window,view);
+                        Click(VisibleNamed(view.Workspace,"Novo")); await Settle(window,view);
+                        ClickButtonWithText(view.Dialogs,"Modelos"); await Settle(window,view);
+                        ClickButtonWithText(view.Dialogs,"Estudo"); await Settle(window,view);
+                        Snapshot(window,snap("modelo"));
+                        ClickButtonWithText(view.Dialogs,"Usar modelo"); await Settle(window,view);
+                        await UiWait.UntilAsync(()=>view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(q=>q.IsEffectivelyVisible),"nome modelo",5000,()=>Dispatcher.UIThread.RunJobs());
+                        view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Single(q=>q.IsEffectivelyVisible).Text="Estudo final";
+                        ClickButtonWithText(view.Dialogs,"Criar nota");
+                        var templateNote = await ReadWhenWritten(Path.Combine(pesquisa, "Estudo final.md"), text => text.Contains("# Estudo final"));
+                        Assert.Contains("# Estudo final", templateNote);
+
+                    }
+                    finally { window.Close(); await Pump(30); UrbeTheme.SetColors(new Dictionary<string,string>()); }
+                }
+                return true;
+            }
+            finally { UrbeApp.LocalStatePath=previousState; try { Directory.Delete(dir,true); } catch(IOException){} }
+        }, CancellationToken.None));
+    }
+
+
+    [Fact]
+    public async Task AbiDirectAccess_RecentListOpensNoteWithoutModeSwitch() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "abi-components-" + Guid.NewGuid().ToString("N"));
+            var previousState = UrbeApp.LocalStatePath;
+            var original = WorkspaceVault(dir);
+            var vault = Path.Combine(dir, "Numa"); Directory.Move(original, vault);
+            var pesquisa = Path.Combine(vault, "Pesquisa");
+            Directory.CreateDirectory(Path.Combine(pesquisa, "Referências"));
+            foreach (var name in new[] { "Objetivos", "Método", "Cronograma", "Dados iniciais", "Reunião", "Hipóteses" })
+                File.WriteAllText(Path.Combine(pesquisa, name + ".md"), "# " + name + "\n\nUma nota comum do projeto.\n");
+            File.WriteAllText(Path.Combine(pesquisa, "Referências", "Leituras.md"), "# Leituras\n\nReferências da revisão.\n");
+            UrbeApp.LocalStatePath = Path.Combine(dir, "state.json");
+            // These are synthetic notes, not user files. The existing G6 home fixture remains recognizable.
+            File.WriteAllText(Path.Combine(vault, "Matemática", "Ideias.md"), "# Ideias\n\nUm curso de estatística depois.\n");
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "sel.json")));
+            view.Customization.Device.Set("urbe.tip.link", "1");
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            window.Show();
+            Button VisibleNamed(Control root, string name) => root.GetLogicalDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == name);
+            try
+            {
+                await view.OpenVaultAsync();
+                await Settle(window, view);
+                // Repeat the same previously reviewed recent note through the real navigation path.
+                view.OpenNoteByPath("Matemática/curso de calculo/Módulo 1/Aula 01.md");
+                await Settle(window, view);
+                await view.Editor.BackAsync(); await Settle(window, view);
+                Assert.Equal("#F5F3EF", UrbeTheme.Current(UrbeTheme.Bg), ignoreCase: true);
+                Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
+                Assert.False(view.Navigation.IsEffectivelyVisible);
+                var add = VisibleNamed(view.Workspace, "Novo");
+                Assert.True(add.TranslatePoint(new Point(0,0), window)?.Y < 60);
+                Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<ScrollViewer>(), sc => AutomationProperties.GetName(sc) == "Carrossel de notas recentes");
+                Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (AutomationProperties.GetName(b) is "Recentes" or "Ver todos" or "Menos"));
+                Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && AutomationProperties.GetName(b)?.StartsWith("Opções de ") == true);
+                var recent = VisibleNamed(view.Workspace, "Aula 01");
+                Assert.True(recent.TranslatePoint(new Point(0,0),window)?.Y < 250);
+                Assert.True(VisibleNamed(view.Workspace,"Matemática").TranslatePoint(new Point(0,0),window)?.Y < 400);
+                Snapshot(window, "numa-acesso-direto-01-inicio.png");
+                Click(recent); await Settle(window,view);
+                Assert.Equal("Matemática/curso de calculo/Módulo 1/Aula 01.md",view.Editor.Current?.Path);
+                Snapshot(window, "numa-acesso-direto-02-abriu-nota.png");
+                await view.Editor.BackAsync(); await Settle(window,view);
+                Click(VisibleNamed(view.Workspace,"Matemática")); await Settle(window,view);
+                Assert.Equal("Matemática",view.Workspace.Folder);
+                Snapshot(window,"numa-acesso-direto-03-abriu-projeto.png");
+                return true;
+            }
+            finally
+            {
+                window.Close(); UrbeApp.LocalStatePath = previousState;
+                UrbeTheme.SetColors(new Dictionary<string,string>());
+                try { Directory.Delete(dir, true); } catch(IOException) {}
+            }
+        }, CancellationToken.None));
+
+    [Fact]
+    public async Task AbiFileTree_ExpandInlineOpenDirectAndPreserveBranchState() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "abi-tree-" + Guid.NewGuid().ToString("N"));
+            var previousState = UrbeApp.LocalStatePath;
+            var original = WorkspaceVault(dir);
+            var vault = Path.Combine(dir, "Numa"); Directory.Move(original, vault);
+            var pesquisa = Path.Combine(vault, "Pesquisa");
+            Directory.CreateDirectory(Path.Combine(pesquisa, "Referências"));
+            foreach (var name in new[] { "Objetivos", "Método", "Cronograma", "Dados iniciais", "Reunião", "Hipóteses" })
+                File.WriteAllText(Path.Combine(pesquisa, name + ".md"), "# " + name + "\n\nUma nota comum do projeto.\n");
+            File.WriteAllText(Path.Combine(pesquisa, "Referências", "Leituras.md"), "# Leituras\n\nReferências da revisão.\n");
+            var stateFile = Path.Combine(dir, "state.json");
+            UrbeApp.LocalStatePath = stateFile;
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "sel.json")));
+            view.Customization.Device.Set("urbe.tip.link", "1");
+            var window = new Window { Width = 412, Height = 860, Content = view };
+            window.Show();
+            Button VisibleNamed(string name) => view.Workspace.GetLogicalDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == name);
+            bool Visible(string name) => view.Workspace.GetLogicalDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == name);
+            const string project = "Matemática";
+            const string branch = "Matemática/curso de calculo";
+            const string child = "Matemática/curso de calculo/Módulo 1";
+            const string path = child + "/Aula 01.md";
+            try
+            {
+                await view.OpenVaultAsync(); await Settle(window, view);
+                Click(VisibleNamed(project)); await Settle(window, view);
+                Assert.Equal(project, view.Workspace.Folder);
+                Assert.False(view.Workspace.TreeFolderExpanded(branch));
+                Assert.False(Visible("Módulo 1"));
+                Snapshot(window, "numa-tree-01-recolhida.png");
+                Click(VisibleNamed("curso de calculo")); await Settle(window, view);
+                Assert.Equal(project, view.Workspace.Folder);
+                Assert.True(view.Workspace.TreeFolderExpanded(branch));
+                Assert.True(view.Explorer.IsExpanded(branch));
+                Assert.True(Visible("Módulo 1"));
+                Assert.False(Visible("Aula 01"));
+                Click(VisibleNamed("Módulo 1")); await Settle(window, view);
+                Assert.Equal(project, view.Workspace.Folder);
+                Assert.True(view.Workspace.TreeFolderExpanded(child));
+                Assert.True(new ExplorerState(stateFile).IsExpanded(child));
+                Assert.True(Visible("Aula 01"));
+                Snapshot(window, "numa-tree-02-expandida.png");
+                Click(VisibleNamed("Aula 01")); await Settle(window, view);
+                Assert.Equal(path, view.Editor.Current?.Path);
+                Assert.Equal(project, view.Workspace.Folder);
+                Snapshot(window, "numa-tree-03-arquivo.png");
+                await view.Editor.BackAsync(); await Settle(window, view);
+                Assert.Equal(path, view.Workspace.TreeSelectedPath);
+                Assert.Equal("selecionado", AutomationProperties.GetItemStatus(VisibleNamed("Aula 01")));
+                Click(VisibleNamed("curso de calculo")); await Settle(window, view);
+                Assert.False(Visible("Aula 01")); Assert.True(view.Workspace.TreeFolderExpanded(child));
+                Click(VisibleNamed("curso de calculo")); await Settle(window, view);
+                Assert.True(Visible("Aula 01"));
+                Assert.Equal("selecionado", AutomationProperties.GetItemStatus(VisibleNamed("Aula 01")));
+                Assert.Equal(project, view.Workspace.Folder);
+                return true;
+            }
+            finally
+            {
+                window.Close(); UrbeApp.LocalStatePath = previousState;
+                UrbeTheme.SetColors(new Dictionary<string,string>());
+                try { Directory.Delete(dir, true); } catch(IOException) {}
+            }
+        }, CancellationToken.None));
+
 }

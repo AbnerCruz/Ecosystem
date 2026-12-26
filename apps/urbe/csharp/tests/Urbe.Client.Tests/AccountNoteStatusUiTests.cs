@@ -86,7 +86,7 @@ public sealed partial class HeadlessUiTests
                 view.Editor.RefreshNoteSyncStatus();
                 Assert.True(Status("Salvo aqui · erro de sincronização"));
                 More();
-                ClickButtonWithText(view.ActionSheet, "Tentar sincronizar de novo");
+                ClickButtonWithText(view.Dialogs, "Tentar sincronizar de novo");
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(1, retries);
 

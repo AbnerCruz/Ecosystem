@@ -43,11 +43,14 @@ public sealed partial class HeadlessUiTests
             {
                 await view.InitializeAsync(); await Settle(window, view);
                 Assert.True(view.FirstRun.IsVisible); Assert.Equal(0, browser);
+                Snapshot(window, "abi-final-412-onboarding-pasta.png");
                 Click(Named(view.FirstRun, "Escolher pasta"));
                 await UiWait.UntilAsync(() => view.FirstRun.Step == 1, "pasta", 5000, () => Dispatcher.UIThread.RunJobs());
                 Assert.Equal(0, browser); Assert.Empty(syncHandler.Requests);
                 Assert.Equal(1, managed.ManagedPicks); Assert.Equal(0, managed.LegacyPicks);
                 Assert.True(Directory.Exists(Path.Combine(root, "Numa", "Local")));
+                await Settle(window,view);
+                Snapshot(window, "abi-final-412-onboarding-conectar.png");
                 Click(Named(view.FirstRun, "Conectar"));
                 await UiWait.UntilAsync(() => syncHandler.Requests.Count == 1 && !view.FirstRun.IsConnectingAccount,
                     "ativação", 5000, () => Dispatcher.UIThread.RunJobs());
@@ -105,9 +108,11 @@ public sealed partial class HeadlessUiTests
         }, CancellationToken.None));
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AccountFirstRun_NetworkReturnRetriesOnlyOriginalAuthenticatedSelection(bool changeFolder)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task AccountFirstRun_NetworkReturnRetriesOnlyOriginalAuthenticatedSelection(bool changeFolder, bool stableNetwork)
         => Assert.True(await Session.Dispatch<bool>(async () =>
         {
             var root = Path.Combine(Path.GetTempPath(), "numa-activate-reconnect-" + Guid.NewGuid().ToString("N"));
@@ -141,22 +146,26 @@ public sealed partial class HeadlessUiTests
                 await view.InitializeAsync(); await Settle(window, view);
                 Click(Named(view.FirstRun, "Escolher pasta"));
                 await UiWait.UntilAsync(() => view.FirstRun.Step == 1, "pasta", 5000, () => Dispatcher.UIThread.RunJobs());
+                if (stableNetwork) view.NotifyTableNetworkAvailable();
                 Click(Named(view.FirstRun, "Conectar"));
                 await UiWait.UntilAsync(() => syncHandler.Requests.Count == 1 && !view.FirstRun.IsConnectingAccount,
                     "falha temporária", 5000, () => Dispatcher.UIThread.RunJobs());
                 Assert.True(view.FirstRun.ConnectionPending?.Invoke() == true);
                 Assert.Equal(1, browser);
-                view.NotifyTableNetworkLost();
+                if (!stableNetwork) view.NotifyTableNetworkLost();
                 if (changeFolder)
                 {
                     await view.OpenVaultAsync();
                     Assert.False(view.FirstRun.ConnectionPending?.Invoke() == true);
                 }
-                view.NotifyTableNetworkAvailable(); view.NotifyTableNetworkAvailable(); view.NotifyTableNetworkAvailable();
+                if (!stableNetwork)
+                {
+                    view.NotifyTableNetworkAvailable(); view.NotifyTableNetworkAvailable(); view.NotifyTableNetworkAvailable();
+                }
                 if (!changeFolder)
                     await UiWait.UntilAsync(() => syncHandler.Requests.Count == 2 && view.AccountStartup.IsCompleted,
                         "retomada", 5000, () => Dispatcher.UIThread.RunJobs());
-                await Task.Delay(150); Dispatcher.UIThread.RunJobs();
+                await Task.Delay(stableNetwork && changeFolder ? 2400 : 150); Dispatcher.UIThread.RunJobs();
                 Assert.Equal(changeFolder ? 1 : 2, syncHandler.Requests.Count);
                 Assert.All(syncHandler.Requests, request => Assert.Equal("POST /eco-sync/v1/me/vault/activate", request));
                 Assert.Equal(1, browser);
@@ -172,11 +181,12 @@ public sealed partial class HeadlessUiTests
             }
         }, CancellationToken.None));
 
-    private sealed class FirstRunManagedFolder(string root, string legacy, IManagedNumaFolderHost? accountHost = null) : IManagedNumaFolderHost, ISessionNoteStorage
+    private sealed class FirstRunManagedFolder(string root, string legacy, IManagedNumaFolderHost? accountHost = null, string displayParent = "Documentos de teste") : IManagedNumaFolderHost, ISessionNoteStorage
     {
         private FolderVaultStorage? _inner;
         public int ManagedPicks, LegacyPicks;
         public bool IsConnected => _inner?.IsConnected == true;
+        public string? VaultDisplayPath => _inner?.Folder is { } p ? displayParent + " / " + Path.GetRelativePath(root,p).Replace(Path.DirectorySeparatorChar.ToString(), " / ") : null;
         public string? AtlasVaultSessionKey => _inner?.AtlasVaultSessionKey;
         public bool HasManagedNumaFolder => ManagedPicks > 0 && IsConnected;
         public Task<VaultSnapshot?> PickNewNumaFolderAsync(CancellationToken token, bool replaceRemembered = false)

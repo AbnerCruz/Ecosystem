@@ -42,8 +42,8 @@ public sealed class PropertiesPanel : Border
 
     public PropertiesPanel()
     {
-        Margin = new Thickness(14, 4, 14, 6);
-        BorderThickness = new Thickness(0, 0, 0, 1);
+        Margin = new Thickness(0, 0, 0, 4);
+        BorderThickness = new Thickness(0);
         BorderBrush = UrbeTheme.Brush(UrbeTheme.Line2, .6);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), MinHeight = 40, Background = Brushes.Transparent };
         _chevron.Foreground = UrbeTheme.Brush(UrbeTheme.Text3);
@@ -53,7 +53,7 @@ public sealed class PropertiesPanel : Border
         _chevron.Width = 12;
         var title = new TextBlock
         {
-            Text = "PROPRIEDADES", FontSize = 11, FontWeight = FontWeight.SemiBold, LetterSpacing = .9,
+            Text = "Propriedades", FontSize = 13, FontWeight = FontWeight.SemiBold,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(title, 1);
@@ -67,9 +67,11 @@ public sealed class PropertiesPanel : Border
         head.Children.Add(_chevron);
         head.Children.Add(title);
         head.Children.Add(_summary);
-        head.Cursor = new Cursor(StandardCursorType.Hand);
-        head.Tapped += (_, e) => { e.Handled = true; Toggle(!_expanded); };
-        Avalonia.Automation.AutomationProperties.SetName(head, "Propriedades da nota");
+        var header = new Button { Content = head, Background = Brushes.Transparent, Padding = new Thickness(0),
+            MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, BorderThickness = new Thickness(0) };
+        Avalonia.Automation.AutomationProperties.SetName(header, "Propriedades da nota");
+        header.Click += (_, _) => Toggle(!_expanded);
+        Ui.UrbeMotion.Pressable(header, haptic: true);
         _scroll = new ScrollViewer
         {
             Content = new Border { Padding = new Thickness(0, 2, 0, 12), Child = _body },
@@ -77,7 +79,7 @@ public sealed class PropertiesPanel : Border
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             MaxHeight = 520, IsVisible = false
         };
-        Child = new StackPanel { Children = { head, _scroll } };
+        Child = new StackPanel { Children = { header, _scroll } };
         Toggle(_expanded);
     }
 
@@ -133,11 +135,11 @@ public sealed class PropertiesPanel : Border
         if (tags > 0) parts.Add(tags == 1 ? "1 tag" : tags + " tags");
         if (inherited.Count > 0) parts.Add(inherited.Count == 1 ? "1 herdada" : inherited.Count + " herdadas");
         if (other > 0) parts.Add(other == 1 ? "1 propriedade" : other + " propriedades");
-        _summary.Text = parts.Count > 0 ? string.Join(" · ", parts) : (_readOnly ? "nenhuma" : "adicionar");
+        _summary.Text = parts.Count > 0 ? string.Join(" · ", parts) : "";
         if (!_scroll.IsVisible) return;
         _body.Children.Clear();
-        _body.Children.Add(ListRow("aliases", "aliases", props.Aliases, "adicionar", false));
-        _body.Children.Add(ListRow("tags", "tags", props.Tags, "adicionar", true));
+        _body.Children.Add(ListRow("aliases", "aliases", props.Aliases, "", false));
+        _body.Children.Add(ListRow("tags", "tags", props.Tags, "", true));
         if (inherited.Count > 0) _body.Children.Add(InheritedRow(inherited));
         foreach (var p in props.Items)
         {
@@ -212,7 +214,7 @@ public sealed class PropertiesPanel : Border
         {
             Text = value, PlaceholderText = hint, AcceptsReturn = false, MinHeight = 36, Padding = new Thickness(10, 8),
             CornerRadius = new CornerRadius(8), FontSize = 14, FontFamily = UrbeTheme.UiFont, BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent, Foreground = UrbeTheme.Brush(UrbeTheme.Text), CaretBrush = UrbeTheme.Brush(UrbeTheme.Accent),
+            Background = Brushes.Transparent, Foreground = UrbeTheme.Brush(UrbeTheme.Text), PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text3), CaretBrush = UrbeTheme.Brush(UrbeTheme.Accent),
             IsReadOnly = _readOnly
         };
         foreach (var name in new[] { "TextControlBackground", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
@@ -318,6 +320,7 @@ public sealed class PropertiesPanel : Border
             return Line(Glyph(key, PropertyKind.List), name, holder, null);
         }
         var input = Input("", hint);
+        Avalonia.Automation.AutomationProperties.SetName(input, name);
         input.MinWidth = 96;
         input.Width = items.Count == 0 ? 200 : 120;
         input.Margin = new Thickness(0, 1, 0, 1);

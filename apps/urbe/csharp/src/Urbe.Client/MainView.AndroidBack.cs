@@ -10,6 +10,7 @@ public sealed partial class MainView
     {
         if (Dialogs.IsOpen) { Dialogs.Cancel(); return true; }
         if (ActionSheet.IsOpen) { _ = ActionSheet.CloseAsync(); return true; }
+        if (Workspace.CloseNavigationDrawer()) return true;
         if (_radial?.HandleBack() == true) return true;
         if (Formula.IsVisible) { Formula.IsVisible = false; return true; }
         if (Customize.IsVisible) { Customize.Close(); return true; }
@@ -29,6 +30,7 @@ public sealed partial class MainView
         // CST-010: a selection, a name being typed, the Lixeira or a search close before Notas itself
         if (Explorer.IsEffectivelyVisible && Explorer.HandleBack()) return true;
         if (NotesOverEditor) { CloseNotesOverEditor(); return true; }
+        if (Editor.IsVisible && Editor.CloseContextProperties()) return true;
         if (Editor.IsVisible) { _ = Editor.BackAsync(); return true; }
         // CST-010: inside a project of the Área de trabalho, Voltar goes up before it leaves the app
         if (Workspace.IsEffectivelyVisible && Workspace.Back()) return true;

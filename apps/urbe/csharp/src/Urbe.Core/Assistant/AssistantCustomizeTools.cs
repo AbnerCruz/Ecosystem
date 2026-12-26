@@ -97,7 +97,9 @@ public static class AssistantCustomizeTools
             Run = (_, host) =>
             {
                 var c = C(host);
-                var presets = string.Join(", ", LegacyCustomizeTheme.Presets.Select(p => p.Id + " (" + p.Name + (p.Light ? ", claro" : ", escuro") + ")"));
+                var presets = string.Join(", ", LegacyCustomizeTheme.Presets
+                    .Where(p => LegacyCustomize.Presets.Contains(p.Id))
+                    .Select(p => p.Id + " (" + p.Name + (p.Light ? ", claro" : ", escuro") + ")"));
                 var themes = c.SavedThemes.Count > 0 ? string.Join(", ", c.SavedThemes) : "nenhum";
                 return Task.FromResult(new AiToolOutput(SchemaText() + "\n\nTEMAS PRONTOS: " + presets + "\nFONTES: " + string.Join(", ", LegacyCustomize.Fonts) +
                     "\nTEMAS SALVOS: " + themes + "\n\nCONFIGURAÇÃO ATUAL:\n" + LegacyCustomize.Stringify(c.Current, 2)));

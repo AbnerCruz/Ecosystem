@@ -35,7 +35,10 @@ public sealed partial class HeadlessUiTests
         async Task OpenCreate()
         {
             if (!view.Explorer.IsVisible)
-                await Tap(view.Workspace.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Pastas"));
+            {
+                await Tap(Named(view.Workspace, "Menu de navegação"));
+                await Tap(Named(view.Workspace, "Pastas"));
+            }
             await Tap(view.Explorer.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Nova nota"));
             await UntilDialogSays(view, "Criar");
         }

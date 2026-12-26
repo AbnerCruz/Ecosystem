@@ -2,6 +2,13 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.87 — versão preparada anterior
+- Na primeira abertura, escolha uma pasta; o Numa cria sua própria pasta de dados. Pastas antigas são preservadas, com migração assistida e verificada.
+- Tabelas incluem uma representação portátil verificável, sem expor as credenciais ou a fila privada da conta.
+- Notas por modelo respeitam o cofre e o destino originais; campos literais e rascunhos de formulários ficam isolados.
+- A edição separada Conta Abi prepara o fluxo Conectar, ativação automática e reconexão ao mesmo cofre autenticado. Esta beta continua somente local e não habilita a Conta Abi.
+- A edição Conta Abi ainda exige seu próprio build, assinatura, distribuição e validação; nenhum lançamento é comprovado por estas notas.
+
 ## 2.0.0-beta.86 — versão preparada anterior
 - Corrigido cálculo de porcentagens; importação local preserva anexos de mesmo nome sem sobrescrever conteúdo; Publicações verifica imagens locais antes da exportação.
 - Beta local; a edição Conta Abi permanece separada.

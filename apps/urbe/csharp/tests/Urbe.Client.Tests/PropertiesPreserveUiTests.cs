@@ -50,10 +50,12 @@ public sealed partial class HeadlessUiTests
 
                 // one alias added by the form: only the aliases change
                 var panel = editor.Properties;
-                panel.Expand(true);
+                Assert.False(panel.IsVisible);
+                editor.ToggleContextProperties();
+                Assert.True(panel.IsVisible);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                var input = panel.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText == "adicionar");
+                var input = panel.GetVisualDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "aliases");
                 input.Focus();
                 input.Text = "P2";
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);

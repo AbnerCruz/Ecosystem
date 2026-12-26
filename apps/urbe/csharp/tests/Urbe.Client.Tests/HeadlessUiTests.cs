@@ -54,12 +54,16 @@ public sealed partial class HeadlessUiTests : IDisposable
             Assert.False(view.Workspace.ShowsSettingsButton);   // the sidebar has its own
             // UC-83: the sidebar starts with Favoritos and Recentes; Pastas folds it away and brings it back
             Assert.Contains(view.Explorer.GetLogicalDescendants().OfType<Button>(), b => Avalonia.Automation.AutomationProperties.GetName(b) == "Favoritos");
+            ClickNamed(view.Workspace, "Menu de navegação");
+            await Settle(window, view);
             ClickNamed(view.Workspace, "Pastas");
             await Settle(window, view);
             Assert.True(view.SidebarCollapsed);
             Assert.False(view.Explorer.IsVisible);
             Assert.True(view.Workspace.ShowsSettingsButton);
             Assert.True(view.Workspace.Bounds.Width > 1150);
+            ClickNamed(view.Workspace, "Menu de navegação");
+            await Settle(window, view);
             ClickNamed(view.Workspace, "Pastas");
             await Settle(window, view);
             Assert.False(view.SidebarCollapsed);
@@ -100,7 +104,7 @@ public sealed partial class HeadlessUiTests : IDisposable
         }, CancellationToken.None));
 
     [Fact]
-    public async Task Phone_UsesTheRadialMenuInPlaceOfTheDock() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public async Task Phone_UsesDrawerAndContextualLauncherInPlaceOfTheDock() => Assert.True(await Session.Dispatch<bool>(async () =>
         {
             var view = new MainView();
             var window = new Window { Width = 412, Height = 860, Content = view };
@@ -115,9 +119,12 @@ public sealed partial class HeadlessUiTests : IDisposable
             var dock = view.GetVisualDescendants().OfType<TextBlock>()
                 .Where(t => t.Text is "Notas" or "Grafos" or "Assistente" or "Cidade" && t.IsEffectivelyVisible && t.FindAncestorOfType<WorkspaceView>() is null).Select(t => t.Text).ToList();
             Assert.Empty(dock);   // CST-043: no tab bar; the radial menu in the corner holds Notas, Grafos and Assistente
-            Assert.True(view.Navigation.Trigger.IsEffectivelyVisible);
+            Assert.False(view.Navigation.Trigger.IsEffectivelyVisible);
             Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
             Assert.Equal("Notas", view.ActiveDestination);
+            ClickNamed(view.Workspace, "Menu de navegação");
+            await Settle(window, view);
+            Assert.True(Named(view.Workspace, "Assistente").IsEffectivelyVisible);
             ClickNamed(view.Workspace, "Pastas");
             await Settle(window, view);
             Assert.True(view.Explorer.IsVisible && view.Explorer.Overlaid);
@@ -403,13 +410,13 @@ public sealed partial class HeadlessUiTests : IDisposable
                 Assert.DoesNotContain("Abrindo suas notas…", texts);
                 Assert.Equal("Meu vault", view.Explorer.HomeTitle);
                 Assert.Equal("Atualizando…", view.Explorer.Status);
+                // nothing changes the vault meanwhile; a tapped note waits for the folder
+                ClickNamed(view.Workspace, "Novo");
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(view.Dialogs.IsOpen);
                 view.ShowNotes();
                 Dispatcher.UIThread.RunJobs();
                 Assert.Contains("Solta.md", view.Explorer.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
-                // nothing changes the vault meanwhile; a tapped note waits for the folder
-                ClickNamed(view.Workspace, "Novo projeto");
-                Dispatcher.UIThread.RunJobs();
-                Assert.False(view.Dialogs.IsOpen);
                 Assert.True(view.Explorer.TryEnterFolder("Projeto"));
                 Assert.True(view.Explorer.TryOpenNote("Projeto/Um.md"));
                 Dispatcher.UIThread.RunJobs();

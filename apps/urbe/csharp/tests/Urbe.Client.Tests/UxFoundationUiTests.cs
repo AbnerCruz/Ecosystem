@@ -119,7 +119,7 @@ public sealed partial class HeadlessUiTests
         Assert.True(view.Editor.IsVisible);
         Assert.Equal(1, view.Editor.Opacity);   // reduced motion in tests: the overlay is there at once
         // on a phone Visual/Fonte is one button (CST-105/106: the title needs the room)
-        foreach (var name in new[] { "Mudar para Fonte", "Mais ações", "Voltar" })
+        foreach (var name in new[] { "Mais ações", "Voltar" })
         {
             var b = Named(view.Editor, name);
             var p = Centre(b, window);
@@ -129,12 +129,12 @@ public sealed partial class HeadlessUiTests
             window.MouseUp(p, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
             Assert.False(UrbeMotion.ShowsPressed(b), name);
-            if (name == "Fonte") Assert.Equal(EditorMode.Fonte, view.Editor.Mode);   // the tap's effect is synchronous too
+
             if (name == "Mais ações")
             {
-                Assert.True(view.ActionSheet.IsOpen);   // UC-69: the note's actions rise in a bottom sheet
+                Assert.True(view.Dialogs.IsOpen);   // deliberate contextual actions sheet
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-                for (int i = 0; i < 20 && view.ActionSheet.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+                for (int i = 0; i < 20 && view.Dialogs.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
             }
         }
         for (int i = 0; i < 20 && view.Editor.IsVisible; i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }

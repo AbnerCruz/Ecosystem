@@ -25,10 +25,11 @@ public sealed partial class HeadlessUiTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var panel = editor.Properties;
+                Assert.False(panel.IsVisible);
+                editor.ToggleContextProperties();
                 Assert.True(panel.IsVisible);
                 // the frontmatter card of the Visual mode is not drawn twice: the form shows it
                 Assert.DoesNotContain(editor.Surface.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("urbe-embed"));
-                panel.Expand(true);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var texts = panel.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
@@ -39,7 +40,7 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "native-properties-form.png");
 
                 // a new alias, typed and confirmed with Enter, goes to the note's text (Visual)
-                var input = panel.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText == "adicionar");   // the aliases row comes first
+                var input = panel.GetVisualDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "aliases");
                 input.Focus();
                 input.Text = "Plano de ação";
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
@@ -71,7 +72,7 @@ public sealed partial class HeadlessUiTests
                 Assert.True(editor.Editor.IsReadOnly);
                 Snapshot(window, "native-reading-mode.png");
                 Assert.All(panel.GetVisualDescendants().OfType<TextBox>(), t => Assert.True(t.IsReadOnly));
-                Assert.DoesNotContain(panel.GetVisualDescendants().OfType<TextBox>(), t => t.PlaceholderText == "adicionar");
+                Assert.DoesNotContain(panel.GetVisualDescendants().OfType<TextBox>(), t => Avalonia.Automation.AutomationProperties.GetName(t) is "aliases" or "tags");
                 Assert.DoesNotContain(panel.GetVisualDescendants().OfType<Button>(), b => Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Remover", StringComparison.Ordinal) == true);
                 editor.SetMode(EditorMode.Visual);
                 Dispatcher.UIThread.RunJobs();

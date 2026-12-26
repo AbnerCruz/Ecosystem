@@ -21,6 +21,19 @@ public interface IAccountFileStorage : ISessionNoteStorage
 public static class ManagedNumaFolder
 {
     public sealed record Entry(string Id, string Name, bool Directory);
+
+    // Only the external-storage provider gives these display labels. The original
+    // opaque IDs and witnesses still authorize every file operation.
+    public static string DescribeExternalFolder(string documentId, params string[] descendants)
+    {
+        int split = documentId.IndexOf(':');
+        if (split <= 0) return string.Join(" / ", new[] { "Pasta escolhida" }.Concat(descendants));
+        var volume = documentId[..split];
+        var root = volume.Equals("primary", StringComparison.OrdinalIgnoreCase) ? "Armazenamento interno" : "Armazenamento externo";
+        var segments = documentId[(split + 1)..].Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(s => s is not ("." or "..") && !s.Any(char.IsControl));
+        return string.Join(" / ", new[] { root }.Concat(segments).Concat(descendants));
+    }
     public static Entry CreateFresh(Func<IReadOnlyList<Entry>> list, Func<string, string> create, string name)
     {
         var before = list().ToArray();

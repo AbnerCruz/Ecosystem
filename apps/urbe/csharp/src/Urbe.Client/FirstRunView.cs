@@ -16,7 +16,7 @@ public sealed class FirstRunView : Grid
 {
     private readonly StackPanel _body = new() { Spacing = 14, MaxWidth = 520, Margin = new Thickness(24, 40), VerticalAlignment = VerticalAlignment.Center };
     private int _step;
-    private bool _connecting, _connectionFailed;
+    private bool _connecting, _connectionFailed, _picking;
     internal bool IsConnectingAccount => _connecting;
 
     /// <summary>Escolher pasta: the host opens the folder picker; true when a vault was opened.</summary>
@@ -25,6 +25,14 @@ public sealed class FirstRunView : Grid
     public Func<Task<bool>>? ConnectAccount { get; set; }
     public Func<Task<bool>>? OpenExistingFolder { get; set; }
     public Func<bool>? ConnectionPending { get; set; }
+    public Func<bool>? AccountConnected { get; set; }
+    public Func<string?>? SelectedFolder { get; set; }
+    public Func<Task<bool>>? ChangeFolder { get; set; }
+    public bool CreatesManagedFolder { get; set; }
+    internal void RefreshAccountSetup()
+    {
+        if (IsVisible && _step == 1 && !_connecting && ConnectAccount != null) Show(1);
+    }
     /// <summary>A theme chosen (its id); the host saves it in Personalização/tema.json.</summary>
     public Func<string, Task>? ChooseTheme { get; set; }
     /// <summary>Done: true when the person asked to connect a model now.</summary>
@@ -57,16 +65,17 @@ public sealed class FirstRunView : Grid
         {
             case 0:
                 Title("Bem-vindo ao Numa");
-                Text(ConnectAccount is null ? "Suas notas são arquivos Markdown numa pasta sua, que você pode abrir em qualquer programa. Escolha a pasta das notas, ou crie uma nova pelo seletor." : "Escolha onde guardar seus arquivos. O Numa criará sua própria pasta nesse local.");
-                if (RestoreBackup is { } restore)
-                {
-                    Text("Já usa a beta? Mantenha o app e a pasta original. Restaure o ZIP em uma pasta vazia separada e confira a cópia antes de mudar.");
-                    Buttons(("Restaurar backup (.zip)", false, restore));
-                }
+                Text(ConnectAccount is null ? "Escolha uma pasta para suas notas Markdown. Os arquivos são seus e podem ser abertos em outros programas." : CreatesManagedFolder ? "Escolha onde guardar seus arquivos. O Numa criará Numa/Local nesse local." : "Escolha onde guardar seus arquivos. Eles ficam no aparelho.");
                 async Task PickFolder()
                 {
-                    if (ChooseFolder is not null && await ChooseFolder()) Show(1);
+                    if (_picking || ChooseFolder is not { } choose) return;
+                    _picking = true; Show(0);
+                    bool chosen = false;
+                    try { chosen = await choose(); }
+                    finally { _picking = false; }
+                    Show(chosen ? 1 : 0);
                 }
+                if (_picking) Text("Aguardando escolha da pasta…");
                 if (ConnectAccount is null) Buttons(("Escolher pasta", true, PickFolder), ("Agora não", false, () => { Finish(false); return Task.CompletedTask; }));
                 else
                 {
@@ -80,16 +89,29 @@ public sealed class FirstRunView : Grid
                         }));
                     }
                 }
+                if (RestoreBackup is { } restore)
+                {
+                    Text("Já usa outra versão? Mantenha a pasta original e restaure o ZIP em uma pasta vazia.");
+                    Buttons(("Restaurar backup (.zip)", false, restore));
+                }
                 break;
             case 1 when ConnectAccount is not null:
                 Title("Conectar à Conta Abi");
-                Text("Entre com sua Conta Abi para manter seus arquivos sincronizados entre aparelhos. Sem internet, você continua trabalhando na pasta do Numa.");
+                if (SelectedFolder?.Invoke() is { Length: > 0 } location) FolderCard(location);
+                Text("Use a mesma Conta Abi. A sincronização é automática e você pode editar offline.");
+                Text("O que você criou antes de conectar fica em Local. Você escolhe se quer copiar.");
                 if (_connecting) Text("Conectando…");
+                else if (ConnectionPending?.Invoke() == true)
+                    Text("Conta conectada. O cofre será preparado automaticamente assim que o serviço estiver disponível.");
                 else if (_connectionFailed)
-                    Text(ConnectionPending?.Invoke() == true
-                        ? "Conta conectada. A sincronização será tentada quando a rede voltar. As notas desta pasta local continuam locais."
+                    Text(AccountConnected?.Invoke() == true
+                        ? "Conta conectada, mas o cofre não foi confirmado. Seus arquivos continuam locais."
                         : "Não foi possível conectar. Seus arquivos continuam na pasta escolhida.");
-                Buttons(("Conectar", true, ConnectAsync), ("Continuar offline", false, () => { if (!_connecting) Finish(false); return Task.CompletedTask; }));
+                if (ConnectionPending?.Invoke() != true)
+                    Buttons(("Conectar", true, ConnectAsync), ("Continuar offline", false, () => { if (!_connecting) Finish(false); return Task.CompletedTask; }));
+                else Buttons(("Continuar offline", true, () => { Finish(false); return Task.CompletedTask; }));
+
+
                 break;
             case 1:
                 Title("Aparência");
@@ -108,7 +130,7 @@ public sealed class FirstRunView : Grid
                             Children = { new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = UrbeTheme.Brush(accent) }, new TextBlock { Text = name, Foreground = UrbeTheme.Brush(text), VerticalAlignment = VerticalAlignment.Center } }
                         },
                         Background = UrbeTheme.Brush(bg), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line2), BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8), Margin = new Thickness(0, 0, 8, 8), MinHeight = 44
+                        CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8), Margin = new Thickness(0, 0, 8, 8), MinHeight = 48
                     };
                     AutomationProperties.SetName(chip, "Tema " + name);
                     var theme = id;
@@ -153,23 +175,52 @@ public sealed class FirstRunView : Grid
     }
 
     private void Title(string text) =>
-        _body.Children.Add(new TextBlock { Text = text, FontSize = 28, FontWeight = FontWeight.Bold, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
+        _body.Children.Add(new TextBlock { Text = text, FontSize = 30, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.Bold, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
 
     private void Text(string text) =>
         _body.Children.Add(new TextBlock { Text = text, FontSize = UrbeTokens.Type.Body.Size, TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), LineHeight = 24 });
 
+    private void FolderCard(string location)
+    {
+        var caption = new TextBlock { Text = "Pasta escolhida no aparelho", FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.SemiBold,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
+        var path = new TextBlock { Text = location, FontSize = UrbeTokens.Type.Callout.Size, TextWrapping = TextWrapping.Wrap,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text) };
+        var content = new StackPanel { Spacing = 6, Children = { caption, path } };
+        if (ChangeFolder is { } change && AccountConnected?.Invoke() != true && ConnectionPending?.Invoke() != true)
+        {
+            var link = new Button
+            {
+                Content = new TextBlock { Text = "Escolher outra pasta", FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) },
+                IsEnabled = !_picking && !_connecting, Height = 44, Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, BorderThickness = new Thickness(0)
+            };
+            AutomationProperties.SetName(link, "Escolher outra pasta");
+            link.Click += async (_, _) =>
+            {
+                if (_picking || _connecting) return;
+                _picking = true; Show(1);
+                try { await change(); }
+                finally { _picking = false; Show(1); }
+            };
+            content.Children.Add(link);
+        }
+        _body.Children.Add(new Border { Background = UrbeTheme.Brush(UrbeTheme.Surface), CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(14), Child = content });
+    }
+
     private void Buttons(params (string Label, bool Primary, Func<Task> Run)[] buttons)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
+        var row = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
         foreach (var (label, primary, run) in buttons)
         {
-            var b = new Button
+            var b = new Ui.UrbeButton(label, primary ? Ui.ButtonKind.Primary : Ui.ButtonKind.Ghost)
             {
-                Content = label, IsEnabled = !_connecting, MinHeight = 46, Padding = new Thickness(18, 10), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), FontSize = UrbeTokens.Type.Callout.Size,
-                Background = primary ? UrbeTheme.Brush(UrbeTheme.Accent) : UrbeTheme.Brush(UrbeTheme.Surface2),
-                Foreground = primary ? UrbeTheme.Brush(UrbeTheme.Bg) : UrbeTheme.Brush(UrbeTheme.Text)
+                IsEnabled = !_connecting && !_picking, HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Center
             };
-            AutomationProperties.SetName(b, label);
+            b.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+                Foreground = b.Foreground, Margin = new Thickness(0, 8) };
             b.Click += async (_, _) => await run();
             row.Children.Add(b);
         }

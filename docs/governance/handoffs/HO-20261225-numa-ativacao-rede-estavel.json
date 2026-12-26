@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-numa-ativacao-rede-estavel",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-25T23:39:45Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent",
+    "session": "ECO-1107 · retomada da ativação"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-numa-ativacao-rede-estavel-1225",
+  "base_commit": "90fc0566c338f0439277c1909374fe5866ccc709",
+  "commit": "7b470ea331e60ea8a3f2d198c9da3b138df2ec7c",
+  "pr": null,
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility"
+    ],
+    "reason": "Ativação autenticada do cofre privado. Escopo e idempotência originais preservados, sem nova permissão ou alteração do servidor."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountFirstRunUiTests.cs"
+  ],
+  "work_completed": [
+    "Extração funcional da V5 sem layout. Após Conectar, só uma falha temporária na ativação da mesma sessão, conta e pasta agenda retomada com a rede disponível e o app em primeiro plano.",
+    "A intenção continua em memória. O mesmo fluxo autenticado revalida a ativação. Trocar pasta, sair, recusa definitiva ou sucesso impedem novo POST dessa intenção.",
+    "Notas e versão da beta local seguem o preparo oficial. Não há emissão da edição com Conta Abi nem alteração do canal. G2 dispensado para implementação em branch pela ordem de 10/12 na #1107."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Client.Tests Release, perfil de identidade, SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Build local sem erros ou avisos com Ecosystem.Identity.Client 0.1.0 verificado.",
+      "tested_commit": "7b470ea331e60ea8a3f2d198c9da3b138df2ec7c"
+    },
+    {
+      "check": "AccountFirstRun_NetworkReturnRetriesOnlyOriginalAuthenticatedSelection",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Antes, 1 falha em 4 na main com o novo teste. Depois, 4/4 na interface Avalonia headless. Pasta escolhida, Conectar, 503, retomada com ou sem mudança de rede. A recusa 403 encerra a intenção e a troca de pasta cancela a retomada. Uma abertura de navegador sintético.",
+      "tested_commit": "7b470ea331e60ea8a3f2d198c9da3b138df2ec7c"
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1/1 com beta.88 preparada. O preparo de lifecycle.py sobre a base atual identifica somente urbe e conserva o estágio.",
+      "tested_commit": "7b470ea331e60ea8a3f2d198c9da3b138df2ec7c"
+    }
+  ],
+  "known_issues": [
+    "Sem Android instalado, SAF, login real, dois aparelhos ou servidor de produção neste recorte. O transporte e a identidade da prova foram sintéticos.",
+    "A edição Conta Abi requer build privado da main revisada, assinatura sob custódia e validação antes da distribuição. Esta PR não publica APK."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Manter em rascunho até a revisão conjunta solicitada. Evitar reaplicar os mesmos trechos da V5. O integrador oficial prepara a beta local ao promover."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/responses/DEC-0080.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente o servidor confirma o vínculo. Um sinal de rede não autoriza a conta."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Bases, escopo, provas e próximo passo preservados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Ativação explícita vinculada à sessão e pasta de origem. Uma recusa não é tentada novamente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Headless e provider sintético não são aparelho nem prova do servidor."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Resultados focais e gates pendentes descritos sem alegar S1 concluído."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Alterações internas do Numa, sem dependência entre Products ou extração de componente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-ativacao-cofre",
+      "status": "product-specific",
+      "rationale": "Reutiliza a intenção e a ativação de cofre do cliente Numa, sem outro serviço, SDK ou alteração de contrato."
+    }
+  ]
+}

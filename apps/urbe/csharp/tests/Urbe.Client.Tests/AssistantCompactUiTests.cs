@@ -63,7 +63,12 @@ public sealed partial class HeadlessUiTests
 
                 panel.DismissCompact();
                 Assert.False(view.AssistantMini.IsVisible);
-                Assert.True(view.Navigation.IsVisible);   // CST-043: on a phone the radial menu has the corner
+                Assert.False(view.AssistantLauncher.IsVisible);
+                Click(Named(view.Workspace, "Menu de navegação"));
+                await Settle(window, view);
+                Click(Named(view.Workspace, "Assistente"));
+                await Settle(window, view);
+                Assert.True(panel.IsVisible);
                 return true;
             }
             finally

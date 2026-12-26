@@ -27,6 +27,10 @@ public sealed class TouchIntent
     private static readonly AttachedProperty<TouchIntent?> IntentProperty =
         AvaloniaProperty.RegisterAttached<ScrollViewer, TouchIntent?>("TouchIntent", typeof(TouchIntent));
 
+    private readonly bool _horizontal;
+    public TouchIntent(bool horizontal = false) => _horizontal = horizontal;
+    private double Offset(ScrollViewer scroll) => _horizontal ? scroll.Offset.X : scroll.Offset.Y;
+
     private long _lastMoveMs = long.MinValue / 2;
     private double _pressOffset;
     private bool _stopper;
@@ -51,16 +55,16 @@ public sealed class TouchIntent
     public bool Allows(double offset) => !_stopper && Math.Abs(offset - _pressOffset) < Slop;
 
     /// <summary>Watches <paramref name="scroll"/>; <paramref name="movedByApp"/> tells the app's own scrolling apart.</summary>
-    public static TouchIntent Attach(ScrollViewer scroll, Func<bool>? movedByApp = null)
+    public static TouchIntent Attach(ScrollViewer scroll, Func<bool>? movedByApp = null, bool horizontal = false)
     {
-        var intent = new TouchIntent();
+        var intent = new TouchIntent(horizontal);
         scroll.SetValue(IntentProperty, intent);
         scroll.ScrollChanged += (_, e) =>
         {
-            if (Math.Abs(e.OffsetDelta.Y) > .01 && movedByApp?.Invoke() != true) intent.Moved(Environment.TickCount64);
+            if (Math.Abs(horizontal ? e.OffsetDelta.X : e.OffsetDelta.Y) > .01 && movedByApp?.Invoke() != true) intent.Moved(Environment.TickCount64);
         };
         scroll.AddHandler(InputElement.PointerPressedEvent,
-            (_, e) => intent.Press(e.Pointer.Type == PointerType.Touch, scroll.Offset.Y, Environment.TickCount64),
+            (_, e) => intent.Press(e.Pointer.Type == PointerType.Touch, intent.Offset(scroll), Environment.TickCount64),
             RoutingStrategies.Tunnel, handledEventsToo: true);
         return intent;
     }
@@ -79,5 +83,5 @@ public sealed class TouchIntent
     /// screen (a list rebuilt while scrolling) never is.
     /// </summary>
     public static bool IsIntended(Visual visual) =>
-        visual.IsAttachedToVisualTree() && (Of(visual) is not { } o || o.Intent.Allows(o.Scroll.Offset.Y));
+        visual.IsAttachedToVisualTree() && (Of(visual) is not { } o || o.Intent.Allows(o.Intent.Offset(o.Scroll)));
 }

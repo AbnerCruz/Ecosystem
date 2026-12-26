@@ -21,7 +21,7 @@ public sealed partial class HeadlessUiTests
     private static string Name(Control c) => Avalonia.Automation.AutomationProperties.GetName(c) ?? "";
 
     [Fact]
-    public async Task RadialNav_ReplacesTheTabsOnPhone() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public async Task RadialNav_AvailableInExplorerOverlayWithoutDuplicateLauncher() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var view = new MainView();
         var window = new Window { Width = 360, Height = 760, Content = view };
@@ -30,10 +30,11 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
+            view.ShowNotes(); await Settle(window, view);
             var nav = view.Navigation;
             // no tab bar: Notas/Grafos are not on the screen until the menu opens
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(),
-                t => t.Text is "Notas" or "Grafos" && t.IsEffectivelyVisible && t.FindAncestorOfType<WorkspaceView>() is null);
+                t => t.Text is "Notas" or "Grafos" && t.IsEffectivelyVisible && t.FindAncestorOfType<WorkspaceView>() is null && t.FindAncestorOfType<NotesExplorer>() is null);
             Assert.False(view.AssistantLauncher.IsEffectivelyVisible);   // one round button, not two
             var trigger = nav.Trigger;
             Assert.True(trigger.IsEffectivelyVisible);
@@ -112,6 +113,7 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
+            view.ShowNotes(); await Settle(window, view);
             var nav = view.Navigation;
             var start = nav.Trigger.TranslatePoint(new Point(28, 28), window)!.Value;
             window.MouseDown(start, MouseButton.Left);
@@ -150,7 +152,7 @@ public sealed partial class HeadlessUiTests
             window.MouseUp(new Point(2, 300), MouseButton.Left);
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.False(view.Explorer.Overlaid);
+            Assert.True(view.Explorer.Overlaid);
             Assert.False(view.Dialogs.IsOpen);
 
             // a plain tap opens and keeps it open (for those who look before choosing)
@@ -175,7 +177,8 @@ public sealed partial class HeadlessUiTests
             await view.LoadAsync(TutorialNotes.Load());
             view.OpenNoteByPath("Tutorial/Comece aqui.md");
             // writing in Fonte (focus, keyboard up): the menu leaves the text alone
-            view.Editor.SetMode(EditorMode.Fonte);
+            view.Editor.ToggleContextMode();
+            Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
             view.Editor.Editor.Focus();
             await Settle(window, view);
             Assert.False(view.Navigation.IsVisible);
@@ -189,6 +192,7 @@ public sealed partial class HeadlessUiTests
             {
                 window.Width = width;
                 await Settle(window, view);
+                Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
                 Assert.True(view.Navigation.Trigger.IsEffectivelyVisible);
                 Assert.True(chip.IsEffectivelyVisible);
                 Assert.Equal(Dock.Right, DockPanel.GetDock(chip));
@@ -233,6 +237,7 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             var chip = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => Name(b).StartsWith("Modo edição:", StringComparison.Ordinal));
             Rect At(Control c) => new(c.TranslatePoint(default, window)!.Value, c.Bounds.Size);
+            view.Editor.ToggleContextMode();   // select the editing controls before checking their geometry
             var sizes = new (double W, double H)[] { (320, 640), (360, 760), (412, 900), (640, 360), (760, 412), (900, 412), (1100, 800), (1280, 720), (1920, 1080) };
             foreach (var mode in new[] { EditorMode.Visual, EditorMode.Fonte })
                 foreach (var (w, h) in sizes)
@@ -280,14 +285,26 @@ public sealed partial class HeadlessUiTests
             view.Editor.Open(new CityNote("Tutorial/Comece aqui.md", TutorialNotes.Load().First(n => n.Path == "Tutorial/Comece aqui.md").Content));
             await Settle(window, view);
             var nav = view.Navigation;
-            Assert.True(nav.Trigger.IsEffectivelyVisible);
-            nav.Open();
-            nav.Items.First(i => Name(i) == "Notas").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.False(nav.Trigger.IsEffectivelyVisible);
+            var more = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Pastas");
             await Settle(window, view);
             Assert.True(view.NotesOverEditor);          // the notes come over the note, which stays open behind
             Assert.True(view.Editor.IsVisible);
             Assert.True(view.HandleSystemBack());
             Assert.False(view.NotesOverEditor);
+            await Settle(window, view);
+            Assert.False(nav.Trigger.IsEffectivelyVisible);
+            Click(more);
+            await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Editar fonte");
+            await Settle(window, view);
+            Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
+            Assert.True(nav.Trigger.IsEffectivelyVisible);
 
             window.Width = 1100;
             await Settle(window, view);

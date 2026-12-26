@@ -472,8 +472,9 @@ public sealed partial class HeadlessUiTests
             var more = view.Editor.GetLogicalDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Mais ações");
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Pump(window);
-            Assert.True(view.ActionSheet.IsOpen);
+            Assert.True(view.Dialogs.IsOpen);
             Snapshot(window, "editor-more.png");
+            await OpenFullEditorActionSheetAsync(view);
             window.Close();
             return true;
         }, CancellationToken.None));

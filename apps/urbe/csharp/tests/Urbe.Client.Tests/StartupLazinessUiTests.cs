@@ -26,7 +26,7 @@ public sealed partial class HeadlessUiTests
             await view.Editor.BackAsync();
             Dispatcher.UIThread.RunJobs();
             Assert.False(view.AssistantCreated);
-            view.Navigation.Items.First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Assistente")
+            view.AssistantLauncher
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.True(view.AssistantCreated);

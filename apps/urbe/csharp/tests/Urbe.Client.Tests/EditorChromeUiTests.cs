@@ -30,7 +30,7 @@ public sealed partial class HeadlessUiTests
             Snapshot(window, "native-explorer-phone.png");
             // the Área de trabalho is the base (DEC-0053) and has Configurações; the Explorer is its drawer, with Nova
             // nota, Mais opções, Configurações and Fechar; settings.js menu
-            Assert.Contains(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && ToolTip.GetTip(b) as string == "Configurações");
+            Assert.Contains(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && ToolTip.GetTip(b) as string == "Menu de navegação");
             view.ShowNotes();
             await Settle(window, view);
             var tops = view.Explorer.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Height == 44)
@@ -113,5 +113,10 @@ public sealed partial class HeadlessUiTests
         {
             try { Directory.Delete(dir, true); } catch (IOException) { }
         }
+    }
+    private static async Task OpenFullEditorActionSheetAsync(MainView view)
+    {
+        ClickButtonWithText(view.Dialogs, "Ações da nota");
+        await UiWait.UntilAsync(() => view.ActionSheet.IsOpen, "ações da nota", 4000, () => Dispatcher.UIThread.RunJobs());
     }
 }

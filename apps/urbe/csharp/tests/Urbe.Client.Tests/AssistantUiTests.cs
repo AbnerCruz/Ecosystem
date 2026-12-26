@@ -181,6 +181,8 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(original, File.ReadAllText(Path.Combine(vault, "Comece.md")));
                 Assert.True(panel.Conversation.Runs.Last().Reverted);
 
+                var originalTheme = (string?)view.Customization.Config["tema"];
+                Assert.Equal("abi", originalTheme);
                 // appearance: set_appearance writes Personalização/tema.json (after the approval) and applies it; Desfazer takes it away
                 model.Chats.Enqueue(Sse(
                     """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_2","function":{"name":"set_appearance","arguments":"{\"config\":{\"tema\":\"sepia\"}}"}}]}}]}""",
@@ -197,7 +199,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("sepia", (string?)view.Customization.Config["tema"]);
                 await panel.UndoLastAsync(confirmed: true);
                 Assert.False(File.Exists(Path.Combine(vault, "Personalização", "tema.json")));   // it did not exist: back to the trash
-                Assert.Equal("escuro", (string?)view.Customization.Config["tema"]);
+                Assert.Equal(originalTheme, (string?)view.Customization.Config["tema"]);
 
                 // the conversation and the key stay in the app's data, never in the vault
                 Assert.NotEmpty(Directory.GetFiles(UrbeApp.AssistantFolder!, "conversa-*.json"));

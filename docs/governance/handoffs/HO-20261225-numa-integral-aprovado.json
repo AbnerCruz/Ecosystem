@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "category": "HANDOFF",
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "branch": "codex/s1-numa-ativacao-rede-estavel-1225",
+  "base_commit": "90fc0566c338f0439277c1909374fe5866ccc709",
+  "state": "review",
+  "blockers": [
+    "A política de canal já foi decidida. Manter este PR em rascunho até a integração de #1263 e a reavaliação do combinado."
+  ],
+  "message_id": "HO-20261225-numa-integral-aprovado",
+  "timestamp": "2026-12-26T00:54:18Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "commit": "afc231eaa2b4e4af1a9b70025ea6441dda4d17f6",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1261",
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Cofre, indicação de sincronização e arquivos locais. Preserva as autoridades existentes, sem alterar políticas, assinaturas, canal ou estágio."
+  },
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidVaultStorage.Managed.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/Customization.cs",
+    "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ExplorerState.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FirstRunView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/FolderVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/IUrbeVaultStorage.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AndroidBack.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Area.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Assistant.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.FirstRun.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Navigation.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/ManagedNumaFolder.cs",
+    "apps/urbe/csharp/src/Urbe.Client/PropertiesPanel.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TouchIntent.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeTokens.cs",
+    "apps/urbe/csharp/src/Urbe.Client/WorkspaceView.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Assistant/AssistantCustomizeTools.cs",
+    "apps/urbe/csharp/src/Urbe.Core/LegacyCustomize.cs",
+    "apps/urbe/csharp/src/Urbe.Core/LegacyCustomizeTheme.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountAttachmentUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountFirstRunFinalUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountFirstRunUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AccountNoteStatusUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantCompactUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantContextualUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ClockInEditorUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ConnectionsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorChromeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorLeaveTimingUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorRedesignUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/FirstRunBackupUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.Customize.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/LiveHtmlPreviewUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManagedAccountWorkspaceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ProjectTagsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PropertiesPreserveUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/PropertiesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/RadialNavUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/RenameUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/SemanticRenameUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ShareUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/StartupLazinessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataCreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/UxFoundationUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/LegacyCustomizeThemeOracleTests.cs",
+    "apps/urbe/csharp/tools/android-e2e.sh",
+    "docs/governance/handoffs/HO-20261225-numa-ativacao-rede-estavel.json",
+    "docs/governance/handoffs/HO-20261225-numa-integral-aprovado.json",
+    "tests/android/urbe-update-preserve.sh"
+  ],
+  "work_completed": [
+    "Reunião no #1261 da interface do Numa aprovada pelo proprietário em 25/12/2026 BRT com a seleção de pasta, Conectar, indicação de Sync e retomada. A aprovação visual não altera estágio nem autoriza publicação intermediária. Dispensa de G2 para iniciar na #1107 mantida.",
+    "Código e testes na árvore 04272ac7a6d2539a283c1ae82e5e1031f0cec721. O delta em relação a e53deea5 preserva a retomada única e as quatro combinações de rede e pasta. O rótulo da pasta não fornece acesso. Não há nova permissão, login implícito ou troca de perfil de distribuição.",
+    "Preservados o tema nativo e a tela aprovada. O vocabulário do contrato anterior continua igual. A sonda do editor ancora o título sem extensão no botão de renomear e mantém o nome de arquivo para a prévia anterior.",
+    "Os testes acompanham o menu, a expansão persistente de pastas, os controles contextuais e o tema Abi. O leitor de persistência aguarda o conteúdo gravado. Os valores da tipografia e da paleta de código são idênticos aos da interface aprovada."
+  ],
+  "verification": [
+    {
+      "check": "Integridade da reconciliação e limites do diff",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "210137cd03bf7fa04036c7e69ac06db09ca6fe52",
+      "evidence": "SHA-256 do patch sobre e53deea5 b6a6010590af16968fbd6acfa494fc79c01fa5d10a06131bd63bec9755a0a52a. git write-tree confere com a árvore revisada. Patch completo 211c48fe8caaacef8e138c6ab6f54d2d1a61a38b7bf95ab002d1a4b81dcfa93f conferido com git apply --reverse --check. git diff --check passou. Delta de código restrito a 43 arquivos C# do Numa."
+    },
+    {
+      "check": "Paleta, compatibilidade de nomes e localização no XML do emulador",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "06924c6483c2d2305c07db61a04ccabee1ede1bf",
+      "evidence": "No .NET 10 com as duas classes reais, a normalização de abi e a cor de fundo foram preservadas, com a lista e a mensagem original. As duas sondas localizaram o corpo em 307,615 no 07-nota-original.xml do artefato 17880892094, run 51869077059. Ambas recusaram uma tela com o nome somente na lista. bash -n passou. A jornada Android após o toque ainda depende do CI."
+    },
+    {
+      "check": "Falhas de Urbe.Client.Tests no job 160367249631",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "afc231eaa2b4e4af1a9b70025ea6441dda4d17f6",
+      "evidence": "Release .NET 10 no Linux, xUnit -method por nome das 20 falhas de 488e8f5c. Quinze passaram na primeira execução. Nos cinco restantes, corrigidas as interações com propriedades, assistente compacto, navegação e leitura do arquivo gerado. Apenas esses cinco foram reexecutados e passaram. Sem nova execução completa local. Cores e tamanhos literais 60/136 sob limites inalterados de 69/139. git diff --check passou."
+    },
+    {
+      "check": "CI da composição completa",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O job Android 160367249349 de 488e8f5c passou. Aguardar os checks independentes do head corrigido. A prévia não valida a edição Conta Abi."
+    }
+  ],
+  "known_issues": [
+    "Provas anteriores da equipe em Avalonia headless e identidade sintética. Sem repetir os quatro casos e sem declarar prova Android. Falta validar pasta SAF e fila após reiniciar offline, volta da rede em primeiro plano e entrega única no segundo aparelho.",
+    "A main anterior à DEC-0081 ainda enfileira a beta local. Aguardar integração de #1263 e reavaliação do combinado. Emissão da Conta Abi separada."
+  ],
+  "next_actions": [
+    "Aguardar checks e integração de #1263. Reavaliar canal e validações oficiais antes de tirar do rascunho."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/responses/DEC-0080.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/urbe/AGENTS.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0079.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mantido o manifesto de versão da primeira parte do PR."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Commit, autoria, limites e evidências documentados."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Preserva os contratos e a autorização de ativação explícita."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Canal local distinto da edição Conta Abi."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem novas permissões. Seleção e autorização são verificações distintas."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Experiência sintética não equivale a aparelho."
+    },
+    {
+      "id": "NN-019",
+      "evidence": "IDs e canais Android permanecem distintos."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "numa-first-run-workspace",
+      "status": "product-specific",
+      "rationale": "Integra o editor, a escolha de pasta e a conta no fluxo existente do Numa, sem extrair runtime ou serviço."
+    }
+  ]
+}

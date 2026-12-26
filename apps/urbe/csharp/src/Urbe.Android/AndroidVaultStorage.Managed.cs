@@ -18,6 +18,28 @@ public sealed partial class AndroidVaultStorage
     private static ManagedScope? ReadManagedPreference() =>
         Preferences.GetString(ManagedPreferenceKey, null) is { } json
             ? JsonSerializer.Deserialize<ManagedScope>(json) ?? throw new IOException("Seleção Numa inválida.") : null;
+    public string? VaultDisplayPath
+    {
+        get
+        {
+            if (!IsConnected) return null;
+            try
+            {
+                if ((_fixedScope ?? _managedLocalScope) is { } managed)
+                {
+                    var parent = AndroidUri.Parse(managed.ParentGrant);
+                    if (parent?.Authority == "com.android.externalstorage.documents" && DocumentsContract.GetTreeDocumentId(parent) is { } id)
+                        return ManagedNumaFolder.DescribeExternalFolder(id, ContainerName, managed.ChildName);
+                    return "Pasta escolhida / " + ContainerName + " / " + managed.ChildName;
+                }
+                if (_tree?.Authority == "com.android.externalstorage.documents" && DocumentsContract.IsTreeUri(_tree) &&
+                    DocumentsContract.GetTreeDocumentId(_tree) is { } ordinary)
+                    return ManagedNumaFolder.DescribeExternalFolder(ordinary);
+            }
+            catch (Java.Lang.Exception) { /* Never expose a raw URI or derive permissions from a label. */ }
+            try { return VaultName; } catch (IOException) { return null; }
+        }
+    }
     public string? ManagedContentSelection => _fixedScope is { } scope ? JsonSerializer.Serialize(scope) : null;
     public bool HasManagedNumaFolder => _fixedScope == null && _tree != null &&
         _managedLocalScope is { } local && ValidateScope(local).Equals(_tree);

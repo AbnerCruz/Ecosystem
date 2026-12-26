@@ -1,3 +1,25 @@
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Verificações da interface aprovada
+
+- As 20 falhas portáteis do job 160367249631 tiveram resultado focal positivo no Linux. A árvore mantém o projeto como destino ao expandir uma subpasta. As provas usam menus contextuais e exigem conteúdo gravado, modo de leitura intacto e retorno do tema após desfazer.
+- As 16 cores de código e os tamanhos migrados para UrbeTokens mantêm seus valores. Limites originais preservados. Aguardar CI e política de canal do #1263 antes de encaminhar o rascunho.
+
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Compatibilidade da candidata aprovada
+
+- Tema Abi preservado. A forma antiga do esquema e das mensagens permanece compatível. No XML do emulador, o seletor encontrou o bloco pelo título visível Abertura após o botão de renomear, sem confundir a lista com o editor.
+- Aguardar o CI deste head e a integração da política #1263 antes de encaminhar o rascunho. Sem emissão.
+
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Numa aprovado para a primeira versão pública
+
+- Reuni a interface aprovada, a escolha da pasta, Conectar e o tratamento de falha transitória no mesmo histórico. Árvore de código `04272ac7` em `210137cd`, idêntica à candidata revisada. O aceite visual se limita ao Numa.
+- Revi o delta, caminhos locais, guardas de sessão e revisão. Mantive os quatro casos de retomada. As provas anteriores de interface são headless com dados sintéticos. Ainda faltam SAF, reinício offline e dois aparelhos com a edição Conta Abi assinada.
+- Rascunho para CI. A integração enfileira a beta local preparada. Aguardar decisão sobre os canais antes de marcar pronto. Não houve emissão, assinatura ou distribuição.
+
+### 2026-12-25 — Codex e Astra — ECO-1107 · Ativação com rede estável
+
+- Extraímos o tratamento de falha transitória da V5 sem incorporar as telas. Depois de Conectar, a tentativa autenticada permanece vinculada à mesma pasta e conta enquanto o app está em primeiro plano. Troca de pasta ou recusa encerra a tentativa.
+- Na interface portátil da main 90fc0566, o novo caso de 503 com a mesma rede falhou. Após o ajuste passaram os quatro casos de rede e pasta, inclusive a recusa 403, e a conferência das notas da beta preparada. A identidade e o servidor eram sintéticos.
+- Rascunho para revisão conjunta. A edição Conta Abi ainda exige build e assinatura próprios. Não houve distribuição nem validação de SAF, reinício offline ou dois dispositivos Android.
+
 ### 2026-12-22 — Codex — ECO-1107 U1-D · Cópia para a Conta Abi e conflitos
 
 - A cópia de dados locais exige confirmação no cofre vinculado. O mesmo despachante leva anexos em blocos verificados, a primeira transação de tabelas e as revisões de nota, inclusive renomeação e exclusão.

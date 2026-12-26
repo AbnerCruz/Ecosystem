@@ -255,6 +255,8 @@ public sealed partial class MainView : Grid
         // a publication opens where it is made: the Estúdio, not its JSON (#956)
         if (IsPublication(path)) { _ = OpenPublicationAsync(path); return; }
         CloseNotesOverEditor();
+        if (_store?.Get(path) is { } opened) ExplorerState.TouchRecent(opened.Id);
+        RefreshWorkspaceRecents();
         Editor.Open(new CityNote(path, _contents.GetValueOrDefault(path, "")));
     }
 
@@ -300,11 +302,13 @@ public sealed partial class MainView : Grid
     /// </summary>
     public void ShowNotesOverEditor()
     {
+        if (Editor.IsVisible) Editor.CaptureContextPlace();
         Explorer.ShowTrash(null);
         RefreshNotes();
         Explorer.Overlaid = true;
         Explorer.ZIndex = 1;
         PlaceSidebar();
+        UpdateFloatingNav();
         // a phone's drawer slides in from the left (UX.md P6)
         if (!SidebarDocked) Ui.UrbeMotion.Enter(Explorer, dx: -24, dy: 0);
     }
@@ -318,6 +322,8 @@ public sealed partial class MainView : Grid
         Explorer.Overlaid = false;
         Explorer.ZIndex = 0;
         PlaceSidebar();
+        UpdateFloatingNav();
+        Editor.RestoreContextPlace();
     }
 
     /// <summary>True while Notas is shown over the open editor.</summary>
@@ -498,7 +504,11 @@ public sealed partial class MainView : Grid
         Explorer.Status = snapshot.IsReadOnly ? "Somente leitura" : null;
         // v23Atualizar: the brand is Disco.cidade (the vault folder's name), 'Urbe' without one
         Explorer.HomeTitle = _vault?.VaultName is { Length: > 0 } folder ? folder : "Urbe";
+        #if NUMA_IDENTITY_PILOT
+        if (CanConnectAccountOnboarding && (_vault is IManagedNumaFolderHost || _workspace != null)) Explorer.HomeTitle = "Numa";
+#endif
         Workspace.Title = Explorer.HomeTitle;
+        UpdateAccountPresentation();
         // a note tapped while the folder was read opens now, instead of the last session's
         if (TakeOpenWhenRead() is { } tapped) OpenFromNotes(new CityNote(tapped, _contents[tapped]));
         else if (restoreSession) RestoreSession();
@@ -991,7 +1001,38 @@ public sealed partial class MainView : Grid
     /// actions the native app has, in the 1.8.4's order: Renomear, Mover para outra pasta, Mostrar nas notas, Versões
     /// anteriores, Conexões (UC-71), Estrutura e backlinks, Fixar em painel and Mover para a lixeira.
     /// </summary>
-    private Task ShowEditorMenuAsync(EditorOverlay editor)
+    private async Task ShowEditorMenuAsync(EditorOverlay editor)
+    {
+        if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) { editor.ClearContextPlace(); return; }
+        Task Do(Action action) { action(); return Task.CompletedTask; }
+        var items = new List<DialogItem>
+        {
+            new("Pastas", UrbeTheme.Icons.Folder, Run: () => Do(ShowNotesOverEditor))
+        };
+        if (editor.HasContextMode) items.Add(new(editor.ContextModeLabel, UrbeTheme.Icons.FileCode, Run: () => Do(editor.ToggleContextMode)));
+        if (editor.HasContextProperties) items.Add(new("Propriedades", UrbeTheme.Icons.List, Run: () => Do(editor.ToggleContextProperties)));
+        var recovery = editor.RecoverableSyncState(note.Path);
+        if (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict)
+            items.Add(new(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo", UrbeTheme.Icons.Restore,
+                "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path)));
+        items.Add(new("Assistente", UrbeTheme.Icons.Assistant, Run: () => Do(ToggleAssistant)));
+        items.Add(new("Estudo", UrbeTheme.Icons.Book, Run: StartStudyAsync));
+        items.Add(new("Grafos", UrbeTheme.Icons.Layers, Run: ShowGraphsHomeAsync));
+        items.Add(new("Ações da nota", UrbeTheme.Icons.MoreUi, Run: () => ShowFullEditorMenuAsync(editor)));
+        var selection = await Dialogs.ChooseAsync("Nota", items);
+        if (selection is not { } choice) { editor.RestoreContextPlace(); return; }
+        var item = items[choice];
+        if (item.Label == "Pastas")
+        {
+            if (item.Run is { } open) await open();
+            return; // keep original position until the drawer closes
+        }
+        if (item.Label == editor.ContextModeLabel) editor.ClearContextPlace(); // the requested editing mode changes
+        else editor.RestoreContextPlace();
+        if (item.Run is { } run) await run();
+    }
+
+    private Task ShowFullEditorMenuAsync(EditorOverlay editor)
     {
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) return Task.CompletedTask;
         var recovery = editor.RecoverableSyncState(note.Path);
@@ -1551,6 +1592,7 @@ public sealed partial class MainView : Grid
         {
             CloseNotesOverEditor();
             Editor.Open(new CityNote(path, content));
+            Editor.SetCreatedAppearance();
         }
         return path;
     }
