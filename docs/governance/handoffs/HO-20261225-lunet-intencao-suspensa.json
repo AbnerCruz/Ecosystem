@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-lunet-intencao-suspensa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T01:34:16Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-suspensao-lunet-1000625-1225",
+  "base_commit": "de85a17b169fbfaba4bdaf2c74dd6de37b1f9281",
+  "commit": "84ddcc8de84de8ee328bbe1b55796c83dc751439",
+  "pr": null,
+  "files_changed": [
+    "docs/distribution/release-queue/lunet2d/0.0.1-dev.1000625.json",
+    "docs/distribution/release-suspended/lunet2d/0.0.1-dev.1000625.json",
+    "docs/distribution/release-suspended/lunet2d/0.0.1-dev.1000625.md",
+    "docs/governance/handoffs/HO-20261225-lunet-intencao-suspensa.json"
+  ],
+  "work_completed": [
+    "Aplicação da suspensão do Lunet na Operação Fundação #1107. Dispensa de G2 para início na #1107 mantida. A intenção dev.1000625 continua pendente em arquivo, com o mesmo blob e a origem imutável de #1077 documentada ao lado.",
+    "A última tentativa 51860512628 falhou na instalação do jogo no emulador e não chegou à publicação. A suspensão não libera nenhuma versão."
+  ],
+  "verification": [
+    {
+      "check": "Identidade e preservação das outras intenções",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "84ddcc8de84de8ee328bbe1b55796c83dc751439",
+      "evidence": "git ls-tree -r antes e depois, 83 para 82 na fila ativa. Fora o único caminho movido, todos os modos, blobs e nomes permanecem iguais. git rev-parse em ambas as localizações e na origem 988ef923 confirmou b15b8c5b9fdfc5071a2806bbe7bc516282afff33. A origem foi conferida na API do GitHub."
+    },
+    {
+      "check": "Preparo e três entradas do publicador, sem rede",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "84ddcc8de84de8ee328bbe1b55796c83dc751439",
+      "evidence": "lifecycle.py prepare deu release_products=[]. Com gh local que só devolve contagens públicas observadas e rejeita qualquer execução, lifecycle.py dispatch --sha HEAD e a forma sem --sha consultaram cada uma 53 tags distintas, sem a suspensa nem as 29 betas manuais e sem workflow run. A função original dispatch_lunet_release não chamou gh. O levantamento de 265 releases anteriores só encontrou esta intenção sem artefatos."
+    },
+    {
+      "check": "CI do combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar o integrador da main."
+    }
+  ],
+  "known_issues": [
+    "Uma execução que já tenha lido a árvore anterior não é cancelada. Não reintroduzir o JSON por simples reversão, que altera a origem calculada no histórico de primeira linha."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Confirmar fila e ausência de disparo depois da integração. Qualquer retomada do Lunet depende de autorização própria e da origem registrada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro da suspensão e dos resultados locais, com commit verificável."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Origem, versão e histórico preservados, sem nova release."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhuma mudança em CI, política, permissões ou credenciais."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Suspensão de uma única intenção de distribuição. Sem mudança de política, de estágio, chave ou mecanismo de publicação."
+  }
+}
