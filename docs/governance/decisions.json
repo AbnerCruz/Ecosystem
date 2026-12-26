@@ -2886,6 +2886,39 @@
       "decidedAt": "2026-12-25",
       "record": "docs/governance/responses/DEC-0081.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0082",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Retorno cifrado e promoção protegida do Numa Conta Abi",
+      "context": "A transferência manual do APK assinado exige acesso operacional por versão.",
+      "question": "Autorizar HTTPS temporário cifrado e escrita temporária no Ecosystem apenas no job protegido da versão aprovada?",
+      "alternatives": [
+        {
+          "option": "A — Retorno CMS e job protegido",
+          "consequences": "Sem exportar a chave ou ampliar a App leitora. O token temporário permite escrita no repositório."
+        },
+        {
+          "option": "B — Manter transporte manual",
+          "consequences": "Manutenção operacional por emissão."
+        }
+      ],
+      "consequences": "Somente HTTPS existente, sem nova porta ou custo. Preservar autorização por versão e verificações. Sem publicação por push ou merge.",
+      "manifestCompatibility": "NN-001/008/009/014/016/018. Autoridade de versão preservada e autorização explícita por canal.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-26",
+      "related": [
+        "docs/adr/0062-promocao-numa-conta-abi.md",
+        "docs/governance/responses/DEC-0079.md",
+        "docs/governance/responses/DEC-0081.md",
+        ".github/workflows/numa-account-promote.yml"
+      ],
+      "decision": "A — Autorização expressa do proprietário em 26/12/2026 às 01h09min48s BRT nos limites consultados.",
+      "decidedAt": "2026-12-26",
+      "record": "docs/governance/responses/DEC-0082.md",
+      "consequencesApplied": false
     }
   ]
 }
