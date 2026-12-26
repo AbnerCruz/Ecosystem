@@ -74,8 +74,8 @@ class Android:
     def __init__(self, serial, case):
         need(serial in SERIALS and re.fullmatch("[0-9a-f]{8}", case), "invalid reservation")
         self.serial = serial
-        self.folder = "NumaLab-" + case
-        self.path = "/sdcard/Documents/" + self.folder
+        self.folder = "0Numa-" + case
+        self.path = "/sdcard/" + self.folder
         self.title = "Jornada-" + case
 
     def adb(self, *args, optional=False, timeout=15):
@@ -113,7 +113,6 @@ class Android:
 
     def prepare_folder(self):
         self.storage()
-        self.shell("mkdir", "-p", "/sdcard/Documents")
         self.shell("mkdir", self.path)
         need(self.shell("ls", "-d", self.path) == self.path, "lab folder not visible")
 
@@ -149,9 +148,8 @@ class Android:
             activity = self.shell("cmd", "package", "resolve-activity", "--brief",
                                   "-a", "android.intent.action.OPEN_DOCUMENT_TREE")
             need(any(p + "/" in activity for p in PICKERS), "DocumentsUI is unavailable")
-            self.shell("am", "start", "-W", "-a", "android.intent.action.OPEN_DOCUMENT_TREE",
-                       "--eu", "android.provider.extra.INITIAL_URI",
-                       "content://com.android.externalstorage.documents/document/primary%3ADocuments")
+            # Same initial navigation as MainActivity. No preselected tree.
+            self.shell("am", "start", "-W", "-a", "android.intent.action.OPEN_DOCUMENT_TREE")
         else:
             self.tap("Escolher pasta")
         # The activity gains focus before its directory listing and breadcrumb
@@ -167,12 +165,12 @@ class Android:
                     return target(matching, label)
                 if rehearsal:
                     print("SAF listing", reason, "matches", len(matching),
-                          "enabled", sum(n.get("enabled") == "true" for n in matching), flush=True)
+                          "enabled", sum(n.get("enabled") == "true" for n in matching),
+                          "titles", sum(n.get("resource-id") == "android:id/title" for n in page),
+                          "at primary", "Android" in xml_fields(page), flush=True)
                 return None
             x, y = wait(row, reason, 25)
             self.shell("input", "tap", str(x), str(y))
-        if not rehearsal and self.folder not in xml_fields(self.ui(PICKERS)):
-            open_child(("Documents", "Documentos"), "documents directory")
         open_child((self.folder,), "private directory")
         if rehearsal:
             print("SAF folder tapped", flush=True)

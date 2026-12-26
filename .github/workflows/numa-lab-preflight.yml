@@ -28,4 +28,4 @@ jobs:
           bash ../numa-return/android-pair.sh bash -ec '
             bash install.sh "$1"
             exec env -i PATH=/usr/bin:/bin /opt/numa-lab/journey preflight
-          ' -- c92f57ccdd2763189ea90a83462c7244c17364a4d9c3f24b8b618913f256c07b
+          ' -- 786fadaf8c6564286e17e5c54ced0e507323ea3e85c5ce2693cb07b1b10b1b9f
