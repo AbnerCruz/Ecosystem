@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-laboratorio",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T13:28:23Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-bancada-1226",
+  "base_commit": "ba05b4ae645ad34cdc050db81b2fb8e815d9ca31",
+  "commit": "48e22262d9bf15935b4c0bc314d69b7cce816f0e",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-lab-pair.yml",
+    "docs/governance/handoffs/HO-20261226-numa-laboratorio.json",
+    "tools/numa-return/android-pair.sh",
+    "tools/numa-return/test-pair.sh"
+  ],
+  "work_completed": [
+    "Bancada efêmera de dois Android API 33. Verificar separação de armazenamento, bridge nativa e retorno da rede A após reinício offline com B online. Dispensa G2 para implementação da #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Leitura dos comandos Android e workflow",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "48e22262d9bf15935b4c0bc314d69b7cce816f0e",
+      "evidence": "bash -n nos dois scripts e leitura do YAML. O job pair executa os dois AVDs em runner público efêmero sem escrita."
+    },
+    {
+      "check": "Job pair e integração oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Sem teste em aparelho físico, dados de usuário, APK de Conta ou credencial. A bancada não comprova a jornada do produto."
+  ],
+  "blockers": [
+    "A emissão depende da operação segura do laboratório e das provas reais de instalação, identidade e Sync. Sem ativação neste PR."
+  ],
+  "next_actions": [
+    "Conferir o job pair no head do PR e a integração normal. Manter isolado o gate de aprovação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0083.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0083."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0063 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Workflow do laboratório tem apenas contents:read, sem publicar."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}
