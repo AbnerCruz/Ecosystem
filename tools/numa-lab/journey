@@ -105,14 +105,17 @@ class Android:
              and "arm64-v8a" in self.shell("getprop", "ro.product.cpu.abilist").split(",")
              and not self.shell("pm", "list", "packages", PACKAGE), "requires fresh API 33 AVD")
 
+    def storage(self):
+        # AOSP 33 does not promise "cmd user is-user-unlocked". Observe the
+        # actual external-storage directory exposed to shell after the reboot.
+        wait(lambda: self.shell("ls", "-d", "/storage/emulated/0", optional=True)
+             == "/storage/emulated/0", "primary storage unavailable", 45)
+
     def prepare_folder(self):
-        def mounted():
-            return self.shell("cmd", "user", "is-user-unlocked", "0", optional=True) == "true" and (
-                self.shell("getprop", "sys.boot_completed", optional=True) == "1"
-                and self.shell("ls", "-d", "/sdcard", optional=True) == "/sdcard")
-        wait(mounted, "user storage not mounted", 45)
+        self.storage()
         self.shell("mkdir", "-p", "/sdcard/Documents")
         self.shell("mkdir", self.path)
+        need(self.shell("ls", "-d", self.path) == self.path, "lab folder not visible")
 
     def ui(self, packages=(PACKAGE,)):
         # Never capture browser, password/SSO or system account screens.
@@ -143,6 +146,9 @@ class Android:
         # Exercise Android's real DocumentsUI, restricted to this empty directory.
         if rehearsal:
             print("SAF", self.serial, "requesting DocumentsUI", flush=True)
+            activity = self.shell("cmd", "package", "resolve-activity", "--brief",
+                                  "-a", "android.intent.action.OPEN_DOCUMENT_TREE")
+            need(any(p + "/" in activity for p in PICKERS), "DocumentsUI is unavailable")
             self.shell("am", "start", "-W", "-a", "android.intent.action.OPEN_DOCUMENT_TREE",
                        "--eu", "android.provider.extra.INITIAL_URI",
                        "content://com.android.externalstorage.documents/document/primary%3ADocuments")
@@ -266,8 +272,7 @@ class Android:
         def ready():
             return self.shell("getprop", "sys.boot_completed", optional=True) == "1" and self.boot() not in ("", before)
         wait(ready, "reboot not observed", 96)
-        wait(lambda: self.shell("cmd", "user", "is-user-unlocked", "0", optional=True) == "true",
-             "user storage locked")
+        self.storage()
         need(self.network(False), "network returned prematurely")
         self.shell("input", "keyevent", "KEYCODE_WAKEUP")
         self.shell("wm", "dismiss-keyguard")
@@ -287,6 +292,9 @@ def preflight():
     identities(pair)
     for d in pair:
         d.clean()
+        browser = d.shell("cmd", "package", "resolve-activity", "--brief", "-a",
+                          "android.intent.action.VIEW", "-d", "https://example.invalid/", optional=True)
+        print("HTTPS browser resolver present:", "/" in browser, flush=True)
         d.prepare_folder()
         d.picker(rehearsal=True)
         print("PASS", d.serial, "DocumentsUI confirmation observed and cancelled; no app or grant")
