@@ -182,16 +182,16 @@ public sealed class FirstRunView : Grid
 
     private void FolderCard(string location)
     {
-        var caption = new TextBlock { Text = "Pasta escolhida no aparelho", FontSize = 13, FontWeight = FontWeight.SemiBold,
+        var caption = new TextBlock { Text = "Pasta escolhida no aparelho", FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = FontWeight.SemiBold,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
-        var path = new TextBlock { Text = location, FontSize = 15, TextWrapping = TextWrapping.Wrap,
+        var path = new TextBlock { Text = location, FontSize = UrbeTokens.Type.Callout.Size, TextWrapping = TextWrapping.Wrap,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text) };
         var content = new StackPanel { Spacing = 6, Children = { caption, path } };
         if (ChangeFolder is { } change && AccountConnected?.Invoke() != true && ConnectionPending?.Invoke() != true)
         {
             var link = new Button
             {
-                Content = new TextBlock { Text = "Escolher outra pasta", FontSize = 13, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) },
+                Content = new TextBlock { Text = "Escolher outra pasta", FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) },
                 IsEnabled = !_picking && !_connecting, Height = 44, Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, BorderThickness = new Thickness(0)
             };

@@ -417,7 +417,7 @@ public sealed class WorkspaceView : Grid
     {
         var b = Ui.UrbeMotion.Pressable(new Button
         {
-            Content = new TextBlock { Text = text, FontSize = 13, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal, Foreground = UrbeTheme.Brush(on ? UrbeTheme.AccentInk : UrbeTheme.Text2) },
+            Content = new TextBlock { Text = text, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal, Foreground = UrbeTheme.Brush(on ? UrbeTheme.AccentInk : UrbeTheme.Text2) },
             Padding = new Thickness(12, 6), MinHeight = 40, CornerRadius = new CornerRadius(20), VerticalContentAlignment = VerticalAlignment.Center,
             Background = on ? UrbeTheme.Brush(UrbeTheme.Accent) : UrbeTheme.Brush(UrbeTheme.Surface2), BorderBrush = UrbeTheme.Brush(on ? UrbeTheme.Accent : UrbeTheme.Line2), BorderThickness = new Thickness(1)
         });
@@ -450,7 +450,7 @@ public sealed class WorkspaceView : Grid
         Control title = label;
         if (folder.Length == 0 && AccountStatus is { Length: > 0 } status)
         {
-            var secondary = new TextBlock { Text = status, FontSize = 12, Foreground = UrbeTheme.Brush(UrbeTheme.Text2),
+            var secondary = new TextBlock { Text = status, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text2),
                 TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 240 };
             AutomationProperties.SetName(secondary, "Estado da sincronização");
             title = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { label, secondary } };
@@ -470,7 +470,7 @@ public sealed class WorkspaceView : Grid
         {
             _body.Children.Add(_opening
                 ? new TextBlock { Text = "Abrindo suas notas…", FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 56) }
-                : new TextBlock { Text = "Comece criando um projeto para organizar suas notas e arquivos.", FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12,40) });
+                : new TextBlock { Text = "Comece criando um projeto para organizar suas notas e arquivos.", FontSize = UrbeTokens.Type.Body.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12,40) });
             return;
         }
         const int limit = 2;
@@ -501,7 +501,7 @@ public sealed class WorkspaceView : Grid
         library.Children.Add(tiles);
         if (loose.Count > 0)
         {
-            var looseButton = Plain(new TextBlock { Text = "Arquivos soltos", FontSize = 13, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
+            var looseButton = Plain(new TextBlock { Text = "Arquivos soltos", FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
             looseButton.MinHeight = 48;
             AutomationProperties.SetName(looseButton, "Arquivos soltos");
             looseButton.Click += (_, _) => ShowLoose();
@@ -526,12 +526,12 @@ public sealed class WorkspaceView : Grid
         dismiss.Click += (_, _) => CloseNavigationDrawer();
         _navigationDrawer.Children.Add(dismiss);
         var list = new StackPanel { Spacing = 2, Margin = new Thickness(16, 17) };
-        void Section(string label) => list.Children.Add(new TextBlock { Text = label, FontSize = 12,
+        void Section(string label) => list.Children.Add(new TextBlock { Text = label, FontSize = UrbeTokens.Type.Caption.Size,
             FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), Margin = new Thickness(12,16,0,5) });
         void Item(string label, string glyph, Action run)
         {
             var icon = UrbeTheme.Icon(glyph, 20, UrbeTheme.Text2);
-            var text = new TextBlock { Text = label, FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Text = label, FontSize = UrbeTokens.Type.Body.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center };
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { icon, text } };
             var b = Plain(row); b.MinHeight = 48; b.Padding = new Thickness(12,8);
             b.HorizontalContentAlignment = HorizontalAlignment.Left; b.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -569,7 +569,7 @@ public sealed class WorkspaceView : Grid
         var line = new DockPanel { Margin = new Thickness(0, 4, 0, 6) };
         if (action is not null)
         {
-            var b = Plain(new TextBlock { Text = action, Foreground = UrbeTheme.Brush(UrbeTheme.Accent), FontSize = 13,
+            var b = Plain(new TextBlock { Text = action, Foreground = UrbeTheme.Brush(UrbeTheme.Accent), FontSize = UrbeTokens.Type.Footnote.Size,
                 FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center });
             b.MinHeight = 48; b.Padding = new Thickness(10, 4); AutomationProperties.SetName(b, action);
             b.Click += (_, _) => run?.Invoke();
@@ -592,7 +592,7 @@ public sealed class WorkspaceView : Grid
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = title, FontSize = Bounds.Width < 340 ? 23 : 30, FontWeight = FontWeight.SemiBold,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextWrapping = TextWrapping.Wrap, MaxLines = 2 });
-        if (count is { } c) text.Children.Add(new TextBlock { Text = c == 1 ? "1 item" : c + " itens", FontSize = 12,
+        if (count is { } c) text.Children.Add(new TextBlock { Text = c == 1 ? "1 item" : c + " itens", FontSize = UrbeTokens.Type.Caption.Size,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text3) });
         line.Children.Add(text); return line;
     }
@@ -607,9 +607,9 @@ public sealed class WorkspaceView : Grid
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 };
         var arrow = UrbeTheme.Icon(expanded ? "M6 9l6 6 6-6" : UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text3);
         var icon = UrbeTheme.Icon(UrbeTheme.Icons.Folder, 22, UrbeTheme.Accent);
-        var title = new TextBlock { Text = box.Name, FontSize = 16, FontWeight = FontWeight.Medium,
+        var title = new TextBlock { Text = box.Name, FontSize = UrbeTokens.Type.Body.Size, FontWeight = FontWeight.Medium,
             Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var count = new TextBlock { Text = box.Count.ToString(), FontSize = 13, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center };
+        var count = new TextBlock { Text = box.Count.ToString(), FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center };
         SetColumn(icon, 1); SetColumn(title, 2); SetColumn(count, 3);
         content.Children.Add(arrow); content.Children.Add(icon); content.Children.Add(title); content.Children.Add(count);
         var button = Plain(content); button.MinHeight = 48; button.Padding = new Thickness(10,4);
@@ -635,10 +635,10 @@ public sealed class WorkspaceView : Grid
         var icon = UrbeTheme.Icon(IconOf(item.Kind), 20, UrbeTheme.Text2); icon.Margin = new Thickness(0,0,10,0);
         DockPanel.SetDock(icon, Dock.Left); body.Children.Add(icon);
         var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = item.Title, FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
+        text.Children.Add(new TextBlock { Text = item.Title, FontSize = UrbeTokens.Type.Body.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
             TextTrimming = TextTrimming.CharacterEllipsis });
         if (detail && item.Folder.Length > 0)
-            text.Children.Add(new TextBlock { Text = item.Folder, FontSize = 12, Foreground = UrbeTheme.Brush(UrbeTheme.Text3),
+            text.Children.Add(new TextBlock { Text = item.Folder, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3),
                 TextTrimming = TextTrimming.CharacterEllipsis });
         body.Children.Add(text);
         var button = Plain(body); button.MinHeight = detail ? 56 : 48; button.Padding = new Thickness(10,4);
@@ -1094,7 +1094,7 @@ public sealed class WorkspaceView : Grid
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = item.Title, FontSize = 15, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = item.Title, FontSize = UrbeTokens.Type.Callout.Size, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextTrimming = TextTrimming.CharacterEllipsis },
                 new TextBlock { Text = item.Folder.Length == 0 ? "Soltas" : item.Folder, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextTrimming = TextTrimming.CharacterEllipsis }
             }
         });
@@ -1137,7 +1137,7 @@ public sealed class WorkspaceView : Grid
             }
         };
         if (item.Snippet.Length > 0)
-            stack.Children.Add(new TextBlock { Text = item.Snippet, FontSize = 12, LineHeight = 17, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+            stack.Children.Add(new TextBlock { Text = item.Snippet, FontSize = UrbeTokens.Type.Caption.Size, LineHeight = 17, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         else if (!item.IsNote)
             stack.Children.Add(new TextBlock { Text = KindName(item.Kind), FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3) });
         var b = Ui.UrbeMotion.Pressable(new Button

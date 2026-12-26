@@ -31,7 +31,11 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             Assert.NotSame(before, Box());   // an edit shows on the cards
             Assert.Same(other, Box("Trabalho"));   // only on its project's box
-            Assert.Contains(view.Workspace.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("café") == true);
+            Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("café") == true);
+            Click(Named(view.Workspace, "Casa"));
+            Click(Named(view.Workspace, "Lista"));
+            await Settle(window, view);
+            Assert.Equal("# Lista\n\n- café\n- pão\n", view.Editor.Current!.Content);
             return true;
         }
         finally { window.Close(); try { Directory.Delete(dir, true); } catch { } }

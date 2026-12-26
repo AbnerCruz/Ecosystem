@@ -1,3 +1,8 @@
+### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Verificações da interface aprovada
+
+- As 20 falhas portáteis do job 160367249631 tiveram resultado focal positivo no Linux. A árvore mantém o projeto como destino ao expandir uma subpasta. As provas usam menus contextuais e exigem conteúdo gravado, modo de leitura intacto e retorno do tema após desfazer.
+- As 16 cores de código e os tamanhos migrados para UrbeTokens mantêm seus valores. Limites originais preservados. Aguardar CI e política de canal do #1263 antes de encaminhar o rascunho.
+
 ### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Compatibilidade da candidata aprovada
 
 - Tema Abi preservado. A forma antiga do esquema e das mensagens permanece compatível. No XML do emulador, o seletor encontrou o bloco pelo título visível Abertura após o botão de renomear, sem confundir a lista com o editor.

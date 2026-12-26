@@ -63,7 +63,12 @@ public sealed partial class HeadlessUiTests
 
                 panel.DismissCompact();
                 Assert.False(view.AssistantMini.IsVisible);
-                Assert.True(view.AssistantLauncher.IsVisible);   // same contextual launcher, restored when compact view closes
+                Assert.False(view.AssistantLauncher.IsVisible);
+                Click(Named(view.Workspace, "Menu de navegação"));
+                await Settle(window, view);
+                Click(Named(view.Workspace, "Assistente"));
+                await Settle(window, view);
+                Assert.True(panel.IsVisible);
                 return true;
             }
             finally

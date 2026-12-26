@@ -71,13 +71,15 @@ public sealed partial class HeadlessUiTests
                 Click(Named(w, "Matemática"));
                 Assert.Equal("Matemática", w.Folder);
                 Click(Named(w, "curso de calculo"));
-                Assert.Equal("Matemática/curso de calculo", w.Folder);
+                Assert.Equal("Matemática", w.Folder);
+                Assert.True(w.TreeFolderExpanded("Matemática/curso de calculo"));
                 texts = w.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
                 Assert.Contains("Módulo 1", texts);
                 Assert.Contains("Matriz curricular", texts);
                 Assert.Contains("Plano de Aulas", texts);
                 Snapshot(window, "native-area-phone-box.png");
-                ClickButtonWithText(w, "Matemática");   // the parent crumb
+                Click(Named(w, "curso de calculo"));
+                Assert.False(w.TreeFolderExpanded("Matemática/curso de calculo"));
                 Assert.Equal("Matemática", w.Folder);
 
                 // a card opens its note in the editor, over the Área de trabalho
@@ -493,6 +495,8 @@ public sealed partial class HeadlessUiTests
                 window.Show();
                 await view.OpenVaultAsync();
                 await Settle(window, view);
+                Click(Named(view.Workspace, "Menu de navegação"));
+                await Settle(window, view);
                 Click(Named(view.Workspace, "Constelação"));
                 for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(view.SkyPanel.IsVisible);
@@ -867,7 +871,7 @@ public sealed partial class HeadlessUiTests
                         await view.Editor.BackAsync(); await Settle(window,view);
                         Assert.Equal("", view.Workspace.Folder);
                         Click(VisibleNamed(view.Workspace,"Pesquisa")); await Settle(window,view);
-                        Click(VisibleNamed(view.Workspace,"Referências")); await Settle(window,view);
+                        Assert.True(view.Workspace.TreeFolderExpanded("Pesquisa/Referências"));
                         Click(VisibleNamed(view.Workspace,"Leituras")); await Settle(window,view);
                         Assert.Equal("Pesquisa/Referências/Leituras.md", view.Editor.Current?.Path);
                         Snapshot(window, snap("editor"));
@@ -886,7 +890,8 @@ public sealed partial class HeadlessUiTests
                         ClickButtonWithText(view.Dialogs,"Editar fonte"); await Settle(window,view);
                         Assert.Equal(EditorMode.Fonte,view.Editor.Mode);
                         view.Editor.Editor.Text += "\n\nRevisão final Abi.\n";
-                        await UiWait.UntilAsync(() => File.ReadAllText(Path.Combine(pesquisa,"Referências","Leituras.md")).Contains("Revisão final Abi."), "autosave final",7000,()=>Dispatcher.UIThread.RunJobs());
+                        var saved = await ReadWhenWritten(Path.Combine(pesquisa, "Referências", "Leituras.md"), text => text.Contains("Revisão final Abi."));
+                        Assert.Contains("Revisão final Abi.", saved);
                         Snapshot(window,snap("edicao"));
                         view.Editor.Editor.CaretIndex=9; view.Editor.Editor.SelectionStart=3; view.Editor.Editor.SelectionEnd=9;
                         var before=view.Editor.Editor.Text; var caretBefore=view.Editor.Editor.CaretIndex; var selectionStart=view.Editor.Editor.SelectionStart; var selectionEnd=view.Editor.Editor.SelectionEnd;
@@ -896,15 +901,17 @@ public sealed partial class HeadlessUiTests
                         for(int i=0;i<3 && view.NotesOverEditor;i++){Assert.True(view.HandleSystemBack()); await Pump(30);}
                         Assert.False(view.NotesOverEditor); Assert.Equal(before,view.Editor.Editor.Text); Assert.Equal(caretBefore,view.Editor.Editor.CaretIndex); Assert.Equal(selectionStart,view.Editor.Editor.SelectionStart); Assert.Equal(selectionEnd,view.Editor.Editor.SelectionEnd);
                         await view.Editor.BackAsync(); await Settle(window,view);
+                        // Inline expansion leaves the project as the creation destination.
+                        Assert.Equal("Pesquisa", view.Workspace.Folder);
                         Click(VisibleNamed(view.Workspace,"Novo"));
                         await UiWait.UntilAsync(()=>view.Dialogs.IsOpen,"menu criar",5000,()=>Dispatcher.UIThread.RunJobs());
                         Snapshot(window,snap("criar")); ClickButtonWithText(view.Dialogs,"Nota");
                         await UiWait.UntilAsync(()=>view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(t=>t.IsEffectivelyVisible),"nome",5000,()=>Dispatcher.UIThread.RunJobs());
                         view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Single(t=>t.IsEffectivelyVisible).Text="Registro G4";
                         ClickButtonWithText(view.Dialogs,"Criar nota");
-                        await UiWait.UntilAsync(()=>File.Exists(Path.Combine(pesquisa,"Referências","Registro G4.md")) && view.Editor.IsVisible,"nota real",8000,()=>Dispatcher.UIThread.RunJobs());
+                        await UiWait.UntilAsync(()=>File.Exists(Path.Combine(pesquisa,"Registro G4.md")) && view.Editor.IsVisible,"nota real",8000,()=>Dispatcher.UIThread.RunJobs());
                         Snapshot(window,snap("nota-criada"));
-                        Assert.Equal("Pesquisa/Referências/Registro G4.md", view.Editor.Current?.Path);
+                        Assert.Equal("Pesquisa/Registro G4.md", view.Editor.Current?.Path);
                         Assert.False(view.Editor.Properties.IsVisible);
                         await view.Editor.BackAsync(); await Settle(window,view);
                         Click(VisibleNamed(view.Workspace,"Novo")); await Settle(window,view);
@@ -915,8 +922,8 @@ public sealed partial class HeadlessUiTests
                         await UiWait.UntilAsync(()=>view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Any(q=>q.IsEffectivelyVisible),"nome modelo",5000,()=>Dispatcher.UIThread.RunJobs());
                         view.Dialogs.GetLogicalDescendants().OfType<TextBox>().Single(q=>q.IsEffectivelyVisible).Text="Estudo final";
                         ClickButtonWithText(view.Dialogs,"Criar nota");
-                        await UiWait.UntilAsync(()=>File.Exists(Path.Combine(pesquisa,"Referências","Estudo final.md")),"modelo real",8000,()=>Dispatcher.UIThread.RunJobs());
-                        Assert.Contains("# Estudo final", File.ReadAllText(Path.Combine(pesquisa,"Referências","Estudo final.md")));
+                        var templateNote = await ReadWhenWritten(Path.Combine(pesquisa, "Estudo final.md"), text => text.Contains("# Estudo final"));
+                        Assert.Contains("# Estudo final", templateNote);
 
                     }
                     finally { window.Close(); await Pump(30); UrbeTheme.SetColors(new Dictionary<string,string>()); }

@@ -22,10 +22,15 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             view.OpenNoteByPath("Site/index.html");
             await Settle(window, view);
-            var buttons = view.Editor.GetLogicalDescendants().OfType<Button>().ToList();
-            Assert.Contains(buttons, b => b.Content as string == "Código" && b.IsEffectivelyVisible);
-            var preview = buttons.First(b => b.Content as string == "Prévia");
-            preview.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            async Task Switch(string action)
+            {
+                Click(Named(view.Editor, "Mais ações"));
+                await Settle(window, view);
+                ClickButtonWithText(view.Dialogs, action);
+                await Settle(window, view);
+            }
+            Assert.True(view.Editor.Editor.IsEffectivelyVisible);
+            await Switch("Ver prévia");
             async Task<string?> ShownWhen(Func<string, bool> ok)
             {
                 for (int i = 0; i < 100; i++)
@@ -73,13 +78,16 @@ public sealed partial class HeadlessUiTests
             Snapshot(window, "native-live-html-phone.png");
             Assert.True(view.Editor.LivePane.IsEffectivelyVisible);   // on a phone the page covers the code
             // Código: the code alone again
-            buttons.First(b => b.Content as string == "Código").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
+            await Switch("Ver código");
+            Assert.True(view.Editor.Editor.IsEffectivelyVisible);
             Assert.False(view.Editor.LivePane.IsVisible);
             // a note has no Prévia
             view.OpenNoteByPath("Nota.md");
             await Settle(window, view);
-            Assert.DoesNotContain(view.Editor.GetLogicalDescendants().OfType<Button>(), b => b.Content as string == "Prévia" && b.IsEffectivelyVisible);
+            Click(Named(view.Editor, "Mais ações"));
+            await Settle(window, view);
+            Assert.True(view.Dialogs.IsOpen);
+            Assert.DoesNotContain(view.Dialogs.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Ver prévia");
             return true;
         }
         finally { window.Close(); try { Directory.Delete(dir, true); } catch { } }

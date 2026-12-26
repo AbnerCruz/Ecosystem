@@ -1385,27 +1385,7 @@ public sealed class EditorOverlay : Grid
     {
         var background = UrbeTheme.Current(UrbeTheme.Bg);
         var light = LegacyCustomizeTheme.Luminance(background) > .4;
-        var color = light ? kind switch
-        {
-            Urbe.Core.CodeTokenKind.Keyword => "#6D28A1",
-            Urbe.Core.CodeTokenKind.String => "#166534",
-            Urbe.Core.CodeTokenKind.Comment => "#515B6D",
-            Urbe.Core.CodeTokenKind.Number => "#92400E",
-            Urbe.Core.CodeTokenKind.Literal => "#0E7490",
-            Urbe.Core.CodeTokenKind.Tag => "#B91C1C",
-            Urbe.Core.CodeTokenKind.Attribute => "#92400E",
-            _ => "#2453C6"
-        } : kind switch
-        {
-            Urbe.Core.CodeTokenKind.Keyword => "#c792ea",
-            Urbe.Core.CodeTokenKind.String => "#a5d68a",
-            Urbe.Core.CodeTokenKind.Comment => "#7f8b99",
-            Urbe.Core.CodeTokenKind.Number => "#f2a65a",
-            Urbe.Core.CodeTokenKind.Literal => "#6fd3e3",
-            Urbe.Core.CodeTokenKind.Tag => "#f07178",
-            Urbe.Core.CodeTokenKind.Attribute => "#ffcb6b",
-            _ => "#82aaff"
-        };
+        var color = UrbeTokens.Color.CodeInk(kind, light);
         return LegacyCustomizeTheme.Contrast(color, background) >= 4.5 ? UrbeTheme.Brush(color) : UrbeTheme.Brush(UrbeTheme.Text);
     }
 

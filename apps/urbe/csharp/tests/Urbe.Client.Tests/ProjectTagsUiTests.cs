@@ -46,9 +46,11 @@ public sealed partial class HeadlessUiTests
                 view.OpenNoteByPath("Personagens/Herói.md");
                 await Settle(window, view);
                 var panel = view.Editor.Properties;
-                panel.Expand(true);
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
+                Click(Named(view.Editor, "Mais ações"));
+                await Settle(window, view);
+                ClickButtonWithText(view.Dialogs, "Propriedades");
+                await Settle(window, view);
+                Assert.True(panel.IsVisible);
                 var texts = panel.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
                 Assert.Contains("herdadas", texts);
                 Assert.Contains("de Personagens", texts);

@@ -58,7 +58,15 @@ public sealed partial class HeadlessUiTests
                 Assert.NotEmpty(panel.Conversation.Messages);
                 panel.DismissCompact();
                 Assert.False(view.AssistantMini.IsVisible);
-                Assert.True(view.AssistantLauncher.IsVisible);   // same contextual launcher, restored when compact view closes
+                Assert.False(view.AssistantLauncher.IsVisible);
+                Click(Named(view.Editor, "Mais ações"));
+                await Settle(window, view);
+                ClickButtonWithText(view.Dialogs, "Assistente");
+                await Settle(window, view);
+                Assert.True(panel.CompactActive);
+                Assert.True(view.AssistantMini.IsEffectivelyVisible);
+                Assert.False(panel.IsVisible);
+                Assert.Equal("Comece.md", view.Editor.Current?.Path);
                 return true;
             }
             finally { window.Close(); }

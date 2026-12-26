@@ -177,7 +177,8 @@ public sealed partial class HeadlessUiTests
             await view.LoadAsync(TutorialNotes.Load());
             view.OpenNoteByPath("Tutorial/Comece aqui.md");
             // writing in Fonte (focus, keyboard up): the menu leaves the text alone
-            view.Editor.SetMode(EditorMode.Fonte);
+            view.Editor.ToggleContextMode();
+            Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
             view.Editor.Editor.Focus();
             await Settle(window, view);
             Assert.False(view.Navigation.IsVisible);
@@ -191,17 +192,17 @@ public sealed partial class HeadlessUiTests
             {
                 window.Width = width;
                 await Settle(window, view);
-                Assert.True(view.AssistantLauncher.IsEffectivelyVisible);
-                Assert.False(view.Navigation.Trigger.IsEffectivelyVisible);
+                Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
+                Assert.True(view.Navigation.Trigger.IsEffectivelyVisible);
                 Assert.True(chip.IsEffectivelyVisible);
                 Assert.Equal(Dock.Right, DockPanel.GetDock(chip));
                 // the menu floats above the editor's bottom controls: the toolbar's last button stays uncovered too
-                var navTop = view.AssistantLauncher.TranslatePoint(new Point(0, 0), window)!.Value.Y + view.AssistantLauncher.Bounds.Height;
+                var navTop = view.Navigation.Trigger.TranslatePoint(new Point(0, 0), window)!.Value.Y + view.Navigation.Trigger.Bounds.Height;
                 Assert.True(navTop <= window.Bounds.Height - view.Editor.BottomChrome + 1, $"{navTop} / {view.Editor.BottomChrome}");
                 var readOrigin = chip.TranslatePoint(new Point(0, 0), window)!.Value;
-                var navOrigin = view.AssistantLauncher.TranslatePoint(new Point(0, 0), window)!.Value;
+                var navOrigin = view.Navigation.Trigger.TranslatePoint(new Point(0, 0), window)!.Value;
                 var readRect = new Rect(readOrigin, chip.Bounds.Size);
-                var navRect = new Rect(navOrigin, view.AssistantLauncher.Bounds.Size);
+                var navRect = new Rect(navOrigin, view.Navigation.Trigger.Bounds.Size);
                 Assert.False(readRect.Intersects(navRect),
                     $"CST-143: menu radial cobre leitura/edição em {width} dp: {readRect} / {navRect}");
                 Assert.True(readRect.X >= 0 && readRect.Right <= width);
@@ -236,6 +237,7 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             var chip = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => Name(b).StartsWith("Modo edição:", StringComparison.Ordinal));
             Rect At(Control c) => new(c.TranslatePoint(default, window)!.Value, c.Bounds.Size);
+            view.Editor.ToggleContextMode();   // select the editing controls before checking their geometry
             var sizes = new (double W, double H)[] { (320, 640), (360, 760), (412, 900), (640, 360), (760, 412), (900, 412), (1100, 800), (1280, 720), (1920, 1080) };
             foreach (var mode in new[] { EditorMode.Visual, EditorMode.Fonte })
                 foreach (var (w, h) in sizes)
@@ -292,6 +294,17 @@ public sealed partial class HeadlessUiTests
             Assert.True(view.Editor.IsVisible);
             Assert.True(view.HandleSystemBack());
             Assert.False(view.NotesOverEditor);
+            await Settle(window, view);
+            Assert.False(nav.Trigger.IsEffectivelyVisible);
+            Click(more);
+            await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Editar fonte");
+            await Settle(window, view);
+            Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
+            Assert.True(nav.Trigger.IsEffectivelyVisible);
 
             window.Width = 1100;
             await Settle(window, view);

@@ -175,11 +175,11 @@ public sealed partial class HeadlessUiTests
                 Assert.True(presenter.SemanticOnly);
                 var runs = presenter.TextLayout.TextLines.SelectMany(l => l.TextRuns).Select(r => (r.Text.ToString(), r.Properties?.ForegroundBrush)).ToList();
                 bool Drawn(string text, string colour) => runs.Any(r => r.Item1.Contains(text, StringComparison.Ordinal) &&
-                    r.Item2 is Avalonia.Media.ISolidColorBrush b && b.Color == Avalonia.Media.Color.Parse(colour));
+                    r.Item2 is Avalonia.Media.ISolidColorBrush b && b.Color == Avalonia.Media.Color.Parse(UrbeTheme.Current(colour)));
                 Assert.True(Drawn("@Heroi", UrbeTheme.Accent), "reference in accent");
                 Assert.True(Drawn("@Fantasma", UrbeTheme.Warn), "unresolved in warning");
                 // the Markdown marks are not styled in Fonte
-                Assert.DoesNotContain(runs, r => r.Item1.Contains("forte", StringComparison.Ordinal) && r.Item2 is Avalonia.Media.ISolidColorBrush b && b.Color == Avalonia.Media.Color.Parse(UrbeTheme.Accent));
+                Assert.DoesNotContain(runs, r => r.Item1.Contains("forte", StringComparison.Ordinal) && r.Item2 is Avalonia.Media.ISolidColorBrush b && b.Color == Avalonia.Media.Color.Parse(UrbeTheme.Current(UrbeTheme.Accent)));
                 window.Close();
                 return true;
             }

@@ -120,10 +120,11 @@ public sealed partial class HeadlessUiTests : IDisposable
                 .Where(t => t.Text is "Notas" or "Grafos" or "Assistente" or "Cidade" && t.IsEffectivelyVisible && t.FindAncestorOfType<WorkspaceView>() is null).Select(t => t.Text).ToList();
             Assert.Empty(dock);   // CST-043: no tab bar; the radial menu in the corner holds Notas, Grafos and Assistente
             Assert.False(view.Navigation.Trigger.IsEffectivelyVisible);
-            Assert.True(view.AssistantLauncher.IsEffectivelyVisible);
+            Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
             Assert.Equal("Notas", view.ActiveDestination);
             ClickNamed(view.Workspace, "Menu de navegação");
             await Settle(window, view);
+            Assert.True(Named(view.Workspace, "Assistente").IsEffectivelyVisible);
             ClickNamed(view.Workspace, "Pastas");
             await Settle(window, view);
             Assert.True(view.Explorer.IsVisible && view.Explorer.Overlaid);
@@ -409,13 +410,13 @@ public sealed partial class HeadlessUiTests : IDisposable
                 Assert.DoesNotContain("Abrindo suas notas…", texts);
                 Assert.Equal("Meu vault", view.Explorer.HomeTitle);
                 Assert.Equal("Atualizando…", view.Explorer.Status);
+                // nothing changes the vault meanwhile; a tapped note waits for the folder
+                ClickNamed(view.Workspace, "Novo");
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(view.Dialogs.IsOpen);
                 view.ShowNotes();
                 Dispatcher.UIThread.RunJobs();
                 Assert.Contains("Solta.md", view.Explorer.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
-                // nothing changes the vault meanwhile; a tapped note waits for the folder
-                ClickNamed(view.Workspace, "Novo projeto");
-                Dispatcher.UIThread.RunJobs();
-                Assert.False(view.Dialogs.IsOpen);
                 Assert.True(view.Explorer.TryEnterFolder("Projeto"));
                 Assert.True(view.Explorer.TryOpenNote("Projeto/Um.md"));
                 Dispatcher.UIThread.RunJobs();
