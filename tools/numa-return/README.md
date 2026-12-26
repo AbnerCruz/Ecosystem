@@ -25,3 +25,11 @@ A prova em aparelho permanece pendente e separada da promoção. Numa futura ban
 O pull de Eco Sync v1 não expõe opId nem outcome. A sequência e o conteúdo visíveis não substituem a correspondência com operações aceitas. Não usar o banco global no runner. O laboratório continua dependendo de isolamento da conta sintética, da preparação do condutor e da proveniência do recorte de recibos. Este código não provisiona esses recursos.
 
 Verificação local sem aparelho ou autenticação por `python3 -IB tools/numa-return/test_observer.py -v`.
+
+### Preparação do transporte local (DEC-0085)
+
+Depois da implantação autorizada, para uma versão futura, o preparador executa no checkout verificado:
+
+    python3 -ISB tools/numa-return/transport.py "$EXPIRACAO_UNIX"
+
+A saída são exatamente os dois campos públicos da intenção. Revisar e fixar os valores em docs/distribution/numa-next.json junto à versão, prazo, perfis e predecessor pelo rito vigente. O comando não grava, não despacha e não admite a versão. Em STOP não substituir destinatários, não aceitar um redirecionamento nem alterar a validade. O fluxo permanece inativo até a confirmação operacional do ADR-0065.
