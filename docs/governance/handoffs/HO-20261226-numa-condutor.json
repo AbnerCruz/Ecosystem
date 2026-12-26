@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-condutor",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T14:04:26Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-condutor-1226",
+  "base_commit": "c20b4e9475f6d16f136022bd7bf0eb267c7195e1",
+  "commit": "e460af032cb20d13a1192005883e6895563ee769",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-lab-preflight.yml",
+    "docs/governance/handoffs/HO-20261226-numa-condutor.json",
+    "tools/numa-lab/README.md",
+    "tools/numa-lab/check.py",
+    "tools/numa-lab/install.sh",
+    "tools/numa-lab/journey",
+    "tools/numa-lab/observer.py"
+  ],
+  "work_completed": [
+    "Condutor do laboratório Android, instalação efêmera por hash e preflight de DocumentsUI. Dispensa G2 para implementação da #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Contrato local do condutor e instalador",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "e460af032cb20d13a1192005883e6895563ee769",
+      "evidence": "python3 -IB tools/numa-lab/check.py (4 testes) e bash -n tools/numa-lab/install.sh."
+    },
+    {
+      "check": "Job picker e integração oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Não habilitar promoção sem conta sintética isolada, sessão autorizada e snapshot fechado. O preflight cancela a confirmação sem obter grant."
+  ],
+  "blockers": [
+    "A emissão depende da operação segura do laboratório e das provas reais de instalação, identidade e Sync. Sem ativação neste PR."
+  ],
+  "next_actions": [
+    "Conferir o job picker no head do PR e a integração normal. Manter isolado o gate de aprovação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0083.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0083."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0063 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Workflow do laboratório tem apenas contents:read, sem publicar."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}
