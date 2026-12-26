@@ -80,10 +80,17 @@ class Android:
 
     def adb(self, *args, optional=False, timeout=15):
         p = subprocess.run([ADB, "-s", self.serial, *args], timeout=timeout,
-                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if optional and p.returncode:
             return ""
-        need(p.returncode == 0, "Android command failed")
+        if p.returncode:
+            # Only fixed classifications. No application output, paths or hierarchy.
+            reason = next((tag for tag in ("Permission denied","No such file or directory",
+                          "File exists","not found","SecurityException","unable to resolve",
+                          "not running","offline","unauthorized","not allowed","timed out")
+                          if tag.encode() in p.stderr+p.stdout), "other")
+            verb = args[1] if args[0] == "shell" else args[0]
+            raise Stop(f"Android {self.serial} {verb}: {p.returncode} ({reason})")
         return p.stdout.decode("utf-8").strip()
 
     def shell(self, *args, **kw):
@@ -97,6 +104,15 @@ class Android:
              and self.shell("getprop", "ro.build.version.sdk") == "33"
              and "arm64-v8a" in self.shell("getprop", "ro.product.cpu.abilist").split(",")
              and not self.shell("pm", "list", "packages", PACKAGE), "requires fresh API 33 AVD")
+
+    def prepare_folder(self):
+        def mounted():
+            return self.shell("cmd", "user", "is-user-unlocked", "0", optional=True) == "true" and (
+                self.shell("getprop", "sys.boot_completed", optional=True) == "1"
+                and self.shell("ls", "-d", "/sdcard", optional=True) == "/sdcard")
+        wait(mounted, "user storage not mounted", 45)
+        self.shell("mkdir", "-p", "/sdcard/Documents")
+        self.shell("mkdir", self.path)
 
     def ui(self, packages=(PACKAGE,)):
         # Never capture browser, password/SSO or system account screens.
@@ -126,19 +142,29 @@ class Android:
     def picker(self, rehearsal):
         # Exercise Android's real DocumentsUI, restricted to this empty directory.
         if rehearsal:
+            print("SAF", self.serial, "requesting DocumentsUI", flush=True)
             self.shell("am", "start", "-W", "-a", "android.intent.action.OPEN_DOCUMENT_TREE",
                        "--eu", "android.provider.extra.INITIAL_URI",
                        "content://com.android.externalstorage.documents/document/primary%3ADocuments")
         else:
             self.tap("Escolher pasta")
         current = xml_fields(self.ui(PICKERS))
+        if rehearsal:
+            print("SAF picker ready", self.folder in current, "Documents" in current, flush=True)
         if self.folder not in current:
             self.tap("Documents", "Documentos", packages=PICKERS)
         self.tap(self.folder, packages=PICKERS)
+        if rehearsal:
+            print("SAF folder tapped", flush=True)
         names = ("Use this folder", "USE THIS FOLDER", "Usar esta pasta", "USAR ESTA PASTA")
-        page = self.wait_text(*names, packages=PICKERS)
-        need(self.folder in xml_fields(page), "wrong SAF folder")
+        def selected():
+            nodes = self.ui(PICKERS)
+            return self.folder in xml_fields(nodes) and any(
+                n.get("enabled") == "true" and xml_fields([n]).intersection(names) for n in nodes)
+        wait(selected, "wrong SAF folder")
         self.tap(*names, packages=PICKERS)
+        if rehearsal:
+            print("SAF confirmation requested", flush=True)
         allow = ("Allow", "ALLOW", "Permitir", "PERMITIR")
         prompt = self.wait_text(*allow, packages=PICKERS)
         need(any(self.folder in x for x in xml_fields(prompt)), "unverified SAF confirmation")
@@ -240,6 +266,8 @@ class Android:
         def ready():
             return self.shell("getprop", "sys.boot_completed", optional=True) == "1" and self.boot() not in ("", before)
         wait(ready, "reboot not observed", 96)
+        wait(lambda: self.shell("cmd", "user", "is-user-unlocked", "0", optional=True) == "true",
+             "user storage locked")
         need(self.network(False), "network returned prematurely")
         self.shell("input", "keyevent", "KEYCODE_WAKEUP")
         self.shell("wm", "dismiss-keyguard")
@@ -259,7 +287,7 @@ def preflight():
     identities(pair)
     for d in pair:
         d.clean()
-        d.shell("mkdir", d.path)
+        d.prepare_folder()
         d.picker(rehearsal=True)
         print("PASS", d.serial, "DocumentsUI confirmation observed and cancelled; no app or grant")
     try:
@@ -324,7 +352,7 @@ def run(step, case, path, sha, previous):
     record.write_text(json.dumps(saved))
     if step == "reserve":
         for d in pair:
-            d.shell("mkdir", d.path)
+            d.prepare_folder()
         b.install(prior, previous)
         b.launch()
         b.picker(False)
