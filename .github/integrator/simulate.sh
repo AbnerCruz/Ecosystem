@@ -163,10 +163,12 @@ check "depois de integrar: pages, consistency e a fila são redisparados" 'logge
 check "rotina fora do Hub: não dispara release do Hub" '! logged "workflow run hub-release.yml"'
 
 # 2. Rotina Urbe: bug normal em apps/urbe → CI do Urbe no estado combinado → integra sozinha.
-U="$(branch urbe 'echo "// botão corrigido" >> apps/urbe/src/app.js')"; open_pr 42 "$U"
+U="$(branch urbe 'echo "// botão corrigido" >> apps/urbe/csharp/src/Urbe.Client/MainView.cs')"; open_pr 42 "$U"
 prep 42 "$U"; CU="$(out combined)"
 check "rotina Urbe: CI do Urbe exigido e nenhuma autorização" '[ "$(out products)" = "[\"urbe\"]" ] && [ "$(out requires_owner)" = false ]'
+check "Numa: nenhuma intenção automática para a beta local" '[ "$(out release_products)" = "[]" ]'
 finish_eval 42 "$U" success
+check "Numa integrado: sem despacho de beta local" '! logged "workflow run urbe-csharp-mobile-release.yml"'
 check "rotina Urbe verde: integrada automaticamente" 'main_is "$CU" && in_main "$U"'
 check "Urbe integrado: não cria release artificial do Hub" '! logged "workflow run hub-release.yml"'
 

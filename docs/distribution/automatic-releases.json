@@ -2,6 +2,7 @@
   "decision": "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
   "products": {
     "urbe": {
+      "publication": "manual",
       "versionFile": "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
       "format": "xml",
       "workflow": "urbe-csharp-mobile-release.yml",

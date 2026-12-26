@@ -55,8 +55,8 @@ class PrepareTests(unittest.TestCase):
             self.assertFalse(owner)
             old = m.read_version(m.ROOT, cfg)
             self.assertEqual(m.read_version(root, cfg), m.increment(old))
-            self.assertEqual(plans[0]['head'], 'head')
-            self.assertTrue((root / 'docs/distribution/release-queue/urbe' / (m.increment(old)+'.json')).exists())
+            self.assertEqual(plans, [])
+            self.assertFalse((root / 'docs/distribution/release-queue/urbe').exists())
             # A re-evaluation starts from the same PR tree and base, never from an already bumped candidate.
             path.write_text(original)
             with patch.object(m, 'git', return_value=original):
@@ -108,3 +108,54 @@ class WorkflowIdentityTests(unittest.TestCase):
             return {'workflow_id':42 if endpoint.endswith('/1') else 99, 'check_suite_id':10 if endpoint.endswith('/1') else 20}
         with patch.object(m, 'gh_json', side_effect=api):
             self.assertEqual(m.integrator_suites(checks, 'owner/repo', '1'), {10})
+
+class NumaPublicationTests(unittest.TestCase):
+    def test_local_beta_only_by_owner_on_exact_main_without_release(self):
+        import re
+        self.assertEqual(m.publication_mode('urbe'), 'manual')
+        workflow = (m.ROOT / '.github/workflows/urbe-csharp-mobile-release.yml').read_text()
+        events = workflow.split('\non:\n')[1].split('\nconcurrency:')[0]
+        self.assertEqual(re.findall(r'^  (\S+):', events, re.M), ['workflow_dispatch'])
+        self.assertIn('confirm_local_beta:', events)
+        self.assertIn('default: false', events)
+        guard = workflow.split('android:\n    if: >-')[1].split('runs-on:')[0]
+        self.assertEqual([s.strip() for s in guard.split('&&')], [
+            "github.event_name == 'workflow_dispatch'", 'inputs.confirm_local_beta == true',
+            "github.repository == 'AbnerCruz/Ecosystem'", "github.ref == 'refs/heads/main'",
+            'github.actor == github.repository_owner', 'github.triggering_actor == github.repository_owner',
+            'inputs.source_sha == github.sha'])
+        self.assertNotIn('contents: write', workflow)
+        self.assertNotRegex(workflow, r'gh release (create|upload|edit)|git push')
+        self.assertEqual(workflow.count('uses: actions/upload-artifact@'), 2)
+        self.assertIn('needs.android.outputs.prepared', workflow)
+        self.assertIn('"$apksigner" verify', workflow)
+        self.assertIn('test "$expected" = "$actual"', workflow)
+
+    def test_reconcile_skips_historical_beta_but_retries_hub_at_origin(self):
+        import json
+        import subprocess
+        import sys
+        from unittest.mock import patch
+        def git(command, *args):
+            if command == 'ls-tree': return 'urbe.json\nhub.json'
+            if command == 'show':
+                product = args[0].split(':')[1].split('.')[0]
+                return json.dumps(dict(product=product, tag=product+'-v1'))
+            self.assertEqual(command, 'log')
+            return 'original'
+        commands = []
+        def run(cmd, **kwargs):
+            commands.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, '{"assets": [], "workflow_runs": []}')
+        with patch.object(m, 'git', side_effect=git), patch.object(m.subprocess, 'run', side_effect=run), \
+             patch.object(sys, 'argv', ['lifecycle.py','dispatch','--repo','test/repo','--sha','new']):
+            m.main()
+        self.assertEqual(len(commands), 3)
+        self.assertEqual(commands[-1], ['gh','workflow','run','hub-release.yml','--repo','test/repo',
+                                        '--ref','main','-f','source_sha=original'])
+
+    def test_missing_or_unknown_publication_policy_fails_closed(self):
+        from unittest.mock import patch
+        for cfg in ({}, {'publication':'typo'}):
+            with patch.object(m, 'config', return_value={'urbe':cfg}), self.assertRaises(ValueError):
+                m.publication_mode('urbe')

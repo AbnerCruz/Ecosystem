@@ -1,24 +1,18 @@
 name: urbe-csharp-mobile-release
-run-name: urbe-csharp-mobile-release ${{ inputs.source_sha || github.sha }}
-# ART-1: re-run beta.7 after C# expression compile fix; no prior tag was published.
-
-# UC-25/UC-27 — Urbe 2 native Android beta releases only; desktop is later.
-# No WASM, Pages or JS product is distributed by this workflow.
-# DEC-0048 / ADD-0025 ("Urbe Beta 2.0"): from 2.0.0-beta.10 this channel publishes the NATIVE client
-# (Avalonia, src/Urbe.Android, DEC-0043/ADR-0032); the frozen Blazor UI (Urbe.App) is no longer published.
+run-name: urbe-csharp-mobile-release ${{ inputs.source_sha }}
+# DEC-0081: owner-requested local beta artifacts only. No release or tag.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/urbe-csharp-mobile-release.yml'
-      - 'apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj'
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Immutable tested commit to publish
+        description: Exact reviewed main SHA
         type: string
+        required: true
+      confirm_local_beta:
+        description: Prepare local beta artifacts without publishing a release
+        type: boolean
         required: false
+        default: false
 
 concurrency:
   group: urbe-csharp-mobile-release-${{ github.ref }}
@@ -29,30 +23,32 @@ permissions:
 
 jobs:
   android:
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.confirm_local_beta == true &&
+      github.repository == 'AbnerCruz/Ecosystem' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      inputs.source_sha == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
-      tag: ${{ steps.version.outputs.tag }}
+      prepared: ${{ steps.version.outputs.skip == 'false' }}
     defaults:
       run:
         working-directory: apps/urbe/csharp
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_sha || github.sha }}
+          ref: ${{ inputs.source_sha }}
           fetch-depth: 0
       - name: Require an immutable source already integrated in main
-        if: github.event_name != 'pull_request'
         working-directory: ${{ github.workspace }}
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ "$SOURCE_SHA" == "$GITHUB_SHA" && "$SOURCE_SHA" == "$(git rev-parse origin/main)" ]]
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
       - uses: actions/setup-dotnet@v4
         with:
@@ -81,9 +77,10 @@ jobs:
           assert app_label and app_label.strip() == app_label and '\n' not in app_label, 'Android beta ApplicationTitle invalid'
           assert re.fullmatch(r'\d+\.\d+\.\d+(?:-[A-Za-z][A-Za-z0-9-]*(?:\.\d+)?)?', version), version
           assert code >= 2000001, code
+          assert re.fullmatch(r'\d+\.\d+\.\d+-beta\.\d+', version), version
           tag = 'urbe-csharp-v' + version
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              out.write(f'version={version}\nversion_code={code}\ntag={tag}\napp_label={app_label}\n')
+              out.write(f'version={version}\nversion_code={code}\napp_label={app_label}\n')
           print(f'Urbe C# {version} / versionCode {code} / {tag}')
           PY
           (cd ../tools && sha256sum -c urbe-dev.keystore.sha256)
@@ -129,7 +126,7 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          SHA: ${{ inputs.source_sha || github.sha }}
+          SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -184,100 +181,33 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish numbered Android prerelease, never a Web build
-        if: steps.version.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
-          SHA: ${{ inputs.source_sha || github.sha }}
-        run: |
-          set -euo pipefail
-          cat > artifacts/mobile-release/release-notes.md <<'EOF'
-          # Urbe Beta 2.0 — nativo ($VERSION, Android)
-
-          O Urbe nativo: suas notas Markdown numa pasta real, com o Explorer como base e o editor por cima.
-          Atualiza no lugar, no mesmo canal (app.urbe.csharp). A simulação visual (cidade) saiu do produto (ADD-0028).
-
-          - Explorer, editor Visual e Fonte, fórmulas, comentários e tags; estúdio de páginas; HTML, PDF, áudio e vídeo;
-          - Conexões de cada nota num desenho calmo (Mais ações → Conexões);
-          - Assistente (IA) com o provedor que você conectar; plugins nativos (Relógio);
-          - UC-89: agentes com permissões unificadas, multichat, histórico isolado e delegação segura entre especialistas;
-          - UX da IA: configurações simplificadas, conversas novas ao abrir agentes e atividade de ferramentas auditável;
-          - UC-90: correção de crash em planos malformados e do segundo envio; formulários nativos com rascunhos, templates e validação;
-          - Ferramentas eficientes: reutilização por versão, leituras de trechos exatos, prevenção de gravações idênticas e evidências sem duplicação no contexto;
-          - backup, exportação e restauração; lixeira e versões anteriores das notas.
-
-          No Windows: baixe o Urbe-CSharp-$VERSION-Windows-x64.zip, extraia e abra o Urbe.exe (não precisa instalar nada).
-
-          Faça backup antes de instalar. As notas ficam na pasta que você escolhe; pode ser preciso escolhê-la de novo.
-          Beta: a validação no aparelho ainda está em andamento.
-
-          O canal beta usa um certificado de desenvolvimento público e fixo para permitir atualizações da mesma família de APKs. Não é uma identidade de publicação privada.
-          Commit de origem: __COMMIT_SHA__
-          EOF
-          # Markdown code ticks in release notes must never execute shell commands.
-          sed -i -e "s/__COMMIT_SHA__/$SHA/g" \
-            -e "s/\$VERSION/$VERSION/g" artifacts/mobile-release/release-notes.md
-          gh release create "$TAG" \
-            "artifacts/mobile-release/Urbe-CSharp-$VERSION-Android.apk" \
-            "artifacts/mobile-release/SHA256SUMS.txt" \
-            --repo "$GITHUB_REPOSITORY" --target "$SHA" \
-            $(python3 ../../../.github/integrator/release-metadata.py flags "$VERSION") --title "Urbe $VERSION — nativo" \
-            --notes-file artifacts/mobile-release/release-notes.md
-
-  # Owner (15/10/2026): "Cadê o Urbe beta 2.0 desktop". The same native client for Windows (Urbe.Desktop,
-  # self-contained, one Urbe.exe) attached to the same release; a release that already exists without it gets it
-  # added (assets already there are never replaced).
   windows:
     needs: android
-    if: always() && needs.android.result == 'success' && needs.android.outputs.tag != ''
+    if: needs.android.result == 'success' && needs.android.outputs.prepared == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: apps/urbe/csharp
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_sha || github.sha }}
+          ref: ${{ inputs.source_sha }}
           fetch-depth: 0
       - name: Require an immutable source already integrated in main
-        if: github.event_name != 'pull_request'
         working-directory: ${{ github.workspace }}
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ "$SOURCE_SHA" == "$GITHUB_SHA" && "$SOURCE_SHA" == "$(git rev-parse origin/main)" ]]
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Is the Windows build already in the release?
-        id: need
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.android.outputs.tag }}
-          VERSION: ${{ needs.android.outputs.version }}
-        run: |
-          set -euo pipefail
-          asset="Urbe-CSharp-$VERSION-Windows-x64.zip"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $TAG não existe"; exit 1
-          fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$asset"; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Build the Windows client (self-contained, one Urbe.exe)
-        if: steps.need.outputs.skip != 'true'
         shell: pwsh
         env:
           VERSION: ${{ needs.android.outputs.version }}
@@ -288,16 +218,12 @@ jobs:
           $hash = (Get-FileHash "artifacts/windows-release/Urbe-CSharp-$env:VERSION-Windows-x64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  Urbe-CSharp-$env:VERSION-Windows-x64.zip" | Out-File -Encoding ascii artifacts/windows-release/SHA256SUMS-Windows.txt
 
-      - name: Attach to the release
-        if: steps.need.outputs.skip != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.android.outputs.tag }}
-          VERSION: ${{ needs.android.outputs.version }}
-        run: |
-          set -euo pipefail
-          gh release upload "$TAG" \
-            "artifacts/windows-release/Urbe-CSharp-$VERSION-Windows-x64.zip" \
-            "artifacts/windows-release/SHA256SUMS-Windows.txt" \
-            --repo "$GITHUB_REPOSITORY"
+      - name: Preserve Windows local beta and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbe-csharp-v${{ needs.android.outputs.version }}-windows
+          path: |
+            apps/urbe/csharp/artifacts/windows-release/Urbe-CSharp-${{ needs.android.outputs.version }}-Windows-x64.zip
+            apps/urbe/csharp/artifacts/windows-release/SHA256SUMS-Windows.txt
+          if-no-files-found: error
+          retention-days: 14
