@@ -2919,6 +2919,40 @@
       "decidedAt": "2026-12-26",
       "record": "docs/governance/responses/DEC-0082.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0083",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Uma autorização humana por versão do Numa Conta Abi",
+      "context": "Não há segundo colaborador. A emissão exige dois PRs de autor distinto e um revisor de ambiente diferente do iniciador.",
+      "question": "Senhor, encontramos a solução para proprietário único: o GitHub prepara, a Qnax assina privadamente, os testes verificam o APK e você aprova a publicação uma única vez pelo GitHub. Nenhuma outra conta, nova porta ou custo. Para isso, precisamos substituir a exigência de dois revisores humanos por validação técnica automática e sua aprovação final. A assinatura privada poderá acontecer antes do seu clique, mas nada será publicado sem ele. Autoriza esse modelo para a edição Conta Abi do Numa?",
+      "alternatives": [
+        {
+          "option": "A — Aprovar os bytes finais no ambiente protegido",
+          "consequences": "Assinatura privada antes da aprovação. Iniciador técnico verificado. Somente o proprietário libera a versão final. Autoavaliação e bypass continuam proibidos."
+        },
+        {
+          "option": "B — Manter o rito atual",
+          "consequences": "Sem nova delegação. Emissão permanece bloqueada pela ausência de papéis distintos."
+        }
+      ],
+      "consequences": "Decisão limitada à edição Conta Abi. Preservar identidade, canal, proteção de código, verificações, HTTPS cifrado, custódia e escopos. Sem custo adicional, conta nova, credenciais novas ou aprovação de versão futura.",
+      "manifestCompatibility": "NN-008/009/011/014/016/018. Revisão de código e autoridade do proprietário preservadas. ADR-0063 aceito.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-26",
+      "related": [
+        "docs/adr/0063-numa-autorizacao-por-versao.md",
+        "docs/adr/0062-promocao-numa-conta-abi.md",
+        "docs/governance/responses/DEC-0079.md",
+        "docs/governance/responses/DEC-0081.md",
+        "docs/governance/responses/DEC-0082.md"
+      ],
+      "decision": "A — Autorizo, aprovação única do proprietário",
+      "decidedAt": "2026-12-26",
+      "record": "docs/governance/responses/DEC-0083.md",
+      "consequencesApplied": false
     }
   ]
 }
