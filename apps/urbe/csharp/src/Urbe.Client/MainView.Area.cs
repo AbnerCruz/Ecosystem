@@ -40,13 +40,14 @@ public sealed partial class MainView
     {
         // under the Explorer and the editor; after the Explorer in the tree, so the Explorer's controls come first
         Workspace.ZIndex = -1;
+        Workspace.UseTreeState(ExplorerState);
+        Workspace.TreeExpansionRequested += Explorer.Resort;
         _stage.Children.Insert(_stage.Children.IndexOf(Explorer) + 1, Workspace);
         Workspace.NoteRequested += path => OpenFromNotes(new CityNote(path, _contents.GetValueOrDefault(path, "")));
         Workspace.ChooseTag = async tags =>
             await Dialogs.ChooseAsync("Filtrar por tag", tags.Select(t => new DialogItem("#" + t, UrbeTheme.Icons.List)).ToList()) is { } i ? tags[i] : null;
         Workspace.FileRequested += path => { if (!StillReading()) _ = ShowFileAsync(path); };
         Workspace.NewProjectRequested += () => { if (!StillReading()) _ = CreateProjectAsync(); };
-        Workspace.NewNoteRequested += folder => { if (!StillReading()) _ = CreateNoteInNotesAsync(folder: folder); };
         Workspace.FolderMenuRequested += folder => { if (!StillReading()) _ = ShowFolderMenuAsync(folder); };
         Workspace.ItemHeld += path => { if (!StillReading()) _ = ShowItemSheetAsync(path); };
         Workspace.ProjectDropped += (project, target) => { if (!StillReading()) _ = MoveBoxToAsync(project, target); };
@@ -58,7 +59,16 @@ public sealed partial class MainView
             else _ = MoveAttachmentAsync(path, folder);
         };
         Workspace.PresentationChanged += KeepPresentation;
-        Workspace.SidebarRequested += ToggleSidebar;
+        Workspace.SidebarRequested += () => { if (SidebarDocked && !Editor.IsVisible) ToggleSidebar(); else ShowNotesOverEditor(); };
+        Workspace.CreateRequested += () => _ = ShowWorkspaceCreateAsync();
+        Workspace.TablesRequested += () => { if (!StillReading()) ShowTypedData(); };
+        Workspace.StudyRequested += () => _ = StartStudyAsync();
+        Workspace.GraphsRequested += () => _ = ShowGraphsHomeAsync();
+        Workspace.AssistantRequested += ToggleAssistant;
+        Workspace.AccountRequested += () => _ = ShowWorkspaceAccountAsync();
+        Workspace.HasMessages = () => MessageActions().Count > 0;
+        Workspace.MessagesRequested += () => { if (MessageActions().FirstOrDefault()?.Run is { } run) _ = run(); };
+        Workspace.NavigationDrawerChanged += UpdateFloatingNav;
         Explorer.ShowsSections = true;
         Explorer.SectionRequested += ShowCollection;
         _stage.Children.Insert(0, _scrim);
@@ -161,6 +171,13 @@ public sealed partial class MainView
         var files = new HashSet<string>(_attachments, StringComparer.Ordinal);
         files.ExceptWith(_contents.Keys);
         Workspace.SetIndex(new WorkspaceIndex(notes, files, _library?.Folders));
+        RefreshWorkspaceRecents();
+    }
+
+    private void RefreshWorkspaceRecents()
+    {
+        Workspace.SetRecentPaths(ExplorerState.Recent.Select(id => _store?.Get(id)?.Path)
+            .Where(path => path is not null).Select(path => path!).ToArray());
     }
 
     /// <summary>Pastas: wide, the sidebar folds away or comes back; narrow, the drawer opens.</summary>
@@ -176,6 +193,7 @@ public sealed partial class MainView
         if (OpenWhenRead(note.Path)) return;
         // openId: model.touchRecent(id)
         if (_store?.Get(note.Path) is { } opened) ExplorerState.TouchRecent(opened.Id);
+        RefreshWorkspaceRecents();
         CloseNotesOverEditor();
         Editor.Open(note);
     }

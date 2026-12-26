@@ -37,6 +37,7 @@ public sealed partial class HeadlessUiTests
                 var more = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
                 more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Dispatcher.UIThread.RunJobs();
+                await OpenFullEditorActionSheetAsync(view);
                 ClickButtonWithText(view.ActionSheet, "Conexões");
                 for (int i = 0; i < 40 && !view.Editor.Connections.IsVisible; i++) await Pump(10);
                 var panel = view.Editor.Connections;

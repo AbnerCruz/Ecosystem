@@ -22,7 +22,8 @@ public sealed class LegacyCustomizeThemeOracleTests
     private static List<(string? Text, JsonObject Files)> Cases()
     {
         var list = new List<(string? Text, JsonObject Files)> { Case(null), Case("{}") };
-        foreach (var p in LegacyCustomizeTheme.Presets) list.Add(Case("{\"tema\":\"" + p.Id + "\"}"));
+        // The ABI palette is a native product extension after the frozen web oracle.
+        foreach (var p in LegacyCustomizeTheme.Presets.Where(p => p.Id != "abi")) list.Add(Case("{\"tema\":\"" + p.Id + "\"}"));
         list.Add(Case("{\"tema\":\"escuro\",\"cores\":{\"fundo\":\"#ffffff\"}}"));
         list.Add(Case("{\"tema\":\"claro\",\"cores\":{\"fundo\":\"#101010\",\"destaque\":\"#ffd400\"}}"));
         list.Add(Case("{\"cores\":{\"destaque\":\"#123456\",\"perigo\":\"#fff\",\"texto\":\"#ABCDEF\",\"x\":\"#000\"}}"));

@@ -188,6 +188,7 @@ public sealed class ManagedAccountWorkspaceTests : IDisposable
     {
         public int Created; public bool Refuse, Tear, FailTables; public string? FailOn;
         public Action<string>? SeedNewContent;
+        public Func<CancellationToken,Task>? BeforeVerify;
         public bool HasManagedNumaFolder => true; public bool IsConnected => true;
         public Task<ManagedNumaContent> OpenAccountContentAsync(string? recordedSelection, string newFolderName, CancellationToken token)
         {
@@ -214,6 +215,8 @@ public sealed class ManagedAccountWorkspaceTests : IDisposable
         public bool IsConnected => inner.IsConnected;
         public string? AtlasVaultSessionKey => inner.AtlasVaultSessionKey;
         public string? VaultName => inner.VaultName;
+        public string? VaultDisplayPath => "Documentos de teste / Numa / " + Path.GetFileName(path);
+        public Task VerifyContentAsync(CancellationToken t) => owner.BeforeVerify?.Invoke(t) ?? Task.CompletedTask;
         public string? PhysicalSnapshotIdentity => path;
         public string? ManagedContentSelection => path;
         public Task<VaultSnapshot?> PickAsync(CancellationToken t = default) => inner.PickAsync(t);

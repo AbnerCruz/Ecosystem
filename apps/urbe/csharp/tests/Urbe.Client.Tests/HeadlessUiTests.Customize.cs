@@ -47,7 +47,7 @@ public sealed partial class HeadlessUiTests
         var (view, window, dir, vault) = await VaultViewAsync();
         try
         {
-            Assert.Equal("#0e0f11", UrbeTheme.Current(UrbeTheme.Bg));
+            Assert.Equal("#F5F3EF", UrbeTheme.Current(UrbeTheme.Bg), ignoreCase: true);
             var bg = (Avalonia.Media.SolidColorBrush)UrbeTheme.Brush(UrbeTheme.Bg);
             view.Customize.Open("aparencia");
             Dispatcher.UIThread.RunJobs();
@@ -96,8 +96,8 @@ public sealed partial class HeadlessUiTests
 
             // the vault keeps all of it; restoring the default restores the app
             await view.Customization.ResetAsync();
-            Assert.Equal("#0e0f11", UrbeTheme.Current(UrbeTheme.Bg));
-            Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
+            Assert.Equal("#F5F3EF", UrbeTheme.Current(UrbeTheme.Bg), ignoreCase: true);
+            Assert.Equal(ThemeVariant.Light, Application.Current!.RequestedThemeVariant);
             Assert.Equal(720, view.Editor.Editor.MaxWidth);
             Assert.Equal(22, view.Customize.GetLogicalDescendants().OfType<Border>().First(b => b.Width >= 900).CornerRadius.TopLeft);
             return true;

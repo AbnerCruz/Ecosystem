@@ -52,6 +52,8 @@ public interface IUrbeVaultStorage
 
     /// <summary>The name of the vault's folder (Disco.cidade in the 1.8.4: the brand shows it), or null.</summary>
     string? VaultName => null;
+    /// <summary>Human-readable selected folder, for native UI only. Never used as storage authority.</summary>
+    string? VaultDisplayPath => VaultName;
 
     /// <summary>
     /// The vault as the import/restore transaction sees it (ImportTransaction: exclusive writer, every file listed,

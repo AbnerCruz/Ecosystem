@@ -13,7 +13,14 @@ public sealed partial class Customization
 {
     private Func<string, bool> _savedTheme = _ => false;
 
-    public JsonObject Config { get; private set; } = LegacyCustomize.Default();
+    private static JsonObject AppDefault()
+    {
+        var config = LegacyCustomize.Default();
+        config["tema"] = "abi";
+        return config;
+    }
+
+    public JsonObject Config { get; private set; } = AppDefault();
     public IReadOnlyList<LegacyCustomize.Issue> Errors { get; private set; } = [];
     public IReadOnlyList<LegacyCustomize.Issue> Warnings { get; private set; } = [];
     /// <summary>The current text of tema.json in the vault, or null when it does not exist.</summary>
@@ -36,7 +43,7 @@ public sealed partial class Customization
         UrbeTheme.TagOverrides = TagColors;
         TagIcons = TagStyles.Icons(_tagsText);
         UrbeTheme.TagIcons = TagIcons;
-        var n = LegacyCustomize.Normalize(FileContent);
+        var n = FileContent is null ? LegacyCustomize.Normalize(AppDefault()) : LegacyCustomize.Normalize(FileContent);
         Errors = n.Errors;
         Warnings = n.Warnings;
         Apply(n.Config);
@@ -143,7 +150,7 @@ public sealed partial class Customization
     }
 
     /// <summary>reset(): gravar(clone(DEFAULT)).</summary>
-    public Task<LegacyCustomize.Result> ResetAsync() => SaveAsync(LegacyCustomize.Default());
+    public Task<LegacyCustomize.Result> ResetAsync() => SaveAsync(AppDefault());
 
     /// <summary>gravar(c): normalize; with errors nothing changes; else write (if changed) and apply.</summary>
     public async Task<LegacyCustomize.Result> SaveAsync(JsonNode config)

@@ -25,7 +25,7 @@ public sealed partial class MainView
         IUrbeVaultStorage Storage, string Key, long Generation);
     private PendingActivation? _pendingActivation;
     private int _activationWakeQueued;
-
+    private bool _accountConnecting, _syncReceiptSeen, _syncNeedsAttention;
     private CancellationTokenSource? _initialRetry;
     private int _initialRetryAttempts;
 
@@ -66,6 +66,58 @@ public sealed partial class MainView
             if (_initialRetry == source) _initialRetry = null;
             source.Dispose();
         }
+    }
+
+    // A connection is not a receipt. Identity, connectivity, a mounted grant and
+    // the successful queue pass are separate facts; labels describe only what is known.
+    partial void UpdateAccountPresentation()
+    {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAccountPresentation);
+            return;
+        }
+        if (!CanConnectAccountOnboarding) return;
+        string status;
+        if (_snapshot == null) status = "Sem pasta";
+        else if (_accountTables is { } session && Current(session))
+        {
+            if (_networkSignal.Offline) status = session.HasPending ? "Offline · salvo aqui" : "Offline · arquivos locais";
+            else if (_syncingTables) status = "Sincronizando…";
+            else if (_syncNeedsAttention) status = "Sincronização não confirmada";
+            else if (session.HasPending) status = "Aguardando sincronização";
+            else status = _syncReceiptSeen ? "Sincronizado" : "Conta Abi · verificando";
+        }
+        else if (HasPendingActivation) status = _networkSignal.Connected ? "Conta Abi · preparando cofre" : "Conta Abi · aguardando conexão";
+        else if (_accountConnecting) status = "Conectando à Conta Abi…";
+        else if (_device?.AuthenticatedAccount != null || _device?.MayHaveStoredSession == true)
+            status = "Conta Abi · cofre não confirmado";
+        else status = "Somente local";
+        Workspace.SetAccountStatus(status);
+        Editor.RefreshNoteSyncStatus();
+        _firstRun?.RefreshAccountSetup();
+    }
+
+    partial void AccountLeasePresentationChanged()
+    {
+        _syncReceiptSeen = _syncNeedsAttention = false;
+    }
+
+    partial void AccountSyncObserved(TypedSyncAccountSession session, TypedSyncSummary? result)
+    {
+        if (!Current(session)) return;
+        _syncNeedsAttention = result == null || result.Interrupted || result.OtherSpace || result.Error != null || result.Rejected > 0;
+        _syncReceiptSeen = !_syncNeedsAttention && result is { Pending: 0 } && !session.HasPending;
+        UpdateAccountPresentation();
+    }
+
+    private string AccountStorageDescription()
+    {
+        string location = _vault?.VaultDisplayPath ?? (_snapshot == null ? "Nenhuma pasta escolhida" : "Pasta disponível neste aparelho");
+        return (Workspace.AccountStatus ?? "Somente local") + "\nPasta: " + location + "\n" +
+            (_accountTables is { } session && Current(session)
+                ? "Notas, anexos e tabelas da conta sincronizam automaticamente. Sem internet, suas alterações ficam neste aparelho até o envio ser confirmado."
+                : "Os arquivos desta pasta são locais. Conecte a Conta Abi uma vez para preparar o cofre da conta. Arquivos já existentes não são enviados sem sua escolha.");
     }
 
     private bool ActivationMatches(PendingActivation pending) =>
@@ -135,7 +187,8 @@ public sealed partial class MainView
 
     partial void StartVaultAccount()
     {
-        if (TryResumeInitialActivation()) return;
+        if (TryResumeInitialActivation()) { UpdateAccountPresentation(); return; }
+        UpdateAccountPresentation();
         if (_device != null && _workspace == null)
             Editor.GetNoteSyncState = (_, _) => AccountNoteStatus.LocalOnly;
         if (_device is { Busy: false } device && !_mounting && _accountTables == null && AccountStartup.IsCompleted &&
@@ -158,8 +211,8 @@ public sealed partial class MainView
         }
         var hasSession = device.HasSession;
         var stored = !hasSession && device.MayHaveStoredSession;
-        if (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null)
-            yield return new DialogItem(stored ? "Retomar Conta Abi" : "Conectar à Conta Abi",
+        if (!HasPendingActivation && (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null))
+            yield return new DialogItem(stored || hasSession ? "Retomar Conta Abi" : "Conectar à Conta Abi",
                 Detail: "Conecta e sincroniza o cofre privado da conta. Sua pasta local não será enviada automaticamente.", Run: () =>
                 {
                     if (device.Discovery != null && _snapshot is null) { ShowFirstRun(); return Task.CompletedTask; }
@@ -260,6 +313,8 @@ public sealed partial class MainView
             key == _vault?.AtlasVaultSessionKey && _snapshot is { IsReadOnly: false };
         CancellationTokenSource? connection = null;
         var bound = false;
+        _accountConnecting = true;
+        UpdateAccountPresentation();
         try
         {
             var selection = device.LastSelection();
@@ -270,7 +325,6 @@ public sealed partial class MainView
             {
                 if (!await device.ConnectAsync(requested, restoreOnly: !requested)) return;
                 if (resume != null && !ActivationMatches(resume)) return;
-                if (requested) ShowLifeNotice("Conta Abi conectada.");
                 if (_accountTables != null || generation != _tablesGeneration) return;
                 if (requested && activate && selection == null && SameVault() && key != null &&
                     _vault is { } local && device.AuthenticatedAccount is { } account)
@@ -290,7 +344,7 @@ public sealed partial class MainView
                         device.RememberSelection(null);
                         ShowLifeNotice(activate
                             ? "Não foi possível ativar o cofre. Nenhum acesso retirado é reaberto automaticamente."
-                            : "Conta conectada. Para iniciar a sincronização, escolha Ativar sincronização / abrir cofre no menu.", ToastKind.Warning);
+                            : "Conta conectada, mas o cofre não foi confirmado. Seus arquivos locais continuam disponíveis.", ToastKind.Warning);
                         return;
                     }
                 }
@@ -381,7 +435,7 @@ public sealed partial class MainView
         }
         catch (Exception ex) when (activate && TemporaryFailure(ex) && HasPendingActivation)
         {
-            if (resume == null) ShowLifeNotice("Conta conectada. A sincronização será retomada quando a conexão voltar.", ToastKind.Warning);
+            if (resume == null) ShowLifeNotice("Conta conectada. A preparação do cofre será retomada automaticamente.", ToastKind.Warning);
             ScheduleInitialActivationRetry();
         }
         catch (NumaScopeChangedException)
@@ -405,6 +459,8 @@ public sealed partial class MainView
         }
         finally
         {
+            _accountConnecting = false;
+            UpdateAccountPresentation();
             if (!bound)
             {
                 if (ReferenceEquals(_accountConnection, connection)) _accountConnection = null;

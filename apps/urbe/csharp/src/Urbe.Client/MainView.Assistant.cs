@@ -84,6 +84,7 @@ public sealed partial class MainView : IAssistantApp
         _stage.Children.Add(_radial);
         Editor.BottomChromeChanged += UpdateRadialLift;
         Editor.WritingChanged += UpdateFloatingNav;
+        Editor.SelectedEditChromeChanged += UpdateFloatingNav;
         Editor.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) { UpdateRadialLift(); UpdateNav(); RefreshAssistantMini(); } };
         Editor.Pinned.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) UpdateNav(); };
         UpdateFloatingNav();
@@ -111,15 +112,15 @@ public sealed partial class MainView : IAssistantApp
         bool phone = !(Bounds.Width >= WideBreakpoint);
         // a reader (file, browser) covers the screen with its own bar and close: the floating menu would cover it
         bool free = _assistant is not { IsVisible: true } && _publicationsStudio is not { IsVisible: true }
-            && !FilePreview.IsVisible && !StudyBrowser.IsVisible
+            && !FilePreview.IsVisible && !StudyBrowser.IsVisible && _firstRun is not { IsVisible: true }
             // the Explorer's selection bar has every action at the bottom: nothing floats over it
             && !(Explorer.IsVisible && Explorer.Selecting);
         // nor beside the contextual panel: it has its own Fechar and Abrir conversa
-        _assistantLauncher.IsVisible = free && !phone && !_assistantMini.IsVisible;
+        _assistantLauncher.IsVisible = free && !phone && Editor.IsVisible && Editor.SelectedEditChrome && !_assistantMini.IsVisible && !Workspace.NavigationDrawerOpen && !Explorer.Overlaid;
         if (_radial is null) return;
         // while writing (keyboard up) the menu would float over the text: it comes back when the block closes
         // nor while the contextual panel is open: it has its own close, and the button would cover its send
-        _radial.IsVisible = free && phone && !Editor.Writing && !_assistantMini.IsVisible;
+        _radial.IsVisible = free && phone && !Editor.Writing && !_assistantMini.IsVisible && !Workspace.NavigationDrawerOpen && (Explorer.Overlaid && !Editor.IsVisible || Editor.IsVisible && Editor.SelectedEditChrome && !Explorer.Overlaid);
         if (!_radial.IsVisible) _radial.Close();
     }
 

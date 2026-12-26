@@ -27,6 +27,89 @@ public sealed class WorkspaceView : Grid
     private readonly StackPanel _crumbs = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _search;
     private readonly Button _sidebar;
+    private readonly Grid _searchRow;
+    private readonly ScrollViewer _toolsView;
+    private readonly Grid _navigationDrawer = new() { IsVisible = false, ZIndex = 50 };
+    private bool _searchShown, _filtersShown;
+    public string? AccountStatus { get; private set; }
+    public void SetAccountStatus(string? status)
+    {
+        if (AccountStatus == status) return;
+        AccountStatus = status; RenderCrumbs();
+    }
+    private ExplorerState? _treeState;
+    private readonly HashSet<string> _localTreeExpanded = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _treePages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _treeFolderButtons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _treeFileButtons = new(StringComparer.Ordinal);
+    private string? _treeSelectedPath;
+
+    public void UseTreeState(ExplorerState state)
+    {
+        if (_treeState is not null) _treeState.ExpansionChanged -= RefreshTree;
+        _treeState = state; _treeState.ExpansionChanged += RefreshTree;
+    }
+
+    public event Action? TreeExpansionRequested;
+    public bool TreeFolderExpanded(string folder) => _treeState?.IsExpanded(folder) ?? _localTreeExpanded.Contains(folder);
+    public string? TreeSelectedPath => _treeSelectedPath;
+
+    private void RefreshTree()
+    {
+        if (Folder.Length == 0) return; // home stays compact
+        var offset = _scroll.Offset;
+        Render();
+        Dispatcher.UIThread.Post(() => _scroll.Offset = offset, DispatcherPriority.Loaded);
+    }
+
+    private void ToggleTreeFolder(string folder, bool restoreFocus)
+    {
+        var open = !TreeFolderExpanded(folder);
+        if (_treeState is { } state) { state.Expand(folder, open); TreeExpansionRequested?.Invoke(); }
+        else { if (open) _localTreeExpanded.Add(folder); else _localTreeExpanded.Remove(folder); RefreshTree(); }
+        if (restoreFocus) Dispatcher.UIThread.Post(() => { if (_treeFolderButtons.TryGetValue(folder, out var b)) b.Focus(); }, DispatcherPriority.Input);
+    }
+
+    private void PaintTreeSelection(Button button, bool selected)
+    {
+        button.Background = selected ? UrbeTheme.Brush(UrbeTheme.Accent, .12) : Brushes.Transparent;
+        AutomationProperties.SetItemStatus(button, selected ? "selecionado" : "");
+    }
+
+    private void SelectTreeItem(string path)
+    {
+        if (_treeSelectedPath is { } previous && _treeFileButtons.TryGetValue(previous, out var old)) PaintTreeSelection(old, false);
+        _treeSelectedPath = path;
+        if (_treeFileButtons.TryGetValue(path, out var button)) PaintTreeSelection(button, true);
+    }
+    private IReadOnlyList<string> _recentPaths = [];
+    public void SetRecentPaths(IReadOnlyList<string> paths)
+    {
+        if (_recentPaths.SequenceEqual(paths, StringComparer.Ordinal)) return;
+        _recentPaths = paths.ToArray();
+        if (Folder.Length == 0) Render();
+    }
+    public event Action? CreateRequested, TablesRequested, StudyRequested, GraphsRequested, AssistantRequested, AccountRequested, MessagesRequested;
+    public Func<bool>? HasMessages { get; set; }
+    public bool NavigationDrawerOpen => _navigationDrawer.IsVisible;
+    public event Action? NavigationDrawerChanged;
+    public bool CloseNavigationDrawer()
+    {
+        if (!_navigationDrawer.IsVisible) return false;
+        _navigationDrawer.IsVisible = false;
+        foreach (var child in Children.Where(c => c != _navigationDrawer)) child.IsHitTestVisible = true;
+        _sidebar.Focus();
+        NavigationDrawerChanged?.Invoke();
+        return true;
+    }
+    public void ShowWorkspaceSearch()
+    {
+        _searchShown = true;
+        Render();
+        Dispatcher.UIThread.Post(() => _search.Focus(), DispatcherPriority.Input);
+    }
+    public void ToggleWorkspaceFilters() { _filtersShown = !_filtersShown; Render(); }
+
     private WorkspaceIndex _index = new(Array.Empty<WorkspaceNote>());
     private string _title = "Área de trabalho";
     private int _shown = Page;
@@ -38,10 +121,10 @@ public sealed class WorkspaceView : Grid
         Background = UrbeTheme.Brush(UrbeTheme.Bg);
         RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*");
 
-        _sidebar = HeaderButton(UrbeTheme.Icons.List, "Pastas");
-        _sidebar.Click += (_, _) => SidebarRequested?.Invoke();
-        var add = HeaderButton(UrbeTheme.Icons.Plus, "Novo projeto");
-        add.Click += (_, _) => { if (Folder.Length == 0) NewProjectRequested?.Invoke(); else NewNoteRequested?.Invoke(Folder); };
+        _sidebar = HeaderButton(UrbeTheme.Icons.List, "Menu de navegação");
+        _sidebar.Click += (_, _) => OpenNavigationDrawer();
+        var add = HeaderButton(UrbeTheme.Icons.Plus, "Novo");
+        add.Click += (_, _) => CreateRequested?.Invoke();
         _add = add;
         _settings = HeaderButton(UrbeTheme.Icons.Settings, "Configurações");
         _settings.Click += (_, _) => SettingsRequested?.Invoke();
@@ -51,12 +134,9 @@ public sealed class WorkspaceView : Grid
         var head = new DockPanel { Margin = new Thickness(8, 6, 8, 0), Height = 52, LastChildFill = true };
         DockPanel.SetDock(_sidebar, Dock.Left);
         DockPanel.SetDock(_settings, Dock.Right);
-        DockPanel.SetDock(add, Dock.Right);
         DockPanel.SetDock(sky, Dock.Right);
         head.Children.Add(_sidebar);
-        head.Children.Add(_settings);
-        head.Children.Add(add);
-        head.Children.Add(sky);
+        DockPanel.SetDock(add, Dock.Right); head.Children.Add(add);
         // deep inside, the trail shows its end (where you are), not its start cut short
         var crumbs = new ScrollViewer { Content = _crumbs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(4, 0) };
         _crumbs.SizeChanged += (_, _) => crumbs.Offset = new Vector(Math.Max(0, crumbs.Extent.Width - crumbs.Viewport.Width), 0);
@@ -77,11 +157,11 @@ public sealed class WorkspaceView : Grid
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left;
         searchIcon.VerticalAlignment = VerticalAlignment.Center;
         searchIcon.IsHitTestVisible = false;
-        var searchRow = new Grid { Margin = new Thickness(16, 4, 16, 6), Children = { _search, searchIcon } };
+        var searchRow = _searchRow = new Grid { Margin = new Thickness(16, 4, 16, 6), Children = { _search, searchIcon } };
         SetRow(searchRow, 1);
         Children.Add(searchRow);
 
-        var tools = new ScrollViewer
+        var tools = _toolsView = new ScrollViewer
         {
             Content = _tools, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(16, 0, 16, 6)
         };
@@ -92,10 +172,24 @@ public sealed class WorkspaceView : Grid
         TouchIntent.Attach(_scroll);
         SetRow(_scroll, 3);
         Children.Add(_scroll);
+        SetRowSpan(_navigationDrawer, 4); Children.Add(_navigationDrawer);
+        _navigationDrawer.KeyDown += (_, args) =>
+        {
+            if (args.Key == Avalonia.Input.Key.Escape && CloseNavigationDrawer()) args.Handled = true;
+            else if (args.Key == Avalonia.Input.Key.Tab)
+            {
+                var buttons = _navigationDrawer.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEnabled).ToArray();
+                if (buttons.Length == 0) return;
+                var index = Array.FindIndex(buttons, b => b.IsFocused);
+                bool previous = (args.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) != 0;
+                buttons[(index + (previous ? -1 : 1) + buttons.Length) % buttons.Length].Focus();
+                args.Handled = true;
+            }
+        };
         SizeChanged += (_, e) =>
         {
             // the number of columns follows the width; nothing else depends on it
-            if (Columns(e.NewSize.Width) != Columns(_laidOutFor)) Render();
+            if (Columns(e.NewSize.Width) != Columns(_laidOutFor) || (e.NewSize.Width >= 600) != (_laidOutFor >= 600)) Render();
         };
     }
 
@@ -104,7 +198,7 @@ public sealed class WorkspaceView : Grid
     private WorkspaceItemKind? _kind;
     private string? _tag;
     private WorkspaceOrder _order;
-    private bool _asList;
+    private bool _asList = true;
 
     /// <summary>Only items of this kind (null: all), in the open box and its subfolders, or everywhere at the root.</summary>
     public WorkspaceItemKind? KindFilter { get => _kind; set { _kind = value; _shown = Page; _looseOnly = false; Render(); } }
@@ -157,7 +251,6 @@ public sealed class WorkspaceView : Grid
     /// <summary>"+ Novo projeto": a new top folder.</summary>
     public event Action? NewProjectRequested;
     /// <summary>"+" inside a folder: a new note there.</summary>
-    public event Action<string>? NewNoteRequested;
     /// <summary>A box's "⋯": the folder's options.</summary>
     public event Action<string>? FolderMenuRequested;
     /// <summary>The header's Pastas: the tree (a drawer on a phone).</summary>
@@ -200,6 +293,7 @@ public sealed class WorkspaceView : Grid
         // CST-129: the same notes as on screen (a note only read, a refresh with nothing new) leave the screen as it is
         if (index.SameAs(_index) && _laidOutFor == Bounds.Width) return;
         _index = index;
+        if (_treeSelectedPath is { } selected && !index.Items(NoteLibrary.FolderOf(selected)).Any(i => i.Path == selected)) _treeSelectedPath = null;
         var folder = Folder;
         while (folder.Length > 0 && !Exists(folder)) folder = NoteLibrary.FolderOf(folder);
         Folder = folder;
@@ -212,7 +306,10 @@ public sealed class WorkspaceView : Grid
     /// </summary>
     public bool Back()
     {
-        if (!string.IsNullOrEmpty(_search.Text)) { _search.Text = ""; return true; }
+        if (CloseNavigationDrawer()) return true;
+        if (!string.IsNullOrEmpty(_search.Text)) { _search.Text = ""; Render(); return true; }
+        if (_searchShown || _filtersShown || _kind is not null || _tag is not null)
+        { _searchShown = _filtersShown = false; _kind = null; _tag = null; Render(); return true; }
         if (Folder.Length == 0) return false;
         Open(NoteLibrary.FolderOf(Folder));
         return true;
@@ -221,6 +318,8 @@ public sealed class WorkspaceView : Grid
     /// <summary>Opens a folder's box ("" for the root).</summary>
     public void Open(string folder)
     {
+        CloseNavigationDrawer();
+        _searchShown = _filtersShown = false;
         _looseOnly = false;
         Folder = folder;
         _shown = Page;
@@ -228,7 +327,7 @@ public sealed class WorkspaceView : Grid
         _tag = null;
         // each box keeps its order and its grid or list (UC-85); the root starts from the defaults
         _order = _layout.Of(folder)?.Order ?? WorkspaceOrder.Recent;
-        _asList = _layout.Of(folder)?.AsList ?? false;
+        _asList = _layout.Of(folder)?.AsList ?? true;
         _search.Text = "";
         Render();
         _scroll.Offset = default;
@@ -263,12 +362,16 @@ public sealed class WorkspaceView : Grid
     {
         _laidOutFor = Bounds.Width;
         RenderCrumbs();
-        _search.PlaceholderText = Folder.Length == 0 ? "Buscar em todos os projetos" : "Buscar em " + _index.Box(Folder).Name;
-        AutomationProperties.SetName(_add, Folder.Length == 0 ? "Novo projeto" : "Nova nota aqui");
-        ToolTip.SetTip(_add, Folder.Length == 0 ? "Novo projeto" : "Nova nota aqui");
+        _search.Foreground = UrbeTheme.Brush(UrbeTheme.Text);
+        _search.PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text);
+        _search.PlaceholderText = Folder.Length == 0 ? "Buscar" : "Buscar em " + _index.Box(Folder).Name;
+        // One creation entry point, scoped to the folder open now. The grouped menu is wired by MainView.
         _body.Children.Clear();
+        _treeFolderButtons.Clear(); _treeFileButtons.Clear();
         var query = (_search.Text ?? "").Trim();
         RenderTools(query);
+        _searchRow.IsVisible = _searchShown || query.Length > 0;
+        _toolsView.IsVisible = _filtersShown || query.Length > 0 || _kind is not null || _tag is not null;
         if (_looseOnly && Folder.Length == 0 && (query.Length > 0 || _kind is not null || _tag is not null)) { ShowLooseMatches(query); return; }
         _looseOnly = false;
         if (query.Length > 0 || _kind is not null || _tag is not null) RenderMatches(query);
@@ -329,7 +432,8 @@ public sealed class WorkspaceView : Grid
         _crumbs.Children.Add(Crumb(_title, "", Folder.Length == 0));
         if (Folder.Length == 0) return;
         var parts = Folder.Split('/');
-        for (int i = 0; i < parts.Length; i++)
+        bool titleInContent = string.IsNullOrWhiteSpace(_search.Text) && _kind is null && _tag is null;
+        for (int i = 0; i < parts.Length - (titleInContent ? 1 : 0); i++)
         {
             _crumbs.Children.Add(new TextBlock { Text = "›", FontSize = UrbeTokens.Type.Body.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0) });
             _crumbs.Children.Add(Crumb(parts[i], string.Join("/", parts[..(i + 1)]), i == parts.Length - 1));
@@ -343,8 +447,16 @@ public sealed class WorkspaceView : Grid
             Text = text, FontSize = current ? 18 : 15, FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal,
             Foreground = UrbeTheme.Brush(current ? UrbeTheme.Text : UrbeTheme.Text2), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 260
         };
-        if (current) return new Border { Child = label, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
-        var b = Plain(label);
+        Control title = label;
+        if (folder.Length == 0 && AccountStatus is { Length: > 0 } status)
+        {
+            var secondary = new TextBlock { Text = status, FontSize = 12, Foreground = UrbeTheme.Brush(UrbeTheme.Text2),
+                TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 240 };
+            AutomationProperties.SetName(secondary, "Estado da sincronização");
+            title = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { label, secondary } };
+        }
+        if (current) return new Border { Child = title, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+        var b = Plain(title);
         b.Padding = new Thickness(6, 6);
         b.Click += (_, _) => Open(folder);
         return Ui.UrbeMotion.Pressable(b);
@@ -358,15 +470,188 @@ public sealed class WorkspaceView : Grid
         {
             _body.Children.Add(_opening
                 ? new TextBlock { Text = "Abrindo suas notas…", FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text2), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 56) }
-                : EmptyRoot());
+                : new TextBlock { Text = "Comece criando um projeto para organizar suas notas e arquivos.", FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12,40) });
             return;
         }
-        var boxes = projects.Select(p => (Control)CachedPreviewBox(p)).ToList();
-        if (loose.Count > 0) boxes.Add(LooseBox(loose));
-        boxes.Add(NewProjectTile());
-        (_boxes, _nextBoxes) = (_nextBoxes, _boxes);
-        _nextBoxes.Clear();
-        _body.Children.Add(Columned(boxes));
+        const int limit = 2;
+        var recent = _recentPaths.Select(path => _index.Items(NoteLibrary.FolderOf(path)).FirstOrDefault(item => item.Path == path && item.IsNote))
+            .Where(item => item is not null).Select(item => item!)
+            .Concat(_index.Recent("", limit + _recentPaths.Count).Where(item => item.IsNote))
+            .DistinctBy(item => item.Path, StringComparer.Ordinal).Take(limit).ToArray();
+        var continuation = new StackPanel { Spacing = 6 };
+        // One direct access style: a bounded list of real notes, with no secondary
+        // visual mode or layout expansion. The normal note route still handles
+        // opening, holding and context actions.
+        if (recent.Length > 0)
+        {
+            continuation.Children.Add(SectionHeading("Continuar"));
+            foreach (var item in recent) continuation.Children.Add(CompactFileRow(item, quickAccess: true));
+        }
+        var library = new StackPanel { Spacing = 6 };
+        library.Children.Add(SectionHeading("Projetos"));
+        int cols = Bounds.Width < 340 ? 1 : 2;
+        var tiles = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", cols))), ColumnSpacing = 8, RowSpacing = 8 };
+        for (int i = 0; i < projects.Count; i++)
+        {
+            if (i % cols == 0) tiles.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var tile = CachedPreviewBox(projects[i]);
+            SetRow(tile, i / cols); SetColumn(tile, i % cols); tiles.Children.Add(tile);
+        }
+        (_boxes, _nextBoxes) = (_nextBoxes, _boxes); _nextBoxes.Clear();
+        library.Children.Add(tiles);
+        if (loose.Count > 0)
+        {
+            var looseButton = Plain(new TextBlock { Text = "Arquivos soltos", FontSize = 13, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
+            looseButton.MinHeight = 48;
+            AutomationProperties.SetName(looseButton, "Arquivos soltos");
+            looseButton.Click += (_, _) => ShowLoose();
+            library.Children.Add(looseButton);
+        }
+        if (Bounds.Width >= 600)
+        {
+            var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1.2*"), ColumnSpacing = 22 };
+            if (recent.Length > 0) { columns.Children.Add(continuation); SetColumn(library, 1); columns.Children.Add(library); _body.Children.Add(columns); }
+            else _body.Children.Add(library);
+        }
+        else { if (recent.Length > 0) _body.Children.Add(continuation); _body.Children.Add(library); }
+    }
+
+    private void OpenNavigationDrawer()
+    {
+        _navigationDrawer.Children.Clear();
+        var dismiss = new Button { Background = new SolidColorBrush(Color.FromArgb(110,0,0,0)),
+            BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch };
+        AutomationProperties.SetName(dismiss, "Fechar menu");
+        dismiss.Click += (_, _) => CloseNavigationDrawer();
+        _navigationDrawer.Children.Add(dismiss);
+        var list = new StackPanel { Spacing = 2, Margin = new Thickness(16, 17) };
+        void Section(string label) => list.Children.Add(new TextBlock { Text = label, FontSize = 12,
+            FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), Margin = new Thickness(12,16,0,5) });
+        void Item(string label, string glyph, Action run)
+        {
+            var icon = UrbeTheme.Icon(glyph, 20, UrbeTheme.Text2);
+            var text = new TextBlock { Text = label, FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { icon, text } };
+            var b = Plain(row); b.MinHeight = 48; b.Padding = new Thickness(12,8);
+            b.HorizontalContentAlignment = HorizontalAlignment.Left; b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            AutomationProperties.SetName(b,label); b.Click += (_,_) => { CloseNavigationDrawer(); run(); }; list.Children.Add(b);
+        }
+        list.Children.Add(new TextBlock { Text = "Numa", FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(12,6,0,10), Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
+        Section("Navegar");
+        Item("Início", UrbeTheme.Icons.House, () => Open(""));
+        Item("Pastas", UrbeTheme.Icons.Folder, () => SidebarRequested?.Invoke());
+        Item("Buscar", UrbeTheme.Icons.Search, ShowWorkspaceSearch);
+        Item("Filtros e ordem", UrbeTheme.Icons.List, ToggleWorkspaceFilters);
+        Section("Ferramentas");
+        Item("Tabelas", UrbeTheme.Icons.List, () => TablesRequested?.Invoke());
+        Item("Estudo", UrbeTheme.Icons.Book, () => StudyRequested?.Invoke());
+        Item("Grafos", UrbeTheme.Icons.Layers, () => GraphsRequested?.Invoke());
+        Item("Constelação", UrbeTheme.Icons.Star, () => SkyRequested?.Invoke());
+        Item("Assistente", UrbeTheme.Icons.Assistant, () => AssistantRequested?.Invoke());
+        if (HasMessages?.Invoke() == true) Item("Mensagens", UrbeTheme.Icons.Notes, () => MessagesRequested?.Invoke());
+        Section("Conta");
+        Item("Conta e arquivos", UrbeTheme.Icons.Settings, () => AccountRequested?.Invoke());
+        if (Folder.Length > 0) Item("Opções desta pasta", UrbeTheme.Icons.Folder, () => FolderMenuRequested?.Invoke(Folder));
+        var pane = new Border { Width = Math.Min(320, Math.Max(230, Bounds.Width * .82)),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch,
+            Background = UrbeTheme.Brush(UrbeTheme.Surface), Child = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
+        _navigationDrawer.Children.Add(pane);
+        _navigationDrawer.IsVisible = true;
+        Ui.UrbeMotion.Enter(pane, dx: -24, dy: 0);
+        foreach (var child in Children.Where(c => c != _navigationDrawer)) child.IsHitTestVisible = false;
+        list.Children.OfType<Button>().FirstOrDefault()?.Focus();
+        NavigationDrawerChanged?.Invoke();
+    }
+
+    private Control SectionHeading(string title, string? action = null, Action? run = null)
+    {
+        var line = new DockPanel { Margin = new Thickness(0, 4, 0, 6) };
+        if (action is not null)
+        {
+            var b = Plain(new TextBlock { Text = action, Foreground = UrbeTheme.Brush(UrbeTheme.Accent), FontSize = 13,
+                FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center });
+            b.MinHeight = 48; b.Padding = new Thickness(10, 4); AutomationProperties.SetName(b, action);
+            b.Click += (_, _) => run?.Invoke();
+            DockPanel.SetDock(b, Dock.Right); line.Children.Add(b);
+        }
+        line.Children.Add(new TextBlock { Text = title, FontSize = 21, FontWeight = FontWeight.SemiBold,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center });
+        return line;
+    }
+
+    private Control FolderTitle(string title, int? count = null, string? folder = null)
+    {
+        var line = new DockPanel();
+        if (folder is not null)
+        {
+            var context = new Ui.UrbeIconButton(UrbeTheme.Icons.MoreUi, "Opções de " + title, 18);
+            context.Click += (_, _) => FolderMenuRequested?.Invoke(folder);
+            DockPanel.SetDock(context, Dock.Right); line.Children.Add(context);
+        }
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = title, FontSize = Bounds.Width < 340 ? 23 : 30, FontWeight = FontWeight.SemiBold,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextWrapping = TextWrapping.Wrap, MaxLines = 2 });
+        if (count is { } c) text.Children.Add(new TextBlock { Text = c == 1 ? "1 item" : c + " itens", FontSize = 12,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text3) });
+        line.Children.Add(text); return line;
+    }
+
+    // Arquivo groups folders and files into a dense, familiar list. Per-row menus stay accessible.
+    private Control CompactFolderRow(WorkspaceBox box, bool expanded)
+    {
+        var menu = new Ui.UrbeIconButton(UrbeTheme.Icons.MoreUi, "Opções de " + box.Name, 18);
+        menu.Click += (_, _) => FolderMenuRequested?.Invoke(box.Folder);
+        var line = new DockPanel { LastChildFill = true, MinHeight = 48 };
+        DockPanel.SetDock(menu, Dock.Right); line.Children.Add(menu);
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 };
+        var arrow = UrbeTheme.Icon(expanded ? "M6 9l6 6 6-6" : UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text3);
+        var icon = UrbeTheme.Icon(UrbeTheme.Icons.Folder, 22, UrbeTheme.Accent);
+        var title = new TextBlock { Text = box.Name, FontSize = 16, FontWeight = FontWeight.Medium,
+            Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var count = new TextBlock { Text = box.Count.ToString(), FontSize = 13, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center };
+        SetColumn(icon, 1); SetColumn(title, 2); SetColumn(count, 3);
+        content.Children.Add(arrow); content.Children.Add(icon); content.Children.Add(title); content.Children.Add(count);
+        var button = Plain(content); button.MinHeight = 48; button.Padding = new Thickness(10,4);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        AutomationProperties.SetName(button, box.Name);
+        AutomationProperties.SetItemStatus(button, expanded ? "expandida" : "recolhida");
+        ToolTip.SetTip(button, (expanded ? "Recolher " : "Expandir ") + box.Name);
+        _treeFolderButtons[box.Folder] = button;
+        button.Click += (_, _) => { if (TouchIntent.IsIntended(button)) ToggleTreeFolder(box.Folder, button.IsFocused); };
+        line.Children.Add(button);
+        return DropOn(new Border { BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(0,0,0,1), Child = line }, box.Folder);
+    }
+
+    private Control CompactFileRow(WorkspaceItem item, bool detail = false, bool quickAccess = false, bool treeSelection = false)
+    {
+        var line = new DockPanel { LastChildFill = true, MinHeight = 48 };
+        if (!quickAccess)
+        {
+            var more = new Ui.UrbeIconButton(UrbeTheme.Icons.MoreUi, "Opções de " + item.Title, 18);
+            more.Click += (_, _) => ItemHeld?.Invoke(item.Path); DockPanel.SetDock(more, Dock.Right); line.Children.Add(more);
+        }
+        var body = new DockPanel { LastChildFill = true };
+        var icon = UrbeTheme.Icon(IconOf(item.Kind), 20, UrbeTheme.Text2); icon.Margin = new Thickness(0,0,10,0);
+        DockPanel.SetDock(icon, Dock.Left); body.Children.Add(icon);
+        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = item.Title, FontSize = 16, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
+            TextTrimming = TextTrimming.CharacterEllipsis });
+        if (detail && item.Folder.Length > 0)
+            text.Children.Add(new TextBlock { Text = item.Folder, FontSize = 12, Foreground = UrbeTheme.Brush(UrbeTheme.Text3),
+                TextTrimming = TextTrimming.CharacterEllipsis });
+        body.Children.Add(text);
+        var button = Plain(body); button.MinHeight = detail ? 56 : 48; button.Padding = new Thickness(10,4);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Background = Brushes.Transparent;
+        if (treeSelection)
+        {
+            _treeFileButtons[item.Path] = button;
+            PaintTreeSelection(button, item.Path == _treeSelectedPath);
+        }
+        line.Children.Add(Openable(button, item, treeSelection));
+        return new Border { BorderBrush = UrbeTheme.Brush(UrbeTheme.Line),
+            BorderThickness = new Thickness(0,0,0,1), Child = line };
     }
 
     /// <summary>The boxes in columns that fill down (a box keeps its height; no row waits on the tallest box).</summary>
@@ -399,7 +684,7 @@ public sealed class WorkspaceView : Grid
                     new TextBlock { Text = "Novo projeto", FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text), HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock
                     {
-                        Text = "Cada projeto é uma pasta do vault, mostrada como uma caixa: o que está dentro aparece através do vidro.",
+                        Text = "Comece criando um projeto para organizar suas notas e arquivos.",
                         FontSize = 14, LineHeight = 21, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 320
                     }
                 }
@@ -464,29 +749,11 @@ public sealed class WorkspaceView : Grid
 
     private Control PreviewBox(WorkspaceBox box)
     {
-        var content = new StackPanel { Spacing = 12 };
-        content.Children.Add(BoxHead(box, open: true));
-        var subs = _index.Children(box.Folder);
-        if (subs.Count > 0)
-        {
-            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
-            foreach (var s in subs.Take(6)) wrap.Children.Add(SubfolderChip(_index.Box(s)));
-            if (subs.Count > 6) wrap.Children.Add(new TextBlock { Text = "+" + (subs.Count - 6), FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 6) });
-            content.Children.Add(wrap);
-        }
-        int cardCols = Bounds.Width / Columns(Bounds.Width) >= 520 ? 3 : 2;
-        var recent = _index.Recent(box.Folder, cardCols * 3);
-        if (recent.Count > 0) content.Children.Add(Cards(recent, cardCols));
-        else if (subs.Count == 0) content.Children.Add(new TextBlock { Text = "Vazio por enquanto.", FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3) });
-        if (box.Count > recent.Count)
-        {
-            var all = Plain(new TextBlock { Text = "Ver tudo (" + box.Count + ")", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(PaletteHex(ColorOf(box.Folder))) });
-            all.HorizontalAlignment = HorizontalAlignment.Left;
-            all.Padding = new Thickness(4, 6);
-            all.Click += (_, _) => Open(box.Folder);
-            content.Children.Add(Ui.UrbeMotion.Pressable(all));
-        }
-        return Glass(box.Folder, content);
+        var head = BoxHead(box, open: true, tile: true);
+        // Explicit box decoration remains available; default cards are neutral.
+        if (_layout.Of(box.Folder)?.Border is not null) return Glass(box.Folder, head);
+        return DropOn(new Border { Child = head, Padding = new Thickness(10), MinHeight = 68,
+            CornerRadius = new CornerRadius(12), Background = UrbeTheme.Brush(UrbeTheme.Surface) }, box.Folder);
     }
 
     private Control LooseBox(IReadOnlyList<WorkspaceItem> loose)
@@ -514,7 +781,7 @@ public sealed class WorkspaceView : Grid
     {
         _body.Children.Clear();
         _body.Children.Add(new TextBlock { Text = "Soltas", FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
-        _body.Children.Add(Cards(_index.Loose, CardColumns()));
+        foreach (var item in _index.Loose) _body.Children.Add(CompactFileRow(item));
     }
 
     /// <summary>Every loose note matching the root's search and filters (CST-197), not only the first ones.</summary>
@@ -541,36 +808,51 @@ public sealed class WorkspaceView : Grid
     private void RenderFolder()
     {
         var box = _index.Box(Folder);
-        var content = new StackPanel { Spacing = 14 };
-        content.Children.Add(BoxHead(box, open: false));
-        var subs = _index.Children(Folder);
-        if (subs.Count > 0)
+        _body.Children.Add(FolderTitle(box.Name, Folder.Contains('/') ? null : box.Count, Folder));
+        var rows = new StackPanel { Spacing = 0 };
+        RenderTreeBranch(rows, Folder, depth: 0);
+        _body.Children.Add(rows);
+    }
+
+    // A project remains the active screen while its folders expand inline. Only
+    // expanded branches are materialized. Each branch keeps its own pagination.
+    private void RenderTreeBranch(StackPanel rows, string parent, int depth)
+    {
+        var subs = _index.Children(parent);
+        var items = WorkspaceIndex.Arrange(_index.Items(parent), order: _order);
+        foreach (var folder in subs)
         {
-            var grid = new UniformGrid { Columns = CardColumns() };
-            foreach (var s in subs) grid.Children.Add(SubfolderTile(_index.Box(s)));
-            content.Children.Add(grid);
-        }
-        var items = WorkspaceIndex.Arrange(_index.Items(Folder), order: _order);
-        if (items.Count > 0) content.Children.Add(ItemsView(items.Take(_shown).ToList(), CardColumns()));
-        if (items.Count > _shown)
-        {
-            var more = Plain(new TextBlock { Text = "Mostrar mais (" + (items.Count - _shown) + ")", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(PaletteHex(ColorOf(box.Folder))) });
-            more.HorizontalAlignment = HorizontalAlignment.Center;
-            more.Click += (_, _) => { _shown += Page; Render(); };
-            content.Children.Add(Ui.UrbeMotion.Pressable(more));
-        }
-        if (subs.Count == 0 && items.Count == 0)
-        {
-            var add = Plain(new TextBlock { Text = "Nova nota aqui", FontSize = UrbeTokens.Type.Button.Size, FontWeight = UrbeTokens.Type.Button.Weight, Foreground = UrbeTheme.Brush(PaletteHex(ColorOf(box.Folder))) });
-            add.HorizontalAlignment = HorizontalAlignment.Center;
-            add.Click += (_, _) => NewNoteRequested?.Invoke(Folder);
-            content.Children.Add(new StackPanel
+            bool open = TreeFolderExpanded(folder);
+            rows.Children.Add(CompactFolderRow(_index.Box(folder), open));
+            if (!open) continue;
+            var branch = new StackPanel { Spacing = 0 };
+            RenderTreeBranch(branch, folder, depth + 1);
+            rows.Children.Add(new Border
             {
-                Spacing = 6, Margin = new Thickness(0, 24),
-                Children = { new TextBlock { Text = "Pasta vazia", FontSize = UrbeTokens.Type.Callout.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), HorizontalAlignment = HorizontalAlignment.Center }, Ui.UrbeMotion.Pressable(add) }
+                Child = branch,
+                Margin = new Thickness(depth < 5 ? 20 : 0,0,0,0),
+                Padding = new Thickness(depth < 5 ? 6 : 0,0,0,0),
+                BorderThickness = new Thickness(1,0,0,0), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line)
             });
         }
-        _body.Children.Add(Glass(box.Folder, content));
+        int shown = depth == 0 ? _shown : _treePages.GetValueOrDefault(parent, Page);
+        // Keep an explicit existing grid preference for the project's direct files,
+        // but descendants of expanded branches always retain the tree hierarchy.
+        if (depth == 0 && !_asList) rows.Children.Add(Cards(items.Take(shown).ToList(), CardColumns()));
+        else foreach (var item in items.Take(shown)) rows.Children.Add(CompactFileRow(item, treeSelection: true));
+        if (items.Count > shown)
+        {
+            var more = new Ui.UrbeButton("Mostrar mais", Ui.ButtonKind.Ghost);
+            more.Click += (_, _) =>
+            {
+                if (depth == 0) _shown += Page;
+                else _treePages[parent] = shown + Page;
+                RefreshTree();
+            };
+            rows.Children.Add(more);
+        }
+        if (subs.Count == 0 && items.Count == 0)
+            rows.Children.Add(new TextBlock { Text = "Pasta vazia", Foreground = UrbeTheme.Brush(UrbeTheme.Text3), Margin = new Thickness(depth > 0 ? 12 : 0,8) });
     }
 
     /// <summary>A search, a kind or a tag: in the open box (and its subfolders) as one catalogue, at the root grouped by project.</summary>
@@ -611,9 +893,7 @@ public sealed class WorkspaceView : Grid
                 rest.Click += (_, _) => { if (project.Length == 0) { _shown = Page; ShowLooseMatches(query); } else OpenFiltered(project, query); };
                 content.Children.Add(Ui.UrbeMotion.Pressable(rest));
             }
-            boxes.Add(group.Key.Length == 0
-                ? new Border { Child = content, Padding = new Thickness(14), CornerRadius = new CornerRadius(18), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line2), BorderThickness = new Thickness(1), Background = UrbeTheme.Brush(UrbeTheme.Surface, .6) }
-                : Glass(group.Key, content));
+            boxes.Add(content);
         }
         _body.Children.Add(Columned(boxes));
     }
@@ -672,9 +952,9 @@ public sealed class WorkspaceView : Grid
     }
 
     /// <summary>A box's head: its icon in its colour, its name, how many items and when; tapping it opens the box.</summary>
-    private Control BoxHead(WorkspaceBox box, bool open, int? count = null)
+    private Control BoxHead(WorkspaceBox box, bool open, int? count = null, bool tile = false)
     {
-        var hex = PaletteHex(ColorOf(box.Folder));
+        var hex = _layout.Of(WorkspaceIndex.ProjectOf(box.Folder + "/"))?.Color is not null ? PaletteHex(ColorOf(box.Folder)) : UrbeTheme.Accent;
         var icon = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(11), Background = UrbeTheme.Brush(hex, .16),
@@ -691,12 +971,18 @@ public sealed class WorkspaceView : Grid
                 new TextBlock { Text = meta, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3) }
             }
         };
-        var menu = HeaderButton(UrbeTheme.Icons.MoreUi, "Opções de " + box.Name);
-        menu.Click += (_, _) => FolderMenuRequested?.Invoke(box.Folder);
         var row = new DockPanel();
-        DockPanel.SetDock(menu, Dock.Right);
-        row.Children.Add(menu);
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
+        if (!tile)
+        {
+            var menu = HeaderButton(UrbeTheme.Icons.MoreUi, "Opções de " + box.Name);
+            menu.Click += (_, _) => FolderMenuRequested?.Invoke(box.Folder);
+            DockPanel.SetDock(menu, Dock.Right);
+            row.Children.Add(menu);
+        }
+        // The home tile is a single target. Project options are available inside
+        // the project, and also on hold or right click on the tile.
+        var title = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), VerticalAlignment = VerticalAlignment.Center };
+        title.Children.Add(icon); SetColumn(text, 1); title.Children.Add(text);
         if (!open) { row.Children.Add(title); return row; }
         var b = Plain(title);
         b.MinHeight = 44;
@@ -710,9 +996,21 @@ public sealed class WorkspaceView : Grid
                 var project = WorkspaceIndex.ProjectOf(target + "/");
                 if (target.Length > 0 && project != box.Folder) ProjectDropped?.Invoke(box.Folder, project);
             });
+        bool held = false;
+        if (tile)
+        {
+            b.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, _) => held = false, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            b.AddHandler(Avalonia.Input.InputElement.HoldingEvent, (object? _, Avalonia.Input.HoldingRoutedEventArgs e) =>
+            {
+                if (e.HoldingState != Avalonia.Input.HoldingState.Started || !TouchIntent.IsIntended(b)) return;
+                held = true; e.Handled = true; Ui.PlatformHaptics.Hold(); FolderMenuRequested?.Invoke(box.Folder);
+            });
+            b.ContextRequested += (_, e) => { e.Handled = true; if (!held) FolderMenuRequested?.Invoke(box.Folder); };
+        }
         b.Click += (_, _) =>
         {
             if (_dragged) { _dragged = false; return; }
+            if (held) { held = false; return; }
             if (TouchIntent.IsIntended(b)) Open(box.Folder);
         };
         row.Children.Add(Ui.UrbeMotion.Pressable(b));
@@ -773,7 +1071,7 @@ public sealed class WorkspaceView : Grid
     {
         if (!_asList) return Cards(items, columns);
         var list = new StackPanel { Spacing = 2 };
-        foreach (var i in items) list.Children.Add(Row(i));
+        foreach (var i in items) list.Children.Add(CompactFileRow(i));
         return list;
     }
 
@@ -852,7 +1150,7 @@ public sealed class WorkspaceView : Grid
     }
 
     /// <summary>A tap opens the item; a hold (touch) or a right click shows its information and actions.</summary>
-    private Button Openable(Button b, WorkspaceItem item)
+    private Button Openable(Button b, WorkspaceItem item, bool treeSelection = false)
     {
         AutomationProperties.SetName(b, item.Title);
         ToolTip.SetTip(b, item.Path);
@@ -878,6 +1176,7 @@ public sealed class WorkspaceView : Grid
             if (_dragged) { _dragged = false; return; }
             if (held) { held = false; return; }
             if (!TouchIntent.IsIntended(b)) return;
+            if (treeSelection) SelectTreeItem(item.Path);
             if (item.IsNote) NoteRequested?.Invoke(item.Path); else FileRequested?.Invoke(item.Path);
         };
         return b;

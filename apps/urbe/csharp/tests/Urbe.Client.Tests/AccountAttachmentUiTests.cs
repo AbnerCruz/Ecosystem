@@ -13,11 +13,13 @@ public sealed partial class HeadlessUiTests
     private sealed class AttachmentWire : HttpMessageHandler
     {
         public bool LoseReceipt, CorruptPart, WrongAuthor;
+        public int Requests;
         public readonly List<JsonObject> Log = [];
         public readonly List<string> Attempts = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Interlocked.Increment(ref Requests);
             Assert.Equal("synthetic", request.Headers.Authorization?.Parameter);
             Assert.Equal("vault1", Assert.Single(request.Headers.GetValues("X-Numa-Vault")));
             Assert.Equal("generation1", Assert.Single(request.Headers.GetValues("X-Numa-History")));

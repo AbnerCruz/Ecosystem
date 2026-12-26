@@ -47,6 +47,7 @@ public sealed class FolderVaultStorage : IAccountFileStorage
 
     /// <summary>The connected folder, if any.</summary>
     public string? Folder => _root;
+    public string? VaultDisplayPath => _root;
 
     public async Task<VaultSnapshot?> PickAsync(CancellationToken cancellationToken = default)
     {

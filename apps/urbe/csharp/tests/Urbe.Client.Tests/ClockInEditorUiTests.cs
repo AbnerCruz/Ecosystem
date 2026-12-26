@@ -37,15 +37,15 @@ public sealed partial class HeadlessUiTests
             Assert.True(at!.Value.X >= 0 && at.Value.X + button.Bounds.Width <= window.Width + 0.5, "button at " + at + " width " + button.Bounds.Width);
             Assert.True(button.Bounds.Width >= 40);
             // CST-105/106: with the plugin's button there, the note's title is still readable on a phone
-            var title = view.Editor.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Um título de nota bastante comprido para o cabeçalho.md");
+            var title = view.Editor.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Um título de nota bastante comprido para o cabeçalho");
             Assert.True(title.Bounds.Width >= 70, "title width " + title.Bounds.Width);   // it had none
-            // and Visual/Fonte is still one tap away, as one button
-            var toggle = view.Editor.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Mudar para Fonte");
-            Assert.True(toggle.IsEffectivelyVisible);
-            toggle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            // Fonte remains available in the contextual note menu, and title/plugin retain their space.
+            var more = view.Editor.GetVisualDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Editar fonte"); await Settle(window, view);
             Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
-            Assert.Equal("Mudar para Visual", Avalonia.Automation.AutomationProperties.GetName(toggle));
-            toggle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Visual"); await Settle(window, view);
             Assert.Equal(EditorMode.Visual, view.Editor.Mode);
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Settle(window, view);

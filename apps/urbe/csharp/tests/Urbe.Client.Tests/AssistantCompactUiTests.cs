@@ -63,7 +63,7 @@ public sealed partial class HeadlessUiTests
 
                 panel.DismissCompact();
                 Assert.False(view.AssistantMini.IsVisible);
-                Assert.True(view.Navigation.IsVisible);   // CST-043: on a phone the radial menu has the corner
+                Assert.True(view.AssistantLauncher.IsVisible);   // same contextual launcher, restored when compact view closes
                 return true;
             }
             finally

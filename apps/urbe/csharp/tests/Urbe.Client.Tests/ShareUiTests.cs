@@ -33,6 +33,7 @@ public sealed partial class HeadlessUiTests
         var more = view.Editor.GetLogicalDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Mais ações");
         more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
+        await OpenFullEditorActionSheetAsync(view);
         ClickButtonWithText(view.ActionSheet, "Compartilhar");
         for (int i = 0; i < 200 && vault.Storage.Shared.Count < 2; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
         Assert.Equal("Aula.md", vault.Storage.Shared[^1]);

@@ -43,9 +43,32 @@ public sealed partial class MainView
         _networkSignal.Available();
 #if NUMA_IDENTITY_PILOT
         WakeInitialActivation();
+        // A connectivity hint can precede the explicit Connect tap. Do not let
+        // its delayed UI callback target a new connection or activation intent.
+        var seenStartup = AccountStartup;
+        var seenDevice = _device;
+        var seenGeneration = Volatile.Read(ref _tablesGeneration);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (UrbeApp.ActiveView == this && _networkSignal.Connected && _accountTables == null &&
+                _pendingActivation == null && ReferenceEquals(AccountStartup, seenStartup) && seenStartup.IsCompleted &&
+                ReferenceEquals(_device, seenDevice) && seenGeneration == _tablesGeneration)
+                ResumeDeviceLogin();
+            UpdateAccountPresentation();
+        });
 #endif
     }
-    public void NotifyTableNetworkLost() => _networkSignal.Lost();
+    public void NotifyTableNetworkLost()
+    {
+        _networkSignal.Lost();
+        Dispatcher.UIThread.Post(() =>
+        {
+#if NUMA_IDENTITY_PILOT
+            if (_networkSignal.Offline) StopInitialActivationRetry();
+#endif
+            Editor.RefreshNoteSyncStatus(); UpdateAccountPresentation();
+        });
+    }
     public void StopTableNetworkObservation()
     {
         // OnPause/OnDestroy run on the Android UI thread.
@@ -112,6 +135,7 @@ public sealed partial class MainView
             return false;
         }
         _accountTables = session;
+        AccountLeasePresentationChanged();
         session.PhysicalTablesChanged += () => Dispatcher.UIThread.Post(() =>
         {
             if (Current(session)) AccountTables?.SetSyncText(AccountTableLocation(session));
@@ -157,6 +181,7 @@ public sealed partial class MainView
             }
             void TryResume(bool vaultReady)
             {
+                UpdateAccountPresentation();
                 bool active = vaultReady && UrbeApp.ActiveView == this && Current(session) && !TableResumePaused;
                 bool checkRemote = false;
 #if NUMA_IDENTITY_PILOT
@@ -187,6 +212,7 @@ public sealed partial class MainView
                 if (sendOnCommit) session.Committed -= RequestResume;
             };
         }
+        UpdateAccountPresentation();
         return Current(session);
     }
 
@@ -203,6 +229,9 @@ public sealed partial class MainView
 
     // Implemented only by the private identity composition. Calls disappear from the normal build.
     partial void StartVaultAccount();
+    partial void UpdateAccountPresentation();
+    partial void AccountLeasePresentationChanged();
+    partial void AccountSyncObserved(TypedSyncAccountSession session, TypedSyncSummary? result);
     partial void EndVaultAccount();
     partial void BindAccountNotes(TypedSyncAccountSession session);
     partial void NoteSyncFinished(TypedSyncAccountSession session, bool interrupted, bool tablesChanged);
@@ -221,8 +250,10 @@ public sealed partial class MainView
         _deferredReconnect = null;
         var session = _accountTables;
         _accountTables = null;
+        AccountLeasePresentationChanged();
         _syncingTables = _redrawAfterCell = _interactivePull = false;
         RemoveAccountPanel();
+        UpdateAccountPresentation();
         if (session != null) _tablesDrain = session.DisposeAsync().AsTask();
         return _tablesDrain;
     }
@@ -273,7 +304,7 @@ public sealed partial class MainView
                 panel.IsVisible = true;
                 return Task.CompletedTask;
             }),
-            new DialogItem("Sincronizar tabelas da conta", Detail: "Enviar pendências e consultar o espaço", Run: SyncOpenTablesAsync)
+            new DialogItem("Sincronizar tabelas da conta", Detail: session.Notes != null ? "Verificação opcional; a fila também sincroniza automaticamente" : "Enviar pendências e consultar o espaço", Run: SyncOpenTablesAsync)
         ];
 
         Task SyncOpenTablesAsync() => SyncAccountTablesAsync(session, automatic: false);
@@ -311,6 +342,8 @@ public sealed partial class MainView
         _interactivePull = readingWhileOpen;
         if (!readingWhileOpen && panel != null) panel.Table.IsEnabled = false;
         _syncingTables = true;
+        UpdateAccountPresentation();
+        TypedSyncSummary? observed = null;
         var interrupted = true;
         var tablesChanged = false;
         NoteSyncStarting(session);
@@ -328,6 +361,7 @@ public sealed partial class MainView
             }
             var result = await session.SyncAsync(readingWhileOpen);
             if (!Current(session)) return;
+            observed = result;
             interrupted = result.Interrupted;
             tablesChanged = result.Applied > 0 || result.Rejected > 0;
             if (result.OtherSpace || result.Rejected > 0 || (!readingWhileOpen &&
@@ -354,7 +388,11 @@ public sealed partial class MainView
                     if (!_redrawAfterCell) panel.Table.Refresh();
                 }
             }
-            if (Current(session)) NoteSyncFinished(session, interrupted, tablesChanged);
+            if (Current(session))
+            {
+                AccountSyncObserved(session, observed);
+                NoteSyncFinished(session, interrupted, tablesChanged);
+            }
             if (_accountTables == session) ResumeDeferredReconnect();
         }
     }

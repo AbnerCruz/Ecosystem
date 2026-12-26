@@ -33,7 +33,7 @@ public sealed partial class MainView
             _workspace = workspace;
             await ShowVaultAsync(snapshot);
             // The wizard completes only after binding, not just mounting.
-            Explorer.HomeTitle = Workspace.Title = "Conta Abi";
+            Explorer.HomeTitle = Workspace.Title = "Numa";
             return _workspace == workspace && !ct.IsCancellationRequested && _typedVaultKey == storage.AtlasVaultSessionKey;
         }
         finally { _mounting = false; }
@@ -308,6 +308,7 @@ public sealed partial class MainView
                 ShowLifeNotice("Salvo neste aparelho. Não foi possível gravar a fila de sincronização.", ToastKind.Warning);
             }
             Editor.RefreshNoteSyncStatus();
+            UpdateAccountPresentation();
         }
     }
 

@@ -307,6 +307,22 @@ public sealed partial class UrbeDialogs : Grid
         return (new StackPanel { Children = { Head(title, message, () => finish(false)), actions } }, false, () => finish(true), yes);
     });
 
+    public Task<bool> TemplatePreviewAsync(string name, string markdown) => Open<bool>(finish =>
+    {
+        var preview = new VisualSurface { ReadOnly = true };
+        preview.SetText(markdown);
+        var use = Action("Usar modelo", true);
+        use.Click += (_, _) => finish(true);
+        var back = Action("Voltar", false);
+        back.Click += (_, _) => finish(false);
+        var card = new Border { BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12), Padding = new Thickness(16), Child = preview };
+        var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*"), Margin = new Thickness(0, 16, 0, 0) };
+        Grid.SetColumn(use, 2); actions.Children.Add(back); actions.Children.Add(use);
+        return (new StackPanel { Children = { Head(name, null, () => finish(false)), card, actions } },
+            false, () => finish(true), use);
+    });
+
     /// <summary>UrbeDialogs.choose: the index chosen, or null.</summary>
     public Task<int?> ChooseAsync(string title, IReadOnlyList<DialogItem> options, string? message = null) => Open<int?>(finish =>
     {

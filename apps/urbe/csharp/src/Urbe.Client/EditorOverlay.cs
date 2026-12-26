@@ -318,7 +318,7 @@ public sealed class EditorOverlay : Grid
         _visual.PinRequested += text => { if (_note is not null) Pinned.Pin(text, _note.Path); };
         _visual.BlockTimes = () => _note is { } open ? BlockTimesFor?.Invoke(open.Path) : null;
         _visual.ActiveToolsChanged += on => { if (OnSurface) ShowActiveTools(on); };
-        _visual.EditingChanged += _ => { UpdateChrome(); WritingChanged?.Invoke(); };
+        _visual.EditingChanged += _ => { if (_visual.IsEditing && IsVisible) SetSelectedEditing(); UpdateChrome(); WritingChanged?.Invoke(); };
         Editor.GotFocus += (_, _) => WritingChanged?.Invoke();
         Editor.LostFocus += (_, _) => WritingChanged?.Invoke();
         _visual.WikiCandidates = Candidates;
@@ -346,7 +346,7 @@ public sealed class EditorOverlay : Grid
             IsVisible = false,
             Child = _propertiesText
         };
-        _propertiesText.Foreground = UrbeTheme.Brush("#b8c6ce");
+        _propertiesText.Foreground = UrbeTheme.Brush(UrbeTheme.Text3);
         _propertiesText.FontSize = 11;
         _propertiesText.LineHeight = 16.5;
         _propertiesText.TextWrapping = TextWrapping.Wrap;
@@ -361,6 +361,7 @@ public sealed class EditorOverlay : Grid
         // the properties form is the first thing of the text in either mode, and scrolls away with it
         _visualColumn = new StackPanel { Children = { _visual }, HorizontalAlignment = HorizontalAlignment.Stretch };
         _visualScroll = Column(_visualColumn);
+        if (_visualScroll.Content is Border paper) { paper.Background = UrbeTheme.Brush(UrbeTheme.Surface); paper.Padding = new Thickness(28, 12, 28, 160); }
         // the header gives the text room while scrolling down and comes back on the way up; a caret in sight stays in
         // sight when the visible area changes (the keyboard opens), one scrolled away from is left alone
         _visualScroll.ScrollChanged += (_, e) =>
@@ -934,10 +935,13 @@ public sealed class EditorOverlay : Grid
         }
         else if (_failed.Remove(note.Path, out var failed)) { note = note with { Content = failed.Note.Content }; pendingFrom = failed.Previous; }
         _note = note;
+        _contextPlace = null;
         _acceptedSourceText = note.Content;
         _savedContent = pendingFrom ?? note.Content;
         ShowHeader(animate: false);
-        _title.Text = System.IO.Path.GetFileName(note.Path);
+        _title.Text = CanVisual(note.Path) ? System.IO.Path.GetFileNameWithoutExtension(note.Path) : System.IO.Path.GetFileName(note.Path);
+        _propertiesShown = _selectedEdit = _createdAppearance = false; Properties.Expand(false);
+        RestoreSelectedPaper(); PlaceSwitch(); SelectedEditChromeChanged?.Invoke();
         TouchTab(note.Path);
         Shown?.Invoke(note.Path);
         Editor.Text = note.Content;
@@ -1312,9 +1316,10 @@ public sealed class EditorOverlay : Grid
     private void PlaceSwitch()
     {
         PlaceLineNumbers();
-        bool two = _note is not null && (CanVisual(_note.Path) || IsHtml);
-        _segment.IsVisible = two && !_compactHeader;
-        if (_modeToggle is not null) _modeToggle.IsVisible = two && _compactHeader;
+        // Visual/Fonte is an action in the contextual note menu, not permanent tabs.
+        _segment.IsVisible = false;
+        if (_modeToggle is not null) _modeToggle.IsVisible = SelectedEditChrome && HasContextMode;
+        if (_selectedProperties is not null) _selectedProperties.IsVisible = SelectedEditChrome && IsMarkdown;
     }
 
     // ------------------------------------------------------------------ CST-141: the colours of code
@@ -1375,18 +1380,34 @@ public sealed class EditorOverlay : Grid
         Editor.Foreground = Brushes.Transparent;
     }
 
-    // the app's dark theme: soft colours that keep the text readable
-    private static IBrush CodeColour(Urbe.Core.CodeTokenKind kind) => UrbeTheme.Brush(kind switch
+    // Syntax ink follows the actual surface and falls back to readable text for custom themes.
+    private static IBrush CodeColour(Urbe.Core.CodeTokenKind kind)
     {
-        Urbe.Core.CodeTokenKind.Keyword => "#c792ea",
-        Urbe.Core.CodeTokenKind.String => "#a5d68a",
-        Urbe.Core.CodeTokenKind.Comment => "#7f8b99",
-        Urbe.Core.CodeTokenKind.Number => "#f2a65a",
-        Urbe.Core.CodeTokenKind.Literal => "#6fd3e3",
-        Urbe.Core.CodeTokenKind.Tag => "#f07178",
-        Urbe.Core.CodeTokenKind.Attribute => "#ffcb6b",
-        _ => "#82aaff"
-    });
+        var background = UrbeTheme.Current(UrbeTheme.Bg);
+        var light = LegacyCustomizeTheme.Luminance(background) > .4;
+        var color = light ? kind switch
+        {
+            Urbe.Core.CodeTokenKind.Keyword => "#6D28A1",
+            Urbe.Core.CodeTokenKind.String => "#166534",
+            Urbe.Core.CodeTokenKind.Comment => "#515B6D",
+            Urbe.Core.CodeTokenKind.Number => "#92400E",
+            Urbe.Core.CodeTokenKind.Literal => "#0E7490",
+            Urbe.Core.CodeTokenKind.Tag => "#B91C1C",
+            Urbe.Core.CodeTokenKind.Attribute => "#92400E",
+            _ => "#2453C6"
+        } : kind switch
+        {
+            Urbe.Core.CodeTokenKind.Keyword => "#c792ea",
+            Urbe.Core.CodeTokenKind.String => "#a5d68a",
+            Urbe.Core.CodeTokenKind.Comment => "#7f8b99",
+            Urbe.Core.CodeTokenKind.Number => "#f2a65a",
+            Urbe.Core.CodeTokenKind.Literal => "#6fd3e3",
+            Urbe.Core.CodeTokenKind.Tag => "#f07178",
+            Urbe.Core.CodeTokenKind.Attribute => "#ffcb6b",
+            _ => "#82aaff"
+        };
+        return LegacyCustomizeTheme.Contrast(color, background) >= 4.5 ? UrbeTheme.Brush(color) : UrbeTheme.Brush(UrbeTheme.Text);
+    }
 
     /// <summary>A code file: a text type of the vault that is neither a note nor plain text or a table.</summary>
     private bool IsCode => _note is not null && !IsMarkdown && VaultTextFiles.IsText(_note.Path) && Kind(_note.Path) is not ("txt" or "csv" or "tsv");
@@ -1444,6 +1465,25 @@ public sealed class EditorOverlay : Grid
     private bool IsMarkdown => _note is not null && CanVisual(_note.Path);
 
     private bool _hasProperties;
+    private bool _propertiesShown;
+    private bool _selectedEdit, _createdAppearance;
+    private Button? _selectedProperties;
+    internal bool SelectedEditChrome => _selectedEdit || _propertiesShown || _createdAppearance;
+    internal event Action? SelectedEditChromeChanged;
+    private void RestoreSelectedPaper()
+    {
+        if (_visualScroll.Content is Border paper) paper.Padding = new Thickness(_createdAppearance ? 24 : 28, 12, _createdAppearance ? 24 : 28, 160);
+    }
+    internal void SetCreatedAppearance()
+    {
+        _createdAppearance = true;
+        RestoreSelectedPaper(); PlaceSwitch(); SelectedEditChromeChanged?.Invoke();
+    }
+    private void SetSelectedEditing()
+    {
+        if (_selectedEdit) return;
+        _selectedEdit = true; PlaceSwitch(); SelectedEditChromeChanged?.Invoke();
+    }
     private readonly StackPanel _visualColumn;
 
     /// <summary>The form goes above the text of the mode on the screen.</summary>
@@ -1464,7 +1504,7 @@ public sealed class EditorOverlay : Grid
         _hasProperties = props is not null && IsMarkdown;
         UpdateProperties();
         Properties.Dialogs = Dialogs;
-        Properties.IsVisible = IsMarkdown;
+        Properties.IsVisible = IsMarkdown && _propertiesShown;
         if (IsMarkdown) Properties.Sync(Editor.Text ?? "", force: true);
     }
 
@@ -1705,6 +1745,60 @@ public sealed class EditorOverlay : Grid
     /// The header (UX.md P4, P5, P9): Voltar, the note's title (a tap renames it) with the save dot, the Assistente, the
     /// Visual/Fonte switch and "Mais ações" — every target 48 dp, tokens only. No Salvar: the note saves by itself.
     /// </summary>
+    private sealed record ContextPlace(string Path, string Text, EditorMode Mode, bool Surface,
+        int Caret, int SelectionStart, int SelectionEnd, Vector Offset, VisualSurface.WritingSnapshot? Visual);
+    private ContextPlace? _contextPlace;
+
+    // Avalonia may move the caret to the start of the selection when the contextual menu takes focus.
+    // Retain the original selection and scroll only for the same, still-unchanged document.
+    internal void CaptureContextPlace(bool replace = false)
+    {
+        if (_note is null || _contextPlace is not null && !replace) return;
+        _contextPlace = new(_note.Path, Editor.Text ?? "", Mode, OnSurface,
+            Editor.CaretIndex, Editor.SelectionStart, Editor.SelectionEnd,
+            (OnSurface ? _visualScroll : _sourceScroll).Offset, OnSurface ? _visual.Snapshot() : null);
+    }
+
+    internal void ClearContextPlace() => _contextPlace = null;
+
+    internal void RestoreContextPlace()
+    {
+        var place = _contextPlace; _contextPlace = null;
+        if (place is null || _note?.Path != place.Path || !IsVisible || Mode != place.Mode ||
+            OnSurface != place.Surface || !string.Equals(Editor.Text ?? "", place.Text, StringComparison.Ordinal)) return;
+        if (!OnSurface)
+        {
+            var length = Editor.Text?.Length ?? 0;
+            Editor.CaretIndex = Math.Clamp(place.Caret, 0, length);
+            Editor.SelectionStart = Math.Clamp(place.SelectionStart, 0, length);
+            Editor.SelectionEnd = Math.Clamp(place.SelectionEnd, 0, length);
+        }
+        else if (place.Visual is { } snapshot && !_visual.IsEditing) _visual.Resume(snapshot);
+        (OnSurface ? _visualScroll : _sourceScroll).Offset = place.Offset;
+    }
+
+    internal bool HasContextMode => _note is not null && (CanVisual(_note.Path) || IsHtml);
+    internal bool HasContextProperties => IsMarkdown;
+    internal string ContextModeLabel => IsHtml ? (_live ? "Ver código" : "Ver prévia") : Mode == EditorMode.Visual ? "Editar fonte" : "Visual";
+    internal void ToggleContextMode() { SetSelectedEditing(); if (IsHtml) SetLive(!_live); else SetMode(Mode == EditorMode.Visual ? EditorMode.Fonte : EditorMode.Visual); }
+    internal void ToggleContextProperties()
+    {
+        if (!IsMarkdown) return;
+        if (_propertiesShown) { CloseContextProperties(); return; }
+        _propertiesShown = true;
+        Properties.IsVisible = true;
+        Properties.Sync(Editor.Text ?? "", force: true);
+        Properties.Expand(true); PlaceSwitch(); SelectedEditChromeChanged?.Invoke();
+    }
+    internal bool CloseContextProperties()
+    {
+        if (!_propertiesShown) return false;
+        _propertiesShown = false;
+        Properties.Expand(false); Properties.IsVisible = false;
+        PlaceSwitch(); SelectedEditChromeChanged?.Invoke();
+        return true;
+    }
+
     private Border TopBar()
     {
         var back = new UrbeIconButton(UrbeTheme.Icons.Back, "Voltar", 24, C.TextPrimary);
@@ -1757,15 +1851,25 @@ public sealed class EditorOverlay : Grid
         };
         // v23: the overflow "Mais ações" after Visual/Fonte (the note's actions; a bottom sheet on a phone)
         var more = new UrbeIconButton(UrbeTheme.Icons.MoreUi, "Mais ações");
+        long pressed = 0;
+        more.AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            pressed = Environment.TickCount64;
+            CaptureContextPlace(replace: true);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         more.Click += async (_, _) =>
         {
+            if (pressed == 0 || Environment.TickCount64 - pressed > 1500) CaptureContextPlace(replace: true);
+            pressed = 0;
             _visual.FinishEdit();
             if (MoreRequested is not null && _note is not null) await MoreRequested(this);
         };
         // CST-105/106: on a phone the two-word switch left the title no room; there Visual/Fonte is one button
         _modeToggle = new UrbeIconButton(UrbeTheme.Icons.FileCode, "Mudar para Fonte") { IsVisible = false };
         _modeToggle.Click += (_, _) => { if (IsHtml) SetLive(!_live); else SetMode(Mode == EditorMode.Visual ? EditorMode.Fonte : EditorMode.Visual); };
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { PluginButtons, _segment, _modeToggle, more } };
+        _selectedProperties = new UrbeIconButton(UrbeTheme.Icons.List, "Propriedades") { IsVisible = false };
+        _selectedProperties.Click += (_, _) => ToggleContextProperties();
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { PluginButtons, _selectedProperties, _segment, _modeToggle, more } };
         var bar = new DockPanel { Margin = new Thickness(UrbeTokens.Space.Xxs, 0), LastChildFill = true };
         bar.PropertyChanged += (_, e) =>
         {
@@ -2007,11 +2111,16 @@ public sealed class EditorOverlay : Grid
         AutomationProperties.SetName(_status, "Estatísticas da nota");
         // CST-105: a tap target, not a 17 px line (the footer grows a little)
         _readChip.Padding = new Thickness(12, 4);
-        _readChip.MinHeight = 40;
+        _readChip.MinHeight = 48;
         _readChip.CornerRadius = new CornerRadius(999);
         _readChip.BorderThickness = new Thickness(0);
         _readChip.VerticalAlignment = VerticalAlignment.Center;
-        _readChip.Click += (_, _) => ReadOnly = !ReadOnly;
+        _readChip.Click += (_, _) =>
+        {
+            ReadOnly = !ReadOnly;
+            if (!ReadOnly) SetSelectedEditing();
+            else { _selectedEdit = _createdAppearance = false; RestoreSelectedPaper(); PlaceSwitch(); SelectedEditChromeChanged?.Invoke(); }
+        };
         UpdateReadChip();
         var line = new DockPanel { LastChildFill = true };
         // CST-143: the phone's radial menu floats above the footer and the toolbar (BottomChrome), so the switch keeps
@@ -2019,7 +2128,7 @@ public sealed class EditorOverlay : Grid
         DockPanel.SetDock(_readChip, Dock.Right);
         line.Children.Add(_readChip);
         line.Children.Add(_status);
-        return new Border { Height = 28, Padding = new Thickness(UrbeTokens.Space.M, 0, UrbeTokens.Space.S, 0), Child = line };
+        return new Border { Height = 48, Background = UrbeTheme.Brush(UrbeTheme.Bg), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(UrbeTokens.Space.M, 0, UrbeTokens.Space.S, 0), Child = line };
     }
 
     /// <summary>The calm reading mode (UX.md P3, P11): on a phone, Visual with no block being written shows only the text.</summary>
@@ -2136,7 +2245,7 @@ public sealed class EditorOverlay : Grid
         _shownSaveState = state;
         (string color, double opacity, string tip) = state switch
         {
-            "saved" => (C.Success, .7, "Salvo e verificado no vault"),
+            "saved" => (C.Success, .7, GetNoteSyncState is null ? "Salvo e verificado no vault" : "Salvo e verificado neste aparelho"),
             "pending" => (C.Warning, .9, "Alterações sendo salvas"),
             "error" => (C.Danger, 1.0, "Erro ao salvar: " + _saveError),
             _ => (C.TextTertiary, .8, "Prévia: não grava no vault")

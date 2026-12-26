@@ -87,19 +87,21 @@ public sealed class ExplorerState
 
     /// <summary>isExpanded(path): the folder is open in the Notas tree.</summary>
     public bool IsExpanded(string path) => _expanded.Contains(path);
+    public event Action? ExpansionChanged;
 
     /// <summary>expand(path, value): opens (true) or closes (false) a folder of the tree, kept on the device.</summary>
     public void Expand(string path, bool value)
     {
-        if (value) { if (!_expanded.Contains(path)) _expanded.Add(path); }
-        else _expanded.Remove(path);
-        Persist();
+        bool changed;
+        if (value) { changed = !_expanded.Contains(path); if (changed) _expanded.Add(path); }
+        else changed = _expanded.Remove(path);
+        if (changed) { Persist(); ExpansionChanged?.Invoke(); }
     }
 
     /// <summary>forgetFolder(path): the folder and everything under it leave the expanded set.</summary>
     public void Forget(string path)
     {
-        if (_expanded.RemoveAll(p => p == path || p.StartsWith(path + "/", StringComparison.Ordinal)) > 0) Persist();
+        if (_expanded.RemoveAll(p => p == path || p.StartsWith(path + "/", StringComparison.Ordinal)) > 0) { Persist(); ExpansionChanged?.Invoke(); }
     }
 
     /// <summary>touchRecent(id).</summary>
