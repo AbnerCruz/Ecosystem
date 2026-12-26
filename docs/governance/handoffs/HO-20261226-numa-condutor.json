@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261226-numa-condutor",
   "category": "HANDOFF",
-  "timestamp": "2026-12-26T14:07:52Z",
+  "timestamp": "2026-12-26T14:11:20Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/numa-condutor-1226",
   "base_commit": "c20b4e9475f6d16f136022bd7bf0eb267c7195e1",
-  "commit": "aba4c59f5df0c439a1e22a4e31ac3280f4890623",
+  "commit": "ec24e99b5f533f52d6f982b002c010496bdef559",
   "pr": null,
   "files_changed": [
     ".github/workflows/numa-lab-preflight.yml",
@@ -31,7 +31,7 @@
       "check": "Contrato local do condutor e instalador",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "aba4c59f5df0c439a1e22a4e31ac3280f4890623",
+      "tested_commit": "ec24e99b5f533f52d6f982b002c010496bdef559",
       "evidence": "python3 -IB tools/numa-lab/check.py (4 testes) e bash -n tools/numa-lab/install.sh."
     },
     {
