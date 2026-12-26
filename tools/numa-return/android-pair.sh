@@ -65,17 +65,24 @@ target=android-33
 skin.name=540x960
 skin.path=_no_skin
 INI
-  emulator -avd "$name" -sysdir "$image" -port "$port" -no-window -no-snapshot -no-audio \
+done
+# Prepare both disks before starting either guest. KVM availability for a
+# second cold start after the first guest boots varies by hosted machine.
+emulator -accel-check
+for port in 5554 5556; do
+  emulator -avd "numa$port" -sysdir "$image" -port "$port" -no-window -no-snapshot -no-audio \
     -no-boot-anim -gpu swiftshader -cores 2 -memory 2048 -partition-size 2048 -no-metrics -accel on \
     > "$base/$port.log" 2>&1 &
-  pid=$!
-  pids+=("$pid")
-  # Do not cold-start both AVDs simultaneously on the shared image.
-  # Fail immediately on process exit, not after the full boot timeout.
+  pids+=("$!")
+done
+for i in 0 1; do
+  port=$((5554 + 2*i))
+  pid=${pids[$i]}
   serial="emulator-$port"
   if ! timeout 320 bash -c 'until [[ $(timeout 10 adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do kill -0 "$2" 2>/dev/null || exit 3; sleep 2; done' _ "$serial" "$pid"; then
     echo "$serial did not complete its cold boot" >&2
-    grep -Ei '(error|panic|fatal|lock|cannot|failed)' "$base/$port.log" | tail -8 || true
+    grep -Ei '(error|panic|fatal|lock|cannot|failed|kvm|accel|cpu |virtualization)' "$base/$port.log" | tail -8 || true
+    emulator -accel-check || true
     exit 3
   fi
   adb -s "$serial" shell input keyevent KEYCODE_WAKEUP
