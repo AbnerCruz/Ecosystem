@@ -2,7 +2,7 @@
 
 ## Entrada rápida para a Operação Fundação [#1107](https://github.com/AbnerCruz/Ecosystem/issues/1107)
 
-**Mai coordena. Próxima entrega: S1 completo e utilizável.** Comece pelo [roteiro curto](docs/proposals/eco-retomada-20261214/PROMPT.md) e pelo último registro pertinente do [quadro único #1113](https://github.com/AbnerCruz/Ecosystem/issues/1113). Confirme responsável, base, head, checks e aceite antes de abrir outra frente. Preserve o trabalho em curso. O roteiro orienta a execução e não substitui as leituras da §1.
+**Mai coordena. Próxima entrega: S1 completo e utilizável.** Antes de escolher app, rota, referência visual ou APK, consulte o [mapa do Abi](docs/eco/README.md#mapa-do-abi). Aqui Mai designa a coordenação. O produto Mai começa pelas conversas. O registro técnico e os artefatos antigos não definem a seleção de produtos. Comece pelo [roteiro curto](docs/proposals/eco-retomada-20261214/PROMPT.md) e pelo último registro pertinente do [quadro único #1113](https://github.com/AbnerCruz/Ecosystem/issues/1113). Confirme responsável, base, head, checks e aceite antes de abrir outra frente. Preserve o trabalho em curso. O roteiro orienta a execução e não substitui as leituras da §1.
 
 A [decisão de 10/12](https://github.com/AbnerCruz/Ecosystem/issues/1107#issuecomment-7583537691) dispensa G2 para iniciar implementação e testes em branches da #1107. Registre a dispensa. G2 não foi aprovado. Permanecem as demais regras, inclusive as de integração, dados, produção e distribuição. Fora desta missão vale o protocolo geral.
 
