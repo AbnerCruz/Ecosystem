@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261225-abi-mapa-vigente",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T00:05:56Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/abi-mapa-vigente-1225",
+  "base_commit": "90fc0566c338f0439277c1909374fe5866ccc709",
+  "commit": "64dbfcce227b2996e5285bffd7076bd6e158eebe",
+  "pr": null,
+  "files_changed": [
+    "AGENTS.md",
+    "README.md",
+    "ROADMAP.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/README.md",
+    "docs/governance/handoffs/HO-20261225-abi-mapa-vigente.json"
+  ],
+  "work_completed": [
+    "Mapa de leitura da #1107 ligado aos pontos de entrada. Diferencia AbiHub, Numa, Mai, serviços e superfícies históricas. Direção comunicada pelo proprietário em 25/12/2026 BRT para a Mai centrada em conversas e o Hub launcher. O índice não aprova telas, operação ou novas funcionalidades.",
+    "Preservados os consumidores da projeção do Lunet e as rotas de mensagens e execução. Sem exclusão física, nova autorização ou alteração de política. Dispensa de G2 para início na #1107 registrada, sem declarar aprovação G2."
+  ],
+  "verification": [
+    {
+      "check": "Navegação, projeção e classificação",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "64dbfcce227b2996e5285bffd7076bd6e158eebe",
+      "evidence": "38 referências locais nas linhas novas conferidas contra git ls-tree. python3 platform/agent-runtime/projection.py sem --sync confirmou a projeção atual. lifecycle.py affected retornou lista vazia para os cinco caminhos documentais."
+    },
+    {
+      "check": "Consistência oficial e estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Validação oficial no fluxo do PR."
+    }
+  ],
+  "known_issues": [
+    "Não houve validação em aparelho, build ou publicação nesta revisão documental. A existência de rotas e canais não demonstra implantação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar com a coordenação e integrar pelo fluxo oficial. Manter a implementação do Numa no PR já aberto."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ROADMAP.md",
+    "ecosystem.json",
+    "docs/eco/12-Hub.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/18-Transicao.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/addenda/ADD-0039-webook.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0080.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O índice remete ao registro técnico e às decisões existentes."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff e commit vinculados à tarefa."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "A direção do proprietário está registrada para revisão documental."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes e escopos das decisões foram consultados diretamente."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma alteração de fronteira, autoridade ou ciclo de vida."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Nenhum produto afetado para publicação."
+    },
+    {
+      "id": "NN-019",
+      "evidence": "IDs, rotas, pacotes e canais preservados."
+    }
+  ]
+}
