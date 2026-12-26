@@ -23,3 +23,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/integrator/lifecycle.py dispatch --repo "$GITHUB_REPOSITORY"
+
+  numa:
+    if: >-
+      github.event_name == 'schedule' && github.repository_id == '1398477796' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      vars.NUMA_LAB_DRIVER_SHA256 != '' && vars.NUMA_APPROVED_RETURN_HOST != '' &&
+      vars.NUMA_ADMITTED_DEFINITION != '' && vars.NUMA_ENVIRONMENT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools/numa-return
+            docs/distribution
+            .github/workflows
+      - id: dispatch
+        working-directory: tools/numa-return
+        env:
+          DEFINITION: ${{ vars.NUMA_ADMITTED_DEFINITION }}
+          ENVIRONMENT_ID: ${{ vars.NUMA_ENVIRONMENT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f ../../docs/distribution/numa-next.json || exit 0
+          sha256sum approval.py authorization.py dispatch.py numa.py pull.py sign.py | sha256sum | grep -Fxq '39422941c9a6160339609b3dc8bcd1eb13de2ec86b45b026315c6a4313bc027a  -'
+          python3 -ISB dispatch.py
+      - if: steps.dispatch.outputs.receipt != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.dispatch.outputs.receipt }}
+          path: ${{ runner.temp }}/numa-dispatch.txt
+          if-no-files-found: error
+          retention-days: 7
