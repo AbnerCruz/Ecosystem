@@ -3017,6 +3017,37 @@
       "decidedAt": "2026-12-26",
       "record": "docs/governance/responses/DEC-0085.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0086",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Primeira instalação isolada do Numa Conta Abi",
+      "context": "Os papéis locais do ADR-0065 ainda não existem. Outros serviços precisam permanecer isolados.",
+      "question": "Autorizar a instalação inicial com quatro identidades de sistema e seis grupos dedicados?",
+      "alternatives": [
+        {
+          "option": "A — Instalação isolada",
+          "consequences": "Diretórios virgens e acesso mínimo aos materiais existentes via systemd e ao socket local pelo Caddy."
+        },
+        {
+          "option": "B — Manter desligado",
+          "consequences": "Aguardar autorização para provisionar papéis dedicados."
+        }
+      ],
+      "consequences": "Permite somente a primeira instalação local nos limites do registro, sem nova credencial, conta externa, porta, custo ou emissão.",
+      "manifestCompatibility": "NN-008/009/011/014/016/018. Especialização operacional da DEC-0085 e do ADR-0065.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-26",
+      "related": [
+        "docs/adr/0065-numa-rotacao-local.md",
+        "docs/governance/responses/DEC-0085.md"
+      ],
+      "decision": "A — Instalação isolada",
+      "decidedAt": "2026-12-26",
+      "record": "docs/governance/responses/DEC-0086.md",
+      "consequencesApplied": false
     }
   ]
 }
