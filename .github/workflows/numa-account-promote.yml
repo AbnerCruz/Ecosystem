@@ -1,0 +1,183 @@
+# DEC-0082. Manual, independently reviewed promotion only. No automatic release.
+name: numa-account-promote
+on:
+  workflow_dispatch:
+    inputs:
+      main_sha:
+        description: Integrated main including the promotion decision
+        required: true
+        type: string
+      approval_pr:
+        description: Merged promotion PR number
+        required: true
+        type: string
+      approval_head:
+        description: Exact independently reviewed head
+        required: true
+        type: string
+      decision_sha256:
+        description: SHA-256 of the approved decision file
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: numa-account-promotion
+  cancel-in-progress: false
+env:
+  EXPECTED_MAIN: ${{ inputs.main_sha }}
+  APPROVAL_PR: ${{ inputs.approval_pr }}
+  APPROVAL_HEAD: ${{ inputs.approval_head }}
+  DECISION_SHA256: ${{ inputs.decision_sha256 }}
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'AbnerCruz/Ecosystem' &&
+      github.repository_id == '1398477796' && github.ref == 'refs/heads/main' &&
+      github.actor_id == '64279184' && github.actor == 'AbnerCruz' && github.triggering_actor == 'AbnerCruz' &&
+      github.workflow_ref == 'AbnerCruz/Ecosystem/.github/workflows/numa-account-promote.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha && github.sha == inputs.main_sha && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+      source: ${{ steps.check.outputs.source }}
+      code: ${{ steps.check.outputs.code }}
+      definition: ${{ steps.check.outputs.definition }}
+    steps:
+      - id: check
+        name: Bind public metadata to the owner review before one protected delivery
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $EXPECTED_MAIN =~ ^[0-9a-f]{40}$ && $GITHUB_SHA == "$EXPECTED_MAIN" ]]
+          [[ $APPROVAL_PR =~ ^[1-9][0-9]{0,9}$ && $APPROVAL_HEAD =~ ^[0-9a-f]{40}$ ]]
+          [[ $DECISION_SHA256 =~ ^[0-9a-f]{64}$ ]]
+          repo=repos/AbnerCruz/Ecosystem
+          [[ $(gh api "$repo/git/ref/heads/main" | jq -er '.object.sha') == "$EXPECTED_MAIN" ]]
+          pr=$repo/pulls/$APPROVAL_PR
+          merged=$(gh api "$pr" | jq -er --arg head "$APPROVAL_HEAD" '
+            select(.merged == true and .base.ref == "main" and .head.sha == $head
+              and .base.repo.id == 1398477796 and .head.repo.id == 1398477796
+              and .user.id > 0 and .user.id != 64279184) | .merged_at')
+          gh api --paginate "$pr/reviews?per_page=100" | jq -se --arg head "$APPROVAL_HEAD" --arg merged "$merged" '
+            add | map(select(.user.id == 64279184 and
+              (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))) |
+            sort_by(.submitted_at, .id) | last |
+            .state == "APPROVED" and .commit_id == $head and .submitted_at != null and .submitted_at <= $merged' >/dev/null
+          file=$(gh api --paginate "$pr/files?per_page=100" | jq -ser '
+            add | map(select(.status == "added" and (.filename | startswith("docs/distribution/numa-approvals/"))))
+            | select(length == 1) | .[0].filename')
+          [[ $file =~ ^docs/distribution/numa-approvals/([1-9][0-9]{0,9})\.json$ ]]
+          code=${BASH_REMATCH[1]}
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          for ref in "$APPROVAL_HEAD" "$EXPECTED_MAIN"; do
+            gh api "$repo/contents/$file?ref=$ref" | jq -er '
+              select(.type == "file" and .size > 0 and .size <= 32768 and .encoding == "base64") | .content' |
+              base64 --decode >"$tmp"
+            [[ $(sha256sum "$tmp" | cut -d' ' -f1) == "$DECISION_SHA256" ]]
+          done
+          source=$(jq -er --arg code "$code" 'select(.versionCode == $code and .app == "numa"
+            and .mode == "numa-promote-v1" and .allow_publication == true and .expires > now) | .source' "$tmp")
+          [[ $source =~ ^[0-9a-f]{40}$ ]]
+          gh api "$repo/compare/$source...$EXPECTED_MAIN" | jq -e '.status == "ahead" or .status == "identical"' >/dev/null
+          definition=$(gh api "$repo/contents/.github/workflows/numa-account-promote.yml?ref=$EXPECTED_MAIN" |
+            jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
+            base64 --decode | sha256sum | cut -d' ' -f1)
+          printf 'definition=%s\n' "$definition" >>"$GITHUB_OUTPUT"
+          printf 'digest=%s\nsource=%s\ncode=%s\n' "$DECISION_SHA256" "$source" "$code" >>"$GITHUB_OUTPUT"
+
+  promote:
+    needs: review
+    if: >-
+      needs.review.result == 'success' && needs.review.outputs.digest == inputs.decision_sha256 &&
+      vars.NUMA_ADMITTED_DEFINITION == needs.review.outputs.definition && needs.review.outputs.definition != '' &&
+      github.event_name == 'workflow_dispatch' && github.repository == 'AbnerCruz/Ecosystem' &&
+      github.repository_id == '1398477796' && github.ref == 'refs/heads/main' &&
+      github.actor_id == '64279184' && github.actor == 'AbnerCruz' && github.triggering_actor == 'AbnerCruz' &&
+      github.workflow_ref == 'AbnerCruz/Ecosystem/.github/workflows/numa-account-promote.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha && github.sha == inputs.main_sha && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: numa-account-promotion
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      READ_DIGEST: ${{ needs.review.outputs.digest }}
+      SOURCE_SHA: ${{ needs.review.outputs.source }}
+      VERSION_CODE: ${{ needs.review.outputs.code }}
+      APPROVED_RETURN_HOST: ${{ vars.NUMA_APPROVED_RETURN_HOST }}
+    steps:
+      - name: Read only reviewed verifier sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.review.outputs.source }}
+          path: source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/P11Numa/verify-apk.py
+            /tests/P11Numa/verify-unsigned-apk.py
+            /platform/eco-sync/tools/provision-numa-client.py
+            /apps/urbe/tools/urbe-dev.certificate.sha256
+            /docs/architecture/numa-account-candidate/NumaAndroid.profile
+            /docs/architecture/numa-account-candidate/NumaSync.profile
+      - name: Verify signed-off receiver kit and issue temporary public ticket
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFINITION: ${{ needs.review.outputs.definition }}
+          REVIEWED_DEFINITION: ${{ vars.NUMA_PROMOTER_YAML_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ $DEFINITION =~ ^[0-9a-f]{64}$ && $DEFINITION == "$REVIEWED_DEFINITION" ]]
+          [[ $APPROVED_RETURN_HOST =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]]
+          [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
+          mkdir "$RUNNER_TEMP/numa-kit"
+          cd "$RUNNER_TEMP/numa-kit"
+          files=(approval.py job.py numa.py promotion.py pull.py recipient.py sign.py)
+          for file in "${files[@]}"; do
+            gh api "repos/AbnerCruz/Ecosystem/contents/tools/numa-return/$file?ref=$EXPECTED_MAIN" |
+              jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
+              base64 --decode >"$file"
+          done
+          pin=52beb3e2134bb7848e0339731ba84061ecc487b78eba9de7159fb250dbef895e
+          sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
+          python3 -ISB job.py issue
+      - name: Upload only the public recipient and commitment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: numa-recipient-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/numa-delivery/recipient.json
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+      - name: Receive, verify and reconcile in this protected job
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/numa-kit"
+          files=(approval.py job.py numa.py promotion.py pull.py recipient.py sign.py)
+          pin=52beb3e2134bb7848e0339731ba84061ecc487b78eba9de7159fb250dbef895e
+          sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
+          python3 -ISB job.py promote >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
+          tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="public-download-verified-awaiting-abihub")' >>"$GITHUB_STEP_SUMMARY"
+      - name: Discard job-local material
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_TEMP" = /* && "$RUNNER_TEMP" != / ]]
+          rm -rf -- "$RUNNER_TEMP/numa-delivery" "$RUNNER_TEMP/numa-kit"
