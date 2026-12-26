@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261226-numa-observador",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-26T15:00:01Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/numa-observador-1226",
+  "base_commit": "b0a62b8b7c10baf1cf2bf16d38a2d90a755d2962",
+  "commit": "f9d4d3d6c29cc85b6cb71d567cba9fd686654752",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    "docs/governance/handoffs/HO-20261226-numa-observador.json",
+    "tools/numa-return/README.md",
+    "tools/numa-return/devices.py",
+    "tools/numa-return/test_observer.py"
+  ],
+  "work_completed": [
+    "Vincular ao kit o observador, exigir a ordem de confirmação do par e incluir o digest do recorte verificado. Dispensa G2 para implementação da #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Observador, ordem de sinais, hashes e integridade do kit",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f9d4d3d6c29cc85b6cb71d567cba9fd686654752",
+      "evidence": "python3 -IB tools/numa-return/test_observer.py -v (5 testes), sintaxe Bash, igualdade de controles do workflow e importação do kit isolado."
+    },
+    {
+      "check": "Consistência e integração oficial do estado combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar execução oficial para o head revisado."
+    }
+  ],
+  "known_issues": [
+    "Não habilitar promoção sem conta sintética isolada, sessão autorizada e snapshot fechado. Pull v1 não inclui os identificadores de operação e resultados dos recibos."
+  ],
+  "blockers": [
+    "A emissão depende da operação segura do laboratório e das provas reais de instalação, identidade e Sync. Sem ativação neste PR."
+  ],
+  "next_actions": [
+    "Conferir integração e pin privado do workflow antes de qualquer admissão. Manter isolado o gate de aprovação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0049-autonomia-por-escopo-e-releases-automaticas.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/adr/0062-promocao-numa-conta-abi.md",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0082.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0083.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Canal exclusivo da Conta Abi."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Evidência vinculada ao commit."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Autorização registrada na DEC-0083."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Fontes normativas locais registradas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0063 e limites da decisão."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Sem alteração de versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Mesmos eventos, permissões, proteções e revisão de promoção. Nenhuma intenção de versão."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Sem aprovação da própria alteração."
+    }
+  ]
+}

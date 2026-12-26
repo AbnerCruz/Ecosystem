@@ -78,13 +78,15 @@ jobs:
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
           mkdir "$RUNNER_TEMP/numa-kit"
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
+          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
           for file in "${files[@]}"; do
-            gh api "repos/AbnerCruz/Ecosystem/contents/tools/numa-return/$file?ref=$EXPECTED_MAIN" |
+            dir=numa-return
+            if [[ $file == observer.py ]]; then dir=numa-lab; fi
+            gh api "repos/AbnerCruz/Ecosystem/contents/tools/$dir/$file?ref=$EXPECTED_MAIN" |
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=927287565b0e816512fdb2a41d8c5cea5dd7a2af6efd7af80f40272f5c06a5b1
+          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -104,8 +106,8 @@ jobs:
           set -euo pipefail
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=927287565b0e816512fdb2a41d8c5cea5dd7a2af6efd7af80f40272f5c06a5b1
+          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
+          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
       - name: Preserve only public proof digests
@@ -176,13 +178,15 @@ jobs:
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
           mkdir "$RUNNER_TEMP/numa-kit"
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
+          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
           for file in "${files[@]}"; do
-            gh api "repos/AbnerCruz/Ecosystem/contents/tools/numa-return/$file?ref=$EXPECTED_MAIN" |
+            dir=numa-return
+            if [[ $file == observer.py ]]; then dir=numa-lab; fi
+            gh api "repos/AbnerCruz/Ecosystem/contents/tools/$dir/$file?ref=$EXPECTED_MAIN" |
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=927287565b0e816512fdb2a41d8c5cea5dd7a2af6efd7af80f40272f5c06a5b1
+          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -202,8 +206,8 @@ jobs:
           set -euo pipefail
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
-          files=(approval.py authorization.py devices.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=927287565b0e816512fdb2a41d8c5cea5dd7a2af6efd7af80f40272f5c06a5b1
+          files=(approval.py authorization.py devices.py job.py numa.py observer.py promotion.py pull.py recipient.py sign.py single.py)
+          pin=e72ae106161ed9d2800cf1d95cfd54c724436c49edf37c7166cf2c89beee0546
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
           tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="public-download-verified-awaiting-abihub")' >>"$GITHUB_STEP_SUMMARY"
