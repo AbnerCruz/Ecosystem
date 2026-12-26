@@ -21,6 +21,8 @@ Eco é um ecossistema de produtos independentes, com identidade, dados, colabora
 
 ## Onde estão os produtos
 
+Consulte o [mapa do Abi](docs/eco/README.md#mapa-do-abi) para distinguir produto, canal de instalação, serviço e legado. A classificação técnica em `ecosystem.json` também cobre componentes preservados fora da seleção.
+
 O código de Lunet2D e Urbe vive em `apps/lunet2d/` e `apps/urbe/` deste repositório, com o histórico preservado (`ecosystem.json` é a fonte do `status` de cada um). **Não há espelho operacional do Lunet**: todo código, PR, CI e release está somente neste Ecosystem (DEC-0064 / [ADD-0035](docs/governance/addenda/ADD-0035-lunet-sem-espelho.md)). Os repositórios antigos são apenas proveniência histórica. Consulte [`docs/migration/README.md`](docs/migration/README.md) para o histórico da importação.
 
 ## Por onde começar

@@ -5,6 +5,8 @@
 > **Autoridade:** abaixo de `MANIFEST.md`, ADRs, `ARCHITECTURE.md` e SPECs (MANIFEST §24). Fases e gates derivam de MANIFEST §46.
 > Este roadmap cobre o **Ecosystem** (fundação, plataforma, Hub). Os roadmaps próprios de Lunet2D e Urbe continuam válidos e não são substituídos (MANIFEST §47).
 
+> **Leitura para a [#1107](https://github.com/AbnerCruz/Ecosystem/issues/1107).** Consulte o [mapa do Abi](docs/eco/README.md#mapa-do-abi) e o [plano da Fundação](docs/proposals/eco-retomada-20261214/PLANO.md). Os marcos P6 do runtime e AF de Atlas Forge conservam o histórico. Não os interprete como ordem para retomar esses aplicativos. A dispensa específica de G2 para iniciar implementação e testes consta em [#1107](https://github.com/AbnerCruz/Ecosystem/issues/1107#issuecomment-7583537691).
+
 ## Convenções
 
 - IDs de tarefa: `P<fase>-<n>` — estáveis (NN-019); nunca reutilizar.
