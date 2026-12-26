@@ -20,15 +20,9 @@ cleanup() {
   rm -rf -- "$base"
 }
 trap cleanup EXIT
-if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-  # Limit access to this hosted job's account, never world-writable.
-  sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
-  trap 'cleanup; sudo -n setfacl -x "u:$(id -un)" /dev/kvm' EXIT
-fi
 if [[ ! -x "$ANDROID_HOME/emulator/emulator" || ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
   sdkmanager platform-tools emulator >/dev/null
 fi
-emulator -accel-check
 adb start-server
 [[ -z $(adb devices | tail -n +2) ]] || { echo 'Requires an empty runner' >&2; exit 2; }
 # Android 13 Google APIs r15, pinned as in the signed installation run 51686745480.
@@ -65,15 +59,25 @@ target=android-33
 skin.name=540x960
 skin.path=_no_skin
 INI
-  emulator -avd "$name" -sysdir "$image" -port "$port" -no-window -no-snapshot -no-audio \
+done
+# On hosted machines KVM can lose the job user's ACL during the first
+# cold boot. Check the *same* narrow prerequisite for each guest separately.
+# Do not change groups, udev, device mode or access for any other principal.
+for port in 5554 5556; do
+  if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+    sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
+    trap 'cleanup; sudo -n setfacl -x "u:$(id -un)" /dev/kvm' EXIT
+  fi
+  emulator -accel-check
+  emulator -avd "numa$port" -sysdir "$image" -port "$port" -no-window -no-snapshot -no-audio \
     -no-boot-anim -gpu swiftshader -cores 2 -memory 2048 -partition-size 2048 -no-metrics -accel on \
     > "$base/$port.log" 2>&1 &
-  pids+=("$!")
-done
-for port in 5554 5556; do
+  pid=$!
+  pids+=("$pid")
   serial="emulator-$port"
-  if ! timeout 320 bash -c 'until [[ $(timeout 10 adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done' _ "$serial"; then
-    grep -E '(ERROR|PANIC|FATAL)' "$base/$port.log" | head -8 || true
+  if ! timeout 320 bash -c 'until [[ $(timeout 10 adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do kill -0 "$2" 2>/dev/null || exit 3; sleep 2; done' _ "$serial" "$pid"; then
+    echo "$serial did not complete its cold boot" >&2
+    grep -Ei '(error|panic|fatal|lock|cannot|failed|kvm|accel|cpu |virtualization)' "$base/$port.log" | tail -8 || true
     exit 3
   fi
   adb -s "$serial" shell input keyevent KEYCODE_WAKEUP
