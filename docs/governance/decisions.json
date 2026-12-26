@@ -2985,6 +2985,38 @@
       "decidedAt": "2026-12-26",
       "record": "docs/governance/responses/DEC-0084.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0085",
+      "status": "decided",
+      "component": "ecosystem",
+      "blocking": true,
+      "title": "Rotação automática de transporte do Numa Conta Abi na Qnax",
+      "context": "Não há estação externa estável comprovada. Renovar um calendário finito exigiria manutenção recorrente.",
+      "question": "Autorizar a rotação automática na Qnax em papéis isolados e leitura dos dois campos públicos pelo HTTPS existente?",
+      "alternatives": [
+        {
+          "option": "A — Rotação local",
+          "consequences": "Pares descartáveis isolados. Apenas certificado público de entrada e hash de custódia pelo HTTPS 443 existente."
+        },
+        {
+          "option": "B — Estação externa",
+          "consequences": "Aguardar estação admitida e manter o mecanismo inativo."
+        }
+      ],
+      "consequences": "Dispensa estação externa. Sem exportar privadas, ampliar acesso, criar conta ou emitir versão. Preserva aprovação final por versão.",
+      "manifestCompatibility": "NN-008/009/011/014/016/018. ADR-0065 aceito.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-26",
+      "related": [
+        "docs/adr/0065-numa-rotacao-local.md",
+        "docs/adr/0063-numa-autorizacao-por-versao.md",
+        "docs/adr/0064-numa-validacao-artefato.md"
+      ],
+      "decision": "A — Rotação automática na Qnax",
+      "decidedAt": "2026-12-26",
+      "record": "docs/governance/responses/DEC-0085.md",
+      "consequencesApplied": false
     }
   ]
 }
