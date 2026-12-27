@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-eco-s2-autoridade-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T03:29:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s2-mensagens-authority-1227",
+  "base_commit": "41fe3d7dceb1305df41b01cd787cbf18a5366640",
+  "commit": "c7916b59de97b3fa0fceee97ec20ef4356eb0202",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/docs/DEPENDENCIAS.md",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Server/Institution.Server.csproj",
+    "apps/institution/src/Institution.Server/MessagesAuthority.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/src/Institution.Server/packages.lock.json",
+    "apps/institution/tests/Institution.Tests/SharedConversationAuthorityTests.cs",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NativeMessagesJourneyUiTests.cs",
+    "docs/governance/handoffs/HO-20261227-eco-s2-autoridade-mensagens.json",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/native.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2 R5, após #1276. Autorização opcional e restrita no servidor v1 existente. Valida acesso dedicado assinado, exige concessão independente vigente e vincula o sujeito a um participante humano sem poder de administração. A composição nativa obtém o identificador do participante de whoami. Nenhuma origem habilitada por padrão."
+  ],
+  "verification": [
+    {
+      "check": "tests/P32Numa/native.py",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c7916b59de97b3fa0fceee97ec20ef4356eb0202",
+      "evidence": "Linux x64, .NET 10, TLS local e autoridade sintética. Recusas por audiência, sujeito, cliente, emissor, validade, sessão, concessão, papel e comando. Dois processos headless do Numa, uma nota, envio e resposta únicos com autoria conferida no servidor, renovação e retirada com conversa aberta."
+    },
+    {
+      "check": "ParticipantRechecksTheLiveGrantAtWriteAndBeforeReturningAReceipt",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c7916b59de97b3fa0fceee97ec20ef4356eb0202",
+      "evidence": "Teste do núcleo em SQLite descartável. Revogação na fronteira transacional impede escrita e repetição do recibo. Histórico conserva uma linha."
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "c7916b59de97b3fa0fceee97ec20ef4356eb0202",
+      "evidence": "Notas da versão local preparada, canal manual."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem Android físico ou implantação. Credenciais e autoridade locais sintéticas. Nenhuma concessão ou ativação operacional, provedor pago ou publicação. A retirada afeta operações ainda não admitidas, sem desfazer uma transação já admitida."
+  ],
+  "blockers": [
+    "Produção exige a definição da instância, origem, emissor, cliente, audiência exclusiva e processo que atualiza concessões, renova e retira acesso sem rollback."
+  ],
+  "next_actions": [
+    "Usar exclusivamente o integrador oficial. Não usar merge manual ou push na main. Não ativar sem a definição operacional."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente participantes de teste descartáveis e tráfego em loopback. Nenhuma credencial vai para um arquivo versionado, argumento de processo ou saída da prova."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Uso dos comandos do registro existente. DEC-0077 mantém autoridade no servidor e o Numa não concede acesso por inferência."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Identidade, leitura e autoria nas conversas, permissão por recurso e versão canônica de compilação local."
+  }
+}

@@ -7,6 +7,31 @@ namespace Institution.Tests;
 public sealed class SharedConversationAuthorityTests
 {
     [Fact]
+    public void ParticipantRechecksTheLiveGrantAtWriteAndBeforeReturningAReceipt()
+    {
+        using var lab = new Inst();
+        var person = lab.Do("principals.create_human", new() { ["name"] = "Participante" })!;
+        var actor = lab.P.Authenticate(person["token"]!.ToString())!;
+        var chat = lab.Id("conversations.create", new() { ["title"] = "Teste",
+            ["participants"] = new JsonArray(person["id"]!.ToString()) }, lab.Owner);
+        JsonObject message = new() { ["conversation_id"] = chat, ["body"] = "Olá" };
+        bool current = true;
+        void Recheck(Ctx ctx)
+        {
+            Assert.NotNull(ctx.Tx);
+            if (!current) throw new DomainException("unauthenticated", "Grant withdrawn", 401);
+        }
+        JsonNode? Send(string key) => lab.P.ExecuteMessages(actor, "messages.send", message, key, Recheck);
+        var receipt = Send("once");
+        Assert.NotNull(receipt);
+        current = false;
+        Assert.Equal(401, Assert.Throws<DomainException>(() => Send("once")).Status);
+        Assert.Equal(401, Assert.Throws<DomainException>(() => Send("other")).Status);
+        var history = lab.P.Execute(actor, "messages.list", new() { ["conversation_id"] = chat });
+        Assert.Single(history!["items"]!.AsArray());
+    }
+
+    [Fact]
     public void TwoAuthenticatedConsumersSeeOneOrderedHistoryAfterRestart()
     {
         using var lab = new Inst();

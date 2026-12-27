@@ -32,26 +32,23 @@ public sealed partial class HeadlessUiTests
             var login = new MemoryRefreshTokenStore();
             login.Save("synthetic-refresh");
             var binding = new MessagesBinding(new Uri("https://127.0.0.1/"), issuer.AbsoluteUri,
-                "numa-test", "messages-test", "subject-b", Read("instance"), Read("principal"));
-            int resolved = 0, checks = 0, requested = 0;
-            bool revoked = false;
-            NumaMessagesGrant Grant(NumaAccount account, MessagesBinding profile) =>
-                new(account, binding.Subject, profile, token =>
-                {
-                    token.ThrowIfCancellationRequested();
-                    Interlocked.Increment(ref requested);
-                    return Task.FromResult<string?>(Read("participant"));
-                }, (value, token) =>
-                {
-                    token.ThrowIfCancellationRequested();
-                    Interlocked.Increment(ref checks);
-                    return Task.FromResult<MessagesBinding?>(!revoked && value == Read("participant") ? binding : null);
-                });
-            var profile = new NumaMessagesRegistration(binding.Origin, binding.Audience, binding.InstanceId, (account, _) =>
+                "numa-test", "messages-test", "subject-b", Read("instance"), "must-not-be-used");
+            int resolved = 0, requested = 0;
+            Task<string?> Access(CancellationToken token)
             {
-                resolved++;
-                return Task.FromResult<NumaMessagesGrant?>(Grant(account, binding));
-            });
+                token.ThrowIfCancellationRequested();
+                Interlocked.Increment(ref requested);
+                return Task.FromResult<string?>(Read("participant"));
+            }
+            NumaMessagesGrant Grant(NumaAccount account, MessagesBinding profile) =>
+                new(account, binding.Subject, profile, Access, (_, _) => throw new InvalidOperationException());
+            var profile = NumaMessagesRegistration.FromAuthority(binding.Origin, binding.InstanceId,
+                binding.Audience, issuer, binding.ClientId, (account, _) =>
+                {
+                    resolved++;
+                    Assert.True(account.SignedIn);
+                    return Task.FromResult<NumaMessagesCredential?>(new(binding.Subject, Access));
+                });
             var device = new NumaDeviceLogin(http, issuer, binding.ClientId, "sync-test",
                 new Uri("https://identity.invalid/numa/callback"), login,
                 (_, _) => throw new InvalidOperationException("unexpected browser"), () => false, () => {}, messages: profile);
@@ -108,12 +105,13 @@ public sealed partial class HeadlessUiTests
                     await UiWait.UntilAsync(() => Has("Conversa atualizada"), "retomada");
                 }
                 Assert.Single(Controls<TextBlock>(), t => t.Text == "Pessoa B · " + excerpt);
-                Assert.True(checks >= 3 && checks == requested);
+                Assert.True(requested >= 4);
                 Assert.Equal(text, File.ReadAllText(file));
                 var inbox = view.Messages!;
                 if (!first)
                 {
-                    revoked = true;
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "revoke.request"), "");
+                    await UiWait.UntilAsync(() => File.Exists(Path.Combine(Path.GetTempPath(), "revoke.done")), "retirada da concessão");
                     ButtonNamed("MessageRefresh").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 else await device.SignOutAsync();

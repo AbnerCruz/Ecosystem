@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Ecosystem.Identity.Client;
 
 namespace Urbe.Client;
@@ -225,7 +228,66 @@ public sealed record NumaTableGrant(NumaTableBinding Binding, CancellationToken 
 /// this login and obtain a participant grant for this exact resource, or return null.
 /// No service response, note, intent or local preference can register an origin.</summary>
 public sealed record NumaMessagesRegistration(Uri Origin, string Audience, string InstanceId,
-    Func<NumaAccount, CancellationToken, Task<NumaMessagesGrant?>> Resolve);
+    Func<NumaAccount, CancellationToken, Task<NumaMessagesGrant?>> Resolve)
+{
+    private static readonly HttpClient Http = new(new HttpClientHandler
+        { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
+        { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 };
+    private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
+
+    // The host obtains a dedicated access token and the verified subject of this
+    // login. Only the service may identify a participant, never the client.
+    public static NumaMessagesRegistration FromAuthority(Uri origin, string instance, string audience,
+        Uri issuer, string client, Func<NumaAccount, CancellationToken, Task<NumaMessagesCredential?>> acquire)
+    {
+        if (origin is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "", PathAndQuery: "/", Fragment: "" } ||
+            issuer is not { IsAbsoluteUri: true, Scheme: "https", UserInfo: "", Query: "", Fragment: "" } ||
+            new[] { client, audience, instance }.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Invalid profile");
+        ArgumentNullException.ThrowIfNull(acquire);
+
+        async Task<MessagesBinding?> Identify(string bearer, string subject, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(subject) || bearer.Length > 16384 || bearer.StartsWith("inst_", StringComparison.Ordinal))
+                return null;
+            // Reject misrouted credentials before sending. Parsing is a negative
+            // filter only. The service verifies the signature and the live grant.
+            var parts = bearer.Split('.');
+            if (parts.Length != 3) return null;
+            JsonElement payload;
+            try { payload = JsonElement.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(parts[1]), Strict); }
+            catch (Exception parseError) when (parseError is JsonException or FormatException) { return null; }
+            static string? Text(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object &&
+                e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            bool Match(JsonElement e) => Text(e, "iss") == issuer.AbsoluteUri && Text(e, "client_id") == client &&
+                Text(e, "sub") == subject;
+            if (!Match(payload) || !payload.TryGetProperty("aud", out var aud) ||
+                !(Text(payload, "aud") == audience || aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
+                  aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == audience)) return null;
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(origin, "/api/v1/whoami"));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            using var response = await Http.SendAsync(request, ct);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return null;
+            response.EnsureSuccessStatusCode();
+            var envelope = JsonElement.Parse(await response.Content.ReadAsByteArrayAsync(ct), Strict);
+            if (envelope.ValueKind != JsonValueKind.Object || !envelope.TryGetProperty("data", out var e) ||
+                !Match(e) || Text(e, "aud") != audience || Text(e, "instance_id") != instance ||
+                Text(e, "origin") != origin.AbsoluteUri || Text(e, "you") is not { Length: > 0 } participant ||
+                !e.TryGetProperty("is_owner", out var role) || role.ValueKind != JsonValueKind.False) return null;
+            return new(origin, issuer.AbsoluteUri, client, audience, subject, instance, participant);
+        }
+
+        return new(origin, audience, instance, async (account, ct) =>
+        {
+            if (!account.SignedIn || await acquire(account, ct) is not { } source ||
+                await source.GetAccess(ct) is not { } first ||
+                await Identify(first, source.VerifiedSubject, ct) is not { } binding || !account.SignedIn) return null;
+            return new NumaMessagesGrant(account, source.VerifiedSubject, binding, source.GetAccess,
+                (value, token) => Identify(value, source.VerifiedSubject, token));
+        });
+    }
+}
+
+public sealed record NumaMessagesCredential(string VerifiedSubject, Func<CancellationToken, Task<string?>> GetAccess);
 
 /// <summary>Trusted host input for a confirmed participant binding, with its own credential and verifier.</summary>
 public sealed record NumaMessagesGrant(NumaAccount Account, string AuthenticatedSubject,

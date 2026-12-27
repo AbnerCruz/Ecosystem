@@ -1,3 +1,8 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · R5 · autoridade P32/P33
+
+- O adaptador opcional de Mensagens obtém o participante do serviço por `whoami`. O host confirma o sujeito da conta e fornece a credencial exclusiva do recurso. Não há cadastro por inferência, perfil ativo, implantação ou alteração da interface.
+- O procedimento em `tests/P32Numa` usa emissor sintético, concede e retira acesso no servidor descartável. O perfil operacional e o processo de concessão precisam de definição separada.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · R5 · P32/P33
 
 - O menu de Mensagens usa a concessão própria da sessão nativa quando há registro confiável. O canal oficial continua sem esse perfil operacional. Nenhum dado do cofre é enviado automaticamente.

@@ -52,6 +52,14 @@ foreach (var u in urls.Split(';'))
     }
 }
 
+MessagesAuthority? messages = null;
+if (cli.Has("--messages-profile"))
+{
+    if (allowRemote || cli.Get("--messages-profile") is not { } path)
+        throw new InvalidOperationException("Messages requires a local upstream and explicit profile");
+    messages = new MessagesAuthority(path, platform);
+}
+
 var builder = WebApplication.CreateSlimBuilder();
 builder.WebHost.UseUrls(urls.Split(';'));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -74,15 +82,30 @@ if (codeFile != null) Console.WriteLine($"Instance not installed yet. Single-use
 Console.WriteLine($"Institution {Platform.ProductVersion} listening on {urls}; data in {cli.DataDir}; executor: {platform.Sandbox.Mode}{(platform.Sandbox.Reason is null ? "" : " (" + platform.Sandbox.Reason + ")")}");
 
 var failures = new ConcurrentDictionary<string, (int n, DateTimeOffset until)>();
+bool Blocked(string ip) => failures.TryGetValue(ip, out var f) && f.n >= 10 && f.until > DateTimeOffset.UtcNow;
+void RecordFailure(string ip) => failures.AddOrUpdate(ip, (1, DateTimeOffset.UtcNow.AddMinutes(10)), (_, o) => (o.n + 1, DateTimeOffset.UtcNow.AddMinutes(10)));
 Actor? Auth(HttpContext ctx)
 {
     var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
-    if (failures.TryGetValue(ip, out var f) && f.n >= 10 && f.until > DateTimeOffset.UtcNow) return null;
+    if (Blocked(ip)) return null;
     var h = ctx.Request.Headers.Authorization.ToString();
     var tok = h.StartsWith("Bearer ") ? h[7..] : ctx.Request.Query["access_token"].ToString();
     var actor = platform.Authenticate(tok);
-    if (actor == null && !string.IsNullOrEmpty(tok)) failures.AddOrUpdate(ip, (1, DateTimeOffset.UtcNow.AddMinutes(10)), (_, o) => (o.n + 1, DateTimeOffset.UtcNow.AddMinutes(10)));
+    if (actor == null && !string.IsNullOrEmpty(tok)) RecordFailure(ip);
     return actor;
+}
+// Only these three handlers accept a resource-specific bearer. Other API
+// surfaces retain the original local token requirement, including event streams.
+async Task<(Actor? Actor, MessagesAuthority.Access? Grant)> Participant(HttpContext ctx)
+{
+    var auth = ctx.Request.Headers.Authorization.ToString();
+    if (messages == null || !auth.StartsWith("Bearer ", StringComparison.Ordinal) ||
+        auth.StartsWith("Bearer inst_", StringComparison.Ordinal)) return (Auth(ctx), null);
+    var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
+    if (Blocked(ip)) return (null, null);
+    var access = await messages.Resolve(platform, ctx, auth[7..]);
+    if (access == null) RecordFailure(ip);
+    return (access?.Actor, access);
 }
 IResult Err(string code, string msg, int status, JsonObject? extra = null)
 {
@@ -108,15 +131,26 @@ api.MapPost("/bootstrap", async (HttpContext ctx) =>
     try { return Ok(platform.Bootstrap(J.Req(body, "install_code"), J.Req(body, "owner_name"), J.Opt(body, "device_label") ?? "android")); }
     catch (DomainException ex) { return Err(ex.Code, ex.Message, ex.Status); }
 });
-api.MapGet("/whoami", (HttpContext ctx) => Auth(ctx) is { } a ? Ok(platform.Execute(a, "instance.status", new())) : Err("unauthenticated", "Missing or invalid token", 401));
+api.MapGet("/whoami", async (HttpContext ctx) =>
+{
+    var (actor, grant) = await Participant(ctx);
+    if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
+    return Ok(grant?.Identity ?? platform.Execute(actor, "instance.status", new()));
+});
 api.MapPost("/commands/{name}", async (HttpContext ctx, string name) =>
 {
-    if (Auth(ctx) is not { } actor) return Err("unauthenticated", "Missing or invalid token", 401);
+    var (actor, grant) = await Participant(ctx);
+    if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
     JsonObject args;
     try { args = (ctx.Request.ContentLength is > 0 || ctx.Request.Headers.TransferEncoding.Count > 0 ? await JsonNode.ParseAsync(ctx.Request.Body) as JsonObject : null) ?? new(); }
     catch { return Err("invalid_json", "Body must be a JSON object", 400); }
     var idem = ctx.Request.Headers["Idempotency-Key"].ToString();
-    try { return Ok(await Task.Run(() => platform.Execute(actor, name, args, string.IsNullOrEmpty(idem) ? null : idem))); }
+    var key = string.IsNullOrEmpty(idem) ? null : idem;
+    try
+    {
+        return Ok(await Task.Run(() => grant == null ? platform.Execute(actor, name, args, key)
+            : platform.ExecuteMessages(actor, name, args, key, grant.Validate)));
+    }
     catch (ApprovalRequiredException ar)
     {
         var id = platform.RequestApproval(actor, ar.Action, ar.Scope, ar.Args, "Requested via API");
@@ -124,10 +158,11 @@ api.MapPost("/commands/{name}", async (HttpContext ctx, string name) =>
     }
     catch (DomainException ex) { return Err(ex.Code, ex.Message, ex.Status); }
 });
-api.MapGet("/catalog", (HttpContext ctx) =>
+api.MapGet("/catalog", async (HttpContext ctx) =>
 {
-    if (Auth(ctx) is null) return Err("unauthenticated", "Missing or invalid token", 401);
-    return Ok(new JsonArray(platform.Commands.Values.OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
+    var (actor, grant) = await Participant(ctx);
+    if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
+    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
     {
         ["name"] = c.Name, ["description"] = c.Description, ["mode"] = c.Mode.ToString().ToLowerInvariant(), ["auth"] = c.Auth.ToString().ToLowerInvariant(), ["agent_tool"] = c.AgentTool, ["schema"] = c.Schema.DeepClone(),
     }).ToArray()));
