@@ -39,6 +39,8 @@ switch (cli.Command)
 }
 
 var isolated = cli.Has("--messages-socket") || cli.Has("--messages-sessions");
+var deliveries = cli.Has("--messages-deliveries");
+if (deliveries && !isolated) throw new InvalidOperationException("Deliveries require isolated Messages");
 var socket = cli.Get("--messages-socket");
 var sessions = cli.Get("--messages-sessions");
 if (isolated && (!OperatingSystem.IsLinux() || !cli.Has("--messages-profile") || cli.Has("--urls") ||
@@ -82,7 +84,9 @@ if (isolated)
         var req = ctx.Request;
         var allowed = req.Method == "GET" && req.Path.Value is "/api/v1/openapi.json" or "/api/v1/catalog" or "/api/v1/whoami" ||
             req.Method == "POST" && req.Path.Value is "/api/v1/commands/conversations.list" or
-                "/api/v1/commands/messages.list" or "/api/v1/commands/messages.send";
+                "/api/v1/commands/messages.list" or "/api/v1/commands/messages.send" ||
+            deliveries && req.Method == "POST" && req.Path.Value is
+                "/api/v1/commands/executions.list" or "/api/v1/commands/artifacts.read";
         if (!allowed || req.QueryString.HasValue)
         {
             ctx.Response.StatusCode = 404;
@@ -183,7 +187,7 @@ api.MapPost("/commands/{name}", async (HttpContext ctx, string name) =>
     try
     {
         return Ok(await Task.Run(() => grant == null ? platform.Execute(actor, name, args, key)
-            : platform.ExecuteMessages(actor, name, args, key, grant.Validate)));
+            : platform.ExecuteMessages(actor, name, args, key, grant.Validate, deliveries)));
     }
     catch (ApprovalRequiredException ar)
     {
@@ -196,12 +200,12 @@ api.MapGet("/catalog", async (HttpContext ctx) =>
 {
     var (actor, grant) = await Participant(ctx);
     if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
-    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
+    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name, deliveries)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
     {
         ["name"] = c.Name, ["description"] = c.Description, ["mode"] = c.Mode.ToString().ToLowerInvariant(), ["auth"] = c.Auth.ToString().ToLowerInvariant(), ["agent_tool"] = c.AgentTool, ["schema"] = c.Schema.DeepClone(),
     }).ToArray()));
 });
-api.MapGet("/openapi.json", () => Results.Text(OpenApi.Build(platform, isolated).ToJsonString(), "application/json"));
+api.MapGet("/openapi.json", () => Results.Text(OpenApi.Build(platform, isolated, deliveries).ToJsonString(), "application/json"));
 api.MapGet("/events", async (HttpContext ctx) =>
 {
     if (Auth(ctx) is not { } actor) { ctx.Response.StatusCode = 401; return; }
@@ -305,10 +309,10 @@ namespace Institution.Server
 
     public static class OpenApi
     {
-        public static JsonObject Build(Platform p, bool messagesOnly = false)
+        public static JsonObject Build(Platform p, bool messagesOnly = false, bool deliveries = false)
         {
             var paths = new JsonObject();
-            foreach (var c in p.Commands.Values.Where(c => !messagesOnly || Platform.IsMessagesCommand(c.Name)).OrderBy(c => c.Name))
+            foreach (var c in p.Commands.Values.Where(c => !messagesOnly || Platform.IsMessagesCommand(c.Name, deliveries)).OrderBy(c => c.Name))
                 paths["/api/v1/commands/" + c.Name] = new JsonObject
                 {
                     ["post"] = new JsonObject

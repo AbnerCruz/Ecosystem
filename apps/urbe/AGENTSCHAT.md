@@ -1,3 +1,9 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P31/P33 · entrega no cofre
+
+- O perfil opcional de Mensagens pode receber do host uma autorização de cópia independente. A tela existente confere pedido, execução, resposta, texto, origem e pasta antes da prévia e novamente após o consentimento. Sem autorização, a cópia continua indisponível.
+- O ensaio em `tests/P32Numa` usa o worker da Instituição com modelo roteirizado, dois retornos perdidos, reabertura, recusa e revogação. A beta preparada pelo integrador é manual. A edição publicada, a interface e o perfil operacional continuam iguais.
+- Para ativar, avaliar as concessões e a custódia do serviço, o agente e a autorização do destino no host. A prova não autoriza provedor, operação ou edição nova.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · Conta Abi
 
 - O menu nativo abre a sessão de Mensagens por PKCE separado. A Conta Abi e o participante precisam coincidir com o sujeito verificado no emissor. Sair encerra os dois clientes. Não há instância operacional selecionada.

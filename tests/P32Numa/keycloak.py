@@ -38,7 +38,10 @@ def port():
         sock.bind(("127.0.0.1", 0))
         return str(sock.getsockname()[1])
 
-def run(service, caddy, archive, ui=None):
+def run(service, caddy, archive, ui=None, worker=None):
+    if worker:
+        check(ui, "delivery needs the UI driver")
+        worker = Path(worker).resolve(strict=True)
     check(os.geteuid() != 0, "run unprivileged")
     os.umask(0o077)
     service, caddy, archive = (Path(p).resolve(strict=True) for p in (service, caddy, archive))
@@ -104,6 +107,16 @@ def run(service, caddy, archive, ui=None):
                        cwd=root, env=env, check=True, stderr=subprocess.DEVNULL)
         sock = root / "app.sock"
         snippet = (OPS/"routes.caddy").read_text().replace("/run/abi-messages/service.sock", str(sock))
+        if worker:
+            # Suppress only the response to a successful send, including the identical retry.
+            lost = snippet.replace("@abiMessages", "@lost").replace(
+                "header_up Host {host}", """header_up Host {host}
+        @committed status 200
+        handle_response @committed {
+            respond 503
+        }""")
+            snippet = "@lost path /api/v1/commands/messages.send\n" + lost.split("\n",1)[1] + snippet.replace(
+                "/api/v1/commands/messages.send", "/api/v1/commands/executions.list /api/v1/commands/artifacts.read")
         config = root/"Caddyfile"
         config.write_text("""{
     admin off
@@ -139,7 +152,21 @@ https://127.0.0.1 {
         if ui:
             peer = setup("commands/principals.create_human",dict(name="Peer"),owner["token"])
             participants.append(peer["id"])
-        chat = setup("commands/conversations.create",dict(title="Entrega",participants=participants),owner["token"])
+        conversation = dict(title="Entrega",participants=participants)
+        if worker:
+            def make(command, **kwargs):
+                return setup("commands/"+command, kwargs, owner["token"])["id"]
+            org = make("organizations.create",name="Lab")
+            provider = make("providers.create",name="scripted",base_url="https://scripted.invalid/v1",
+                            default_model="scripted-1",cost_policy="declared_free")
+            agent = make("agents.create",name="Mai",home_org_id=org,provider_id=provider,
+                         tools=["messages.send","artifacts.create"])
+            participants.append(agent)
+            conversation["organization_id"] = org
+            for principal, action in [(agent,"artifacts.create"),(member["id"],"executions.read"),
+                                      (member["id"],"artifacts.read")]:
+                setup("commands/grants.create",dict(subject_id=principal,action=action,scope="org:"+org),owner["token"])
+        chat = setup("commands/conversations.create",conversation,owner["token"])
         stop(init)
         print("PASS isolated participant")
         check(edge.poll() is None, "Caddy config")
@@ -192,7 +219,8 @@ https://127.0.0.1 {
         policy("init-policy")
         policy("init-sessions")
         def isolated():
-            server=start(*app,"--messages-profile",profile,"--messages-sessions",sessions,"--messages-socket",sock)
+            server=start(*app,"--messages-profile",profile,"--messages-sessions",sessions,"--messages-socket",sock,
+                         *(["--messages-deliveries"] if worker else []))
             ready(server,ORIGIN+"/api/v1/openapi.json")
             return server
         server = isolated()
@@ -202,20 +230,55 @@ https://127.0.0.1 {
             policy("grant",0,actor=peer["id"],sub=peer_subject)
             # A JWT issued in the same second as the decision is not eligible.
             time.sleep(1.1)
-            for phase in ("send","reply","read"):
+            phases = ("lost","reject","revoke","accept") if worker else ("send","reply","read")
+            for phase in phases:
                 client_dir = root / phase
                 client_dir.mkdir()
                 msg = dict(instance=owner["instance_id"],phase=phase,
                     user="peer" if phase=="reply" else "fixture",
                     password=peer_password if phase=="reply" else password)
-                result = subprocess.run(["dotnet",tests,"-explicit","only","-method",
-                    "Urbe.Client.Tests.HeadlessUiTests.P32_AccountBrowserMessages"],
-                    text=True,input=json.dumps(msg),cwd=client_dir,env=env | {"TMPDIR":str(client_dir)},
-                    capture_output=True,timeout=120)
+                if worker:
+                    msg.update(org=org,agent=agent,principal=member["id"],chat=chat["id"])
+                command = ["dotnet",tests,"-explicit","only","-method",
+                    "Urbe.Client.Tests.HeadlessUiTests.P32_AccountBrowserMessages"]
+                options = dict(cwd=client_dir,env=env | {"TMPDIR":str(client_dir)},text=True)
+                if phase == "revoke":
+                    with subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                          stderr=subprocess.PIPE,**options) as proc:
+                        try:
+                            proc.stdin.write(json.dumps(msg)+"\n")
+                            proc.stdin.close()
+                            proc.stdin = None
+                            deadline = time.monotonic()+80
+                            while not (client_dir/"preview").exists() and proc.poll() is None and time.monotonic()<deadline:
+                                time.sleep(.05)
+                            check((client_dir/"preview").exists(),"preview before revocation")
+                            policy("revoke",1)
+                            (client_dir/"revoked").touch()
+                            out,err = proc.communicate(timeout=60)
+                            result = subprocess.CompletedProcess(command,proc.returncode,out,err)
+                        finally:
+                            stop(proc)
+                    policy("grant",2)
+                    time.sleep(1.1)
+                else:
+                    result = subprocess.run(command,
+                        input=json.dumps(msg),**options,capture_output=True,timeout=120)
                 lines = re.findall(r"MessagesPkceUiTests[.]cs[(]([0-9]+),",result.stdout+result.stderr)
                 check(result.returncode==0 and re.search(r"Total: +1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0",result.stdout),
                     f"UI {phase} failed, rc={result.returncode}, lines={lines[:5]}")
-                print(f"PASS {phase}: menu, browser SSO, PKCE, authorship, logout of both clients")
+                if phase == "lost":
+                    drain = subprocess.run(["dotnet",worker,"-explicit","only","-method",
+                        "Institution.Tests.MessageDeliveryLab.DrainLabRequest"],
+                        env=env,cwd=root,text=True,capture_output=True,timeout=90)
+                    trace = re.findall(r"MessageDeliveryLab[.]cs[(]([0-9]+),",drain.stdout+drain.stderr)
+                    check(drain.returncode == 0 and re.search(r"Total: +1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0",drain.stdout),
+                          f"worker failed, rc={drain.returncode}, lines={trace[:4]}")
+                    print("PASS lost acknowledgement, same-key retry, process exit, one job, artifact and reply")
+                elif worker:
+                    print(f"PASS {phase}: native menu, PKCE, completed task, preview and local file assertions")
+                else:
+                    print(f"PASS {phase}: menu, browser SSO, PKCE, authorship, logout of both clients")
             return
         def call(access,path="whoami",status=200,body=None):
             res=http("GET" if body is None else "POST",ORIGIN+"/api/v1/"+path,json=body,

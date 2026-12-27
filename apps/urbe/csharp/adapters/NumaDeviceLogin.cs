@@ -292,7 +292,8 @@ public sealed record NumaMessagesRegistration(Uri Origin, string Audience, strin
     // The host obtains a dedicated access token and the verified subject of this
     // login. Only the service may identify a participant, never the client.
     public static NumaMessagesRegistration FromAuthority(Uri origin, string instance, string audience,
-        Uri issuer, string client, Func<NumaAccount, CancellationToken, Task<NumaMessagesCredential?>> acquire)
+        Uri issuer, string client, Func<NumaAccount, CancellationToken, Task<NumaMessagesCredential?>> acquire,
+        NoteCopyPermission? mayCopyToNotes = null)
     {
         if (origin is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "", PathAndQuery: "/", Fragment: "" } ||
             issuer is not { IsAbsoluteUri: true, Scheme: "https", UserInfo: "", Query: "", Fragment: "" } ||
@@ -326,7 +327,7 @@ public sealed record NumaMessagesRegistration(Uri Origin, string Audience, strin
                 await source.GetAccess(ct) is not { } first ||
                 await Identify(first, source.VerifiedSubject, ct) is not { } binding || !account.SignedIn) return null;
             return new NumaMessagesGrant(account, source.VerifiedSubject, binding, source.GetAccess,
-                (value, token) => Identify(value, source.VerifiedSubject, token));
+                (value, token) => Identify(value, source.VerifiedSubject, token)) { MayCopyToNotes = mayCopyToNotes };
         });
     }
 }

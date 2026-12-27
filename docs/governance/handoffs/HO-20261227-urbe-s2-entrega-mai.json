@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-urbe-s2-entrega-mai",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T05:37:33Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-mensagens-trabalho-1227",
+  "base_commit": "f6526053cb1256e44090056f4a914263c3dde9fb",
+  "commit": "935c9050affc1757c5060a3908190338c4da6370",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/MessagesDelivery.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/tests/Institution.Tests/MessageDeliveryLab.cs",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaMessagesPkce.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MessagesPkceUiTests.cs",
+    "docs/governance/handoffs/HO-20261227-urbe-s2-entrega-mai.json",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/keycloak.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2 R5 P31/P33 sobre #1279. O participante autenticado pode acompanhar os próprios pedidos e revisar a entrega local sob concessões independentes, com o worker existente. Sem ativação ou mudança da versão publicada."
+  ],
+  "verification": [
+    {
+      "check": "DeliveryRequiresItsRequesterAndLiveScopedGrants",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "935c9050affc1757c5060a3908190338c4da6370",
+      "evidence": "Bloqueio por perfil inativo, outro participante na mesma conversa, aprovação pendente e concessão revogada. Resposta mínima sem caminho de blob."
+    },
+    {
+      "check": "tests/P32Numa/keycloak.py com Urbe.Client.Tests e Institution.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "935c9050affc1757c5060a3908190338c4da6370",
+      "evidence": "Keycloak 26.8.3, Caddy 2.11.9, Avalonia headless pelo menu de Mensagens, modelo roteirizado e worker real. Perda da resposta, reenvio, uma tarefa, um artefato, uma resposta, reabertura, recusa e revogação entre prévia e confirmação. Aceite com recibo, autoria e edição local."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem APK instalado, provedor de IA real, acesso a produção ou sessão de navegador Android. O navegador usa cookies efêmeros de laboratório."
+  ],
+  "blockers": [
+    "Ativação requer autorização de operação de Mensagens e do trabalhador, limites e custódia, agente, concessões e autoridade de cópia do host."
+  ],
+  "next_actions": [
+    "Integrador oficial. Manter perfil e exposição operacional desativados. Seguir tests/P32Numa/README.md em revisão futura."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "apps/institution/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Dados sintéticos e autorização verificada no serviço e no cofre. Nenhuma credencial impressa."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Reuso dos comandos v1, sessão de identidade distinta, worker e diálogo nativo existentes, sem serviço novo."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Versão e notas da beta manual preparadas pelo ciclo oficial. Sem emissão de APK."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Permissão de leitura de artefatos, integridade de nota e preparo automático da versão de build manual."
+  }
+}

@@ -5,6 +5,8 @@ namespace Urbe.Client;
 // Supplied only by the reviewed host. Neither a note nor a redirect can set these values.
 public sealed record NumaMessagesProfile(string Instance, IRefreshTokenStore Refresh)
 {
+    // Optional, independent grant from the host for the exact revision and destination.
+    public NoteCopyPermission? MayCopyToNotes { get; init; }
     public const string Client = "eco-numa-mensagens";
     public const string Audience = "abi-mensagens-numa-v1";
 }
@@ -42,7 +44,7 @@ internal sealed class NumaMessagesPkce
         _endpoints = new(new Uri(oidc + "auth"), new Uri(oidc + "token"), new Uri(oidc + "revoke"),
             NumaMessagesProfile.Client, callback, "openid");
         Registration = NumaMessagesRegistration.FromAuthority(origin, profile.Instance,
-            NumaMessagesProfile.Audience, issuer, NumaMessagesProfile.Client, AcquireAsync);
+            NumaMessagesProfile.Audience, issuer, NumaMessagesProfile.Client, AcquireAsync, profile.MayCopyToNotes);
     }
 
     private Task<string?> SubjectAsync(NumaAccount owner, CancellationToken ct) =>
