@@ -43,7 +43,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         {
             running.RemoveAll(t => t.IsCompleted);
             if ((p.Clock.Now - lastTick).TotalSeconds >= 5) { try { Tick(); } catch (Exception ex) { Console.Error.WriteLine("scheduler tick: " + ex.Message); } lastTick = p.Clock.Now; }
-            var max = int.TryParse(p.Setting("runs.max_concurrent"), out var m) ? Math.Clamp(m, 1, 8) : p.Options.MaxConcurrentRuns;
+            var max = p.MessageWorker != null ? 1 : int.TryParse(p.Setting("runs.max_concurrent"), out var m) ? Math.Clamp(m, 1, 8) : p.Options.MaxConcurrentRuns;
             while (running.Count < max && p.Setting("dispatch.paused") != "true" && TryClaim() is { } lease)
                 running.Add(Task.Run(() => RunLeased(lease, stop), CancellationToken.None));
             try { await _signal.WaitAsync(TimeSpan.FromSeconds(2), stop); } catch (OperationCanceledException) { break; }
@@ -67,9 +67,12 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         {
             var r = Db.Row(c, tx, """
                 UPDATE jobs SET state='leased', lease_owner=$w, lease_until=$u, fence=fence+1, attempts=attempts+1, updated_at=$n
-                WHERE id=(SELECT id FROM jobs WHERE (state='queued' AND run_at<=$n) OR (state='leased' AND lease_until<$n) ORDER BY priority DESC, run_at LIMIT 1)
+                WHERE id=(SELECT id FROM jobs j WHERE ((state='queued' AND run_at<=$n) OR (state='leased' AND lease_until<$n))
+                    AND (SELECT json_extract(checkpoint,'$.input.worker_pin') FROM executions
+                         WHERE id=json_extract(j.payload,'$.execution_id')) IS $pin
+                    ORDER BY priority DESC, run_at LIMIT 1)
                 RETURNING id, payload, fence, attempts
-                """, ("$w", Id), ("$u", until), ("$n", now));
+                """, ("$pin", p.WorkerPin), ("$w", Id), ("$u", until), ("$n", now));
             if (r == null) return null;
             var exec = J.O((string)r["payload"]!)["execution_id"]!.ToString();
             var prev = Db.Scalar(c, tx, "SELECT state FROM executions WHERE id=$i", ("$i", exec)) as string;
@@ -127,6 +130,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     /// <summary>Fires due schedule triggers and event triggers (by event cursor). Each firing is deduplicated.</summary>
     public void Tick()
     {
+        if (p.MessageWorker != null) return; // No schedule or event triggers in this host.
         // R49: pending approvals past expires_at end their waits even when dispatch is paused.
         p.ExpireDueApprovals();
         var now = p.Clock.Now;

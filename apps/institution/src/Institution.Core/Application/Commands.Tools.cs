@@ -114,7 +114,12 @@ public sealed partial class Platform
                     if (m["assignee_id"] as string != x.Actor.PrincipalId) Authz.Require(x.C, null, Clock, x.Actor, "artifacts.create", m["organization_id"] as string);
                 }
                 else if (J.Opt(a, "organization_id") is string org) Authz.Require(x.C, null, Clock, x.Actor, "artifacts.create", org);
-                var art = Db.Write((c, tx) => StoreArtifact(c, tx, x.Actor, J.Req(a, "name"), bytes, J.Opt(a, "media_type") ?? GuessType(J.Req(a, "name")), "principal:" + x.Actor.PrincipalId + (x.Actor.ExecutionId != null ? "/exec:" + x.Actor.ExecutionId : ""), mission, J.Opt(a, "organization_id")));
+                var art = Db.Write((c, tx) =>
+                {
+                    RequireDeliveryAuthority(c, tx, x.Actor);
+                    return StoreArtifact(c, tx, x.Actor, J.Req(a, "name"), bytes, J.Opt(a, "media_type") ?? GuessType(J.Req(a, "name")),
+                        "principal:" + x.Actor.PrincipalId + (x.Actor.ExecutionId != null ? "/exec:" + x.Actor.ExecutionId : ""), mission, J.Opt(a, "organization_id"));
+                });
                 return art;
             }));
         Add(new("artifacts.list", "List artifacts (by mission or organization).", Sch.Obj([], ("mission_id", Sch.Str()), ("organization_id", Sch.Str()), ("q", Sch.Str(max: 200))), Mode.Query, Auth.Self, (x, a) =>

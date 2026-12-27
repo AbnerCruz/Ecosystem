@@ -17,7 +17,7 @@ public sealed partial class Platform
         JOIN participants v ON v.conversation_id=c.id AND v.principal_id=a.id
         """;
 
-    private static bool DirectRead(Ctx x, string action, string org) =>
+    private static bool DirectGrant(Ctx x, string action, string org) =>
         Db.Rows(x.C, x.Tx, """
             SELECT id FROM grants WHERE subject_id=$me AND action=$act AND scope=$scope
              AND revoked_at IS NULL AND requires_approval=0
@@ -37,7 +37,7 @@ public sealed partial class Platform
                 "SELECT e.id,e.agent_id,p.name AS agent_name,e.trigger,e.state,c.organization_id " +
                 RequestedWork + " ORDER BY e.created_at DESC,e.id LIMIT $n", ("$me", me), ("$n", limit)))
             {
-                if (!DirectRead(x, "executions.read", (string)r["organization_id"]!)) continue;
+                if (!DirectGrant(x, "executions.read", (string)r["organization_id"]!)) continue;
                 r.Remove("organization_id");
                 result.Add(J.RowToJson(r));
             }
@@ -56,7 +56,7 @@ public sealed partial class Platform
             WHERE f.id=$id AND e.state='completed' AND f.media_type='text/plain'
               AND f.classification='org' AND f.size BETWEEN 1 AND 200000
             """, ("$me", me), ("$id", id)) as string;
-        bool Granted(string org) => DirectRead(x, "executions.read", org) && DirectRead(x, "artifacts.read", org);
+        bool Granted(string org) => DirectGrant(x, "executions.read", org) && DirectGrant(x, "artifacts.read", org);
         if (VisibleOrg() is not { } org || !Granted(org)) throw Denied();
         if (def.Handler(x, args) is not JsonObject file || file["hash_verified"]?.GetValue<bool>() != true ||
             file["truncated"]?.GetValue<bool>() != false || VisibleOrg() != org || !Granted(org)) throw Denied();

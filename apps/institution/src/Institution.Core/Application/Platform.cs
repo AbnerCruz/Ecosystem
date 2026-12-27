@@ -11,6 +11,7 @@ public enum Auth { Grant, Owner, Self }
 
 public sealed class Ctx(Platform p, Actor actor, SqliteConnection c, SqliteTransaction? tx)
 {
+    internal bool FromMessages { get; init; }
     public Platform P { get; } = p;
     public Actor Actor { get; } = actor;
     public SqliteConnection C { get; } = c;
@@ -172,8 +173,9 @@ public sealed partial class Platform
             {
                 Mode.Mutate => Db.Write((c, tx) =>
                 {
-                    var ctx = new Ctx(this, actor, c, tx);
+                    var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null };
                     validateMessages?.Invoke(ctx);
+                    RequireDeliveryAuthority(c, tx, actor);
                     if (isMessage) Authz.EnsureActive(c, tx, actor);
                     if (finalReplyLease is { } lease)
                     {

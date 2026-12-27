@@ -477,7 +477,9 @@ public sealed partial class Platform
         foreach (var r in Db.Rows(x.C, x.Tx, "SELECT a.id, a.activation FROM participants p JOIN agents a ON a.id=p.principal_id WHERE p.conversation_id=$c AND a.id!=$me AND a.state='active'", ("$c", conv), ("$me", x.Actor.PrincipalId)))
         {
             if (!J.Bool(J.O(r["activation"] as string), "on_message", true)) continue;
-            EnqueueRun(x, (string)r["id"]!, null, $"message:{id}", new JsonObject { ["conversation_id"] = conv, ["message_id"] = id }, dedupe: $"msg:{id}:{r["id"]}");
+            var input = new JsonObject { ["conversation_id"] = conv, ["message_id"] = id };
+            if (AdmitMessage(x, (string)r["id"]!, conv, input))
+                EnqueueRun(x, (string)r["id"]!, null, $"message:{id}", input, dedupe: $"msg:{id}:{r["id"]}");
         }
         return new JsonObject { ["id"] = id, ["conversation_id"] = conv, ["seq"] = seq };
     }

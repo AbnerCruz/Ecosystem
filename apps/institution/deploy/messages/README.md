@@ -53,3 +53,45 @@ python3 -B tests/P32Numa/keycloak.py "$SERVER_DLL" "$CADDY" "$KEYCLOAK_ARCHIVE"
 ```
 
 O ensaio usa H2 descartável e um único login sintético pelo navegador HTTP de laboratório. Exercita SSO sem novo formulário, PKCE, rotação, retirada, reinício e rollback do proxy. Não executa Android, produção, PostgreSQL operacional ou um modelo de IA.
+
+## Worker de entrega P31/P33 — opção desligada
+
+O piloto de conversas funciona sem inferência. A unidade e o proxy deste diretório continuam sem a opção de trabalho. A autorização do piloto não autoriza ligar o worker. Para cada pedido do participante selecionado na conversa reservada, o worker envia ao modelo o corpo daquele pedido e os identificadores da conversa e organização. Não envia as outras mensagens nem o conteúdo do cofre.
+
+**Uma decisão separada antes de operar.** O responsável precisa aprovar o processamento automático nessa conversa, com os IDs e a revisão abaixo, prazo, limites, provedor/modelo local comprovadamente sem custo, ferramentas e destino autorizado. Confirmar capacidade de CPU, RAM e disco sob os limites da unidade, retenção de mensagens, artefatos e consumo, custódia e recuperação da base e revogações antes da ativação. Se não houver modelo já autorizado em loopback, manter desligado. `declared_free` é declaração do operador, não comprova gratuidade.
+
+### Ensaio sem conta real nem provedor
+
+Usar o preparo de [P32Numa](../../../../tests/P32Numa/README.md) em raiz temporária isolada, sem privilégios. O último comando usa Keycloak de laboratório, o servidor real, Caddy e um endereço reservado em loopback que não fornece inferência. A ausência de orçamento deve deixar um pedido em espera, sem reserva nem conexão ao endereço. O modo não executa a jornada de entrega.
+
+```bash
+dotnet build apps/institution/tests/Institution.Tests -c Release --artifacts-path "$work/worker"
+dotnet "$work/worker/bin/Institution.Tests/release/Institution.Tests.dll" -class Institution.Tests.IsolatedMessageWorkerTests
+dotnet "$client/bin/Release/net10.0/Urbe.Client.Tests.dll" -class Urbe.Client.Tests.NoteCopyGrantTests
+python3 -B tests/P32Numa/keycloak.py "$work/server/bin/Institution.Server/release/institution.dll" \
+  "$(command -v caddy)" "$KEYCLOAK_ARCHIVE" --worker-limits
+```
+
+### Preparação local reversível
+
+1. Na instância **isolada**, usar os comandos administrativos existentes, nunca as rotas públicas, para conferir o agente ativo, a organização de origem e a conversa exclusiva. Manter apenas os participantes autorizados. O envio dispara o agente com `on_message`. Manter a lista de ferramentas em `artifacts.create` e `messages.send`. Conceder diretamente ao agente apenas `artifacts.create` e ao solicitante apenas `executions.read` e `artifacts.read`, sem delegação, em `org:<id>`. O envio depende de participação. Não converter concessão que exige aprovação em autorização automática.
+2. Selecionar em `providers.list` o registro ativo `openai-chat`, com ferramentas, modelo exato, `declared_free`, sem segredo e URL canônica `http://127.0.0.1:<porta>/v1` ou HTTPS local equivalente, sem proxy ou redirecionamento. Não abrir porta nem cadastrar provedor para experimentar. Manter uma conta `resources.create_account` com `scope=agent:<id>`, `unit=tokens`, `kind=limit`, `hard=true` e saldo aprovado. Sem saldo suficiente, o pedido espera. A reserva usa a estimativa do runtime e o limite de saída, com acerto pelo uso reportado ou reserva integral se incerto. O limite não garante o custo externo de um provedor.
+3. O operador mantém fora dos dados o arquivo protegido `<perfil>.worker` junto ao perfil de Mensagens. Conferir por revisão o SHA-256 dos bytes de cada arquivo. O objeto JSON estrito de até 4096 bytes usa os seguintes campos obrigatórios.
+
+| Campos | Fonte |
+|---|---|
+| `AuthoritySha256` | SHA-256 minúsculo do perfil de Mensagens |
+| `Participant`, `Revision` | Participante e revisão inteira vigente da associação explícita na autoridade independente |
+| `Conversation`, `Organization`, `Agent` | IDs existentes da conversa, organização e agente |
+| `Provider`, `BaseUrl`, `Model` | ID, URL e modelo efetivo do registro aprovado |
+| `MaxSteps`, `MaxOutputTokens` | Inteiros positivos, até 100 e 2048. O limite do agente não pode exceder o primeiro |
+| `Expires` | Data e hora UTC ISO 8601 da expiração da decisão |
+
+4. Somente na instância aprovada, acrescentar ao comando isolado de `serve` os argumentos `--messages-deliveries --messages-worker "$sha256_worker_revisado"`. Não recalcular esse valor como autorização no arranque. Seguir a revisão das duas consultas já descrita em P32Numa. Sem worker geral, há uma execução por vez, sem agendamentos e sem outras filas. Só pedidos novos autenticados com o mesmo perfil podem ser retomados. Nenhuma credencial do participante vai ao worker.
+5. No host confiável do Numa, vincular `NumaMessagesProfile.MayCopyToNotes` a `new NumaNoteCopyGrant(entregaAutorizada, validade, revogacao).AllowsAsync`. A autorização independente deve conter o destinatário, pedido, artefato, versão, digest e cofre exatos. Nunca construir a autorização a partir do próprio retorno. Sem essa decisão do host, deixar a propriedade vazia. O aceite local continua obrigatório.
+
+### Suspensão e recuo
+
+Suspender o orçamento por `resources.adjust` ou retirar a autorização do worker removendo o arquivo de política. Para retirar o acesso à conversa, usar a revogação do vínculo conforme este roteiro. Revogar também a autorização do cofre. Uma chamada já enviada pode consumir tokens. Conferir os registros de uso e de entrega antes de qualquer retomada. Para um bloqueio exclusivamente orçamentário, corrigir a conta sob decisão válida e usar `resources.adjust` para despertar a mesma fila. Nunca reenviar o pedido como recuperação.
+
+Retirar os argumentos opcionais e as duas consultas do proxy, reiniciar apenas a unidade isolada e verificar o histórico. Preservar fila, recibos e notas. Não iniciar o servidor geral sobre essa base nem retornar a binário antigo com tarefas pendentes. A revisão retirada não é reaproveitada por uma concessão nova. Cancelar tarefas obsoletas pelo comando administrativo `executions.cancel`. Na queda entre a chamada externa e o registro durável, permanece a incerteza de execução externa prevista em P31.

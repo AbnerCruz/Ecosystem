@@ -13,6 +13,7 @@ import runpy
 import secrets
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -39,6 +40,10 @@ def port():
         return str(sock.getsockname()[1])
 
 def run(service, caddy, archive, ui=None, worker=None):
+    limits = ui == "--worker-limits"
+    if limits:
+        check(not worker, "only one lab mode")
+        ui = None
     if worker:
         check(ui, "delivery needs the UI driver")
         worker = Path(worker).resolve(strict=True)
@@ -153,11 +158,19 @@ https://127.0.0.1 {
             peer = setup("commands/principals.create_human",dict(name="Peer"),owner["token"])
             participants.append(peer["id"])
         conversation = dict(title="Entrega",participants=participants)
-        if worker:
+        if worker or limits:
             def make(command, **kwargs):
                 return setup("commands/"+command, kwargs, owner["token"])["id"]
             org = make("organizations.create",name="Lab")
-            provider = make("providers.create",name="scripted",base_url="https://scripted.invalid/v1",
+            url = "https://scripted.invalid/v1"
+            if limits:
+                # An unserved, reserved loopback address. Even a connection is a failure.
+                sentinel = stack.enter_context(socket.socket())
+                sentinel.bind(("127.0.0.1", 0))
+                sentinel.listen()
+                sentinel.setblocking(False)
+                url = f"http://127.0.0.1:{sentinel.getsockname()[1]}/v1"
+            provider = make("providers.create",name="scripted",base_url=url,
                             default_model="scripted-1",cost_policy="declared_free")
             agent = make("agents.create",name="Mai",home_org_id=org,provider_id=provider,
                          tools=["messages.send","artifacts.create"])
@@ -218,9 +231,18 @@ https://127.0.0.1 {
             check((result.returncode==0)==ok,"policy "+op)
         policy("init-policy")
         policy("init-sessions")
+        worker_args = ["--messages-deliveries"] if worker else []
+        if limits:
+            policy("grant",0)
+            spec = Path(str(profile) + ".worker")
+            spec.write_text(json.dumps(dict(AuthoritySha256=digest, Participant=member["id"], Revision=1,
+                Conversation=chat["id"], Organization=org, Agent=agent, Provider=provider, BaseUrl=url,
+                Model="scripted-1", MaxSteps=12, MaxOutputTokens=256,
+                Expires=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(time.time()+300)))))
+            worker_args = ["--messages-deliveries","--messages-worker",hashlib.sha256(spec.read_bytes()).hexdigest()]
         def isolated():
             server=start(*app,"--messages-profile",profile,"--messages-sessions",sessions,"--messages-socket",sock,
-                         *(["--messages-deliveries"] if worker else []))
+                         *worker_args)
             ready(server,ORIGIN+"/api/v1/openapi.json")
             return server
         server = isolated()
@@ -286,6 +308,35 @@ https://127.0.0.1 {
                      else {"Authorization":"Bearer "+access})
             check(res.status_code==status,"unexpected "+path+" status "+str(res.status_code))
             return res.json()["data"] if status==200 else None
+        if limits:
+            time.sleep(1.1)
+            access = bearer(lab["clientId"])["access_token"]
+            check(call(access)["you"] == member["id"], "binding")
+            request = dict(conversation_id=chat["id"],body="Test only")
+            send = lambda: call(access,"commands/messages.send",body=request)
+            check(send() == send(), "replay")
+            with ExitStack() as cleanup:
+                db = sqlite3.connect((data/"institution.db").as_uri()+"?mode=ro",uri=True)
+                cleanup.callback(db.close)
+                deadline = time.monotonic()+15
+                while time.monotonic()<deadline:
+                    row, = db.execute("SELECT state,wait_reason FROM executions")
+                    if row[0]=="waiting":
+                        break
+                    time.sleep(.1)
+                check(row == ("waiting","budget_required: hard agent tokens"),"unexpected worker state")
+                check(db.execute("SELECT count(*) FROM reservations").fetchone()==(0,),"unexpected reservation")
+                try:
+                    conn,_ = sentinel.accept()
+                except BlockingIOError:
+                    pass
+                else:
+                    conn.close()
+                    raise RuntimeError("provider contacted")
+            policy("revoke",1)
+            call(access,status=401)
+            print("PASS actual isolated worker, one pending request, no account, no hold or connection, binding revoked")
+            return
         call(owner["token"],status=401)
         call(sync_access,status=401)
         call(sync_access,"commands/tokens.create",404,{})
