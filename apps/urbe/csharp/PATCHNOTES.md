@@ -1,6 +1,6 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.90
+**Versão canônica preparada:** 2.0.0-beta.91
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
@@ -9,3 +9,4 @@
 - Na edição separada com Conta Abi, o Numa tenta concluir a conexão automaticamente quando o serviço volta a responder, mesmo se a rede não mudou. A tentativa vale só para a conta e a pasta escolhidas ao tocar em Conectar.
 - Na edição com Conta Abi, se o histórico restaurado trouxer uma edição que você não viu antes de excluir a nota offline, confira a outra versão em Conflitos na pasta escolhida.
 - Na edição com Conta Abi, o menu Mensagens pode consultar a autorização própria da conversa se o aplicativo tiver um serviço configurado. Nenhuma nota é enviada automaticamente.
+- Na edição com Conta Abi, o serviço de Mensagens pode confirmar sua participação em cada conversa. Se o acesso for retirado, a próxima consulta encerra o acesso ao histórico.

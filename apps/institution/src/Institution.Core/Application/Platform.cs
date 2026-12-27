@@ -96,7 +96,22 @@ public sealed partial class Platform
         => ExecuteCore(actor, "messages.send", new() { ["conversation_id"] = conversationId, ["body"] = text },
             $"{lease.ExecutionId}:final", lease);
 
-    private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey, AgentRunner.Lease? finalReplyLease)
+    public static bool IsMessagesCommand(string name) => name is "conversations.list" or "messages.list" or "messages.send";
+
+    public JsonNode? ExecuteMessages(Actor actor, string name, JsonObject args, string? key, Action<Ctx> validate)
+    {
+        ArgumentNullException.ThrowIfNull(validate);
+        if (actor.IsOwner || actor.Kind != "human" || !IsMessagesCommand(name) ||
+            (name == "messages.send" && (string.IsNullOrWhiteSpace(key) || !args.ContainsKey("conversation_id") ||
+                args.Any(pair => pair.Key is not ("conversation_id" or "body")))) ||
+            (name != "messages.send" && key != null) ||
+            args.ContainsKey("approval_id") || args.ContainsKey("idempotency_key"))
+            throw new DomainException("forbidden", "Participant access only", 403);
+        return ExecuteCore(actor, name, args, key, null, validate);
+    }
+
+    private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey,
+        AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -156,6 +171,7 @@ public sealed partial class Platform
                 Mode.Mutate => Db.Write((c, tx) =>
                 {
                     var ctx = new Ctx(this, actor, c, tx);
+                    validateMessages?.Invoke(ctx);
                     if (isMessage) Authz.EnsureActive(c, tx, actor);
                     if (finalReplyLease is { } lease)
                     {
@@ -190,7 +206,7 @@ public sealed partial class Platform
                         ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
                 }),
-                Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval),
+                Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval, validateMessages),
                 _ => RunExternal(def, actor, clean, approvalId, idempotencyKey),
             };
         }
@@ -204,11 +220,16 @@ public sealed partial class Platform
     }
 
     /// <summary>R49: Query with RequiresApproval consumes the approval in a Write before serving the read.</summary>
-    private JsonNode? RunQuery(CommandDef def, Actor actor, JsonObject args, string? approvalId, bool needsApproval)
+    private JsonNode? RunQuery(CommandDef def, Actor actor, JsonObject args, string? approvalId, bool needsApproval, Action<Ctx>? validateMessages)
     {
         if (needsApproval)
             Db.Write((c, tx) => { ConsumeApproval(c, tx, actor, def.Name, args, approvalId!); return 0; });
-        return Db.Read(c => def.Handler(new Ctx(this, actor, c, null), args));
+        return Db.Read(c =>
+        {
+            var ctx = new Ctx(this, actor, c, null);
+            validateMessages?.Invoke(ctx);
+            return def.Handler(ctx, args);
+        });
     }
 
     private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem)
