@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261227-institution-s2-operacao-mensagens",
   "category": "HANDOFF",
-  "timestamp": "2026-12-27T04:09:35Z",
+  "timestamp": "2026-12-27T04:16:13Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/s2-mensagens-concessao-1227",
   "base_commit": "b282381fe841d20e9279c9d56be2758ecf370ad2",
-  "commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
-  "pr": null,
+  "commit": "99b5eaf8b97e43f7f2c81978636b2faf1622ff78",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1278",
   "files_changed": [
     "apps/institution/deploy/messages/README.md",
     "apps/institution/deploy/messages/abi-messages.service",
@@ -28,15 +28,16 @@
     "tests/P32Numa/keycloak.py"
   ],
   "work_completed": [
-    "#1107 #1113 S2. Servidor v1 isolado por socket, concessão explícita entre Conta Abi e participante e rotação de sessão verificada com o emissor. Perfis, unidade e retirada das rotas preparados sem ativação."
+    "#1107 #1113 S2. Servidor v1 isolado por socket, concessão explícita entre Conta Abi e participante e rotação de sessão verificada com o emissor. Perfis, unidade e retirada das rotas preparados sem ativação.",
+    "Separar origem das tentativas no socket pelo endereço direto definido no Caddy. Preservar limitação sem permitir que a origem seja definida pelo aplicativo."
   ],
   "verification": [
     {
       "check": "tests/P32Numa/keycloak.py",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
-      "evidence": "Linux x64 com Keycloak 26.8.3 e Caddy 2.11.9 em loopback. SSO com PKCE, audiência exclusiva, vínculo explícito, renovação, reinício, recusa de replay, revogação e nova concessão, logout no emissor. Retirada das rotas com mesmo processo e emissor acessível."
+      "tested_commit": "99b5eaf8b97e43f7f2c81978636b2faf1622ff78",
+      "evidence": "Linux x64 com Keycloak 26.8.3 e Caddy 2.11.9 em loopback. SSO com PKCE, audiência exclusiva, vínculo explícito, renovação, reinício, recusa de replay, revogação e nova concessão, logout no emissor. Retirada das rotas com mesmo processo e emissor acessível. Dois clientes em loopback. Depois de dez recusas em uma origem, o bloqueio permanece nela e o outro cliente autorizado continua com acesso."
     },
     {
       "check": "policy.py",
@@ -49,7 +50,7 @@
       "check": "Institution.Server",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
+      "tested_commit": "99b5eaf8b97e43f7f2c81978636b2faf1622ff78",
       "evidence": "Compilação Linux x64 com .NET 10.0.405 sem erros ou avisos."
     }
   ],
