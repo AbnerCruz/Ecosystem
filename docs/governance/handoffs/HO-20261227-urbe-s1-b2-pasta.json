@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-urbe-s1-b2-pasta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T02:34:35Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s1-b2-pasta-1227",
+  "base_commit": "fe76f22eaeaa6442b13076e9224d893a881ab9fd",
+  "commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Notes.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "apps/urbe/csharp/adapters/NumaWorkspace.Restore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AccountTables.cs",
+    "apps/urbe/csharp/src/Urbe.Client/TypedSyncAccountSession.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountAttachmentJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountNoteJournal.Restore.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/AccountNoteJournal.cs",
+    "apps/urbe/csharp/src/Urbe.Core/Sync/TypedDataSync.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/RestoredWorkspaceUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Core.Tests/AccountNoteJournalTests.cs",
+    "apps/urbe/docs/csharp/DATA-CATALOG.md",
+    "apps/urbe/docs/v2/discovery/DATA-CATALOG.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/handoffs/HO-20261227-urbe-s1-b2-pasta.json",
+    "platform/eco-sync/ops/README.md"
+  ],
+  "work_completed": [
+    "#1107 #1113 RM-F1-07 REQ-038 REQ-007 REQ-035. P25/P52, DEC-0076 C. O cliente Conta Abi reconcilia o histórico na pasta confirmada, com seletor privado, autoria e cópia de conflito. Nenhuma migração implícita, troca de conta, concessão nova ou publicação. Dispensa G2 para implementação conforme #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Urbe.Core.Tests.AccountNoteJournalTests.P25_Restore*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
+      "evidence": "3 casos em Release. Autoria conhecida e desconhecida, operação original preservada, recusa sem base confirmada."
+    },
+    {
+      "check": "Urbe.Client.Tests.HeadlessUiTests.RestoredWorkspace*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
+      "evidence": "Release com NumaIdentityPilot e SDK local verificado. MainView e editor reais em Avalonia headless com pasta temporária, identidade e HTTP sintéticos. Abertura, interrupção antes da troca, destino ocupado, retomada no retorno da rede e nova abertura. Sem POST, novo login ou substituição da pasta."
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
+      "evidence": "Notas embutidas conferidas com a versão preparada pelo ciclo oficial. Nenhum despacho de release."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem Android SAF físico, serviço operacional ou distribuição. Dados de tabelas ou anexos pendentes ou divergentes exigem conferência antes de selecionar o novo histórico."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador oficial. A jornada com serviço operacional e custódia externa independente permanece separada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0076.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente dados sintéticos, temporários, sem emissão ou ativação. Recibos de operação ficam fora do repositório."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mantidos o protocolo Sync, a autorização a cada leitura, o isolamento da fila por vínculo e a política B2 da DEC-0076. A exclusão anterior não é reenviada."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Revalidação de acesso e preservação de notas, anexos e tabelas após mudança de geração."
+  }
+}

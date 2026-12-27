@@ -83,6 +83,28 @@ public sealed class SyncedTypedDataStore : ITypedDataStore
         return Open(directory, beforeReplay: null, accountSpace: AccountSpaceKey(scope));
     }
 
+    // No transaction is moved out of the previous replica. Prove that the restored history
+    // still contains the complete, committed state. Never rebuild inside the only local copy.
+    internal static void StageRestored(string previous, string candidate, TypedSyncAccountScope scope,
+        ISyncRecordAuthority authority)
+    {
+        var path = Path.Combine(previous, JournalName);
+        if (!File.Exists(path)) throw new InvalidDataException("Diário de tabelas ausente.");
+        var journal = Journal.Load(path);
+        if (journal.Space != AccountSpaceKey(scope) || journal.Pending.Count != 0 || journal.Notices.Count != 0)
+            throw new InvalidDataException("As tabelas precisam de conferência antes de retomar.");
+        var saved = FileTypedDataStore.ReadSnapshotForExport(Path.Combine(previous, ConfirmedName));
+        var visible = FileTypedDataStore.ReadSnapshotForExport(Path.Combine(previous, WorkingName));
+        if (saved is null || visible is null || !saved.AsSpan().SequenceEqual(visible))
+            throw new InvalidDataException("Há alterações locais nas tabelas.");
+        using var fresh = OpenForAccount(candidate, scope);
+        if (fresh._confirmed.ConsistentSnapshot().AsSpan().SequenceEqual(saved)) return;
+        var result = fresh.SyncForAccount(authority, scope);
+        if (result is not { Interrupted: false, OtherSpace: false, Pushed: 0, Rejected: 0, Pending: 0 } ||
+            !fresh._confirmed.ConsistentSnapshot().AsSpan().SequenceEqual(saved))
+            throw new InvalidDataException("As tabelas não coincidem com o histórico restaurado.");
+    }
+
     /// <summary>Test seam: <paramref name="beforeReplay"/> runs before each pending transaction is replayed by a rebuild (it may throw to simulate a storage failure).</summary>
     internal static SyncedTypedDataStore Open(string directory, Action<IReadOnlyList<DataOp>>? beforeReplay, string? accountSpace = null)
     {

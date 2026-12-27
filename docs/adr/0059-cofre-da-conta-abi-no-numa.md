@@ -46,7 +46,15 @@ Apenas o host composto explicitamente oferece `GET /eco-sync/v1/me/vault`. Não 
 * O cliente só envia a operação para a origem fixada e com a mesma sessão e o mesmo vínculo. O perfil inclui `X-Numa-Vault` e `X-Numa-History` em push e pull. A autoridade confere ambos e relê a concessão. Uma retirada concorrente com uma gravação é serializada pelo banco de autorização. O formato dos registros e dos cursores v1 permanece intacto.
 * Ausência de autenticação, vínculo, acesso ou correspondência de cofre impede a operação. Mudança de geração suspende o envio. Indisponibilidade de transporte conserva a fila. Não há sessão de desenvolvimento, busca de origem alternativa ou conversão automática de pasta local.
 * A restauração é offline. Na cópia de trabalho, a interseção conserva apenas a mesma emissão ativa, com o mesmo sujeito, cofre, espaço e emissor do vínculo e com elegibilidade nas duas bases. Um backup antigo sem vínculos resulta em zero vínculos ativos. Identificadores já usados ficam reservados. Um esquema desconhecido interrompe a restauração antes da publicação dos arquivos.
-* A geração é um dado operacional imutável durante a execução, guardado fora do conjunto de backup. A autoridade deve trocá-la com o serviço parado antes de reabrir um histórico restaurado. O aparelho confere essa marca na mesma área privada e não rebobina o cursor, não limpa e não reenvia a fila. A reconciliação completa B2, incluindo exclusão local diante de edição remota não vista, permanece um aceite separado.
+* A geração é um dado operacional imutável durante a execução, guardado fora do conjunto de backup. A autoridade deve trocá-la com o serviço parado antes de reabrir um histórico restaurado. O aparelho preserva a fila e o cursor anteriores.
+
+### Reconciliação após restauração
+
+A [DEC-0076 C, variante B2](../governance/responses/DEC-0076.md) rege a exclusão diante de uma edição que o aparelho não viu. Ao descobrir outra geração, o Numa cancela e drena o envio anterior. Só a confirmação online do mesmo sujeito, emissor, cliente, audiência, origem, instância, cofre e espaço permite ler o novo histórico. Cada leitura exige a concessão vigente. O cliente lê desde o início em uma área privada de preparação, sem usar o cursor anterior ou enviar operações. O protocolo Sync v1 permanece inalterado. O seletor privado da pasta física permanece o mesmo. A recuperação reabre essa pasta no Android ou no desktop pela referência já confirmada, sem escolher outra ou importar uma pasta local.
+
+O diário identifica a revisão confirmada da nota antes da exclusão. Para uma cadeia pendente, cada operação deve partir da revisão anterior, até a exclusão. Se outra revisão estiver vigente após a restauração, o Numa preserva o texto removido na lixeira e exibe a última versão remota em Conflitos com a autoria recebida ou desconhecida. Uma operação pendente permanece identificada e bloqueada. Uma exclusão já confirmada não é recriada. O cliente não deduz um recibo de bytes iguais.
+
+A troca local de geração seleciona os diários juntos por substituição atômica de um arquivo na mesma área privada. O diretório anterior continua íntegro. A cópia de conflito é verificada antes da troca e uma repetição reconhece os mesmos bytes. Se faltar a base, uma operação estiver inconclusiva, o destino já contiver outros bytes ou os dados anteriores de tabelas e anexos não puderem ser confirmados, a troca fica suspensa para conferência. Esta regra não resolve divergências de conteúdo binário ou de tabelas por preferência automática.
 
 ### Continuidade no aparelho
 
@@ -60,7 +68,7 @@ Restaurar um ZIP cria somente uma cópia local. A pessoa confirma em separado qu
 
 A criação de um anexo usa os registros opacos existentes do Sync v1. A fila confirma os blocos antes do manifesto e o receptor verifica ordem, autoria, tamanho e hash antes de criar o arquivo. O limite atual é 32 MiB por arquivo. Um conteúdo diferente no destino permanece intacto. A outra versão recebe um caminho determinístico em Conflitos.
 
-Renomear ou excluir uma nota conserva a revisão anterior e a mesma identidade. Uma exclusão local em conflito com uma edição remota mantém o texto anterior na lixeira e o novo em Conflitos. A versão remota mantém a autoria recebida, quando disponível. Essas regras valem na mesma geração do histórico. A reconciliação após restauração continua separada.
+Renomear ou excluir uma nota conserva a revisão anterior e a mesma identidade. Uma exclusão local em conflito com uma edição remota mantém o texto anterior na lixeira e o novo em Conflitos. A versão remota mantém a autoria recebida, quando disponível.
 
 ## Consequências
 

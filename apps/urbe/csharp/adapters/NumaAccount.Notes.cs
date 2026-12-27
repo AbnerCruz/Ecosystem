@@ -14,12 +14,14 @@ public sealed partial class MainView
     private bool _receivedNote;
     private readonly Dictionary<string, bool> _failedJournalWrites = new(StringComparer.Ordinal);
 
+    private IManagedNumaFolderHost? ManagedFolder(NumaWorkspace workspace) =>
+        _vault as IManagedNumaFolderHost ?? (workspace.HasPhysicalContent
+            ? UrbeApp.VaultStorageFactory?.Invoke() as IManagedNumaFolderHost : null);
+
     private async Task<bool> MountWorkspaceAsync(NumaWorkspace workspace, long generation, CancellationToken ct, bool existingOnly)
     {
         if (_mounting || _workspace != null || !await ReadyToLeaveWorkspaceAsync()) return false;
-        var managed = _vault as IManagedNumaFolderHost;
-        if (managed == null && workspace.HasPhysicalContent)
-            managed = UrbeApp.VaultStorageFactory?.Invoke() as IManagedNumaFolderHost;
+        var managed = ManagedFolder(workspace);
         var storage = await workspace.OpenAsync(managed, existingOnly, ct);
         var snapshot = await storage.PickAsync(ct);
         if (snapshot is not { IsReadOnly: false } || !workspace.MatchesMountedStorage(storage) || generation != _tablesGeneration || _workspace != null ||
@@ -74,14 +76,28 @@ public sealed partial class MainView
         // An explicit refusal ends the local selection too. Keep unsent bytes under the old
         // owner. If a local edit needs attention, leave it visible without any remote access.
         if (_accountTables != session) return;
+        var recover = _accountConnection != null && Volatile.Read(ref _changedHistory) == _accountConnection
+            ? _workspace?.Binding : null;
+        ShowLifeNotice(recover == null
+            ? "Acesso ao cofre não confirmado. Sincronização suspensa. As edições locais foram mantidas."
+            : "O servidor foi restaurado. Conferindo as versões antes de sincronizar.", ToastKind.Warning);
         try
         {
-            _device?.RememberSelection(null);
+            if (recover == null) _device?.RememberSelection(null);
             WriteDraftNow();
             await DraftWrites;
             if (_accountTables == session && _workspace != null &&
-                await ReadyToLeaveWorkspaceAsync(requirePhysicalCopy: false) && _accountTables == session)
-                await ReturnToDeviceAsync();
+                await ReadyToLeaveWorkspaceAsync(requirePhysicalCopy: recover != null) && _accountTables == session)
+            {
+                _mounting = true;
+                try { await ReturnToDeviceAsync(); }
+                finally { _mounting = false; }
+                // The prior worker has drained. Re-discover only the same binding, never
+                // start the browser or redirect pending work to a different selection.
+                if (recover != null && _device is { HasSession: true } device && !TableResumePaused &&
+                    _workspace == null && _accountTables == null && UrbeApp.ActiveView == this)
+                    await (AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, false, recovering: recover));
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DataStoreException
             or Ecosystem.Identity.Client.SessionException or InvalidOperationException)

@@ -35,7 +35,9 @@ public sealed class NumaSyncDiscovery
         string ServiceInstance, string Subject, string VaultId, string Space, bool AllowLocalEdits, string HistoryGeneration);
 
     public NumaSyncDiscovery(Uri origin, string instance, string privateRoot) : this(origin, instance, privateRoot, Http) { }
-    internal NumaSyncDiscovery(Uri origin, string instance, string privateRoot, HttpClient transport)
+    internal HttpMessageHandler? DataHandler { get; }
+    internal NumaSyncDiscovery(Uri origin, string instance, string privateRoot, HttpClient transport,
+        HttpMessageHandler? dataHandler = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         if (origin is not { IsAbsoluteUri: true } || origin.Scheme != Uri.UriSchemeHttps ||
@@ -45,9 +47,10 @@ public sealed class NumaSyncDiscovery
             throw new ArgumentException("Registro do Sync inválido.");
         (_origin, _instance, _privateRoot) = (origin, instance, privateRoot);
         _http = transport;
+        DataHandler = dataHandler;
     }
 
-    private static bool Token(string? value) => value is { Length: > 0 and <= 64 } &&
+    internal static bool Token(string? value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or ':');
 
     internal ValueTask<NumaTableBinding?> ReadAsync(string bearer, Uri issuer, string audience,
@@ -111,10 +114,25 @@ public sealed class NumaSyncDiscovery
     }
 }
 
-internal sealed record NumaWorkspace(string Root, string Owner, NumaTableBinding Binding)
+internal sealed partial record NumaWorkspace(string Root, string Owner, NumaTableBinding Binding, string? Slot = null)
 {
     internal string Notes => Path.Combine(Root, "Notas");
-    internal string Queue => Path.Combine(Root, "queue");
+    internal string Queue => Path.Combine(Root, Slot == null ? "queue" : "queue-" + Slot);
+    private string Marker => Path.Combine(Root, "account.scope");
+    private string Contents => Owner + "\n" + Binding.HistoryGeneration + "\n" + (Slot == null ? "" : Slot + "\n");
+
+    internal NumaWorkspace Current()
+    {
+        if (!File.Exists(Marker)) return this;
+        var fields = File.ReadAllText(Marker).Split('\n');
+        if (fields.Length is not (3 or 4) || fields[^1] != "" || fields[0] != Owner ||
+            !NumaSyncDiscovery.Token(fields[1]) || fields.Length == 4 &&
+            (!Guid.TryParseExact(fields[2], "N", out var id) || id.ToString("N") != fields[2]))
+            throw new NumaScopeChangedException();
+        // Only the local generation and an optional opaque slot can come from disk.
+        // The owner and every credential recipient remain those of the verified binding.
+        return this with { Binding = Binding with { HistoryGeneration = fields[1] }, Slot = fields.Length == 4 ? fields[2] : null };
+    }
 
     private string ActiveContent => Path.Combine(Root, "account-content.v1.json");
     private string PendingContent => Path.Combine(Root, "account-content.pending.json");
@@ -185,7 +203,7 @@ internal sealed record NumaWorkspace(string Root, string Owner, NumaTableBinding
         if (await content.Storage.ReloadAsync(token).ConfigureAwait(false) is not { IsReadOnly: false })
             throw new IOException("A nova pasta não pôde ser reaberta.");
         await ManagedVaultMigration.VerifyStillCurrentAsync(source, content.Storage, copiedRevision, token).ConfigureAwait(false);
-        if (File.ReadAllText(Path.Combine(Root, "account.scope")) != Owner + "\n" + Binding.HistoryGeneration + "\n")
+        if (File.ReadAllText(Marker) != Contents)
             throw new NumaScopeChangedException();
         token.ThrowIfCancellationRequested();
         // All bytes verified; same private queue and owner marker, original untouched.
@@ -195,11 +213,18 @@ internal sealed record NumaWorkspace(string Root, string Owner, NumaTableBinding
     internal async Task<IAccountFileStorage> OpenAsync(IManagedNumaFolderHost? managed, bool existingOnly, CancellationToken token)
     {
         var selectionFile = ActiveContent;
-        if (existingOnly && ((!Directory.Exists(Notes) && !File.Exists(selectionFile)) || !Directory.Exists(Queue)))
+        if ((existingOnly || Slot != null) && ((!Directory.Exists(Notes) && !File.Exists(selectionFile)) || !Directory.Exists(Queue)))
+            throw new NumaScopeChangedException();
+        // A selected recovery slot was fully materialized before publication. Never
+        // silently initialize a missing journal in an already selected slot.
+        if (Slot != null && (!File.Exists(Path.Combine(Queue, "previous.scope")) ||
+            !File.Exists(Path.Combine(Queue, "notes", SyncJournal.FileName)) ||
+            !File.Exists(Path.Combine(Queue, "attachments", SyncJournal.FileName)) ||
+            !File.Exists(Path.Combine(Queue, "tables", "sync.json"))))
             throw new NumaScopeChangedException();
         Directory.CreateDirectory(Root);
-        var marker = Path.Combine(Root, "account.scope");
-        var expected = Owner + "\n" + Binding.HistoryGeneration + "\n";
+        var marker = Marker;
+        var expected = Contents;
         if (!existingOnly && !Directory.EnumerateFileSystemEntries(Root).Any())
         {
             using var output = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);

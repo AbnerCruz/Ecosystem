@@ -12,7 +12,8 @@ internal sealed record ProvisionedTypedSyncSession(TypedSyncAccountScope Scope, 
     Func<CancellationToken, string?> ReadVerifiedToken, BoundDocuments? Documents = null);
 
 internal sealed record BoundDocuments(string Queue, string Owner, string VaultId, string HistoryGeneration,
-    Func<SyncDelta, NoteSyncState?, bool, CancellationToken, bool> Apply, IPhysicalTypedSnapshotStorage? PhysicalStorage = null);
+    Func<SyncDelta, NoteSyncState?, bool, CancellationToken, bool> Apply, IPhysicalTypedSnapshotStorage? PhysicalStorage = null,
+    HttpMessageHandler? DataHandler = null);
 
 /// <summary>
 /// One account lease over a dedicated app-private queue. The host must await disposal before activating a
@@ -55,14 +56,12 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
         _store = SyncedTypedDataStore.OpenForAccount(privateQueueDirectory, _scope);
         try
         {
-            _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
-                { BaseAddress = origin, Timeout = TimeSpan.FromSeconds(10) };
+            _http = OpenTransport(origin, provisioned.Documents?.VaultId, provisioned.Documents?.HistoryGeneration,
+                provisioned.Documents?.DataHandler);
             try
             {
                 if (provisioned.Documents is { } documents)
                 {
-                    _http.DefaultRequestHeaders.Add("X-Numa-Vault", documents.VaultId);
-                    _http.DefaultRequestHeaders.Add("X-Numa-History", documents.HistoryGeneration);
                     Notes = new AccountNoteJournal(Path.Combine(documents.Queue, "notes"),
                         documents.Owner + "/" + documents.HistoryGeneration);
                     Attachments = new AccountAttachmentJournal(Path.Combine(documents.Queue, "attachments"),
@@ -91,6 +90,25 @@ internal sealed class TypedSyncAccountSession : IAsyncDisposable
             _lifetime.Token.ThrowIfCancellationRequested();
             return !string.IsNullOrWhiteSpace(token) ? token : throw new IOException("Sessão de sincronização indisponível.");
         }
+    }
+
+    internal static HttpClient OpenTransport(Uri origin, string? vault, string? generation, HttpMessageHandler? handler)
+    {
+        var http = handler == null
+            ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            : new HttpClient(handler, disposeHandler: false);
+        try
+        {
+            http.BaseAddress = origin;
+            http.Timeout = TimeSpan.FromSeconds(10);
+            if (vault != null)
+            {
+                http.DefaultRequestHeaders.Add("X-Numa-Vault", vault);
+                http.DefaultRequestHeaders.Add("X-Numa-History", generation);
+            }
+            return http;
+        }
+        catch { http.Dispose(); throw; }
     }
 
     private void QueuePhysicalTables()

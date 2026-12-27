@@ -121,6 +121,79 @@ public sealed class AccountNoteJournalTests : IDisposable
         GC.KeepAlive(owned);
     }
 
+    [Theory]
+    [InlineData("original-editor")]
+    [InlineData(null)]
+    public void P25_RestoreDoesNotClaimAuthorshipOrReplayDelete(string? author)
+    {
+        var directory = Path.Combine(_directory, "original");
+        var scope = new TypedSyncAccountScope("https://issuer.invalid", "recovering", "one", "space");
+        using (SyncedTypedDataStore.OpenForAccount(Path.Combine(directory, "tables"), scope)) { }
+        _ = new AccountAttachmentJournal(Path.Combine(directory, "attachments"), Owner + "/first");
+        var notes = new AccountNoteJournal(Path.Combine(directory, "notes"), Owner + "/first");
+        var server = new Fixture { Send = request => Accept(request, 7) };
+        notes.Save(Name, "confirmed", true);
+        Assert.True(notes.Sync(server, Unused, CancellationToken.None));
+        var id = Assert.Single(server.Pushes).NoteId;
+        notes.Save(Name, "offline", false);
+        var move = notes.PrepareMove(Name, null, "offline", "doc", 10)!;
+        notes.CompleteMove(move, "offline");
+        var path = Path.Combine(directory, "notes", SyncJournal.FileName);
+        var before = File.ReadAllBytes(path);
+        server.Pushes.Clear();
+        var delta = new SyncDelta(2, id, SyncRevision.Of(Name, "remote"), Name, false, "remote") { Author = author };
+        server.Read = cursor => cursor switch
+        {
+            null => new([new(1, id, SyncRevision.Of(Name, "intermediate"), Name, false, "intermediate")], "next", true),
+            "next" => new([delta], "end", false),
+            _ => throw new InvalidOperationException("unexpected cursor")
+        };
+        var stage = Path.Combine(_directory, "second");
+        var conflict = Assert.Single(AccountNoteJournal.StageRestoredHistory(directory, stage, Owner,
+            "first", "second", scope, server, CancellationToken.None));
+        Assert.Equal(author, conflict.Author);
+        Assert.Equal(delta.Revision, conflict.Revision);
+        var restored = new AccountNoteJournal(Path.Combine(stage, "notes"), Owner + "/second");
+        Assert.False(restored.HasPending);
+        Assert.Equal(AccountNoteJournalStatus.Conflict, restored.Inspect(AccountNoteJournal.ConflictPath(delta.Revision), "remote"));
+        var disk = SyncJournal.Open(new FolderAssistantStorage(Path.Combine(stage, "notes")));
+        Assert.Equal("remote", disk.ReadPayload(conflict.ContentHash!));
+        Assert.Equal("offline", disk.ReadPayload(disk.State.Ops.First().ContentHash!));
+        Assert.Equal(move.OpId, disk.State.Ops.Last().OpId);
+        Assert.All(disk.State.Ops, o => Assert.Equal(SyncOperationStatus.Conflict, o.Status));
+        Assert.Equal("end", disk.State.Cursor);
+        // Same revision bytes do not authorize replacing an existing record of origin.
+        delta = delta with { Author = "recovering" };
+        Assert.Throws<InvalidDataException>(() => AccountNoteJournal.StageRestoredHistory(stage,
+            Path.Combine(_directory, "third"), Owner, "second", "third", scope, server, CancellationToken.None));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Empty(server.Pushes);
+    }
+
+    [Fact]
+    public void P25_RestoreWithoutDeletionBasisStaysSuspended()
+    {
+        var scope = new TypedSyncAccountScope("https://issuer.invalid", "recovering", "one", "space");
+        using (SyncedTypedDataStore.OpenForAccount(Path.Combine(_directory, "tables"), scope)) { }
+        _ = new AccountAttachmentJournal(Path.Combine(_directory, "attachments"), Owner + "/first");
+        var dir = Path.Combine(_directory, "notes");
+        _ = new AccountNoteJournal(dir, Owner + "/first");
+        var journal = SyncJournal.Open(new FolderAssistantStorage(dir));
+        var state = journal.State.Clone();
+        state.Notes.Add("legacy", new(SyncRevision.Tombstone("legacy"), Name, true, 8));
+        state.Cursor = "old";
+        journal.Commit(state);
+        var before = File.ReadAllBytes(Path.Combine(dir, SyncJournal.FileName));
+        var server = new Fixture
+        {
+            Read = cursor => new([new(1, "legacy", SyncRevision.Of(Name, "remote"), Name, false, "remote")], "restored", false)
+        };
+        Assert.Throws<InvalidDataException>(() => AccountNoteJournal.StageRestoredHistory(_directory,
+            Path.Combine(_directory, "candidate"), Owner, "first", "second", scope, server, CancellationToken.None));
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(dir, SyncJournal.FileName)));
+        Assert.Empty(server.Pushes);
+    }
+
     static bool Unused(SyncDelta _, NoteSyncState? __, bool ___) =>
         throw new InvalidOperationException("O teste não esperava delta.");
 
@@ -128,8 +201,12 @@ public sealed class AccountNoteJournalTests : IDisposable
         new SyncPushResult.Accepted(new SyncReceipt(request.OpId, request.NoteId, SyncReceiptOutcome.Accepted,
             SyncRevision.Of(request.Path, request.Content!), seq));
 
-    private sealed class Fixture : ISyncAuthority
+    private sealed class Fixture : ISyncAuthority, ISyncRecordAuthority
     {
+        public long MaxBodyBytes() => throw new InvalidOperationException();
+        public RecordPushResult PushRecord(RecordPush push) => throw new InvalidOperationException();
+        public RecordPage PullRecords(string type, string? cursor, int limit) => throw new InvalidOperationException();
+
         internal readonly List<SyncPushRequest> Pushes = [];
         internal Func<SyncPushRequest, SyncPushResult> Send = _ => throw new InvalidOperationException();
         internal Func<string?, SyncPullPage> Read = cursor => new([], cursor, false);
