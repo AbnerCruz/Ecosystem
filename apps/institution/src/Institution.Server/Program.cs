@@ -39,7 +39,9 @@ switch (cli.Command)
 }
 
 var isolated = cli.Has("--messages-socket") || cli.Has("--messages-sessions");
+var messageWorker = cli.Has("--messages-worker");
 var deliveries = cli.Has("--messages-deliveries");
+if (messageWorker && !deliveries) throw new InvalidOperationException("Worker requires Messages deliveries");
 if (deliveries && !isolated) throw new InvalidOperationException("Deliveries require isolated Messages");
 var socket = cli.Get("--messages-socket");
 var sessions = cli.Get("--messages-sessions");
@@ -68,6 +70,7 @@ if (cli.Has("--messages-profile"))
     if (allowRemote || cli.Get("--messages-profile") is not { } path)
         throw new InvalidOperationException("Messages requires a local upstream and explicit profile");
     messages = new MessagesAuthority(path, platform, sessions);
+    if (messageWorker) messages.BindWorker(platform, path, cli.Get("--messages-worker"));
 }
 
 var builder = WebApplication.CreateSlimBuilder();
@@ -75,7 +78,7 @@ if (isolated) builder.WebHost.ConfigureKestrel(options => options.ListenUnixSock
 else builder.WebHost.UseUrls(urls.Split(';'));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddSingleton(platform);
-if (!isolated) builder.Services.AddHostedService<WorkerHost>();
+if (!isolated || messageWorker) builder.Services.AddHostedService<WorkerHost>();
 var app = builder.Build();
 if (isolated)
 {

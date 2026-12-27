@@ -1,3 +1,9 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P31/P33 · execução isolada
+
+- A autorização de cópia do host pode vincular uma entrega exata ao destinatário e ao cofre com expiração e revogação. Nenhuma autorização é derivada da mensagem, da sessão ou da prévia.
+- A opção do worker exige uma decisão própria e orçamento de tokens. O ensaio de Mensagens comprovou fila em espera sem contato com provedor. Não foi repetida a jornada do #1280.
+- A unidade, o proxy, o cliente publicado e a UX continuam sem ativação nova. Procedimento de revisão e recuo em `tests/P32Numa/README.md`.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P31/P33 · entrega no cofre
 
 - O perfil opcional de Mensagens pode receber do host uma autorização de cópia independente. A tela existente confere pedido, execução, resposta, texto, origem e pasta antes da prévia e novamente após o consentimento. Sem autorização, a cópia continua indisponível.

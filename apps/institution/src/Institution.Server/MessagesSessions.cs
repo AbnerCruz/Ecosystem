@@ -75,6 +75,14 @@ internal sealed class MessagesSessions
         catch { db.Dispose(); throw; }
     }
 
+    internal bool CurrentRevision(string participant, long revision)
+    {
+        using var db = OpenPolicy();
+        return Db.Scalar(db, null, """
+            SELECT 1 FROM bindings WHERE participant=$p AND enabled=1 AND revision=$r
+            """, ("$p", participant), ("$r", revision)) != null;
+    }
+
     private string? Permitted(string subject, long issued)
     {
         using var db = OpenPolicy();

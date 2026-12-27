@@ -73,3 +73,15 @@ O serviço isolado aceita `--messages-deliveries` somente como opção explícit
 - Limitar a exposição aos POST de `executions.list` e `artifacts.read` na mesma rota protegida. Somente quem pediu, ainda participante da conversa na organização do agente, pode consultar. Exigir concessão direta e vigente para cada leitura na organização exata, inclusive a cadeia de delegação. Uma concessão que pede aprovação não habilita a consulta.
 - Revisar trabalhador, isolamento, modelo, orçamento e ferramentas do agente antes de qualquer execução real. Manter separado o acesso de participante. A sessão nativa não administra agentes, execuções ou ferramentas.
 - O host precisa fornecer `NumaMessagesProfile.MayCopyToNotes` por uma autoridade confiável que revalide o destinatário, agente, organização, conversa, revisão e destino local. Nunca inferir essa permissão de uma leitura, do login ou de uma mensagem. A edição atual não seleciona esse perfil. Para recuar, retirar a concessão e o perfil, remover as duas consultas do proxy e iniciar o serviço sem a opção. Preservar os recibos e notas já criados.
+
+## Autorização local de uma revisão
+
+No host confiável do Numa, vincular `NumaMessagesProfile.MayCopyToNotes` a `new NumaNoteCopyGrant(entregaAutorizada, validade, revogacao).AllowsAsync`. A autorização independente deve conter o destinatário, pedido, artefato, versão, digest e cofre exatos. Nunca construir a autorização a partir do próprio retorno. Sem essa decisão do host, deixar a propriedade vazia. O aceite local continua obrigatório.
+
+Após a compilação com identidade, conferir a revogação na autorização do host.
+
+```bash
+dotnet "$client/bin/Release/net10.0/Urbe.Client.Tests.dll" -class Urbe.Client.Tests.NoteCopyGrantTests
+```
+
+O [procedimento do worker](../../apps/institution/deploy/messages/README.md) exige decisão separada da ativação de conversas.

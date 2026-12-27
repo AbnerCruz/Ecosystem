@@ -77,6 +77,23 @@ internal sealed class MessagesAuthority
         }
     }
 
+    internal void BindWorker(Platform platform, string path, string? pin)
+    {
+        var file = path + ".worker";
+        byte[] Read()
+        {
+            if (new FileInfo(file) is not { LinkTarget: null, Length: > 0 and <= 4096 })
+                throw new InvalidDataException("Invalid worker policy file");
+            return File.ReadAllBytes(file);
+        }
+        var bytes = Read();
+        if (_sessions == null || pin != Ids.Sha256(bytes) ||
+            JsonSerializer.Deserialize<MessageWorkerProfile>(bytes, Strict) is not { } w ||
+            w.AuthoritySha256 != _digest) throw new InvalidDataException("Unbound worker");
+        platform.BindMessageWorker(w, () => Ids.Sha256(Read()) == pin &&
+            _sessions.CurrentRevision(w.Participant, w.Revision));
+    }
+
     private Grant[] ReadGrants()
     {
         if (new FileInfo(_path).LinkTarget != null) throw new InvalidDataException();

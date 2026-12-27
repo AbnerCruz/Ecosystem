@@ -11,6 +11,22 @@ public sealed record NumaMessagesProfile(string Instance, IRefreshTokenStore Ref
     public const string Audience = "abi-mensagens-numa-v1";
 }
 
+// A trusted host may admit one already authorized delivery for this session.
+// It must not construct this grant from a preview or an incoming intent. The
+// matching approval in the UI is still required, including on a second read.
+public sealed class NumaNoteCopyGrant(NoteCopyRequest approved, DateTimeOffset expires, CancellationToken revoked)
+{
+    public ValueTask<bool> AllowsAsync(NoteCopyRequest request, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(revoked.CanBeCanceled && !revoked.IsCancellationRequested &&
+            expires > DateTimeOffset.UtcNow && approved == request &&
+            request.Recipient.ClientId == NumaMessagesProfile.Client &&
+            request.Recipient.Audience == NumaMessagesProfile.Audience &&
+            request.Classification == "org" && !string.IsNullOrWhiteSpace(request.DestinationVault));
+    }
+}
+
 // One per device login, not per view. Only this client may acquire a Messages bearer.
 // The system browser shares the issuer cookie, never either app's refresh token.
 internal sealed class NumaMessagesPkce
