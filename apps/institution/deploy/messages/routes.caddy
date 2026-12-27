@@ -1,0 +1,11 @@
+@abiMessages path /api/v1/catalog /api/v1/openapi.json /api/v1/whoami /api/v1/commands/conversations.list /api/v1/commands/messages.list /api/v1/commands/messages.send
+handle @abiMessages {
+    log_skip
+    header Cache-Control "no-store"
+    request_body {
+        max_size 512KB
+    }
+    reverse_proxy unix//run/abi-messages/service.sock {
+        header_up Host {host}
+    }
+}

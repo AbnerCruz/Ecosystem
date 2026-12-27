@@ -1,0 +1,40 @@
+[Unit]
+Description=Abi Mensagens (instância isolada)
+After=network.target
+ConditionPathExists=/etc/abi-messages/profile.json.policy
+ConditionPathExists=/var/lib/abi-messages/sessions/current.db
+ConditionPathExists=/var/lib/abi-messages/data/institution.db
+
+[Service]
+Type=exec
+User=abi-messages
+Group=abi-messages
+RuntimeDirectory=abi-messages
+RuntimeDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/var/lib/abi-messages
+Environment=DOTNET_EnableDiagnostics=0
+ExecStart=/opt/abi-messages/institution serve --data /var/lib/abi-messages/data --messages-profile /etc/abi-messages/profile.json --messages-sessions /var/lib/abi-messages/sessions/current.db --messages-socket /run/abi-messages/service.sock
+ExecStartPost=/opt/abi-messages/socket-access.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=35
+MemoryMax=384M
+CPUQuota=50%
+TasksMax=96
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+ReadWritePaths=/var/lib/abi-messages/data /var/lib/abi-messages/sessions
+
+[Install]
+WantedBy=multi-user.target

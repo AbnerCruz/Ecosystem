@@ -38,8 +38,16 @@ switch (cli.Command)
         return 2;
 }
 
+var isolated = cli.Has("--messages-socket") || cli.Has("--messages-sessions");
+var socket = cli.Get("--messages-socket");
+var sessions = cli.Get("--messages-sessions");
+if (isolated && (!OperatingSystem.IsLinux() || !cli.Has("--messages-profile") || cli.Has("--urls") ||
+    socket == null || !Path.IsPathFullyQualified(socket) || Path.GetFullPath(socket) != socket ||
+    !socket.EndsWith(".sock", StringComparison.Ordinal) || File.Exists(socket) ||
+    sessions == null || !File.Exists(sessions) || !File.Exists(Path.Combine(cli.DataDir, "institution.db"))))
+    throw new InvalidOperationException("Expected an isolated, initialized Messages deployment");
 var platform = new Platform(new PlatformOptions { DataDir = cli.DataDir });
-var codeFile = platform.PrepareInstall();
+var codeFile = isolated ? null : platform.PrepareInstall();
 var urls = cli.Get("--urls") ?? Environment.GetEnvironmentVariable("INSTITUTION_URLS") ?? "http://127.0.0.1:8740";
 var allowRemote = cli.Has("--allow-remote") || Environment.GetEnvironmentVariable("INSTITUTION_ALLOW_REMOTE") == "true";
 foreach (var u in urls.Split(';'))
@@ -57,15 +65,33 @@ if (cli.Has("--messages-profile"))
 {
     if (allowRemote || cli.Get("--messages-profile") is not { } path)
         throw new InvalidOperationException("Messages requires a local upstream and explicit profile");
-    messages = new MessagesAuthority(path, platform);
+    messages = new MessagesAuthority(path, platform, sessions);
 }
 
 var builder = WebApplication.CreateSlimBuilder();
-builder.WebHost.UseUrls(urls.Split(';'));
+if (isolated) builder.WebHost.ConfigureKestrel(options => options.ListenUnixSocket(socket!));
+else builder.WebHost.UseUrls(urls.Split(';'));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddSingleton(platform);
-builder.Services.AddHostedService<WorkerHost>();
+if (!isolated) builder.Services.AddHostedService<WorkerHost>();
 var app = builder.Build();
+if (isolated)
+{
+    app.Use(async (ctx, next) =>
+    {
+        var req = ctx.Request;
+        var allowed = req.Method == "GET" && req.Path.Value is "/api/v1/openapi.json" or "/api/v1/catalog" or "/api/v1/whoami" ||
+            req.Method == "POST" && req.Path.Value is "/api/v1/commands/conversations.list" or
+                "/api/v1/commands/messages.list" or "/api/v1/commands/messages.send";
+        if (!allowed || req.QueryString.HasValue)
+        {
+            ctx.Response.StatusCode = 404;
+            return;
+        }
+        ctx.Response.Headers.CacheControl = "no-store";
+        await next(ctx);
+    });
+}
 // Never an empty 500: any unhandled exception becomes {error:{code,message}}; details stay in the server log only.
 app.Use(async (ctx, next) =>
 {
@@ -79,7 +105,7 @@ app.Use(async (ctx, next) =>
 });
 
 if (codeFile != null) Console.WriteLine($"Instance not installed yet. Single-use install code written to {codeFile} (readable only by this user). Open the app and use it with this server address.");
-Console.WriteLine($"Institution {Platform.ProductVersion} listening on {urls}; data in {cli.DataDir}; executor: {platform.Sandbox.Mode}{(platform.Sandbox.Reason is null ? "" : " (" + platform.Sandbox.Reason + ")")}");
+if (!isolated) Console.WriteLine($"Institution {Platform.ProductVersion} listening on {urls}; data in {cli.DataDir}; executor: {platform.Sandbox.Mode}{(platform.Sandbox.Reason is null ? "" : " (" + platform.Sandbox.Reason + ")")}");
 
 var failures = new ConcurrentDictionary<string, (int n, DateTimeOffset until)>();
 bool Blocked(string ip) => failures.TryGetValue(ip, out var f) && f.n >= 10 && f.until > DateTimeOffset.UtcNow;
@@ -100,7 +126,7 @@ async Task<(Actor? Actor, MessagesAuthority.Access? Grant)> Participant(HttpCont
 {
     var auth = ctx.Request.Headers.Authorization.ToString();
     if (messages == null || !auth.StartsWith("Bearer ", StringComparison.Ordinal) ||
-        auth.StartsWith("Bearer inst_", StringComparison.Ordinal)) return (Auth(ctx), null);
+        auth.StartsWith("Bearer inst_", StringComparison.Ordinal)) return (isolated ? null : Auth(ctx), null);
     var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
     if (Blocked(ip)) return (null, null);
     var access = await messages.Resolve(platform, ctx, auth[7..]);
@@ -167,7 +193,7 @@ api.MapGet("/catalog", async (HttpContext ctx) =>
         ["name"] = c.Name, ["description"] = c.Description, ["mode"] = c.Mode.ToString().ToLowerInvariant(), ["auth"] = c.Auth.ToString().ToLowerInvariant(), ["agent_tool"] = c.AgentTool, ["schema"] = c.Schema.DeepClone(),
     }).ToArray()));
 });
-api.MapGet("/openapi.json", () => Results.Text(OpenApi.Build(platform).ToJsonString(), "application/json"));
+api.MapGet("/openapi.json", () => Results.Text(OpenApi.Build(platform, isolated).ToJsonString(), "application/json"));
 api.MapGet("/events", async (HttpContext ctx) =>
 {
     if (Auth(ctx) is not { } actor) { ctx.Response.StatusCode = 401; return; }
@@ -271,10 +297,10 @@ namespace Institution.Server
 
     public static class OpenApi
     {
-        public static JsonObject Build(Platform p)
+        public static JsonObject Build(Platform p, bool messagesOnly = false)
         {
             var paths = new JsonObject();
-            foreach (var c in p.Commands.Values.OrderBy(c => c.Name))
+            foreach (var c in p.Commands.Values.Where(c => !messagesOnly || Platform.IsMessagesCommand(c.Name)).OrderBy(c => c.Name))
                 paths["/api/v1/commands/" + c.Name] = new JsonObject
                 {
                     ["post"] = new JsonObject

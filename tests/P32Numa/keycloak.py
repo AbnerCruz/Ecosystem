@@ -1,0 +1,245 @@
+"""Isolated Keycloak lab. Accepts only local tool binaries and a pinned upstream archive."""
+import base64
+from contextlib import ExitStack
+import hashlib
+import html
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from urllib.parse import parse_qs, urlsplit
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.x509 import load_der_x509_certificate
+import requests
+
+from native import check, stop
+
+OPS = Path(__file__).resolve().parents[2] / "apps/institution/deploy/messages"
+ORIGIN = "https://127.0.0.1"
+ISSUER = ORIGIN + "/realms/eco"
+OIDC = ISSUER + "/protocol/openid-connect"
+ARCHIVE = "93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641"
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return str(sock.getsockname()[1])
+
+def run(service, caddy, archive):
+    check(os.geteuid() != 0, "run unprivileged")
+    os.umask(0o077)
+    service, caddy, archive = (Path(p).resolve(strict=True) for p in (service, caddy, archive))
+    with archive.open("rb") as f:
+        check(hashlib.file_digest(f, "sha256").hexdigest() == ARCHIVE, "unexpected Keycloak")
+    with tempfile.TemporaryDirectory(prefix="p32-kc-") as work, ExitStack() as stack:
+        root = Path(work)
+        env = {x:os.environ[x] for x in ("PATH","DOTNET_ROOT","LANG") if x in os.environ}
+        env.update(HOME=work, TMPDIR=work, XDG_DATA_HOME=work, XDG_CONFIG_HOME=work,
+                   JAVA_OPTS_APPEND=f"-Xms64m -Xmx360m -XX:ActiveProcessorCount=2 -Djava.io.tmpdir={work}",
+                   SSL_CERT_FILE=str(root/"lab.pem"))
+        def start(*args):
+            proc = subprocess.Popen(args, cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+            stack.callback(stop, proc)
+            return proc
+        def http(method, url, **kwargs):
+            check(url.startswith((ORIGIN + "/", "http://127.0.0.1:")), "non-local request")
+            return browser.request(method, url, timeout=8, allow_redirects=False, **kwargs)
+        def ready(proc, url):
+            deadline = time.monotonic() + 140
+            while time.monotonic() < deadline and proc.poll() is None:
+                try:
+                    if http("GET", url).status_code == 200:
+                        return
+                except requests.ConnectionError:
+                    pass
+                time.sleep(.3)
+            raise RuntimeError("isolated process unavailable")
+        browser = stack.enter_context(requests.Session())
+        browser.trust_env = False
+        browser.verify = env["SSL_CERT_FILE"]
+        with tarfile.open(archive) as tar:
+            tar.extractall(root, filter="data")
+        kc = root / "keycloak-26.8.3"
+        lab = runpy.run_path(str(OPS/"client.py"))["proposal"]()
+        check(lab["enabled"] is False, "expected inactive proposal")
+        lab.update(enabled=True, redirectUris=[ORIGIN + "/numa/account/callback"])
+        sync = json.loads(json.dumps(lab))
+        sync["clientId"] = "eco-numa"
+        sync["protocolMappers"][0]["config"]["claim.value"] = sync["clientId"]
+        sync["protocolMappers"][1]["config"]["included.custom.audience"] = "lab-sync"
+        password = secrets.token_urlsafe()
+        realm = dict(realm="eco", enabled=True, registrationAllowed=False, revokeRefreshToken=True,
+                     refreshTokenMaxReuse=0, clients=[sync,lab], users=[dict(username="fixture", enabled=True,
+                     firstName="Test", lastName="Lab", email="test@example.invalid", emailVerified=True,
+                     credentials=[dict(type="password", value=password, temporary=False)])])
+        imports = kc / "data/import"
+        imports.mkdir(parents=True)
+        (imports/"eco-realm.json").write_text(json.dumps(realm))
+        kp = port()
+        keycloak = start(kc/"bin/kc.sh", "start-dev", "--http-host=127.0.0.1", "--http-port=" + kp,
+                         "--hostname=" + ORIGIN, "--import-realm", "--cache=local")
+        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-noenc","-days","1",
+                        "-subj","/CN=127.0.0.1","-addext","subjectAltName=IP:127.0.0.1",
+                        "-addext","extendedKeyUsage=serverAuth","-keyout","tls.key","-out","lab.pem"],
+                       cwd=root, env=env, check=True, stderr=subprocess.DEVNULL)
+        sock = root / "app.sock"
+        snippet = (OPS/"routes.caddy").read_text().replace("/run/abi-messages/service.sock", str(sock))
+        config = root/"Caddyfile"
+        config.write_text("""{
+    admin off
+    auto_https off
+}
+https://127.0.0.1 {
+    bind 127.0.0.1
+    tls lab.pem tls.key
+    handle /realms/eco/* {
+        reverse_proxy 127.0.0.1:""" + kp + """
+    }
+""" + snippet + """
+    handle {
+        respond 404
+    }
+}
+""")
+        baseline = config.read_text().replace(snippet, "")
+        edge = start(caddy, "run", "--config", config, "--adapter", "caddyfile")
+        local = "http://127.0.0.1:" + port()
+        data = root/"data"
+        app = ["dotnet", service, "serve", "--data", data]
+        init = start(*app, "--urls", local)
+        ready(init, local+"/ready")
+        def setup(operation, body, token=None):
+            res = http("POST", local+"/api/v1/"+operation, json=body,
+                       headers={"Authorization":"Bearer "+token} if token else {})
+            check(res.status_code == 200, "synthetic provisioning")
+            return res.json()["data"]
+        owner = setup("bootstrap",dict(install_code=(data/"install-code.txt").read_text().strip(), owner_name="lab"))
+        member = setup("commands/principals.create_human",dict(name="Lab"),owner["token"])
+        chat = setup("commands/conversations.create",dict(title="Case",participants=[member["id"]]),owner["token"])
+        stop(init)
+        print("PASS isolated participant")
+        check(edge.poll() is None, "Caddy config")
+        ready(keycloak, ISSUER+"/.well-known/openid-configuration")
+        print("PASS Keycloak 26.8.3")
+        def bearer(client, interactive=False):
+            verifier, state = secrets.token_urlsafe(48), secrets.token_urlsafe()
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+            redirect = lab["redirectUris"][0]
+            params=dict(response_type="code",client_id=client,redirect_uri=redirect,scope="openid",
+                        state=state,code_challenge=challenge,code_challenge_method="S256")
+            if not interactive:
+                params["prompt"]="none"
+            res = http("GET", OIDC+"/auth",params=params)
+            if interactive:
+                match = re.search(r'<form[^>]*action="([^"]+)"', res.text)
+                check(match, "login form")
+                res = http("POST",html.unescape(match[1]),data=dict(username="fixture",password=password))
+            target = res.headers.get("location","")
+            query = parse_qs(urlsplit(target).query)
+            check(target.startswith(redirect+"?") and query.get("state")==[state] and "code" in query,"SSO callback")
+            return token(dict(grant_type="authorization_code",client_id=client,redirect_uri=redirect,
+                              code=query["code"][0],code_verifier=verifier))
+        def token(body):
+            res = http("POST",OIDC+"/token", data=body)
+            check(res.status_code == 200,"token")
+            return res.json()
+        sync_access = bearer(sync["clientId"],True)["access_token"]
+        verified = http("GET",OIDC+"/userinfo",headers={"Authorization":"Bearer "+sync_access})
+        check(verified.status_code==200,"verified fixture subject")
+        subject = verified.json()["sub"]
+        keys = http("GET",OIDC+"/certs").json()["keys"]
+        signing, = [k for k in keys if k.get("alg")=="RS256" and k.get("use")=="sig"]
+        public = load_der_x509_certificate(base64.b64decode(signing["x5c"][0])).public_key()
+        profile = root/"profile.json"
+        profile.write_text(json.dumps(dict(Origin=ORIGIN+"/",Instance=owner["instance_id"],Issuer=ISSUER,
+            Client=lab["clientId"],Audience="abi-mensagens-numa-v1",SyncAudience="lab-sync",
+            KeyId=signing["kid"],PublicKey=public.public_bytes(serialization.Encoding.PEM,
+                       serialization.PublicFormat.SubjectPublicKeyInfo).decode())))
+        digest = hashlib.sha256(profile.read_bytes()).hexdigest()
+        (root/"sessions").mkdir()
+        sessions = root/"sessions/current"
+        def policy(op, revision=None, ok=True, actor=None):
+            args = [sys.executable, OPS/"policy.py",op,profile,digest]
+            if op=="init-sessions":
+                args += ["--sessions",sessions]
+            row = dict(subject=subject,participant=actor or member["id"],revision=revision)
+            result = subprocess.run(args,input=json.dumps(row),text=True,env=env,cwd=root,capture_output=True)
+            check((result.returncode==0)==ok,"policy "+op)
+        policy("init-policy")
+        policy("init-sessions")
+        def isolated():
+            server=start(*app,"--messages-profile",profile,"--messages-sessions",sessions,"--messages-socket",sock)
+            ready(server,ORIGIN+"/api/v1/openapi.json")
+            return server
+        server = isolated()
+        print("PASS isolated socket and HTTPS")
+        def call(access,path="whoami",status=200,body=None):
+            res=http("GET" if body is None else "POST",ORIGIN+"/api/v1/"+path,json=body,
+                     headers={"Authorization":"Bearer "+access,"Idempotency-Key":"case-1"} if body and "body" in body
+                     else {"Authorization":"Bearer "+access})
+            check(res.status_code==status,"unexpected "+path+" status "+str(res.status_code))
+            return res.json()["data"] if status==200 else None
+        call(owner["token"],status=401)
+        call(sync_access,status=401)
+        call(sync_access,"commands/tokens.create",404,{})
+        before=bearer(lab["clientId"])
+        call(before["access_token"],status=401)
+        policy("grant",0)
+        policy("grant",0,False)
+        policy("revoke",1,False,owner["owner_id"])
+        time.sleep(1.1)
+        session=bearer(lab["clientId"])
+        access=session["access_token"]
+        call(access,"commands/conversations.list",401,{})
+        identity=call(access)
+        check(identity["sub"]==subject and identity["you"]==member["id"] and not identity["is_owner"],"assignment")
+        print("PASS SSO + PKCE, distinct audience and explicit binding")
+        message=dict(conversation_id=chat["id"],body="Case")
+        receipt=call(access,"commands/messages.send",body=message)
+        time.sleep(1.1)
+        updated=token(dict(grant_type="refresh_token",client_id=lab["clientId"],refresh_token=session["refresh_token"]))
+        newer=updated["access_token"]
+        check(call(newer)==identity,"same actor after refresh")
+        stop(server)
+        check(not sock.exists(), "socket still occupied")
+        server = isolated()
+        call(access,status=401)
+        check(call(newer,"commands/messages.send",body=message)==receipt,"idempotent receipt")
+        policy("revoke",1)
+        call(newer,"commands/messages.send",401,message)
+        policy("grant",2)
+        call(newer,status=401)
+        time.sleep(1.1)
+        last=bearer(lab["clientId"])
+        check(call(last["access_token"])==identity,"regrant")
+        result=http("POST",OIDC+"/logout",data=dict(client_id=lab["clientId"],refresh_token=last["refresh_token"]))
+        check(result.status_code in (200,204),"logout")
+        call(last["access_token"],status=401)
+        print("PASS refresh, restart, replay, withdrawal, regrant, IdP logout")
+        config.write_text(baseline)
+        edge.send_signal(signal.SIGUSR1)
+        deadline = time.monotonic() + 10
+        while http("GET",ORIGIN+"/api/v1/openapi.json").status_code != 404:
+            check(time.monotonic()<deadline and edge.poll() is None, "route not withdrawn")
+            time.sleep(.1)
+        check(http("GET",ISSUER+"/.well-known/openid-configuration").status_code == 200, "issuer affected")
+        stop(server)
+        print("PASS route withdrawn, same Caddy process and reachable issuer")
+
+if __name__=="__main__":
+    try:
+        run(*sys.argv[1:])
+    except Exception as e:
+        # Never dump a redirect, request, credential or server log.
+        print("STOP",type(e).__name__,str(e) if type(e) is RuntimeError else "", "line", e.__traceback__.tb_next.tb_lineno)
+        sys.exit(1)
