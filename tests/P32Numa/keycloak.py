@@ -29,9 +29,6 @@ import requests
 from native import check, stop
 
 OPS = Path(__file__).resolve().parents[2] / "apps/institution/deploy/messages"
-ORIGIN = "https://127.0.0.1"
-ISSUER = ORIGIN + "/realms/eco"
-OIDC = ISSUER + "/protocol/openid-connect"
 ARCHIVE = "93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641"
 
 def port():
@@ -40,6 +37,16 @@ def port():
         return str(sock.getsockname()[1])
 
 def run(service, caddy, archive, ui=None, worker=None):
+    split = ui == "--session-edge"
+    if split:
+        import session_edge as edge_lab
+        check(not worker, "only one lab mode")
+        ui = None
+        ORIGIN = "https://" + edge_lab.HOST
+    else:
+        ORIGIN = "https://127.0.0.1"
+    ISSUER = ORIGIN + "/realms/eco"
+    OIDC = ISSUER + "/protocol/openid-connect"
     limits = ui == "--worker-limits"
     if limits:
         check(not worker, "only one lab mode")
@@ -54,6 +61,8 @@ def run(service, caddy, archive, ui=None, worker=None):
         check(hashlib.file_digest(f, "sha256").hexdigest() == ARCHIVE, "unexpected Keycloak")
     with tempfile.TemporaryDirectory(prefix="p32-kc-") as work, ExitStack() as stack:
         root = Path(work)
+        if split:
+            edge_lab.isolate(stack)
         env = {x:os.environ[x] for x in ("PATH","DOTNET_ROOT","LANG") if x in os.environ}
         env.update(HOME=work, TMPDIR=work, XDG_DATA_HOME=work, XDG_CONFIG_HOME=work,
                    JAVA_OPTS_APPEND=f"-Xms64m -Xmx360m -XX:ActiveProcessorCount=2 -Djava.io.tmpdir={work}",
@@ -106,8 +115,10 @@ def run(service, caddy, archive, ui=None, worker=None):
         kp = port()
         keycloak = start(kc/"bin/kc.sh", "start-dev", "--http-host=127.0.0.1", "--http-port=" + kp,
                          "--hostname=" + ORIGIN, "--import-realm", "--cache=local")
+        name = edge_lab.HOST if split else "127.0.0.1"
+        san = "DNS:" if split else "IP:"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-noenc","-days","1",
-                        "-subj","/CN=127.0.0.1","-addext","subjectAltName=IP:127.0.0.1",
+                        "-subj","/CN="+name,"-addext","subjectAltName="+san+name,
                         "-addext","extendedKeyUsage=serverAuth","-keyout","tls.key","-out","lab.pem"],
                        cwd=root, env=env, check=True, stderr=subprocess.DEVNULL)
         sock = root / "app.sock"
@@ -123,7 +134,7 @@ def run(service, caddy, archive, ui=None, worker=None):
             snippet = "@lost path /api/v1/commands/messages.send\n" + lost.split("\n",1)[1] + snippet.replace(
                 "/api/v1/commands/messages.send", "/api/v1/commands/executions.list /api/v1/commands/artifacts.read")
         config = root/"Caddyfile"
-        config.write_text("""{
+        config.write_text(edge_lab.config_for(kp, snippet) if split else """{
     admin off
     auto_https off
 }
@@ -139,11 +150,15 @@ https://127.0.0.1 {
     }
 }
 """)
-        baseline = config.read_text().replace(snippet, "")
+        routed = config.read_text()
+        baseline = routed.replace(snippet, "")
+        if split:
+            config.write_text(baseline)
+            with_session = routed + edge_lab.session_site(OPS,kp)
         edge = start(caddy, "run", "--config", config, "--adapter", "caddyfile")
         local = "http://127.0.0.1:" + port()
         data = root/"data"
-        app = ["dotnet", service, "serve", "--data", data]
+        app = (["dotnet", service] if service.suffix==".dll" else [service]) + ["serve", "--data", data]
         init = start(*app, "--urls", local)
         ready(init, local+"/ready")
         def setup(operation, body, token=None):
@@ -208,9 +223,15 @@ https://127.0.0.1 {
             check(res.status_code == 200,"token")
             return res.json()
         sync_access = bearer(sync["clientId"],True)["access_token"]
-        verified = http("GET",OIDC+"/userinfo",headers={"Authorization":"Bearer "+sync_access})
-        check(verified.status_code==200,"verified fixture subject")
-        subject = verified.json()["sub"]
+        if split:
+            edge_lab.transition(root,edge,config,with_session,True)
+            status,_,payload = edge_lab.probe(root,edge_lab.PRIVATE,bearer=sync_access)
+            check(status==200,"verified local fixture subject")
+            subject = json.loads(payload)["sub"]
+        else:
+            verified = http("GET",OIDC+"/userinfo",headers={"Authorization":"Bearer "+sync_access})
+            check(verified.status_code==200,"verified fixture subject")
+            subject = verified.json()["sub"]
         keys = http("GET",OIDC+"/certs").json()["keys"]
         signing, = [k for k in keys if k.get("alg")=="RS256" and k.get("use")=="sig"]
         public = load_der_x509_certificate(base64.b64decode(signing["x5c"][0])).public_key()
@@ -308,6 +329,28 @@ https://127.0.0.1 {
                      else {"Authorization":"Bearer "+access})
             check(res.status_code==status,"unexpected "+path+" status "+str(res.status_code))
             return res.json()["data"] if status==200 else None
+        if split:
+            policy("grant",0)
+            time.sleep(1.1)
+            isolated_session = bearer(lab["clientId"])
+            access = isolated_session["access_token"]
+            call(sync_access,status=401)
+            check(call(access)["you"] == member["id"], "session admission")
+            # Remove only the session listener. An otherwise valid JWT must stop working.
+            edge_lab.transition(root,edge,config,routed,False)
+            call(access,status=401)
+            edge_lab.transition(root,edge,config,with_session,True)
+            check(call(access)["you"] == member["id"], "reconnect same session")
+            print("PASS admission fails closed during loss of local listener and resumes after repair")
+            result = http("POST",OIDC+"/logout",data=dict(client_id=lab["clientId"],
+                          refresh_token=isolated_session["refresh_token"]))
+            check(result.status_code in (200,204), "logout")
+            call(access,status=401)
+            print("PASS same bearer denied after IdP logout, separate audience and subject verified")
+            edge_lab.transition(root,edge,config,baseline,False)
+            check(config.read_text()==baseline and
+                  http("GET",ORIGIN+"/api/v1/openapi.json").status_code == 404,"withdrawal")
+            return
         if limits:
             time.sleep(1.1)
             access = bearer(lab["clientId"])["access_token"]

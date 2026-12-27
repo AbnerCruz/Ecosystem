@@ -1,0 +1,29 @@
+https://:443 {
+	bind 127.0.0.1 {
+		protocols h1
+	}
+	log_skip
+	header Cache-Control "no-store"
+	@abiMessagesSession {
+		host conta.abicruz.com.br
+		remote_ip 127.0.0.1
+		method GET
+		expression `{http.request.orig_uri} == "/realms/eco/protocol/openid-connect/userinfo" && {http.request.tls.server_name} == "conta.abicruz.com.br"`
+	}
+	handle @abiMessagesSession {
+		reverse_proxy 127.0.0.1:17610 {
+			header_up Host conta.abicruz.com.br
+			header_up X-Forwarded-Host conta.abicruz.com.br
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Port 443
+			header_up -Forwarded
+			header_up -X-Forwarded-Prefix
+			header_up -X-HTTP-Method-Override
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+	}
+	handle {
+		respond 404
+	}
+}

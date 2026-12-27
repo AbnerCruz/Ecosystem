@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-institution-s2-userinfo-local",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T13:42:53Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s2-mensagens-loopback-1227",
+  "base_commit": "c80618b3a274d41f90f859ca6911cae6338229f4",
+  "commit": "a3e54195fa6632d113df6ec766810f02f4fc9120",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/deploy/messages/session-loopback.caddy",
+    "docs/governance/handoffs/HO-20261227-institution-s2-userinfo-local.json",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/keycloak.py",
+    "tests/P32Numa/session_edge.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2 P32. Bloco opcional e isolado de Caddy para a topologia sem 443 em loopback. Mantém a verificação do bearer pelo serviço e pelo IdP. Roteiro de retirada e custódia externa, sem implantação. G2 dispensado para implementação e testes em branch na operação #1107, sem declarar aprovação."
+  ],
+  "verification": [
+    {
+      "check": "tests/P32Numa/keycloak.py --session-edge",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a3e54195fa6632d113df6ec766810f02f4fc9120",
+      "evidence": "Executável oficial Linux x64 de c80618b3, artefato 17958563609. Caddy 2.11.9, Keycloak 26.8.3 descartável. Escuta local ausente, desafio Bearer 401 após recarga, duas interfaces com 404, rejeição de método, host e URI, Sync recusado, Mensagens admitido. Perda da escuta bloqueia a sessão, retorno restaura acesso, logout nega o mesmo JWT. Recuo no mesmo PID."
+    },
+    {
+      "check": "Caddy adapt --validate",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a3e54195fa6632d113df6ec766810f02f4fc9120",
+      "evidence": "Com o bloco literal e certificado da bancada, uma única escuta adicional 127.0.0.1:443 h1 sob TLS. Restante do JSON adaptado da fixture inalterado após normalizar o índice do servidor."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem acesso ou alteração da VPS, sem dados reais ou APK. O laboratório representa as interfaces por IPs de loopback e utiliza certificado próprio. Não comprova implantação."
+  ],
+  "blockers": [
+    "Conferir na instalação a topologia, portas internas, perfil e TLS, recuperação da Conta, vínculo independente e política vigente antes da abertura."
+  ],
+  "next_actions": [
+    "Manter inativo até conferir as condições de apps/institution/deploy/messages/README.md. Não alterar o cliente Sync ou ativar o worker."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "apps/institution/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O IdP continua decidindo a validade da sessão. O proxy não fabrica identidade."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhuma concessão ou permissão nova. Acesso negado na indisponibilidade do IdP."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova de laboratório não substitui a verificação do host."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Transporte local da verificação do bearer e continuidade da política de acesso."
+  }
+}

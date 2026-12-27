@@ -12,10 +12,34 @@
 | Callback | `https://conta.abicruz.com.br/numa/account/callback`, apenas se ainda associado ao pacote e certificado aprovados. PKCE S256, estado próprio e navegador de sistema com SSO. Sem novo cadastro |
 | Instance | ID imutável devolvido pelo bootstrap de **uma instância vazia dedicada**, fixado na aprovação do perfil. Nunca reutilizar o ID ou a base da Instituição |
 | Autoridade | Operador de Mensagens associa o `sub` verificado ao ID de um humano ativo sem administração. O participante não recebe senha, aplicativo, poder de criar conversas ou acesso ao cofre |
-| Transporte | `/run/abi-messages/service.sock` exclusivo do processo e de `eco_p11_edge`. Sem listener TCP adicional, worker de IA ou coluna de dados no IdP. A validação de sessão usa TLS com SNI e certificado normais, conexão fixa ao 443 de loopback e sem redirecionamentos |
+| Transporte | `/run/abi-messages/service.sock` exclusivo do processo e de `eco_p11_edge`. Sem listener TCP do aplicativo, worker de IA ou coluna de dados no IdP. A validação de sessão usa TLS com SNI e certificado normais, conexão fixa ao 443 de loopback e sem redirecionamentos |
 | Orçamento | Instância existente, sem serviço contratado. Limites propostos de 384 MiB e meia CPU. Conferir memória, disco e tráfego já coberto na janela. Se houver cobrança incremental, parar |
 
 **Cliente nativo desativado.** A edição Conta Abi admite o perfil dedicado de [Mensagens no Numa](../../../../tests/P32Numa/README.md). O código de `AndroidNumaLogin.ReviewedMessagesInstance` permanece sem ID. A ativação depende da aprovação do registro real e da distribuição da edição correspondente. O perfil de Sync e as permissões do aplicativo permanecem intactos.
+
+## Quando falta o 443 no loopback
+
+O erro de conexão local (curl 7) ocorre antes do HTTP. Um 404 no IP externo não testa a escuta local. Não mudar o DNS, apontar para o IP público, enviar o bearer em HTTP pelo aplicativo nem expor `userinfo` no site da Conta. O serviço mantém o destino fixo em 127.0.0.1, a origem HTTPS, o SNI, a verificação do certificado, do JWT e do sujeito e a consulta de sessão ao IdP em cada acesso. Apenas validar o JWT deixaria a sessão utilizável após logout.
+
+[session-loopback.caddy](session-loopback.caddy) é um **site separado no nível superior**, opcional e inativo no repositório. O Caddy já responsável pelo certificado termina o TLS. Encaminha somente o GET exato sem parâmetros para a mesma entrada HTTP interna do Keycloak usada pelo edge local, sem cookie e com cabeçalhos de origem fixos. O IdP decide pelo bearer. A restrição de loopback não identifica um processo nem confere acesso. O proxy de login público continua sem essa rota. Nenhuma mudança nas permissões de Sync, nas interfaces existentes ou nas opções globais.
+
+1. Antes de qualquer alteração, verificar as demais condições de operação, a cópia exata reversível do Caddyfile e a autoridade vigente. Na própria máquina, conferir que o upstream já é o Keycloak do realm determinado, vinculado apenas a `127.0.0.1:17610` e configurado para o host e cabeçalhos da Conta. Confirmar ausência de listener em `127.0.0.1:443`, de bind curinga ou de sobreposição e presença do certificado correto no mesmo processo. Se já houver escuta local, verificar o serviço existente em vez de acrescentar o bloco. Parar em caso de dúvida ou divergência.
+2. Em cópia privada no mesmo contexto de imports, anexar o bloco integral, separado por nova linha, **fora** do site da Conta. Não adicionar ainda `routes.caddy`. Validar o arquivo completo com o Caddy da instalação e o adaptador caddyfile. Comparar o JSON adaptado anterior e candidato localmente, sem o imprimir ou registrar. Só admitir uma escuta nova, TCP IPv4 local `127.0.0.1:443`, HTTP/1.1 sobre TLS, sem UDP, HTTP claro, redirecionamento, novo emissor, logging de credenciais ou alterações em outros servidores. Conferir saída de rede, limites e rollback antes da promoção.
+3. Só em janela autorizada, trocar atomicamente e recarregar pelo método validado da unidade. Não habilitar administração do Caddy. Confirmar mesmo PID, sockets e continuidade dos serviços. A sonda abaixo não leva token. Exigir TLS válido, HTTP 401 e desafio Bearer. Nos IPs externo e privado pré-existentes, o mesmo caminho deve continuar fechado. Qualquer divergência exige restaurar os bytes anteriores, validar, recarregar e reconferir o estado inicial. Não continuar com grant ou tráfego antes da comprovação.
+
+```sh
+curl -q --noproxy '*' --resolve conta.abicruz.com.br:443:127.0.0.1 --max-time 5 -sS \
+  -o /dev/null -w '%{http_code} %{ssl_verify_result} %header{www-authenticate}\n' \
+  https://conta.abicruz.com.br/realms/eco/protocol/openid-connect/userinfo
+```
+
+A sonda sem token é necessária, mas não comprova admissão. Testar separadamente o participante autorizado pelo socket e confirmar que logout retira o acesso antes de liberar as seis rotas. Na retirada, reverter primeiro o acesso externo de Mensagens e em seguida o bloco local se introduzido exclusivamente para este piloto.
+
+## Custódia do vínculo no piloto
+
+Uma opção sem contratar serviço é mídia privada cifrada já aprovada e controlada pelo titular, fora da instalação, com desbloqueio separado. Não transferir dados sem destino autorizado. Com a borda de Mensagens fechada, conferir o sujeito por registro independente e o participante não administrativo desta instância. Registrar no controle externo a decisão pendente, a instância, o pin do perfil e a revisão prevista. Aplicar a transição com `policy.py` e a revisão anterior correta. Conferir a linha de vínculo e a última decisão, guardar cópia SQLite consistente da política e anotar sua soma SHA-256 com revisão, estado e data no registro independente, sem incluir tokens. O recibo só é confirmado depois de conferir a cópia. O checksum sozinho não prova atualidade.
+
+Em retirada, interromper o acesso imediatamente, revogar a política e encerrar as sessões do cliente. A indisponibilidade da custódia não adia a retirada. Manter fechado até registrar a nova revisão de modo independente. Na restauração comparar com o último registro externo, inclusive retiradas pendentes. Exigir o mesmo vínculo, pin, instância, revisão e digest da política atual. Uma política antiga restaurada com os dados nunca prevalece. Havendo lacuna, não reabrir. Se não há continuidade das sessões, exigir encerramento no IdP e a recuperação prevista abaixo. Não colocar dados de usuários, registros de decisão ou material de desbloqueio no repositório.
 
 ## Antes de liberar tráfego
 
