@@ -96,12 +96,14 @@ public sealed partial class Platform
         => ExecuteCore(actor, "messages.send", new() { ["conversation_id"] = conversationId, ["body"] = text },
             $"{lease.ExecutionId}:final", lease);
 
-    public static bool IsMessagesCommand(string name) => name is "conversations.list" or "messages.list" or "messages.send";
+    public static bool IsMessagesCommand(string name, bool deliveries = false) =>
+        name is "conversations.list" or "messages.list" or "messages.send" ||
+        deliveries && name is "executions.list" or "artifacts.read";
 
-    public JsonNode? ExecuteMessages(Actor actor, string name, JsonObject args, string? key, Action<Ctx> validate)
+    public JsonNode? ExecuteMessages(Actor actor, string name, JsonObject args, string? key, Action<Ctx> validate, bool deliveries = false)
     {
         ArgumentNullException.ThrowIfNull(validate);
-        if (actor.IsOwner || actor.Kind != "human" || !IsMessagesCommand(name) ||
+        if (actor.IsOwner || actor.Kind != "human" || !IsMessagesCommand(name, deliveries) ||
             (name == "messages.send" && (string.IsNullOrWhiteSpace(key) || !args.ContainsKey("conversation_id") ||
                 args.Any(pair => pair.Key is not ("conversation_id" or "body")))) ||
             (name != "messages.send" && key != null) ||
@@ -228,6 +230,8 @@ public sealed partial class Platform
         {
             var ctx = new Ctx(this, actor, c, null);
             validateMessages?.Invoke(ctx);
+            if (validateMessages != null && def.Name is "executions.list" or "artifacts.read")
+                return DeliveryQuery(ctx, def, args, validateMessages);
             return def.Handler(ctx, args);
         });
     }

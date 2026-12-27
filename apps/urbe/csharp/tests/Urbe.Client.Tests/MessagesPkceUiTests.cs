@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Ecosystem.Identity.Client;
 using Urbe.Client;
+using Urbe.Core;
 
 namespace Urbe.Client.Tests;
 
@@ -88,8 +89,21 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(HttpStatusCode.Found, response.StatusCode);
                 return response.Headers.Location!;
             }
+            var delivery = input.RootElement.TryGetProperty("agent", out _);
+            var copies = new List<NoteCopyRequest>();
+            string? destination = null;
+            ValueTask<bool> Permit(NoteCopyRequest r, CancellationToken ct)
+            {
+                ct.ThrowIfCancellationRequested();
+                copies.Add(r);
+                return ValueTask.FromResult(r.Recipient.InstanceId == Read("instance") &&
+                    r.Recipient.PrincipalId == Read("principal") && r.AgentId == Read("agent") &&
+                    r.OrganizationId == Read("org") && r.ConversationId == Read("chat") &&
+                    r.DestinationVault == destination && r.Classification == "org");
+            }
             NumaDeviceLogin NewDevice() => new(http, issuer, primary, "lab-sync", callback, login, Browse,
-                () => false, () => { }, messagesProfile: new(Read("instance"), resource));
+                () => false, () => { }, messagesProfile: new(Read("instance"), resource)
+                { MayCopyToNotes = delivery ? Permit : null });
             var device = NewDevice();
             using var temp = new TempWorkspace();
             var notes = Directory.CreateDirectory(Path.Combine(temp.Root, "Notas")).FullName;
@@ -139,6 +153,7 @@ public sealed partial class HeadlessUiTests
                     Assert.Null(resource.Load());
                     corrupt = false;
                 }
+                if (delivery) destination = ReaderSessionCatalog.VaultKey(Path.GetFullPath(notes));
                 var open = Select("Mensagens");
                 await UiWait.UntilAsync(() => Has("Entrega") || Has("O acesso a Mensagens ainda não está disponível para esta conta."), "conversas");
                 Assert.True(Has("Entrega"));
@@ -147,6 +162,68 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(1, forms);
                 Assert.Equal([primary, secondary], traffic.Exchanged);
                 Assert.True(login.Load() != null && resource.Load() != null && login.Load() != resource.Load());
+                if (delivery)
+                {
+                    void Tap(string name) => ButtonNamed(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (phase == "lost")
+                    {
+                        var draft = Controls<TextBox>().Single(t => t.Name == "MessageDraft");
+                        draft.Text = excerpt;
+                        for (var attempt = 0; attempt < 2; attempt++)
+                        {
+                            await UiWait.UntilAsync(() => ButtonNamed("MessageSend").IsEnabled, "enviar");
+                            Tap("MessageSend");
+                            await UiWait.UntilAsync(() => ButtonNamed("MessageSend").IsEnabled &&
+                                Has("Sem confirmação. Tente enviar novamente."), "resposta perdida");
+                            Assert.Equal(excerpt, draft.Text);
+                        }
+                        Tap("MessageClose");
+                    }
+                    else
+                    {
+                        Assert.Single(Controls<TextBlock>(), t => t.Text == "Lab · " + excerpt);
+                        Assert.Single(Controls<TextBlock>(), t => t.Text == "Mai (agente) · Segue a entrega");
+                        Tap("MessageWork");
+                        await UiWait.UntilAsync(() => Has("Execução concluída · Mai") &&
+                            ButtonNamed("MessageWork").IsEnabled, "andamento");
+                        Tap("MessageReviewNote");
+                        await UiWait.UntilAsync(() => Has("Resultado editável"), "prévia");
+                        Assert.Single(copies);
+                        if (phase == "revoke")
+                        {
+                            File.WriteAllText(Path.Combine(Path.GetTempPath(), "preview"), "ready");
+                            await UiWait.UntilAsync(() => File.Exists(Path.Combine(Path.GetTempPath(), "revoked")), "revogação");
+                        }
+                        Tap(phase == "reject" ? "MessageNoteReject" : "MessageNoteCreate");
+                    }
+                    await open;
+                    await view.Dialogs.MessagesTransition;
+                    Assert.Equal(text, File.ReadAllText(file));
+                    if (phase == "accept")
+                    {
+                        Assert.Equal(2, copies.Count);
+                        Assert.Equal(copies[0], copies[1]);
+                        var r = copies[0];
+                        var path = Assert.Single(Directory.GetFiles(notes, "Nota da Mai*.md"));
+                        Assert.Equal(r.DestinationName, Path.GetFileName(path));
+                        await UiWait.UntilAsync(() => view.Editor.Current?.Path == r.DestinationName, "abrir entrega");
+                        var created = File.ReadAllText(path);
+                        Assert.Contains("Resultado editável", created);
+                        foreach (var part in new[] { "Recibo da Mai", r.AgentId, r.ExecutionId, r.ArtifactId, r.Sha256,
+                            r.RequestId, r.MessageId, r.ConversationId }) Assert.Contains(part, created);
+                        view.Editor.SetMode(EditorMode.Fonte);
+                        view.Editor.Editor.Text = created + "\nEdição local";
+                        await view.Editor.BackAsync();
+                        Assert.Contains("Edição local", File.ReadAllText(path));
+                        Assert.Single(Directory.GetFiles(notes, "Nota da Mai*.md"));
+                    }
+                    else
+                    {
+                        Assert.Empty(Directory.GetFiles(notes, "Nota da Mai*.md"));
+                        Assert.Equal(phase == "lost" ? 0 : 1, copies.Count);
+                    }
+                    return true;
+                }
                 if (phase != "send") Assert.Single(Controls<TextBlock>(), t => t.Text == "Lab · " + excerpt);
                 if (phase != "read")
                 {

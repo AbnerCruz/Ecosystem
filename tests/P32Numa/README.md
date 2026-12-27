@@ -54,3 +54,22 @@ A [DEC-0077](../../docs/governance/responses/DEC-0077.md) atribui o histórico a
 5. O host nativo pode fornecer `NumaMessagesRegistration.FromAuthority` com o mesmo perfil público. A fonte de `NumaMessagesCredential` deve obter o sujeito verificado da sessão efetiva e acesso dedicado do emissor. A filtragem local só impede envio inadequado. O serviço valida assinatura RS256, tipo `at+jwt`, emissor, audiência única, cliente, sujeito, sessão, validade e concessão. O identificador do participante vem do serviço. O recurso expõe somente identificação pessoal, catálogo restrito e os três comandos de conversa. O envio requer uma conversa existente e chave de idempotência. Não inclui poder de convidar, anexar referências, controlar execução ou ler arquivos.
 
 **Modo de ensaio com arquivo estático.** Confirmar instância, origem, audiência exclusiva, registro do cliente e fonte administrativa que vincula, renova e revoga em conjunto com o emissor da Conta Abi. Não usar o arquivo de ensaio, dados da antiga implantação ou a credencial de Sync. Não habilitar se a autoridade não puder garantir a atualização e impedir regressão do registro.
+
+## Pedido persistente e entrega editável · S2 P31/P33
+
+Usar o mesmo preparo do emissor e do cliente acima. O quinto argumento seleciona o ensaio de entrega. O processo de testes usa o worker da aplicação com `ScriptedModel` e sem provedor externo.
+
+```bash
+dotnet build apps/institution/tests/Institution.Tests -c Release --artifacts-path "$work/worker"
+python3 -B tests/P32Numa/keycloak.py "$work/server/bin/Institution.Server/release/institution.dll" \
+  "$(command -v caddy)" "$KEYCLOAK_ARCHIVE" "$client/bin/Release/net10.0/Urbe.Client.Tests.dll" \
+  "$work/worker/bin/Institution.Tests/release/Institution.Tests.dll"
+```
+
+O Caddy local descarta a confirmação depois do envio e da repetição com a mesma chave. O processo sai e só então o worker lê o pedido persistido. A reabertura recupera o histórico, sem reenviar a nota. O ensaio exige uma única execução, uma resposta e um artefato. Em processos separados, o cliente recusa, perde a autorização após a prévia e, com acesso renovado, aceita, verifica a origem e edita a cópia no cofre local. Nenhuma sessão recebe permissão de sincronizar essa cópia.
+
+O serviço isolado aceita `--messages-deliveries` somente como opção explícita. O proxy de operação continua sem essas duas consultas. Para habilitá-las, revisar em conjunto:
+
+- Limitar a exposição aos POST de `executions.list` e `artifacts.read` na mesma rota protegida. Somente quem pediu, ainda participante da conversa na organização do agente, pode consultar. Exigir concessão direta e vigente para cada leitura na organização exata, inclusive a cadeia de delegação. Uma concessão que pede aprovação não habilita a consulta.
+- Revisar trabalhador, isolamento, modelo, orçamento e ferramentas do agente antes de qualquer execução real. Manter separado o acesso de participante. A sessão nativa não administra agentes, execuções ou ferramentas.
+- O host precisa fornecer `NumaMessagesProfile.MayCopyToNotes` por uma autoridade confiável que revalide o destinatário, agente, organização, conversa, revisão e destino local. Nunca inferir essa permissão de uma leitura, do login ou de uma mensagem. A edição atual não seleciona esse perfil. Para recuar, retirar a concessão e o perfil, remover as duas consultas do proxy e iniciar o serviço sem a opção. Preservar os recibos e notas já criados.
