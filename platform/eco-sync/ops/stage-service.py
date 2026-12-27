@@ -103,7 +103,11 @@ def stage(opt):
            "Diretórios de revisão, operação e saída precisam ser distintos")
     record = json.loads(ops["checked"](opt.kit / "review.json", opt.pin), object_pairs_hook=ops["unique"])
     ensure(record.get("listen") == "unix:" + SOCKET, "Exigido o socket privado de serviço")
-    args = [str(OPS), str(opt.root), str(opt.kit), opt.pin]
+    args = [str(OPS)]
+    if opt.selector_sha256 is not None:
+        ensure(ops["HEX"].fullmatch(opt.selector_sha256), "Pin do seletor inválido")
+        args += ["--selector-sha256", opt.selector_sha256]
+    args += [str(opt.root), str(opt.kit), opt.pin]
 
     def offline(*action):
         subprocess.run([sys.executable, "-I", *args, *action], check=True)
@@ -114,7 +118,11 @@ def stage(opt):
     offline("check")
     with locked(opt.root):
         install = private(opt.root / "install")
-        state = json.loads(ops["regular"](install / "current.json").read_bytes(), object_pairs_hook=ops["unique"])
+        marker = install / "current.json"
+        if os.path.lexists(opt.root / "recovered"):
+            ensure(opt.selector_sha256 is not None, "Pin independente exigido")
+        raw = ops["checked"](marker, opt.selector_sha256) if opt.selector_sha256 else ops["regular"](marker).read_bytes()
+        state = json.loads(raw, object_pairs_hook=ops["unique"])
         ensure(state["current"] == opt.pin and re.fullmatch("data-[0-9a-f]{32}", state["slot"]),
                "A revisão ativa mudou durante a preparação")
         selected = private(install / state["slot"])
@@ -139,6 +147,7 @@ if __name__ == "__main__":
     parser.add_argument("kit", type=Path)
     parser.add_argument("pin")
     parser.add_argument("--edge-group", required=True, help="reviewed, dedicated group of the existing TLS edge")
+    parser.add_argument("--selector-sha256", help="independent selector pin after host recovery")
     parser.add_argument("--units", type=Path, required=True, help="new or byte-identical private staging directory")
     parser.add_argument("--prepare-and-migrate", metavar="GENERATION", help="explicit initial preparation and migration only")
     try:

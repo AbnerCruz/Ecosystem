@@ -193,3 +193,7 @@ python3 -I tests/P11Numa/test-provision-numa-client.py \
 ```
 
 A checagem de disponibilidade é local e não prova o navegador, a emissão de um token do realm, o domínio, o certificado, a inicialização após o reboot da VPS ou os limites de recursos sob carga.
+
+### Serviço após perda total
+
+Siga a [recuperação em raiz vazia](README.md#perda-integral-da-instalação) antes de preparar as unidades. Exija o SHA-256 do seletor vindo da reserva independente. Inclua `--selector-sha256 "$SHA_SELETOR"` em `stage-service.py` e antes da raiz em cada chamada de `numa-ops.py`, inclusive `health`. Não use `--prepare-and-migrate`. Confira o pin na unidade gerada e o slot gravável antes da instalação. A troca de seletor exige nova revisão do pin e das unidades. Em caso de divergência mantenha o socket e o serviço parados.
