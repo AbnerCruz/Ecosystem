@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261227-urbe-s2-worker-isolado",
   "category": "HANDOFF",
-  "timestamp": "2026-12-27T06:06:23Z",
+  "timestamp": "2026-12-27T06:06:57Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/s2-worker-mensagens-1227",
   "base_commit": "0d949264b5800ab77d677326d52e5d42e0065c58",
-  "commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+  "commit": "c4cf37009f85d9ecbf44bbd47bfc64135cb38817",
   "pr": null,
   "files_changed": [
     "apps/institution/deploy/messages/README.md",
@@ -33,6 +33,7 @@
     "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/NoteCopyGrantTests.cs",
     "docs/governance/handoffs/HO-20261227-urbe-s2-worker-isolado.json",
+    "tests/P32Numa/README.md",
     "tests/P32Numa/keycloak.py"
   ],
   "work_completed": [
@@ -43,21 +44,21 @@
       "check": "IsolatedMessageWorkerTests",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "tested_commit": "c4cf37009f85d9ecbf44bbd47bfc64135cb38817",
       "evidence": "11/11 no runtime com modelo roteirizado. Sem chamada com conta ausente, zerada, suspensa ou não bloqueante, troca de provedor ou expiração. Retomada com limite reposto e mesmo perfil, revogação após reserva e durante modelo, sem ferramentas fora do escopo. Uma entrega apesar da repetição."
     },
     {
       "check": "NoteCopyGrantTests",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "tested_commit": "c4cf37009f85d9ecbf44bbd47bfc64135cb38817",
       "evidence": "1/1 na composição de identidade. Vínculo da cópia ao sujeito, versão, execução e cofre, expiração e revogação."
     },
     {
       "check": "tests/P32Numa/keycloak.py --worker-limits",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "tested_commit": "c4cf37009f85d9ecbf44bbd47bfc64135cb38817",
       "evidence": "Keycloak 26.8.3, Caddy e serve isolado com worker. Uma tarefa em espera após envio repetido, sem orçamento, reservas ou conexão ao destino. Vínculo revogado. Servidor Release compilado sem avisos ou erros."
     }
   ],
