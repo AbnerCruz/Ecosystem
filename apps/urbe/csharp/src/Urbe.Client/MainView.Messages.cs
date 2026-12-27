@@ -31,12 +31,46 @@ public sealed partial class MainView
         if (Messages is { Ended.IsCancellationRequested: false } inbox)
             return [new DialogItem("Mensagens", Detail: "Conversas desta conta", Run: () => OpenMessagesAsync(inbox))];
 #if NUMA_IDENTITY_PILOT
+        if (DeviceLogin is { HasSession: true, HasMessagesRegistration: true, AuthenticatedAccount: { } account } device)
+            return [new DialogItem("Mensagens", Detail: "Conversas desta conta", Run: () => OpenRegisteredMessagesAsync(device, account))];
         if (DeviceLogin?.HasSession == true)
             return [new DialogItem("Mensagens", Detail: "Acesso indisponível para esta conta", Run: () =>
                 Dialogs.AlertAsync("Mensagens", "O acesso a Mensagens ainda não está disponível para esta conta."))];
 #endif
         return [];
     }
+
+#if NUMA_IDENTITY_PILOT
+    private bool _openingMessages;
+
+    private async Task OpenRegisteredMessagesAsync(NumaDeviceLogin device, NumaAccount account)
+    {
+        if (_openingMessages || device != DeviceLogin || account != device.AuthenticatedAccount) return;
+        _openingMessages = true;
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(account.SignedOut);
+        void OnDetach(object? sender, VisualTreeAttachmentEventArgs args) => lifetime.Cancel();
+        DetachedFromVisualTree += OnDetach;
+        try
+        {
+            await Dialogs.MessagesTransition.WaitAsync(lifetime.Token);
+            if (Dialogs.IsOpen || lifetime.IsCancellationRequested || device != DeviceLogin) return;
+            MessagesInbox? inbox;
+            try { inbox = await device.OpenRegisteredMessagesAsync(account, lifetime.Token); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or JsonException
+                or Ecosystem.Identity.Client.SessionException or OperationCanceledException or TimeoutException)
+            { inbox = null; }
+            if (lifetime.IsCancellationRequested || device != DeviceLogin || account != device.AuthenticatedAccount || Dialogs.IsOpen) return;
+            if (inbox != null) await OpenMessagesAsync(inbox);
+            else await Dialogs.AlertAsync("Mensagens", "O acesso a Mensagens ainda não está disponível para esta conta.");
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            DetachedFromVisualTree -= OnDetach;
+            _openingMessages = false;
+        }
+    }
+#endif
 
     private async Task OpenMessagesAsync(MessagesInbox inbox)
     {

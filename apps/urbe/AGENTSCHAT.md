@@ -1,3 +1,8 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · R5 · P32/P33
+
+- O menu de Mensagens usa a concessão própria da sessão nativa quando há registro confiável. O canal oficial continua sem esse perfil operacional. Nenhum dado do cofre é enviado automaticamente.
+- A prova isolada em `tests/P32Numa` abriu a nota, enviou uma linha pelo menu e retomou o histórico com a resposta de outro participante. Autoria e quantidade conferidas no servidor. Identidade sintética. Sem provedor pago ou APK. Ver HO-20261227-urbe-s2-mensagens.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · P25/P52 · DEC-0076 C
 
 - RM-F1-07, REQ-038, REQ-007 e REQ-035. Na restauração, o cliente confere o vínculo, mantém a pasta já escolhida e abre a edição remota em Conflitos sem reenviar a exclusão. Diários anteriores e seletor preservados diante de destino ocupado.
