@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "codex/s1-b2-pasta-1227",
   "base_commit": "fe76f22eaeaa6442b13076e9224d893a881ab9fd",
-  "commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
-  "pr": null,
+  "commit": "3892ecd1fc4fff1998fcf9f7699a6d33a0268284",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1275",
   "files_changed": [
     "apps/urbe/AGENTSCHAT.md",
     "apps/urbe/csharp/PATCHNOTES.md",
@@ -34,7 +34,6 @@
     "apps/urbe/csharp/tests/Urbe.Client.Tests/RestoredWorkspaceUiTests.cs",
     "apps/urbe/csharp/tests/Urbe.Core.Tests/AccountNoteJournalTests.cs",
     "apps/urbe/docs/csharp/DATA-CATALOG.md",
-    "apps/urbe/docs/v2/discovery/DATA-CATALOG.md",
     "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
     "docs/governance/handoffs/HO-20261227-urbe-s1-b2-pasta.json",
     "platform/eco-sync/ops/README.md"
@@ -63,6 +62,13 @@
       "result": "passed",
       "tested_commit": "483be473e5a6c11791015acdc093f85c2f07d09a",
       "evidence": "Notas embutidas conferidas com a versão preparada pelo ciclo oficial. Nenhum despacho de release."
+    },
+    {
+      "check": "csharp-parity.mjs check, vault-contract.mjs check e tests/csharp-parity.mjs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3892ecd1fc4fff1998fcf9f7699a6d33a0268284",
+      "evidence": "Catálogo legado restaurado byte a byte. Referência congelada íntegra, contrato e 12 fixtures válidos, 40 resultados JS e mutações recusadas. A descrição do seletor está somente no catálogo C# atual."
     }
   ],
   "known_issues": [
