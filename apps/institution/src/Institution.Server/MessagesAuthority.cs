@@ -23,6 +23,7 @@ internal sealed class MessagesAuthority
         RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true
     };
     private readonly Profile _profile;
+    private readonly MessagesSessions? _sessions;
     private readonly string _path, _digest, _host;
     private readonly TokenValidationParameters _parameters;
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
@@ -32,7 +33,7 @@ internal sealed class MessagesAuthority
         u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && u.UserInfo == "" && u.Fragment == "" &&
         u.Query == "" && u.AbsoluteUri == s;
 
-    public MessagesAuthority(string path, Platform platform)
+    public MessagesAuthority(string path, Platform platform, string? sessions = null)
     {
         if (!Path.IsPathFullyQualified(path) || !platform.HasOwner) throw new InvalidDataException();
         path = Path.GetFullPath(path);
@@ -62,7 +63,18 @@ internal sealed class MessagesAuthority
             IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = p.KeyId },
             TryAllIssuerSigningKeys = false, RequireExpirationTime = true, ValidateLifetime = true, ClockSkew = TimeSpan.Zero
         };
-        _ = ReadGrants();
+        if (sessions == null) _ = ReadGrants();
+        else
+        {
+            var sessionRelative = Path.GetRelativePath(platform.Options.DataDir, sessions);
+            if (!Path.IsPathFullyQualified(sessions) || Path.GetFullPath(sessions) != sessions ||
+                !sessionRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                Path.GetDirectoryName(sessions) == Path.GetDirectoryName(path) ||
+                new FileInfo(sessions).LinkTarget != null || new FileInfo(path + ".policy").LinkTarget != null ||
+                p.Issuer != p.Origin + "realms/eco" || p.Client == p.Audience || File.Exists(_path))
+                throw new InvalidDataException("Expected distinct stores and the registered local realm");
+            _sessions = new MessagesSessions(path, sessions, _digest, p.Issuer);
+        }
     }
 
     private Grant[] ReadGrants()
@@ -118,7 +130,23 @@ internal sealed class MessagesAuthority
             catch (Exception e) when (e is JsonException or IOException or InvalidDataException or UnauthorizedAccessException)
             { return null; }
         }
-        var grant = Live();
+        Grant? grant;
+        if (_sessions == null) grant = Live();
+        else
+        {
+            var sub = Text("sub");
+            var sid = Text("sid");
+            var jti = Text("jti");
+            if (!Id(sub) || !Id(sid) || !Id(jti) || Text("azp") != _profile.Client ||
+                expires - issued > 300 || issued < 0) return null;
+            try
+            {
+                grant = await _sessions.Admit(token, sub!, sid!, jti!, issued, expires,
+                    ctx.Request.Path == "/api/v1/whoami", ctx.RequestAborted);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException
+                or InvalidDataException or Microsoft.Data.Sqlite.SqliteException) { return null; }
+        }
         if (grant == null) return null;
         var actor = new Actor(grant.Participant, false, "human", null, Ids.New("cor"));
         bool Active(Ctx x) => Db.Scalar(x.C, x.Tx, """
@@ -135,7 +163,8 @@ internal sealed class MessagesAuthority
         {
             // The body may have stalled or a writer waited. Check again inside
             // the command, before an existing receipt as well as before a write.
-            if (!Active(x) || Live() != grant || DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expires)
+            if (!Active(x) || (_sessions == null ? Live() != grant : !_sessions.Current(grant, issued, expires)) ||
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expires)
                 throw new DomainException("unauthenticated", "Messages access ended", 401);
         });
     }
