@@ -128,6 +128,14 @@ async Task<(Actor? Actor, MessagesAuthority.Access? Grant)> Participant(HttpCont
     if (messages == null || !auth.StartsWith("Bearer ", StringComparison.Ordinal) ||
         auth.StartsWith("Bearer inst_", StringComparison.Ordinal)) return (isolated ? null : Auth(ctx), null);
     var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
+    if (isolated)
+    {
+        // Only the local Caddy peer can reach this socket. It replaces this
+        // header with the direct TLS peer, never a client-supplied chain.
+        if (ctx.Connection.RemoteIpAddress != null || ctx.Request.Headers["X-Abi-Peer"].Count != 1 ||
+            !IPAddress.TryParse(ctx.Request.Headers["X-Abi-Peer"].ToString(), out var peer)) return (null, null);
+        ip = peer.ToString();
+    }
     if (Blocked(ip)) return (null, null);
     var access = await messages.Resolve(platform, ctx, auth[7..]);
     if (access == null) RecordFailure(ip);

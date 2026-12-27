@@ -3,6 +3,8 @@ import base64
 from contextlib import ExitStack
 import hashlib
 import html
+import http.client as http_client
+import ssl
 import json
 import os
 from pathlib import Path
@@ -204,6 +206,19 @@ https://127.0.0.1 {
         identity=call(access)
         check(identity["sub"]==subject and identity["you"]==member["id"] and not identity["is_owner"],"assignment")
         print("PASS SSO + PKCE, distinct audience and explicit binding")
+        # Only the Unix peer (Caddy) may supply the network address used
+        # for throttling. A denied peer must not lock out the entire socket.
+        second = http_client.HTTPSConnection("127.0.0.1", 443, timeout=8,
+            source_address=("127.0.0.2",0), context=ssl.create_default_context(cafile=browser.verify))
+        stack.callback(second.close)
+        for value in [sync_access]*10+[access]:
+            second.request("GET","/api/v1/whoami",headers={"Authorization":"Bearer "+value,
+                           "X-Abi-Peer":"127.0.0.1"})
+            denied = second.getresponse()
+            check(denied.status == 401,"second peer must stay blocked")
+            denied.read()
+        check(call(access)==identity,"independent client still admitted")
+        print("PASS peer isolation through Unix socket")
         message=dict(conversation_id=chat["id"],body="Case")
         receipt=call(access,"commands/messages.send",body=message)
         time.sleep(1.1)

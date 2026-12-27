@@ -7,5 +7,6 @@ handle @abiMessages {
     }
     reverse_proxy unix//run/abi-messages/service.sock {
         header_up Host {host}
+        header_up X-Abi-Peer {remote_host}
     }
 }
