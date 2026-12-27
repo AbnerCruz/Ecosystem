@@ -26,7 +26,7 @@ public sealed class AccountAttachmentJournal
         Directory.CreateDirectory(directory);
         var empty = !Directory.EnumerateFileSystemEntries(directory).Any();
         _journal = SyncJournal.Open(new FolderAssistantStorage(directory));
-        var owner = SyncRevision.HashContent(Format + "\n" + ownerIdentity);
+        var owner = Owner(ownerIdentity);
         if (empty)
         {
             var state = _journal.State.Clone();
@@ -52,6 +52,35 @@ public sealed class AccountAttachmentJournal
 
     private static bool IsPending(SyncOperation op) => op.Status == SyncOperationStatus.Pending;
     private static bool IsManifest(SyncOperation op) => op.NoteId == op.OpId.ToString("N");
+
+    private static string Owner(string identity) => SyncRevision.HashContent(Format + "\n" + identity);
+
+    // Immutable manifests are the only attachment state we can carry across histories.
+    // A pending chunk, an interrupted creation or a missing manifest needs separate review.
+    internal static void StageRestored(string oldDirectory, string newDirectory, string previous, string current,
+        ISyncRecordAuthority authority, CancellationToken ct)
+    {
+        var known = SyncJournal.Parse(File.ReadAllText(Path.Combine(oldDirectory, SyncJournal.FileName)));
+        if (known.Owner != Owner(previous) || known.Ops.Count != 0 || known.Incoming.Count != 0 ||
+            known.PreparedMove != null || new AccountNoteSaveIntent(oldDirectory, previous).Pending().Count != 0)
+            throw Invalid();
+        var fresh = new AccountAttachmentJournal(newDirectory, current);
+        if (known.Notes.Count == 0) return;
+        var next = fresh._journal.State.Clone();
+        foreach (var page in Pages(authority, Type, null, ct))
+        {
+            foreach (var delta in page.Deltas)
+            {
+                if (!known.Notes.Remove(delta.RecordId, out var note)) continue;
+                if (note.Deleted || delta.Key != note.Path || delta.Body is null || delta.Revision != note.Revision ||
+                    delta.Revision != SyncRevision.Of(note.Path, delta.Body)) throw Invalid();
+                next.Notes.Add(delta.RecordId, note with { Seq = delta.Seq });
+            }
+        }
+        if (known.Notes.Count != 0) throw Invalid();
+        // Normal pull still has to fetch any manifests that this device has never seen.
+        fresh._journal.Commit(next);
+    }
 
     // The intent contains only the hash of a fingerprint. A terminated process can finish
     // enqueueing only the exact bytes that the user explicitly saved into this account.

@@ -18,6 +18,7 @@ public sealed partial class MainView
     private NumaDeviceLogin? _device = DeviceLogin;
     internal Task AccountStartup { get; private set; } = Task.CompletedTask;
     private CancellationTokenSource? _accountConnection;
+    private CancellationTokenSource? _changedHistory;
     private NumaWorkspace? _workspace;
     private IUrbeVaultStorage? _localVault;
     private bool _mounting;
@@ -296,6 +297,7 @@ public sealed partial class MainView
         DetachAccountNotes();
         var previous = _accountConnection;
         _accountConnection = null;
+        if (previous != null) Interlocked.CompareExchange(ref _changedHistory, null, previous);
         previous?.Cancel();
         previous?.Dispose();
     }
@@ -305,7 +307,7 @@ public sealed partial class MainView
         or SessionException { Code: "issuer_unavailable" or "discovery_unavailable" };
 
     private async Task ConnectAsync(string? key, long generation, NumaDeviceLogin device, bool requested, bool activate = false,
-        PendingActivation? resume = null)
+        PendingActivation? resume = null, NumaTableBinding? recovering = null)
     {
         if (resume != null && !ActivationMatches(resume)) return;
         if (requested && activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
@@ -333,7 +335,7 @@ public sealed partial class MainView
                 {
                     // A local folder stays local. Auto-open only a new device or a selection
                     // previously confirmed in this device's authenticated session store.
-                    if (_snapshot != null && _workspace == null && !requested && selection == null && resume == null) return;
+                    if (_snapshot != null && _workspace == null && !requested && selection == null && resume == null && recovering == null) return;
                     if (activate && selection == null && (!HasPendingActivation || _networkSignal.Offline)) return;
                     host = await device.DiscoverAsync(CancellationToken.None, activate);
                     if (generation != _tablesGeneration || _accountTables != null) return;
@@ -358,10 +360,43 @@ public sealed partial class MainView
 
             var expected = offline ? selection : host?.Binding;
             if (expected == null) return;
+            if (recovering != null && (offline || expected.HistoryGeneration == recovering.HistoryGeneration ||
+                expected != (recovering with { HistoryGeneration = expected.HistoryGeneration }) ||
+                expected.Origin.AbsoluteUri != recovering.Origin.AbsoluteUri)) return;
+            IReadOnlyList<IncomingDelta>? recovered = null;
             if (device.Discovery is { } discovery)
             {
-                workspace = discovery.Workspace(expected);
+                workspace = discovery.Workspace(expected).Current();
                 if (_workspace != null && _workspace != workspace) throw new NumaScopeChangedException();
+                if (workspace.Binding != expected)
+                {
+                    if (offline && workspace.Succeeds(expected))
+                    {
+                        // A process kill between the atomic selector and encrypted preference
+                        // must not erase the last authenticated selection or start an old queue.
+                        ShowLifeNotice("Histórico restaurado. Conecte-se para confirmar a retomada do cofre.", ToastKind.Warning);
+                        return;
+                    }
+                    if (host == null || offline || _workspace != null || _mounting || TableResumePaused || workspace.Succeeds(expected))
+                        throw new NumaScopeChangedException();
+                    await _tablesDrain;
+                    bool CanRecover() => generation == _tablesGeneration && _workspace == null && _accountTables == null &&
+                        !TableResumePaused && !_refreshingFromDisk && _device == device && device.HasSession;
+                    if (!CanRecover() || !await ReadyToLeaveWorkspaceAsync() || !CanRecover()) return;
+                    using var pending = CancellationTokenSource.CreateLinkedTokenSource(host.Account.SignedOut, host.OfflineGrantEnd);
+                    _mounting = true;
+                    try
+                    {
+                        (workspace, recovered) = await workspace.ReconcileAsync(host, ManagedFolder(workspace),
+                            discovery.DataHandler, CanRecover, pending.Token);
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or SyncProtocolException or DataStoreException)
+                    {
+                        ShowLifeNotice("Reconciliação suspensa. A fila e os arquivos anteriores foram preservados.", ToastKind.Warning);
+                        return;
+                    }
+                    finally { _mounting = false; }
+                }
                 if (_workspace != null && !workspace.MatchesMountedStorage(_vault))
                 {
                     if (!workspace.HasPhysicalContent) throw new NumaScopeChangedException();
@@ -399,10 +434,14 @@ public sealed partial class MainView
                 using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime);
                 try
                 {
-                    var token = (host == null ? device.RecheckStoredAsync(expected, pending.Token)
-                        : host.Account.VerifiedAccessAsync(expected, pending.Token)).GetAwaiter().GetResult();
+                    void Changed() => Interlocked.Exchange(ref _changedHistory, connection);
+                    var token = (host == null ? device.RecheckStoredAsync(expected, pending.Token, Changed)
+                        : host.Account.VerifiedAccessAsync(expected, pending.Token, Changed)).GetAwaiter().GetResult();
                     if (token is null && !lifetime.IsCancellationRequested) connection.Cancel();
-                    return pending.IsCancellationRequested ? null : token;
+                    // No request was sent when the lease ended in the access check. Signal
+                    // cancellation before the worker could persist a spurious transport failure.
+                    pending.Token.ThrowIfCancellationRequested();
+                    return token;
                 }
                 catch (Exception e) when (e is SessionException or System.Text.Json.JsonException)
                 { throw new IOException("Sessão da Conta Abi indisponível."); }
@@ -410,7 +449,8 @@ public sealed partial class MainView
 
             var documents = workspace == null ? null : new BoundDocuments(workspace.Queue, workspace.Owner,
                 expected.VaultId, expected.HistoryGeneration!, (delta, known, conflict, token) =>
-                    ApplyAccountNote(workspace, delta, known, conflict, token), _vault as IPhysicalTypedSnapshotStorage);
+                    ApplyAccountNote(workspace, delta, known, conflict, token), _vault as IPhysicalTypedSnapshotStorage,
+                    device.Discovery?.DataHandler);
             // Bind closes the previous lease. Do not let that cleanup cancel this pending one.
             _accountConnection = null;
             bound = await BindAccountTablesAsync(key, new(expected.Scope, expected.Origin, Read, documents),
@@ -423,6 +463,13 @@ public sealed partial class MainView
                 try { device.RememberSelection(host); }
                 catch (SessionException)
                 { ShowLifeNotice("A seleção do cofre não pôde ser guardada para uso offline.", ToastKind.Warning); }
+                if (recovered == null && selection != null && workspace.Slot != null &&
+                    selection.HistoryGeneration != expected.HistoryGeneration && workspace.Succeeds(selection))
+                    recovered = _accountTables?.Notes?.RestoredConflicts();
+                if (recovered?.FirstOrDefault(c => !c.Deleted) is { } copy)
+                    ShowLifeNotice("Histórico restaurado. Confira as versões em Conflitos. " + ConflictAuthor(copy.Author), ToastKind.Warning);
+                else if (recovered is { Count: > 0 })
+                    ShowLifeNotice("Histórico restaurado. Uma exclusão remota diverge da cópia neste aparelho.", ToastKind.Warning);
             }
             if (!TableResumePaused && _accountTables is { } tables)
             {
@@ -449,7 +496,7 @@ public sealed partial class MainView
             }
             ShowLifeNotice("Histórico do cofre alterado. As edições foram preservadas. Reconcilie antes de sincronizar.", ToastKind.Warning);
         }
-        catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException or
+        catch (Exception e) when (e is IOException or HttpRequestException or TimeoutException or OperationCanceledException or
             UnauthorizedAccessException or InvalidDataException or
             SessionException or System.Text.Json.JsonException or InvalidOperationException or DataStoreException)
         {

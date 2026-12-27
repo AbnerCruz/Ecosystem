@@ -109,12 +109,12 @@ public sealed class NumaDeviceLogin
 
     // A cold offline open has no access token. Never launch a browser from the queue, and
     // check the complete live binding again even when an encrypted selection exists.
-    internal async Task<string?> RecheckStoredAsync(NumaTableBinding expected, CancellationToken ct)
+    internal async Task<string?> RecheckStoredAsync(NumaTableBinding expected, CancellationToken ct, Action? historyChanged = null)
     {
         if (LastSelection() != expected) return null;
         if (!HasSession && !await ConnectAsync(false, ct, restoreOnly: true).ConfigureAwait(false)) return null;
         if (_signingOut || _session is not { SignedIn: true } account) return null;
-        return await account.VerifiedAccessAsync(expected, ct).ConfigureAwait(false);
+        return await account.VerifiedAccessAsync(expected, ct, historyChanged).ConfigureAwait(false);
     }
 
     // UI lifecycle calls are serialized. Closing a vault never signs out the whole device.

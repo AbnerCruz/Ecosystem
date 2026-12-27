@@ -152,10 +152,11 @@ public sealed partial class MainView
                 if (_accountTables != session) return;
                 if (session.Notes != null)
                 {
-                    ShowLifeNotice("Acesso ao cofre não confirmado. Sincronização suspensa. As edições locais foram mantidas.", ToastKind.Warning);
 #if NUMA_IDENTITY_PILOT
                     _ = RetireWorkspaceAsync(session);
                     return;
+#else
+                    ShowLifeNotice("Acesso ao cofre não confirmado. Sincronização suspensa. As edições locais foram mantidas.", ToastKind.Warning);
 #endif
                 }
                 _ = CloseAccountTablesAsync();
