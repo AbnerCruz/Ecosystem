@@ -85,3 +85,13 @@ dotnet "$client/bin/Release/net10.0/Urbe.Client.Tests.dll" -class Urbe.Client.Te
 ```
 
 O [procedimento do worker](../../apps/institution/deploy/messages/README.md) exige decisão separada da ativação de conversas.
+
+### Borda e verificação local de sessão
+
+Para a topologia com IPs distintos, usar o arquivo oficial do Keycloak acima, o executável Linux x64 ou a DLL do servidor, Caddy 2.11.9 e os pré-requisitos de laboratório. Executar em ambiente Linux descartável sem privilégios e com o 443 disponível nos três endereços de teste. Não mudar o host para isso.
+
+```sh
+python3 -B tests/P32Numa/keycloak.py "$SERVER" "$CADDY" "$KEYCLOAK_ARCHIVE" --session-edge
+```
+
+Somente no laboratório, substituir o nome por `conta.invalid` e a porta interna pela porta descartável do IdP. Os IPs 127.0.0.2 e 127.0.0.3 representam as duas interfaces anteriores, sem expor listener fora de loopback. O ensaio começa sem 127.0.0.1:443, recarrega a configuração sem API administrativa, exige desafio local e verifica SSO, audiência, admissão, perda e volta da consulta, logout e restauração. Não usa worker, aparelho, produção ou conta real.
