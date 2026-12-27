@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-eco-s1-p13-host",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T01:40:16Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p13-host-1227",
+  "base_commit": "879de02032a07c233b053db21598006aff20723e",
+  "commit": "010f648fb168303f40a2f299d2a6fbc3736f702f",
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261227-eco-s1-p13-host.json",
+    "platform/eco-sync/ops/README.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/numa-ops.py",
+    "platform/eco-sync/ops/stage-service.py",
+    "platform/eco-sync/ops/test-host-loss.py",
+    "tests/NumaPackageJourney.cs"
+  ],
+  "work_completed": [
+    "#1107 #1113 P13/P52. Exportação offline da autoridade separada da cópia, reposição em raiz vazia com atestado independente da Conta Abi e decisão de uso único. Registro externo de geração e pin do seletor no serviço. Sem mudança do protocolo, de grants, de políticas ou de implantação. Dispensa G2 para implementação conforme #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "test-host-loss.py com NumaPackageJourney em Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "010f648fb168303f40a2f299d2a6fbc3736f702f",
+      "evidence": "Linux x64, SDK 10.0.405. Binário do servidor inalterado da base, pacote SHA-256 a0b2cb7572347a19837edc8e318ec3d2d711e4dbe99af93ab92fbeecd2b234f5. Raiz sintética destruída. Recusados checkpoint antigo ou ausente, atestado alterado, autorização reutilizada e rollback. HTTP 409 na geração antiga. Vínculo retirado após a cópia não reviveu com nova concessão. Quatro deltas idênticos, diários intactos com dois textos de conflito, alteração offline e exclusão frente a edição não vista."
+    },
+    {
+      "check": "stage-service.py pós-recuperação em raiz descartável",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "010f648fb168303f40a2f299d2a6fbc3736f702f",
+      "evidence": "Perfil Unix sintético. Sem pin ou com pin trocado não gerou unidade. Com o recibo externo do recover-host, ExecStart e ExecStartPost contêm o pin e ReadWritePaths contém o slot novo. Sem instalação ou ativação."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. A atualidade do registro e a recuperação da identidade dependem de custódia independente. Não comprovadas guarda real fora do host, recuperação do Keycloak operacional e materialização automática do novo conflito B2 no aplicativo após troca de geração."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador oficial. Manter parada se não houver evidência independente atual. Definir custódia externa antes de qualquer operação real e concluir reconciliação de geração no cliente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/responses/DEC-0076.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente dados sintéticos, temporários, sem emissão ou ativação. Recibos de operação ficam fora do repositório."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Preservados o protocolo Sync, a restauração por interseção da autoridade vigente e o bloqueio por geração da DEC-0076. Novas entradas de manutenção offline sem endpoints."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Recuperação de dados e proteção da autoridade contra restauração de privilégios."
+  }
+}

@@ -235,7 +235,151 @@ def health(path, origin):
     print("Eco Sync 1.0 vivo e pronto no socket privado. Descoberta anônima recusada.")
 
 
-def operate(destination, folder, pin, action, args):
+def isolated(*dirs):
+    ensure(all(not a.is_relative_to(b) for i, a in enumerate(dirs) for j, b in enumerate(dirs) if i != j),
+           "Separe instalação, kit, cópia, recibo, autoridade e autorização de recuperação")
+
+
+def file_hash(path):
+    with regular(path, (1 << 63) - 1).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def copy_verified(source, target, sha):
+    with regular(source, (1 << 63) - 1).open("rb") as src, target.open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+        dst.flush()
+        os.fsync(dst.fileno())
+    ensure(file_hash(target) == sha, "Cópia divergente")
+
+
+def selector(raw, pair):
+    state = json.loads(raw, object_pairs_hook=unique)
+    ensure(set(state) == {"profiles", "current", "previous", "slot", "generation", "used", "namespace"}
+           and state["profiles"] == pair and HEX.fullmatch(state["current"])
+           and (state["previous"] is None or HEX.fullmatch(state["previous"]))
+           and re.fullmatch("[0-9A-F]{64}", state["namespace"])
+           and re.fullmatch("data-[0-9a-f]{32}", state["slot"]) and isinstance(state["used"], list)
+           and state["used"][-1:] == [state["generation"]] and all(GEN.fullmatch(g) for g in state["used"])
+           and len(set(state["used"])) == len(state["used"]), "Seletor ou registro de gerações inválido")
+    return state
+
+
+def export_authority(data, state, receipt, target):
+    # Exclusive offline lock, numa-check and verify-backup already held/passed.
+    # No history or IdP credentials accompany the current authorization snapshot.
+    source = data / state["namespace"] / "authorization.db"
+    ensure(not os.path.lexists(target), "Destino da autoridade ocupado")
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        pending = Path(tmp) / "checkpoint"
+        pending.mkdir()
+        sha = file_hash(source)
+        copy_verified(source, pending / source.name, sha)
+        record = dict(format="numa-authority-1", selector=state, authorizationSha256=sha,
+                      receiptSha256=file_hash(receipt))
+        with (pending / "checkpoint.json").open("x") as stream:
+            json.dump(record, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        sync_directory(pending)
+        pending.rename(target)
+        sync_directory(target.parent)
+    print("checkpoint_sha256=" + file_hash(target / "checkpoint.json"))
+
+
+def recover_host(destination, folder, pin, record, identity, keys, pair, args):
+    # No fallback to a receipt, a backup or a checksum supplied by the lost host.
+    # The custodian presents its independently pinned, current, single-use decision.
+    ensure(len(args) == 6 and not any(destination.iterdir()), "Recuperação exige raiz vazia")
+    backup, receipt, checkpoint, witness, idp = map(Path, args[:5])
+    isolated(destination, folder, private(backup.parent), private(receipt.parent), private(checkpoint.parent),
+             private(witness.parent), private(idp.parent))
+    private(backup)
+    private(checkpoint)
+    custody = os.open(witness.parent, os.O_RDONLY | os.O_DIRECTORY)
+    fcntl.flock(custody, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    ensure(witness.name == "current.json" and HEX.fullmatch(args[5]), "Falta decisão da custódia vigente")
+    approval = json.loads(checked(witness, args[5]), object_pairs_hook=unique)
+    ensure(set(approval) == {"format", "checkpointSha256", "identityReceiptSha256", "nextGeneration"}
+           and approval["format"] == "numa-recovery-1" and HEX.fullmatch(approval["checkpointSha256"])
+           and HEX.fullmatch(approval["identityReceiptSha256"]),
+           "Identidade ou autorização de recuperação divergente")
+    identity_record = json.loads(checked(idp, approval["identityReceiptSha256"]), object_pairs_hook=unique)
+    ensure(set(identity_record) == {"format", "issuer", "instance", "jwksSha256", "recoverySha256",
+                                    "subjectsPreserved", "withdrawalsCurrent"}
+           and identity_record["format"] == "numa-identity-continuity-1"
+           and identity_record["issuer"] == identity[0] and identity_record["instance"] == identity[4]
+           and identity_record["jwksSha256"] == record["public.jwks.json"]
+           and HEX.fullmatch(identity_record["recoverySha256"])
+           and identity_record["subjectsPreserved"] is True and identity_record["withdrawalsCurrent"] is True,
+           "Continuidade da Conta Abi não confirmada pela custódia")
+    stamp = approval["checkpointSha256"]
+    current = json.loads(checked(checkpoint / "checkpoint.json", stamp), object_pairs_hook=unique)
+    ensure(set(current) == {"format", "selector", "authorizationSha256", "receiptSha256"}
+           and current["format"] == "numa-authority-1" and file_hash(receipt) == current["receiptSha256"],
+           "Recibo ou autoridade de recuperação divergente")
+    state = selector(json.dumps(current["selector"]), pair)
+    generation = approval["nextGeneration"]
+    authority = checkpoint / "authorization.db"
+    ensure(state["current"] == pin and GEN.fullmatch(generation) and generation not in state["used"]
+           and file_hash(authority) == current["authorizationSha256"]
+           and {p.name for p in checkpoint.iterdir()} == {"checkpoint.json", authority.name},
+           "Geração, revisão ou base de autorização incompatível")
+    # The receipt is bound to the original absolute path. Do not rewrite it or
+    # transplant a different namespace. This directory never has a live selector.
+    root = destination / "install"
+    source = root / state["slot"]
+    db = source / state["namespace"]
+    ensure(json.loads(regular(receipt).read_bytes(), object_pairs_hook=unique)["sourceDirectory"] == str(db),
+           "Recrie o caminho absoluto de origem em volume novo")
+    used = witness.parent / ("used-" + stamp)
+    reserved = witness.parent / ("generation-" + digest(generation.encode()))
+    ensure(not os.path.lexists(used) and not os.path.lexists(reserved), "Autorização consumida")
+    with tempfile.TemporaryDirectory(dir=destination) as tmp:
+        staged = Path(tmp) / "next"
+        staged.mkdir()
+        binary = stage(folder, staged, record[ARCHIVE])
+        vault = ("numa-vault", source, *identity[:2])
+        pending = staged / ("data-" + uuid4().hex)
+        pending.mkdir()
+        # Rehydrate only under the empty root and only for the original operator command.
+        # The temporary pair is never selected or served, even if the process is killed.
+        root.mkdir()
+        try:
+            db.mkdir(parents=True)
+            run(binary, *vault, "verify-backup", backup, receipt)
+            copy_verified(authority, db / "authorization.db", current["authorizationSha256"])
+            history = backup / "eco-sync.db"
+            copy_verified(history, db / "history.db", file_hash(history))
+            run(binary, "numa-check", source, *identity, state["generation"],
+                f"/proc/self/fd/{keys}", record["listen"], inherit=(keys,))
+            run(binary, *vault, "restore", backup, receipt, pending, state["generation"], generation)
+        finally:
+            root.rename(Path(tmp) / "unselected")
+        run(binary, "numa-check", pending, *identity, generation,
+            f"/proc/self/fd/{keys}", record["listen"], inherit=(keys,))
+        sync_store(pending, state["namespace"])
+        state.update(generation=generation, used=state["used"] + [generation], slot=pending.name)
+        write_state(staged, state)
+        seal = file_hash(staged / "current.json")
+        # Persist the one-use reservation outside the host before exposing the selector.
+        # On interruption never discard the reservation or retry an uncertain decision.
+        checked(witness, args[5])
+        checked(idp, approval["identityReceiptSha256"])
+        reserved.mkdir()
+        sync_directory(witness.parent)
+        used.mkdir()
+        write_state(used, dict(approval=args[5], selectorSha256=seal, generation=generation))
+        sync_directory(witness.parent)
+        (destination / "recovered").mkdir()
+        sync_directory(destination)
+        staged.rename(root)
+        sync_directory(destination)
+    print("Recuperação offline. Serviço parado. Confira o recibo externo antes de iniciar.")
+    print("selector_sha256=" + seal)
+
+
+def operate(destination, folder, pin, action, args, selector_pin=None):
     ensure(os.geteuid() != 0, "Use a conta de serviço sem privilégios")
     ensure(not any(k.startswith("ECO_SYNC_") and v for k, v in os.environ.items()),
            "Remova a configuração ambiente antes de usar a composição explícita")
@@ -251,14 +395,18 @@ def operate(destination, folder, pin, action, args):
     fcntl.flock(lock, (fcntl.LOCK_SH if online else fcntl.LOCK_EX) | fcntl.LOCK_NB)
     root = destination / "install"
     pair = [record[name] for name in NAMES[:2]]
-    if action in ("backup", "verify-backup", "select", "rollback", "restore"):
+    if action == "recover-host":
+        ensure(selector_pin is None, "Destino de recuperação deve ser novo")
+        recover_host(destination, folder, pin, record, identity, keys, pair, args)
+        return
+    if action in ("backup", "verify-backup", "select", "rollback", "restore", "export-authority"):
         paths = args[1:] if action in ("select", "rollback") else args[:2]
         ensure(len(paths) == 2, "Forneça a cópia e o recibo")
         backup, receipt = [private(Path(value).parent) for value in paths]
         ensure(backup != receipt and not any(path.is_relative_to(destination) for path in (backup, receipt)),
                "Custódia separada da instalação e do recibo exigida")
     if not root.exists():
-        ensure(action == "prepare" and len(args) == 1 and GEN.fullmatch(args[0]) and not any(destination.iterdir()),
+        ensure(selector_pin is None and action == "prepare" and len(args) == 1 and GEN.fullmatch(args[0]) and not any(destination.iterdir()),
                "Primeira preparação exige uma raiz vazia e uma geração externa")
         with tempfile.TemporaryDirectory(dir=destination) as tmp:
             staged = Path(tmp) / "next"
@@ -274,13 +422,12 @@ def operate(destination, folder, pin, action, args):
             staged.rename(root)
         os.fsync(lock)
         return
-    state = json.loads(regular(private(root) / "current.json").read_bytes(), object_pairs_hook=unique)
-    ensure(state["profiles"] == pair and GEN.fullmatch(state["generation"]) and HEX.fullmatch(state["current"])
-           and re.fullmatch("[0-9A-F]{64}", state["namespace"]), "Perfis divergentes da instalação")
+    marker = private(root) / "current.json"
+    if os.path.lexists(destination / "recovered"):
+        ensure(selector_pin is not None, "Exigido o pin do seletor em custódia independente")
+    raw = checked(marker, selector_pin) if selector_pin is not None else regular(marker).read_bytes()
+    state = selector(raw, pair)
     ensure(pin == state["current"] or action in ("select", "rollback"), "Revisão inativa")
-    ensure(re.fullmatch("data-[0-9a-f]{32}", state["slot"]) and isinstance(state["used"], list)
-           and state["used"][-1:] == [state["generation"]] and all(GEN.fullmatch(g) for g in state["used"]),
-           "Registro de gerações inválido")
     data = private(root / state["slot"])
     live = private(data / state["namespace"])
     for name in ("authorization.db", "history.db"):
@@ -301,6 +448,13 @@ def operate(destination, folder, pin, action, args):
     if action == "prepare":
         ensure(args == [state["generation"]], "A geração da instalação é imutável")
         vault("prepare")
+    elif action == "export-authority":
+        ensure(len(args) == 3, "Forneça cópia, recibo e novo destino privado")
+        target = Path(args[2])
+        isolated(destination, folder, backup, receipt, private(target.parent))
+        run(binary, "numa-check", *host(data, state["generation"]), inherit=(keys,))
+        vault("verify-backup", *args[:2])
+        export_authority(data, state, Path(args[1]), target)
     elif action in ("select", "rollback"):
         ensure(len(args) == 3 and args[0] == state["current"] and pin != state["current"],
                "Forneça revisão vigente, cópia e recibo antes de trocar o binário")
@@ -348,20 +502,23 @@ def operate(destination, folder, pin, action, args):
             run(binary, "numa-check", *host(data, state["generation"]), inherit=(keys,))
         vault(action, *args)
     os.fsync(lock)
+    if selector_pin is not None and action in ("select", "rollback", "restore"):
+        print("selector_sha256=" + file_hash(marker))
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--selector-sha256", help="selector pin from independent custody after host loss")
     cli.add_argument("root", type=Path, help="absolute, owner-only destination")
     cli.add_argument("folder", type=Path, help="absolute, owner-only reviewed kit")
     cli.add_argument("sha256", help="independently pinned SHA-256 of review.json")
     cli.add_argument("action", choices=["prepare", "migrate", "check", "owner-assign", "grant-rw",
-        "grant-revoke", "bind", "revoke", "backup", "verify-backup", "restore", "select", "rollback", "run-lab", "run-service", "health"])
+        "grant-revoke", "bind", "revoke", "export-authority", "recover-host", "backup", "verify-backup", "restore", "select", "rollback", "run-lab", "run-service", "health"])
     cli.add_argument("args", nargs=argparse.REMAINDER)
     opt = cli.parse_args()
     try:
-        operate(opt.root, opt.folder, opt.sha256, opt.action, opt.args)
+        operate(opt.root, opt.folder, opt.sha256, opt.action, opt.args, opt.selector_sha256)
     except BlockingIOError:
         sys.exit("Instância em uso. Pare o processo antes da manutenção.")
     except (ValueError, OSError, KeyError, AttributeError, TypeError, HTTPException, subprocess.CalledProcessError, tarfile.TarError, EOFError):

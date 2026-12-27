@@ -74,3 +74,51 @@ proxima=(python3 -I "$ops/numa-ops.py" "$RAIZ_PRIVADA" "$NOVO_KIT" "$SHA_NOVA_RE
 A troca exige os mesmos perfis e uma verificação de compatibilidade com a base vigente. Seleção e reversão fazem sua própria cópia verificada antes de trocar o seletor. A reversão mantém o banco, a geração e as retiradas de acesso. Só a revisão imediatamente anterior pode ser escolhida por `rollback`. Guarde o kit anterior íntegro. A validação com duas compactações do mesmo binário não certifica compatibilidade de versões futuras.
 
 Para recuperar uma cópia da raiz vigente, com o processo parado e sob decisão específica, use `"${sync[@]}" restore "$COPIA" "$RECIBO" "$GERACAO_INEDITA"`. A operação confere o recibo, cruza permissões e vínculos com a autoridade vigente, valida a cópia em uma pasta nova e seleciona a nova geração sem ligar o serviço. O histórico anterior fica preservado. Se a troca for interrompida, confira o seletor `install/current.json`. Uma pasta não selecionada não autoriza retomada. Se o seletor ainda aponta para a origem, repetir a operação prepara outra pasta. Proteja o seletor e o registro das gerações já usadas fora das cópias dos bancos. Não restaure um seletor antigo. A mudança de geração suspende o envio dos aparelhos até a reconciliação. Não descarte o diário e não force o reenvio.
+
+## Perda integral da instalação
+
+Use `recover-host` somente se uma **autoridade atual independente** sobreviver. Uma cópia íntegra da semana passada não prova que um acesso continua válido. O procedimento abaixo recupera o Sync após a recuperação da Conta Abi. Não recupera o Keycloak por conta própria.
+
+### Custódia antes do incidente
+
+1. Defina o responsável e o destino externo autorizado. Pode ser mídia cifrada sob controle do titular e um registro independente protegido contra substituição, sem conta externa. Separe cópia, recibo, autoridade, recuperação de identidade, kit revisado e registro de decisões. Use caminhos absolutos privados (0700, arquivos 0600) em volumes protegidos. Não envie bancos, credenciais, caminhos privados ou recibos operacionais ao repositório, ao chat ou à Library. A ferramenta escreve arquivos sensíveis locais e não cifra o volume.
+2. Com socket, serviço e outros escritores parados, faça `backup` como acima. Exporte também a autoridade vigente associada àquele recibo. Confira a leitura da cópia externa e registre o SHA-256 impresso fora do host. A operação exige um destino inédito e não altera o seletor.
+
+```bash
+"${sync[@]}" export-authority "$COPIA" "$RECIBO" "$NOVO_CHECKPOINT"
+```
+
+3. A exportação contém `authorization.db` e `checkpoint.json` com os hashes da autoridade e do recibo, revisão, perfis, slot e histórico de gerações. Renove após alterações de titularidade, concessões, vínculos, retiradas, revisões ou geração. Se o slot mudar, faça outra cópia e outro recibo. Preserve a sequência das decisões e as reservas mesmo depois de um desastre. Um export periódico sozinho não prova a atualidade. Se houve intervalo sem cobertura de alterações ou se o registro independente se perdeu, **mantenha o serviço fechado**.
+
+### Reposição em raiz vazia
+
+Isole definitivamente a instalação antiga. Restaure primeiro a identidade pelo procedimento autorizado do provedor e confira emissor, sujeitos estáveis, chaves públicas, invalidações e retiradas até o corte. Não reconstrua identidades por nome ou e-mail. A custódia deve atestar a continuidade e a atualidade do checkpoint comparando com o registro independente, inclusive as reduções de acesso posteriores ao backup. Sem essa comprovação não emita decisão.
+
+São duas entradas JSON externas. Os hashes são SHA-256 hexadecimais minúsculos dos bytes exatos. O operador obtém o pin da decisão diretamente da custódia vigente, nunca da mídia perdida ou do diretório recebido.
+
+* `$ATESTADO` tem campos exatos `format` = `numa-identity-continuity-1`, `issuer`, `instance`, `jwksSha256` do kit, `recoverySha256` da evidência da recuperação do provedor, `subjectsPreserved` e `withdrawalsCurrent` booleanos verdadeiros. A evidência original permanece com o custodiante.
+* `$REGISTRO/current.json` tem campos exatos `format` = `numa-recovery-1`, `checkpointSha256` do checkpoint vigente, `identityReceiptSha256` do atestado e `nextGeneration` inédita. Apresente o próprio registro independente com exclusividade, bloqueio e persistência de reservas. Não use uma cópia descartável do registro.
+
+O programa confere o vínculo e a integridade desses atestados. Não assina nem valida sozinho a veracidade de uma declaração humana ou a ausência de escritas posteriores. Reverter a custódia junto com os pins destruiria a garantia. Mantenha o registro fora da restauração e desmonte-o antes de iniciar o serviço.
+
+No host substituto use um volume novo, vazio, no **mesmo caminho absoluto** da raiz original para preservar o vínculo do recibo. Não use `prepare`, não reescreva o recibo e não reutilize o seletor perdido.
+
+```bash
+python3 -I "$ops/numa-ops.py" "$RAIZ_PRIVADA" "$KIT" "$SHA_REVISAO" recover-host \
+  "$COPIA" "$RECIBO" "$CHECKPOINT" "$REGISTRO/current.json" "$ATESTADO" "$SHA_DECISAO"
+# Leia selectorSha256 da reserva externa used-<checkpointSha256>/current.json.
+# Confira também approval e generation contra a decisão original.
+sync=(python3 -I "$ops/numa-ops.py" --selector-sha256 "$SHA_SELETOR" "$RAIZ_PRIVADA" "$KIT" "$SHA_REVISAO")
+"${sync[@]}" check
+```
+
+A restauração usa a interseção de acessos e vínculos do binário aprovado, preserva as retiradas e reserva uma geração antes de publicar o novo seletor. Uma interrupção pode deixar uma reserva consumida ou pastas sem seleção. Isole-as, confira o registro independente e só retome com novo corte autorizado. Não apague reservas, não execute dois hosts nem inicie um slot à mão. Fixe o pin externo também na [preparação do serviço](SERVICO.md). Após `select`, `rollback` ou `restore`, confira e registre o novo pin antes de reiniciar.
+
+A [DEC-0076 C](../../../docs/governance/responses/DEC-0076.md) exige conservar a edição não vista como conflito visível diante da exclusão local. Preserve os diários, conteúdos e lixeira dos aparelhos. Uma geração divergente impede reenvio direto. Não renomeie ou reinicialize filas para simular reconciliação. O ensaio abaixo comprova preservação dos dois lados e de um conflito existente pelo núcleo do Numa. A apresentação automática de um novo conflito B2 após troca de geração ainda precisa de validação no cliente.
+
+```bash
+python3 -I "$ops/test-host-loss.py" "$NOVO_DIST/eco-sync-linux-x64.tar.gz" "$SHA_PACOTE_CONFERIDO" \
+  "$SAIDA_CONSUMIDOR/bin/release/NumaPackageJourney.dll"
+```
+
+Essa prova local destrói somente a raiz sintética do ensaio. Usa a autoridade e a identidade sintéticas segregadas, o binário Linux e o cliente HTTP em loopback. Não prova custódia física, perda real da VPS ou restauração do IdP operacional.
