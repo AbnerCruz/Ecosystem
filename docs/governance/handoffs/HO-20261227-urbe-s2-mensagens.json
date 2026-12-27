@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-urbe-s2-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T02:59:10Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-numa-mensagens-1227",
+  "base_commit": "843c7fea49144a3a64cc237cb4d1ad1b1a61ab06",
+  "commit": "0a5cfb2adfaeb81ffc001b873006dbfe29403a8e",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidNumaLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NativeMessagesJourneyUiTests.cs",
+    "docs/governance/handoffs/HO-20261227-urbe-s2-mensagens.json",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/native.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 R5 P32/P33. Primeiro recorte de S2. O menu já existente resolve a concessão de Mensagens para a sessão nativa e respeita a origem e a audiência separadas de Sync. Não insere nota na conversa, não ativa perfil ou provedor. Sem promoção de estágio."
+  ],
+  "verification": [
+    {
+      "check": "tests/P32Numa/native.py",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0a5cfb2adfaeb81ffc001b873006dbfe29403a8e",
+      "evidence": "Linux x64, .NET 10.0.405, Caddy 2.11.9 local, servidor v1 0.1.1 desta árvore e dois processos do cliente Avalonia headless em Release com identidade sintética. Menu, texto explícito de uma nota, envio, resposta do participante e retomada. Histórico autoritativo sem duplicação. Perfil trocado recusado antes de obter a credencial. Saída e revogação fecham o painel."
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "0a5cfb2adfaeb81ffc001b873006dbfe29403a8e",
+      "evidence": "Notas da versão local preparada, sem despacho de release."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Autenticação OIDC e vínculo de Mensagens sintéticos. Não há ativação em produção, emissão de APK, Android instalado, trabalho de agente ou uso de provedor de IA."
+  ],
+  "blockers": [
+    "Ativação depende de origem, audiência, instância e autoridade de vínculo sujeito-participante com credencial dedicada confirmadas para o serviço real."
+  ],
+  "next_actions": [
+    "Revisão e integrador oficial. Confirmar a autoridade operacional em separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente participantes de teste descartáveis e tráfego em loopback. Nenhuma credencial vai para um arquivo versionado, argumento de processo ou saída da prova."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mesmos comandos e protocolo do serviço. A autoridade de conversa segue no serviço de Mensagens conforme DEC-0077. O cliente não recebe autorização de recurso novo por inferência."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Autorização de Mensagens separada dos dados locais e do acesso ao Sync."
+  }
+}
