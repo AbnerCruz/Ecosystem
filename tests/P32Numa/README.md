@@ -1,8 +1,28 @@
 # Numa nativo e Mensagens · P32/P33
 
-Na edição Conta Abi, o registro nativo de confiança pode fornecer `NumaMessagesRegistration` ao criar `NumaDeviceLogin` ou ao chamar `AndroidNumaLogin.Register`. O menu existente pede a concessão ao abrir Mensagens para aquela sessão. A origem HTTPS, a instância e a audiência dedicada são fixadas pelo host. O contrato de `Resolve` exige confirmar o sujeito daquela conta, seu participante e a credencial própria do serviço. A resposta de descoberta não escolhe o destinatário. A cada operação o consumidor confere o vínculo e o servidor confere identidade, instância e direitos. Encerrar a conta invalida a conversa. Acesso a Mensagens não autoriza ler uma nota, copiar um artefato ou executar uma tarefa.
+## Composição do cliente dedicado · S2 R5
 
-Nenhum perfil operacional vem habilitado. Para produção faltam o registro aprovado do serviço e a autoridade que vincula o sujeito verificado ao participante e emite ou renova sua credencial. Um token do Sync, um nome de exibição e uma seleção local não satisfazem esse contrato. A conversa não ganha espelho local.
+O perfil Android da edição Conta Abi está **inativo**. Sem instância aprovada, o aplicativo conserva o menu e o comportamento anteriores. O host de confiança pode registrar `NumaMessagesProfile` com a instância revisada e um armazenamento de refresh exclusivo. Esse modo recusa injeção de concessão pelo adaptador anterior. A configuração não vem da rede, de um intent ou de uma preferência.
+
+Ao abrir Mensagens, o Numa confirma o sujeito da sessão primária em `userinfo` no emissor fixado. Usa o navegador de sistema e SSO com `prompt=none`, escopo `openid`, PKCE S256 e estado novo para `eco-numa-mensagens`. O retorno verificado usa o mesmo App Link da Conta Abi. Exige a sessão original, estado único, emissor exato e o código correspondente. O servidor de Mensagens determina o participante por `whoami` com a audiência exclusiva `abi-mensagens-numa-v1`. Nenhum nome, participante, nota ou dado do cofre concede esse acesso.
+
+O Android usa dois registros privados separados por pacote, emissor e cliente na área sem backup com chaves do Android Keystore. A atualização do token de um recurso não substitui o outro. A saída cancela a conversa e tenta revogar ambos os refresh tokens no emissor, inclusive com a conversa fechada. Sem rede, o encerramento local não é prova da revogação remota. A sessão do navegador e os outros aplicativos não são apagados pelo Numa.
+
+### Ativação futura
+
+1. Seguir o [roteiro de segregação, concessão e rollback](../../apps/institution/deploy/messages/README.md) com autorização de operação. Medir CPU, memória e disco em pico com os serviços atuais, consumo e tráfego contratado. Parar se faltarem margem para o limite proposto, espaço para recuperação ou cobertura sem custo adicional. Conferir restauração isolada e custódia independente da política atual, sessões e dados. Uma política restaurada junto com o histórico não prova acesso vigente.
+2. Conferir o emissor real, cliente dedicado, mappers, audiência distinta de Sync, descoberta, `userinfo`, `revoke`, SSO e associação do callback com pacote e certificado oficiais. Confirmar o ID da instância independente, a autoridade humana de concessão, os participantes e as conversas. Não importar o realm nem aproveitar permissões da Instituição.
+3. Somente por alteração de fonte revisada, fixar esse ID em `AndroidNumaLogin.ReviewedMessagesInstance` na edição autorizada. Validar no APK exato o App Link, o armazenamento seguro, a retomada e a saída. A publicação depende da própria decisão de versão e do fluxo oficial. Em caso de retirada, bloquear as rotas, revogar a concessão e as sessões do cliente dedicado, preservar o histórico e manter o cliente Sync inalterado.
+
+### Prova com o emissor real de laboratório
+
+Após a compilação descrita abaixo, usar as dependências do [laboratório do servidor](../../apps/institution/deploy/messages/README.md). A quarta entrada seleciona a jornada do Numa em vez do ensaio isolado do servidor.
+
+```bash
+python3 -B tests/P32Numa/keycloak.py "$work/server/bin/Institution.Server/release/institution.dll"   "$(command -v caddy)" "$KEYCLOAK_ARCHIVE" "$client/bin/Release/net10.0/Urbe.Client.Tests.dll"
+```
+
+Dois participantes descartáveis, três processos do cliente Avalonia sem tela. O navegador HTTP mantém os cookies do Keycloak apenas no processo do teste. A prova usa os menus de conexão, Mensagens e saída, verifica envio, resposta e leitura posterior com autoria, recusa de estado duplicado antes da troca de código, revogação nos dois clientes e saída antes da restauração. Não comprova Android instalado, Keystore ou implantação.
 
 ## Jornada isolada
 
@@ -33,4 +53,4 @@ A [DEC-0077](../../docs/governance/responses/DEC-0077.md) atribui o histórico a
 4. Cada renovação exige admissão explícita do novo identificador. Revogar retirando os registros pertinentes por substituição atômica. Um registro vazio, indisponível ou inconsistente fecha o acesso federado. O servidor relê a concessão em cada operação e dentro da transação de envio, inclusive para repetir um recibo. A retirada não desfaz uma operação já admitida nesse ponto. Não há emissor ou replicação de revogações configurado em produção.
 5. O host nativo pode fornecer `NumaMessagesRegistration.FromAuthority` com o mesmo perfil público. A fonte de `NumaMessagesCredential` deve obter o sujeito verificado da sessão efetiva e acesso dedicado do emissor. A filtragem local só impede envio inadequado. O serviço valida assinatura RS256, tipo `at+jwt`, emissor, audiência única, cliente, sujeito, sessão, validade e concessão. O identificador do participante vem do serviço. O recurso expõe somente identificação pessoal, catálogo restrito e os três comandos de conversa. O envio requer uma conversa existente e chave de idempotência. Não inclui poder de convidar, anexar referências, controlar execução ou ler arquivos.
 
-**Decisão operacional em aberto.** Confirmar instância, origem, audiência exclusiva, registro do cliente e fonte administrativa que vincula, renova e revoga em conjunto com o emissor da Conta Abi. Não usar o arquivo de ensaio, dados da antiga implantação ou a credencial de Sync. Não habilitar se a autoridade não puder garantir a atualização e impedir regressão do registro.
+**Modo de ensaio com arquivo estático.** Confirmar instância, origem, audiência exclusiva, registro do cliente e fonte administrativa que vincula, renova e revoga em conjunto com o emissor da Conta Abi. Não usar o arquivo de ensaio, dados da antiga implantação ou a credencial de Sync. Não habilitar se a autoridade não puder garantir a atualização e impedir regressão do registro.

@@ -15,7 +15,7 @@
 | Transporte | `/run/abi-messages/service.sock` exclusivo do processo e de `eco_p11_edge`. Sem listener TCP adicional, worker de IA ou coluna de dados no IdP. A validação de sessão usa TLS com SNI e certificado normais, conexão fixa ao 443 de loopback e sem redirecionamentos |
 | Orçamento | Instância existente, sem serviço contratado. Limites propostos de 384 MiB e meia CPU. Conferir memória, disco e tráfego já coberto na janela. Se houver cobrança incremental, parar |
 
-**Limite do cliente.** O Numa do #1277 compara o cliente da concessão ao cliente original de Sync em `NumaDeviceLogin.AttachMessagesAsync`. Não conectar este segundo cliente a esse registro como se tivessem o mesmo ID. Para a próxima edição autorizada, fixar separadamente o ID de recurso na composição nativa, confirmar o mesmo sujeito e emissor, associar o retorno PKCE ao estado da sessão que o iniciou e encerrar ambas no logout. Manter o cliente original, audiência, callback verificado e isolamento do Sync. A assinatura de acesso deve ser enviada somente ao seu recurso. Não há mudança de versão, UX ou APK aqui.
+**Cliente nativo desativado.** A edição Conta Abi admite o perfil dedicado de [Mensagens no Numa](../../../../tests/P32Numa/README.md). O código de `AndroidNumaLogin.ReviewedMessagesInstance` permanece sem ID. A ativação depende da aprovação do registro real e da distribuição da edição correspondente. O perfil de Sync e as permissões do aplicativo permanecem intactos.
 
 ## Antes de liberar tráfego
 

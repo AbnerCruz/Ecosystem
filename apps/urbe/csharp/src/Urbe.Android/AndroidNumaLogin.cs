@@ -14,6 +14,9 @@ namespace Urbe.AndroidHost;
 internal sealed class AndroidNumaLogin
 {
     private static AndroidNumaLogin? _active;
+    // Pin only the reviewed instance in the approved account-edition source.
+    // No intent, configuration from the network or arbitrary build flag can opt in.
+    private static string? ReviewedMessagesInstance => null;
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(12) };
     private readonly Context _app;
@@ -21,7 +24,8 @@ internal sealed class AndroidNumaLogin
     private readonly string _package, _fingerprint;
     private readonly Uri _issuer, _callback;
     private readonly AndroidRefreshStore _store;
-    private TaskCompletionSource<Uri>? _pending;
+    private sealed record BrowserVisit(string State, bool Messages, TaskCompletionSource<Uri> Completion);
+    private BrowserVisit? _pending;
 
     internal static void Register(Context context, Func<Activity?> foreground,
         Func<string, NumaTableGrant?>? grant = null,
@@ -64,8 +68,15 @@ internal sealed class AndroidNumaLogin
         if (profile.ContainsKey("NumaSyncOrigin") || profile.ContainsKey("NumaSyncInstance"))
             discovery = new(new Uri(Field("SyncOrigin"), UriKind.Absolute), Field("SyncInstance"),
                 context.NoBackupFilesDir?.AbsolutePath ?? throw new SessionException("numa_storage_unavailable"));
+        NumaMessagesProfile? dedicated = null;
+        if (profile.ContainsKey("NumaIdentityRelease") && ReviewedMessagesInstance is { } instance)
+        {
+            if (discovery == null || _issuer.AbsoluteUri != "https://conta.abicruz.com.br/realms/eco")
+                throw new SessionException("invalid_messages_host");
+            dedicated = new(instance, new AndroidRefreshStore(context, _issuer, NumaMessagesProfile.Client));
+        }
         MainView.DeviceLogin = new NumaDeviceLogin(Http, _issuer, client, Field("Audience"), _callback,
-            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm, discovery, messages);
+            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm, discovery, messages, dedicated);
     }
 
     // A stored, app-bound refresh uses the signed package and the pinned issuer only.
@@ -110,7 +121,11 @@ internal sealed class AndroidNumaLogin
         if (_foreground() is not { IsFinishing: false, IsDestroyed: false } activity ||
             target.GetLeftPart(UriPartial.Authority) != _issuer.GetLeftPart(UriPartial.Authority))
             throw new SessionException("numa_browser_unavailable");
-        var pending = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var uri = Android.Net.Uri.Parse(target.AbsoluteUri);
+        if (uri?.GetQueryParameter("state") is not { Length: > 0 } state)
+            throw new SessionException("invalid_browser_request");
+        var pending = new BrowserVisit(state, uri.GetQueryParameter("client_id") == NumaMessagesProfile.Client,
+            new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously));
         if (Interlocked.CompareExchange(ref _pending, pending, null) != null)
             throw new SessionException("numa_login_in_progress");
         try
@@ -121,7 +136,7 @@ internal sealed class AndroidNumaLogin
             catch (Java.Lang.RuntimeException) { throw new SessionException("numa_browser_unavailable"); }
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(3));
-            var callback = await pending.Task.WaitAsync(timeout.Token);
+            var callback = await pending.Completion.Task.WaitAsync(timeout.Token);
             VerifyBrowserLink();
             return callback;
         }
@@ -135,13 +150,18 @@ internal sealed class AndroidNumaLogin
             !address.StartsWith(owner._callback.AbsoluteUri + "?", StringComparison.Ordinal) ||
             !Uri.TryCreate(address, UriKind.Absolute, out var result) || result.Fragment.Length != 0 ||
             intent.Data is not { IsHierarchical: true } data ||
-            data.GetQueryParameters("state")?.Count != 1 || data.GetQueryParameters("code")?.Count != 1 ||
-            data.GetQueryParameters("error")?.Count != 0 || data.GetQueryParameters("iss")?.Count > 1 ||
+            data.GetQueryParameters("state")?.Count != 1 || data.GetQueryParameter("state") != pending.State ||
+            data.GetQueryParameters("iss")?.Count > 1 ||
             data.GetQueryParameter("iss") is { } issuer && issuer != owner._issuer.AbsoluteUri)
             return false;
         owner.VerifyBrowserLink();
-        // Only the SDK decides whether state and PKCE match. Never log, persist or replay a callback.
-        return pending.TrySetResult(result);
+        // A silent SSO refusal returns to the menu, never a second password prompt.
+        if (pending.Messages && data.GetQueryParameters("code")?.Count == 0 &&
+            data.GetQueryParameters("error")?.Count == 1 && data.GetQueryParameter("iss") == owner._issuer.AbsoluteUri)
+            return pending.Completion.TrySetException(new SessionException("messages_sso_unavailable"));
+        // The SDK also checks state and exchanges the code using the original verifier.
+        return data.GetQueryParameters("code")?.Count == 1 && data.GetQueryParameters("error")?.Count == 0 &&
+            pending.Completion.TrySetResult(result);
     }
 }
 

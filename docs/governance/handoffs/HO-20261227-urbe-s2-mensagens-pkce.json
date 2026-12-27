@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-urbe-s2-mensagens-pkce",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T05:03:43Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-numa-mensagens-pkce-1227",
+  "base_commit": "77b53a7779db9d6977216d7483886fad488e5608",
+  "commit": "67621e3a75d5448ec573545dd283b29fbfc10d88",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaDeviceLogin.cs",
+    "apps/urbe/csharp/adapters/NumaMessagesPkce.cs",
+    "apps/urbe/csharp/src/Urbe.Android/AndroidNumaLogin.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/Urbe.Client.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MessagesPkceUiTests.cs",
+    "docs/governance/handoffs/HO-20261227-urbe-s2-mensagens-pkce.json",
+    "tests/P32Numa/README.md",
+    "tests/P32Numa/keycloak.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2 R5 (P32/P33), continuidade do #1278. Composição opt-in da edição Conta Abi com sessão de Mensagens, cliente PKCE separado e retorno vinculado à conta e ao emissor. Sem ativação ou mudança da edição publicada."
+  ],
+  "verification": [
+    {
+      "check": "tests/P32Numa/keycloak.py com Urbe.Client.Tests.dll",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "67621e3a75d5448ec573545dd283b29fbfc10d88",
+      "evidence": "Keycloak 26.8.3 e Caddy 2.11.9 no loopback. Dois participantes sintéticos em três processos Avalonia headless, pelo menu nativo. Abertura com SSO, callback duplicado recusado, autoria, resposta e retomada, saída pelo menu e saída antes da restauração, com revogações de ambos os clientes."
+    },
+    {
+      "check": "EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "67621e3a75d5448ec573545dd283b29fbfc10d88",
+      "evidence": "Notas da versão local de compilação preparada pelo ciclo oficial sem disparo de publicação."
+    },
+    {
+      "check": "Urbe.Client.Tests Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "67621e3a75d5448ec573545dd283b29fbfc10d88",
+      "evidence": "Build com pacote de identidade .NET 10.0.405 sem avisos ou erros."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem aparelho Android, Keystore, App Link, sessão de produção ou novo APK. O navegador do ensaio é HTTP de laboratório com cookies em memória."
+  ],
+  "blockers": [
+    "A ativação exige aprovação operacional do perfil e autoridade de Mensagens, confirmação de capacidade, custódia e instância real e edição autorizada com esse ID."
+  ],
+  "next_actions": [
+    "Integrador oficial. Manter sem instância na edição atual. Conferir roteiro tests/P32Numa antes da ativação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Apenas dados sintéticos, credenciais efêmeras em memória e nenhuma saída de token ou senha."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Reuso do serviço v1 de Mensagens e do SDK de identidade, sem comando, rota ou permissão novos."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Versão de compilação local e notas seguem o preparo oficial. Nenhuma alteração de versão da edição Conta Abi publicada."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Identidade e isolamento das credenciais, acesso a Mensagens e preparo de versão local sem emissão."
+  }
+}

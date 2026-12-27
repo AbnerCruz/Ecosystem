@@ -7,6 +7,7 @@
   <ItemGroup Condition="'$(_NumaClientSignIn)' == 'true'">
     <Compile Include="../../adapters/NumaAccount.cs;../../adapters/NumaAccount.Tables.cs;../../adapters/NumaDeviceLogin.cs;../../adapters/NumaSyncDiscovery.cs;../../adapters/NumaAccount.Notes.cs" />
     <Compile Include="../../adapters/NumaWorkspace.Restore.cs" />
+    <Compile Include="../../adapters/NumaMessagesPkce.cs" />
   </ItemGroup>
   <!-- DEC-0043 / ADR-0032: interface nativa do Urbe (sem WebView), compartilhada por Desktop e Android. -->
   <PropertyGroup>
