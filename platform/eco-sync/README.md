@@ -32,6 +32,19 @@ opcional (o caminho da nota, por exemplo) e uma revisão escolhida pelo cliente.
 
 O adaptador real `HttpSyncAuthority` do Numa Core é consumidor opcional do contrato no laboratório (ver `tests/eco-sync-numa-contract`); não altera o host padrão, a UI, Android, SSO ou uma release. O MiniClient é independente e não é um Product registrado. Não há consumidor de produção nesta fatia.
 
+### Entrega de trabalho ao cliente independente (P34)
+
+Em loopback, execute `dotnet run --project tests/Ecosystem.Sync.MiniClient -- delivery PORTA` a partir de `platform/eco-sync`.
+O processo lê da entrada padrão um token descartável na primeira linha e um objeto JSON na segunda.
+Informe `instance`, `principal`, os recibos `request` e `message` (cada um com `conversation_id`, `id` e `seq`),
+`artifact` com `id`, `version`, `size` e `sha256`, e `expected` com `agent_id` e `execution_id`.
+
+O cliente confere OpenAPI v1 e catálogo, pedido próprio anterior na mesma conversa, resposta do agente,
+artefato integral da execução e estado concluído com o mesmo pedido como gatilho. A saída inclui os IDs
+e o hash verificado, sem texto ou token. Uma execução invisível ou fora da janela das 100 mais recentes
+do agente não comprova entrega. A recusa não cancela o trabalho nem concede acesso. Códigos 10 e 11
+indicam HTTP 403 e 401. Código 12 indica que a entrega não pôde ser confirmada.
+
 ## Rodar
 
 ```bash

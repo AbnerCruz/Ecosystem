@@ -1,12 +1,12 @@
 using Ecosystem.Sync.MiniClient;
 
 // Disposable Prova D worker. No server assembly, app, persistent credential or configurable host.
-if (args is not [("start" or "resume" or "receipt" or "provenance"), var port] || !ushort.TryParse(port, out var localPort) || localPort == 0)
+if (args is not [("start" or "resume" or "receipt" or "provenance" or "delivery"), var port] || !ushort.TryParse(port, out var localPort) || localPort == 0)
     return 2;
 var token = Console.ReadLine() ?? throw new EndOfStreamException();
 using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
     { BaseAddress = new Uri($"http://127.0.0.1:{localPort}/") };
-if (args[0] == "provenance")
+if (args[0] is "provenance" or "delivery")
 {
     try
     {
@@ -14,18 +14,21 @@ if (args[0] == "provenance")
         var request = System.Text.Json.Nodes.JsonNode.Parse(Console.ReadLine()!)?.AsObject()
             ?? throw new InvalidDataException();
         var expected = request["expected"]?.AsObject() ?? throw new InvalidDataException();
-        var provenance = await ReceiptReader.ReadProvenanceAsync(http,
+        object result = args[0] == "delivery"
+            ? await ReceiptReader.ReadDeliveryAsync(http, request, default)
+            : await ReceiptReader.ReadProvenanceAsync(http,
             (string)request["instance"]!, (string)request["principal"]!,
             request["message"]?.AsObject() ?? throw new InvalidDataException(),
             request["artifact"]?.AsObject() ?? throw new InvalidDataException(),
             new((string)expected["sender_id"]!, (string)expected["sender_kind"]!,
                 (string)expected["owner_id"]!, (string)expected["source"]!), default);
-        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(provenance,
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result,
             new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower }));
         return 0;
     }
     catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Forbidden) { return 10; }
     catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized) { return 11; }
+    catch (HttpRequestException) { return 12; }
     catch (Exception e) when (e is InvalidDataException or InvalidOperationException or
         ArgumentException or FormatException or System.Text.Json.JsonException) { return 12; }
 }
