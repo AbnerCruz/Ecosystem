@@ -67,7 +67,6 @@ Usar o preparo de [P32Numa](../../../../tests/P32Numa/README.md) em raiz tempor�
 ```bash
 dotnet build apps/institution/tests/Institution.Tests -c Release --artifacts-path "$work/worker"
 dotnet "$work/worker/bin/Institution.Tests/release/Institution.Tests.dll" -class Institution.Tests.IsolatedMessageWorkerTests
-dotnet "$client/bin/Release/net10.0/Urbe.Client.Tests.dll" -class Urbe.Client.Tests.NoteCopyGrantTests
 python3 -B tests/P32Numa/keycloak.py "$work/server/bin/Institution.Server/release/institution.dll" \
   "$(command -v caddy)" "$KEYCLOAK_ARCHIVE" --worker-limits
 ```
@@ -88,7 +87,7 @@ python3 -B tests/P32Numa/keycloak.py "$work/server/bin/Institution.Server/releas
 | `Expires` | Data e hora UTC ISO 8601 da expiração da decisão |
 
 4. Somente na instância aprovada, acrescentar ao comando isolado de `serve` os argumentos `--messages-deliveries --messages-worker "$sha256_worker_revisado"`. Não recalcular esse valor como autorização no arranque. Seguir a revisão das duas consultas já descrita em P32Numa. Sem worker geral, há uma execução por vez, sem agendamentos e sem outras filas. Só pedidos novos autenticados com o mesmo perfil podem ser retomados. Nenhuma credencial do participante vai ao worker.
-5. No host confiável do Numa, vincular `NumaMessagesProfile.MayCopyToNotes` a `new NumaNoteCopyGrant(entregaAutorizada, validade, revogacao).AllowsAsync`. A autorização independente deve conter o destinatário, pedido, artefato, versão, digest e cofre exatos. Nunca construir a autorização a partir do próprio retorno. Sem essa decisão do host, deixar a propriedade vazia. O aceite local continua obrigatório.
+5. Manter separada a [autorização do destino local](../../../../tests/P32Numa/README.md). O worker não escreve em cofre.
 
 ### Suspensão e recuo
 
