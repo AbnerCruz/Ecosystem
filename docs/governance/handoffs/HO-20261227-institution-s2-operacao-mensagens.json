@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-institution-s2-operacao-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T04:09:35Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/s2-mensagens-concessao-1227",
+  "base_commit": "b282381fe841d20e9279c9d56be2758ecf370ad2",
+  "commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/deploy/messages/abi-messages.service",
+    "apps/institution/deploy/messages/client.py",
+    "apps/institution/deploy/messages/policy.py",
+    "apps/institution/deploy/messages/routes.caddy",
+    "apps/institution/deploy/messages/socket-access.sh",
+    "apps/institution/src/Institution.Server/MessagesAuthority.cs",
+    "apps/institution/src/Institution.Server/MessagesSessions.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "docs/governance/handoffs/HO-20261227-institution-s2-operacao-mensagens.json",
+    "tests/P32Numa/keycloak.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2. Servidor v1 isolado por socket, concessão explícita entre Conta Abi e participante e rotação de sessão verificada com o emissor. Perfis, unidade e retirada das rotas preparados sem ativação."
+  ],
+  "verification": [
+    {
+      "check": "tests/P32Numa/keycloak.py",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
+      "evidence": "Linux x64 com Keycloak 26.8.3 e Caddy 2.11.9 em loopback. SSO com PKCE, audiência exclusiva, vínculo explícito, renovação, reinício, recusa de replay, revogação e nova concessão, logout no emissor. Retirada das rotas com mesmo processo e emissor acessível."
+    },
+    {
+      "check": "policy.py",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
+      "evidence": "Dados sintéticos. Inicialização exclusiva, rejeição de campo duplicado e duas decisões concorrentes sobre a mesma revisão com um único sucesso."
+    },
+    {
+      "check": "Institution.Server",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cef2816ec4169077670e5dbd51805e16cd4f15a8",
+      "evidence": "Compilação Linux x64 com .NET 10.0.405 sem erros ou avisos."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem implantação, alteração no emissor real, Android ou publicação. O consumidor atual exige o mesmo client_id de Sync. Antes da ativação será necessário fixar o cliente distinto de Mensagens e verificar mesmo emissor e sujeito."
+  ],
+  "blockers": [
+    "Aprovação do perfil, do isolamento local e da autoridade de concessão antes de ativar. Confirmar recursos, pins e instância real."
+  ],
+  "next_actions": [
+    "Usar exclusivamente o integrador oficial. Sem merge manual ou push na main. Seguir o roteiro apenas após aprovação operacional."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/AGENTS.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente participantes de teste descartáveis e tráfego em loopback. Nenhuma credencial vai para um arquivo versionado, argumento de processo ou saída da prova."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Uso dos comandos do registro existente. DEC-0077 mantém autoridade no servidor e o Numa não concede acesso por inferência."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Identidade, autorização por vínculo e revogação em Mensagens."
+  }
+}
