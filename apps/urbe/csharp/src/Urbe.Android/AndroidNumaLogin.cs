@@ -25,10 +25,11 @@ internal sealed class AndroidNumaLogin
 
     internal static void Register(Context context, Func<Activity?> foreground,
         Func<string, NumaTableGrant?>? grant = null,
-        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null)
+        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null,
+        NumaMessagesRegistration? messages = null)
     {
         if (_active != null || !OperatingSystem.IsAndroidVersionAtLeast(31)) return;
-        try { _active = new(context.ApplicationContext!, foreground, grant, confirm); }
+        try { _active = new(context.ApplicationContext!, foreground, grant, confirm, messages); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Incomplete or untrusted private profile. The device's local files remain available.
@@ -37,7 +38,7 @@ internal sealed class AndroidNumaLogin
 
     private AndroidNumaLogin(Context context, Func<Activity?> foreground,
         Func<string, NumaTableGrant?>? grant,
-        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm)
+        Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm, NumaMessagesRegistration? messages)
     {
         var profile = typeof(AndroidNumaLogin).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .ToDictionary(item => item.Key, item => item.Value);
@@ -64,7 +65,7 @@ internal sealed class AndroidNumaLogin
             discovery = new(new Uri(Field("SyncOrigin"), UriKind.Absolute), Field("SyncInstance"),
                 context.NoBackupFilesDir?.AbsolutePath ?? throw new SessionException("numa_storage_unavailable"));
         MainView.DeviceLogin = new NumaDeviceLogin(Http, _issuer, client, Field("Audience"), _callback,
-            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm, discovery);
+            _store, OpenBrowserAsync, () => _store.MayStartBrowser, VerifyPackage, grant, confirm, discovery, messages);
     }
 
     // A stored, app-bound refresh uses the signed package and the pinned issuer only.
