@@ -1,3 +1,8 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · P25/P52 · DEC-0076 C
+
+- RM-F1-07, REQ-038, REQ-007 e REQ-035. Na restauração, o cliente confere o vínculo, mantém a pasta já escolhida e abre a edição remota em Conflitos sem reenviar a exclusão. Diários anteriores e seletor preservados diante de destino ocupado.
+- Validação portátil com identidade sintética. Arquivos, diário e editor reais. Sem Android físico ou operação em produção. Ver HO-20261227-urbe-s1-b2-pasta.
+
 ### 2026-12-25 BRT — Codex — ECO-1107 · #1261 · Verificações da interface aprovada
 
 - As 20 falhas portáteis do job 160367249631 tiveram resultado focal positivo no Linux. A árvore mantém o projeto como destino ao expandir uma subpasta. As provas usam menus contextuais e exigem conteúdo gravado, modo de leitura intacto e retorno do tema após desfazer.

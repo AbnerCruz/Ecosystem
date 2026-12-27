@@ -105,7 +105,8 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
 
     // The trusted host supplies the existing read-only confirmation at construction. No caller
     // selects a token recipient later. Check the exact binding again before every push and pull.
-    internal async Task<string?> VerifiedAccessAsync(NumaTableBinding expected, CancellationToken ct)
+    internal async Task<string?> VerifiedAccessAsync(NumaTableBinding expected, CancellationToken ct,
+        Action? historyChanged = null)
     {
         ct.ThrowIfCancellationRequested();
         if (_confirm is null || _logout.IsCancellationRequested || expected.Client != _clientId ||
@@ -125,6 +126,9 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         }
         var current = await _confirm(access, expected.VaultId, pending.Token).ConfigureAwait(false);
         pending.Token.ThrowIfCancellationRequested();
+        if (current is { HistoryGeneration: not null } && current.HistoryGeneration != expected.HistoryGeneration &&
+            current.Origin.AbsoluteUri == origin.AbsoluteUri && current == (expected with { HistoryGeneration = current.HistoryGeneration }))
+            historyChanged?.Invoke();
         return !_logout.IsCancellationRequested && current == expected &&
             current.Origin.AbsoluteUri == origin.AbsoluteUri ? access : null;
     }

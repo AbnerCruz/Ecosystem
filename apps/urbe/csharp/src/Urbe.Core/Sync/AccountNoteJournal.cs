@@ -9,7 +9,7 @@ public sealed record AccountNoteMove(Guid OpId, string NoteId, string DocumentId
 public enum AccountNoteJournalStatus { LocalOnly, Pending, Confirmed, Error, Conflict }
 
 /// <summary>Offline edits for already-owned text notes in one confirmed account/vault/space binding.</summary>
-public sealed class AccountNoteJournal
+public sealed partial class AccountNoteJournal
 {
     private const string TransportError = "transport";
     private readonly Replica _replica;
@@ -373,7 +373,9 @@ public sealed class AccountNoteJournal
             if (known is null && delta.Deleted && !state.Ops.Any(op => op.NoteId == delta.NoteId)) return true;
             if (state.PreparedMove is { } move && (move.NoteId == delta.NoteId || SamePath(move.From, delta.Path)
                 || (move.To != null && SamePath(move.To, delta.Path)))) return false;
-            if (known?.Deleted == true) throw new SyncProtocolException("A identidade de uma nota excluída foi reutilizada.");
+            if (known?.Deleted == true && !(known.Seq == 0 && known.DeletedFrom != null &&
+                state.Incoming.TryGetValue(delta.NoteId, out var restored) && !restored.Deleted))
+                throw new SyncProtocolException("A identidade de uma nota excluída foi reutilizada.");
             var occupant = At(state, delta.Path).Id;
             conflict = state.Incoming.ContainsKey(delta.NoteId) ||
                 (!delta.Deleted && occupant != null && occupant != delta.NoteId) ||
