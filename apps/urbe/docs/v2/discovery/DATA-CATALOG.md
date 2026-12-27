@@ -167,7 +167,3 @@ O comportamento RM-F1-18 de ignorar `.urbe/` e permitir continuar após hash div
 | `.urbe/backup/import-<uuid>/` (`.urbe/backup/import-`) | transação de importação | `manifest.json` `{version:2,kind:'urbe-import-backup',journal:{…}}`; `files/<path>` preserva bytes, inclusive `.urbe/`, sem mapear nomes | Backup verificado antes da mutação. Restauração v2 delega à transação binária; v1 existente continua legível. Versão desconhecida não restaura. Backups existentes não são substituídos nem removidos pela importação. | Testes de IO, processo fechado e reabertura |
 
 Política adicional à §9: nenhum arquivo de usuário muda de formato. Estes dois artefatos aditivos são exclusivos da transação. Um cliente antigo não deve abrir um vault durante uma transação interrompida: recuperar no cliente que iniciou antes de transferir. Credenciais de IA nunca são incluídas; estado de export não é aplicado automaticamente.
-
-### Numa com Conta Abi — recuperação após restauração (DEC-0076 C)
-
-O [catálogo C#](../../csharp/DATA-CATALOG.md) descreve a terceira linha opcional do seletor privado `account.scope` e os diários anteriores preservados. A escolha física continua em `account-content.v1.json`. O identificador da fila nunca seleciona uma pasta do aparelho.
