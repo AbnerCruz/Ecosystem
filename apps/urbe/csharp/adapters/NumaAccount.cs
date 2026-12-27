@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ecosystem.Identity.Client;
 
 namespace Urbe.Client;
@@ -83,6 +84,29 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         if (_verifiedBrowser is null) return false;
         if (account.State == SessionState.SignedOut) await SignInAsync(ct);
         return await ResumeAsync(ct);
+    }
+
+    // The primary bearer never leaves this account for a messaging operation.
+    // Ask only its own issuer, returning just the verified subject to the caller.
+    internal async Task<string?> VerifiedSubjectAsync(HttpClient http, Uri issuer, string client,
+        string audience, CancellationToken ct)
+    {
+        if (!SignedIn || _clientId != client) return null;
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
+        var token = pending.Token;
+        var access = await account.GetAccessTokenAsync(token);
+        if (account.State == SessionState.Ended) Dispose();
+        if (access == null || NumaMessagesRegistration.Subject(access, issuer, client, audience) is not { } subject)
+            return null;
+        using var request = new HttpRequestMessage(HttpMethod.Get, issuer.AbsoluteUri + "/protocol/openid-connect/userinfo");
+        request.Headers.Authorization = new("Bearer", access);
+        using var response = await http.SendAsync(request, token);
+        if (response.StatusCode != System.Net.HttpStatusCode.OK) return null;
+        var body = JsonElement.Parse(await response.Content.ReadAsByteArrayAsync(token),
+            new JsonDocumentOptions { AllowDuplicateProperties = false });
+        token.ThrowIfCancellationRequested();
+        return SignedIn && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("sub", out var sub) &&
+            sub.ValueKind == JsonValueKind.String && sub.GetString() == subject ? subject : null;
     }
 
     // Called only for the registered service after native sign-in or restoration.

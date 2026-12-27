@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import uuid
 from urllib.parse import parse_qs, urlsplit
 
 from cryptography.hazmat.primitives import serialization
@@ -37,7 +38,7 @@ def port():
         sock.bind(("127.0.0.1", 0))
         return str(sock.getsockname()[1])
 
-def run(service, caddy, archive):
+def run(service, caddy, archive, ui=None):
     check(os.geteuid() != 0, "run unprivileged")
     os.umask(0o077)
     service, caddy, archive = (Path(p).resolve(strict=True) for p in (service, caddy, archive))
@@ -84,6 +85,13 @@ def run(service, caddy, archive):
                      refreshTokenMaxReuse=0, clients=[sync,lab], users=[dict(username="fixture", enabled=True,
                      firstName="Test", lastName="Lab", email="test@example.invalid", emailVerified=True,
                      credentials=[dict(type="password", value=password, temporary=False)])])
+        if ui:
+            tests = Path(ui).resolve(strict=True)
+            peer_password = secrets.token_urlsafe()
+            peer_subject = str(uuid.uuid4())
+            realm["users"].append(dict(username="peer",id=peer_subject,enabled=True,
+                firstName="Test",lastName="Peer",email="peer@example.invalid",emailVerified=True,
+                credentials=[dict(type="password",value=peer_password,temporary=False)]))
         imports = kc / "data/import"
         imports.mkdir(parents=True)
         (imports/"eco-realm.json").write_text(json.dumps(realm))
@@ -127,7 +135,11 @@ https://127.0.0.1 {
             return res.json()["data"]
         owner = setup("bootstrap",dict(install_code=(data/"install-code.txt").read_text().strip(), owner_name="lab"))
         member = setup("commands/principals.create_human",dict(name="Lab"),owner["token"])
-        chat = setup("commands/conversations.create",dict(title="Case",participants=[member["id"]]),owner["token"])
+        participants = [member["id"]]
+        if ui:
+            peer = setup("commands/principals.create_human",dict(name="Peer"),owner["token"])
+            participants.append(peer["id"])
+        chat = setup("commands/conversations.create",dict(title="Entrega",participants=participants),owner["token"])
         stop(init)
         print("PASS isolated participant")
         check(edge.poll() is None, "Caddy config")
@@ -170,11 +182,11 @@ https://127.0.0.1 {
         digest = hashlib.sha256(profile.read_bytes()).hexdigest()
         (root/"sessions").mkdir()
         sessions = root/"sessions/current"
-        def policy(op, revision=None, ok=True, actor=None):
+        def policy(op, revision=None, ok=True, actor=None, sub=subject):
             args = [sys.executable, OPS/"policy.py",op,profile,digest]
             if op=="init-sessions":
                 args += ["--sessions",sessions]
-            row = dict(subject=subject,participant=actor or member["id"],revision=revision)
+            row = dict(subject=sub,participant=actor or member["id"],revision=revision)
             result = subprocess.run(args,input=json.dumps(row),text=True,env=env,cwd=root,capture_output=True)
             check((result.returncode==0)==ok,"policy "+op)
         policy("init-policy")
@@ -185,6 +197,26 @@ https://127.0.0.1 {
             return server
         server = isolated()
         print("PASS isolated socket and HTTPS")
+        if ui:
+            policy("grant",0)
+            policy("grant",0,actor=peer["id"],sub=peer_subject)
+            # A JWT issued in the same second as the decision is not eligible.
+            time.sleep(1.1)
+            for phase in ("send","reply","read"):
+                client_dir = root / phase
+                client_dir.mkdir()
+                msg = dict(instance=owner["instance_id"],phase=phase,
+                    user="peer" if phase=="reply" else "fixture",
+                    password=peer_password if phase=="reply" else password)
+                result = subprocess.run(["dotnet",tests,"-explicit","only","-method",
+                    "Urbe.Client.Tests.HeadlessUiTests.P32_AccountBrowserMessages"],
+                    text=True,input=json.dumps(msg),cwd=client_dir,env=env | {"TMPDIR":str(client_dir)},
+                    capture_output=True,timeout=120)
+                lines = re.findall(r"MessagesPkceUiTests[.]cs[(]([0-9]+),",result.stdout+result.stderr)
+                check(result.returncode==0 and re.search(r"Total: +1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0",result.stdout),
+                    f"UI {phase} failed, rc={result.returncode}, lines={lines[:5]}")
+                print(f"PASS {phase}: menu, browser SSO, PKCE, authorship, logout of both clients")
+            return
         def call(access,path="whoami",status=200,body=None):
             res=http("GET" if body is None else "POST",ORIGIN+"/api/v1/"+path,json=body,
                      headers={"Authorization":"Bearer "+access,"Idempotency-Key":"case-1"} if body and "body" in body

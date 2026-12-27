@@ -1,3 +1,9 @@
+### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · Conta Abi
+
+- O menu nativo abre a sessão de Mensagens por PKCE separado. A Conta Abi e o participante precisam coincidir com o sujeito verificado no emissor. Sair encerra os dois clientes. Não há instância operacional selecionada.
+- O roteiro em `tests/P32Numa` usa dois participantes de laboratório e o servidor isolado do #1278. Sem Qnax, dispositivo instalado ou alteração da UX. A beta manual acompanha o preparo do integrador. A edição publicada permanece intacta.
+- Próximo passo após integração e autorização operacional é conferir capacidade, custódia, instalação e perfil real antes da ativação.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · R5 · autoridade P32/P33
 
 - O adaptador opcional de Mensagens obtém o participante do serviço por `whoami`. O host confirma o sujeito da conta e fornece a credencial exclusiva do recurso. Não há cadastro por inferência, perfil ativo, implantação ou alteração da interface.

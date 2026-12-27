@@ -25,6 +25,7 @@ public sealed class NumaDeviceLogin
     private NumaAccount? _session;
     private NativeMessagesSession? _messages;
     private readonly NumaMessagesRegistration? _registration;
+    private readonly NumaMessagesPkce? _pkce;
     internal bool HasMessagesRegistration => _registration != null;
     private bool _signingOut;
 
@@ -32,7 +33,7 @@ public sealed class NumaDeviceLogin
         IRefreshTokenStore store, Func<Uri, CancellationToken, Task<Uri>> browser,
         Func<bool> mayStart, Action verifyInstallation, Func<string, NumaTableGrant?>? grant = null,
         Func<string, string, CancellationToken, ValueTask<NumaTableBinding?>>? confirm = null, NumaSyncDiscovery? discovery = null,
-        NumaMessagesRegistration? messages = null)
+        NumaMessagesRegistration? messages = null, NumaMessagesProfile? messagesProfile = null)
     {
         if (!Https(issuer) || !Https(callback) || callback.AbsolutePath == "/" ||
             string.IsNullOrWhiteSpace(client) || string.IsNullOrWhiteSpace(audience) ||
@@ -44,7 +45,12 @@ public sealed class NumaDeviceLogin
             messages.Origin.AbsolutePath != "/" || string.IsNullOrWhiteSpace(messages.Audience) ||
             messages.Audience == audience || string.IsNullOrWhiteSpace(messages.InstanceId) || messages.Resolve == null))
             throw new ArgumentException("Invalid messaging registration", nameof(messages));
-        _registration = messages;
+        if (messagesProfile != null)
+        {
+            if (messages != null) throw new ArgumentException("Only one Messages authority may be registered");
+            _pkce = new(messagesProfile, http, issuer, callback, client, audience, store, browser, verifyInstallation);
+        }
+        _registration = _pkce?.Registration ?? messages;
         Discovery = discovery;
         _grant = grant;
         _confirm = discovery is null ? confirm : (token, _, ct) => discovery.ReadAsync(token, _issuer, _audience, _client, ct);
@@ -69,14 +75,18 @@ public sealed class NumaDeviceLogin
         if (_registration == null || AuthenticatedAccount != expected || !HasSession) return null;
         _verify();
         if (CurrentMessages is { } current) return current;
-        if (!await AttachMessagesAsync((account, token) => account == expected
+        if (!await AttachCoreAsync((account, token) => account == expected
             ? _registration.Resolve(account, token) : Task.FromResult<NumaMessagesGrant?>(null), ct)) return null;
         return AuthenticatedAccount == expected ? CurrentMessages : null;
     }
 
     // The trusted host resolves a separate Messages grant for the current native account's verified subject.
     // This path never passes the native account bearer or the vault grant to the source.
-    public async Task<bool> AttachMessagesAsync(
+    public Task<bool> AttachMessagesAsync(
+        Func<NumaAccount, CancellationToken, Task<NumaMessagesGrant?>> authorizeMessages, CancellationToken ct) =>
+        _pkce != null ? Task.FromResult(false) : AttachCoreAsync(authorizeMessages, ct);
+
+    private async Task<bool> AttachCoreAsync(
         Func<NumaAccount, CancellationToken, Task<NumaMessagesGrant?>> authorizeMessages, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(authorizeMessages);
@@ -92,7 +102,7 @@ public sealed class NumaDeviceLogin
             if (_signingOut || !HasSession || _session != account) return false;
             if (grant is null || !ReferenceEquals(grant.Account, account) ||
                 string.IsNullOrWhiteSpace(grant.AuthenticatedSubject) || grant.AuthenticatedSubject != grant.Binding.Subject ||
-                grant.Binding.Issuer != _issuer.AbsoluteUri || grant.Binding.ClientId != _client ||
+                grant.Binding.Issuer != _issuer.AbsoluteUri || grant.Binding.ClientId != (_pkce == null ? _client : NumaMessagesProfile.Client) ||
                 grant.Binding.Audience == _audience ||
                 (_registration != null && (grant.Binding.Origin.AbsoluteUri != _registration.Origin.AbsoluteUri ||
                     grant.Binding.InstanceId != _registration.InstanceId || grant.Binding.Audience != _registration.Audience)))
@@ -194,6 +204,23 @@ public sealed class NumaDeviceLogin
 
     internal void CancelOpening() => _opening?.Cancel();
 
+    // Logout may precede discovery after a restart. Only the registered
+    // Conta Abi profile fixes the revocation endpoint in that situation.
+    private async Task RevokeStoredLoginAsync()
+    {
+        try
+        {
+            _verify();
+            var primary = new AccountSession(_http, _pkce!.PrimaryEndpoints, _store);
+            await primary.SignOutAsync(CancellationToken.None);
+        }
+        catch (SessionException)
+        {
+            _store.Save(null);
+            throw;
+        }
+    }
+
     internal async Task SignOutAsync()
     {
         if (_signingOut) return;
@@ -206,13 +233,21 @@ public sealed class NumaDeviceLogin
             var account = _session;
             _session = null;
             _resumed = false;
-            if (account != null) await account.SignOutAsync(CancellationToken.None);
+            _messages?.Dispose();
+            _messages = null;
+            // Attempt both revocations even when either issuer call fails.
+            var closeMessages = _pkce?.SignOutAsync() ?? Task.CompletedTask;
+            if (account != null) await Task.WhenAll(account.SignOutAsync(CancellationToken.None), closeMessages);
+            else if (_pkce != null)
+                await Task.WhenAll(RevokeStoredLoginAsync(), closeMessages);
             else if (MayHaveStoredSession)
             {
                 // Even without discovery or a working link, local sign-out must still be possible.
-                _store.Save(null);
+                try { _store.Save(null); }
+                finally { await closeMessages; }
                 throw new SessionException("remote_revocation_unconfirmed");
             }
+            else await closeMessages;
         }
         finally
         {
@@ -235,6 +270,25 @@ public sealed record NumaMessagesRegistration(Uri Origin, string Audience, strin
         { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 };
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
+    // Negative routing filter only. Userinfo authenticates the primary
+    // subject and the Messages authority verifies the resource credential.
+    internal static string? Subject(string bearer, Uri issuer, string client, string audience)
+    {
+        if (bearer.Length > 16384 || bearer.StartsWith("inst_", StringComparison.Ordinal)) return null;
+        var parts = bearer.Split('.');
+        if (parts.Length != 3) return null;
+        JsonElement payload;
+        try { payload = JsonElement.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(parts[1]), Strict); }
+        catch (Exception e) when (e is JsonException or FormatException) { return null; }
+        string? Text(string key) => payload.ValueKind == JsonValueKind.Object &&
+            payload.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        if (Text("iss") != issuer.AbsoluteUri || Text("client_id") != client ||
+            !payload.TryGetProperty("aud", out var aud) ||
+            !(Text("aud") == audience || aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
+              aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == audience)) return null;
+        return string.IsNullOrWhiteSpace(Text("sub")) ? null : Text("sub");
+    }
+
     // The host obtains a dedicated access token and the verified subject of this
     // login. Only the service may identify a participant, never the client.
     public static NumaMessagesRegistration FromAuthority(Uri origin, string instance, string audience,
@@ -247,22 +301,12 @@ public sealed record NumaMessagesRegistration(Uri Origin, string Audience, strin
 
         async Task<MessagesBinding?> Identify(string bearer, string subject, CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(subject) || bearer.Length > 16384 || bearer.StartsWith("inst_", StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(subject) || Subject(bearer, issuer, client, audience) != subject)
                 return null;
-            // Reject misrouted credentials before sending. Parsing is a negative
-            // filter only. The service verifies the signature and the live grant.
-            var parts = bearer.Split('.');
-            if (parts.Length != 3) return null;
-            JsonElement payload;
-            try { payload = JsonElement.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(parts[1]), Strict); }
-            catch (Exception parseError) when (parseError is JsonException or FormatException) { return null; }
             static string? Text(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object &&
                 e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             bool Match(JsonElement e) => Text(e, "iss") == issuer.AbsoluteUri && Text(e, "client_id") == client &&
                 Text(e, "sub") == subject;
-            if (!Match(payload) || !payload.TryGetProperty("aud", out var aud) ||
-                !(Text(payload, "aud") == audience || aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
-                  aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == audience)) return null;
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(origin, "/api/v1/whoami"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             using var response = await Http.SendAsync(request, ct);
