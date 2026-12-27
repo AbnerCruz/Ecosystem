@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-eco-s1-p34-execucao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T00:55:12Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "ecosystem",
+  "state": "review",
+  "branch": "codex/s1-p34-execucao-1227",
+  "base_commit": "528d44893fb648a39e0e126bd29c02d0c3410db3",
+  "commit": "4999077aa8c0c53c061045d940f2ab7201badea1",
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261227-eco-s1-p34-execucao.json",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/Program.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.MiniClient/ReceiptReader.cs",
+    "platform/eco-sync/tests/Ecosystem.Sync.Tests/ProvaDDeliveryTests.cs"
+  ],
+  "work_completed": [
+    "#1107 e #1113 P34/P53. O MiniClient já recebia o artefato por recibos (#1168) e comparava a origem literal. O comando delivery confere as consultas declaradas em v1, pedido próprio, agente, resposta, bytes e execução concluída pelo gatilho exato. Não altera o serviço nem exige instalação de Product. Dispensa G2 para implementação conforme #1107, sem aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Jornada HTTP com serviço, worker e MiniClient em processos locais",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4999077aa8c0c53c061045d940f2ab7201badea1",
+      "evidence": "Servidor Institution.Server Release com base descartável criada por Inst e Worker, modelo ScriptedModel local em três passos. MiniClient delivery em outro processo confirmou pedido, execução e SHA da entrega (rc 0). Revogar apenas executions.read manteve artifacts.read e a mesma entrega foi recusada sem saída (rc 12). Nenhuma credencial operacional, conteúdo ou token no recibo."
+    },
+    {
+      "check": "ProvaDDeliveryTests Release",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4999077aa8c0c53c061045d940f2ab7201badea1",
+      "evidence": "9/9 em .NET 10 Linux x64. Entrega vinculada e recusas para pedido alheio ou trocado, agente ou origem divergente, execução ainda em andamento, duplicada ou oculta e operação mutante no catálogo."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Prova D local em loopback com pessoa e modelo sintéticos. Não comprova SSO operacional, curso gerado por modelo real, instalação ou autorização para copiar o texto. Execuções fora das 100 recentes do agente permanecem sem confirmação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisão e integrador oficial. A prova B com modelo real e a recuperação independente do host continuam separadas."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/adr/0053-eco-sync-autoridade-de-plataforma.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Consumidor sem referência de projeto ao Numa, à Mai ou ao servidor. Testes usam apenas HTTP local e dados descartáveis."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0053, DEC-0077 e 17-Contratos. Somente consultas v1 já declaradas, sem inferir acesso ao trabalho pela visibilidade da conversa ou do artefato. Sem nova autoridade ou contrato de serviço."
+    }
+  ]
+}
