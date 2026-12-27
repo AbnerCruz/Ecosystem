@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261227-urbe-s2-worker-isolado",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-27T06:06:23Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-worker-mensagens-1227",
+  "base_commit": "0d949264b5800ab77d677326d52e5d42e0065c58",
+  "commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Tools.cs",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Application/MessagesDelivery.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/src/Institution.Server/MessagesAuthority.cs",
+    "apps/institution/src/Institution.Server/MessagesSessions.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/tests/Institution.Tests/IsolatedMessageWorkerTests.cs",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaMessagesPkce.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NoteCopyGrantTests.cs",
+    "docs/governance/handoffs/HO-20261227-urbe-s2-worker-isolado.json",
+    "tests/P32Numa/keycloak.py"
+  ],
+  "work_completed": [
+    "#1107 #1113 S2 R5 P31/P33 sobre #1280. Perfil desligado por padrão para executar pedidos nativos no worker existente. Política externa, provedor local sem custo declarado, orçamento obrigatório e autorização de cópia de uma revisão. Procedimento e recuo sem ativação."
+  ],
+  "verification": [
+    {
+      "check": "IsolatedMessageWorkerTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "evidence": "11/11 no runtime com modelo roteirizado. Sem chamada com conta ausente, zerada, suspensa ou não bloqueante, troca de provedor ou expiração. Retomada com limite reposto e mesmo perfil, revogação após reserva e durante modelo, sem ferramentas fora do escopo. Uma entrega apesar da repetição."
+    },
+    {
+      "check": "NoteCopyGrantTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "evidence": "1/1 na composição de identidade. Vínculo da cópia ao sujeito, versão, execução e cofre, expiração e revogação."
+    },
+    {
+      "check": "tests/P32Numa/keycloak.py --worker-limits",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "1ca47d8b4553333699f064a36a27cdabfbba6d44",
+      "evidence": "Keycloak 26.8.3, Caddy e serve isolado com worker. Uma tarefa em espera após envio repetido, sem orçamento, reservas ou conexão ao destino. Vínculo revogado. Servidor Release compilado sem avisos ou erros."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem provedor real, ativação operacional, custódia externa validada, APK novo ou Android físico. A contabilidade preserva a regra P31 de incerteza de chamada externa."
+  ],
+  "blockers": [
+    "Uma decisão própria para o trabalho automático precisa definir participante, conversa, agente, concessões, provedor local sem custo comprovado, capacidade, cotas, validade, custódia e destino autorizado."
+  ],
+  "next_actions": [
+    "Manter perfil desativado e seguir a revisão em apps/institution/deploy/messages/README.md antes de considerar operação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "docs/governance/responses/DEC-0078.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "apps/institution/AGENTS.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-022",
+      "evidence": "Somente dados de laboratório. Perfil fechado e acesso negado quando a autoridade termina. Nenhuma credencial de usuário enviada ao modelo."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mesmos comandos, adaptador, fila e worker. Sem serviço, endpoint ou provedor novo."
+    },
+    {
+      "id": "NN-001",
+      "evidence": "Preparo canônico da beta manual sem publicar. A edição Conta Abi permanece inalterada em produção."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Fila durável e consumo, autoridade de participante e cópia de dados. Preparo da versão de build manual sem emissão."
+  }
+}
