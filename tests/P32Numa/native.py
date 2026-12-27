@@ -184,7 +184,7 @@ https://127.0.0.1 {
         def client(msg):
             return subprocess.run(["dotnet", tests, "-explicit", "only", "-method",
                                    "Urbe.Client.Tests.HeadlessUiTests.P32_NativeMessagesFromNote"],
-                                  text=True, input=json.dumps(msg), cwd=client_dir, env=env,
+                                  text=True, input=json.dumps(msg), cwd=client_dir, env=env | {"TMPDIR": str(client_dir)},
                                   capture_output=True, timeout=90)
 
         for phase in ("send", "resume"):

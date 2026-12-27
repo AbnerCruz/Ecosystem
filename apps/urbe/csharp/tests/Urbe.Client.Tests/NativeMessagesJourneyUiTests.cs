@@ -110,8 +110,8 @@ public sealed partial class HeadlessUiTests
                 var inbox = view.Messages!;
                 if (!first)
                 {
-                    File.WriteAllText("revoke.request", "");
-                    await UiWait.UntilAsync(() => File.Exists("revoke.done"), "retirada da concessão");
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "revoke.request"), "");
+                    await UiWait.UntilAsync(() => File.Exists(Path.Combine(Path.GetTempPath(), "revoke.done")), "retirada da concessão");
                     ButtonNamed("MessageRefresh").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 else await device.SignOutAsync();
