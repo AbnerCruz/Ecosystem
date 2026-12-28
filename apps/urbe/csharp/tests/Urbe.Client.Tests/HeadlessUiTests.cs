@@ -51,20 +51,16 @@ public sealed partial class HeadlessUiTests : IDisposable
             Assert.Equal(MainView.SidebarWidth, view.Explorer.Bounds.Width);
             Assert.True(view.Workspace.IsVisible);
             Assert.True(view.Workspace.Bounds.Width > 800 && view.Workspace.Bounds.Height > 700);
-            Assert.False(view.Workspace.ShowsSettingsButton);   // the sidebar has its own
+            Assert.False(view.Workspace.CompactNavigation);
             // UC-83: the sidebar starts with Favoritos and Recentes; Pastas folds it away and brings it back
             Assert.Contains(view.Explorer.GetLogicalDescendants().OfType<Button>(), b => Avalonia.Automation.AutomationProperties.GetName(b) == "Favoritos");
-            ClickNamed(view.Workspace, "Menu de navegação");
-            await Settle(window, view);
-            ClickNamed(view.Workspace, "Pastas");
+            ClickNamed(view.Workspace, "Arquivos");
             await Settle(window, view);
             Assert.True(view.SidebarCollapsed);
             Assert.False(view.Explorer.IsVisible);
-            Assert.True(view.Workspace.ShowsSettingsButton);
+            Assert.False(view.Workspace.CompactNavigation);
             Assert.True(view.Workspace.Bounds.Width > 1150);
-            ClickNamed(view.Workspace, "Menu de navegação");
-            await Settle(window, view);
-            ClickNamed(view.Workspace, "Pastas");
+            ClickNamed(view.Workspace, "Arquivos");
             await Settle(window, view);
             Assert.False(view.SidebarCollapsed);
             Assert.True(view.Explorer.IsVisible);
@@ -122,10 +118,7 @@ public sealed partial class HeadlessUiTests : IDisposable
             Assert.False(view.Navigation.Trigger.IsEffectivelyVisible);
             Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
             Assert.Equal("Notas", view.ActiveDestination);
-            ClickNamed(view.Workspace, "Menu de navegação");
-            await Settle(window, view);
-            Assert.True(Named(view.Workspace, "Assistente").IsEffectivelyVisible);
-            ClickNamed(view.Workspace, "Pastas");
+            ClickNamed(view.Workspace, "Arquivos");
             await Settle(window, view);
             Assert.True(view.Explorer.IsVisible && view.Explorer.Overlaid);
             // UC-83: a drawer over part of the Área de trabalho, the rest dimmed

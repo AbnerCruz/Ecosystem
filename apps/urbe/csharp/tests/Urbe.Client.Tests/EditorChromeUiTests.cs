@@ -28,14 +28,13 @@ public sealed partial class HeadlessUiTests
             await view.OpenVaultAsync();
             await Settle(window, view);
             Snapshot(window, "native-explorer-phone.png");
-            // the Área de trabalho is the base (DEC-0053) and has Configurações; the Explorer is its drawer, with Nova
-            // nota, Mais opções, Configurações and Fechar; settings.js menu
-            Assert.Contains(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && ToolTip.GetTip(b) as string == "Menu de navegação");
+            // On phones creation and account settings live on the workspace.
+            Assert.Contains(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && ToolTip.GetTip(b) as string == "Arquivos");
             view.ShowNotes();
             await Settle(window, view);
-            var tops = view.Explorer.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Height == 44)
+            var tops = view.Explorer.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Height == 48)
                 .Select(b => ToolTip.GetTip(b) as string).Where(t => t is "Nova nota" or "Mais opções" or "Configurações" or "Fechar").ToList();
-            Assert.Equal(new[] { "Nova nota", "Mais opções", "Configurações", "Fechar" }, tops);
+            Assert.Equal(new[] { "Mais opções", "Fechar" }, tops);
             Assert.Equal("ok", view.SaveDotState);
             _ = view.ShowSettingsAsync();
             Dispatcher.UIThread.RunJobs();
@@ -59,7 +58,7 @@ public sealed partial class HeadlessUiTests
             Assert.DoesNotContain(editor.GetLogicalDescendants().OfType<Button>(), b => b.Content as string == "Salvar");
             Assert.NotNull(Tip("Mais ações"));
             // #editorBottom: "MD · 6 linhas" until the first edit; saved (UC-69: a quiet dot in the header, no word)
-            Assert.True(Texts().Contains("MD · 6 linhas"), string.Join(" / ", Texts()));
+            Assert.Equal("MD · 6 linhas", editor.Statistics);
             Assert.Equal("saved", editor.SaveState);
             // the dock is hidden under the editor on a phone (v23Dock.hidden = editor)
             Assert.DoesNotContain(view.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Explorer" && Shown(t));
@@ -99,7 +98,8 @@ public sealed partial class HeadlessUiTests
             editor.Editor.Text += "mais\n";
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("pending", editor.SaveState);
-            Assert.Contains(Texts(), t => t.StartsWith("MD · 7 linhas · ", StringComparison.Ordinal) && t.EndsWith(" palavras", StringComparison.Ordinal));
+            Assert.StartsWith("MD · 7 linhas · ", editor.Statistics);
+            Assert.EndsWith(" palavras", editor.Statistics);
             for (int i = 0; i < 200 && (editor.HasChanges || editor.SaveState != "saved"); i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
             Assert.Equal("saved", editor.SaveState);
             Assert.EndsWith("mais\n", File.ReadAllText(Path.Combine(vault, "Casa.md")));
@@ -116,7 +116,7 @@ public sealed partial class HeadlessUiTests
     }
     private static async Task OpenFullEditorActionSheetAsync(MainView view)
     {
-        ClickButtonWithText(view.Dialogs, "Ações da nota");
+        ClickButtonWithText(view.Dialogs, "Mais opções");
         await UiWait.UntilAsync(() => view.ActionSheet.IsOpen, "ações da nota", 4000, () => Dispatcher.UIThread.RunJobs());
     }
 }

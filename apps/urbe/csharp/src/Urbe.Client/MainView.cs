@@ -166,7 +166,7 @@ public sealed partial class MainView : Grid
         Editor.ReadOnlyChanged += PreventUnsafeEditorToggle;
 
         Explorer.TitleMark = _vaultDot;
-        Explorer.HeaderActions.Children.Add(SettingsButton());
+        Explorer.HeaderActions.Children.Add(_fileSettings = SettingsButton());
         _topButtons = Explorer.HeaderActions;   // the plugins' buttons go before Configurações
         PaintDot();
         Explorer.Status = "Nenhuma pasta aberta";
@@ -214,7 +214,6 @@ public sealed partial class MainView : Grid
         }
         Search = new SearchFeature(this, () => _contents.Select(n => new CityNote(n.Key, n.Value)).ToList());
         Search.UserShortcuts = MyShortcuts;
-        RestoreTouchDebug();
         WatchErrors();
         WatchActivity();
         WatchSession();
@@ -833,15 +832,18 @@ public sealed partial class MainView : Grid
 
     private readonly Border _vaultDot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
     private string _saveState = "ok";
+    private readonly Button _fileSettings;
     private StackPanel? _topButtons;
 
-    /// <summary>#v23VaultDot: ok (green), gravando (warn) or erro (danger), with a 3px ring of the same colour at 15 %.</summary>
+    /// <summary>#v23VaultDot: ok (local), gravando (warn) or erro (danger), with a 3px ring of the same colour at 15 %.</summary>
     private void PaintDot()
     {
-        var color = _saveState switch { "gravando" => UrbeTheme.Warn, "erro" => UrbeTheme.Danger, _ => UrbeTheme.Ok };
+        var color = _saveState switch { "gravando" => UrbeTheme.Warn, "erro" => UrbeTheme.Danger, _ => UrbeTheme.Text2 };
         _vaultDot.Background = UrbeTheme.Brush(color);
         _vaultDot.BoxShadow = BoxShadows.Parse("0 0 0 3 #26" + color[1..]);   // the ring: the colour at 15 %
-        ToolTip.SetTip(_vaultDot, _saveState switch { "gravando" => "Gravando…", "erro" => "Erro ao gravar", _ => "Tudo salvo" });
+        var state = _saveState switch { "gravando" => "Gravando…", "erro" => "Erro ao gravar", _ => "Salvo neste aparelho" };
+        ToolTip.SetTip(_vaultDot, state);
+        Avalonia.Automation.AutomationProperties.SetName(_vaultDot, state);
     }
 
     /// <summary>The state of the dot (statusSinc), for the tests.</summary>
@@ -851,35 +853,44 @@ public sealed partial class MainView : Grid
     /// settings.js: "Configurações" with what the native app has — Personalização, Tutorial, Exportar tudo (.zip),
     /// Importar arquivos, Pasta no dispositivo (the vault folder), Assistente, Páginas and Diagnóstico de toques.
     /// </summary>
-    public Task ShowSettingsAsync()
+    public Task ShowSettingsAsync() => ShowSettingsAsync(fromAccount: false);
+
+    private DialogItem? BackupRestoreItem() => CanRestoreToDevice && (!VaultWritable || !ReferenceEquals(_vault, LocalRestoreStorage))
+        ? new("Restaurar backup (.zip)", UrbeTheme.Icons.Restore, "Criar uma cópia local em outra pasta", Run: RestoreBackupAsync) : null;
+    private DialogItem PublicationsItem() => new("Publicações", UrbeTheme.Icons.Page, "Livros, artigos e páginas feitos de notas reais", Run: ShowPublicationsAsync);
+    private DialogItem StudyCardsItem() => new("Flashcards", UrbeTheme.Icons.Book, "Biblioteca de cartões de estudo", Run: () => ShowFlashcardsAsync(null));
+
+    private Task ShowSettingsAsync(bool fromAccount)
     {
         if (Dialogs.IsOpen) return Task.CompletedTask;
         var items = new List<DialogItem>
         {
-            new("Personalização", UrbeTheme.Icons.Brush, "Tema, cores, fontes, editor, estilos e plugins", Run: () => { Customize.Open(); return Task.CompletedTask; }),
-            new("Tutorial", UrbeTheme.Icons.Book, "Guia completo de tudo o que o Numa faz", Run: ShowTutorialMenuAsync),
-            new("Atalhos", UrbeTheme.Icons.List, "Os atalhos de teclado, e os seus em atalhos.json", Run: ShowShortcutsAsync),
-            new("Barra do editor e menu /", UrbeTheme.Icons.Pencil, "Quais botões e em que ordem, em editor.json", Run: EditEditorLayoutAsync),
-            new("Configuração inicial", UrbeTheme.Icons.Select, "Pasta, aparência e Assistente, passo a passo", Run: () => { ShowFirstRun(); return Task.CompletedTask; })
+            new("Personalização", UrbeTheme.Icons.Brush, Run: () => { Customize.Open(); return Task.CompletedTask; }),
+            new("Tutorial", UrbeTheme.Icons.Book, Run: ShowTutorialMenuAsync),
+            new("Atalhos de teclado", "M2 5h20v14H2z M6 10h.2 M10 10h.2 M14 10h.2 M18 10h.2 M8 15h8", Run: ShowShortcutsAsync),
+            new("Comandos do editor", UrbeTheme.Icons.Pencil, Run: EditEditorLayoutAsync),
+            new("Configuração inicial", UrbeTheme.Icons.Select, Run: () => { ShowFirstRun(); return Task.CompletedTask; })
         };
-        if (_vault is not null)
-            items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()));
-        if (CanRestoreToDevice && (!VaultWritable || !ReferenceEquals(_vault, LocalRestoreStorage)))
-            items.Add(new("Restaurar backup (.zip)", UrbeTheme.Icons.Restore, "Criar uma cópia local em outra pasta", Run: RestoreBackupAsync));
-        items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
-        if (_vault is not null)
-            items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
-        items.Add(new("Assistente", UrbeTheme.Icons.Assistant, "Agentes que pesquisam, escrevem e organizam o vault", Run: () => { ToggleAssistant(); return Task.CompletedTask; }));
-        items.Add(new("Publicações", UrbeTheme.Icons.Page, "Livros, artigos e páginas feitos de notas reais", Run: ShowPublicationsAsync));
-        items.Add(new("Flashcards", UrbeTheme.Icons.Book, "Biblioteca de cartões de estudo", Run: () => ShowFlashcardsAsync(null)));
-        items.Add(new("Diagnóstico de teclado e toques", UrbeTheme.Icons.Select, TouchDebugOn ? "Ligado — toque para desligar" : "Registrar foco, rolagem, IME e toques; desligado por padrão", Run: ToggleTouchDebugAsync));
+        if (!fromAccount)
+        {
+            if (_vault is not null)
+                items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()));
+            if (BackupRestoreItem() is { } restore) items.Add(restore);
+            items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync()));
+            if (_vault is not null)
+                items.Add(new("Pasta no dispositivo", UrbeTheme.Icons.Storage, "Onde os arquivos ficam salvos", Run: () => OpenVaultAsync()));
+            items.Add(new("Assistente", UrbeTheme.Icons.Assistant, "Agentes que pesquisam, escrevem e organizam o vault", Run: () => { ToggleAssistant(); return Task.CompletedTask; }));
+            items.Add(PublicationsItem());
+            items.Add(StudyCardsItem());
+        }
+        if (InternalDiagnostics) items.Add(new("Diagnóstico de teclado e toques", "M2 12h5l3-8 4 16 3-8h5", TouchDebugOn ? "Registro ativo" : "Registrar foco, rolagem, IME e toques; desligado por padrão", Run: ToggleTouchDebugAsync));
         if (UpdateItem() is { } update) items.Add(update);
         if (_snapshot is { FutureFiles.Count: > 0 })
             items.Add(new("Compatibilidade do vault", UrbeTheme.Icons.Storage,
                 "Arquivos protegidos e opções de cópia ou exclusão consciente", Run: ShowVaultCompatibilityAsync));
         if (CrashLog.Read().Length > 0)
-            items.Add(new("Relatório de erros", UrbeTheme.Icons.List, "Erros que o Numa registrou neste aparelho", Run: ShowErrorReportAsync));
-        return Dialogs.MenuAsync("Configurações", items);
+            items.Add(new("Relatório de erros", UrbeTheme.Icons.List, Run: ShowErrorReportAsync));
+        return Dialogs.MenuAsync("Configurações", items, searchable: false);
     }
 
     private Button SettingsButton()
@@ -997,32 +1008,31 @@ public sealed partial class MainView : Grid
     public Ui.BottomSheet ActionSheet { get; } = new();
 
     /// <summary>
-    /// The editor's "Mais ações" (v23 overflow → abrirMenuExplorer(nomeCompletoNota(currentFile), …)) with the
-    /// actions the native app has, in the 1.8.4's order: Renomear, Mover para outra pasta, Mostrar nas notas, Versões
-    /// anteriores, Conexões (UC-71), Estrutura e backlinks, Fixar em painel and Mover para a lixeira.
+    /// Quick access to the file tree, editing, recovery and study. Document operations
+    /// stay in Mais opções so that both levels share the editor's position handling.
     /// </summary>
     private async Task ShowEditorMenuAsync(EditorOverlay editor)
     {
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) { editor.ClearContextPlace(); return; }
         Task Do(Action action) { action(); return Task.CompletedTask; }
-        var items = new List<DialogItem>
-        {
-            new("Pastas", UrbeTheme.Icons.Folder, Run: () => Do(ShowNotesOverEditor))
-        };
-        if (editor.HasContextMode) items.Add(new(editor.ContextModeLabel, UrbeTheme.Icons.FileCode, Run: () => Do(editor.ToggleContextMode)));
+        var files = new DialogItem("Arquivos", UrbeTheme.Icons.Folder, Run: () => Do(ShowNotesOverEditor));
+        var items = new List<DialogItem> { files };
+        if (editor.HasContextMode && !editor.MobileModes) items.Add(new(editor.ContextModeLabel, UrbeTheme.Icons.FileCode, Run: () => Do(editor.ToggleContextMode)));
+        if (editor.MobileModes && editor.WasTyping)
+            items.Add(new("Buscar na nota", UrbeTheme.Icons.Search, Run: () => Do(editor.FindBar.Open)));
         if (editor.HasContextProperties) items.Add(new("Propriedades", UrbeTheme.Icons.List, Run: () => Do(editor.ToggleContextProperties)));
         var recovery = editor.RecoverableSyncState(note.Path);
         if (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict)
             items.Add(new(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo", UrbeTheme.Icons.Restore,
                 "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path)));
         items.Add(new("Assistente", UrbeTheme.Icons.Assistant, Run: () => Do(ToggleAssistant)));
-        items.Add(new("Estudo", UrbeTheme.Icons.Book, Run: StartStudyAsync));
-        items.Add(new("Grafos", UrbeTheme.Icons.Layers, Run: ShowGraphsHomeAsync));
-        items.Add(new("Ações da nota", UrbeTheme.Icons.MoreUi, Run: () => ShowFullEditorMenuAsync(editor)));
-        var selection = await Dialogs.ChooseAsync("Nota", items);
+        items.Add(new("Fixar referência", UrbeTheme.Icons.Book, Run: StartStudyAsync));
+        items.Add(new("Mapas livres", UrbeTheme.Icons.MindMap, Run: ShowGraphsHomeAsync));
+        items.Add(new("Mais opções", UrbeTheme.Icons.MoreUi, Run: () => ShowFullEditorMenuAsync(editor)));
+        var selection = await Dialogs.ChooseAsync("Nota", items, editor.MobileModes ? editor.Statistics : null, searchable: false);
         if (selection is not { } choice) { editor.RestoreContextPlace(); return; }
         var item = items[choice];
-        if (item.Label == "Pastas")
+        if (ReferenceEquals(item, files))
         {
             if (item.Run is { } open) await open();
             return; // keep original position until the drawer closes
@@ -1035,20 +1045,14 @@ public sealed partial class MainView : Grid
     private Task ShowFullEditorMenuAsync(EditorOverlay editor)
     {
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) return Task.CompletedTask;
-        var recovery = editor.RecoverableSyncState(note.Path);
         return SheetMenuAsync(NoteLibrary.FullNoteName(note.Path),
         [
-            .. (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict ? new[]
-                {
-                    new DialogItem(recovery == Ui.AccountNoteStatus.Conflict ? "Ver conflito de sincronização" : "Tentar sincronizar de novo",
-                        UrbeTheme.Icons.Restore, "A nota já está salva neste aparelho.", Run: () => editor.RetryCurrentNoteSyncAsync(note.Path))
-                } : []),
-            new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
-                editor.ReadOnly ? "Volta a escrever na nota." : "Só ler: nada é alterado sem querer.", Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }),
+            .. (editor.MobileModes ? [] : new[] { new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
+                Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }) }),
             new DialogItem("Nova nota nesta pasta", UrbeTheme.Icons.File, NotesWhere(NoteLibrary.FolderOf(note.Path)), Run: () => editor.NewNoteHereAsync()),
-            new DialogItem("Abrir outra nota em nova aba", UrbeTheme.Icons.Plus, "Esta nota continua aberta na aba dela.", Run: () => { Search.OpenNewTabPicker(); return Task.CompletedTask; }),
+            new DialogItem("Abrir outra nota em nova aba", UrbeTheme.Icons.Plus, Run: () => { Search.OpenNewTabPicker(); return Task.CompletedTask; }),
             new DialogItem("Criar publicação desta nota", UrbeTheme.Icons.Page,
-                "Um livro, artigo ou página feito desta nota.", Run: () => CreatePublicationAsync(note.Path)),
+                Run: () => CreatePublicationAsync(note.Path)),
             .. (!Subtitles.HasTimedParts(editor.Editor.Text ?? "") ? [] : new[]
                 {
                     new DialogItem("Exportar legendas", UrbeTheme.Icons.Download,
@@ -1075,21 +1079,16 @@ public sealed partial class MainView : Grid
                 if (await ChooseFolderAsync(current: DirOf(note.Path)) is { } folder) await MoveNotesToAsync([note.Path], folder);
             }),
             new DialogItem("Selecionar nota inteira", UrbeTheme.Icons.List,
-                "Todo o texto, para copiar ou formatar.",
                 Run: () => { editor.SelectEntireNote(); return Task.CompletedTask; }),
-            new DialogItem("Mostrar nas notas", UrbeTheme.Icons.Notes, Run: () => { ShowNotesOverEditor(); return Task.CompletedTask; }),
             new DialogItem("Versões anteriores", UrbeTheme.Icons.Restore, Run: ShowVersionsAsync),
             new DialogItem("Conexões", UrbeTheme.Icons.Connections, "As notas que ela cita e as que a citam.", Run: () => { ShowEditorConnections(); return Task.CompletedTask; }),
             new DialogItem("Estrutura e backlinks", UrbeTheme.Icons.List, Run: () => { ShowEditorContext(); return Task.CompletedTask; }),
-            .. (_vault is { CanShare: true } ? [new DialogItem("Compartilhar", UrbeTheme.Icons.Share, "Enviar o arquivo da nota para outro app.", Run: async () =>
+            .. (_vault is { CanShare: true } ? [new DialogItem("Compartilhar", UrbeTheme.Icons.Share, Run: async () =>
             {
                 // what is shared is the file: the note is saved first
                 if (editor.HasChanges && !await editor.SaveAsync()) return;
                 if (!await _vault.ShareAsync(note.Path)) ShowLifeNotice("Não foi possível compartilhar esta nota.", Ui.ToastKind.Warning);
             })] : Array.Empty<DialogItem>()),
-            // DEC-0045, UC-39: the selection (or the whole note) stays at the top while writing
-            new DialogItem("Fixar em painel", UrbeTheme.Icons.Pin, "Um arquivo fica no topo enquanto você escreve.",
-                Run: () => { editor.Pinned.Open(); return Task.CompletedTask; }),
             new DialogItem("Mover para a lixeira", UrbeTheme.Icons.Trash, Danger: true, Run: () => DeleteNoteAsync(note.Path))
         ]);
     }
@@ -1371,15 +1370,16 @@ public sealed partial class MainView : Grid
         if (Dialogs.IsOpen) return Task.CompletedTask;
         return Dialogs.MenuAsync(LastName(folder),
         [
-            new("Nova nota aqui", UrbeTheme.Icons.File, NotesWhere(folder), Run: () => CreateNoteInNotesAsync(folder: folder)),
-            new("Nova subpasta", UrbeTheme.Icons.Folder, "Dentro desta pasta.", Run: () => CreateFolderAsync(folder)),
-            new("Renomear", UrbeTheme.Icons.Pencil, "Muda o nome da pasta no vault.",
+            new("Nova nota", UrbeTheme.Icons.File, Run: () => CreateNoteInNotesAsync(folder: folder)),
+            new("Nova subpasta", UrbeTheme.Icons.Folder, Run: () => CreateFolderAsync(folder)),
+            new("Novo mapa", UrbeTheme.Icons.MindMap, Run: () => CreateGraphAsync(folder: folder)),
+            new("Renomear", UrbeTheme.Icons.Pencil,
                 Run: () => inExplorer && Explorer.BeginRename(NotesExplorer.FolderPrefix + folder) ? Task.CompletedTask : RenameFolderAsync(folder)),
-            new("Mover para", UrbeTheme.Icons.Move, "A pasta e tudo o que há nela.", Run: () => MoveFolderAsync(folder)),
-            new("Criar publicação desta pasta", UrbeTheme.Icons.Page, "Seleciona as notas atuais da pasta e vincula suas fontes reais.", Run: () => CreatePublicationAsync(sourceFolder: folder)),
-            new("Mover para a lixeira", UrbeTheme.Icons.Trash, "A pasta e as notas dela.", Run: () => SelectionActionAsync("delete", [NotesExplorer.FolderPrefix + folder])),
-            .. AreaMenuItems(folder)
-        ]);
+            new("Mover para", UrbeTheme.Icons.Move, Run: () => MoveFolderAsync(folder)),
+            new("Criar publicação", UrbeTheme.Icons.Book, Run: () => CreatePublicationAsync(sourceFolder: folder)),
+            .. AreaMenuItems(folder),
+            new("Mover para a lixeira", UrbeTheme.Icons.Trash, "A pasta e as notas dela.", Danger: true, Run: () => SelectionActionAsync("delete", [NotesExplorer.FolderPrefix + folder]))
+        ], searchable: false);
     }
 
     /// <summary>mobile-ui.js newMenu: "Criar" with Nova nota (in the selected folder), A partir de um modelo, Nova pasta
@@ -1405,8 +1405,7 @@ public sealed partial class MainView : Grid
             items.Insert(1, new("A partir de um modelo", UrbeTheme.Icons.File, "Uma nota de “" + NoteTemplateEngine.Folder + "” ou um arquivo " + NoteTemplateEngine.Suffix + ". " + NotesWhere(folder),
                 Run: () => CreateNoteFromTemplateAsync()));
         if (CanRecoverPortableTables)
-            items.Add(new("Recuperar tabelas de arquivo .numa", UrbeTheme.Icons.Restore,
-                "Recupera dados em uma pasta local vazia, sem sincronizar automaticamente.", Run: RecoverPortableTablesAsync));
+            items.Add(PortableRecovery());
         if (QuickVoiceItem() is { } voice) items.Add(voice);
         return Dialogs.MenuAsync("Criar", items);
     }
@@ -1714,25 +1713,32 @@ public sealed partial class MainView : Grid
     {
         if (Dialogs.IsOpen) return Task.CompletedTask;
         int n = _trash.Items.Count;
+        var search = new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; });
+        var commands = new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; });
+        var sort = new DialogItem("Ordenar notas", UrbeTheme.Icons.SortNotes, ExplorerState.Sort switch { "modificadas" => "Modificadas por último primeiro", "criadas" => "Criadas por último primeiro", _ => "Por nome" },
+            Run: () => ChooseSortAsync());
+        var trash = new DialogItem("Lixeira", UrbeTheme.Icons.Trash, Detail: n == 0 ? "Vazia" : n == 1 ? "1 item" : $"{n} itens",
+            Run: () => { ShowTrashView(); return Task.CompletedTask; });
+        if (Explorer.Overlaid && !SidebarDocked)
+            return Dialogs.MenuAsync("Arquivos", [sort, search with { Label = "Buscar no texto", Detail = null },
+                commands with { Icon = "M4 5l7 7-7 7 M12 19h8", Detail = null }, trash]);
         return Dialogs.MenuAsync("Explorer",
         [
-            new DialogItem("Buscar notas", UrbeTheme.Icons.SearchUi, "No texto e nos nomes das notas", Run: () => { Search.OpenQuickOpen(); return Task.CompletedTask; }),
+            search,
 #if NUMA_IDENTITY_PILOT
             .. IdentityActions(),
 #endif
             .. AccountTableActions(),
             .. MessageActions(),
-            new DialogItem("Comandos", UrbeTheme.Icons.Layers, "Abra a paleta de ações do Numa", Run: () => { Search.OpenPalette(); return Task.CompletedTask; }),
+            commands,
             new DialogItem("Recentes", UrbeTheme.Icons.Clock, Run: () => { ShowCollection("recent"); return Task.CompletedTask; }),
             new DialogItem("Favoritos", UrbeTheme.Icons.Star, Run: () => { ShowCollection("favorites"); return Task.CompletedTask; }),
-            new DialogItem("Ordenar notas", UrbeTheme.Icons.Layers, ExplorerState.Sort switch { "modificadas" => "Modificadas por último primeiro", "criadas" => "Criadas por último primeiro", _ => "Por nome" },
-                Run: () => ChooseSortAsync()),
+            sort,
             new DialogItem("Constelação", UrbeTheme.Icons.Star, "As notas como um céu à noite", Run: () => ShowConstellationAsync()),
             new DialogItem("Grafos", UrbeTheme.Icons.Layers, "Criar e navegar em grafos livres", Run: () => ShowGraphsHomeAsync()),
             new DialogItem("Importar arquivos", UrbeTheme.Icons.Upload, "Notas, pastas ou .zip do aparelho", Run: () => ImportAsync(Explorer.CurrentFolder)),
             new DialogItem("Exportar tudo (.zip)", UrbeTheme.Icons.Download, "Cópia de segurança das notas e tabelas de dados", Run: () => ExportAsync()),
-            new DialogItem("Lixeira", UrbeTheme.Icons.Trash, Detail: (n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Nenhum") + " item(ns)",
-                Run: () => { ShowTrashView(); return Task.CompletedTask; }),
+            trash,
             new DialogItem("Dados do aplicativo", UrbeTheme.Icons.Storage, "O que o Numa guarda e onde", Run: () => ShowAppDataAsync()),
             .. (_vault is null ? Array.Empty<DialogItem>() :
                 [new DialogItem("Pasta do Numa no dispositivo", UrbeTheme.Icons.Storage, "Escolher onde os arquivos ficam salvos", Run: () => OpenVaultAsync())])

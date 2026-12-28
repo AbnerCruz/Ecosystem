@@ -59,16 +59,22 @@ public sealed partial class MainView
             else _ = MoveAttachmentAsync(path, folder);
         };
         Workspace.PresentationChanged += KeepPresentation;
-        Workspace.SidebarRequested += () => { if (SidebarDocked && !Editor.IsVisible) ToggleSidebar(); else ShowNotesOverEditor(); };
+        Workspace.SidebarRequested += () =>
+        {
+            if (SidebarDocked && !Editor.IsVisible) { ToggleSidebar(); return; }
+            Explorer.ClearSelection();
+            Explorer.SearchText = ""; // reopen the tree, preserving expanded folders
+            Explorer.ShowCollection(null);
+            ShowNotesOverEditor();
+        };
+        Workspace.ContentSearchRequested += query =>
+        {
+            Search.OpenQuickOpen();
+            Search.QuickOpen.Input.Text = query;
+        };
         Workspace.CreateRequested += () => _ = ShowWorkspaceCreateAsync();
-        Workspace.TablesRequested += () => { if (!StillReading()) ShowTypedData(); };
-        Workspace.StudyRequested += () => _ = StartStudyAsync();
-        Workspace.GraphsRequested += () => _ = ShowGraphsHomeAsync();
-        Workspace.AssistantRequested += ToggleAssistant;
+        Workspace.ToolsRequested += () => _ = ShowWorkspaceToolsAsync();
         Workspace.AccountRequested += () => _ = ShowWorkspaceAccountAsync();
-        Workspace.HasMessages = () => MessageActions().Count > 0;
-        Workspace.MessagesRequested += () => { if (MessageActions().FirstOrDefault()?.Run is { } run) _ = run(); };
-        Workspace.NavigationDrawerChanged += UpdateFloatingNav;
         Explorer.ShowsSections = true;
         Explorer.SectionRequested += ShowCollection;
         _stage.Children.Insert(0, _scrim);
@@ -76,8 +82,6 @@ public sealed partial class MainView
         _stage.Children.Add(_grip);
         WireGrip();
         WireEdgeSwipe();
-        Workspace.SettingsRequested += () => _ = ShowSettingsAsync();
-        Workspace.SkyRequested += () => { if (!StillReading()) _ = ShowConstellationAsync(); };
         _stage.SizeChanged += (_, e) => { if (e.WidthChanged) PlaceSidebar(); };
         Explorer.PropertyChanged += (_, e) => { if (e.Property == NotesExplorer.ZIndexProperty) PlaceSidebar(); };
         PlaceSidebar();
@@ -92,7 +96,9 @@ public sealed partial class MainView
         bool docked = SidebarDocked, shown = docked && !ExplorerState.SidebarCollapsed;
         double width = CurrentSidebarWidth;
         Workspace.ShowsSidebarButton = !shown || docked;
-        Workspace.ShowsSettingsButton = !shown;
+        Workspace.CompactNavigation = !docked;
+        Explorer.ShowCreateButton = docked;
+        _fileSettings.IsVisible = docked;
         Workspace.Margin = new Thickness(shown ? width : 0, 0, 0, 0);
         _grip.IsVisible = shown && !Explorer.Overlaid;
         _grip.Margin = new Thickness(width - 4, 0, 0, 0);
@@ -279,11 +285,11 @@ public sealed partial class MainView
     private IEnumerable<DialogItem> AreaMenuItems(string folder)
     {
         if (folder.Contains('/')) yield break;
-        yield return new("Aparência da caixa", UrbeTheme.Icons.Brush, "Cor, borda e ícone.", Run: () => EditBoxAsync(folder));
+        yield return new("Aparência do projeto", UrbeTheme.Icons.Brush, Run: () => EditBoxAsync(folder));
         var order = Workspace.ProjectOrder;
         int at = order.IndexOf(folder);
-        if (at > 0) yield return new("Mover caixa para antes", UrbeTheme.Icons.ArrowUp, null, Run: () => MoveBoxAsync(folder, -1));
-        if (at >= 0 && at < order.Count - 1) yield return new("Mover caixa para depois", UrbeTheme.Icons.Move, null, Run: () => MoveBoxAsync(folder, 1));
+        if (at > 0) yield return new("Subir na lista de projetos", UrbeTheme.Icons.ArrowUp, null, Run: () => MoveBoxAsync(folder, -1));
+        if (at >= 0 && at < order.Count - 1) yield return new("Descer na lista de projetos", "M12 4v16 M5 13l7 7 7-7", null, Run: () => MoveBoxAsync(folder, 1));
     }
 
     /// <summary>The names of the palette's colours, borders and icons, as the person reads them.</summary>

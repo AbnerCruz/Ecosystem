@@ -26,14 +26,14 @@ public sealed partial class MainView
         init => _injectedInbox = value;
     }
 
-    private IReadOnlyList<DialogItem> MessageActions()
+    private IReadOnlyList<DialogItem> MessageActions(bool availableOnly = false)
     {
         if (Messages is { Ended.IsCancellationRequested: false } inbox)
             return [new DialogItem("Mensagens", Detail: "Conversas desta conta", Run: () => OpenMessagesAsync(inbox))];
 #if NUMA_IDENTITY_PILOT
         if (DeviceLogin is { HasSession: true, HasMessagesRegistration: true, AuthenticatedAccount: { } account } device)
             return [new DialogItem("Mensagens", Detail: "Conversas desta conta", Run: () => OpenRegisteredMessagesAsync(device, account))];
-        if (DeviceLogin?.HasSession == true)
+        if (!availableOnly && DeviceLogin?.HasSession == true)
             return [new DialogItem("Mensagens", Detail: "Acesso indisponível para esta conta", Run: () =>
                 Dialogs.AlertAsync("Mensagens", "O acesso a Mensagens ainda não está disponível para esta conta."))];
 #endif

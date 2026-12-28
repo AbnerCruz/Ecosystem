@@ -23,7 +23,7 @@ public enum EditorMode { Visual, Fonte }
 /// Text is canonical in <see cref="Editor"/> (what Fonte shows and what is saved); Visual reads it on entering and
 /// writes it back on every edit, like bodyEditor in app.js.
 /// </summary>
-public sealed class EditorOverlay : Grid
+public sealed partial class EditorOverlay : Grid
 {
     private readonly TextBlock _title = new();
     private UrbeIconButton? _modeToggle;
@@ -330,7 +330,22 @@ public sealed class EditorOverlay : Grid
         AddRow(_header = TopBar(), 0);
         // find-ui.js: the bar is prepended to #editorMain, above #mdToolbar
         // find works on the whole text: while it is used, Fonte is the whole-text box
-        FindBar = new EditorFindBar(() => Editor, () => { _wholeText = true; SetMode(EditorMode.Fonte); });
+        FindBar = new EditorFindBar(() => Editor, () =>
+        {
+            _beforeSearch = MobileModes ? CurrentPlace() : null;
+            _wholeText = true;
+            SetMode(EditorMode.Fonte);
+        });
+        FindBar.Closed += () =>
+        {
+            var at = _beforeSearch;
+            _beforeSearch = null;
+            if (at == null || _note?.Path != at.Path) return;
+            _wholeText = false;
+            SetMode(at.Mode);
+            if (SameNote(at)) { _contextPlace = at; RestoreContextPlace(); }
+        };
+        FindBar.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) UpdateChrome(); };
         AddRow(FindBar, 1);
         AddRow(Toolbars(), ToolbarRowTop);
         SizeChanged += (_, e) => PlaceToolbar(e.NewSize.Width);
@@ -756,12 +771,14 @@ public sealed class EditorOverlay : Grid
     /// <summary>editor.undo / editor.redo: of the text being edited (Fonte, or the block in Visual).</summary>
     public void Undo()
     {
+        if (ReadOnly) return;
         if (!OnSurface) Editor.Undo();
         else HistoryStep(undo: true);
     }
 
     public void Redo()
     {
+        if (ReadOnly) return;
         if (!OnSurface) Editor.Redo();
         else HistoryStep(undo: false);
     }
@@ -809,6 +826,7 @@ public sealed class EditorOverlay : Grid
     /// <summary>Voltar: the previous note of the trail, or closes back to where the editor was opened from.</summary>
     public async Task BackAsync()
     {
+        if (FindBar.IsVisible) { FindBar.Close(); return; }
         if (_early is { } early)
         {
             // nothing was edited: the editor closes, and the folder's reading does not bring it back
@@ -934,6 +952,8 @@ public sealed class EditorOverlay : Grid
             pendingFrom = inFlight.Previous;
         }
         else if (_failed.Remove(note.Path, out var failed)) { note = note with { Content = failed.Note.Content }; pendingFrom = failed.Previous; }
+        _modePress = _writingPlace = _sourcePlace = _beforeSearch = null;
+        FindBar.Close();
         _note = note;
         _contextPlace = null;
         _acceptedSourceText = note.Content;
@@ -966,7 +986,7 @@ public sealed class EditorOverlay : Grid
     /// <summary>The Fonte text gets the focus and the phone's keyboard comes up (a focus set by the app does not always bring it).</summary>
     private void FocusSource()
     {
-        if (!IsVisible || OnSurface || !KeyboardFocusPolicy.AutoFocusOnOpen(OperatingSystem.IsAndroid())) return;
+        if (!IsVisible || ReadOnly || OnSurface || !KeyboardFocusPolicy.AutoFocusOnOpen(OperatingSystem.IsAndroid())) return;
         Editor.Focus();
         PlatformInput.ShowKeyboard?.Invoke();
     }
@@ -1318,7 +1338,7 @@ public sealed class EditorOverlay : Grid
         PlaceLineNumbers();
         // Visual/Fonte is an action in the contextual note menu, not permanent tabs.
         _segment.IsVisible = false;
-        if (_modeToggle is not null) _modeToggle.IsVisible = SelectedEditChrome && HasContextMode;
+        if (_modeToggle is not null) _modeToggle.IsVisible = SelectedEditChrome && HasContextMode && !MobileModes;
         if (_selectedProperties is not null) _selectedProperties.IsVisible = SelectedEditChrome && IsMarkdown;
     }
 
@@ -1510,7 +1530,8 @@ public sealed class EditorOverlay : Grid
             Editor.IsReadOnly = value;
             _visual.ReadOnly = value;
             Properties.ReadOnly = value;
-            _toolbarHost.IsVisible = !value;
+            FindBar.RefreshPermissions();
+            UpdateChrome();
             UpdateReadChip();
             ReadOnlyChanged?.Invoke(value);
         }
@@ -1734,9 +1755,7 @@ public sealed class EditorOverlay : Grid
     internal void CaptureContextPlace(bool replace = false)
     {
         if (_note is null || _contextPlace is not null && !replace) return;
-        _contextPlace = new(_note.Path, Editor.Text ?? "", Mode, OnSurface,
-            Editor.CaretIndex, Editor.SelectionStart, Editor.SelectionEnd,
-            (OnSurface ? _visualScroll : _sourceScroll).Offset, OnSurface ? _visual.Snapshot() : null);
+        _contextPlace = CurrentPlace();
     }
 
     internal void ClearContextPlace() => _contextPlace = null;
@@ -1759,7 +1778,7 @@ public sealed class EditorOverlay : Grid
 
     internal bool HasContextMode => _note is not null && (CanVisual(_note.Path) || IsHtml);
     internal bool HasContextProperties => IsMarkdown;
-    internal string ContextModeLabel => IsHtml ? (_live ? "Ver código" : "Ver prévia") : Mode == EditorMode.Visual ? "Editar fonte" : "Visual";
+    internal string ContextModeLabel => IsHtml ? (_live ? "Ver código" : "Ver prévia") : Mode == EditorMode.Visual ? "Editar Markdown" : "Visual";
     internal void ToggleContextMode() { SetSelectedEditing(); if (IsHtml) SetLive(!_live); else SetMode(Mode == EditorMode.Visual ? EditorMode.Fonte : EditorMode.Visual); }
     internal void ToggleContextProperties()
     {
@@ -2102,13 +2121,14 @@ public sealed class EditorOverlay : Grid
             else { _selectedEdit = _createdAppearance = false; RestoreSelectedPaper(); PlaceSwitch(); SelectedEditChromeChanged?.Invoke(); }
         };
         UpdateReadChip();
-        var line = new DockPanel { LastChildFill = true };
+        BuildModes();
+        var line = _desktopFooter = new DockPanel { LastChildFill = true };
         // CST-143: the phone's radial menu floats above the footer and the toolbar (BottomChrome), so the switch keeps
         // its usual place on the right
         DockPanel.SetDock(_readChip, Dock.Right);
         line.Children.Add(_readChip);
         line.Children.Add(_status);
-        return new Border { Height = 48, Background = UrbeTheme.Brush(UrbeTheme.Bg), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(UrbeTokens.Space.M, 0, UrbeTokens.Space.S, 0), Child = line };
+        return new Border { MinHeight = 48, Background = UrbeTheme.Brush(UrbeTheme.Bg), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(8, 4), Child = new Grid { Children = { line, _modes } } };
     }
 
     /// <summary>The calm reading mode (UX.md P3, P11): on a phone, Visual with no block being written shows only the text.</summary>
@@ -2119,7 +2139,7 @@ public sealed class EditorOverlay : Grid
         var fonte = Mode == EditorMode.Fonte;
         // v23AtualizarToolbar: #mdToolbar shows for Markdown in both modes; the code tools only in Fonte — but not
         // while just reading on a phone: the bar comes with the keyboard, right above it
-        var show = (fonte || IsMarkdown) && !Reading;
+        var show = !ReadOnly && !FindBar.IsVisible && (fonte || IsMarkdown) && !Reading;
         if (show != _toolbarHost.IsVisible)
         {
             _toolbarHost.IsVisible = show;
@@ -2127,8 +2147,12 @@ public sealed class EditorOverlay : Grid
         }
         _markdownTools.IsVisible = IsMarkdown;
         _codeTools.IsVisible = !IsMarkdown;
-        // writing a block on a phone: the numbers of the footer give their line to the text
-        if (_footer is not null) _footer.IsVisible = !(ToolbarAtBottom && OnSurface && _visual.IsEditing);
+        if (_footer is not null)
+        {
+            _footer.IsVisible = !FindBar.IsVisible;
+            PaintModes();
+            PlaceSwitch();
+        }
     }
 
     // ------------------------------------------------------------------ text changes, status, autosave
@@ -2225,7 +2249,7 @@ public sealed class EditorOverlay : Grid
         _shownSaveState = state;
         (string color, double opacity, string tip) = state switch
         {
-            "saved" => (C.Success, .7, GetNoteSyncState is null ? "Salvo e verificado no vault" : "Salvo e verificado neste aparelho"),
+            "saved" => (C.TextSecondary, .9, "Salvo e verificado neste aparelho"),
             "pending" => (C.Warning, .9, "Alterações sendo salvas"),
             "error" => (C.Danger, 1.0, "Erro ao salvar: " + _saveError),
             _ => (C.TextTertiary, .8, "Prévia: não grava no vault")
@@ -2383,6 +2407,7 @@ public sealed class EditorOverlay : Grid
     /// <summary>A plugin's text at the caret (Fonte) or at the end of the note (Visual); the note saves by itself.</summary>
     public void InsertText(string insert, bool append = false)
     {
+        if (ReadOnly) return;
         if (_note is null || insert.Length == 0) return;
         _visual.FinishEdit();
         var text = Editor.Text ?? "";
@@ -2410,7 +2435,7 @@ public sealed class EditorOverlay : Grid
 
     public async Task InsertProgressAsync()
     {
-        if (_note is null || !IsMarkdown || Dialogs is null) return;
+        if (ReadOnly || _note is null || !IsMarkdown || Dialogs is null) return;
         _visual.FinishEdit();
         var note = _note;
         var baseline = Editor.Text;
@@ -2480,6 +2505,7 @@ public sealed class EditorOverlay : Grid
 
     private void ApplyEdit(LegacyEditorTools.TextEdit edit)
     {
+        if (ReadOnly) return;
         ReplaceSourceText(edit.Text);
         // the caret first: set after the selection, it collapsed it (CST-020)
         Editor.CaretIndex = edit.SelectionEnd;
@@ -2616,7 +2642,7 @@ public sealed class EditorOverlay : Grid
     /// </summary>
     public async Task InsertBoxAsync()
     {
-        if (_note is null || !IsMarkdown) return;
+        if (ReadOnly || _note is null || !IsMarkdown) return;
         if (OnSurface) { _visual.Toolbar("box"); return; }
         var text = Editor.Text ?? "";
         var (a, b) = VisualSurface.Range(Editor);

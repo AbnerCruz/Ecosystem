@@ -34,6 +34,7 @@ public sealed partial class HeadlessUiTests
                 // the box of the project offers the inherited tag, and it picks the notes inside, not the others
                 var w = view.Workspace;
                 w.Open("Personagens");
+                Click(Named(w, "Filtros e ordem"));
                 Click(Named(w, "#worldbuilding"));
                 var shown = w.GetLogicalDescendants().OfType<Button>()
                     .Where(b => b.IsEffectivelyVisible && ToolTip.GetTip(b) is string tip && tip.StartsWith("Personagens/", StringComparison.Ordinal))

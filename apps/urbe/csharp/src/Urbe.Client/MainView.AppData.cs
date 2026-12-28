@@ -101,7 +101,7 @@ public sealed partial class MainView
                 i.Group + " · " + (i.Files > 1 ? i.Files + " arquivos · " : "") + Size(i.Bytes))).ToList();
             var legacy = items.FirstOrDefault(i => i.Name == "Vozes naturais baixadas");
             if (legacy is not null) rows.Add(new DialogItem("Remover modelos de voz antigos", Detail: Size(legacy.Bytes), Danger: true));
-            if (await Dialogs.ChooseAsync("Dados do aplicativo", rows, "O que o Numa guarda e onde.") is not int pick) return;
+            if (await Dialogs.ChooseAsync("Dados do aplicativo", rows, _vault?.VaultDisplayPath ?? "O que o Numa guarda e onde.") is not int pick) return;
             if (pick == items.Count && legacy is not null)
             {
                 if (await Dialogs.ConfirmAsync("Remover modelos de voz antigos?",

@@ -975,7 +975,8 @@ public sealed partial class AssistantPanel
                     Label((p.BaseUrl is { Length: > 0 } ? p.BaseUrl : pre.BaseUrl) + (p.ApiKey is { Length: > 0 } key ? " · chave •••" + key[^Math.Min(4, key.Length)..] : ""), 12, UrbeTheme.Text3), test }
             };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            actions.Children.Add(TextButton("Testar", () => _ = TestProviderAsync(p, test)));
+            if (_app is MainView { InternalDiagnostics: true })
+                actions.Children.Add(TextButton("Testar", () => _ = TestProviderAsync(p, test)));
             actions.Children.Add(TextButton("Editar", () => EditProvider(p, p.Preset)));
             var rm = IconButton(UrbeTheme.Icons.Trash, "Remover");
             rm.Click += async (_, _) =>

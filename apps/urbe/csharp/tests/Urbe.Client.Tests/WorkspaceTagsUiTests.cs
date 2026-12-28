@@ -28,6 +28,7 @@ public sealed partial class HeadlessUiTests
             await Settle(window, view);
             var w = view.Workspace;
             w.Open("Personagens");
+            Click(Named(w, "Filtros e ordem"));
             Assert.DoesNotContain(w.GetLogicalDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "#t8");
             Click(Named(w, "+2 tags"));
             for (int i = 0; i < 100 && !view.Dialogs.IsOpen; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }

@@ -124,7 +124,7 @@ public sealed partial class HeadlessUiTests
             Button ButtonNamed(string name) => Controls<Button>().Single(t => t.Name == name);
             async Task Select(string action)
             {
-                var menu = view.ShowNotesMenuAsync();
+                var menu = action == "Mensagens" ? view.ShowWorkspaceToolsAsync() : view.ShowWorkspaceAccountAsync();
                 await UiWait.UntilAsync(() => Has(action), action);
                 ClickButtonWithText(view.Dialogs, action);
                 await menu;
@@ -138,7 +138,6 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(text, view.Editor.Current?.Content);
                 var excerpt = view.Editor.Current!.Content.Split('\n')[0];
                 await view.Editor.BackAsync();
-                view.ShowNotes();
                 await Select("Conectar à Conta Abi");
                 await view.AccountStartup;
                 Assert.True(device.HasSession);

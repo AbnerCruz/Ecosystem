@@ -39,6 +39,9 @@ public sealed class EditorFindBar : Border
         _one = Action("Substituir", () => Replace(false));
         _all = Action("Todos", () => Replace(true));
         _close = Action("×", Close);
+        Avalonia.Automation.AutomationProperties.SetName(_close, "Fechar busca");
+        Avalonia.Automation.AutomationProperties.SetName(Query, "Localizar na nota");
+        Avalonia.Automation.AutomationProperties.SetName(Replacement, "Substituir por");
         Query.TextChanged += (_, _) => Update();
         Query.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -63,7 +66,9 @@ public sealed class EditorFindBar : Border
     /// <summary>open(): to Fonte, shown, from the first hit, Localizar focused with its text selected, counted.</summary>
     public void Open()
     {
+        if (IsVisible) { Query.Focus(); return; }
         _toSource();
+        RefreshPermissions();
         IsVisible = true;
         _cursor = 0;
         if (KeyboardFocusPolicy.AutoFocusOnOpen(OperatingSystem.IsAndroid()))
@@ -71,7 +76,19 @@ public sealed class EditorFindBar : Border
         Update();
     }
 
-    public void Close() => IsVisible = false;
+    internal void RefreshPermissions()
+    {
+        _one.IsVisible = _all.IsVisible = Replacement.IsVisible = !_editor().IsReadOnly;
+        Grid.SetColumnSpan(Query, _narrow == true && _editor().IsReadOnly ? 2 : 1);
+    }
+
+    internal event Action? Closed;
+    public void Close()
+    {
+        if (!IsVisible) return;
+        IsVisible = false;
+        Closed?.Invoke();
+    }
 
     private IReadOnlyList<LegacyFindHit> Hits() => LegacyEditorFind.Find(_editor().Text, Query.Text);
 
@@ -97,7 +114,7 @@ public sealed class EditorFindBar : Border
     /// <summary>replace(all): the first hit, or every hit, replaced in the note's text; the count again.</summary>
     public void Replace(bool all)
     {
-        if (string.IsNullOrEmpty(Query.Text)) return;
+        if (_editor().IsReadOnly || string.IsNullOrEmpty(Query.Text)) return;
         var editor = _editor();
         var text = editor.Text ?? "";
         var next = LegacyEditorFind.Replace(text, Query.Text, Replacement.Text, all);
@@ -162,6 +179,10 @@ public sealed class EditorFindBar : Border
     {
         if (_narrow == narrow) return;
         _narrow = narrow;
+        RefreshPermissions();
+        _close.MinWidth = narrow ? 48 : 36;
+        foreach (var control in new Control[] { _next, _one, _all, _close, Query, Replacement })
+            control.Height = narrow ? 48 : 36;
         _grid.Children.Clear();
         _grid.RowDefinitions.Clear();
         _grid.ColumnDefinitions.Clear();
@@ -189,7 +210,7 @@ public sealed class EditorFindBar : Border
         Grid.SetRow(Replacement, 0);
         _grid.Children.Add(Query);
         _grid.Children.Add(Replacement);
-        var second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { _next, _one, _all, _close, _status } };
+        var second = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { _next, _one, _all, _close, _status } };
         foreach (var b in new[] { _next, _one, _all, _close }) b.Padding = new Thickness(8, 0);
         Grid.SetRow(second, 1);
         Grid.SetColumnSpan(second, 2);

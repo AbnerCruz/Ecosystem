@@ -123,7 +123,7 @@ public sealed partial class UrbeDialogs : Grid
         var close = new Button
         {
             Content = UrbeTheme.Icon(UrbeTheme.Icons.Close, 20, UrbeTheme.Text2),
-            Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = Brushes.Transparent,
+            Width = 48, Height = 48, CornerRadius = new CornerRadius(24), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, -8, 0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
         };
         ToolTip.SetTip(close, "Fechar");
@@ -323,8 +323,46 @@ public sealed partial class UrbeDialogs : Grid
             false, () => finish(true), use);
     });
 
+    internal async Task ToolsAsync(IReadOnlyList<DialogItem> items)
+    {
+        var picked = await Open<int?>(finish =>
+        {
+            var tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 10,
+                RowSpacing = 10, Margin = new Thickness(0, 6, 0, 0) };
+            for (int i = 0; i < items.Count; i++)
+            {
+                var index = i;
+                var item = items[i];
+                // Keep pairs together when an extra capability (e.g. Messages) is available.
+                var slot = i + items.Count % 2;
+                if (slot / 2 == tiles.RowDefinitions.Count) tiles.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                var tile = new Button
+                {
+                    Background = UrbeTheme.Brush(UrbeTheme.Surface3), CornerRadius = new CornerRadius(15),
+                    MinHeight = 88, Padding = new Thickness(8, 12), HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center,
+                    Content = new StackPanel { Spacing = 8, Children =
+                    {
+                        UrbeTheme.Icon(item.Icon!, 28, UrbeTheme.Accent, 1.7),
+                        new TextBlock { Text = item.Label, FontFamily = UrbeTheme.UiFont, FontSize = 15, FontWeight = FontWeight.Medium,
+                            TextAlignment = TextAlignment.Center, Foreground = UrbeTheme.Brush(UrbeTheme.Text), TextWrapping = TextWrapping.Wrap }
+                    }}
+                };
+                Grid.SetRow(tile, slot / 2);
+                if (slot == 1 && i == 0) Grid.SetColumnSpan(tile, 2);
+                else Grid.SetColumn(tile, slot % 2);
+                Avalonia.Automation.AutomationProperties.SetName(tile, item.Label);
+                if (item.Detail is { } help) Avalonia.Automation.AutomationProperties.SetHelpText(tile, help);
+                tile.Click += (_, _) => finish(index);
+                tiles.Children.Add(Ui.UrbeMotion.Pressable(tile));
+            }
+            return (new StackPanel { Children = { Head("Ferramentas", null, () => finish(null)), tiles } }, null, null, tiles.Children[0]);
+        });
+        if (picked is int at && items[at].Run is { } run) await run();
+    }
+
     /// <summary>UrbeDialogs.choose: the index chosen, or null.</summary>
-    public Task<int?> ChooseAsync(string title, IReadOnlyList<DialogItem> options, string? message = null) => Open<int?>(finish =>
+    public Task<int?> ChooseAsync(string title, IReadOnlyList<DialogItem> options, string? message = null, bool searchable = true) => Open<int?>(finish =>
     {
         var list = new StackPanel { Spacing = 2, Margin = new Thickness(-8, 8, -8, 0) };
         for (int i = 0; i < options.Count; i++)
@@ -332,7 +370,7 @@ public sealed partial class UrbeDialogs : Grid
             var x = options[i];
             int index = i;
             var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = x.Label, FontFamily = UrbeTheme.UiFont, FontSize = 16, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(x.Danger ? UrbeTheme.Danger : UrbeTheme.Text) });
+            text.Children.Add(new TextBlock { Text = x.Label, TextWrapping = TextWrapping.Wrap, FontFamily = UrbeTheme.UiFont, FontSize = 16, FontWeight = FontWeight.Medium, Foreground = UrbeTheme.Brush(x.Danger ? UrbeTheme.Danger : UrbeTheme.Text) });
             if (x.Detail is not null)
                 text.Children.Add(new TextBlock { Text = x.Detail, FontFamily = UrbeTheme.UiFont, FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
             // icon | text: a grid (not a horizontal stack), so the detail line wraps within the sheet's width
@@ -352,11 +390,13 @@ public sealed partial class UrbeDialogs : Grid
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center
             };
             b.Click += (_, _) => finish(index);
+            Avalonia.Automation.AutomationProperties.SetName(b, x.Label);
+            if (x.Detail is not null) Avalonia.Automation.AutomationProperties.SetHelpText(b, x.Detail);
             b.Tag = Fold(x.Label + " " + x.Detail);
             list.Children.Add(b);
         }
         // a long list (the folders of "Mover para") gets a search box and scrolls (UC-54)
-        if (options.Count <= SearchFrom)
+        if (!searchable || options.Count <= SearchFrom)
             return (new StackPanel { Children = { Head(title, message, () => finish(null)), list } }, null, null, list.Children.Count > 0 ? list.Children[0] : null);
         var search = new TextBox
         {
@@ -488,9 +528,9 @@ public sealed partial class UrbeDialogs : Grid
     });
 
     /// <summary>UrbeDialogs.menu: closes, then runs the chosen item.</summary>
-    public async Task MenuAsync(string title, IReadOnlyList<DialogItem> items, string? message = null)
+    public async Task MenuAsync(string title, IReadOnlyList<DialogItem> items, string? message = null, bool searchable = true)
     {
-        var i = await ChooseAsync(title, items, message);
+        var i = await ChooseAsync(title, items, message, searchable);
         if (i is { } k && items[k].Run is { } run) await run();
     }
 }

@@ -13,7 +13,7 @@ namespace Urbe.Client.Tests;
 /// <summary>
 /// CST-043 (FeaturesCheck: "substituir as abas por um menu radial no canto inferior direito"): on a phone one round
 /// button in the bottom right corner takes the place of the tab bar and of the separate Assistente button; it opens
-/// Assistente, Notas and Grafos on a quarter arc, each with its name, and Voltar or a touch outside closes it. A
+/// Assistente, Arquivos and Buscar on a quarter arc, each with its name, and Voltar or a touch outside closes it. A
 /// press-drag-release picks an item without the menu stopping open. Wide windows keep their rail.
 /// </summary>
 public sealed partial class HeadlessUiTests
@@ -21,7 +21,7 @@ public sealed partial class HeadlessUiTests
     private static string Name(Control c) => Avalonia.Automation.AutomationProperties.GetName(c) ?? "";
 
     [Fact]
-    public async Task RadialNav_AvailableInExplorerOverlayWithoutDuplicateLauncher() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public async Task RadialNav_ContextualEditorOnlyWithoutDuplicateLauncher() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var view = new MainView();
         var window = new Window { Width = 360, Height = 760, Content = view };
@@ -30,7 +30,12 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
-            view.ShowNotes(); await Settle(window, view);
+            view.OpenNoteByPath("Tutorial/Comece aqui.md");
+            await Settle(window, view);
+            view.Editor.ToggleContextMode();
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
             var nav = view.Navigation;
             // no tab bar: Notas/Grafos are not on the screen until the menu opens
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(),
@@ -42,8 +47,8 @@ public sealed partial class HeadlessUiTests
             Assert.Equal(56, trigger.Bounds.Height);
             var center = trigger.TranslatePoint(new Point(28, 28), view)!.Value;
             Assert.InRange(center.X, 300, 330);   // the bottom right corner, a 16 dp gutter
-            Assert.InRange(center.Y, 690, 720);
-            Assert.Equal("Menu: Assistente, Notas, Estudo e Grafos", Name(trigger));
+            Assert.True(center.Y + 28 <= window.Bounds.Height - view.Editor.BottomChrome + 1);
+            Assert.Equal("Menu: Assistente, Arquivos e Buscar", Name(trigger));
             Snapshot(window, "native-radial-closed.png");
 
             trigger.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -51,7 +56,7 @@ public sealed partial class HeadlessUiTests
             Assert.True(nav.IsOpen);
             Assert.Equal("Fechar menu", Name(trigger));
             var items = nav.Items;
-            Assert.Equal(["Assistente", "Notas", "Estudo", "Grafos"], items.Select(Name));
+            Assert.Equal(["Assistente", "Arquivos", "Buscar"], items.Select(Name));
             var rects = new List<Rect>();
             foreach (var item in items)
             {
@@ -79,22 +84,21 @@ public sealed partial class HeadlessUiTests
                 new Point(10, 10), 0, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
             Assert.False(nav.IsOpen);
 
-            // Grafos: the graphs' chooser; Notas: back to the Área de trabalho
             nav.Open();
-            items[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Click(items.Single(x => Name(x) == "Arquivos"));
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.True(view.Dialogs.IsOpen);
-            view.Dialogs.Cancel();
+            Assert.True(view.NotesOverEditor);
+            Assert.True(view.HandleSystemBack());
             await Settle(window, view);
 
             // Assistente: the panel opens and the round button gives it the corner
             nav.Open();
             items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Settle(window, view);
-            Assert.True(view.Assistant.IsVisible);
+            Assert.True(view.Assistant.CompactActive);
             Assert.False(trigger.IsEffectivelyVisible);
-            view.Assistant.Close();
+            view.Assistant.DismissCompact();
             await Settle(window, view);
             Assert.True(trigger.IsEffectivelyVisible);
             Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
@@ -113,7 +117,12 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
-            view.ShowNotes(); await Settle(window, view);
+            view.OpenNoteByPath("Tutorial/Comece aqui.md");
+            await Settle(window, view);
+            view.Editor.ToggleContextMode();
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
             var nav = view.Navigation;
             var start = nav.Trigger.TranslatePoint(new Point(28, 28), window)!.Value;
             window.MouseDown(start, MouseButton.Left);
@@ -122,20 +131,20 @@ public sealed partial class HeadlessUiTests
             window.MouseMove(start + new Point(-40, -10));        // a drag opens the menu under the finger
             await Settle(window, view);
             Assert.True(nav.IsOpen);
-            Assert.Equal("Grafos", nav.Highlighted);
+            Assert.Equal("Buscar", nav.Highlighted);
             window.MouseMove(start + new Point(-6, -90));         // up: the Assistente
             Assert.Equal("Assistente", nav.Highlighted);
             window.MouseUp(start + new Point(-6, -90), MouseButton.Left);
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.True(view.Assistant.IsVisible);
-            view.Assistant.Close();
+            Assert.True(view.Assistant.CompactActive);
+            view.Assistant.DismissCompact();
             await Settle(window, view);
 
             // released back on the button: nothing chosen, the menu closes
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(start + new Point(-60, -60));
-            Assert.Equal("Notas", nav.Highlighted);
+            Assert.Equal("Arquivos", nav.Highlighted);
             window.MouseMove(start + new Point(4, 4));
             Assert.Null(nav.Highlighted);
             window.MouseUp(start + new Point(4, 4), MouseButton.Left);
@@ -152,7 +161,8 @@ public sealed partial class HeadlessUiTests
             window.MouseUp(new Point(2, 300), MouseButton.Left);
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.True(view.Explorer.Overlaid);
+            Assert.True(view.Editor.IsVisible);
+            Assert.False(view.Explorer.Overlaid);
             Assert.False(view.Dialogs.IsOpen);
 
             // a plain tap opens and keeps it open (for those who look before choosing)
@@ -186,8 +196,7 @@ public sealed partial class HeadlessUiTests
             view.Editor.SetMode(EditorMode.Visual);
             view.Editor.Focus();
             await Settle(window, view);
-            var chip = view.Editor.GetLogicalDescendants().OfType<Button>()
-                .Single(b => Name(b).StartsWith("Modo edição:", StringComparison.Ordinal));
+            var chip = Named(view.Editor, "Leitura");
             foreach (var width in new[] { 320.0, 360.0, 412.0 })
             {
                 window.Width = width;
@@ -195,7 +204,7 @@ public sealed partial class HeadlessUiTests
                 Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
                 Assert.True(view.Navigation.Trigger.IsEffectivelyVisible);
                 Assert.True(chip.IsEffectivelyVisible);
-                Assert.Equal(Dock.Right, DockPanel.GetDock(chip));
+                Assert.True(chip.Bounds.Height >= 48);
                 // the menu floats above the editor's bottom controls: the toolbar's last button stays uncovered too
                 var navTop = view.Navigation.Trigger.TranslatePoint(new Point(0, 0), window)!.Value.Y + view.Navigation.Trigger.Bounds.Height;
                 Assert.True(navTop <= window.Bounds.Height - view.Editor.BottomChrome + 1, $"{navTop} / {view.Editor.BottomChrome}");
@@ -208,13 +217,13 @@ public sealed partial class HeadlessUiTests
                 Assert.True(readRect.X >= 0 && readRect.Right <= width);
                 chip.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Assert.True(view.Editor.ReadOnly);
-                chip.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Click(Named(view.Editor, "Edição"));
                 Assert.False(view.Editor.ReadOnly);
             }
 
             window.Width = 1100;
             await Settle(window, view);
-            Assert.Equal(Dock.Right, DockPanel.GetDock(chip));
+            Assert.False(chip.IsEffectivelyVisible);
             Assert.False(view.Navigation.IsEffectivelyVisible);
             return true;
         }
@@ -257,7 +266,7 @@ public sealed partial class HeadlessUiTests
                     var bottom = view.Editor.GetVisualDescendants().OfType<Button>()
                         .Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0 && At(b).Bottom > h - view.Editor.BottomChrome - 8)
                         .ToList();
-                    Assert.Contains(chip, bottom);
+                    Assert.Contains(view.Editor.MobileModes ? Named(view.Editor, "Leitura") : chip, bottom);
                     foreach (var f in floating)
                     {
                         var fr = At(f);
@@ -285,20 +294,18 @@ public sealed partial class HeadlessUiTests
             view.Editor.Open(new CityNote("Tutorial/Comece aqui.md", TutorialNotes.Load().First(n => n.Path == "Tutorial/Comece aqui.md").Content));
             await Settle(window, view);
             var nav = view.Navigation;
-            Assert.False(nav.Trigger.IsEffectivelyVisible);
+            Assert.True(nav.Trigger.IsEffectivelyVisible);
             var more = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Pastas");
+            ClickButtonWithText(view.Dialogs, "Arquivos");
             await Settle(window, view);
             Assert.True(view.NotesOverEditor);          // the notes come over the note, which stays open behind
             Assert.True(view.Editor.IsVisible);
             Assert.True(view.HandleSystemBack());
             Assert.False(view.NotesOverEditor);
             await Settle(window, view);
-            Assert.False(nav.Trigger.IsEffectivelyVisible);
-            Click(more);
-            await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Editar fonte");
+            Assert.True(nav.Trigger.IsEffectivelyVisible);
+            Click(view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Name(b) == "Fonte"));
             await Settle(window, view);
             Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
             view.Editor.SetMode(EditorMode.Visual);
@@ -309,7 +316,7 @@ public sealed partial class HeadlessUiTests
             window.Width = 1100;
             await Settle(window, view);
             Assert.False(nav.IsEffectivelyVisible);
-            Assert.True(view.AssistantLauncher.IsEffectivelyVisible);
+            Assert.True(view.AssistantLauncher.IsEffectivelyVisible, $"size={view.Bounds.Width} launcher={view.AssistantLauncher.IsVisible} selected={view.Editor.SelectedEditChrome} notes={view.NotesOverEditor} editor={view.Editor.IsVisible}");
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Grafos" && t.IsEffectivelyVisible);   // the rail
             return true;
         }

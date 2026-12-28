@@ -21,12 +21,12 @@ public sealed partial class HeadlessUiTests
             var view = new MainView { Messages = inbox };
             var window = new Window { Width = 390, Height = 780, Content = view };
             window.Show();
-            Task? menu = null;
+
             try
             {
                 await view.LoadAsync([]);
-                view.ShowNotes();
-                menu = view.ShowNotesMenuAsync();
+                await Settle(window, view);
+                Click(Named(view.Workspace, "Ferramentas"));
                 await Until(() => HasText("Mensagens"));
                 ClickButtonWithText(view.Dialogs, "Mensagens");
                 await Until(() => HasText("Conversa A"));
@@ -59,7 +59,7 @@ public sealed partial class HeadlessUiTests
                 while (!predicate())
                 {
                     Dispatcher.UIThread.RunJobs();
-                    if (menu?.IsFaulted == true) await menu;
+
                     if (deadline.IsCancellationRequested)
                         throw new TimeoutException("Painel: " + string.Join(" | ",
                             view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text))
@@ -193,8 +193,7 @@ public sealed partial class HeadlessUiTests
             try
             {
                 await view.LoadAsync([]);
-                view.ShowNotes();
-                var menu = view.ShowNotesMenuAsync();
+                var menu = view.ShowWorkspaceToolsAsync();
                 T? Find<T>(string name) where T : Control =>
                     view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
                 async Task Until(Func<bool> ready)
@@ -283,8 +282,7 @@ public sealed partial class HeadlessUiTests
             try
             {
                 await view.LoadAsync([]);
-                view.ShowNotes();
-                var menu = view.ShowNotesMenuAsync();
+                var menu = view.ShowWorkspaceToolsAsync();
                 T? Find<T>(string name) where T : Control =>
                     view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
                 async Task Until(Func<bool> ready)
@@ -352,8 +350,7 @@ public sealed partial class HeadlessUiTests
             try
             {
                 await view.LoadAsync([]);
-                view.ShowNotes();
-                var menu = view.ShowNotesMenuAsync();
+                var menu = view.ShowWorkspaceToolsAsync();
                 T? Find<T>(string name) where T : Control =>
                     view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
                 async Task Until(Func<bool> ready)

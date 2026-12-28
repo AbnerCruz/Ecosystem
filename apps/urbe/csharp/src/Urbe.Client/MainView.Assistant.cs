@@ -72,14 +72,14 @@ public sealed partial class MainView : IAssistantApp
         _stage.Children.Add(_assistantMini);
         _stage.Children.Add(Ui.UrbeMotion.Pressable(_assistantLauncher));
 
-        // the same destinations as the rail; the Assistente first, straight up from the thumb
+        // Three thumb targets, reachable either by tapping twice or marking a direction.
         _radial = new Ui.RadialNav(
         [
-            new("Assistente", UrbeTheme.Icons.Assistant, "Assistente", OpenAssistantFromLauncher),
-            new("Notas", UrbeTheme.Icons.Notes, "Notas e pastas do vault", () => _ = GoToNotesAsync()),
-            new("Estudo", UrbeTheme.Icons.Book, "Site, vídeo ou livro ao lado da nota", () => _ = StartStudyAsync()),
-            new("Grafos", UrbeTheme.Icons.Layers, "Grafos: criar, conectar e navegar no vault", () => _ = ShowGraphsHomeAsync())
-        ]) { ZIndex = 20 };   // over the Notes drawer, like the launcher
+            new("Assistente", UrbeTheme.Icons.Assistant, "Assistente da nota", OpenAssistantFromLauncher),
+            new("Arquivos", UrbeTheme.Icons.Folder, "Abrir arquivos", ShowNotesOverEditor),
+            new("Buscar", UrbeTheme.Icons.Search, "Buscar na nota", Editor.FindBar.Open)
+        ]) { ZIndex = 20 };
+        Editor.FindBar.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) UpdateFloatingNav(); };
         _radial.SetActive(ActiveDestination);
         _stage.Children.Add(_radial);
         Editor.BottomChromeChanged += UpdateRadialLift;
@@ -116,11 +116,12 @@ public sealed partial class MainView : IAssistantApp
             // the Explorer's selection bar has every action at the bottom: nothing floats over it
             && !(Explorer.IsVisible && Explorer.Selecting);
         // nor beside the contextual panel: it has its own Fechar and Abrir conversa
-        _assistantLauncher.IsVisible = free && !phone && Editor.IsVisible && Editor.SelectedEditChrome && !_assistantMini.IsVisible && !Workspace.NavigationDrawerOpen && !Explorer.Overlaid;
+        _assistantLauncher.IsVisible = free && !phone && Editor.IsVisible && Editor.SelectedEditChrome && !_assistantMini.IsVisible && !Explorer.Overlaid;
         if (_radial is null) return;
         // while writing (keyboard up) the menu would float over the text: it comes back when the block closes
         // nor while the contextual panel is open: it has its own close, and the button would cover its send
-        _radial.IsVisible = free && phone && !Editor.Writing && !_assistantMini.IsVisible && !Workspace.NavigationDrawerOpen && (Explorer.Overlaid && !Editor.IsVisible || Editor.IsVisible && Editor.SelectedEditChrome && !Explorer.Overlaid);
+        _radial.IsVisible = free && phone && !Editor.Writing && !_assistantMini.IsVisible && Editor.IsVisible &&
+            !Editor.FindBar.IsVisible && !Editor.ShowingEarly && !Explorer.Overlaid && !GraphOpen && !Editor.Pinned.IsVisible;
         if (!_radial.IsVisible) _radial.Close();
     }
 

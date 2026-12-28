@@ -1,3 +1,21 @@
+### 2026-12-28 UTC — Codex — Numa móvel · modos e atalhos da nota
+
+- UC-37, UC-69, CST-043, CST-143, DEC-0045 e ADD-0030. Os três revisores apontaram a necessidade de uma troca explícita de modo, de alcance com uma mão e de proteção da seleção. Leitura, Edição e Fonte ficam na base do editor Markdown. O radial abre por toque ou arrasto e cede espaço à escrita. A busca respeita a proteção contra alteração.
+- Inventário do cliente e da entrada Android. O registro de teclado e toques e a sondagem manual de provedor exigem diagnóstico interno explícito. A preferência antiga não reabre o registro. O estado dos arquivos, as referências da nota e o relatório local após erro continuam disponíveis para recuperação.
+- Roteiro com cofre sintético em Avalonia Headless. Validar em Android o comportamento do teclado, a seleção por alças, a leitura por TalkBack e a rotação. Sem mudança de versão, Sync, dados, publicação ou ativação.
+
+### 2026-12-28 UTC — Codex — Numa móvel · ícones e menus
+
+- UC-83, UC-84, UC-85, DEC-0053 e ADD-0030. Após a revisão do titular e três leituras independentes das 12 telas, a pasta abre Arquivos e a grade de nove pontos abre Ferramentas. Mapas livres e Conexões distinguem a edição de grafos da Constelação. Mensagens continua condicionada à conta.
+- CST-010, RM-F6-05 e REQ-086. Busca preservada nos seletores. Menus fixos sem teclado automático, lixeira explícita, rótulos acessíveis e estado local neutro. Caminho completo em Dados do aplicativo. A recuperação de sincronização continua no primeiro nível do editor.
+- Validação focal com Avalonia Headless e dados sintéticos. Revisão visual no laboratório privado. Sem alteração de versão, persistência, credenciais, Sync ou distribuição.
+
+### 2026-12-28 UTC — Codex — Numa móvel · Home, árvore e editor
+
+- UC-83, UC-84, UC-85, DEC-0053, ADD-0030 e CST-010. Por orientação do titular, o botão esquerdo abre Arquivos, a Home reúne busca e filtros, e a barra móvel contém Início, criação e Conta. Um único acesso textual a Ferramentas substitui a gaveta de atalhos. Estudo fica no contexto da nota.
+- RM-F6-05 e REQ-086. Revisão independente de hierarquia, clareza e valor de uso. Nomes acessíveis, alvos principais de 48 DIP, retorno da busca ao projeto e confirmação do destino por pasta. Mantido o gesto radial contextual do editor fora da escrita.
+- Prova focal no MainView com Avalonia Headless, cofre temporário e conta sintética para o teste de disponibilidade de Mensagens. Pendentes revisão visual do titular e validação em dispositivo. Este lote local não altera versão, armazenamento, autorização, Sync ou distribuição.
+
 ### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · cancelar o próprio pedido
 
 - Em Mensagens, a opção de cancelar aparece junto ao andamento de um pedido ativo quando o contrato e o serviço a oferecem. O usuário pode manter o pedido ou confirmar. O rascunho permanece e a leitura de estado resolve a perda da resposta sem repetir o cancelamento.

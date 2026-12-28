@@ -114,11 +114,12 @@ public sealed partial class MainView
 
     private string AccountStorageDescription()
     {
-        string location = _vault?.VaultDisplayPath ?? (_snapshot == null ? "Nenhuma pasta escolhida" : "Pasta disponível neste aparelho");
-        return (Workspace.AccountStatus ?? "Somente local") + "\nPasta: " + location + "\n" +
-            (_accountTables is { } session && Current(session)
-                ? "Notas, anexos e tabelas da conta sincronizam automaticamente. Sem internet, suas alterações ficam neste aparelho até o envio ser confirmado."
-                : "Os arquivos desta pasta são locais. Conecte a Conta Abi uma vez para preparar o cofre da conta. Arquivos já existentes não são enviados sem sua escolha.");
+        var folder = _vault?.VaultName ?? (_snapshot == null ? "Sem pasta" : "Neste aparelho");
+        var status = Workspace.AccountStatus ?? "Somente local";
+        var scope = _accountTables is { } session && Current(session)
+            ? "Sincronização automática da conta."
+            : "Envio só com sua autorização.";
+        return $"{status} · {folder}\n{scope}";
     }
 
     private bool ActivationMatches(PendingActivation pending) =>

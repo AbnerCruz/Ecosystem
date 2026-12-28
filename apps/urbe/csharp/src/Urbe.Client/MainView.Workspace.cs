@@ -91,6 +91,6 @@ public sealed partial class MainView
             "\nLigações: " + links +
             (state is not null ? "\nGravação: " + state + (_lastSavedAt is { } at ? " (" + at.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) + ")" : "") : "") +
             "\nVersão: " + AppVersion;
-        await Dialogs.AlertAsync(issues.Count == 0 ? "Tudo certo" : "Diagnóstico", message);
+        await Dialogs.AlertAsync(issues.Count == 0 ? "Tudo certo" : "Estado dos arquivos", message);
     }
 }

@@ -40,12 +40,9 @@ public sealed partial class HeadlessUiTests
             var title = view.Editor.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Um título de nota bastante comprido para o cabeçalho");
             Assert.True(title.Bounds.Width >= 70, "title width " + title.Bounds.Width);   // it had none
             // Fonte remains available in the contextual note menu, and title/plugin retain their space.
-            var more = view.Editor.GetVisualDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
-            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Editar fonte"); await Settle(window, view);
+            Click(view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Name(b) == "Fonte")); await Settle(window, view);
             Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
-            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Visual"); await Settle(window, view);
+            Click(Named(view.Editor, "Edição")); await Settle(window, view);
             Assert.Equal(EditorMode.Visual, view.Editor.Mode);
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Settle(window, view);

@@ -1,10 +1,12 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.97
+**Versão canônica preparada:** 2.0.0-beta.98
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
+- No celular, abra os arquivos pela pasta e as ferramentas pela grade. Use o **+** para criar uma nota ou projeto e **Conta** para gerenciar seus arquivos.
+- Na nota, alterne entre **Leitura**, **Edição** e **Fonte** na barra inferior. Toque no menu radial para buscar na nota, abrir os arquivos ou chamar o Assistente. Em Leitura, a busca mantém o texto protegido.
 - Na edição com Conta Abi, se o serviço permitir, toque em **Ver andamento** para cancelar um pedido seu ainda em execução. Você confirma a ação antes do envio. As mensagens e notas já criadas permanecem.
 - Em Mensagens, com a Conta Abi conectada, a conversa aberta busca novas respostas. Depois de tocar em **Ver andamento**, você também acompanha o progresso dos seus pedidos nessa conversa.
 - Na edição com Conta Abi, se a conexão cair antes do envio em Mensagens, você ainda pode editar o texto. Se faltar a confirmação, tentar de novo reaproveita o mesmo pedido.
