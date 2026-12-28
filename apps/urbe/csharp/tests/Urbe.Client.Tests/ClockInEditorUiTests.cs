@@ -42,7 +42,7 @@ public sealed partial class HeadlessUiTests
             // Fonte remains available in the contextual note menu, and title/plugin retain their space.
             var more = view.Editor.GetVisualDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Editar fonte"); await Settle(window, view);
+            ClickButtonWithText(view.Dialogs, "Editar Markdown"); await Settle(window, view);
             Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
             ClickButtonWithText(view.Dialogs, "Visual"); await Settle(window, view);

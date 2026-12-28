@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — Numa móvel · ícones e menus
+
+- UC-83, UC-84, UC-85, DEC-0053 e ADD-0030. Após a revisão do titular e três leituras independentes das 12 telas, a pasta abre Arquivos e a grade de nove pontos abre Ferramentas. Mapas livres e Conexões distinguem a edição de grafos da Constelação. Mensagens continua condicionada à conta.
+- CST-010, RM-F6-05 e REQ-086. Busca preservada nos seletores. Menus fixos sem teclado automático, lixeira explícita, rótulos acessíveis e estado local neutro. Caminho completo em Dados do aplicativo. A recuperação de sincronização continua no primeiro nível do editor.
+- Validação focal com Avalonia Headless e dados sintéticos. Revisão visual no laboratório privado. Sem alteração de versão, persistência, credenciais, Sync ou distribuição.
+
 ### 2026-12-28 UTC — Codex — Numa móvel · Home, árvore e editor
 
 - UC-83, UC-84, UC-85, DEC-0053, ADD-0030 e CST-010. Por orientação do titular, o botão esquerdo abre Arquivos, a Home reúne busca e filtros, e a barra móvel contém Início, criação e Conta. Um único acesso textual a Ferramentas substitui a gaveta de atalhos. Estudo fica no contexto da nota.

@@ -1759,7 +1759,7 @@ public sealed class EditorOverlay : Grid
 
     internal bool HasContextMode => _note is not null && (CanVisual(_note.Path) || IsHtml);
     internal bool HasContextProperties => IsMarkdown;
-    internal string ContextModeLabel => IsHtml ? (_live ? "Ver código" : "Ver prévia") : Mode == EditorMode.Visual ? "Editar fonte" : "Visual";
+    internal string ContextModeLabel => IsHtml ? (_live ? "Ver código" : "Ver prévia") : Mode == EditorMode.Visual ? "Editar Markdown" : "Visual";
     internal void ToggleContextMode() { SetSelectedEditing(); if (IsHtml) SetLive(!_live); else SetMode(Mode == EditorMode.Visual ? EditorMode.Fonte : EditorMode.Visual); }
     internal void ToggleContextProperties()
     {
@@ -2225,7 +2225,7 @@ public sealed class EditorOverlay : Grid
         _shownSaveState = state;
         (string color, double opacity, string tip) = state switch
         {
-            "saved" => (C.Success, .7, GetNoteSyncState is null ? "Salvo e verificado no vault" : "Salvo e verificado neste aparelho"),
+            "saved" => (C.TextSecondary, .9, "Salvo e verificado neste aparelho"),
             "pending" => (C.Warning, .9, "Alterações sendo salvas"),
             "error" => (C.Danger, 1.0, "Erro ao salvar: " + _saveError),
             _ => (C.TextTertiary, .8, "Prévia: não grava no vault")

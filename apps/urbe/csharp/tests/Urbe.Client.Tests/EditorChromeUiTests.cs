@@ -115,7 +115,7 @@ public sealed partial class HeadlessUiTests
     }
     private static async Task OpenFullEditorActionSheetAsync(MainView view)
     {
-        ClickButtonWithText(view.Dialogs, "Ações da nota");
+        ClickButtonWithText(view.Dialogs, "Mais opções");
         await UiWait.UntilAsync(() => view.ActionSheet.IsOpen, "ações da nota", 4000, () => Dispatcher.UIThread.RunJobs());
     }
 }

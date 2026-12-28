@@ -175,6 +175,10 @@ public static class UrbeTheme
         // City, Notes and Assistant (sparkle): ui/icons.js of the 1.8.4, exactly
         public const string City = "M3 21h18 M5 21V9l5-3v15 M10 21V4l9 4v13 M13 10h3M13 14h3M13 18h3";
         public const string Notes = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6M9 17h4";
+        public const string SortNotes = "M3 5h12 M3 11h9 M3 17h6 M18 5v14 M14 15l4 4 4-4";
+        public const string Tools = "M5 5h.1 M12 5h.1 M19 5h.1 M5 12h.1 M12 12h.1 M19 12h.1 M5 19h.1 M12 19h.1 M19 19h.1";
+        public const string MindMap = "M2 9h7v6H2z M15 3h7v6h-7z M15 15h7v6h-7z M9 12h3 M15 6h-3v12h3";
+        public const string Flashcards = "M3 7h15v13H3z M6 4h15v13 M7 12h7 M7 15h4";
         public const string Assistant = "M12 3.5l1.9 5 5.1 1.9-5.1 1.9-1.9 5-1.9-5L5 10.4l5.1-1.9z M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z";
         public const string Search = "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M20 20l-4-4";
         // UC-56: microphone of the quick voice note

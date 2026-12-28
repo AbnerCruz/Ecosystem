@@ -17,11 +17,11 @@ public sealed partial class MainView
                 if (ReferenceEquals(documents, Documents) && !StillReading()) ShowTypedData();
                 return Task.CompletedTask;
             }));
-        items.Add(new("Grafos", UrbeTheme.Icons.Layers, "Desenhar e editar mapas livres", Run: ShowGraphsHomeAsync));
-        items.Add(new("Constelação", UrbeTheme.Icons.Connections, "Explorar as conexões entre notas", Run: () => ShowConstellationAsync()));
-        items.Add(StudyCardsItem());
-        items.Add(PublicationsItem());
-        return Dialogs.MenuAsync("Ferramentas", items);
+        items.Add(new("Mapas livres", UrbeTheme.Icons.MindMap, "Desenhar ou editar grafos", Run: ShowGraphsHomeAsync));
+        items.Add(new("Conexões", UrbeTheme.Icons.Connections, "Explorar as notas na Constelação", Run: () => ShowConstellationAsync()));
+        items.Add(StudyCardsItem() with { Icon = UrbeTheme.Icons.Flashcards });
+        items.Add(PublicationsItem() with { Icon = UrbeTheme.Icons.Book });
+        return Dialogs.ToolsAsync(items);
     }
 
     private Task ShowWorkspaceCreateAsync()
@@ -32,7 +32,7 @@ public sealed partial class MainView
         {
             new("Nota", UrbeTheme.Icons.File, folder.Length > 0 ? NotesWhere(folder) : null, Run: () => CreateNoteInNotesAsync(folder: folder)),
             new("Projeto", UrbeTheme.Icons.Folder, folder.Length > 0 ? "Na raiz" : null, Run: () => CreateProjectAsync()),
-            new("Modelos", UrbeTheme.Icons.Page, "Começar uma nota pronta para editar", Run: () => ShowWorkspaceTemplatesAsync(folder))
+            new("Modelos", UrbeTheme.Icons.Page, folder.Length > 0 ? NotesWhere(folder) : null, Run: () => ShowWorkspaceTemplatesAsync(folder))
         };
         if (QuickVoiceItem() is { } voice) items.Add(voice);
         return Dialogs.MenuAsync("Criar", items);
@@ -75,8 +75,8 @@ public sealed partial class MainView
             NoteTemplateEngine.Fill(template.Content, name, DateTime.Now)), syncGeneratedNote: true);
     }
 
-    private DialogItem PortableRecovery() => new("Recuperar tabelas de arquivo .numa", UrbeTheme.Icons.Restore,
-        "Recupera dados em uma pasta local vazia, sem sincronizar automaticamente.", Run: RecoverPortableTablesAsync);
+    private DialogItem PortableRecovery() => new("Restaurar tabelas (.numa)", UrbeTheme.Icons.Restore,
+        "Pasta vazia, sem sincronização automática.", Run: RecoverPortableTablesAsync);
 
     internal Task ShowWorkspaceAccountAsync()
     {
@@ -91,20 +91,20 @@ public sealed partial class MainView
         if (_workspace is not null) tables = [.. tables.Skip(1)];
 #endif
         items.AddRange(tables);
-        items.Add(new("Dados do aplicativo", UrbeTheme.Icons.Storage, "O que o Numa guarda e onde", Run: ShowAppDataAsync));
+        items.Add(new("Dados do aplicativo", UrbeTheme.Icons.Storage, Run: ShowAppDataAsync));
         if (_vault is not null)
         {
             items.Add(new("Importar arquivos", UrbeTheme.Icons.Upload, Workspace.Folder.Length > 0 ? NotesWhere(Workspace.Folder) : null, Run: () => ImportAsync(Workspace.Folder)));
             items.Add(new("Exportar tudo (.zip)", UrbeTheme.Icons.Download, Run: ExportAsync));
-            items.Add(new("Pasta do Numa no dispositivo", UrbeTheme.Icons.Storage, Run: OpenVaultAsync));
+            items.Add(new("Trocar pasta", UrbeTheme.Icons.Folder, Run: OpenVaultAsync));
         }
         if (CanRecoverPortableTables) items.Add(PortableRecovery());
         if (BackupRestoreItem() is { } restore) items.Add(restore);
         items.Add(new("Configurações", UrbeTheme.Icons.Settings, Run: () => ShowSettingsAsync(fromAccount: true)));
 #if NUMA_IDENTITY_PILOT
-        return Dialogs.MenuAsync("Conta e arquivos", items, AccountStorageDescription());
+        return Dialogs.MenuAsync("Conta e arquivos", items, AccountStorageDescription(), searchable: false);
 #else
-        return Dialogs.MenuAsync("Conta e arquivos", items, "Arquivos locais neste dispositivo");
+        return Dialogs.MenuAsync("Conta e arquivos", items, "Somente local", searchable: false);
 #endif
     }
 }

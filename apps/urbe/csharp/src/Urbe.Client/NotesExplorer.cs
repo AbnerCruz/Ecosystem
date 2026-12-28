@@ -29,7 +29,7 @@ public sealed class NotesExplorer : Border
     private readonly Border _searchBox;
     private readonly TextBox _search = new()
     {
-        PlaceholderText = "Nome ou caminho",
+        PlaceholderText = "Nome ou caminho", PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text),
         FontSize = UrbeTokens.Type.Body.Size,
         FontWeight = FontWeight.Medium,
         Background = Brushes.Transparent,
@@ -846,12 +846,12 @@ public sealed class NotesExplorer : Border
                  })
         {
             var section = id;
-            var counter = new TextBlock { Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center };
+            var counter = new TextBlock { IsVisible = count > 0, Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), VerticalAlignment = VerticalAlignment.Center };
             var row = new Button
             {
                 Content = RowFrame(icon, label, null, false, false, counter), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(12), Padding = RowPadding(0), HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, MinHeight = 44
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, MinHeight = 48
             };
             Avalonia.Automation.AutomationProperties.SetName(row, label);
             row.Click += (_, _) => { if (TouchIntent.IsIntended(row)) SectionRequested?.Invoke(section); };
@@ -926,10 +926,7 @@ public sealed class NotesExplorer : Border
         ToolTip.SetTip(more, "Opções da pasta");
         Avalonia.Automation.AutomationProperties.SetName(more, "Opções de " + folder);
         more.Click += (_, e) => { e.Handled = true; OpenFolderMenu(folder); };
-        var caret = UrbeTheme.Icon(UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text3, 1.8);
-        caret.VerticalAlignment = VerticalAlignment.Center;
-        caret.RenderTransform = open ? new RotateTransform(90) : null;
-        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { more, caret } };
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { more } };
         if (_noteCounts.GetValueOrDefault(folder) is > 0 and var count)
         {
             var counter = new TextBlock
@@ -1174,8 +1171,17 @@ public sealed class NotesExplorer : Border
         var ico = UrbeTheme.Icon(icon, 20, folder ? UrbeTheme.Accent : UrbeTheme.Text3, 1.8);
         ico.VerticalAlignment = VerticalAlignment.Center;
         ico.HorizontalAlignment = HorizontalAlignment.Center;
-        Grid.SetRowSpan(ico, 2);
-        grid.Children.Add(ico);
+        Control leading = ico;
+        if (folder)
+        {
+            var caret = UrbeTheme.Icon(UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text2, 1.8);
+            caret.RenderTransform = open ? new RotateTransform(90) : null;
+            grid.ColumnDefinitions[0].Width = new GridLength(44);
+            leading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+                Spacing = 8, Children = { caret, ico } };
+        }
+        Grid.SetRowSpan(leading, 2);
+        grid.Children.Add(leading);
         var label = new TextBlock
         {
             Text = name,
@@ -1204,14 +1210,6 @@ public sealed class NotesExplorer : Border
             Grid.SetColumn(sub, 1);
             Grid.SetRow(sub, 1);
             grid.Children.Add(sub);
-        }
-        if (folder && trailing is null)
-        {
-            // .ume-caret: 16px chevron, text-3, turned 90° when the folder is open
-            var caret = UrbeTheme.Icon(UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text3, 1.8);
-            caret.VerticalAlignment = VerticalAlignment.Center;
-            caret.RenderTransform = open ? new RotateTransform(90) : null;
-            trailing = caret;
         }
         if (trailing is not null)
         {

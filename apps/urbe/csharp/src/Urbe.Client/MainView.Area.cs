@@ -285,11 +285,11 @@ public sealed partial class MainView
     private IEnumerable<DialogItem> AreaMenuItems(string folder)
     {
         if (folder.Contains('/')) yield break;
-        yield return new("Aparência da caixa", UrbeTheme.Icons.Brush, "Cor, borda e ícone.", Run: () => EditBoxAsync(folder));
+        yield return new("Aparência do projeto", UrbeTheme.Icons.Brush, Run: () => EditBoxAsync(folder));
         var order = Workspace.ProjectOrder;
         int at = order.IndexOf(folder);
-        if (at > 0) yield return new("Mover caixa para antes", UrbeTheme.Icons.ArrowUp, null, Run: () => MoveBoxAsync(folder, -1));
-        if (at >= 0 && at < order.Count - 1) yield return new("Mover caixa para depois", UrbeTheme.Icons.Move, null, Run: () => MoveBoxAsync(folder, 1));
+        if (at > 0) yield return new("Subir na lista de projetos", UrbeTheme.Icons.ArrowUp, null, Run: () => MoveBoxAsync(folder, -1));
+        if (at >= 0 && at < order.Count - 1) yield return new("Descer na lista de projetos", "M12 4v16 M5 13l7 7 7-7", null, Run: () => MoveBoxAsync(folder, 1));
     }
 
     /// <summary>The names of the palette's colours, borders and icons, as the person reads them.</summary>

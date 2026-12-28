@@ -28,7 +28,7 @@ public sealed class WorkspaceView : Grid
     private readonly TextBox _search;
     private readonly Button _sidebar;
     private readonly ScrollViewer _toolsView;
-    private readonly Button _filters, _add, _account;
+    private readonly Button _filters, _add, _account, _home;
     private readonly DockPanel _head;
     private readonly Grid _bottom = new() { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Height = 66 };
     private bool _filtersShown;
@@ -104,20 +104,16 @@ public sealed class WorkspaceView : Grid
         Background = UrbeTheme.Brush(UrbeTheme.Bg);
         RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto");
 
-        _sidebar = HeaderButton(UrbeTheme.Icons.List, "Arquivos");
+        _sidebar = HeaderButton(UrbeTheme.Icons.Folder, "Arquivos");
         _sidebar.Click += (_, _) => SidebarRequested?.Invoke();
-        var shortcuts = Plain(new TextBlock { Text = "Ferramentas", FontSize = UrbeTokens.Type.Footnote.Size,
-            FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
-        shortcuts.MinHeight = 48;
-        shortcuts.Padding = new Thickness(10, 0);
-        shortcuts.VerticalContentAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(shortcuts, "Ferramentas");
+        var shortcuts = HeaderButton(UrbeTheme.Icons.Tools, "Ferramentas");
+        shortcuts.Content = UrbeTheme.Icon(UrbeTheme.Icons.Tools, 24, UrbeTheme.Text, 3.6);
         shortcuts.Click += (_, _) => ToolsRequested?.Invoke();
         var head = _head = new DockPanel { Margin = new Thickness(8, 6, 8, 0), Height = 52 };
         DockPanel.SetDock(_sidebar, Dock.Left);
         DockPanel.SetDock(shortcuts, Dock.Right);
         head.Children.Add(_sidebar);
-        head.Children.Add(Ui.UrbeMotion.Pressable(shortcuts));
+        head.Children.Add(shortcuts);
         // deep inside, the trail shows its end (where you are), not its start cut short
         var crumbs = new ScrollViewer { Content = _crumbs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(4, 0) };
         _crumbs.SizeChanged += (_, _) => crumbs.Offset = new Vector(Math.Max(0, crumbs.Extent.Width - crumbs.Viewport.Width), 0);
@@ -158,7 +154,7 @@ public sealed class WorkspaceView : Grid
         TouchIntent.Attach(_scroll);
         SetRow(_scroll, 3);
         Children.Add(_scroll);
-        var home = Destination(UrbeTheme.Icons.House, "Início");
+        var home = _home = Destination(UrbeTheme.Icons.House, "Início");
         home.Click += (_, _) => Open("");
         _add = HeaderButton(UrbeTheme.Icons.Plus, "Novo");
         _add.Content = UrbeTheme.Icon(UrbeTheme.Icons.Plus, 25, UrbeTheme.AccentInk, 2);
@@ -186,12 +182,7 @@ public sealed class WorkspaceView : Grid
 
     private static Button Destination(string icon, string label)
     {
-        var button = Plain(new StackPanel { Spacing = 2, Children =
-        {
-            UrbeTheme.Icon(icon, 21, UrbeTheme.Text2, 1.8),
-            new TextBlock { Text = label, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
-                HorizontalAlignment = HorizontalAlignment.Center }
-        }});
+        var button = Plain(DestinationContent(icon, label, false));
         button.MinHeight = button.MinWidth = 48;
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -199,6 +190,14 @@ public sealed class WorkspaceView : Grid
         AutomationProperties.SetName(button, label);
         return Ui.UrbeMotion.Pressable(button);
     }
+
+    private static StackPanel DestinationContent(string icon, string label, bool selected) =>
+        new() { Spacing = 2, Children =
+        {
+            UrbeTheme.Icon(icon, 22, selected ? UrbeTheme.Accent : UrbeTheme.Text2, selected ? 2.2 : 1.8),
+            new TextBlock { Text = label, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(selected ? UrbeTheme.Accent : UrbeTheme.Text),
+                HorizontalAlignment = HorizontalAlignment.Center }
+        }};
 
     // Use the same controls and focus targets when the sidebar docks or undocks.
     public bool CompactNavigation
@@ -381,12 +380,19 @@ public sealed class WorkspaceView : Grid
         _laidOutFor = Bounds.Width;
         RenderCrumbs();
         _search.Foreground = UrbeTheme.Brush(UrbeTheme.Text);
-        _search.PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text2);
+        _search.PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text);
         _search.PlaceholderText = Folder.Length == 0 ? "Buscar notas e arquivos" : "Buscar em " + _index.Box(Folder).Name;
         // One creation entry point, scoped to the folder open now. The grouped menu is wired by MainView.
         _body.Children.Clear();
         _treeFolderButtons.Clear(); _treeFileButtons.Clear();
         var query = (_search.Text ?? "").Trim();
+        var atHome = Folder.Length == 0 && query.Length == 0 && _kind is null && _tag is null;
+        if (_home.Tag is not bool selected || selected != atHome)
+        {
+            _home.Tag = atHome;
+            _home.Content = DestinationContent(UrbeTheme.Icons.House, "Início", atHome);
+            AutomationProperties.SetItemStatus(_home, atHome ? "Selecionado" : "");
+        }
         _toolsView.IsVisible = _filtersShown;
         var filtering = _kind is not null || _tag is not null;
         _filters.Background = _filtersShown || filtering ? UrbeTheme.Brush(UrbeTheme.Accent, .18) : Brushes.Transparent;
@@ -421,10 +427,14 @@ public sealed class WorkspaceView : Grid
         _tools.Children.Clear();
         if (_kind is not null || _tag is not null)
             _tools.Children.Add(Chip("Limpar filtros", false, () => { _kind = null; TagFilter = null; }));
-        var order = Chip(_order switch { WorkspaceOrder.Name => "Ordem: nome", WorkspaceOrder.Created => "Ordem: criação", _ => "Ordem: recentes" }, false,
+        var order = Chip(_order switch { WorkspaceOrder.Name => "Nome", WorkspaceOrder.Created => "Criação", _ => "Recentes" }, false,
             () => Order = _order switch { WorkspaceOrder.Recent => WorkspaceOrder.Name, WorkspaceOrder.Name => WorkspaceOrder.Created, _ => WorkspaceOrder.Recent });
         AutomationProperties.SetName(order, "Ordem");
         AutomationProperties.SetItemStatus(order, ((TextBlock)order.Content!).Text);
+        var caption = (TextBlock)order.Content!;
+        order.Content = null;
+        order.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6,
+            Children = { UrbeTheme.Icon(UrbeTheme.Icons.SortNotes, 16, UrbeTheme.Text2), caption } };
         _tools.Children.Add(order);
         var view = HeaderButton(_asList ? "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" : UrbeTheme.Icons.List, _asList ? "Ver em grade" : "Ver em lista");
         view.Click += (_, _) => AsList = !_asList;

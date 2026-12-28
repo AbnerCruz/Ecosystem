@@ -299,7 +299,7 @@ public sealed partial class HeadlessUiTests
             Assert.False(nav.Trigger.IsEffectivelyVisible);
             var more = view.Editor.GetLogicalDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais ações");
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Pastas");
+            ClickButtonWithText(view.Dialogs, "Arquivos");
             await Settle(window, view);
             Assert.True(view.NotesOverEditor);          // the notes come over the note, which stays open behind
             Assert.True(view.Editor.IsVisible);
@@ -309,7 +309,7 @@ public sealed partial class HeadlessUiTests
             Assert.False(nav.Trigger.IsEffectivelyVisible);
             Click(more);
             await Settle(window, view);
-            ClickButtonWithText(view.Dialogs, "Editar fonte");
+            ClickButtonWithText(view.Dialogs, "Editar Markdown");
             await Settle(window, view);
             Assert.Equal(EditorMode.Fonte, view.Editor.Mode);
             view.Editor.SetMode(EditorMode.Visual);

@@ -498,7 +498,7 @@ public sealed partial class HeadlessUiTests
                 await Settle(window, view);
                 Click(Named(view.Workspace, "Ferramentas"));
                 await Settle(window, view);
-                ClickButtonWithText(view.Dialogs, "Constelação");
+                ClickButtonWithText(view.Dialogs, "Conexões");
                 for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(view.SkyPanel.IsVisible);
                 var kept = Read();
@@ -887,7 +887,7 @@ public sealed partial class HeadlessUiTests
                         Assert.True(view.HandleSystemBack()); await Settle(window, view);
                         Assert.False(view.Editor.Properties.IsVisible);
                         Click(VisibleNamed(view.Editor, "Mais ações")); await Settle(window, view);
-                        ClickButtonWithText(view.Dialogs,"Editar fonte"); await Settle(window,view);
+                        ClickButtonWithText(view.Dialogs,"Editar Markdown"); await Settle(window,view);
                         Assert.Equal(EditorMode.Fonte,view.Editor.Mode);
                         view.Editor.Editor.Text += "\n\nRevisão final Abi.\n";
                         var saved = await ReadWhenWritten(Path.Combine(pesquisa, "Referências", "Leituras.md"), text => text.Contains("Revisão final Abi."));
@@ -896,7 +896,7 @@ public sealed partial class HeadlessUiTests
                         view.Editor.Editor.CaretIndex=9; view.Editor.Editor.SelectionStart=3; view.Editor.Editor.SelectionEnd=9;
                         var before=view.Editor.Editor.Text; var caretBefore=view.Editor.Editor.CaretIndex; var selectionStart=view.Editor.Editor.SelectionStart; var selectionEnd=view.Editor.Editor.SelectionEnd;
                         Click(VisibleNamed(view.Editor,"Mais ações")); await Settle(window,view);
-                        ClickButtonWithText(view.Dialogs,"Pastas"); await Settle(window,view);
+                        ClickButtonWithText(view.Dialogs,"Arquivos"); await Settle(window,view);
                         Assert.True(view.NotesOverEditor); Snapshot(window,snap("navegacao"));
                         for(int i=0;i<3 && view.NotesOverEditor;i++){Assert.True(view.HandleSystemBack()); await Pump(30);}
                         Assert.False(view.NotesOverEditor); Assert.Equal(before,view.Editor.Editor.Text); Assert.Equal(caretBefore,view.Editor.Editor.CaretIndex); Assert.Equal(selectionStart,view.Editor.Editor.SelectionStart); Assert.Equal(selectionEnd,view.Editor.Editor.SelectionEnd);

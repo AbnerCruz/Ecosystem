@@ -74,12 +74,12 @@ public sealed partial class HeadlessUiTests
             view.FilePreview.Close();
             await Settled();
 
-            // the "⋯" of a folder: its options, and Nova nota aqui creates the note in it
+            // the "⋯" of a folder: its options, and Nova nota creates the note in it
             Assert.True(e.OpenFolderMenu("Bairro"));
             Dispatcher.UIThread.RunJobs();
             var options = view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-            foreach (var o in new[] { "Nova nota aqui", "Nova subpasta", "Renomear", "Mover para", "Mover para a lixeira" }) Assert.Contains(o, options);
-            ClickButtonWithText(view.Dialogs, "Nova nota aqui");
+            foreach (var o in new[] { "Nova nota", "Nova subpasta", "Renomear", "Mover para", "Mover para a lixeira" }) Assert.Contains(o, options);
+            ClickButtonWithText(view.Dialogs, "Nova nota");
             await Settled();
             view.Dialogs.GetVisualDescendants().OfType<TextBox>().Single().Text = "Lá";
             ClickButtonWithText(view.Dialogs, "Criar nota");

@@ -58,6 +58,9 @@ public sealed partial class HeadlessUiTests
                     await Tap(Buttons(view).Single(b => b.Content as string == "Entendi"));
                     Assert.Null(view.TipShown);
                 }
+                var launcher = Find(home, "Ferramentas");
+                Assert.IsType<Viewbox>(launcher.Content);
+                Assert.True(launcher.Bounds.Width >= 48 && launcher.Bounds.Height >= 48);
                 Snapshot(window, "01-inicio.png");
                 await Tap(Find(home, "Arquivos"));
                 Assert.True(view.NotesOverEditor);
@@ -68,7 +71,9 @@ public sealed partial class HeadlessUiTests
                 Assert.True(view.Explorer.IsExpanded("Estudos"));
                 Snapshot(window, "02-arquivos.png");
                 await Tap(Find(view.Explorer, "Opções de Estudos"));
-                await UntilDialogSays(view, "Nova nota aqui");
+                await UntilDialogSays(view, "Nova nota");
+                Assert.Empty(view.Dialogs.GetVisualDescendants().OfType<TextBox>());
+                Assert.True(Centre(Find(view.Dialogs, "Mover para a lixeira"), window).Y < 800);
                 Snapshot(window, "03-pasta.png");
                 await Back();
                 await Tap(Find(view.Explorer, "Mais opções"));
@@ -78,16 +83,23 @@ public sealed partial class HeadlessUiTests
                 await Tap(Find(view.Explorer, "Fechar"));
                 Assert.False(view.NotesOverEditor);
                 foreach (var (label, title, shot) in new[] { ("Novo", "Criar", "04-criar.png"),
-                    ("Ferramentas", "Grafos", "05-ferramentas.png"), ("Conta", "Conta e arquivos", "06-conta.png") })
+                    ("Ferramentas", "Mapas livres", "05-ferramentas.png"), ("Conta", "Conta e arquivos", "06-conta.png") })
                 {
                     await Tap(Find(home, label));
                     await UntilDialogSays(view, title);
                     if (label == "Ferramentas")
                     {
                         Assert.DoesNotContain(Buttons(view.Dialogs), b => AutomationProperties.GetName(b) is "Estudo" or "Mensagens");
-                        foreach (var tool in new[] { "Assistente", "Tabelas", "Grafos", "Constelação", "Publicações", "Flashcards" })
-                            Find(view.Dialogs, tool);
+                        foreach (var tool in new[] { "Assistente", "Tabelas", "Mapas livres", "Conexões", "Publicações", "Flashcards" })
+                        {
+                            var tile = Find(view.Dialogs, tool);
+                            Assert.Single(tile.GetVisualDescendants().OfType<Viewbox>());
+                            Assert.Equal(tool, Assert.Single(tile.GetVisualDescendants().OfType<TextBlock>()).Text);
+                            Assert.True(tile.Bounds.Height >= 48);
+                        }
                     }
+                    if (label == "Conta")
+                        Assert.DoesNotContain(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains(dir) == true);
                     Snapshot(window, shot);
                     if (label == "Conta")
                     {
@@ -121,7 +133,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal("Estudos/Leituras.md", view.Editor.Current?.Path);
                 Snapshot(window, "09-nota.png");
                 await Tap(Find(view.Editor, "Mais ações"));
-                await UntilDialogSays(view, "Estudo");
+                await UntilDialogSays(view, "Fixar referência");
                 Snapshot(window, "11-acoes.png");
                 await Back();
                 await view.Editor.BackAsync();
