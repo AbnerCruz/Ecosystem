@@ -470,7 +470,7 @@ public static partial class AppDocs
 
         ## Conectar um modelo
 
-        Nas configurações do Assistente, **+ Adicionar provedor**: OpenRouter, Anthropic, OpenAI, Google Gemini, Ollama (local) ou um servidor compatível com OpenAI. Cole a chave, toque em **Testar** e escolha o modelo. As chaves ficam salvas só neste aparelho e vão direto para o provedor.
+        Nas configurações do Assistente, **+ Adicionar provedor**: OpenRouter, Anthropic, OpenAI, Google Gemini, Ollama (local) ou um servidor compatível com OpenAI. Cole a chave e escolha o modelo. As chaves ficam salvas só neste aparelho e vão direto para o provedor.
 
         ## Pedir
 
@@ -652,6 +652,6 @@ public static partial class AppDocs
 
         **A barra do editor e o menu /:** Configurações → **Barra do editor e menu /** abre `Personalização/editor.json`, com a lista `barra` (os botões, na ordem; `|` separa) e a lista `menu` (os itens do `/`). Apague o que não usa, troque a ordem e salve.
 
-        No celular: toque para abrir e segure para selecionar ou arrastar. Se um botão não responde, **Configurações → Diagnóstico de toques** ajuda a descobrir o porquê.
+        No celular: toque para abrir e segure para selecionar ou arrastar.
         """;
 }

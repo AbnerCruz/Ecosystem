@@ -279,7 +279,7 @@ public sealed class RadialNav : Panel
         Avalonia.Automation.AutomationProperties.SetName(Trigger, IsOpen ? "Fechar menu"
             : _badge.IsVisible ? "Menu: o Assistente aguarda sua resposta"
             : "Menu: " + Join(_items.Select(i => i.Entry.Label).ToList()));
-        ToolTip.SetTip(Trigger, IsOpen ? "Fechar" : "Navegar");
+        ToolTip.SetTip(Trigger, IsOpen ? "Fechar" : "Atalhos da nota");
     }
 
     private static string Join(IReadOnlyList<string> labels) =>

@@ -18,6 +18,9 @@ public sealed partial class HeadlessUiTests
             var (view, window, _, dir) = await OpenCreateVault();
             try
             {
+                view.SetTouchDebug(true);
+                Assert.False(view.TouchDebugOn);
+                view.InternalDiagnostics = true;
                 view.SetTouchDebug(false);   // the device keeps it between runs
                 Assert.False(view.TouchDebugOn);
                 _ = view.ShowSettingsAsync();

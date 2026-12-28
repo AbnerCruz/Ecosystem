@@ -58,7 +58,7 @@ public sealed partial class HeadlessUiTests
             Assert.DoesNotContain(editor.GetLogicalDescendants().OfType<Button>(), b => b.Content as string == "Salvar");
             Assert.NotNull(Tip("Mais ações"));
             // #editorBottom: "MD · 6 linhas" until the first edit; saved (UC-69: a quiet dot in the header, no word)
-            Assert.True(Texts().Contains("MD · 6 linhas"), string.Join(" / ", Texts()));
+            Assert.Equal("MD · 6 linhas", editor.Statistics);
             Assert.Equal("saved", editor.SaveState);
             // the dock is hidden under the editor on a phone (v23Dock.hidden = editor)
             Assert.DoesNotContain(view.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Explorer" && Shown(t));
@@ -98,7 +98,8 @@ public sealed partial class HeadlessUiTests
             editor.Editor.Text += "mais\n";
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("pending", editor.SaveState);
-            Assert.Contains(Texts(), t => t.StartsWith("MD · 7 linhas · ", StringComparison.Ordinal) && t.EndsWith(" palavras", StringComparison.Ordinal));
+            Assert.StartsWith("MD · 7 linhas · ", editor.Statistics);
+            Assert.EndsWith(" palavras", editor.Statistics);
             for (int i = 0; i < 200 && (editor.HasChanges || editor.SaveState != "saved"); i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
             Assert.Equal("saved", editor.SaveState);
             Assert.EndsWith("mais\n", File.ReadAllText(Path.Combine(vault, "Casa.md")));

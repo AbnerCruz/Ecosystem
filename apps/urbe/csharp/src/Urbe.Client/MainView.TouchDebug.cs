@@ -7,7 +7,8 @@ public sealed partial class MainView
     private TouchDebug? _touchDebug;
 
     /// <summary>The diagnostic overlay, over everything (the dialogs too), made the first time it is turned on.</summary>
-    public TouchDebug TouchDebug => _touchDebug ??= MakeTouchDebug();
+    internal bool InternalDiagnostics { get; set; }
+    internal TouchDebug TouchDebug => _touchDebug ??= MakeTouchDebug();
 
     private TouchDebug MakeTouchDebug()
     {
@@ -24,8 +25,9 @@ public sealed partial class MainView
     public bool TouchDebugOn => _touchDebug?.IsVisible == true;
 
     /// <summary>dbg.set(v): kept on this device (localStorage urbe.touchDebug).</summary>
-    public void SetTouchDebug(bool on)
+    internal void SetTouchDebug(bool on)
     {
+        if (on && !InternalDiagnostics) return;
         Customization.Device.Set(TouchDebugKey, on ? "1" : null);
         if (on) TouchDebug.IsVisible = true;
         else if (_touchDebug is not null) _touchDebug.IsVisible = false;
@@ -41,9 +43,5 @@ public sealed partial class MainView
                 "Toque, digite, abra e feche o teclado. O painel registra foco, janela, IME, rolagem e toques.\n\nUse “Copiar relatório” e cole o texto na conversa. Para desligar, toque no ×.");
     }
 
-    /// <summary>On at start when it was on (localStorage.getItem(KEY) === '1').</summary>
-    private void RestoreTouchDebug()
-    {
-        if (Customization.Device.Get(TouchDebugKey) == "1") SetTouchDebug(true);
-    }
+
 }

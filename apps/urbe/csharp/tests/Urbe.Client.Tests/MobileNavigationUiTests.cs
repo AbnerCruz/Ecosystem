@@ -20,9 +20,13 @@ public sealed partial class HeadlessUiTests
             {
                 var file = Path.Combine(vault, path + ".md");
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllText(file, "# " + Path.GetFileName(path) + "\n\nAnotações para a próxima semana.");
+                File.WriteAllText(file, path == "Estudos/Leituras"
+                    ? "# Clube de leitura\n\nQuinta, às 19h · Biblioteca Central\n\n## Para o encontro\n\n- [x] Escolher o livro do mês\n- [ ] Separar dois trechos\n- [ ] Anotar uma pergunta\n\n## Conversa\n\nO que muda quando outra pessoa conta a mesma história?\n"
+                    : "# " + Path.GetFileName(path) + "\n\nAnotações para a próxima semana.");
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-Directory.GetFiles(vault, "*.md", SearchOption.AllDirectories).Length));
             }
+            var previousLog = CrashLog.FilePath;
+            CrashLog.FilePath = Path.Combine(dir, "errors.log");
             var previous = UrbeApp.LocalStatePath;
             UrbeApp.LocalStatePath = Path.Combine(dir, "state.json");
             var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "sel.json")));
@@ -106,6 +110,8 @@ public sealed partial class HeadlessUiTests
                         await Tap(Find(view.Dialogs, "Configurações"));
                         await UntilDialogSays(view, "Personalização");
                         Assert.DoesNotContain(Buttons(view.Dialogs), b => AutomationProperties.GetName(b) is "Importar arquivos" or "Exportar tudo (.zip)" or "Assistente");
+                        Assert.DoesNotContain(Buttons(view.Dialogs), b => Name(b).Contains("Diagnóstico de teclado"));
+                        Assert.False(view.TouchDebugOn);
                         Snapshot(window, "12-configuracoes.png");
                     }
                     await Back();
@@ -131,9 +137,63 @@ public sealed partial class HeadlessUiTests
                 Snapshot(window, "08-projeto.png");
                 await Tap(Find(home, "Leituras"));
                 Assert.Equal("Estudos/Leituras.md", view.Editor.Current?.Path);
+                var editor = view.Editor;
+                var text = editor.Editor.Text!;
+                await Tap(Find(editor, "Leitura"));
+                Assert.True(editor.ReadOnly);
+                Assert.Equal("Selecionado", AutomationProperties.GetItemStatus(Find(editor, "Leitura")));
                 Snapshot(window, "09-nota.png");
+                await Tap(view.Navigation.Trigger);
+                Assert.True(view.Navigation.IsOpen);
+                Snapshot(window, "14-radial.png");
+                await Tap(Find(view.Navigation, "Buscar"));
+                var bar = editor.FindBar;
+                Assert.True(bar.IsVisible);
+                Assert.False(bar.Replacement.IsEffectivelyVisible);
+                bar.Query.Text = "livro";
+                bar.Replacement.Text = "troca";
+                bar.Next();
+                bar.Replace(true);
+                editor.InsertText("bloqueado");
+                Assert.Equal(text, editor.Editor.Text);
+                await Settle(window, view);
+                Snapshot(window, "15-busca.png");
+                await Back();
+                Assert.True(editor.ReadOnly);
+                Assert.Equal(EditorMode.Visual, editor.Mode);
+                await Tap(Find(editor, "Edição"));
+                Assert.False(editor.ReadOnly);
+                var block = text.IndexOf("O que muda", StringComparison.Ordinal);
+                await Tap(editor.Surface.BlockView(block)!);
+                var field = Assert.IsAssignableFrom<TextBox>(editor.Surface.EditBox);
+                field.CaretIndex = field.Text!.TrimEnd().Length;
+                window.KeyTextInput(" Anotar uma ideia.");
+                await Settle(window, view);
+                var draft = editor.Editor.Text!;
+                Assert.Contains("Anotar uma ideia.", draft);
+                field.CaretIndex = 10;
+                field.SelectionStart = 2;
+                field.SelectionEnd = 10;
+                await Settle(window, view);
+                Snapshot(window, "13-edicao.png");
+                await Tap(Find(editor, "Fonte"));
+                Assert.Equal(EditorMode.Fonte, editor.Mode);
+                Assert.Equal(draft, editor.Editor.Text);
+                Assert.Equal((block+2,block+10), (editor.Editor.SelectionStart,editor.Editor.SelectionEnd));
+                Snapshot(window, "16-fonte.png");
+                editor.Editor.CaretIndex = block + 6;
+                editor.Editor.SelectionStart = block + 2;
+                editor.Editor.SelectionEnd = block + 6;
+                await Tap(Find(editor, "Leitura"));
+                Assert.True(editor.ReadOnly);
+                await Tap(Find(editor, "Edição"));
+                Assert.Equal(draft, editor.Editor.Text);
+                Assert.Equal((2,6), (editor.Surface.EditBox!.SelectionStart,editor.Surface.EditBox.SelectionEnd));
+                editor.FinishWriting();
+                await Settle(window, view);
                 await Tap(Find(view.Editor, "Mais ações"));
                 await UntilDialogSays(view, "Fixar referência");
+                Assert.Contains(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == editor.Statistics);
                 Snapshot(window, "11-acoes.png");
                 await Back();
                 await view.Editor.BackAsync();
@@ -148,6 +208,7 @@ public sealed partial class HeadlessUiTests
                 window.Close();
                 ResetTheme(view);
                 UrbeApp.LocalStatePath = previous;
+                CrashLog.FilePath = previousLog;
                 Directory.Delete(dir, true);
             }
         }, CancellationToken.None));

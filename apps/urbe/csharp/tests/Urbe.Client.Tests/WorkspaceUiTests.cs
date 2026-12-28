@@ -886,8 +886,13 @@ public sealed partial class HeadlessUiTests
                         Snapshot(window, snap("propriedades"));
                         Assert.True(view.HandleSystemBack()); await Settle(window, view);
                         Assert.False(view.Editor.Properties.IsVisible);
-                        Click(VisibleNamed(view.Editor, "Mais ações")); await Settle(window, view);
-                        ClickButtonWithText(view.Dialogs,"Editar Markdown"); await Settle(window,view);
+                        if (view.Editor.MobileModes) Click(VisibleNamed(view.Editor, "Fonte"));
+                        else
+                        {
+                            Click(VisibleNamed(view.Editor, "Mais ações")); await Settle(window, view);
+                            ClickButtonWithText(view.Dialogs,"Editar Markdown");
+                        }
+                        await Settle(window,view);
                         Assert.Equal(EditorMode.Fonte,view.Editor.Mode);
                         view.Editor.Editor.Text += "\n\nRevisão final Abi.\n";
                         var saved = await ReadWhenWritten(Path.Combine(pesquisa, "Referências", "Leituras.md"), text => text.Contains("Revisão final Abi."));

@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — Numa móvel · modos e atalhos da nota
+
+- UC-37, UC-69, CST-043, CST-143, DEC-0045 e ADD-0030. Os três revisores apontaram a necessidade de uma troca explícita de modo, de alcance com uma mão e de proteção da seleção. Leitura, Edição e Fonte ficam na base do editor Markdown. O radial abre por toque ou arrasto e cede espaço à escrita. A busca respeita a proteção contra alteração.
+- Inventário do cliente e da entrada Android. O registro de teclado e toques e a sondagem manual de provedor exigem diagnóstico interno explícito. A preferência antiga não reabre o registro. O estado dos arquivos, as referências da nota e o relatório local após erro continuam disponíveis para recuperação.
+- Roteiro com cofre sintético em Avalonia Headless. Validar em Android o comportamento do teclado, a seleção por alças, a leitura por TalkBack e a rotação. Sem mudança de versão, Sync, dados, publicação ou ativação.
+
 ### 2026-12-28 UTC — Codex — Numa móvel · ícones e menus
 
 - UC-83, UC-84, UC-85, DEC-0053 e ADD-0030. Após a revisão do titular e três leituras independentes das 12 telas, a pasta abre Arquivos e a grade de nove pontos abre Ferramentas. Mapas livres e Conexões distinguem a edição de grafos da Constelação. Mensagens continua condicionada à conta.

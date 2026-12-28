@@ -214,7 +214,6 @@ public sealed partial class MainView : Grid
         }
         Search = new SearchFeature(this, () => _contents.Select(n => new CityNote(n.Key, n.Value)).ToList());
         Search.UserShortcuts = MyShortcuts;
-        RestoreTouchDebug();
         WatchErrors();
         WatchActivity();
         WatchSession();
@@ -884,7 +883,7 @@ public sealed partial class MainView : Grid
             items.Add(PublicationsItem());
             items.Add(StudyCardsItem());
         }
-        items.Add(new("Diagnóstico de teclado e toques", "M2 12h5l3-8 4 16 3-8h5", TouchDebugOn ? "Registro ativo" : "Desligado", Run: ToggleTouchDebugAsync));
+        if (InternalDiagnostics) items.Add(new("Diagnóstico de teclado e toques", "M2 12h5l3-8 4 16 3-8h5", TouchDebugOn ? "Registro ativo" : "Registrar foco, rolagem, IME e toques; desligado por padrão", Run: ToggleTouchDebugAsync));
         if (UpdateItem() is { } update) items.Add(update);
         if (_snapshot is { FutureFiles.Count: > 0 })
             items.Add(new("Compatibilidade do vault", UrbeTheme.Icons.Storage,
@@ -1018,7 +1017,9 @@ public sealed partial class MainView : Grid
         Task Do(Action action) { action(); return Task.CompletedTask; }
         var files = new DialogItem("Arquivos", UrbeTheme.Icons.Folder, Run: () => Do(ShowNotesOverEditor));
         var items = new List<DialogItem> { files };
-        if (editor.HasContextMode) items.Add(new(editor.ContextModeLabel, UrbeTheme.Icons.FileCode, Run: () => Do(editor.ToggleContextMode)));
+        if (editor.HasContextMode && !editor.MobileModes) items.Add(new(editor.ContextModeLabel, UrbeTheme.Icons.FileCode, Run: () => Do(editor.ToggleContextMode)));
+        if (editor.MobileModes && editor.WasTyping)
+            items.Add(new("Buscar na nota", UrbeTheme.Icons.Search, Run: () => Do(editor.FindBar.Open)));
         if (editor.HasContextProperties) items.Add(new("Propriedades", UrbeTheme.Icons.List, Run: () => Do(editor.ToggleContextProperties)));
         var recovery = editor.RecoverableSyncState(note.Path);
         if (recovery is Ui.AccountNoteStatus.Offline or Ui.AccountNoteStatus.Error or Ui.AccountNoteStatus.Conflict)
@@ -1028,7 +1029,7 @@ public sealed partial class MainView : Grid
         items.Add(new("Fixar referência", UrbeTheme.Icons.Book, Run: StartStudyAsync));
         items.Add(new("Mapas livres", UrbeTheme.Icons.MindMap, Run: ShowGraphsHomeAsync));
         items.Add(new("Mais opções", UrbeTheme.Icons.MoreUi, Run: () => ShowFullEditorMenuAsync(editor)));
-        var selection = await Dialogs.ChooseAsync("Nota", items, searchable: false);
+        var selection = await Dialogs.ChooseAsync("Nota", items, editor.MobileModes ? editor.Statistics : null, searchable: false);
         if (selection is not { } choice) { editor.RestoreContextPlace(); return; }
         var item = items[choice];
         if (ReferenceEquals(item, files))
@@ -1046,8 +1047,8 @@ public sealed partial class MainView : Grid
         if (Dialogs.IsOpen || ActionSheet.IsOpen || editor.Current is not { } note) return Task.CompletedTask;
         return SheetMenuAsync(NoteLibrary.FullNoteName(note.Path),
         [
-            new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
-                Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }),
+            .. (editor.MobileModes ? [] : new[] { new DialogItem(editor.ReadOnly ? "Modo edição" : "Modo leitura", editor.ReadOnly ? UrbeTheme.Icons.Pencil : UrbeTheme.Icons.Book,
+                Run: () => { editor.ReadOnly = !editor.ReadOnly; return Task.CompletedTask; }) }),
             new DialogItem("Nova nota nesta pasta", UrbeTheme.Icons.File, NotesWhere(NoteLibrary.FolderOf(note.Path)), Run: () => editor.NewNoteHereAsync()),
             new DialogItem("Abrir outra nota em nova aba", UrbeTheme.Icons.Plus, Run: () => { Search.OpenNewTabPicker(); return Task.CompletedTask; }),
             new DialogItem("Criar publicação desta nota", UrbeTheme.Icons.Page,
