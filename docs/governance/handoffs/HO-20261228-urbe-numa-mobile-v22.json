@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-numa-mobile-v22",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T15:35:13Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-numa-mobile",
+  "base_commit": "b0a58444990ab6efa93cc2ef12e4365034e8ffb7",
+  "commit": "3539e1c101e4978faecd71dca69a6946f94c4986",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/AssistantPanel.Views.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Docs/AppDocs.cs",
+    "apps/urbe/csharp/src/Urbe.Client/EditorFindBar.cs",
+    "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.Mobile.cs",
+    "apps/urbe/csharp/src/Urbe.Client/EditorOverlay.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AndroidBack.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.AppData.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Area.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Assistant.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Navigation.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.TouchDebug.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Workspace.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.cs",
+    "apps/urbe/csharp/src/Urbe.Client/NotesExplorer.cs",
+    "apps/urbe/csharp/src/Urbe.Client/QuickOpen.cs",
+    "apps/urbe/csharp/src/Urbe.Client/Ui/RadialNav.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeDialogs.cs",
+    "apps/urbe/csharp/src/Urbe.Client/UrbeTheme.cs",
+    "apps/urbe/csharp/src/Urbe.Client/VisualSurface.cs",
+    "apps/urbe/csharp/src/Urbe.Client/WorkspaceView.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/AssistantCompactUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ClockInEditorUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/EditorChromeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ExplorerUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/HeadlessUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MessagesPkceUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/MobileNavigationUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NativeMessagesJourneyUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ProjectTagsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/RadialNavUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/RenameUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TouchDebugUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/TypedDataCreateMenuUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/UxFoundationUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceTagsUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/WorkspaceUiTests.cs",
+    "docs/governance/handoffs/HO-20261228-urbe-numa-mobile-v22.json"
+  ],
+  "work_completed": [
+    "UC-83/84/85, CST-043 e CST-143. Na Home, pasta para Arquivos, grade para Ferramentas e criação central. Conta reúne armazenamento e conexão. A busca de arquivos mantém contexto.",
+    "Seleção por bloco entre edição e fonte, modo de leitura protegido, radial da nota com busca e controles de teste fora do fluxo público. Aprovação visual da revisão 662a6f70 registrada separadamente da autorização de emissão."
+  ],
+  "verification": [
+    {
+      "check": "Editor móvel em Avalonia Headless",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "662a6f703574faf27a86e72b30a9cec93595be87",
+      "evidence": "Cinco casos passaram na execução final de MobileHome, RadialNav_WorksOverTheEditor, NativePlugins_Clock e AbiFinal_DefaultDrawer no perfil de laboratório. Incluem proteção na busca, seleção, rascunho e janela larga. As 16 capturas sintéticas foram revisadas no laboratório privado."
+    },
+    {
+      "check": "Release e regressões focais da composição",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "3539e1c101e4978faecd71dca69a6946f94c4986",
+      "evidence": "Release do cliente com perfil de laboratório e dados sintéticos, sem erros ou avisos. Cinco casos passaram sem saltos. EmbeddedPatchnotes, AndroidBackClosesTopLayer, AccountFirstRun_ActivatedPhysicalVaultEnqueuesTemplateWhileOffline e dois cenários de P32_MenuStopsOnlyAnExplicitlyConfirmedOwnRequest com e sem perda de resposta."
+    }
+  ],
+  "known_issues": [
+    "Sem ensaio físico de teclado, alças de seleção, rotação ou TalkBack. A transferência de seleção para Edição é limitada a um bloco compatível. O laboratório usou dados sintéticos."
+  ],
+  "blockers": [
+    "Emissão e promoção da edição Conta Abi dependem do fluxo protegido e da aprovação dos bytes finais. O lote não ativa Mensagens."
+  ],
+  "next_actions": [
+    "Revisar a combinação pelo integrador oficial. Manter a beta local manual e preparar a edição Conta Abi separadamente sobre a main integrada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/csharp/UX.md",
+    "docs/design/linguagem-visual.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Número e notas preparados de acordo com o integrador da main."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A UI usa a sessão original sem conceder permissões. Nenhuma alteração de perfis, credenciais ou vínculos."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "A árvore, o editor e o radial reusam os componentes nativos existentes."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Número da beta manual no projeto Android. Sem troca de estágio, canal ou assinatura."
+  }
+}
