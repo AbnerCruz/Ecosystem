@@ -43,6 +43,8 @@ S0–S6 não são uma segunda máquina de estados ou porcentagem de desenvolvime
 
 ### 2.1 Princípios técnicos de crescimento
 
+**Simplicidade em S2.** Resolver a jornada na tela em que a pessoa já está. Reutilizar a Conta Abi, as operações do produto e a recuperação aprovada quando comprovada. Evitar pedir ao titular outro aparelho, QR, chaves ou repetições de ensaios. Se faltar uma condição operacional, manter fechada a etapa dependente e avançar o trabalho independente. Preservar autorização, revogação, confidencialidade e recuperação verificável.
+
 Começar com topologia pequena, não com produto descartável. O plano #1103 compara C#/.NET/ASP.NET Core, OIDC/PKCE, PostgreSQL remoto e persistência local; candidato, não decisão de implantação. Uma VPS pode executar autoridades lógicas separadas, com boundaries, contratos versionados, credenciais distintas, backup fora do host e medição. Não criar Kubernetes, malha de microsserviços, multi-região, abstração genérica ou filas adicionais sem necessidade demonstrada. Não tornar Hub/Mai dependências essenciais do Numa; manter autonomia local. Integrar por contratos/capabilities e não por acesso direto a tabela de outro domínio. Nenhuma nova tecnologia estrutural sem estudo proporcional e ADR aplicável. DEC-0074 requer decidir IdP, banco e hospedagem juntos; usar evidências existentes, confrontar disponibilidade/custo/segurança/Qnax, produzir uma escolha concreta pelo fluxo devido, não fingir que alternativa A já escolheu fornecedor ou autorizou deploy.
 
 ## 3. Reconciliação factual (snapshot, não fila canônica)

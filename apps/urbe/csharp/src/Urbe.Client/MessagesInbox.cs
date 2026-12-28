@@ -132,14 +132,14 @@ public sealed partial class MessagesInbox : IDisposable
         return result;
     }
 
-    private async Task<JsonNode?> ExecuteAsync(string command, JsonObject payload, string? key, CancellationToken ct)
+    private async Task<JsonNode?> ExecuteAsync(string command, JsonObject payload, string? key, CancellationToken ct, Action? dispatching = null)
     {
         if (command is not ("messages.send" or "messages.list") ||
             command == "messages.send" && string.IsNullOrWhiteSpace(key)) throw new InvalidDataException();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
         var token = linked.Token;
         var access = await AuthorizeAsync(token);
-        var result = await RequestAsync("commands/" + command, access, payload, key, token);
+        var result = await RequestAsync("commands/" + command, access, payload, key, token, dispatching);
         return result["data"];
     }
 
@@ -157,7 +157,7 @@ public sealed partial class MessagesInbox : IDisposable
         return access;
     }
 
-    private async Task<JsonObject> RequestAsync(string path, MessagesAccess? access, JsonObject? body, string? key, CancellationToken ct)
+    private async Task<JsonObject> RequestAsync(string path, MessagesAccess? access, JsonObject? body, string? key, CancellationToken ct, Action? dispatching = null)
     {
         ct.ThrowIfCancellationRequested();
         using var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, "/api/v1/" + path);
@@ -167,6 +167,8 @@ public sealed partial class MessagesInbox : IDisposable
         if (key != null) request.Headers.Add("Idempotency-Key", key);
         try
         {
+            ct.ThrowIfCancellationRequested();
+            dispatching?.Invoke();
             using var response = await _http.SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
             var data = await response.Content.ReadFromJsonAsync<JsonObject>(ct);

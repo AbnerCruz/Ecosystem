@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32 · rascunho de Mensagens
+
+- Uma falha na consulta da conta antes do envio deixava o texto bloqueado. A conversa agora permite corrigi-lo. Depois de iniciar o envio, preserva o pedido até confirmação.
+- Regressão pelo menu em Avalonia sem tela e HTTP simulado. Conferidas a edição após 503, a resposta perdida e a repetição com chave idêntica. A autorização continua obrigatória em cada tentativa.
+- Escopo local, sem publicação ou mudança da versão. Não há persistência nova em disco. A ativação e a recuperação da Conta Abi continuam separadas.
+
 ### 2026-12-27 UTC — Codex — ECO-1107 · S2 R5 · P31/P33 · execução isolada
 
 - A autorização de cópia do host pode vincular uma entrega exata ao destinatário e ao cofre com expiração e revogação. Nenhuma autorização é derivada da mensagem, da sessão ou da prévia.
