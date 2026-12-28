@@ -1,0 +1,142 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+
+namespace Urbe.Client.Tests;
+
+public sealed partial class HeadlessUiTests
+{
+    [Fact]
+    public async Task MobileHome_OneTreeScopedActionsAndStableDestinations() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "numa-home-" + Guid.NewGuid().ToString("N"));
+            var vault = Path.Combine(dir, "Numa");
+            foreach (var path in new[] { "Estudos/Álgebra/Equações", "Estudos/Leituras", "Estudos/Plano de estudos",
+                "Viagens/Serra", "Ideias/Jardim", "Receitas/Pão", "Viagens/Roteiro de férias", "Ideias/Caderno de desenhos" })
+            {
+                var file = Path.Combine(vault, path + ".md");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "# " + Path.GetFileName(path) + "\n\nAnotações para a próxima semana.");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-Directory.GetFiles(vault, "*.md", SearchOption.AllDirectories).Length));
+            }
+            var previous = UrbeApp.LocalStatePath;
+            UrbeApp.LocalStatePath = Path.Combine(dir, "state.json");
+            var view = new MainView(new FolderVaultStorage(_ => Task.FromResult<string?>(vault), Path.Combine(dir, "sel.json")));
+            view.Customization.Device = new MemoryDeviceStore();
+            var window = new Window { Width = 384, Height = 800, Content = view };
+            var home = view.Workspace;
+            IEnumerable<Button> Buttons(Control root) => root.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible);
+            Button Find(Control root, string label) => Assert.Single(Buttons(root), b => AutomationProperties.GetName(b) == label);
+            async Task Tap(Control control)
+            {
+                var at = Centre(control, window);
+                Assert.True(new Rect(window.ClientSize).Contains(at));
+                var finger = window.TouchBegin(at, RawInputModifiers.None);
+                window.TouchEnd(finger, at, RawInputModifiers.None);
+                await Settle(window, view);
+            }
+            async Task Back()
+            {
+                Assert.True(view.HandleSystemBack());
+                await Settle(window, view);
+            }
+            try
+            {
+                window.Show();
+                await view.OpenVaultAsync();
+                await view.Customization.SetAsync(new System.Text.Json.Nodes.JsonObject { ["tema"] = "escuro" });
+                await Settle(window, view);
+                Assert.True(home.Search.IsEffectivelyVisible);
+                Assert.Equal(["Início", "Novo", "Conta"], Buttons(home).Where(b => Centre(b, window).Y > 740)
+                    .OrderBy(b => Centre(b, window).X).Select(b => AutomationProperties.GetName(b)));
+                if (view.TipShown is not null)
+                {
+                    await Tap(Buttons(view).Single(b => b.Content as string == "Entendi"));
+                    Assert.Null(view.TipShown);
+                }
+                Snapshot(window, "01-inicio.png");
+                await Tap(Find(home, "Arquivos"));
+                Assert.True(view.NotesOverEditor);
+                Assert.False(view.Navigation.IsEffectivelyVisible);
+                Assert.DoesNotContain(Buttons(view.Explorer), b => AutomationProperties.GetName(b) is "Nova nota" or "Configurações");
+                if (!view.Explorer.IsExpanded("Estudos"))
+                    await Tap(view.Explorer.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == "Estudos"));
+                Assert.True(view.Explorer.IsExpanded("Estudos"));
+                Snapshot(window, "02-arquivos.png");
+                await Tap(Find(view.Explorer, "Opções de Estudos"));
+                await UntilDialogSays(view, "Nova nota aqui");
+                Snapshot(window, "03-pasta.png");
+                await Back();
+                await Tap(Find(view.Explorer, "Mais opções"));
+                await UntilDialogSays(view, "Ordenar notas");
+                Snapshot(window, "10-mais.png");
+                await Back();
+                await Tap(Find(view.Explorer, "Fechar"));
+                Assert.False(view.NotesOverEditor);
+                foreach (var (label, title, shot) in new[] { ("Novo", "Criar", "04-criar.png"),
+                    ("Ferramentas", "Grafos", "05-ferramentas.png"), ("Conta", "Conta e arquivos", "06-conta.png") })
+                {
+                    await Tap(Find(home, label));
+                    await UntilDialogSays(view, title);
+                    if (label == "Ferramentas")
+                    {
+                        Assert.DoesNotContain(Buttons(view.Dialogs), b => AutomationProperties.GetName(b) is "Estudo" or "Mensagens");
+                        foreach (var tool in new[] { "Assistente", "Tabelas", "Grafos", "Constelação", "Publicações", "Flashcards" })
+                            Find(view.Dialogs, tool);
+                    }
+                    Snapshot(window, shot);
+                    if (label == "Conta")
+                    {
+                        await Tap(Find(view.Dialogs, "Configurações"));
+                        await UntilDialogSays(view, "Personalização");
+                        Assert.DoesNotContain(Buttons(view.Dialogs), b => AutomationProperties.GetName(b) is "Importar arquivos" or "Exportar tudo (.zip)" or "Assistente");
+                        Snapshot(window, "12-configuracoes.png");
+                    }
+                    await Back();
+                }
+                await Tap(Find(home, "Filtros e ordem"));
+                await Tap(Find(home, "Ordem"));
+                Assert.Equal(Urbe.Core.WorkspaceOrder.Name, home.Order);
+                Snapshot(window, "07-filtros.png");
+                await Back();
+                await Tap(home.Search);
+                window.KeyTextInput("Leituras");
+                await UiWait.UntilAsync(() => Buttons(home).Any(b => AutomationProperties.GetName(b) == "Buscar no texto das notas"),
+                    "busca geral", 3000, () => Avalonia.Threading.Dispatcher.UIThread.RunJobs());
+                await Settle(window, view);
+                await Tap(Find(home, "Buscar no texto das notas"));
+                Assert.Equal("Leituras", view.Search.QuickOpen.Input.Text);
+                await Back();
+                Assert.False(view.Search.QuickOpen.IsVisible);
+                await Tap(Find(home, "Início"));
+                Assert.True(string.IsNullOrEmpty(home.Search.Text));
+                await Tap(Find(home, "Estudos"));
+                Assert.Equal("Estudos", home.Folder);
+                Snapshot(window, "08-projeto.png");
+                await Tap(Find(home, "Leituras"));
+                Assert.Equal("Estudos/Leituras.md", view.Editor.Current?.Path);
+                Snapshot(window, "09-nota.png");
+                await Tap(Find(view.Editor, "Mais ações"));
+                await UntilDialogSays(view, "Estudo");
+                Snapshot(window, "11-acoes.png");
+                await Back();
+                await view.Editor.BackAsync();
+                await Settle(window, view);
+                Assert.Equal("Estudos", home.Folder);
+                await Tap(Find(home, "Início"));
+                Assert.Equal("", home.Folder);
+                return true;
+            }
+            finally
+            {
+                window.Close();
+                ResetTheme(view);
+                UrbeApp.LocalStatePath = previous;
+                Directory.Delete(dir, true);
+            }
+        }, CancellationToken.None));
+}

@@ -10,7 +10,8 @@ public sealed partial class MainView
     {
         if (Dialogs.IsOpen) { Dialogs.Cancel(); return true; }
         if (ActionSheet.IsOpen) { _ = ActionSheet.CloseAsync(); return true; }
-        if (Workspace.CloseNavigationDrawer()) return true;
+        if (Search.QuickOpen.IsVisible) { Search.QuickOpen.Close(); return true; }
+        if (Search.Palette.IsVisible) { Search.Palette.Close(); return true; }
         if (_radial?.HandleBack() == true) return true;
         if (Formula.IsVisible) { Formula.IsVisible = false; return true; }
         if (Customize.IsVisible) { Customize.Close(); return true; }

@@ -352,6 +352,8 @@ public sealed partial class UrbeDialogs : Grid
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center
             };
             b.Click += (_, _) => finish(index);
+            Avalonia.Automation.AutomationProperties.SetName(b, x.Label);
+            if (x.Detail is not null) Avalonia.Automation.AutomationProperties.SetHelpText(b, x.Detail);
             b.Tag = Fold(x.Label + " " + x.Detail);
             list.Children.Add(b);
         }

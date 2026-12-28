@@ -12,7 +12,7 @@ namespace Urbe.Client.Tests;
 public sealed partial class HeadlessUiTests
 {
     [Fact]
-    public async Task TypedData_PhoneOpensFromCreateByTouch() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public async Task TypedData_PhoneOpensFromToolsByTouch() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "urbe-create-table-" + Guid.NewGuid().ToString("N"));
         var vault = Path.Combine(dir, "Cofre");
@@ -32,22 +32,17 @@ public sealed partial class HeadlessUiTests
             window.TouchEnd(finger, at, RawInputModifiers.None);
             await Settle(window, view);
         }
-        async Task OpenCreate()
+        async Task OpenTools()
         {
-            if (!view.Explorer.IsVisible)
-            {
-                await Tap(Named(view.Workspace, "Menu de navegação"));
-                await Tap(Named(view.Workspace, "Pastas"));
-            }
-            await Tap(view.Explorer.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Nova nota"));
-            await UntilDialogSays(view, "Criar");
+            await Tap(Named(view.Workspace, "Ferramentas"));
+            await UntilDialogSays(view, "Ferramentas");
         }
-        IEnumerable<TextBlock> Entries() => view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "Tabela de dados");
+        IEnumerable<TextBlock> Entries() => view.Dialogs.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "Tabelas");
         try
         {
             window.Show();
             await Settle(window, view);
-            await OpenCreate();
+            await OpenTools();
             Assert.Empty(Entries());
             Assert.True(view.HandleSystemBack());
             await Settle(window, view);
@@ -57,7 +52,7 @@ public sealed partial class HeadlessUiTests
             var documents = view.Documents;
             Assert.NotNull(documents);
             Assert.Null(view.TypedDataPanel);
-            await OpenCreate();
+            await OpenTools();
             await Tap(Assert.Single(Entries()));
             Assert.False(view.Dialogs.IsOpen);
             var panel = Assert.IsType<TypedDataPanel>(view.TypedDataPanel);
@@ -65,7 +60,7 @@ public sealed partial class HeadlessUiTests
             Assert.True(view.HandleSystemBack());
             Assert.False(panel.IsVisible);
             await Settle(window, view);
-            await OpenCreate();
+            await OpenTools();
             await Tap(Assert.Single(Entries()));
             Assert.Same(documents, view.Documents);
             Assert.Same(panel, view.TypedDataPanel);

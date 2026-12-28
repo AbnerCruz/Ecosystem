@@ -27,10 +27,11 @@ public sealed class WorkspaceView : Grid
     private readonly StackPanel _crumbs = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _search;
     private readonly Button _sidebar;
-    private readonly Grid _searchRow;
     private readonly ScrollViewer _toolsView;
-    private readonly Grid _navigationDrawer = new() { IsVisible = false, ZIndex = 50 };
-    private bool _searchShown, _filtersShown;
+    private readonly Button _filters, _add, _account;
+    private readonly DockPanel _head;
+    private readonly Grid _bottom = new() { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Height = 66 };
+    private bool _filtersShown;
     public string? AccountStatus { get; private set; }
     public void SetAccountStatus(string? status)
     {
@@ -89,26 +90,8 @@ public sealed class WorkspaceView : Grid
         _recentPaths = paths.ToArray();
         if (Folder.Length == 0) Render();
     }
-    public event Action? CreateRequested, TablesRequested, StudyRequested, GraphsRequested, AssistantRequested, AccountRequested, MessagesRequested;
-    public Func<bool>? HasMessages { get; set; }
-    public bool NavigationDrawerOpen => _navigationDrawer.IsVisible;
-    public event Action? NavigationDrawerChanged;
-    public bool CloseNavigationDrawer()
-    {
-        if (!_navigationDrawer.IsVisible) return false;
-        _navigationDrawer.IsVisible = false;
-        foreach (var child in Children.Where(c => c != _navigationDrawer)) child.IsHitTestVisible = true;
-        _sidebar.Focus();
-        NavigationDrawerChanged?.Invoke();
-        return true;
-    }
-    public void ShowWorkspaceSearch()
-    {
-        _searchShown = true;
-        Render();
-        Dispatcher.UIThread.Post(() => _search.Focus(), DispatcherPriority.Input);
-    }
-    public void ToggleWorkspaceFilters() { _filtersShown = !_filtersShown; Render(); }
+    public event Action? CreateRequested, ToolsRequested, AccountRequested;
+    public event Action<string>? ContentSearchRequested;
 
     private WorkspaceIndex _index = new(Array.Empty<WorkspaceNote>());
     private string _title = "Área de trabalho";
@@ -119,24 +102,22 @@ public sealed class WorkspaceView : Grid
     public WorkspaceView()
     {
         Background = UrbeTheme.Brush(UrbeTheme.Bg);
-        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*");
+        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto");
 
-        _sidebar = HeaderButton(UrbeTheme.Icons.List, "Menu de navegação");
-        _sidebar.Click += (_, _) => OpenNavigationDrawer();
-        var add = HeaderButton(UrbeTheme.Icons.Plus, "Novo");
-        add.Click += (_, _) => CreateRequested?.Invoke();
-        _add = add;
-        _settings = HeaderButton(UrbeTheme.Icons.Settings, "Configurações");
-        _settings.Click += (_, _) => SettingsRequested?.Invoke();
-        // UC-72: the Constelação, a sky to stroll through the notes
-        var sky = HeaderButton(UrbeTheme.Icons.Star, "Constelação");
-        sky.Click += (_, _) => SkyRequested?.Invoke();
-        var head = new DockPanel { Margin = new Thickness(8, 6, 8, 0), Height = 52, LastChildFill = true };
+        _sidebar = HeaderButton(UrbeTheme.Icons.List, "Arquivos");
+        _sidebar.Click += (_, _) => SidebarRequested?.Invoke();
+        var shortcuts = Plain(new TextBlock { Text = "Ferramentas", FontSize = UrbeTokens.Type.Footnote.Size,
+            FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
+        shortcuts.MinHeight = 48;
+        shortcuts.Padding = new Thickness(10, 0);
+        shortcuts.VerticalContentAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(shortcuts, "Ferramentas");
+        shortcuts.Click += (_, _) => ToolsRequested?.Invoke();
+        var head = _head = new DockPanel { Margin = new Thickness(8, 6, 8, 0), Height = 52 };
         DockPanel.SetDock(_sidebar, Dock.Left);
-        DockPanel.SetDock(_settings, Dock.Right);
-        DockPanel.SetDock(sky, Dock.Right);
+        DockPanel.SetDock(shortcuts, Dock.Right);
         head.Children.Add(_sidebar);
-        DockPanel.SetDock(add, Dock.Right); head.Children.Add(add);
+        head.Children.Add(Ui.UrbeMotion.Pressable(shortcuts));
         // deep inside, the trail shows its end (where you are), not its start cut short
         var crumbs = new ScrollViewer { Content = _crumbs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(4, 0) };
         _crumbs.SizeChanged += (_, _) => crumbs.Offset = new Vector(Math.Max(0, crumbs.Extent.Width - crumbs.Viewport.Width), 0);
@@ -157,7 +138,11 @@ public sealed class WorkspaceView : Grid
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left;
         searchIcon.VerticalAlignment = VerticalAlignment.Center;
         searchIcon.IsHitTestVisible = false;
-        var searchRow = _searchRow = new Grid { Margin = new Thickness(16, 4, 16, 6), Children = { _search, searchIcon } };
+        var searchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6,
+            Margin = new Thickness(16, 4, 12, 6), Children = { _search, searchIcon } };
+        _filters = HeaderButton(UrbeTheme.Icons.Sliders, "Filtros e ordem");
+        SetColumn(_filters, 1);
+        searchRow.Children.Add(_filters);
         SetRow(searchRow, 1);
         Children.Add(searchRow);
 
@@ -165,6 +150,7 @@ public sealed class WorkspaceView : Grid
         {
             Content = _tools, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(16, 0, 16, 6)
         };
+        _filters.Click += (_, _) => { _filtersShown = !_filtersShown; _toolsView.Offset = default; Render(); };
         SetRow(tools, 2);
         Children.Add(tools);
 
@@ -172,20 +158,25 @@ public sealed class WorkspaceView : Grid
         TouchIntent.Attach(_scroll);
         SetRow(_scroll, 3);
         Children.Add(_scroll);
-        SetRowSpan(_navigationDrawer, 4); Children.Add(_navigationDrawer);
-        _navigationDrawer.KeyDown += (_, args) =>
-        {
-            if (args.Key == Avalonia.Input.Key.Escape && CloseNavigationDrawer()) args.Handled = true;
-            else if (args.Key == Avalonia.Input.Key.Tab)
-            {
-                var buttons = _navigationDrawer.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEnabled).ToArray();
-                if (buttons.Length == 0) return;
-                var index = Array.FindIndex(buttons, b => b.IsFocused);
-                bool previous = (args.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) != 0;
-                buttons[(index + (previous ? -1 : 1) + buttons.Length) % buttons.Length].Focus();
-                args.Handled = true;
-            }
-        };
+        var home = Destination(UrbeTheme.Icons.House, "Início");
+        home.Click += (_, _) => Open("");
+        _add = HeaderButton(UrbeTheme.Icons.Plus, "Novo");
+        _add.Content = UrbeTheme.Icon(UrbeTheme.Icons.Plus, 25, UrbeTheme.AccentInk, 2);
+        _add.HorizontalAlignment = HorizontalAlignment.Center;
+        _add.Background = UrbeTheme.Brush(UrbeTheme.Accent);
+        AutomationProperties.SetHelpText(_add, "Criar nota ou projeto");
+        _add.Click += (_, _) => CreateRequested?.Invoke();
+        _account = Destination("M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1", "Conta");
+        _account.Click += (_, _) => AccountRequested?.Invoke();
+        SetColumn(_add, 1);
+        SetColumn(_account, 2);
+        _bottom.Children.Add(home);
+        _bottom.Children.Add(_add);
+        _bottom.Children.Add(_account);
+        var bar = new Border { Child = _bottom, Background = UrbeTheme.Brush(UrbeTheme.Surface),
+            BorderBrush = UrbeTheme.Brush(UrbeTheme.Line), BorderThickness = new Thickness(0, 1, 0, 0) };
+        SetRow(bar, 4);
+        Children.Add(bar);
         SizeChanged += (_, e) =>
         {
             // the number of columns follows the width; nothing else depends on it
@@ -193,7 +184,43 @@ public sealed class WorkspaceView : Grid
         };
     }
 
-    private readonly Button _add, _settings;
+    private static Button Destination(string icon, string label)
+    {
+        var button = Plain(new StackPanel { Spacing = 2, Children =
+        {
+            UrbeTheme.Icon(icon, 21, UrbeTheme.Text2, 1.8),
+            new TextBlock { Text = label, FontSize = UrbeTokens.Type.Caption.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text),
+                HorizontalAlignment = HorizontalAlignment.Center }
+        }});
+        button.MinHeight = button.MinWidth = 48;
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(button, label);
+        return Ui.UrbeMotion.Pressable(button);
+    }
+
+    // Use the same controls and focus targets when the sidebar docks or undocks.
+    public bool CompactNavigation
+    {
+        get => _bottom.IsVisible;
+        set
+        {
+            if (value == CompactNavigation) return;
+            _bottom.IsVisible = value;
+            foreach (var button in new[] { _add, _account })
+            {
+                if (value) { _head.Children.Remove(button); _bottom.Children.Add(button); }
+                else
+                {
+                    _bottom.Children.Remove(button);
+                    DockPanel.SetDock(button, Dock.Right);
+                    _head.Children.Insert(1, button);
+                }
+            }
+        }
+    }
+
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private WorkspaceItemKind? _kind;
     private string? _tag;
@@ -255,19 +282,11 @@ public sealed class WorkspaceView : Grid
     public event Action<string>? FolderMenuRequested;
     /// <summary>The header's Pastas: the tree (a drawer on a phone).</summary>
     public event Action? SidebarRequested;
-    /// <summary>The header's Configurações (on a phone, where the sidebar with its own is not beside it).</summary>
-    public event Action? SettingsRequested;
-    /// <summary>The header's Constelação (UC-72).</summary>
-    public event Action? SkyRequested;
-
     /// <summary>The folder open now ("" for the root, the projects).</summary>
     public string Folder { get; private set; } = "";
 
     /// <summary>The header's Pastas button: only where the tree is not already beside the Área de trabalho.</summary>
     public bool ShowsSidebarButton { get => _sidebar.IsVisible; set => _sidebar.IsVisible = value; }
-
-    /// <summary>The header's Configurações: where the sidebar, which has its own, is not shown beside it.</summary>
-    public bool ShowsSettingsButton { get => _settings.IsVisible; set => _settings.IsVisible = value; }
 
     /// <summary>The name shown for the root (the vault's).</summary>
     public string Title { get => _title; set { _title = string.IsNullOrWhiteSpace(value) ? "Área de trabalho" : value; Render(); } }
@@ -306,10 +325,10 @@ public sealed class WorkspaceView : Grid
     /// </summary>
     public bool Back()
     {
-        if (CloseNavigationDrawer()) return true;
         if (!string.IsNullOrEmpty(_search.Text)) { _search.Text = ""; Render(); return true; }
-        if (_searchShown || _filtersShown || _kind is not null || _tag is not null)
-        { _searchShown = _filtersShown = false; _kind = null; _tag = null; Render(); return true; }
+        if (_filtersShown || _kind is not null || _tag is not null)
+        { _filtersShown = false; _kind = null; _tag = null; Render(); return true; }
+        if (_looseOnly) { Open(""); return true; }
         if (Folder.Length == 0) return false;
         Open(NoteLibrary.FolderOf(Folder));
         return true;
@@ -318,8 +337,7 @@ public sealed class WorkspaceView : Grid
     /// <summary>Opens a folder's box ("" for the root).</summary>
     public void Open(string folder)
     {
-        CloseNavigationDrawer();
-        _searchShown = _filtersShown = false;
+        _filtersShown = false;
         _looseOnly = false;
         Folder = folder;
         _shown = Page;
@@ -363,18 +381,30 @@ public sealed class WorkspaceView : Grid
         _laidOutFor = Bounds.Width;
         RenderCrumbs();
         _search.Foreground = UrbeTheme.Brush(UrbeTheme.Text);
-        _search.PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text);
-        _search.PlaceholderText = Folder.Length == 0 ? "Buscar" : "Buscar em " + _index.Box(Folder).Name;
+        _search.PlaceholderForeground = UrbeTheme.Brush(UrbeTheme.Text2);
+        _search.PlaceholderText = Folder.Length == 0 ? "Buscar notas e arquivos" : "Buscar em " + _index.Box(Folder).Name;
         // One creation entry point, scoped to the folder open now. The grouped menu is wired by MainView.
         _body.Children.Clear();
         _treeFolderButtons.Clear(); _treeFileButtons.Clear();
         var query = (_search.Text ?? "").Trim();
-        RenderTools(query);
-        _searchRow.IsVisible = _searchShown || query.Length > 0;
-        _toolsView.IsVisible = _filtersShown || query.Length > 0 || _kind is not null || _tag is not null;
+        _toolsView.IsVisible = _filtersShown;
+        var filtering = _kind is not null || _tag is not null;
+        _filters.Background = _filtersShown || filtering ? UrbeTheme.Brush(UrbeTheme.Accent, .18) : Brushes.Transparent;
+        AutomationProperties.SetItemStatus(_filters, _filtersShown ? "Expandido" : filtering ? "Filtros ativos" : "Recolhido");
+        if (_filtersShown) RenderTools();
+        else if (filtering)
+        {
+            var kind = _kind is null ? "" : Kinds.First(k => k.Kind == _kind).Label;
+            var tag = _tag is null ? "" : "#" + _tag;
+            _body.Children.Add(Chip("Limpar filtros · " + (kind + " " + tag).Trim(), true,
+                () => { _kind = null; TagFilter = null; }));
+        }
         if (_looseOnly && Folder.Length == 0 && (query.Length > 0 || _kind is not null || _tag is not null)) { ShowLooseMatches(query); return; }
+        if (_looseOnly && Folder.Length == 0 && !_filtersShown) { ShowLoose(); return; }
         _looseOnly = false;
-        if (query.Length > 0 || _kind is not null || _tag is not null) RenderMatches(query);
+        if (query.Length > 0 && Folder.Length == 0 && !filtering)
+            _body.Children.Add(Chip("Buscar no texto das notas", false, () => ContentSearchRequested?.Invoke(query)));
+        if (query.Length > 0 || filtering || (_filtersShown && Folder.Length == 0)) RenderMatches(query);
         else if (Folder.Length == 0) RenderRoot();
         else RenderFolder();
     }
@@ -386,9 +416,19 @@ public sealed class WorkspaceView : Grid
     ];
 
     /// <summary>The row under the search (UC-84 fatia 3): kinds and tags present here, the order and grid or list.</summary>
-    private void RenderTools(string query)
+    private void RenderTools()
     {
         _tools.Children.Clear();
+        if (_kind is not null || _tag is not null)
+            _tools.Children.Add(Chip("Limpar filtros", false, () => { _kind = null; TagFilter = null; }));
+        var order = Chip(_order switch { WorkspaceOrder.Name => "Ordem: nome", WorkspaceOrder.Created => "Ordem: criação", _ => "Ordem: recentes" }, false,
+            () => Order = _order switch { WorkspaceOrder.Recent => WorkspaceOrder.Name, WorkspaceOrder.Name => WorkspaceOrder.Created, _ => WorkspaceOrder.Recent });
+        AutomationProperties.SetName(order, "Ordem");
+        AutomationProperties.SetItemStatus(order, ((TextBlock)order.Content!).Text);
+        _tools.Children.Add(order);
+        var view = HeaderButton(_asList ? "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" : UrbeTheme.Icons.List, _asList ? "Ver em grade" : "Ver em lista");
+        view.Click += (_, _) => AsList = !_asList;
+        _tools.Children.Add(view);
         var scope = Folder.Length == 0 ? _index.Recent("", int.MaxValue) : _index.Recent(Folder, int.MaxValue);
         var present = scope.Select(i => i.Kind).ToHashSet();
         foreach (var (kind, label) in Kinds)
@@ -404,13 +444,6 @@ public sealed class WorkspaceView : Grid
         var rest = tags.Where(t => !shownTags.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
         if (rest.Count > 0 && ChooseTag is { } choose)
             _tools.Children.Add(Chip("+" + rest.Count + " tags", false, async () => { if (await choose(rest) is { } picked) TagFilter = picked; }));
-        var order = Chip(_order switch { WorkspaceOrder.Name => "Ordem: nome", WorkspaceOrder.Created => "Ordem: criação", _ => "Ordem: recentes" }, false,
-            () => Order = _order switch { WorkspaceOrder.Recent => WorkspaceOrder.Name, WorkspaceOrder.Name => WorkspaceOrder.Created, _ => WorkspaceOrder.Recent });
-        AutomationProperties.SetName(order, "Ordem");
-        _tools.Children.Add(order);
-        var view = HeaderButton(_asList ? UrbeTheme.Icons.Region : UrbeTheme.Icons.List, _asList ? "Ver em grade" : "Ver em lista");
-        view.Click += (_, _) => AsList = !_asList;
-        _tools.Children.Add(view);
     }
 
     private static Button Chip(string text, bool on, Action click)
@@ -418,7 +451,7 @@ public sealed class WorkspaceView : Grid
         var b = Ui.UrbeMotion.Pressable(new Button
         {
             Content = new TextBlock { Text = text, FontSize = UrbeTokens.Type.Footnote.Size, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal, Foreground = UrbeTheme.Brush(on ? UrbeTheme.AccentInk : UrbeTheme.Text2) },
-            Padding = new Thickness(12, 6), MinHeight = 40, CornerRadius = new CornerRadius(20), VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(12, 6), MinHeight = 48, CornerRadius = new CornerRadius(24), VerticalContentAlignment = VerticalAlignment.Center,
             Background = on ? UrbeTheme.Brush(UrbeTheme.Accent) : UrbeTheme.Brush(UrbeTheme.Surface2), BorderBrush = UrbeTheme.Brush(on ? UrbeTheme.Accent : UrbeTheme.Line2), BorderThickness = new Thickness(1)
         });
         AutomationProperties.SetName(b, text);
@@ -504,7 +537,7 @@ public sealed class WorkspaceView : Grid
             var looseButton = Plain(new TextBlock { Text = "Arquivos soltos", FontSize = UrbeTokens.Type.Footnote.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Accent) });
             looseButton.MinHeight = 48;
             AutomationProperties.SetName(looseButton, "Arquivos soltos");
-            looseButton.Click += (_, _) => ShowLoose();
+            looseButton.Click += (_, _) => { _looseOnly = true; ShowLoose(); };
             library.Children.Add(looseButton);
         }
         if (Bounds.Width >= 600)
@@ -514,54 +547,6 @@ public sealed class WorkspaceView : Grid
             else _body.Children.Add(library);
         }
         else { if (recent.Length > 0) _body.Children.Add(continuation); _body.Children.Add(library); }
-    }
-
-    private void OpenNavigationDrawer()
-    {
-        _navigationDrawer.Children.Clear();
-        var dismiss = new Button { Background = new SolidColorBrush(Color.FromArgb(110,0,0,0)),
-            BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch };
-        AutomationProperties.SetName(dismiss, "Fechar menu");
-        dismiss.Click += (_, _) => CloseNavigationDrawer();
-        _navigationDrawer.Children.Add(dismiss);
-        var list = new StackPanel { Spacing = 2, Margin = new Thickness(16, 17) };
-        void Section(string label) => list.Children.Add(new TextBlock { Text = label, FontSize = UrbeTokens.Type.Caption.Size,
-            FontWeight = FontWeight.SemiBold, Foreground = UrbeTheme.Brush(UrbeTheme.Text3), Margin = new Thickness(12,16,0,5) });
-        void Item(string label, string glyph, Action run)
-        {
-            var icon = UrbeTheme.Icon(glyph, 20, UrbeTheme.Text2);
-            var text = new TextBlock { Text = label, FontSize = UrbeTokens.Type.Body.Size, Foreground = UrbeTheme.Brush(UrbeTheme.Text), VerticalAlignment = VerticalAlignment.Center };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { icon, text } };
-            var b = Plain(row); b.MinHeight = 48; b.Padding = new Thickness(12,8);
-            b.HorizontalContentAlignment = HorizontalAlignment.Left; b.HorizontalAlignment = HorizontalAlignment.Stretch;
-            AutomationProperties.SetName(b,label); b.Click += (_,_) => { CloseNavigationDrawer(); run(); }; list.Children.Add(b);
-        }
-        list.Children.Add(new TextBlock { Text = "Numa", FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(12,6,0,10), Foreground = UrbeTheme.Brush(UrbeTheme.Text) });
-        Section("Navegar");
-        Item("Início", UrbeTheme.Icons.House, () => Open(""));
-        Item("Pastas", UrbeTheme.Icons.Folder, () => SidebarRequested?.Invoke());
-        Item("Buscar", UrbeTheme.Icons.Search, ShowWorkspaceSearch);
-        Item("Filtros e ordem", UrbeTheme.Icons.List, ToggleWorkspaceFilters);
-        Section("Ferramentas");
-        Item("Tabelas", UrbeTheme.Icons.List, () => TablesRequested?.Invoke());
-        Item("Estudo", UrbeTheme.Icons.Book, () => StudyRequested?.Invoke());
-        Item("Grafos", UrbeTheme.Icons.Layers, () => GraphsRequested?.Invoke());
-        Item("Constelação", UrbeTheme.Icons.Star, () => SkyRequested?.Invoke());
-        Item("Assistente", UrbeTheme.Icons.Assistant, () => AssistantRequested?.Invoke());
-        if (HasMessages?.Invoke() == true) Item("Mensagens", UrbeTheme.Icons.Notes, () => MessagesRequested?.Invoke());
-        Section("Conta");
-        Item("Conta e arquivos", UrbeTheme.Icons.Settings, () => AccountRequested?.Invoke());
-        if (Folder.Length > 0) Item("Opções desta pasta", UrbeTheme.Icons.Folder, () => FolderMenuRequested?.Invoke(Folder));
-        var pane = new Border { Width = Math.Min(320, Math.Max(230, Bounds.Width * .82)),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch,
-            Background = UrbeTheme.Brush(UrbeTheme.Surface), Child = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
-        _navigationDrawer.Children.Add(pane);
-        _navigationDrawer.IsVisible = true;
-        Ui.UrbeMotion.Enter(pane, dx: -24, dy: 0);
-        foreach (var child in Children.Where(c => c != _navigationDrawer)) child.IsHitTestVisible = false;
-        list.Children.OfType<Button>().FirstOrDefault()?.Focus();
-        NavigationDrawerChanged?.Invoke();
     }
 
     private Control SectionHeading(string title, string? action = null, Action? run = null)
@@ -985,7 +970,7 @@ public sealed class WorkspaceView : Grid
         title.Children.Add(icon); SetColumn(text, 1); title.Children.Add(text);
         if (!open) { row.Children.Add(title); return row; }
         var b = Plain(title);
-        b.MinHeight = 44;
+        b.MinHeight = 48;
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
         b.HorizontalContentAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetName(b, box.Name);
@@ -1311,9 +1296,9 @@ public sealed class WorkspaceView : Grid
     {
         var b = Ui.UrbeMotion.Pressable(new Button
         {
-            Content = UrbeTheme.Icon(icon, 22, UrbeTheme.Text2, 1.8), Width = 44, Height = 44, Padding = new Thickness(0),
+            Content = UrbeTheme.Icon(icon, 22, UrbeTheme.Text2, 1.8), Width = UrbeTokens.MinTouch, Height = UrbeTokens.MinTouch, Padding = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(22), VerticalAlignment = VerticalAlignment.Center
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(24), VerticalAlignment = VerticalAlignment.Center
         });
         ToolTip.SetTip(b, tip);
         AutomationProperties.SetName(b, tip);

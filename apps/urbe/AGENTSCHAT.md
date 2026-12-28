@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — Numa móvel · Home, árvore e editor
+
+- UC-83, UC-84, UC-85, DEC-0053, ADD-0030 e CST-010. Por orientação do titular, o botão esquerdo abre Arquivos, a Home reúne busca e filtros, e a barra móvel contém Início, criação e Conta. Um único acesso textual a Ferramentas substitui a gaveta de atalhos. Estudo fica no contexto da nota.
+- RM-F6-05 e REQ-086. Revisão independente de hierarquia, clareza e valor de uso. Nomes acessíveis, alvos principais de 48 DIP, retorno da busca ao projeto e confirmação do destino por pasta. Mantido o gesto radial contextual do editor fora da escrita.
+- Prova focal no MainView com Avalonia Headless, cofre temporário e conta sintética para o teste de disponibilidade de Mensagens. Pendentes revisão visual do titular e validação em dispositivo. Este lote local não altera versão, armazenamento, autorização, Sync ou distribuição.
+
 ### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · cancelar o próprio pedido
 
 - Em Mensagens, a opção de cancelar aparece junto ao andamento de um pedido ativo quando o contrato e o serviço a oferecem. O usuário pode manter o pedido ou confirmar. O rascunho permanece e a leitura de estado resolve a perda da resposta sem repetir o cancelamento.

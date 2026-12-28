@@ -29,7 +29,7 @@ public sealed class NotesExplorer : Border
     private readonly Border _searchBox;
     private readonly TextBox _search = new()
     {
-        PlaceholderText = "Buscar arquivos",
+        PlaceholderText = "Nome ou caminho",
         FontSize = UrbeTokens.Type.Body.Size,
         FontWeight = FontWeight.Medium,
         Background = Brushes.Transparent,
@@ -135,7 +135,7 @@ public sealed class NotesExplorer : Border
         DockPanel.SetDock(searchIcon, Dock.Left);
         _searchBox = new Border
         {
-            Height = 44,
+            Height = 48,
             Margin = new Thickness(16, 12, 16, 8),
             Padding = new Thickness(14, 0),
             CornerRadius = new CornerRadius(12),
@@ -144,6 +144,7 @@ public sealed class NotesExplorer : Border
             BorderThickness = new Thickness(1),
             Child = new DockPanel { Children = { searchIcon, _search } }
         };
+        Avalonia.Automation.AutomationProperties.SetName(_search, "Buscar arquivos por nome ou caminho");
         _search.GotFocus += (_, _) => _searchBox.BorderBrush = UrbeTheme.Brush(UrbeTheme.Line2);
         _search.LostFocus += (_, _) => _searchBox.BorderBrush = Brushes.Transparent;
         _search.TextChanged += (_, _) => Show((_search.Text ?? "").Trim().Length > 0 ? "search" : "tree");
@@ -190,6 +191,7 @@ public sealed class NotesExplorer : Border
     public event Action? Closed;
     /// <summary>The header's Nova (newMenu: "Criar").</summary>
     public event Action? NewRequested;
+    internal bool ShowCreateButton { set => _new.IsVisible = value; }
     /// <summary>The header's "Mais opções" (moreMenu).</summary>
     public event Action? MoreRequested;
     /// <summary>The empty tree's "Criar primeira nota" (createNote).</summary>
@@ -917,11 +919,12 @@ public sealed class NotesExplorer : Border
         var more = new Button
         {
             Content = UrbeTheme.Icon(UrbeTheme.Icons.MoreUi, 18, UrbeTheme.Text3, 1.8),
-            Width = 44, Height = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(10),
+            Width = 48, Height = 48, Padding = new Thickness(0), CornerRadius = new CornerRadius(10),
             Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
         };
         ToolTip.SetTip(more, "Opções da pasta");
+        Avalonia.Automation.AutomationProperties.SetName(more, "Opções de " + folder);
         more.Click += (_, e) => { e.Handled = true; OpenFolderMenu(folder); };
         var caret = UrbeTheme.Icon(UrbeTheme.Icons.Chevron, 16, UrbeTheme.Text3, 1.8);
         caret.VerticalAlignment = VerticalAlignment.Center;
@@ -1138,12 +1141,12 @@ public sealed class NotesExplorer : Border
 
     private static Button HeaderButton(string icon, string tip)
     {
-        // header button: 44×44, radius 12, text-2, a 22px .ui-icon
+        // header button: 48×48, radius 12, text-2, a 22px .ui-icon
         var b = new Button
         {
             Content = UrbeTheme.Icon(icon, 22, UrbeTheme.Text2, 1.8),
-            Width = 44,
-            Height = 44,
+            Width = 48,
+            Height = 48,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(12),
             Background = Brushes.Transparent,
@@ -1153,6 +1156,7 @@ public sealed class NotesExplorer : Border
             VerticalAlignment = VerticalAlignment.Center
         };
         ToolTip.SetTip(b, tip);
+        Avalonia.Automation.AutomationProperties.SetName(b, tip);
         return Ui.UrbeMotion.Pressable(b);
     }
 

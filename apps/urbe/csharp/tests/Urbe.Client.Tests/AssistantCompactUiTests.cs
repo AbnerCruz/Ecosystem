@@ -64,9 +64,9 @@ public sealed partial class HeadlessUiTests
                 panel.DismissCompact();
                 Assert.False(view.AssistantMini.IsVisible);
                 Assert.False(view.AssistantLauncher.IsVisible);
-                Click(Named(view.Workspace, "Menu de navegação"));
+                Click(Named(view.Workspace, "Ferramentas"));
                 await Settle(window, view);
-                Click(Named(view.Workspace, "Assistente"));
+                ClickButtonWithText(view.Dialogs, "Assistente");
                 await Settle(window, view);
                 Assert.True(panel.IsVisible);
                 return true;

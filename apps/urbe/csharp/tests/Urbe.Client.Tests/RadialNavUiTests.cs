@@ -21,7 +21,7 @@ public sealed partial class HeadlessUiTests
     private static string Name(Control c) => Avalonia.Automation.AutomationProperties.GetName(c) ?? "";
 
     [Fact]
-    public async Task RadialNav_AvailableInExplorerOverlayWithoutDuplicateLauncher() => Assert.True(await Session.Dispatch<bool>(async () =>
+    public async Task RadialNav_ContextualEditorOnlyWithoutDuplicateLauncher() => Assert.True(await Session.Dispatch<bool>(async () =>
     {
         var view = new MainView();
         var window = new Window { Width = 360, Height = 760, Content = view };
@@ -30,7 +30,12 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
-            view.ShowNotes(); await Settle(window, view);
+            view.OpenNoteByPath("Tutorial/Comece aqui.md");
+            await Settle(window, view);
+            view.Editor.ToggleContextMode();
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
             var nav = view.Navigation;
             // no tab bar: Notas/Grafos are not on the screen until the menu opens
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(),
@@ -42,7 +47,7 @@ public sealed partial class HeadlessUiTests
             Assert.Equal(56, trigger.Bounds.Height);
             var center = trigger.TranslatePoint(new Point(28, 28), view)!.Value;
             Assert.InRange(center.X, 300, 330);   // the bottom right corner, a 16 dp gutter
-            Assert.InRange(center.Y, 690, 720);
+            Assert.True(center.Y + 28 <= window.Bounds.Height - view.Editor.BottomChrome + 1);
             Assert.Equal("Menu: Assistente, Notas, Estudo e Grafos", Name(trigger));
             Snapshot(window, "native-radial-closed.png");
 
@@ -81,7 +86,7 @@ public sealed partial class HeadlessUiTests
 
             // Grafos: the graphs' chooser; Notas: back to the Área de trabalho
             nav.Open();
-            items[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            items.Single(x => Name(x) == "Grafos").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Settle(window, view);
             Assert.False(nav.IsOpen);
             Assert.True(view.Dialogs.IsOpen);
@@ -92,9 +97,9 @@ public sealed partial class HeadlessUiTests
             nav.Open();
             items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Settle(window, view);
-            Assert.True(view.Assistant.IsVisible);
+            Assert.True(view.Assistant.CompactActive);
             Assert.False(trigger.IsEffectivelyVisible);
-            view.Assistant.Close();
+            view.Assistant.DismissCompact();
             await Settle(window, view);
             Assert.True(trigger.IsEffectivelyVisible);
             Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
@@ -113,7 +118,12 @@ public sealed partial class HeadlessUiTests
         {
             await view.LoadAsync(TutorialNotes.Load());
             await Settle(window, view);
-            view.ShowNotes(); await Settle(window, view);
+            view.OpenNoteByPath("Tutorial/Comece aqui.md");
+            await Settle(window, view);
+            view.Editor.ToggleContextMode();
+            view.Editor.SetMode(EditorMode.Visual);
+            view.Editor.Focus();
+            await Settle(window, view);
             var nav = view.Navigation;
             var start = nav.Trigger.TranslatePoint(new Point(28, 28), window)!.Value;
             window.MouseDown(start, MouseButton.Left);
@@ -128,8 +138,8 @@ public sealed partial class HeadlessUiTests
             window.MouseUp(start + new Point(-6, -90), MouseButton.Left);
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.True(view.Assistant.IsVisible);
-            view.Assistant.Close();
+            Assert.True(view.Assistant.CompactActive);
+            view.Assistant.DismissCompact();
             await Settle(window, view);
 
             // released back on the button: nothing chosen, the menu closes
@@ -152,7 +162,8 @@ public sealed partial class HeadlessUiTests
             window.MouseUp(new Point(2, 300), MouseButton.Left);
             await Settle(window, view);
             Assert.False(nav.IsOpen);
-            Assert.True(view.Explorer.Overlaid);
+            Assert.True(view.Editor.IsVisible);
+            Assert.False(view.Explorer.Overlaid);
             Assert.False(view.Dialogs.IsOpen);
 
             // a plain tap opens and keeps it open (for those who look before choosing)

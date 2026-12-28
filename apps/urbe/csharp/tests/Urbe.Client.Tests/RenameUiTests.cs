@@ -401,7 +401,7 @@ public sealed partial class HeadlessUiTests
                 var more = view.Explorer.GetLogicalDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mais opções");
                 more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Dispatcher.UIThread.RunJobs();
-                Assert.Contains(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "3 item(ns)");
+                Assert.Contains(view.Dialogs.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "3 itens");
                 ClickButtonWithText(view.Dialogs, "Lixeira");
                 await Settled();
                 Assert.True(view.Explorer.ShowingTrash);

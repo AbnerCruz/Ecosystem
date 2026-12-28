@@ -254,6 +254,7 @@ public sealed partial class HeadlessUiTests
 
                 // the box of a project: its kinds as chips; Imagens shows only the picture
                 w.Open("Personagens");
+                Click(Named(w, "Filtros e ordem"));
                 Assert.Contains(w.GetLogicalDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Imagens");
                 Click(Named(w, "Imagens"));
                 Assert.Equal(["retrato.png"], Shown());
@@ -266,11 +267,11 @@ public sealed partial class HeadlessUiTests
 
                 // the order: recentes → nome → criação
                 w.Open("Matemática/curso de calculo");
+                Click(Named(w, "Filtros e ordem"));
                 Click(Named(w, "Ordem"));
                 Assert.Equal(WorkspaceOrder.Name, w.Order);
                 Assert.Equal(["Matriz curricular", "Plano de Aulas"], Shown());
                 // as a list: rows instead of cards
-                w.ToggleWorkspaceFilters();
                 if (w.AsList) Click(Named(w, "Ver em grade"));
                 Assert.False(w.AsList);
                 Click(Named(w, "Ver em lista"));
@@ -495,9 +496,9 @@ public sealed partial class HeadlessUiTests
                 window.Show();
                 await view.OpenVaultAsync();
                 await Settle(window, view);
-                Click(Named(view.Workspace, "Menu de navegação"));
+                Click(Named(view.Workspace, "Ferramentas"));
                 await Settle(window, view);
-                Click(Named(view.Workspace, "Constelação"));
+                ClickButtonWithText(view.Dialogs, "Constelação");
                 for (int i = 0; i < 300 && !(view.SkyPanel.IsVisible && Read().Length > 0); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
                 Assert.True(view.SkyPanel.IsVisible);
                 var kept = Read();
@@ -838,18 +839,17 @@ public sealed partial class HeadlessUiTests
                         var create = VisibleNamed(view.Workspace, "Novo");
                         Assert.True(create.Bounds.Height >= 44);
                         var position = create.TranslatePoint(new Point(0,0), window);
-                        Assert.True(position?.Y < 60);
+                        Assert.True(view.SidebarDocked ? position?.Y < 60 : position?.Y >= window.Bounds.Height - 68);
                         Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
                         Assert.False(view.Navigation.IsEffectivelyVisible);
                         Snapshot(window, snap("inicio"));
-                        Click(VisibleNamed(view.Workspace, "Menu de navegação")); await Settle(window, view);
-                        Assert.True(view.Workspace.NavigationDrawerOpen);
-                        Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
-                        Snapshot(window, snap("menu"));
-                        Click(VisibleNamed(view.Workspace, "Buscar"));
-                        await Settle(window, view);
-                        Assert.False(view.Workspace.NavigationDrawerOpen);
                         Assert.True(view.Workspace.Search.IsEffectivelyVisible);
+                        Click(VisibleNamed(view.Workspace, "Ferramentas")); await Settle(window, view);
+                        Assert.True(view.Dialogs.IsOpen);
+                        Snapshot(window, snap("menu"));
+                        Assert.True(view.HandleSystemBack()); await Settle(window, view);
+                        Click(VisibleNamed(view.Workspace, "Filtros e ordem")); await Settle(window, view);
+                        Assert.True(VisibleNamed(view.Workspace, "Ordem").IsEffectivelyVisible);
                         Snapshot(window, snap("busca-filtros"));
                         view.Workspace.Open(""); await Settle(window, view);
                         Click(VisibleNamed(view.Workspace, "Pesquisa")); await Settle(window, view);
@@ -968,7 +968,7 @@ public sealed partial class HeadlessUiTests
                 Assert.False(view.AssistantLauncher.IsEffectivelyVisible);
                 Assert.False(view.Navigation.IsEffectivelyVisible);
                 var add = VisibleNamed(view.Workspace, "Novo");
-                Assert.True(add.TranslatePoint(new Point(0,0), window)?.Y < 60);
+                Assert.True(add.TranslatePoint(new Point(0,0), window)?.Y >= window.Bounds.Height - 68);
                 Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<ScrollViewer>(), sc => AutomationProperties.GetName(sc) == "Carrossel de notas recentes");
                 Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (AutomationProperties.GetName(b) is "Recentes" or "Ver todos" or "Menos"));
                 Assert.DoesNotContain(view.Workspace.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && AutomationProperties.GetName(b)?.StartsWith("Opções de ") == true);

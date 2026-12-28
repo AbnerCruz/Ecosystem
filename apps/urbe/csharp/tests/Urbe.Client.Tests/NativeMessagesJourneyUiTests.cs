@@ -79,8 +79,7 @@ public sealed partial class HeadlessUiTests
                 Assert.Equal(text, view.Editor.Current?.Content);
                 var excerpt = view.Editor.Current!.Content.Split('\n')[0];
                 await view.Editor.BackAsync();
-                view.ShowNotes();
-                var menu = view.ShowNotesMenuAsync();
+                var menu = view.ShowWorkspaceToolsAsync();
                 await UiWait.UntilAsync(() => Has("Mensagens"), "menu");
                 ClickButtonWithText(view.Dialogs, "Mensagens");
                 await UiWait.UntilAsync(() => Has("Entrega"), "lista do participante");
