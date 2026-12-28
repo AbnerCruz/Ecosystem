@@ -170,9 +170,82 @@ public sealed partial class HeadlessUiTests
         Assert.Equal(1, decisions);
     }
 
+    [Fact]
+    public async Task P32_MenuKeepsUnsentDraftEditableAndRetriesUncertainSendOnce() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var binding = new MessagesBinding(new Uri("https://messages.invalid"), "https://issuer.invalid",
+                "numa-fixture", "messages", "subject", "instance", "participant");
+            var handler = new MessagesFixture { WithWork = true };
+            using var inbox = new MessagesInbox(binding, _ => Task.FromResult<MessagesAccess?>(new(binding, "fixture")), handler);
+            var view = new MainView { Messages = inbox };
+            var window = new Window { Width = 390, Height = 780, Content = view };
+            window.Show();
+            try
+            {
+                await view.LoadAsync([]);
+                view.ShowNotes();
+                var menu = view.ShowNotesMenuAsync();
+                T? Find<T>(string name) where T : Control =>
+                    view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
+                async Task Until(Func<bool> ready)
+                {
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    while (!ready())
+                    {
+                        if (menu.IsFaulted) await menu;
+                        Dispatcher.UIThread.RunJobs();
+                        await Task.Delay(10, deadline.Token);
+                    }
+                }
+                bool Shows(string text) => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text == text);
+                await Until(() => Shows("Mensagens"));
+                ClickButtonWithText(view.Dialogs, "Mensagens");
+                await Until(() => Shows("Conversa A"));
+                ClickButtonWithText(view.Dialogs, "Conversa A");
+                await Until(() => Find<TextBox>("MessageDraft")?.IsEnabled == true);
+                var draft = Find<TextBox>("MessageDraft")!;
+                var send = Find<Button>("MessageSend")!;
+                async Task Send()
+                {
+                    await Until(() => send.IsEnabled);
+                    send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => draft.IsEnabled);
+                }
+                draft.Text = "  primeiro texto  ";
+                handler.NoConnection = true;
+                await Send();
+                Assert.Empty(handler.Sends);
+                Assert.False(draft.IsReadOnly);
+                Assert.Equal("  primeiro texto  ", draft.Text);
+                Assert.True(Shows("Mensagem não enviada. Você pode editar e tentar novamente."));
+
+                handler.NoConnection = false;
+                draft.Text = "corrigido";
+                await Send(); // The server received the POST, but its receipt was lost.
+                Assert.True(draft.IsReadOnly);
+                var original = Assert.Single(handler.Sends);
+                Assert.Equal("corrigido", original.Body);
+                Assert.False(string.IsNullOrWhiteSpace(original.Key));
+                handler.NoConnection = true;
+                await Send(); // A failed recheck must not unlock an uncertain send.
+                Assert.True(draft.IsReadOnly);
+                Assert.Single(handler.Sends);
+                handler.NoConnection = false;
+                await Send();
+                Assert.Equal(new[] { original, original }, handler.Sends);
+                Assert.True(Shows("Gravada no servidor"));
+                Assert.False(draft.IsReadOnly);
+                Assert.Equal("", draft.Text);
+                return true;
+            }
+            finally { window.Close(); }
+        }, TestContext.Current.CancellationToken));
+
     private sealed class MessagesFixture : HttpMessageHandler
     {
-        internal bool WithWork, DenyWork, DenyChat;
+        internal bool WithWork, DenyWork, DenyChat, NoConnection;
+        internal readonly List<(string Key, string Body)> Sends = [];
         internal JsonObject? Artifact, Delivery;
         internal readonly List<string> Paths = [];
         internal readonly List<long> Cursors = [];
@@ -188,6 +261,18 @@ public sealed partial class HeadlessUiTests
             Assert.Equal(path == "openapi.json" ? null : "fixture", request.Headers.Authorization?.Parameter);
             if ((path == "commands/executions.list" && DenyWork) || (path == "commands/messages.list" && DenyChat))
                 return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            if (path == "whoami" && NoConnection) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            if (path == "commands/messages.send")
+            {
+                var data = await request.Content!.ReadFromJsonAsync<JsonObject>(ct);
+                Assert.Equal("conversation", data!["conversation_id"]!.GetValue<string>());
+                Sends.Add((request.Headers.GetValues("Idempotency-Key").Single(), data["body"]!.GetValue<string>()));
+                if (Sends.Count == 1) throw new HttpRequestException("lost acknowledgment");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { data = new { id = "ack", conversation_id = "conversation", seq = 3 } })
+                };
+            }
             JsonNode response = path switch
             {
                 "openapi.json" => JsonNode.Parse("""

@@ -165,7 +165,7 @@ public sealed partial class UrbeDialogs
 // The host owns authentication and discovery. Only explicit text and the conversation ID leave here.
 internal sealed class SharedConversation
 {
-    public delegate Task<JsonNode?> Command(string name, JsonObject args, string? idempotencyKey, CancellationToken ct);
+    public delegate Task<JsonNode?> Command(string name, JsonObject args, string? idempotencyKey, CancellationToken ct, Action? dispatching = null);
     internal readonly string Id;
     internal readonly Command Call;
     internal readonly MessagesInbox Inbox;
@@ -283,10 +283,15 @@ internal sealed class ConversationPane : Grid
             {
                 if (_conversation.Pending is { } pending && pending.Body != body) throw new InvalidDataException();
                 var key = _conversation.Pending?.Key ?? Guid.NewGuid().ToString("N");
-                _conversation.Draft = body!;
-                _conversation.Pending = (body!, key);
+                // An unavailable identity check leaves the original text editable. Once
+                // dispatch starts, even a failed recheck on retry must keep the same key.
                 var receipt = await _conversation.Call("messages.send", new JsonObject
-                    { ["conversation_id"] = _conversation.Id, ["body"] = body }, key, ct);
+                    { ["conversation_id"] = _conversation.Id, ["body"] = body }, key, ct,
+                    () =>
+                    {
+                        _conversation.Draft = body!;
+                        _conversation.Pending = (body!, key);
+                    });
                 ct.ThrowIfCancellationRequested();
                 if (receipt is not JsonObject ack || !Matches(ack) || !Text(ack, "id", out _) || Sequence(ack) <= 0)
                     throw new InvalidDataException();
@@ -330,7 +335,9 @@ internal sealed class ConversationPane : Grid
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
         {
             _status.Text = confirmed ? "Gravada. Toque em Atualizar para consultar o histórico."
-                : sending ? "Sem confirmação. Tente enviar novamente." : "Não foi possível atualizar. Tente novamente.";
+                : !sending ? "Não foi possível atualizar. Tente novamente."
+                : _conversation.Pending == null ? "Mensagem não enviada. Você pode editar e tentar novamente."
+                : "Sem confirmação. Tente enviar novamente.";
         }
         finally
         {

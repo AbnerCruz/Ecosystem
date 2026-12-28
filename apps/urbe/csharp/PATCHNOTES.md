@@ -5,6 +5,7 @@
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
+- Na edição com Conta Abi, se a conexão cair antes do envio em Mensagens, você ainda pode editar o texto. Se faltar a confirmação, tentar de novo reaproveita o mesmo pedido.
 - Esta beta continua local. Seus arquivos e a pasta escolhida permanecem no aparelho.
 - Na edição com Conta Abi, a permissão para copiar uma entrega pode valer só para aquela versão e pasta. Se o acesso expirar durante a prévia, a nota não será criada.
 - Na edição com Conta Abi, quando o serviço e o cofre local autorizarem a entrega, você poderá acompanhar seu pedido em Mensagens e revisar o texto antes de criar uma nota com recibo.
