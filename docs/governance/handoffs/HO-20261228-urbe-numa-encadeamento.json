@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-numa-encadeamento",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T19:53:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-continuacao-segura",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": "cffaf60a14b7b3eb8c82e6b9ad7cfeecd20d97b0",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "tools/numa-return/README.md",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/dispatch.py",
+    "tools/numa-return/single.py",
+    "tools/numa-return/test_chain.py",
+    "tools/numa-return/test_single.py",
+    "docs/governance/handoffs/HO-20261228-urbe-numa-encadeamento.json"
+  ],
+  "work_completed": [
+    "Encadear verificações oficiais, empacotamento e validação privada no coordenador existente. Manter recuperação agendada, autorização por recibo, identidade, ticket e aprovação do proprietário sobre os bytes finais.",
+    "O gatilho por conclusão não executa a fila de outros produtos. Sem intenção nova, mudança de permissões, publicação ou alteração de aplicativo."
+  ],
+  "verification": [
+    {
+      "check": "Coordenador e receptor com metadados sintéticos",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "cffaf60a14b7b3eb8c82e6b9ad7cfeecd20d97b0",
+      "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_chain test_single. Oito testes locais, incluindo conclusão, repetição, colisão, evento e artefato incorretos e recusa sem aprovação. Conferidos YAML, sintaxe bash e hashes dos verificadores."
+    }
+  ],
+  "known_issues": [
+    "Sem execução real de workflow_run, assinatura ou aprovação de publicação nesta preparação. A elegibilidade da conta técnica no GitHub ainda precisa ser observada em uma edição autorizada."
+  ],
+  "blockers": [
+    "Não integrar enquanto a edição 2.0.3 aguarda conclusão. A ativação exige revisão conjunta dos pins e atualização da custódia em janela autorizada."
+  ],
+  "next_actions": [
+    "Após o encerramento, revisar ambas as mudanças e seguir o rito de atualização com admissão ausente. Confirmar o emissor, o ambiente protegido e a continuidade antes de reativar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/governance/responses/DEC-0085.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente intenção do canal Conta Abi, mantendo a beta local manual."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum segredo, credencial de acesso, nova permissão ou troca de identidade."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Mudança do gatilho e da verificação de origem do canal Conta Abi no reconciliador existente."
+  }
+}
