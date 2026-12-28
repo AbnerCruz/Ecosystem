@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-s2-rascunho-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T04:05:46Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-mensagens-retomada",
+  "base_commit": "d1fc3f6b2f32f5ac27bb9b2502b8f714e9c29066",
+  "commit": "f445d70bb71f97024124af76fcc564a24b6716dc",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "docs/governance/handoffs/HO-20261228-urbe-s2-rascunho-mensagens.json",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "work_completed": [
+    "S2 R5 P32, ECO-X06. Um erro antes de iniciar messages.send preserva o rascunho editável. Depois do início da tentativa, uma resposta perdida conserva texto e chave para a repetição explícita naquela conversa e sessão. Diretriz de simplicidade registrada no plano."
+  ],
+  "verification": [
+    {
+      "check": "P32_MenuKeepsUnsentDraftEditableAndRetriesUncertainSendOnce",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f445d70bb71f97024124af76fcc564a24b6716dc",
+      "evidence": "Menu Avalonia em Linux sem tela, HTTP simulado. Antes, a indisponibilidade de whoami bloqueava o texto sem enviar. Depois, o rascunho aceita correção. A perda da resposta e uma nova indisponibilidade preservam a chave e o corpo até confirmação."
+    },
+    {
+      "check": "P32_WorkIsScopedToOwnReceiptsAndDoesNotGrantOrRevokeChat e EmbeddedPatchnotesComeFromCanonicalPreparedVersion",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f445d70bb71f97024124af76fcc564a24b6716dc",
+      "evidence": "A recusa da conversa continua a ocultar histórico e impedir envio. Notas da versão preparada coerentes, sem publicação."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Prova de cliente com transporte simulado, sem Android instalado nem garantia de persistência do rascunho após encerrar o processo."
+  ],
+  "blockers": [
+    "Produção de Mensagens continua fechada. O histórico de #1274 e a DEC-0078 não comprovam recuperação operacional da Conta Abi."
+  ],
+  "next_actions": [
+    "Revisar pelo fluxo oficial quando autorizado. Preservar a reserva existente, a edição pública e os controles de ativação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "A mesma autorização ocorre antes de cada tentativa, inclusive quando o recibo anterior se perdeu."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Mesma interface e uma única chave por operação pendente, sem novo armazenamento ou serviço."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Transição do rascunho para envio de mensagem autenticada."
+  }
+}
