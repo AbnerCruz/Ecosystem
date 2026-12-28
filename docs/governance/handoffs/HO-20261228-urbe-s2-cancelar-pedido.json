@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-s2-cancelar-pedido",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T05:31:09Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-mensagens-cancelar-pedido",
+  "base_commit": "7811004bd16dc64d74d56f132d29225bd31bc1fe",
+  "commit": "4692a6195aef6baa0ac23cfa7f6fb755bec6926c",
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/src/Institution.Core/Application/MessagesDelivery.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/tests/Institution.Tests/IsolatedMessageWorkerTests.cs",
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "docs/adr/0066-cancelamento-do-proprio-pedido-em-mensagens.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261228-urbe-s2-cancelar-pedido.json"
+  ],
+  "work_completed": [
+    "S2 R5 P32/P33 e ECO-X06. O participante pode confirmar o cancelamento do próprio pedido ativo pelo andamento da conversa. A Instituição limita a ação ao perfil isolado vigente, requer concessão específica e revalida recibos antes da repetição. ADR-0066 proposto, sem ativação."
+  ],
+  "verification": [
+    {
+      "check": "P32_MenuStopsOnlyAnExplicitlyConfirmedOwnRequest",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4692a6195aef6baa0ac23cfa7f6fb755bec6926c",
+      "evidence": "Dois casos pelo menu Avalonia em Linux sem tela, HTTP simulado. Desistência sem envio, recusa sem perder o rascunho e nova confirmação com e sem perda do recibo. Leitura do estado sem reenviar a mutação."
+    },
+    {
+      "check": "IsolatedMessageWorkerTests.ParticipantCancellation*",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4692a6195aef6baa0ac23cfa7f6fb755bec6926c",
+      "evidence": "Três casos com banco descartável da Instituição, fila e modelo roteirizado. Conferidos recusa de outro titular, exigência de concessão, retirada na transação e após a gravação, repetição após reabertura, conclusão anterior e resposta tardia sem entrega."
+    },
+    {
+      "check": "Institution.Server serve --messages-cancel-own sem worker",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "4692a6195aef6baa0ac23cfa7f6fb755bec6926c",
+      "evidence": "Executável de laboratório rejeitou a inicialização antes de criar diretório de dados."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. Sem Android físico, prova HTTP conjunta com IdP, inferência real ou ativação. O cancelamento não desfaz efeito já consumado."
+  ],
+  "blockers": [
+    "A ativação de Mensagens requer IAM, vínculo vigente e recuperação independente. A habilitação do cancelamento requer avaliação separada da autoridade, isolamento e worker."
+  ],
+  "next_actions": [
+    "Revisar o lote único e o ADR proposto. Manter configuração, proxy, concessões e distribuição atuais."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "O cliente não administra execuções arbitrárias. Toda mutação exige permissão e vínculo atuais e o comando central continua responsável pelo efeito."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0066 proposto para a capacidade opcional, sem declaração de aprovação ou nova concessão."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Reuso da conversa, do comando, da fila e do recibo. Sem novo serviço ou transporte."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "distribution"
+    ],
+    "reason": "Cancelamento autenticado de execução e preparo da beta manual, sem emissão."
+  }
+}
