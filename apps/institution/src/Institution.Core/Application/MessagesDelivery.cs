@@ -24,6 +24,51 @@ public sealed partial class Platform
             """, ("$me", x.Actor.PrincipalId), ("$act", action), ("$scope", "org:" + org))
             .Any(r => Authz.GrantValid(x.C, x.Tx, (string)r["id"]!, x.Now));
 
+    private static DomainException CannotCancel() => new("forbidden", "Cancellation unavailable", 403);
+
+    private static bool HasCancellationGrant(Ctx x) =>
+        x.P.Options.AllowOwnMessageCancellation && x.P.MessageWorker is { } w &&
+        x.Actor.PrincipalId == w.Participant && x.P.CurrentWorker() &&
+        DirectGrant(x, "executions.read", w.Organization) && DirectGrant(x, "executions.cancel", w.Organization);
+
+    private static void RequireCancellationGrant(Ctx x)
+    {
+        Authz.EnsureActive(x.C, x.Tx, x.Actor);
+        if (!HasCancellationGrant(x) || Authz.Require(x.C, x.Tx, x.P.Clock, x.Actor,
+                "executions.cancel", x.P.MessageWorker!.Organization) is not { RequiresApproval: false })
+            throw CannotCancel();
+    }
+
+    // Bind a cancellation to the original message, not a display name, an arbitrary
+    // run in the same organization, or work admitted under an earlier worker policy.
+    private static Dictionary<string, object?>? OwnRequest(Ctx x, string id) =>
+        Db.Row(x.C, x.Tx, "SELECT e.state,m.id " + RequestedWork + "\n" + """
+            WHERE e.id=$id AND c.id=$chat AND a.id=$agent AND c.organization_id=$org
+              AND e.mission_id IS NULL AND json_extract(e.checkpoint,'$.input.worker_pin')=$pin
+              AND json_extract(e.checkpoint,'$.input.conversation_id')=c.id
+              AND json_extract(e.checkpoint,'$.input.message_id')=m.id
+            """, ("$id", id), ("$me", x.Actor.PrincipalId), ("$chat", x.P.MessageWorker!.Conversation),
+            ("$agent", x.P.MessageWorker.Agent), ("$org", x.P.MessageWorker.Organization), ("$pin", x.P.WorkerPin));
+
+    private static JsonNode? CheckCancellation(Ctx x, string id, string key)
+    {
+        RequireCancellationGrant(x);
+        var row = OwnRequest(x, id) ?? throw CannotCancel();
+        if (key != $"numa-stop:{row["id"]}:{id}") throw CannotCancel();
+        var receipt = Db.Row(x.C, x.Tx, "SELECT command,result FROM idempotency WHERE principal_id=$p AND key=$k",
+            ("$p", x.Actor.PrincipalId), ("$k", key));
+        if (receipt != null)
+        {
+            if (row["state"] is "cancelled" && receipt["command"] is "executions.cancel" &&
+                J.P((string)receipt["result"]!) is JsonObject ack && J.Opt(ack, "id") == id &&
+                ack["cancelled"] is JsonValue v && v.TryGetValue<bool>(out var ok) && ok) return ack;
+            throw new DomainException("idempotency_conflict", "Unexpected receipt", 409);
+        }
+        if (row["state"] is not ("queued" or "acquired" or "running" or "waiting"))
+            throw new DomainException("invalid_transition", "Execution already ended", 409);
+        return null;
+    }
+
     private static JsonNode DeliveryQuery(Ctx x, CommandDef def, JsonObject args, Action<Ctx> validate)
     {
         static DomainException Denied() => new("forbidden", "Delivery unavailable", 403);
@@ -33,13 +78,18 @@ public sealed partial class Platform
             if (args.Any(k => k.Key != "limit")) throw Denied();
             var limit = Math.Clamp(J.Int(args, "limit", 100), 1, 100);
             var result = new JsonArray();
+            var mayCancel = HasCancellationGrant(x);
             foreach (var r in Db.Rows(x.C, null,
                 "SELECT e.id,e.agent_id,p.name AS agent_name,e.trigger,e.state,c.organization_id " +
                 RequestedWork + " ORDER BY e.created_at DESC,e.id LIMIT $n", ("$me", me), ("$n", limit)))
             {
                 if (!DirectGrant(x, "executions.read", (string)r["organization_id"]!)) continue;
                 r.Remove("organization_id");
-                result.Add(J.RowToJson(r));
+                var item = J.RowToJson(r);
+                if (mayCancel && r["state"] is ("queued" or "acquired" or "running" or "waiting") &&
+                    OwnRequest(x, (string)r["id"]!) != null)
+                    item["can_cancel"] = true;
+                result.Add(item);
             }
             validate(x);
             return result;

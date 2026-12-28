@@ -37,6 +37,102 @@ public sealed class IsolatedMessageWorkerTests : IDisposable
         new() { ["conversation_id"] = policy.Conversation, ["body"] = "Only this" }, "once", _ => { }, true)!;
     private object? Scalar(string sql) => lab.P.Db.Read(c => Db.Scalar(c, null, sql));
 
+    private Platform WithCancellation()
+    {
+        var instance = new Platform(new PlatformOptions { DataDir = lab.Dir, AllowOwnMessageCancellation = true },
+            lab.Clock) { ModelAdapterFactory = _ => lab.Model };
+        instance.BindMessageWorker(policy, () => live);
+        return instance;
+    }
+
+    [Fact]
+    public async Task ParticipantCancellationRequiresOwnLiveRequestEvenOnReplay()
+    {
+        var message = Send()["id"]!.ToString();
+        var id = (string)Scalar("SELECT id FROM executions")!;
+        var scope = "org:" + policy.Organization;
+        var enabled = WithCancellation();
+        JsonNode? Cancel(Platform p, Actor who, string key, Action<Ctx>? check = null) =>
+            p.ExecuteMessages(who, "executions.cancel", new() { ["id"] = id }, key, check ?? (_ => { }), true);
+        bool Offered(Platform p) => p.ExecuteMessages(sender, "executions.list", new(), null,
+            _ => { }, true)![0]!["can_cancel"]?.GetValue<bool>() == true;
+        var key = $"numa-stop:{message}:{id}";
+        void Denied(Action action) => Assert.Equal(403, Assert.Throws<DomainException>(action).Status);
+
+        Assert.False(Offered(enabled));
+        Denied(() => Cancel(enabled, sender, key));
+        var grant = lab.Id("grants.create", new() { ["subject_id"] = sender.PrincipalId,
+            ["action"] = "executions.cancel", ["scope"] = scope });
+        Assert.False(Offered(lab.P));
+        Denied(() => Cancel(lab.P, sender, key));
+        Assert.True(Offered(enabled));
+        Denied(() => Cancel(enabled, sender, "numa-stop:other:" + id));
+        var peer = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Peer" }));
+        foreach (var action in new[] { "executions.read", "executions.cancel" })
+            lab.Grant(peer.PrincipalId, action, scope);
+        Denied(() => Cancel(enabled, peer, key));
+        Denied(() => Cancel(enabled, sender, key, x => { if (x.Tx != null) live = false; }));
+        live = true;
+        Assert.Equal("queued", Scalar("SELECT state FROM executions"));
+
+        var receipt = Cancel(enabled, sender, key)!;
+        Assert.Equal(id, receipt["id"]!.ToString());
+        Assert.True(receipt["cancelled"]!.GetValue<bool>());
+        Assert.False(Offered(enabled));
+        Assert.True(JsonNode.DeepEquals(receipt, Cancel(WithCancellation(), sender, key)));
+        lab.Do("grants.revoke", new() { ["id"] = grant });
+        Denied(() => Cancel(enabled, sender, key));
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM exec_log WHERE kind='cancelled'"));
+        Assert.Equal("cancelled", Scalar("SELECT state FROM jobs"));
+        Assert.Equal(0, await lab.Drain());
+        Assert.Empty(lab.Model.Calls);
+    }
+
+    [Fact]
+    public async Task ParticipantCancellationNeverClaimsCompletionOrApprovesItself()
+    {
+        Budget("10000");
+        var message = Send()["id"]!.ToString();
+        var id = (string)Scalar("SELECT id FROM executions")!;
+        var enabled = WithCancellation();
+        void Cancel() => enabled.ExecuteMessages(sender, "executions.cancel", new() { ["id"] = id },
+            $"numa-stop:{message}:{id}", _ => { }, true);
+        lab.Grant(sender.PrincipalId, "executions.cancel", "org:" + policy.Organization, approval: true);
+        Assert.Equal(403, Assert.Throws<DomainException>(Cancel).Status);
+        lab.Model.Then(Text("Done"));
+        Assert.Equal(1, await lab.Drain());
+        lab.Grant(sender.PrincipalId, "executions.cancel", "org:" + policy.Organization);
+        Assert.Equal(409, Assert.Throws<DomainException>(Cancel).Status);
+        Assert.Equal("completed", Scalar("SELECT state FROM executions"));
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM exec_log WHERE kind='cancelled'"));
+    }
+
+    [Fact]
+    public async Task ParticipantCancellationFencesAnInFlightReply()
+    {
+        Budget("10000");
+        lab.Grant(sender.PrincipalId, "executions.cancel", "org:" + policy.Organization);
+        var enabled = WithCancellation();
+        using var worker = new Worker(enabled);
+        var message = Send()["id"]!.ToString();
+        var id = (string)Scalar("SELECT id FROM executions")!;
+        JsonNode? receipt = null;
+        lab.Model.Then(_ =>
+        {
+            receipt = enabled.ExecuteMessages(sender, "executions.cancel", new() { ["id"] = id },
+                $"numa-stop:{message}:{id}", _ => { }, true);
+            return Text("Too late");
+        });
+        Assert.Equal(1, await worker.DrainAsync());
+        Assert.Equal(id, receipt?["id"]?.ToString());
+        Assert.Equal("cancelled", Scalar("SELECT state FROM executions"));
+        Assert.Equal("cancelled", Scalar("SELECT state FROM jobs"));
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM messages"));
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM artifacts"));
+        Assert.Equal(0, await worker.DrainAsync());
+        Assert.Single(lab.Model.Calls);
+    }
+
     [Theory]
     [InlineData("missing")]
     [InlineData("zero")]

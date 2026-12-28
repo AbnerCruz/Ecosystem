@@ -266,6 +266,78 @@ public sealed partial class HeadlessUiTests
             finally { window.Close(); }
         }, TestContext.Current.CancellationToken));
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task P32_MenuStopsOnlyAnExplicitlyConfirmedOwnRequest(bool loseReceipt) =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var binding = new MessagesBinding(new Uri("https://messages.invalid"), "https://issuer.invalid",
+                "numa-fixture", "messages", "subject", "instance", "participant");
+            var handler = new MessagesFixture { WithWork = true, OfferCancel = true, LoseReceipt = loseReceipt };
+            using var inbox = new MessagesInbox(binding, _ => Task.FromResult<MessagesAccess?>(new(binding, "fixture")), handler)
+                { WaitForUpdates = (_, ct) => Task.Delay(Timeout.Infinite, ct) };
+            var view = new MainView { Messages = inbox };
+            var window = new Window { Width = 390, Height = 780, Content = view };
+            window.Show();
+            try
+            {
+                await view.LoadAsync([]);
+                view.ShowNotes();
+                var menu = view.ShowNotesMenuAsync();
+                T? Find<T>(string name) where T : Control =>
+                    view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
+                async Task Until(Func<bool> ready)
+                {
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    while (!ready())
+                    {
+                        if (menu.IsFaulted) await menu;
+                        Dispatcher.UIThread.RunJobs();
+                        await Task.Delay(10, deadline.Token);
+                    }
+                }
+                bool Shows(string text) => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text == text);
+                await Until(() => Shows("Mensagens"));
+                ClickButtonWithText(view.Dialogs, "Mensagens");
+                await Until(() => Shows("Conversa A"));
+                ClickButtonWithText(view.Dialogs, "Conversa A");
+                await Until(() => Find<TextBox>("MessageDraft")?.IsEnabled == true);
+                var draft = Find<TextBox>("MessageDraft")!;
+                draft.Text = "preservado";
+                async Task Tap(string name)
+                {
+                    var button = Find<Button>(name);
+                    Assert.True(button is { IsEnabled: true, IsEffectivelyVisible: true }, name);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => draft.IsEnabled);
+                }
+                await Tap("MessageWork");
+                await Tap("MessageStop");
+                await Tap("MessageKeep");
+                Assert.Empty(handler.Stops);
+                await Tap("MessageStop");
+                handler.RefuseCancel = true;
+                await Tap("MessageConfirmStop");
+                Assert.True(Shows("Em execução · Agente"));
+                Assert.False(Shows("Cancelada · Agente"));
+                Assert.Null(Find<Button>("MessageStop"));
+                Assert.Equal("preservado", draft.Text);
+
+                handler.RefuseCancel = false;
+                await Tap("MessageWork");
+                await Tap("MessageStop");
+                await Tap("MessageConfirmStop");
+                Assert.True(Shows("Cancelada · Agente"));
+                Assert.Null(Find<Button>("MessageStop"));
+                Assert.Equal("preservado", draft.Text);
+                Assert.Empty(handler.Sends);
+                Assert.Equal(new[] { "numa-stop:mine:a", "numa-stop:mine:a" }, handler.Stops);
+                return true;
+            }
+            finally { window.Close(); }
+        }, TestContext.Current.CancellationToken));
+
     [Fact]
     public async Task P32_MenuKeepsUnsentDraftEditableAndRetriesUncertainSendOnce() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
@@ -340,6 +412,8 @@ public sealed partial class HeadlessUiTests
 
     private sealed class MessagesFixture : HttpMessageHandler
     {
+        internal bool OfferCancel, RefuseCancel, Cancelled, LoseReceipt;
+        internal readonly List<string> Stops = [];
         internal bool WithWork, DenyWork, DenyChat, NoConnection, Reply, Completed, HoldRead;
         internal readonly TaskCompletionSource ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly List<(string Key, string Body)> Sends = [];
@@ -364,6 +438,19 @@ public sealed partial class HeadlessUiTests
             if ((path == "commands/executions.list" && DenyWork) || (path == "commands/messages.list" && DenyChat))
                 return new HttpResponseMessage(HttpStatusCode.Forbidden);
             if (path == "whoami" && NoConnection) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            if (path == "commands/executions.cancel")
+            {
+                var data = await request.Content!.ReadFromJsonAsync<JsonObject>(ct);
+                var target = Assert.Single(data!);
+                Assert.Equal("id", target.Key);
+                Assert.Equal("a", target.Value!.GetValue<string>());
+                Stops.Add(request.Headers.GetValues("Idempotency-Key").Single());
+                if (RefuseCancel) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+                Cancelled = true;
+                if (LoseReceipt) throw new HttpRequestException("Lost cancellation confirmation");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = JsonContent.Create(new { data = new { id = "a", cancelled = true } }) };
+            }
             if (path == "commands/messages.send")
             {
                 var data = await request.Content!.ReadFromJsonAsync<JsonObject>(ct);
@@ -401,6 +488,16 @@ public sealed partial class HeadlessUiTests
                 "commands/messages.list" => await PageAsync(request, ct),
                 _ => throw new InvalidOperationException("Request outside the tested history path.")
             };
+            if (OfferCancel && path == "openapi.json")
+                response["paths"]!["/api/v1/commands/executions.cancel"] = JsonNode.Parse("""{"post":{"operationId":"executions_cancel"}}""");
+            if (OfferCancel && path == "catalog")
+                response["data"]!.AsArray().Add(JsonNode.Parse("""{"name":"executions.cancel","mode":"mutate","auth":"grant"}"""));
+            if (OfferCancel && path == "commands/executions.list")
+            {
+                response["data"]![0]!["can_cancel"] = !RefuseCancel && !Cancelled;
+                if (Cancelled) response["data"]![0]!["state"] = "cancelled";
+                response["data"]![1]!["can_cancel"] = true; // Never another participant's request.
+            }
             if (Completed && path == "commands/executions.list")
                 response["data"]![0]!["state"] = "completed";
             if (WithWork && path == "openapi.json")

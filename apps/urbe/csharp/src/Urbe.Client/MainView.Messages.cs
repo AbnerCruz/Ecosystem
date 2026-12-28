@@ -193,6 +193,8 @@ internal sealed class ConversationPane : Grid
     private readonly Button _refresh = new UrbeButton("Atualizar") { MinHeight = 48, Name = "MessageRefresh" };
     private readonly Button _work = new UrbeButton("Ver andamento")
         { MinHeight = 48, Name = "MessageWork", IsVisible = false };
+    private sealed record StopRequest(string Message, MessagesInbox.Work Work);
+    private readonly Dictionary<StopRequest, StackPanel> _offers = [];
     private readonly Dictionary<string, TextBlock> _requests = new(StringComparer.Ordinal);
     private readonly TextBlock _status = new() { Name = "MessageStatus", TextWrapping = TextWrapping.Wrap, Foreground = UrbeTheme.Brush(UrbeTheme.Text2) };
     private readonly CancellationTokenSource _lifetime;
@@ -301,13 +303,35 @@ internal sealed class ConversationPane : Grid
         catch (OperationCanceledException) when (_viewToken.IsCancellationRequested) { }
     }
 
-    private async Task RunAsync(bool sending, bool track = false, bool automatic = false)
+    private void OfferStop(StopRequest target, TextBlock label)
+    {
+        if (_offers.ContainsKey(target)) return;
+        var stop = new UrbeButton("Cancelar pedido") { Name = "MessageStop" };
+        var confirm = new UrbeButton("Confirmar cancelamento", ButtonKind.Danger) { Name = "MessageConfirmStop" };
+        var keep = new UrbeButton("Manter pedido") { Name = "MessageKeep" };
+        var choice = new StackPanel { Spacing = 4, Children = { confirm, keep }, IsVisible = false };
+        var panel = new StackPanel { Children = { stop, choice } };
+        _offers.Add(target, panel);
+        ((StackPanel)label.Parent!).Children.Add(panel);
+        stop.Click += (_, _) => { stop.IsVisible = false; choice.IsVisible = true; };
+        keep.Click += (_, _) => { choice.IsVisible = false; stop.IsVisible = true; };
+        confirm.Click += async (_, _) =>
+        {
+            if (_busy || !choice.IsEffectivelyVisible || _offers.GetValueOrDefault(target) != panel) return;
+            choice.IsVisible = false;
+            stop.IsVisible = true;
+            await RunAsync(false, track: true, stop: target);
+        };
+    }
+
+    private async Task RunAsync(bool sending, bool track = false, bool automatic = false, StopRequest? stop = null)
     {
         if (_busy || _denied || _viewToken.IsCancellationRequested) return;
         var body = _draft.Text?.Trim();
         if (sending && (!_authorized || string.IsNullOrEmpty(body))) return;
         var ct = _viewToken;
         var confirmed = false;
+        string? stopStatus = null;
         var before = _cursor;
         try
         {
@@ -320,7 +344,29 @@ internal sealed class ConversationPane : Grid
                 await _reading;
                 _longWait?.Cancel();
                 if (_denied || ct.IsCancellationRequested) return;
+                if (stop != null && (!_authorized || !_offers.ContainsKey(stop))) return;
                 _status.Text = sending ? "Enviando…" : track ? "Consultando trabalhos…" : "Buscando mensagens…";
+            }
+            if (stop != null)
+            {
+                _status.Text = "Cancelando pedido…";
+                try
+                {
+                    await _conversation.Inbox.CancelOwnAsync(stop.Message, stop.Work, ct);
+                    stopStatus = "Cancelamento confirmado.";
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound
+                    or HttpStatusCode.Conflict)
+                {
+                    stopStatus = "O pedido não pôde ser cancelado. Confira o andamento.";
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested &&
+                    (ex is HttpRequestException { StatusCode: not HttpStatusCode.Unauthorized } or InvalidDataException
+                        or OperationCanceledException or JsonException))
+                {
+                    stopStatus = "Sem confirmação do cancelamento. Confira o andamento.";
+                }
+                ct.ThrowIfCancellationRequested();
             }
             if (sending)
             {
@@ -362,6 +408,16 @@ internal sealed class ConversationPane : Grid
             // Recheck membership and session against the conversation before showing any run.
             await ReadAsync(ct);
             ct.ThrowIfCancellationRequested();
+            if (track)
+            {
+                foreach (var (target, panel) in _offers.ToArray())
+                {
+                    if (work != null && work.TryGetValue(target.Message, out var current) &&
+                        current.Count == 1 && current[0] == target.Work) continue;
+                    ((StackPanel)panel.Parent!).Children.Remove(panel);
+                    _offers.Remove(target);
+                }
+            }
             var matched = false;
             if (work != null)
             {
@@ -373,6 +429,12 @@ internal sealed class ConversationPane : Grid
                     _trackActiveWork |= tasks.Any(t => t.State is "queued" or "acquired" or "running" or "waiting");
                     label.Text = string.Join("\n", tasks.Select(WorkText));
                     label.IsVisible = true;
+                    if (tasks is [{ CanCancel: true } task])
+                    {
+                        OfferStop(new(id, task), label);
+                    }
+                    if (stop?.Message == id && tasks.Any(t => t.ExecutionId == stop.Work.ExecutionId && t.State == "cancelled"))
+                        stopStatus = "Pedido cancelado.";
                 }
             }
             if (!_authorized) _draft.Text = _conversation.Draft;
@@ -380,6 +442,7 @@ internal sealed class ConversationPane : Grid
             if (automatic && !track && before == _cursor && !_refreshFailed) return;
             _refreshFailed = false;
             _status.Text = _conversation.Pending != null ? "Sem confirmação. Confira antes de reenviar."
+                : stopStatus != null ? stopStatus
                 : track && work == null ? "O acompanhamento não está disponível para esta conta."
                 : work != null ? (matched
                 ? "Andamento dos pedidos recentes na conversa." : "Nenhum trabalho recente visível para estes pedidos.")
@@ -392,13 +455,20 @@ internal sealed class ConversationPane : Grid
             _denied = true;
             _history.Children.Clear();
             _requests.Clear();
+            _offers.Clear();
             _draft.Text = ""; // Retain only in this session until access is checked again.
             _status.Text = ex.StatusCode == HttpStatusCode.Unauthorized ? "Sessão encerrada." : "Conversa indisponível para esta conta.";
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
         {
+            if (track)
+            {
+                foreach (var panel in _offers.Values) ((StackPanel)panel.Parent!).Children.Remove(panel);
+                _offers.Clear();
+            }
             _refreshFailed = !sending;
             _status.Text = _conversation.Pending != null ? "Sem confirmação. Tente enviar novamente."
+                : stopStatus != null ? stopStatus
                 : confirmed ? "Gravada. Toque em Atualizar para consultar o histórico."
                 : !sending ? "Não foi possível atualizar. Tente novamente."
                 : "Mensagem não enviada. Você pode editar e tentar novamente.";

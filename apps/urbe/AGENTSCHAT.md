@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · cancelar o próprio pedido
+
+- Em Mensagens, a opção de cancelar aparece junto ao andamento de um pedido ativo quando o contrato e o serviço a oferecem. O usuário pode manter o pedido ou confirmar. O rascunho permanece e a leitura de estado resolve a perda da resposta sem repetir o cancelamento.
+- A Instituição verifica o vínculo do pedido e as concessões na mesma transação do cancelamento e antes de devolver um recibo anterior. Os testes de fila, revogação, conclusão concorrente e resposta tardia usaram dados sintéticos. O menu Avalonia foi testado com HTTP simulado.
+- ADR-0066 proposto. Opção desligada por padrão, sem mudança de proxy, conta, concessão, worker ativo ou distribuição. Preparo local da beta manual.
+
 ### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · respostas e andamento
 
 - Na conversa aberta, o Numa busca respostas pelo cursor e preserva o rascunho. Depois de **Ver andamento**, acompanha os pedidos ativos da pessoa até conclusão ou perda de acesso. O intervalo de consulta cresce quando não há novidades.

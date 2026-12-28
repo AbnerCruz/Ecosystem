@@ -24,7 +24,7 @@ public sealed partial class MessagesInbox : IDisposable
     private readonly HttpClient _http;
     private readonly CancellationTokenSource _ended = new();
     private int _disposed;
-    private bool _workQuery;
+    private bool _workQuery, _cancelOwn;
     private readonly ConcurrentDictionary<string, SharedConversation> _open = new(StringComparer.Ordinal);
     internal Func<TimeSpan, CancellationToken, Task> WaitForUpdates { get; init; } = Task.Delay;
     internal CancellationToken Ended => _ended.Token;
@@ -66,8 +66,8 @@ public sealed partial class MessagesInbox : IDisposable
             paths["/api/v1/commands/" + name] is JsonObject path && path["post"] is JsonObject op &&
             StringField(op, "operationId") == name.Replace('.', '_') &&
             entries.OfType<JsonObject>().Count(x => StringField(x, "name") == name &&
-                StringField(x, "auth") == "self" &&
-                StringField(x, "mode") == (name == "messages.send" ? "mutate" : "query")) == 1;
+                StringField(x, "auth") == (name == "executions.cancel" ? "grant" : "self") &&
+                StringField(x, "mode") == (name is "messages.send" or "executions.cancel" ? "mutate" : "query")) == 1;
         if (!commands.All(Declared)) throw new InvalidDataException();
         var response = await RequestAsync("commands/conversations.list", access, new(), null, token);
         if (response["data"] is not JsonArray conversations) throw new InvalidDataException();
@@ -82,6 +82,7 @@ public sealed partial class MessagesInbox : IDisposable
         }
         token.ThrowIfCancellationRequested();
         _workQuery = Declared("executions.list");
+        _cancelOwn = _workQuery && Declared("executions.cancel");
         _artifactQuery = Declared("artifacts.read");
         foreach (var id in _open.Keys.Where(id => !ids.Contains(id))) _open.TryRemove(id, out _);
         return items;
@@ -95,7 +96,24 @@ public sealed partial class MessagesInbox : IDisposable
 
     internal bool CanTrack(string sender) => _workQuery && sender == _binding.PrincipalId;
 
-    internal sealed record Work(string ExecutionId, string AgentId, string Agent, string State);
+    internal sealed record Work(string ExecutionId, string AgentId, string Agent, string State, bool CanCancel = false);
+
+    private static bool KeyPart(string id) =>
+        id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+
+    // A missing reply must never result in a second automatic mutation. The
+    // existing work query reconciles the outcome against the original request.
+    internal async Task CancelOwnAsync(string message, Work work, CancellationToken ct)
+    {
+        if (!_cancelOwn || !work.CanCancel || !KeyPart(message) || !KeyPart(work.ExecutionId)) throw new InvalidDataException();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
+        var access = await AuthorizeAsync(linked.Token);
+        var receipt = await RequestAsync("commands/executions.cancel", access, new() { ["id"] = work.ExecutionId },
+            $"numa-stop:{message}:{work.ExecutionId}", linked.Token);
+        if (receipt["data"] is not JsonObject ack || StringField(ack, "id") != work.ExecutionId ||
+            ack["cancelled"] is not JsonValue flag || !flag.TryGetValue<bool>(out var success) || !success)
+            throw new InvalidDataException();
+    }
 
     // The server filters recent runs by executions.read. Keep only the message reference
     // and public state for this read. A chat reply isn't proof of execution completion.
@@ -128,7 +146,9 @@ public sealed partial class MessagesInbox : IDisposable
                 throw new InvalidDataException();
             var message = trigger[prefix.Length..];
             if (!result.TryGetValue(message, out var work)) result.Add(message, work = []);
-            work.Add(new(id, agent, StringField(row, "agent_name") ?? agent, state));
+            var mayCancel = _cancelOwn && KeyPart(message) && KeyPart(id) && state is ("queued" or "acquired" or "running" or "waiting") &&
+                row["can_cancel"] is JsonValue v && v.TryGetValue<bool>(out var offered) && offered;
+            work.Add(new(id, agent, StringField(row, "agent_name") ?? agent, state, mayCancel));
         }
         return result;
     }
