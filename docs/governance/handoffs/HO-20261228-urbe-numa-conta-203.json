@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-numa-conta-203",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T16:21:36Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-conta-2-0-3",
+  "base_commit": "759994f77daa5669e29ffc4f3a0eee2b500564ce",
+  "commit": "6f5c51867b4629e9ee5b66cd605aa2c92f68c678",
+  "pr": null,
+  "files_changed": [
+    "docs/distribution/numa-next.json",
+    "docs/governance/handoffs/HO-20261228-urbe-numa-conta-203.json"
+  ],
+  "work_completed": [
+    "Pedido de emissão da edição Conta Abi 2.0.3 (2000087) para a interface de #1286. Predecessor 2.0.2 (2000086), mesmo pacote, certificado e perfis. Sem modificação do aplicativo, de políticas, dos workflows ou do estágio.",
+    "Somente a oferta pública de transferência foi vinculada. O prazo termina em 2027-01-01 às 00h UTC. O pedido não aprova os bytes finais."
+  ],
+  "verification": [
+    {
+      "check": "Intenção, continuidade e admissão técnica",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "6f5c51867b4629e9ee5b66cd605aa2c92f68c678",
+      "evidence": "authorization.intent e environment, transport.fetch via proxy HTTPS com verificação TLS, pinned_verifiers, associação de domínio e hashes dos três workflows conferidos. Ambiente 32218457850 com main exclusiva, revisão do proprietário, sem autoaprovação ou bypass. Canal GitHub urbe-account-v2.0.2, release 497989245, ativo 944172788. Identificador canônico do pedido edd727e2397e42bf3151a320a6f1a3b3424afdad1d1cc2378dd33631b30dd9cb."
+    }
+  ],
+  "known_issues": [
+    "Prova física de atualização, SAF e Sync offline pendente conforme DEC-0084. Sem ativação do piloto de Mensagens."
+  ],
+  "blockers": [
+    "Publicação condicionada ao coordenador agendado, à assinatura isolada, à validação dos bytes e à aprovação do proprietário no ambiente protegido."
+  ],
+  "next_actions": [
+    "Integrar pelo fluxo oficial sobre o primeiro pai exato. Acompanhar os dois ciclos de reconciliação e conferir o hash no resumo antes da aprovação. Confirmar o GET público e a oferta no AbiHub depois da promoção."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/governance/responses/DEC-0085.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente intenção do canal Conta Abi, mantendo a beta local manual."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum segredo, credencial de acesso, nova permissão ou troca de identidade."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Intenção do canal Conta Abi sob distribuição, sem mudança de mecanismo, governança ou estágio."
+  }
+}

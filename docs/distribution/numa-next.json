@@ -1,0 +1,19 @@
+{
+  "base": "759994f77daa5669e29ffc4f3a0eee2b500564ce",
+  "mode": "numa-delegated-build-v1",
+  "versionName": "2.0.3",
+  "versionCode": "2000087",
+  "environment_id": 32218457850,
+  "previous": {
+    "versionName": "2.0.2",
+    "versionCode": "2000086",
+    "package": "com.abicruz.numa",
+    "signer_sha256": "043ecc64a4b8a71f60dab70392c8f49c236dc6a2f2111e0d26afc221e1c94a2e",
+    "signed_sha256": "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe"
+  },
+  "assetlinks_sha256": "741bbb5525dbd84e553ec371c2cc5cbc4eee1b557afef1335d28e8997b05dc44",
+  "expires": 1798761600,
+  "notes": "A tela inicial reúne busca, filtros e criação de notas e projetos. A pasta abre seus arquivos e a grade reúne as ferramentas. No editor, alterne entre Leitura, Edição e Fonte e use o menu radial para acessar atalhos da nota. A busca respeita o modo de leitura. Também corrigimos um toque que podia se perder ao sair da busca.",
+  "return_cert_sha256": "90c6d1ff75db26f2727d8335c2996ed357310303a9e47deba346b6b464d9d59c",
+  "transfer_certificate": "MIIEHjCCAoagAwIBAgIUZMBxc4RVvhudlAF4fpw1IHp/d9swDQYJKoZIhvcNAQELBQAwGDEWMBQGA1UEAwwNTnVtYS10cmFuc2ZlcjAeFw0yNjEyMjcwMDMyNTJaFw0yNzAxMDMwMDMyNTJaMBgxFjAUBgNVBAMMDU51bWEtdHJhbnNmZXIwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCkiPbgf9EKUbh+4pW8tUyKkknN1QbYq8W+B9/lTKdFS9KE8Cds7ok8gwGST/KAhXO6g40Vj3zmY8lgp84YhWkvbrcS975fhcNw5Vzvdu1yFN348H2TOCHw7bQUjHnY1dR7TB6kpvn5EypCEv1ZF1sf0ciNncS/4ha4U/K7Hf7303GMilBh1NQaukNxZLuFPjUjIFOcR1MOEddgmdhiv6qEl1tLNR4vSAIq1CDbptizkoLBBuwF9x8Oo+BH72+ARBZ8tijJoyHZzCqx7sSDCewSrftVCmR25i/mmxsMYKGKkTsG+83aai3K/1hp5gcGgPA6DXLm2630riIg+hbX7p6NLewGi2+koS3vrPY2L1hiCEhLfGg6FoXD2UJ2eJ7dUTUOB5wvPZUebKqlMbbcCx8mX4zE+7VYTcLHgNIDTxnV+MUKcFTgJZfehjR2RQf8jS1Dk+nOluTumg07r6vZlQsUV3v4IwEz4cDVft5cPEB6ZHMZ+lE0uEacEMAjgZ3OLW8CAwEAAaNgMF4wHQYDVR0OBBYEFBFaH9EPV8z0+F40S88oWKGzXKNcMB8GA1UdIwQYMBaAFBFaH9EPV8z0+F40S88oWKGzXKNcMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgUgMA0GCSqGSIb3DQEBCwUAA4IBgQAefY+pkJ30Hf++eIXVjqpF7nCSEXvG3rWGw+zMn60XGv346pKL/WrQrpEE0WcJEORMxh0EYhX8gXbs4b6VibMxdqdp6KCNMjRMNX4+9Zh9VdmwoBctYVeY0DrRDnTWdw+0PN3zR+d3B9CYhYxSUyfAU3iDbuy++Tr+0O/7ZRlLbyUjgRL2OtqvhV12lffiYB4jkmFhZxVpcYhv7z5Idp1oaMZygq4jqxFWrjwCtENhP3gi5FGdN1Pdye3usAae+oeD24G7wx9+v+1gSqvK5lEPhwEKAt54c+m1GSD+QdgjvNI3TuQIaLNWmQXObkeYQBeRLI2INClpi7mI3UD78dxYiWTnSdDj3Mna/Mi5ttGONZrwUEBZXJ666pDpf6Fw6SUgpgaDqlNU3ZvL/5B68gaCVbdRea97/p6QzI9lFYeGUtGlwvzqCaOv54MGl2yMNLrF+rgGHrOZLeDB5edzti3skTWq/qlAJoyMvrAW/HxnpsO8xsXduK8+fGsNP/Z/fco="
+}
