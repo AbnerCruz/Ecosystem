@@ -1,10 +1,11 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.95
+**Versão canônica preparada:** 2.0.0-beta.96
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
+- Em Mensagens, com a Conta Abi conectada, a conversa aberta busca novas respostas. Depois de tocar em **Ver andamento**, você também acompanha o progresso dos seus pedidos nessa conversa.
 - Na edição com Conta Abi, se a conexão cair antes do envio em Mensagens, você ainda pode editar o texto. Se faltar a confirmação, tentar de novo reaproveita o mesmo pedido.
 - Esta beta continua local. Seus arquivos e a pasta escolhida permanecem no aparelho.
 - Na edição com Conta Abi, a permissão para copiar uma entrega pode valer só para aquela versão e pasta. Se o acesso expirar durante a prévia, a nota não será criada.

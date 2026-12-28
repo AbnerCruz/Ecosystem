@@ -1,3 +1,9 @@
+### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32/P33 · respostas e andamento
+
+- Na conversa aberta, o Numa busca respostas pelo cursor e preserva o rascunho. Depois de **Ver andamento**, acompanha os pedidos ativos da pessoa até conclusão ou perda de acesso. O intervalo de consulta cresce quando não há novidades.
+- A regressão no menu Avalonia com transporte sintético confirmou que a conversa oculta não consulta o serviço, a resposta aparece uma vez e a revogação durante uma leitura impede um envio concorrente.
+- Preparação local da beta manual. Sem alteração da edição publicada, ativação de Mensagens, provedor ou permissão nova. IAM, vínculo e recuperação independente continuam separados.
+
 ### 2026-12-28 UTC — Codex — ECO-1107 · S2 R5 · P32 · rascunho de Mensagens
 
 - Uma falha na consulta da conta antes do envio deixava o texto bloqueado. A conversa agora permite corrigi-lo. Depois de iniciar o envio, preserva o pedido até confirmação.
