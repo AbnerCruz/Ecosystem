@@ -1,6 +1,6 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.94
+**Versão canônica preparada:** 2.0.0-beta.95
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).

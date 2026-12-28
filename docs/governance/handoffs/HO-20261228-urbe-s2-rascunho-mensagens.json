@@ -17,6 +17,7 @@
   "files_changed": [
     "apps/urbe/AGENTSCHAT.md",
     "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
     "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
     "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
     "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
@@ -24,7 +25,8 @@
     "docs/proposals/eco-retomada-20261214/PLANO.md"
   ],
   "work_completed": [
-    "S2 R5 P32, ECO-X06. Um erro antes de iniciar messages.send preserva o rascunho editável. Depois do início da tentativa, uma resposta perdida conserva texto e chave para a repetição explícita naquela conversa e sessão. Diretriz de simplicidade registrada no plano."
+    "S2 R5 P32, ECO-X06. Um erro antes de iniciar messages.send preserva o rascunho editável. Depois do início da tentativa, uma resposta perdida conserva texto e chave para a repetição explícita naquela conversa e sessão. Diretriz de simplicidade registrada no plano.",
+    "A política da main preparou 2.0.0-beta.95 (2000095) sem produto a publicar. Aplicado o mesmo incremento ao projeto e às notas para manter a coerência no combinado. Perfil público e instância inalterados."
   ],
   "verification": [
     {
@@ -43,7 +45,8 @@
     }
   ],
   "known_issues": [
-    "Validação humana pendente. Prova de cliente com transporte simulado, sem Android instalado nem garantia de persistência do rascunho após encerrar o processo."
+    "Validação humana pendente. Prova de cliente com transporte simulado, sem Android instalado nem garantia de persistência do rascunho após encerrar o processo.",
+    "A prova local de notas acima corresponde ao commit de código antes do incremento. A validação das notas embutidas da beta.95 cabe ao CI do PR."
   ],
   "blockers": [
     "Produção de Mensagens continua fechada. O histórico de #1274 e a DEC-0078 não comprovam recuperação operacional da Conta Abi."
@@ -71,8 +74,9 @@
     "declared": "critical",
     "classes": [
       "security",
-      "user-data"
+      "user-data",
+      "distribution"
     ],
-    "reason": "Transição do rascunho para envio de mensagem autenticada."
+    "reason": "Transição do rascunho para envio de mensagem autenticada. Preparo da versão do canal local manual, sem emissão."
   }
 }
