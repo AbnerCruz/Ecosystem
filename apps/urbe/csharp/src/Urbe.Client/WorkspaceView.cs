@@ -128,7 +128,9 @@ public sealed class WorkspaceView : Grid
             Background = UrbeTheme.Brush(UrbeTheme.Surface2), BorderBrush = UrbeTheme.Brush(UrbeTheme.Line2)
         };
         AutomationProperties.SetName(_search, "Buscar na Área de trabalho");
-        _search.TextChanged += (_, _) => { _looseOnly = false; SearchSoon(); };
+        // TextChanged is posted after Back/Open can already have drawn the cleared search.
+        // Schedule synchronously so that render cancels it before it can detach a pressed row.
+        _search.TextChanging += (_, _) => { _looseOnly = false; SearchSoon(); };
         var searchIcon = UrbeTheme.Icon(UrbeTheme.Icons.Search, 18, UrbeTheme.Text3, 1.8);
         searchIcon.Margin = new Thickness(14, 0, 0, 0);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left;
@@ -370,13 +372,14 @@ public sealed class WorkspaceView : Grid
     private void SearchSoon()
     {
         _searchDelay?.Stop();
-        _searchDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(120), DispatcherPriority.Background, (_, _) => { _searchDelay?.Stop(); Render(); });
+        _searchDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(120), DispatcherPriority.Background, (_, _) => Render());
         _searchDelay.Start();
     }
 
     /// <summary>Builds the screen for the folder and the search now.</summary>
     public void Render()
     {
+        _searchDelay?.Stop();
         _laidOutFor = Bounds.Width;
         RenderCrumbs();
         _search.Foreground = UrbeTheme.Brush(UrbeTheme.Text);

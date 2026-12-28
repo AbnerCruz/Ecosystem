@@ -135,7 +135,19 @@ public sealed partial class HeadlessUiTests
                 await Tap(Find(home, "Estudos"));
                 Assert.Equal("Estudos", home.Folder);
                 Snapshot(window, "08-projeto.png");
-                await Tap(Find(home, "Leituras"));
+                // Back renders the unfiltered folder immediately. A tap spanning the old search
+                // debounce must keep its target, even if the dispatcher runs before finger-up.
+                home.Search.Text = "Leituras";
+                Assert.True(home.Back());
+                window.UpdateLayout();
+                var note = Find(home, "Leituras");
+                var at = Centre(note, window);
+                Assert.True(new Rect(window.ClientSize).Contains(at));
+                var finger = window.TouchBegin(at, RawInputModifiers.None);
+                await Task.Delay(160);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                window.TouchEnd(finger, at, RawInputModifiers.None);
+                await Settle(window, view);
                 Assert.Equal("Estudos/Leituras.md", view.Editor.Current?.Path);
                 var editor = view.Editor;
                 var text = editor.Editor.Text!;
