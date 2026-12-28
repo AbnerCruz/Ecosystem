@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261228-urbe-numa-mobile-v22",
   "category": "HANDOFF",
-  "timestamp": "2026-12-28T15:35:13Z",
+  "timestamp": "2026-12-28T15:54:05Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "codex/s2-numa-mobile",
   "base_commit": "b0a58444990ab6efa93cc2ef12e4365034e8ffb7",
-  "commit": "3539e1c101e4978faecd71dca69a6946f94c4986",
+  "commit": "a065a596676d9265e9e3cc41db02fdd7e9b0b0d0",
   "pr": null,
   "files_changed": [
     "apps/urbe/AGENTSCHAT.md",
@@ -61,7 +61,8 @@
   ],
   "work_completed": [
     "UC-83/84/85, CST-043 e CST-143. Na Home, pasta para Arquivos, grade para Ferramentas e criação central. Conta reúne armazenamento e conexão. A busca de arquivos mantém contexto.",
-    "Seleção por bloco entre edição e fonte, modo de leitura protegido, radial da nota com busca e controles de teste fora do fluxo público. Aprovação visual da revisão 662a6f70 registrada separadamente da autorização de emissão."
+    "Seleção por bloco entre edição e fonte, modo de leitura protegido, radial da nota com busca e controles de teste fora do fluxo público. Aprovação visual da revisão 662a6f70 registrada separadamente da autorização de emissão.",
+    "Ao voltar da busca, o desenho imediato cancela a atualização pendente antes que ela possa descartar a linha sob o dedo. A aparência e os controles de rolagem permanecem iguais."
   ],
   "verification": [
     {
@@ -77,6 +78,13 @@
       "result": "passed",
       "tested_commit": "3539e1c101e4978faecd71dca69a6946f94c4986",
       "evidence": "Release do cliente com perfil de laboratório e dados sintéticos, sem erros ou avisos. Cinco casos passaram sem saltos. EmbeddedPatchnotes, AndroidBackClosesTopLayer, AccountFirstRun_ActivatedPhysicalVaultEnqueuesTemplateWhileOffline e dois cenários de P32_MenuStopsOnlyAnExplicitlyConfirmedOwnRequest com e sem perda de resposta."
+    },
+    {
+      "check": "Toque ao limpar busca e escopo da pesquisa",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a065a596676d9265e9e3cc41db02fdd7e9b0b0d0",
+      "evidence": "Após a falha em 52327831200 e 52328133735, um toque de 160 ms reproduziu a nota nula em d044f62f. Após a correção, Release portátil com zero erros e avisos. MobileHome_OneTreeScopedActionsAndStableDestinations e Workspace_SearchesEveryProjectOrOneBox passaram, 2/2 sem repetir o toque."
     }
   ],
   "known_issues": [
