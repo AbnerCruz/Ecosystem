@@ -31,6 +31,7 @@ public sealed record CommandDef(
 public sealed class PlatformOptions
 {
     public required string DataDir { get; init; }
+    public bool AllowOwnMessageCancellation { get; init; }
     public int MaxConcurrentRuns { get; set; } = 2;
     public int MaxChainDepth { get; set; } = 6;
     public int MaxFanOutPerRun { get; set; } = 8;
@@ -97,17 +98,18 @@ public sealed partial class Platform
         => ExecuteCore(actor, "messages.send", new() { ["conversation_id"] = conversationId, ["body"] = text },
             $"{lease.ExecutionId}:final", lease);
 
-    public static bool IsMessagesCommand(string name, bool deliveries = false) =>
+    public static bool IsMessagesCommand(string name, bool deliveries = false, bool cancelOwn = false) =>
         name is "conversations.list" or "messages.list" or "messages.send" ||
-        deliveries && name is "executions.list" or "artifacts.read";
+        deliveries && (name is "executions.list" or "artifacts.read" || cancelOwn && name == "executions.cancel");
 
     public JsonNode? ExecuteMessages(Actor actor, string name, JsonObject args, string? key, Action<Ctx> validate, bool deliveries = false)
     {
         ArgumentNullException.ThrowIfNull(validate);
-        if (actor.IsOwner || actor.Kind != "human" || !IsMessagesCommand(name, deliveries) ||
+        if (actor.IsOwner || actor.Kind != "human" || !IsMessagesCommand(name, deliveries, Options.AllowOwnMessageCancellation && MessageWorker != null) ||
+            (name == "executions.cancel" && (string.IsNullOrWhiteSpace(key) || args.Count != 1 || !args.ContainsKey("id"))) ||
             (name == "messages.send" && (string.IsNullOrWhiteSpace(key) || !args.ContainsKey("conversation_id") ||
                 args.Any(pair => pair.Key is not ("conversation_id" or "body")))) ||
-            (name != "messages.send" && key != null) ||
+            (name is not ("messages.send" or "executions.cancel") && key != null) ||
             args.ContainsKey("approval_id") || args.ContainsKey("idempotency_key"))
             throw new DomainException("forbidden", "Participant access only", 403);
         return ExecuteCore(actor, name, args, key, null, validate);
@@ -128,7 +130,9 @@ public sealed partial class Platform
 
         var isMessage = name == "messages.send";
 
-        if (idempotencyKey != null && !isMessage)
+        // Participant retries must check the live authority before reading even a prior receipt.
+        var cancelOwn = validateMessages != null && name == "executions.cancel";
+        if (idempotencyKey != null && !isMessage && !cancelOwn)
         {
             var prior = Db.Read(c => Db.Row(c, null, "SELECT command, result FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", idempotencyKey), ("$p", actor.PrincipalId)));
             if (prior != null)
@@ -144,7 +148,13 @@ public sealed partial class Platform
         var needsApproval = false;
         Db.Read(c =>
         {
-            if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
+            if (cancelOwn)
+            {
+                // Do not probe an arbitrary execution's organization or start an approval
+                // on behalf of a participant. Check the exact grant again in the transaction.
+                RequireCancellationGrant(new Ctx(this, actor, c, null));
+            }
+            else if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
             else if (def.Auth == Auth.Grant)
             {
                 var target = def.Target?.Invoke(c, null, clean);
@@ -176,6 +186,8 @@ public sealed partial class Platform
                     var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null };
                     validateMessages?.Invoke(ctx);
                     RequireDeliveryAuthority(c, tx, actor);
+                    if (cancelOwn && CheckCancellation(ctx, J.Req(clean, "id"), idempotencyKey!) is { } priorReceipt)
+                        return priorReceipt;
                     if (isMessage) Authz.EnsureActive(c, tx, actor);
                     if (finalReplyLease is { } lease)
                     {
@@ -205,6 +217,7 @@ public sealed partial class Platform
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var r = def.Handler(ctx, clean);
+                    if (cancelOwn) r!["id"] = J.Req(clean, "id");
                     Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), auditArgs, "ok");
                     if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
                         ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));

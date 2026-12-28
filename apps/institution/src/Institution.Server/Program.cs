@@ -41,6 +41,8 @@ switch (cli.Command)
 var isolated = cli.Has("--messages-socket") || cli.Has("--messages-sessions");
 var messageWorker = cli.Has("--messages-worker");
 var deliveries = cli.Has("--messages-deliveries");
+var cancelOwn = cli.Has("--messages-cancel-own");
+if (cancelOwn && !messageWorker) throw new InvalidOperationException("Cancellation requires isolated Message worker");
 if (messageWorker && !deliveries) throw new InvalidOperationException("Worker requires Messages deliveries");
 if (deliveries && !isolated) throw new InvalidOperationException("Deliveries require isolated Messages");
 var socket = cli.Get("--messages-socket");
@@ -50,7 +52,7 @@ if (isolated && (!OperatingSystem.IsLinux() || !cli.Has("--messages-profile") ||
     !socket.EndsWith(".sock", StringComparison.Ordinal) || File.Exists(socket) ||
     sessions == null || !File.Exists(sessions) || !File.Exists(Path.Combine(cli.DataDir, "institution.db"))))
     throw new InvalidOperationException("Expected an isolated, initialized Messages deployment");
-var platform = new Platform(new PlatformOptions { DataDir = cli.DataDir });
+var platform = new Platform(new PlatformOptions { DataDir = cli.DataDir, AllowOwnMessageCancellation = cancelOwn });
 var codeFile = isolated ? null : platform.PrepareInstall();
 var urls = cli.Get("--urls") ?? Environment.GetEnvironmentVariable("INSTITUTION_URLS") ?? "http://127.0.0.1:8740";
 var allowRemote = cli.Has("--allow-remote") || Environment.GetEnvironmentVariable("INSTITUTION_ALLOW_REMOTE") == "true";
@@ -89,7 +91,8 @@ if (isolated)
             req.Method == "POST" && req.Path.Value is "/api/v1/commands/conversations.list" or
                 "/api/v1/commands/messages.list" or "/api/v1/commands/messages.send" ||
             deliveries && req.Method == "POST" && req.Path.Value is
-                "/api/v1/commands/executions.list" or "/api/v1/commands/artifacts.read";
+                "/api/v1/commands/executions.list" or "/api/v1/commands/artifacts.read" ||
+            cancelOwn && req.Method == "POST" && req.Path.Value == "/api/v1/commands/executions.cancel";
         if (!allowed || req.QueryString.HasValue)
         {
             ctx.Response.StatusCode = 404;
@@ -203,7 +206,7 @@ api.MapGet("/catalog", async (HttpContext ctx) =>
 {
     var (actor, grant) = await Participant(ctx);
     if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
-    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name, deliveries)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
+    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name, deliveries, cancelOwn)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
     {
         ["name"] = c.Name, ["description"] = c.Description, ["mode"] = c.Mode.ToString().ToLowerInvariant(), ["auth"] = c.Auth.ToString().ToLowerInvariant(), ["agent_tool"] = c.AgentTool, ["schema"] = c.Schema.DeepClone(),
     }).ToArray()));
@@ -315,7 +318,7 @@ namespace Institution.Server
         public static JsonObject Build(Platform p, bool messagesOnly = false, bool deliveries = false)
         {
             var paths = new JsonObject();
-            foreach (var c in p.Commands.Values.Where(c => !messagesOnly || Platform.IsMessagesCommand(c.Name, deliveries)).OrderBy(c => c.Name))
+            foreach (var c in p.Commands.Values.Where(c => !messagesOnly || Platform.IsMessagesCommand(c.Name, deliveries, p.Options.AllowOwnMessageCancellation)).OrderBy(c => c.Name))
                 paths["/api/v1/commands/" + c.Name] = new JsonObject
                 {
                     ["post"] = new JsonObject

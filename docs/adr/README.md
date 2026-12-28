@@ -93,3 +93,4 @@ Um ADR `Aceito` só muda por outro ADR que o substitua (`Substituído por ADR-XX
 | [0063](0063-numa-autorizacao-por-versao.md) | Autorização única por versão do Numa Conta Abi | Aceito (DEC-0083-A) |
 | [0064](0064-numa-validacao-artefato.md) | Evidência do artefato Numa Conta Abi e prova pendente em aparelhos | Aceito (DEC-0084-A) |
 | [0065](0065-numa-rotacao-local.md) | Rotação local dos destinatários de transporte do Numa | Aceito (DEC-0085-A) |
+| [0066](0066-cancelamento-do-proprio-pedido-em-mensagens.md) | Cancelamento do próprio pedido em Mensagens | Proposto |
