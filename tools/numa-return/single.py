@@ -30,7 +30,7 @@ def admitted(env, token, report):
         for _ in range(12):
             caller=api("runs/"+parent)
             a.workflow(caller,a.PARENT,sha)
-            require(caller["event"]=="schedule","wrong caller")
+            require(caller["event"] in ("schedule", "workflow_run"), "wrong caller")  # child verifies origin below
             if caller["status"]!="in_progress":
                 break
             n.time.sleep(5)

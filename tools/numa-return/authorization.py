@@ -12,6 +12,7 @@ OWNER = 64279184
 BOT = 41898282
 ENV = "numa-account-promotion"
 PARENT = "release-reconcile.yml"
+CHECKS = ("consistency.yml", "integrate.yml")
 BUILD = "numa-account-unsigned.yml"
 PROMOTE = "numa-account-promote.yml"
 NEXT = "docs/distribution/numa-next.json"
@@ -72,10 +73,29 @@ def runs(api, name, sha):
 
 
 def checks(api, sha):
-    for name in ("consistency.yml","integrate.yml"):
+    for name in CHECKS:
         rows = runs(api,name,sha)
         require(rows and all(r["conclusion"] == "success" for r in rows), "checks incomplete")
         require(any(r["actor"]["id"] == BOT and r["event"]=="workflow_dispatch" for r in rows), "official checks")
+
+
+def origin(api, parent, sha):
+    # Only the pinned coordinator sets this title, from the GitHub event ID.
+    # Resolve the upstream run again in both the receiver and custody.
+    if parent["event"] == "schedule":
+        return None
+    require(parent["event"] == "workflow_run" and parent["actor"]["id"] ==
+            parent["triggering_actor"]["id"] == BOT, "wrong coordinator event")
+    match = re.fullmatch(r"Numa after ([1-9][0-9]{0,19})", parent["display_title"])
+    require(match, "missing upstream ID")
+    r = api("runs/"+match[1])
+    name = r["path"].split("/")[-1]
+    require(name in (*CHECKS, BUILD) and str(r["id"]) == match[1], "wrong upstream")
+    workflow(r, name, sha)
+    require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT
+            and r["event"] == "workflow_dispatch"
+            and (r["status"], r["conclusion"]) == ("completed", "success"), "untrusted completion")
+    return r
 
 
 def child(api, name, sha, i, completed):
@@ -88,8 +108,15 @@ def child(api, name, sha, i, completed):
     require(match and match[2] == n.seal(i),"intent not bound")
     parent = api("runs/"+match[1])
     workflow(parent,PARENT,sha)
-    require(str(parent["id"]) == match[1] and parent["event"] == "schedule" and parent["conclusion"] == "success",
+    require(str(parent["id"]) == match[1] and parent["conclusion"] == "success",
             "coordinator not verified")
+    upstream = origin(api, parent, sha)
+    if upstream:
+        if name == BUILD:
+            require(upstream["path"].split("/")[-1] in CHECKS, "wrong build trigger")
+        else:
+            require(name == PROMOTE and upstream["id"] == child(api, BUILD, sha, i, True)["id"],
+                    "different triggering build")
     artifact, = api("runs/"+match[1]+"/artifacts")["artifacts"]
     require(artifact["name"] == f'numa-dispatch-{r["id"]}-{n.seal(i)}' and artifact["expired"] is False,
             "dispatch receipt missing")
