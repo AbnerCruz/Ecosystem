@@ -204,7 +204,10 @@ internal sealed class ConversationPane : Grid
     private const int PagesPerRefresh = 4;
     private long _cursor;
     private bool _hasMore;
-    private bool _busy, _authorized, _denied;
+    private bool _busy, _authorized, _denied, _trackActiveWork;
+    private Task _reading = Task.CompletedTask;
+    private bool _refreshFailed;
+    private CancellationTokenSource? _longWait;
 
     internal ConversationPane(SharedConversation conversation, MessagesInbox.Entry entry, Action close,
         Action<NoteSelection>? select = null)
@@ -256,29 +259,69 @@ internal sealed class ConversationPane : Grid
             _lifetime.Cancel();
             _lifetime.Dispose();
         };
-        Loaded += async (_, _) => await RunAsync(false);
+        Loaded += FollowWhileOpen;
         _refresh.Click += async (_, _) => await RunAsync(false);
         _work.Click += async (_, _) => await RunAsync(false, track: true);
         _send.Click += async (_, _) => await RunAsync(true);
     }
 
-    private async Task RunAsync(bool sending, bool track = false)
+    private async void FollowWhileOpen(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Loaded -= FollowWhileOpen;
+        await RunAsync(false);
+        var seconds = 5;
+        try
+        {
+            while (!_denied && !_viewToken.IsCancellationRequested)
+            {
+                using var wait = CancellationTokenSource.CreateLinkedTokenSource(_viewToken);
+                _longWait = seconds > 5 ? wait : null;
+                try { await _conversation.Inbox.WaitForUpdates(TimeSpan.FromSeconds(seconds), wait.Token); }
+                catch (OperationCanceledException) when (wait.IsCancellationRequested)
+                {
+                    seconds = 5;
+                    continue;
+                }
+                finally { _longWait = null; }
+                if (_viewToken.IsCancellationRequested || _denied) return;
+                // Keep older pages explicit. Never start a background send, login or task.
+                if (_busy || !_authorized || _hasMore || !IsEffectivelyVisible ||
+                    TopLevel.GetTopLevel(this) is Window { IsActive: false } ||
+                    (OperatingSystem.IsAndroid() && UrbeApp.ActiveView is not { TableResumePaused: false }))
+                {
+                    seconds = 5;
+                    continue;
+                }
+                var before = _cursor;
+                _reading = RunAsync(false, track: _trackActiveWork, automatic: true);
+                await _reading;
+                seconds = before != _cursor ? 5 : Math.Min(seconds * 2, _trackActiveWork ? 15 : 60);
+            }
+        }
+        catch (OperationCanceledException) when (_viewToken.IsCancellationRequested) { }
+    }
+
+    private async Task RunAsync(bool sending, bool track = false, bool automatic = false)
     {
         if (_busy || _denied || _viewToken.IsCancellationRequested) return;
         var body = _draft.Text?.Trim();
         if (sending && (!_authorized || string.IsNullOrEmpty(body))) return;
-        _busy = true;
-        _send.IsEnabled = _refresh.IsEnabled = _work.IsEnabled = _draft.IsEnabled = false;
-        foreach (var label in _requests.Values)
-        {
-            label.IsVisible = false;
-            label.Text = "";
-        }
-        _status.Text = sending ? "Enviando…" : track ? "Consultando trabalhos…" : "Buscando mensagens…";
         var ct = _viewToken;
         var confirmed = false;
+        var before = _cursor;
         try
         {
+            if (!automatic)
+            {
+                _busy = true;
+                _send.IsEnabled = _refresh.IsEnabled = _work.IsEnabled = _draft.IsEnabled = false;
+                // Serialize a tap behind the outstanding authenticated read. Never cancel
+                // token renewal or drop a tap because a quiet refresh was in flight.
+                await _reading;
+                _longWait?.Cancel();
+                if (_denied || ct.IsCancellationRequested) return;
+                _status.Text = sending ? "Enviando…" : track ? "Consultando trabalhos…" : "Buscando mensagens…";
+            }
             if (sending)
             {
                 if (_conversation.Pending is { } pending && pending.Body != body) throw new InvalidDataException();
@@ -299,23 +342,43 @@ internal sealed class ConversationPane : Grid
                 _conversation.Pending = null;
                 _draft.Text = _conversation.Draft = "";
             }
-            var work = track ? await _conversation.Inbox.RecentWorkAsync(ct) : null;
+            Dictionary<string, List<MessagesInbox.Work>>? work = null;
+            if (track)
+            {
+                try { work = await _conversation.Inbox.RecentWorkAsync(ct); }
+                catch (HttpRequestException ex) when (ex.StatusCode == null || (int)ex.StatusCode >= 500)
+                {
+                    // A temporarily unavailable optional query must not stall chat.
+                }
+                ct.ThrowIfCancellationRequested();
+                // On temporary chat failure, retry only work still visible by grant.
+                _trackActiveWork = work != null && _trackActiveWork;
+                foreach (var label in _requests.Values)
+                {
+                    label.IsVisible = false;
+                    label.Text = "";
+                }
+            }
             // Recheck membership and session against the conversation before showing any run.
             await ReadAsync(ct);
             ct.ThrowIfCancellationRequested();
             var matched = false;
             if (work != null)
             {
+                _trackActiveWork = false;
                 foreach (var (id, tasks) in work)
                 {
                     if (!_requests.TryGetValue(id, out var label)) continue;
                     matched = true;
+                    _trackActiveWork |= tasks.Any(t => t.State is "queued" or "acquired" or "running" or "waiting");
                     label.Text = string.Join("\n", tasks.Select(WorkText));
                     label.IsVisible = true;
                 }
             }
             if (!_authorized) _draft.Text = _conversation.Draft;
             _authorized = true;
+            if (automatic && !track && before == _cursor && !_refreshFailed) return;
+            _refreshFailed = false;
             _status.Text = _conversation.Pending != null ? "Sem confirmação. Confira antes de reenviar."
                 : track && work == null ? "O acompanhamento não está disponível para esta conta."
                 : work != null ? (matched
@@ -334,18 +397,19 @@ internal sealed class ConversationPane : Grid
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or JsonException)
         {
-            _status.Text = confirmed ? "Gravada. Toque em Atualizar para consultar o histórico."
+            _refreshFailed = !sending;
+            _status.Text = _conversation.Pending != null ? "Sem confirmação. Tente enviar novamente."
+                : confirmed ? "Gravada. Toque em Atualizar para consultar o histórico."
                 : !sending ? "Não foi possível atualizar. Tente novamente."
-                : _conversation.Pending == null ? "Mensagem não enviada. Você pode editar e tentar novamente."
-                : "Sem confirmação. Tente enviar novamente.";
+                : "Mensagem não enviada. Você pode editar e tentar novamente.";
         }
         finally
         {
-            _busy = false;
+            if (!automatic) _busy = false;
             _work.IsVisible = _requests.Count != 0;
-            _work.IsEnabled = _refresh.IsEnabled = !_denied && !ct.IsCancellationRequested;
+            _work.IsEnabled = _refresh.IsEnabled = !_busy && !_denied && !ct.IsCancellationRequested;
             _draft.IsReadOnly = _conversation.Pending != null;
-            _draft.IsEnabled = _authorized && !ct.IsCancellationRequested;
+            _draft.IsEnabled = !_busy && _authorized && !ct.IsCancellationRequested;
             _send.IsEnabled = _draft.IsEnabled && !string.IsNullOrWhiteSpace(_draft.Text);
         }
     }
@@ -355,6 +419,7 @@ internal sealed class ConversationPane : Grid
         var state = work.State switch
         {
             "queued" => "Na fila",
+            "acquired" => "Em preparação",
             "running" => "Em execução",
             "waiting" => "Aguardando",
             "completed" => "Execução concluída",
@@ -421,7 +486,7 @@ internal sealed class ConversationPane : Grid
             _cursor = next;
             _hasMore = more;
             _refresh.Content = more ? "Carregar mais" : "Atualizar";
-            if (follow) _scroll.ScrollToEnd();
+            if (follow && rows.Count > 0) _scroll.ScrollToEnd();
             if (!more) return;
         }
     }

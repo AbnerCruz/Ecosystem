@@ -171,6 +171,102 @@ public sealed partial class HeadlessUiTests
     }
 
     [Fact]
+    public async Task P32_OpenConversationFollowsRepliesAndOnlyRequestedWorkUntilRevocation() =>
+        Assert.True(await Session.Dispatch<bool>(async () =>
+        {
+            var binding = new MessagesBinding(new Uri("https://messages.invalid"), "https://issuer.invalid",
+                "numa-fixture", "messages", "subject", "instance", "participant");
+            var handler = new MessagesFixture { WithWork = true };
+            var waits = new Queue<(TimeSpan Delay, TaskCompletionSource Tick)>();
+            using var inbox = new MessagesInbox(binding, _ => Task.FromResult<MessagesAccess?>(new(binding, "fixture")), handler)
+            {
+                WaitForUpdates = (delay, token) =>
+                {
+                    var tick = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    waits.Enqueue((delay, tick));
+                    return tick.Task.WaitAsync(token);
+                }
+            };
+            var view = new MainView { Messages = inbox };
+            var window = new Window { Width = 390, Height = 780, Content = view };
+            window.Show();
+            try
+            {
+                await view.LoadAsync([]);
+                view.ShowNotes();
+                var menu = view.ShowNotesMenuAsync();
+                T? Find<T>(string name) where T : Control =>
+                    view.Dialogs.GetLogicalDescendants().OfType<T>().SingleOrDefault(x => x.Name == name);
+                async Task Until(Func<bool> ready)
+                {
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    while (!ready())
+                    {
+                        if (menu.IsFaulted) await menu;
+                        Dispatcher.UIThread.RunJobs();
+                        await Task.Delay(10, deadline.Token);
+                    }
+                }
+                bool Shows(string text) => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text == text);
+                await Until(() => Shows("Mensagens"));
+                ClickButtonWithText(view.Dialogs, "Mensagens");
+                await Until(() => Shows("Conversa A"));
+                ClickButtonWithText(view.Dialogs, "Conversa A");
+                await Until(() => Find<TextBox>("MessageDraft")?.IsEnabled == true);
+                var draft = Find<TextBox>("MessageDraft")!;
+                draft.Text = "em elaboração";
+                async Task<TimeSpan> Advance()
+                {
+                    await Until(() => waits.Count > 0);
+                    var (delay, tick) = waits.Dequeue();
+                    tick.SetResult();
+                    await Until(() => waits.Count > 0 || !draft.IsEnabled);
+                    return delay;
+                }
+                handler.Reply = true;
+                var pane = view.Dialogs.GetLogicalDescendants().OfType<ConversationPane>().Single();
+                pane.IsVisible = false;
+                await Advance();
+                Assert.Equal(new long[] { 0 }, handler.Cursors);
+                pane.IsVisible = true;
+                var first = await Advance();
+                Assert.True(Shows("Pessoa · resposta"));
+                Assert.DoesNotContain("commands/executions.list", handler.Paths);
+                Find<Button>("MessageWork")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => Shows("Em execução · Agente"));
+                handler.Completed = true;
+                await Advance();
+                Assert.True(Shows("Execução concluída · Agente"));
+                await Advance();
+                Assert.True(await Advance() > first);
+                Assert.Equal(2, handler.Paths.Count(x => x == "commands/executions.list"));
+                Assert.Equal(new long[] { 0, 2, 3, 3, 3, 3 }, handler.Cursors);
+                Assert.Equal(3, Find<StackPanel>("MessageHistory")!.Children.Count);
+                Assert.Equal("em elaboração", draft.Text);
+                Assert.True(draft.IsEnabled && !draft.IsReadOnly);
+                // A tap racing an automatic read must wait for its membership verdict.
+                handler.HoldRead = true;
+                waits.Dequeue().Tick.SetResult();
+                await Until(() => handler.ReadStarted.Task.IsCompleted);
+                Assert.True(draft.IsEnabled);
+                draft.Text = "continua editável";
+                var send = Find<Button>("MessageSend")!;
+                Assert.True(send.IsEnabled);
+                send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Empty(handler.Sends);
+                handler.DenyChat = true;
+                handler.Continue.SetResult();
+                await Until(() => Shows("Conversa indisponível para esta conta."));
+                Assert.False(draft.IsEnabled);
+                Assert.Empty(waits);
+                Assert.Empty(Find<StackPanel>("MessageHistory")!.Children);
+                Assert.Empty(handler.Sends);
+                return true;
+            }
+            finally { window.Close(); }
+        }, TestContext.Current.CancellationToken));
+
+    [Fact]
     public async Task P32_MenuKeepsUnsentDraftEditableAndRetriesUncertainSendOnce() =>
         Assert.True(await Session.Dispatch<bool>(async () =>
         {
@@ -244,7 +340,8 @@ public sealed partial class HeadlessUiTests
 
     private sealed class MessagesFixture : HttpMessageHandler
     {
-        internal bool WithWork, DenyWork, DenyChat, NoConnection;
+        internal bool WithWork, DenyWork, DenyChat, NoConnection, Reply, Completed, HoldRead;
+        internal readonly TaskCompletionSource ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly List<(string Key, string Body)> Sends = [];
         internal JsonObject? Artifact, Delivery;
         internal readonly List<string> Paths = [];
@@ -259,6 +356,11 @@ public sealed partial class HeadlessUiTests
             Paths.Add(path);
             Assert.Equal("messages.invalid", request.RequestUri.Host);
             Assert.Equal(path == "openapi.json" ? null : "fixture", request.Headers.Authorization?.Parameter);
+            if (path == "commands/messages.list" && HoldRead)
+            {
+                ReadStarted.TrySetResult();
+                await Continue.Task.WaitAsync(ct);
+            }
             if ((path == "commands/executions.list" && DenyWork) || (path == "commands/messages.list" && DenyChat))
                 return new HttpResponseMessage(HttpStatusCode.Forbidden);
             if (path == "whoami" && NoConnection) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
@@ -299,6 +401,8 @@ public sealed partial class HeadlessUiTests
                 "commands/messages.list" => await PageAsync(request, ct),
                 _ => throw new InvalidOperationException("Request outside the tested history path.")
             };
+            if (Completed && path == "commands/executions.list")
+                response["data"]![0]!["state"] = "completed";
             if (WithWork && path == "openapi.json")
                 response["paths"]!["/api/v1/commands/executions.list"] = JsonNode.Parse("""{"post":{"operationId":"executions_list"}}""");
             if (WithWork && path == "catalog")
@@ -318,6 +422,11 @@ public sealed partial class HeadlessUiTests
             Cursors.Add(cursor);
             if (WithWork)
             {
+                if (Reply && cursor == 2)
+                    return JsonNode.Parse("""
+                        {"data":{"items":[{"id":"answer","conversation_id":"conversation","seq":3,
+                        "sender_id":"other","sender_name":"Pessoa","body":"resposta"}],"has_more":false}}
+                        """)!;
                 // Equal display names must never select another participant's work.
                 return JsonNode.Parse(cursor == 0 ? """
                     {"data":{"items":[

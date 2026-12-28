@@ -26,6 +26,7 @@ public sealed partial class MessagesInbox : IDisposable
     private int _disposed;
     private bool _workQuery;
     private readonly ConcurrentDictionary<string, SharedConversation> _open = new(StringComparer.Ordinal);
+    internal Func<TimeSpan, CancellationToken, Task> WaitForUpdates { get; init; } = Task.Delay;
     internal CancellationToken Ended => _ended.Token;
 
     public MessagesInbox(MessagesBinding binding, Func<CancellationToken, Task<MessagesAccess?>> acquire)
