@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261228-urbe-s2-acompanhar-mensagens",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-28T04:51:56Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/s2-mensagens-acompanhar",
+  "base_commit": "d18950f37b6be88ef7f87dfc0330a82d41e69070",
+  "commit": "09cdff791683128c815f83434d09d044b52c2f07",
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/src/Urbe.Client/MainView.Messages.cs",
+    "apps/urbe/csharp/src/Urbe.Client/MessagesInbox.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/P32MessagesUiTests.cs",
+    "docs/governance/handoffs/HO-20261228-urbe-s2-acompanhar-mensagens.json"
+  ],
+  "work_completed": [
+    "S2 R5 P32 e P33, ECO-X06. A conversa visível busca novas respostas pelo cursor. Ver andamento acompanha os pedidos ativos do participante. O editor continua utilizável e uma tentativa de envio espera a leitura em curso."
+  ],
+  "verification": [
+    {
+      "check": "P32_OpenConversationFollowsRepliesAndOnlyRequestedWorkUntilRevocation",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "09cdff791683128c815f83434d09d044b52c2f07",
+      "evidence": "Menu Mensagens no cliente Avalonia sem tela em Linux. Transporte sintético e tempo controlado. A aba oculta não gera consultas. A resposta aparece uma vez, a consulta de trabalho só começa por gesto explícito e cessa após conclusão. A recusa da conversa durante um toque em Enviar limpa a tela e impede o envio."
+    }
+  ],
+  "known_issues": [
+    "Validação humana pendente. A prova não cobre Android físico, PKCE real nem latência de produção. A espera entre leituras varia de 5 a 60 segundos."
+  ],
+  "blockers": [
+    "Ativação de Mensagens continua separada. Faltam a confirmação de IAM, o vínculo do titular e a recuperação independente das permissões."
+  ],
+  "next_actions": [
+    "Revisar como um único lote sobre #1283 pelo fluxo oficial, sem incorporar o pin de produção ou publicar versão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/17-Contratos.md",
+    "docs/proposals/eco-retomada-20261214/PLANO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-016",
+      "evidence": "Cada consulta passa pela autorização existente. Uma resposta de chat não atesta execução de tarefa nem autoriza acesso ao cofre."
+    },
+    {
+      "id": "NN-020",
+      "evidence": "Sem novo servidor ou mecanismo de escrita. A atualização reaproveita a conversa e o controle de andamento existentes."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Leitura autenticada de mensagens e estado de tarefas durante uma sessão aberta."
+  }
+}
