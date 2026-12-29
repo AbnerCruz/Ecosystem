@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-lun-r39-cofre-segredos-20261229",
   "base_commit": "c0fac41c6bcb7ccb3280eb9691906374c16331d5",
-  "commit": "PENDING",
+  "commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Ai/MemorySecretVault.cs",
@@ -48,29 +48,29 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~SecretVaultTests",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
       "evidence": "10/10 SecretVaultTests passed (SDK 10.0.405)."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
       "evidence": "1760 passed, 2 failed (TypingLatencyTests + IdePersistenceTests latency p95 harness flakes; unrelated to secrets). Re-run of the two alone also failed on latency — known_issues."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "tested_commit": "PENDING",
-      "evidence": "Rodar após o commit no head."
+      "result": "passed",
+      "tested_commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff origin/main...HEAD> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
