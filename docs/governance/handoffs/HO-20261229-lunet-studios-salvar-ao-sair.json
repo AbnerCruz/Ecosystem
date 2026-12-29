@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-studios-salvar-ao-sair",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:55:00Z",
+  "timestamp": "2026-12-29T16:09:43Z",
   "agent": {
     "id": "cursor-doug-lunet-studios-salvar-ao-sair",
     "kind": "ai-agent"
   },
-  "task_id": "LUNET-1229",
+  "task_id": "LUNET-536",
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-studios-salvar-ao-sair-20261229",
@@ -17,39 +17,42 @@
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/ISaveable.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/SoundStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/MusicStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/VectorStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/ShaderStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/AtlasStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/ModuleStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DataView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ModuleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/MusicStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ShaderStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SoundStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/VectorStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
     "apps/lunet2d/tests/Lunet.Tests/StudioSaveAllTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-studios-salvar-ao-sair.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: SaveAll()/TrySaveAll() e Shutdown() só persistiam DocumentEditor (código/notas); o Studio aberto na casca (WorkspaceView.Studio ou Home StudiosView.Studio) não entrava nesse caminho — perda ao OnPause Android / fechar janela desktop / Ctrl+S.",
-    "FATO OBSERVADO: Criado ISaveable (IsDirty/TrySave) em Lunet.Client; Studios Sprite/Tile/Partículas/Som/Música/Vetor/Física/Shader/Composição/Animação/Atlas/Módulo/Interface/Geometria implementam a interface.",
-    "FATO OBSERVADO: WorkspaceView.SaveAll() chama _shell.TryPersist(_studio as ISaveable); LunetShell.TrySaveAll() também persiste o Studio da Home; Ctrl+S e Shutdown usam TrySaveAll (mesmos ganchos de ciclo de vida já existentes em ShellActivity.OnPause / MainWindow.OnClosed — sem editar Lunet.Android).",
-    "FATO OBSERVADO: Falha de I/O do Studio passa por LunetShell.Report (e TryPersist garante mensagem se TrySave falhar sem Report), o mesmo caminho das falhas de salvar documento.",
-    "FATO OBSERVADO: StudioSaveAllTests — dirty+SaveAll persiste; Home SaveAll/OnPause path; Shutdown; clean não reescreve; I/O reportada. Lunet.Tests 1673 verdes.",
-    "INFERÊNCIA: Music/Geometry TrySave bloqueiam o trabalho async já usado no Close; risco residual de deadlock em UI real se o await precisar do dispatcher — coberto só em headless.",
-    "PROPOSTA: validação DEVICE de OnPause com Studio sujo fica para o proprietário; não bloqueia integração (ADD-0035)."
+    "FATO OBSERVADO: antes desta mudança, SaveAll()/TrySaveAll() e Shutdown() só persistiam os DocumentEditor (Código e Notas); o Studio aberto na casca (WorkspaceView.Studio ou Home StudiosView.Studio) ficava fora desse caminho, e as alterações se perdiam ao pausar o app no Android ou fechar a janela no desktop.",
+    "FATO OBSERVADO: criado ISaveable (DocumentPath, IsDirty, TrySave) em Lunet.Client. Os 14 Studios (Sprite, Tile, Partículas, Som, Música, Vetor, Física, Shader, Composição, Animação, Atlas, Peças, Interface, Geometria) o implementam explicitamente sobre o próprio salvamento, sem mudar o comportamento de Voltar.",
+    "FATO OBSERVADO: WorkspaceView.SaveAll() grava o Studio aberto; LunetShell.TrySaveAll(), Shutdown(), Ctrl+S e RecoverFrom() também gravam o Studio aberto na Home. Os ganchos existentes (ShellActivity.OnPause/OnDestroy e MainWindow.OnClosed) não foram editados.",
+    "FATO OBSERVADO: Música e Geometria gravam de forma síncrona nesse caminho, para o arquivo existir antes de o processo poder ser encerrado e sem bloquear a thread de UI esperando uma continuação assíncrona. Geometria é gravada mesmo se a vista já saiu da árvore visual.",
+    "FATO OBSERVADO: uma seleção flutuante no Sprite conta como alteração pendente; Tabela e Paleta tentam de novo uma gravação que falhou.",
+    "FATO OBSERVADO: falha ao salvar o Studio faz TrySaveAll() retornar false e é registrada por LunetShell.Report com o arquivo e o motivo, o mesmo caminho das falhas de salvar documento.",
+    "INFERÊNCIA: como OnPause e OnClosed já chamam LunetShell.SaveAll()/Shutdown(), o comportamento observado nos testes headless deve valer nos heads reais.",
+    "PROPOSTA: conferir no aparelho a pausa com um Studio alterado; isso não bloqueia a integração (ADD-0035)."
   ],
   "verification": [
     {
       "check": "Lunet.Tests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1673, failed 0, succeeded 1673. SDK 10.0.405."
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1695, failed 0, succeeded 1695 (28 em StudioSaveAllTests). SDK 10.0.405."
     },
     {
       "check": "consistency Check.cs",
@@ -65,8 +68,10 @@
     }
   ],
   "known_issues": [
-    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). OnPause real, fechar janela no desktop com Studio sujo e Ctrl+S no aparelho não foram validados neste host.",
-    "FATO OBSERVADO: DataView/PaletteView/WaveEditorView/MindMapView não implementam ISaveable — Data/Palette já gravam a cada edição; Wave só tem «Salvar cópia»; MindMap persiste a cada mudança."
+    "FATO OBSERVADO: testes headless e CI não são teste em aparelho (ADD-0035 / NN-017). OnPause real no Android, fechamento da janela desktop e Ctrl+S com Studio alterado não foram validados em aparelho.",
+    "FATO OBSERVADO: o editor WAV (WaveEditorView) continua exportando só por «Salvar cópia», como ao Voltar; o mapa mental grava a cada mudança.",
+    "FATO OBSERVADO: Música e Geometria renderizam e gravam na thread de UI durante SaveAll; uma música longa pode atrasar a pausa ou o fechamento.",
+    "FATO OBSERVADO: um Studio novo que ainda não existe em disco conta como pendente, como ao Voltar, e passa a ser gravado também por SaveAll."
   ],
   "blockers": [],
   "next_actions": [
@@ -106,7 +111,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "1673 testes + consistency 22/22; evidência no handoff."
+      "evidence": "1695 testes e consistency 22/22 registrados no handoff."
     },
     {
       "id": "NN-023",

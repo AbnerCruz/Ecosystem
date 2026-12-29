@@ -537,7 +537,7 @@ public sealed class LunetShell : UserControl
     public void RecoverFrom(Exception error)
     {
         CaughtFailures++;
-        try { _workspaceViewOrNull?.SaveAll(); }
+        try { TrySaveAll(); }
         catch (Exception saveError) { error = new AggregateException(error, saveError); }
         try { Report("Erro interno recuperado (o trabalho foi salvo): " + error.GetType().Name + ": " + error.Message + "\n" + error.StackTrace); }
         catch { LastReport = error.Message; }
@@ -598,36 +598,31 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
-    /// <summary>Saves open documents and the open Studio (the Android head calls it on pause; desktop on close).</summary>
+    /// <summary>Saves the open documents and the open Studio now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
 
-    /// <summary>Saves workspace documents/Studio and a Studio open on Home. False when any persist failed.</summary>
+    /// <summary>Saves the workspace (documents and its Studio) and a Studio open on Home. False when any write failed.</summary>
     public bool TrySaveAll()
     {
-        var workspaceOk = _workspaceViewOrNull?.SaveAll() ?? true;
-        // Home Studios sit outside the workspace; in-game Studio is already covered by WorkspaceView.SaveAll.
-        var homeOk = TryPersist((_home.Sheet as StudiosView)?.Studio as ISaveable);
-        return workspaceOk && homeOk;
+        var workspaceSaved = _workspaceViewOrNull?.SaveAll() ?? true;
+        var homeSaved = SaveStudio((_home.Sheet as StudiosView)?.Studio);
+        return workspaceSaved && homeSaved;
     }
 
-    /// <summary>
-    /// Persists an <see cref="ISaveable"/> when dirty. Failures go through <see cref="Report"/> (same path as documents).
-    /// </summary>
-    public bool TryPersist(ISaveable? saveable)
+    /// <summary>Writes an open Studio that has pending edits; a failure is reported like a failed document save.</summary>
+    internal bool SaveStudio(Control? studio)
     {
-        if (saveable is null || !saveable.IsDirty) return true;
-        var before = LastReport;
+        if (studio is not ISaveable saveable) return true;
+        string? error;
         try
         {
-            if (saveable.TrySave()) return true;
+            if (!saveable.IsDirty || saveable.TrySave(out error)) return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
         {
-            Report($"Não foi possível salvar o Studio aberto: {e.Message}");
-            return false;
+            error = e.Message;
         }
-        if (ReferenceEquals(LastReport, before))
-            Report("Não foi possível salvar o Studio aberto.");
+        Report($"Não foi possível salvar {saveable.DocumentPath}: {(string.IsNullOrWhiteSpace(error) ? "erro desconhecido." : error)} As alterações continuam abertas no Studio.");
         return false;
     }
 
@@ -638,9 +633,11 @@ public sealed class LunetShell : UserControl
         else StopSound?.Invoke();
     }
 
+    /// <summary>Saves open documents and the open Studio, and stops the game (the head calls it when the app goes away).</summary>
     public void Shutdown()
     {
-        TrySaveAll();
+        _workspaceView.SaveAll();
+        SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
         Game.Dispose();
     }

@@ -38,7 +38,7 @@ public sealed class AtlasStudioView : UserControl, ISaveable
             p.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Select(p => p[8..]).ToArray();
 
         var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Atlas", path, () => Close(), Button("Salvar", () => TrySave()));
+        var header = LunetUi.StudioHeader("Atlas", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -86,11 +86,18 @@ public sealed class AtlasStudioView : UserControl, ISaveable
         return $"Content/Atlases/atlas-{number}{ProjectAssetCatalog.AtlasPackingExtension}";
     }
 
-    public bool IsDirty => _saved != _source.Text;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _status.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         Release();
         _close();
         return true;
@@ -140,7 +147,7 @@ public sealed class AtlasStudioView : UserControl, ISaveable
         finally { _packing = null; }
     }
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

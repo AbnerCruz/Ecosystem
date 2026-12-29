@@ -482,20 +482,53 @@ public sealed class MusicStudioView : UserControl, ISaveable
         if (!_saving) StopPreview();
     }
 
-    public bool IsDirty => _dirty;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _dirty;
+
+    // Synchronous on purpose: the app may be killed right after pausing, and waiting on CloseAsync from the UI
+    // thread would deadlock on its own continuation.
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        if (!_dirty) return true;
+        try
+        {
+            if (_saving)
+            {
+                // A close is already writing: let that write finish instead of racing it.
+                _writeInFlight?.GetAwaiter().GetResult();
+                if (_writeInFlight is not null) { _dirty = false; return true; }
+            }
+            var source = Song.ToJson();
+            var wav = _path[..^".song.json".Length] + ".wav";
+            int? fallbackPattern = Song.Order.Count == 0 ? Pattern : null;
+            var temporary = NewTemporaryWav();
+            try
+            {
+                RenderToFile(temporary, source, fallbackPattern, CancellationToken.None);
+                _storage.WriteStreamPair(
+                    _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
+                    wav, () => File.OpenRead(temporary));
+            }
+            finally { DeleteTemporaryWav(temporary); }
+            _dirty = false;
+            if (!_saving) Say("Música salva.");
+            return true;
+        }
+        catch (Exception e) when (IsAudioError(e) || e is OperationCanceledException)
+        {
+            Say("Não foi possível salvar: " + e.Message, error: true);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    private Task? _writeInFlight;
 
     public bool Close()
     {
         _ = CloseAsync();
         return true;
-    }
-
-    /// <summary>Persists the song for SaveAll / pause without leaving. Blocks until the WAV pair is written.</summary>
-    public bool TrySave()
-    {
-        if (!_dirty) return true;
-        if (_saving) return true;
-        return PersistAsync(close: false).GetAwaiter().GetResult();
     }
 
     public async Task<bool> CloseAsync()
@@ -507,11 +540,7 @@ public sealed class MusicStudioView : UserControl, ISaveable
             _close();
             return true;
         }
-        return await PersistAsync(close: true);
-    }
 
-    private async Task<bool> PersistAsync(bool close)
-    {
         _saving = true;
         using var cancellation = new CancellationTokenSource();
         _saveCancellation = cancellation;
@@ -531,9 +560,10 @@ public sealed class MusicStudioView : UserControl, ISaveable
                 cancellation.Token.ThrowIfCancellationRequested();
                 // The transaction is committed as a pair. Cancellation ends at this boundary.
                 _cancelExport!.IsEnabled = false;
-                await Task.Run(() => _storage.WriteStreamPair(
-                    _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
-                    wav, () => File.OpenRead(temporary)));
+                if (_dirty) // the shell may have flushed it while the WAV rendered
+                    await (_writeInFlight = Task.Run(() => _storage.WriteStreamPair(
+                        _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
+                        wav, () => File.OpenRead(temporary))));
             }
             finally { DeleteTemporaryWav(temporary); }
             _dirty = false;
@@ -541,23 +571,23 @@ public sealed class MusicStudioView : UserControl, ISaveable
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             Say("Exportação cancelada. As alterações continuam abertas.");
-            return close; // leave-open semantics for Close; SaveAll treats cancel as not persisted
+            return true;
         }
         catch (Exception e) when (IsAudioError(e))
         {
             Say("Não foi possível salvar: " + e.Message, error: true);
-            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
-            return close; // Close historically stayed open but returned true; SaveAll must report failure
+            return true;
         }
         finally
         {
             _saveCancellation = null;
+            _writeInFlight = null;
             _saving = false;
             _editor.IsEnabled = true;
             _saveOverlay.IsVisible = false;
             _cancelExport!.IsEnabled = true;
         }
-        if (close) _close();
+        _close();
         return true;
     }
 

@@ -62,7 +62,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
         _codeButton = LunetUi.IconButton(LunetIcons.Code, "Fonte JSON", () => ShowCode(!_code), LunetTokens.Color.TextSecondary);
         _codeButton.Name = "PhysicsSourceMode";
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Física", path, () => Close(), _state, _undoButton, _redoButton, _codeButton, save);
 
         // Transport and framing float over the viewport: the simulation is watched where it happens.
@@ -161,11 +161,18 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
         return $"Content/Physics/colisores-{n}{ProjectAssetCatalog.PhysicsExtension}";
     }
 
-    public bool IsDirty => _source.Text != _saved;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         Release();
         _close();
         return true;
@@ -173,7 +180,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
 
     // ---------- document ----------
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

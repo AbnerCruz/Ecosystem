@@ -59,7 +59,7 @@ public sealed class AnimationStudioView : UserControl, ISaveable
 
         _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", () => Edit(() => _editor.Undo()), LunetTokens.Color.TextSecondary);
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", () => Edit(() => _editor.Redo()), LunetTokens.Color.TextSecondary);
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Animação", path, () => Close(), _state, _undoButton, _redoButton, save);
 
         _curves = new CurveView(this) { ClipToBounds = true, Name = "AnimationCurves" };
@@ -164,11 +164,18 @@ public sealed class AnimationStudioView : UserControl, ISaveable
         return _curves.TranslatePoint(_curves.Pixel(seconds, value[component]), this);
     }
 
-    public bool IsDirty => _unreadable is null && _savedSource != _editor.Source;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _savedSource != _editor.Source;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         _clock.Stop();
         _close();
         return true;
@@ -176,7 +183,7 @@ public sealed class AnimationStudioView : UserControl, ISaveable
 
     private double Duration => Math.Max(_editor.Clip.Duration, 1e-6);
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

@@ -66,7 +66,7 @@ public sealed class CompositionStudioView : UserControl, ISaveable
         _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", () => Change(() => { _editor.Undo(); return _selected; }), LunetTokens.Color.TextSecondary);
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", () => Change(() => { _editor.Redo(); return _selected; }), LunetTokens.Color.TextSecondary);
         var export = LunetUi.IconButton(LunetIcons.Download, "Salvar imagem da câmera", ExportFrame, LunetTokens.Color.TextSecondary);
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Composição", path, () => Close(), _state, _undoButton, _redoButton, export, save);
 
         _cameraButton = LunetUi.Button("", ButtonKind.Ghost, LunetIcons.Fit, NextCamera);
@@ -148,11 +148,18 @@ public sealed class CompositionStudioView : UserControl, ISaveable
         return $"Content/Compositions/composição-{n}{ProjectAssetCatalog.CompositionExtension}";
     }
 
-    public bool IsDirty => _unreadable is null && _saved != _editor.Source;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _saved != _editor.Source;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         Release();
         _close();
         return true;
@@ -160,7 +167,7 @@ public sealed class CompositionStudioView : UserControl, ISaveable
 
     // ---------- document ----------
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

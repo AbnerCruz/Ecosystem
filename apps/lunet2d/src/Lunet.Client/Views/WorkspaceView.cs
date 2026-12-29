@@ -142,7 +142,7 @@ public sealed class WorkspaceView : UserControl
         var notesSaved = _notes.Save();
         _code.SaveSession();
         _notes.SaveSession();
-        var studioSaved = _shell.TryPersist(_studio as ISaveable);
+        var studioSaved = _shell.SaveStudio(_studio);
         return codeSaved && notesSaved && studioSaved;
     }
 

@@ -59,7 +59,7 @@ public sealed class InterfaceStudioView : UserControl, ISaveable
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
         _codeButton = LunetUi.IconButton(LunetIcons.Code, "Fonte JSON", () => ShowCode(!_code), LunetTokens.Color.TextSecondary);
         _codeButton.Name = "InterfaceSourceMode";
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Interface", path, () => Close(), _state, _undoButton, _redoButton, _codeButton, save);
 
         _overlay = new SelectionOverlay(this) { Name = "InterfaceCanvas" };
@@ -160,17 +160,24 @@ public sealed class InterfaceStudioView : UserControl, ISaveable
         return _overlay.TranslatePoint(r.Center, this);
     }
 
-    public bool IsDirty => _saved != _text || _sourceDirty;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _text || (_code && _sourceDirty);
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         Release();
         _close();
         return true;
     }
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

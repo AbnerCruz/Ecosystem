@@ -134,8 +134,6 @@ public sealed class SoundStudioView : UserControl, ISaveable
         Play();
     }
 
-    public bool IsDirty => _dirty;
-
     public void Save()
     {
         if (!_dirty) return;
@@ -144,22 +142,34 @@ public sealed class SoundStudioView : UserControl, ISaveable
         _dirty = false;
     }
 
-    public bool TrySave()
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _dirty;
+    bool ISaveable.TrySave(out string? error)
     {
-        if (!_dirty) return true;
-        try { Save(); return true; }
+        error = null;
+        try
+        {
+            Save();
+            return true;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             _info.Text = "Não foi possível salvar: " + e.Message;
             _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
+            error = e.Message;
             return false;
         }
     }
 
     public bool Close()
     {
-        if (!TrySave()) return true;
+        try { Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            return true;
+        }
         _close();
         return true;
     }

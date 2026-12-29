@@ -35,7 +35,7 @@ public sealed class ModuleStudioView : UserControl, ISaveable
         _parts.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal) &&
             file.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)).Select(file => file[8..]).ToArray();
         var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Peças", path, () => Close(), Button("Salvar", () => TrySave()));
+        var header = LunetUi.StudioHeader("Peças", path, () => Close(), Button("Salvar", () => Save()));
         Add(root, header, Dock.Top);
         var actions = new WrapPanel
         {
@@ -44,7 +44,7 @@ public sealed class ModuleStudioView : UserControl, ISaveable
                 LunetUi.Labeled("Sprite", _parts), Button("Adicionar peça", AddPart),
                 Button("Editar peça", () =>
                 {
-                    if (_parts.SelectedItem is string file && TrySave()) _editSprite?.Invoke("Content/" + file);
+                    if (_parts.SelectedItem is string file && Save()) _editSprite?.Invoke("Content/" + file);
                 }),
                 Button("Montar", () => _ = Assemble()),
                 Button("Cancelar", () => _assembling?.Cancel()),
@@ -89,11 +89,18 @@ public sealed class ModuleStudioView : UserControl, ISaveable
         return $"Content/Modules/peças-{n}{ProjectAssetCatalog.ModuleExtension}";
     }
 
-    public bool IsDirty => _saved != _source.Text;
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _status.Text;
+        return saved;
+    }
 
     public bool Close()
     {
-        if (!TrySave()) return false;
+        if (!Save()) return false;
         _assembling?.Cancel();
         _close();
         return true;
@@ -145,7 +152,7 @@ public sealed class ModuleStudioView : UserControl, ISaveable
             _canvas.Show(result, _frames.SelectedIndex, false);
     }
 
-    public bool TrySave()
+    private bool Save()
     {
         try
         {

@@ -321,8 +321,6 @@ public sealed class TileStudioView : UserControl, ISaveable
         Refresh();
     }
 
-    public bool IsDirty => _dirty && _unreadable is null;
-
     public void Save()
     {
         if (!_dirty) return;
@@ -330,26 +328,38 @@ public sealed class TileStudioView : UserControl, ISaveable
         _dirty = false;
     }
 
-    public bool TrySave()
+    /// <summary>Saves and leaves; a failed save keeps you here with the reason.</summary>
+    private readonly string? _unreadable;
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _dirty;
+    bool ISaveable.TrySave(out string? error)
     {
-        if (_unreadable is not null || !_dirty) return true;
-        try { Save(); return true; }
+        error = null;
+        try
+        {
+            Save();
+            return true;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             _info.Text = "Não foi possível salvar: " + e.Message;
             _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
+            error = e.Message;
             return false;
         }
     }
 
-    /// <summary>Saves and leaves; a failed save keeps you here with the reason.</summary>
-    private readonly string? _unreadable;
-
     public bool Close()
     {
         if (_unreadable is not null) { _close(); return true; } // never overwrite what was not read
-        if (!TrySave()) return true;
+        try { Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            return true;
+        }
         _close();
         return true;
     }

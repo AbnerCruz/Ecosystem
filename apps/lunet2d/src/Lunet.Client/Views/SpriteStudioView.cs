@@ -596,19 +596,15 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         MarkState();
     }
 
-    public bool IsDirty => _dirty && _unreadable is null;
-
     /// <summary>Saves in place; a failure shows the reason and keeps everything (nothing is lost).</summary>
-    public bool TrySave()
+    private bool TrySave()
     {
-        if (_unreadable is not null) return true; // never overwrite what was not read; nothing pending for SaveAll
-        if (!_dirty) return true;
+        if (_unreadable is not null) return false; // never overwrite what was not read
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             _info.Text = "Não foi possível salvar: " + e.Message;
             _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
             return false;
         }
         Refresh(frames: false);
@@ -618,10 +614,25 @@ public sealed class SpriteStudioView : UserControl, ISaveable
     /// <summary>Saves and leaves; a failed save keeps you here with the reason (nothing is lost).</summary>
     private readonly string? _unreadable;
 
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && (_dirty || _floating is not null);
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = TrySave();
+        error = saved ? null : _info.Text;
+        return saved;
+    }
+
     public bool Close()
     {
         if (_unreadable is not null) { _playTimer.Stop(); _close(); return true; } // never overwrite what was not read
-        if (!TrySave()) return true; // stay open with the reason shown
+        try { Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            return true;
+        }
         _playTimer.Stop();
         _close();
         return true;
