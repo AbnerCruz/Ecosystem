@@ -1,0 +1,96 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-rodar-erros-clicaveis",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T19:41:11Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-rodar-erros-clicaveis",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-552",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-rodar-erros-clicaveis-20261229",
+  "base_commit": "d06d2fe76608479a2c01da40576585ed982d14df",
+  "commit": "e5062ffacd0fdb8a1c6ceb893fc33bfa767ab524",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1304",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/GameSession.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SupportPanelView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/RunCompileErrorsNavigationTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/GpuPreviewTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/MethodsJourneyTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-rodar-erros-clicaveis.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: GameSession.Problems passou de IReadOnlyList<string> para IReadOnlyList<LunetDiagnostic>; falhas de compilação em Run e RunOnGpuAsync preservam arquivo/linha/coluna; faults sem arquivo viram diagnóstico message-only.",
+    "FATO OBSERVADO: SupportPanelView.Problems renderiza linhas clicáveis (padrão ApkView/LiveProblems) com arquivo:linha:coluna, mensagem, MinHeight 48 dp e nome acessível «Ir para …»; toque fecha o painel, abre Código e JumpTo na posição.",
+    "FATO OBSERVADO: RunCompileErrorsNavigationTests (3) cobre clique → editor na linha/coluna, fault sem arquivo como texto, OpenProblem no-op sem FilePath; suite Lunet.Tests 1737/1737.",
+    "INFERÊNCIA: reutilizar LunetDiagnostic + o mesmo padrão de botão do PR #1289 evita um segundo modelo de erro no painel Problemas (NN-001).",
+    "PROPOSTA: nenhuma mudança de direção; escopo local em Lunet.Client (ADD-0036)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1737 testes passaram, inclusive RunCompileErrorsNavigationTests (3). SDK 10.0.405."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): a navegação arquivo:linha:coluna a partir do Rodar/Problemas não foi validada no aparelho; não alegar DEVICE."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo integrador automático quando CI do Product estiver verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "GameSession.Problems é a única autoridade estruturada dos diagnósticos do último Rodar; a UI só projeta LunetDiagnostic."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless/CI não é aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suite Lunet.Tests e consistency/gates registrados com evidência."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-run-compile-error-navigation",
+      "status": "product-specific",
+      "rationale": "UX do painel Problemas no Rodar (Lunet.Client); reutiliza o padrão visual do ApkView/LiveProblems sem extrair componente compartilhado neste incremento."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI de SupportPanelView/GameSession e testes headless; sem assinatura, keystore, pipeline extreme ou mudança de governança."
+  }
+}

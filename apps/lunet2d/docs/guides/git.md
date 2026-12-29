@@ -21,3 +21,5 @@ Crie um ramo para experimentar sem medo: **Ramos → Novo ramo…**. Troque de r
 Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, o Pull para e avisa; resolva o conflito em outro cliente Git.
 
 Para baixar um projeto existente, use **Clonar do Git…** na Home da casca (ao lado de Novo jogo; também no fluxo Novo jogo). Informe a URL, a pasta de destino (padrão: pasta de projetos do app) e, se precisar, a conta Git. O repositório precisa ter o `lunet.json` na raiz.
+
+Se a pasta de jogos for uma pasta escolhida no Android sem caminho de disco (SAF), o Lunet clona numa pasta interna temporária e copia o jogo para a pasta escolhida — o Git precisa de disco. Qualquer falha aparece no formulário e no banner de erro no topo.

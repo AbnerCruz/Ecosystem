@@ -85,6 +85,9 @@ public sealed class LunetClientTests
         Assert.True(s.CodeAndGameSideBySide);
         s.SelectTab(WorkspaceTab.Art);
         Assert.False(s.CodeAndGameSideBySide);
+        Assert.True(s.Resize(ShellState.ExpandedMinWidth, ShellState.ShortHeightMax));
+        Assert.True(s.ShortHeight);
+        Assert.True(s.SupportBeside(900, 400));
     }
 
     [Fact]
@@ -131,7 +134,7 @@ public sealed class LunetClientTests
             using var session = new GameSession(workspace);
             Assert.False(session.Run(64, 64));
             Assert.Equal(GameState.CompileErrors, session.State);
-            Assert.Contains(session.Problems, p => p.Contains("CS1525"));
+            Assert.Contains(session.Problems, p => p.Id.Contains("CS1525") || p.ToString().Contains("CS1525"));
         }
         finally { TempDirectory.Delete(root); }
     }

@@ -75,7 +75,7 @@ public sealed class GpuPreviewTests
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.Equal(GameState.Faulted, shell.Game.State);
                 Assert.True(second.Disposed);
-                Assert.Contains("OpenGL ES 3.0 indisponível", shell.Game.Problems[0]);
+                Assert.Contains("OpenGL ES 3.0 indisponível", shell.Game.Problems[0].Message);
                 window.Close();
             });
         }

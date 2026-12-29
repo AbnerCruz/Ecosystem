@@ -19,7 +19,8 @@ public static class ProjectFolderMigration
         }
     }
 
-    internal static void Install(IProjectFiles source, IProjectFiles target, string name)
+    /// <summary>Copia um jogo verificado para <paramref name="target"/> sob o nome <paramref name="name"/> (SAF ou disco).</summary>
+    public static void Install(IProjectFiles source, IProjectFiles target, string name)
     {
         var stage = ".lunet-migrate-" + Guid.NewGuid().ToString("N");
         target.CreateDirectory(stage);

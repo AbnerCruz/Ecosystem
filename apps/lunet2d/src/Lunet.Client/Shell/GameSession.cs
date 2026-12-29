@@ -1,3 +1,4 @@
+using Lunet.Compiler;
 using Lunet.Host;
 using Lunet.Input;
 
@@ -34,8 +35,11 @@ public sealed class GameSession : IDisposable
     public GameState State { get; private set; } = GameState.Stopped;
     public double Speed { get; private set; } = 1;
     public RunningGame? Game => _game;
-    /// <summary>Compile diagnostics of the last run, or the fault message; empty when everything is fine.</summary>
-    public IReadOnlyList<string> Problems { get; private set; } = [];
+    /// <summary>
+    /// Structured diagnostics of the last run (compile errors keep file/line/column; faults are message-only).
+    /// Empty when everything is fine. Authority for the Problemas panel (NN-001).
+    /// </summary>
+    public IReadOnlyList<LunetDiagnostic> Problems { get; private set; } = [];
     /// <summary>Frames drawn by this run: the CPU host's count, or the GPU preview's own count (M5).</summary>
     public long FramesRendered { get => _gpu?.FramesRendered ?? _cpuFrames; private set => _cpuFrames = value; }
     private long _cpuFrames;
@@ -55,14 +59,15 @@ public sealed class GameSession : IDisposable
         try { game = _workspace.Run(width, height); }
         catch (InvalidOperationException ex)
         {
-            Problems = [ex.Message];
+            Problems = [MessageOnly(ex.Message)];
             Set(GameState.Faulted);
             Log?.Invoke(ex.Message);
             return false;
         }
         if (game is null)
         {
-            Problems = _workspace.LastCompile!.Diagnostics.Select(d => d.ToString()).ToArray();
+            // Keep structured LunetDiagnostic (file, line, column) for clickable Problemas rows.
+            Problems = _workspace.LastCompile!.Diagnostics.ToArray();
             Set(GameState.CompileErrors);
             Log?.Invoke($"Compilação com {Problems.Count} problema(s).");
             return false;
@@ -95,7 +100,7 @@ public sealed class GameSession : IDisposable
         if (generation != _gpuGeneration) return false;
         if (!compiled.Success || compiled.Assembly is null)
         {
-            Problems = compiled.Diagnostics.Select(d => d.ToString()).ToArray();
+            Problems = compiled.Diagnostics.ToArray();
             Set(GameState.CompileErrors);
             Log?.Invoke($"Compilação com {Problems.Count} problema(s).");
             return false;
@@ -120,10 +125,14 @@ public sealed class GameSession : IDisposable
 
     private void StartFailed(string message)
     {
-        Problems = [message];
+        Problems = [MessageOnly(message)];
         Set(GameState.Faulted);
         Log?.Invoke(message);
     }
+
+    /// <summary>Fault / I/O without a source location: still a <see cref="LunetDiagnostic"/> so Problems stays one list.</summary>
+    private static LunetDiagnostic MessageOnly(string message) =>
+        new(DiagnosticSeverity.Error, "LUNET", message, null, 0, 0, 0, 0);
 
     private int _gpuGeneration;
 
@@ -131,7 +140,7 @@ public sealed class GameSession : IDisposable
     private void Fault(int generation, string message)
     {
         if (generation != _gpuGeneration || _gpu is null) return;
-        Problems = [message];
+        Problems = [MessageOnly(message)];
         Log?.Invoke("O jogo parou com erro: " + message);
         StopInternal();
         Set(GameState.Faulted);
@@ -198,7 +207,7 @@ public sealed class GameSession : IDisposable
         if (!_game!.Frame(seconds))
         {
             var fault = _game.Host.Fault;
-            Problems = [fault?.ToString() ?? "O jogo parou com erro."];
+            Problems = [MessageOnly(fault?.ToString() ?? "O jogo parou com erro.")];
             Log?.Invoke("O jogo parou com erro: " + fault?.Message);
             StopInternal();
             Set(GameState.Faulted);
@@ -228,7 +237,7 @@ public sealed class GameSession : IDisposable
     {
         if (_game is null || State != GameState.Paused) return false;
         if (_game.Frame(0)) return true;
-        Problems = [_game.Host.Fault?.ToString() ?? "O jogo parou com erro."];
+        Problems = [MessageOnly(_game.Host.Fault?.ToString() ?? "O jogo parou com erro.")];
         Log?.Invoke("O jogo parou com erro: " + _game.Host.Fault?.Message);
         StopInternal();
         Set(GameState.Faulted);

@@ -1,9 +1,11 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Lunet.Client.Shell;
 using Lunet.Client.Ui;
+using Lunet.Compiler;
 
 namespace Lunet.Client.Views;
 
@@ -279,20 +281,66 @@ public sealed class SupportPanelView : UserControl
         if (problems.Count == 0)
             return LunetUi.EmptyState(LunetIcons.Problems, "Nenhum problema", "Erros e avisos do código aparecem aqui enquanto você digita, e também quando o jogo não compila ou para com erro.");
         var list = new StackPanel { Spacing = LunetTokens.Space.Xs, Margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.M) };
-        foreach (var p in problems)
+        foreach (var d in problems)
+            list.Children.Add(RunProblemRow(d));
+        return new ScrollViewer { Content = list };
+    }
+
+    /// <summary>
+    /// Opens the diagnostic's file at line/column in the code editor (closes the panel first).
+    /// No-op when the diagnostic has no file path — same contract as <see cref="ApkView.OpenProblem"/>.
+    /// </summary>
+    public void OpenProblem(LunetDiagnostic diagnostic)
+    {
+        if (diagnostic.FilePath is not { Length: > 0 } file || diagnostic.Line < 1) return;
+        _shell.State.ShowPanel(SupportPanel.None);
+        _shell.State.SelectTab(WorkspaceTab.Code);
+        _shell.WorkspaceView.Code.JumpTo(file, diagnostic.Line, Math.Max(1, diagnostic.Column));
+    }
+
+    /// <summary>
+    /// Same clickable pattern as <c>ApkView.ProblemRow</c> / LiveProblems: a tap opens the file at line:column.
+    /// Diagnostics without a file (faults, I/O) stay as plain selectable text.
+    /// </summary>
+    private Control RunProblemRow(LunetDiagnostic d)
+    {
+        if (d.FilePath is not { Length: > 0 } file || d.Line < 1)
         {
             var text = new SelectableTextBlock
             {
-                Text = p, FontFamily = LunetTokens.MonoFont, FontSize = LunetTokens.Type.Label,
+                Text = d.ToString(), FontFamily = LunetTokens.MonoFont, FontSize = LunetTokens.Type.Label,
                 Foreground = LunetTokens.Brush(LunetTokens.Color.TextPrimary), TextWrapping = TextWrapping.Wrap,
             };
-            list.Children.Add(new Border
+            return new Border
             {
-                Child = text, Padding = new Thickness(LunetTokens.Space.S),
+                Child = text, Padding = new Thickness(LunetTokens.Space.S), MinHeight = LunetTokens.MinTouch,
                 Background = LunetTokens.Brush(LunetTokens.Color.Surface), CornerRadius = new CornerRadius(LunetTokens.Radius.S),
                 BorderBrush = LunetTokens.Brush(LunetTokens.Color.Danger), BorderThickness = new Thickness(3, 0, 0, 0),
-            });
+            };
         }
-        return new ScrollViewer { Content = list };
+
+        var error = d.Severity == DiagnosticSeverity.Error;
+        var location = $"{file}:{d.Line}:{Math.Max(1, d.Column)}";
+        var kind = error ? "erro" : "aviso";
+        var body = new StackPanel { Spacing = 2 };
+        body.Children.Add(LunetUi.Text($"{location} · {kind} {d.Id}", LunetTokens.Type.Caption, error ? LunetTokens.Color.Danger : LunetTokens.Color.Warning, FontWeight.SemiBold));
+        body.Children.Add(LunetUi.Text(d.Message, LunetTokens.Type.Label));
+        var row = new Button
+        {
+            Content = body,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            MinHeight = LunetTokens.MinTouch,
+            Padding = new Thickness(LunetTokens.Space.S),
+            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            BorderBrush = LunetTokens.Brush(error ? LunetTokens.Color.Danger : LunetTokens.Color.Warning),
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            CornerRadius = new CornerRadius(LunetTokens.Radius.S),
+            Name = "RunProblem",
+        };
+        AutomationProperties.SetName(row, $"Ir para {location}: {d.Message}");
+        var diagnostic = d;
+        row.Click += (_, _) => OpenProblem(diagnostic);
+        return row;
     }
 }
