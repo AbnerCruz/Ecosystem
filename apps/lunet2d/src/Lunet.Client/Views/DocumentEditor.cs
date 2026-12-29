@@ -281,9 +281,37 @@ public sealed class DocumentEditor : UserControl
         try { return new AutosaveJournal(project, _shell.RecoveryPath).ReadBuffer(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            _shell.Report("Não foi possível ler o rascunho: " + ex.Message);
+            var file = path;
+            _shell.ReportError(
+                ShellNotifications.KindDraft,
+                "Não foi possível recuperar o rascunho",
+                $"{file}: {ex.Message}",
+                new ShellNotificationAction("Tentar de novo", () => RetryDraft(file), "ErrorBannerRetryDraft"));
             return null;
         }
+    }
+
+    /// <summary>Re-reads the autosave buffer for <paramref name="path"/> and applies it without losing the open buffer on failure.</summary>
+    private void RetryDraft(string path)
+    {
+        if (_shell.Workspace.Project is not { } project) return;
+        AutosaveJournal.Draft? draft;
+        try { draft = new AutosaveJournal(project, _shell.RecoveryPath).ReadBuffer(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _shell.ReportError(
+                ShellNotifications.KindDraft,
+                "Não foi possível recuperar o rascunho",
+                $"{path}: {ex.Message}",
+                new ShellNotificationAction("Tentar de novo", () => RetryDraft(path), "ErrorBannerRetryDraft"));
+            return;
+        }
+        _shell.Notifications.Dismiss();
+        if (draft is null) { _shell.Report("Nenhum rascunho encontrado para " + path); return; }
+        string? disk = null;
+        try { disk = project.Exists(path) ? project.ReadText(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectException) { disk = _saved; }
+        ApplyDocument(path, disk, draft);
     }
 
     private void ApplyDocument(string? path, string? disk, AutosaveJournal.Draft? draft)
@@ -418,10 +446,59 @@ public sealed class DocumentEditor : UserControl
         {
             _saved = text;
             _recoveryBase = null;
+            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindSave) _shell.Notifications.Dismiss();
         }
-        else _shell.Report($"Não foi possível salvar {OpenPath}: {_writeError} Use Salvar cópia para preservar o texto em outro arquivo.");
+        else
+        {
+            var path = OpenPath ?? "(sem arquivo)";
+            var detail = $"{path}: {_writeError}";
+            _shell.ReportError(
+                ShellNotifications.KindSave,
+                "Não foi possível salvar",
+                detail + " O texto permanece no editor; use Salvar cópia… para gravá-lo noutro lugar.",
+                new ShellNotificationAction("Salvar cópia…", () => SaveSafetyCopy(), "ErrorBannerSaveCopy"));
+        }
         _writeError = null;
         UpdateDirtyMark();
+    }
+
+    /// <summary>
+    /// Writes the in-memory buffer to the shell's local safety-copies folder (or <paramref name="destination"/>)
+    /// without changing the open path or clearing the buffer. Used when the project file refuses a save.
+    /// </summary>
+    public string SaveSafetyCopy(string? destination = null)
+    {
+        var text = _surface.Text;
+        var open = OpenPath ?? (_tab == WorkspaceTab.Notes ? "nota.md" : "documento.txt");
+        var projectName = _shell.State.Project ?? _shell.Workspace.Project?.Name ?? "sem-jogo";
+        var folder = destination is null
+            ? Path.Combine(_shell.SafetyCopiesPath, Sanitize(projectName))
+            : Path.GetDirectoryName(destination)!;
+        Directory.CreateDirectory(folder);
+        var target = destination ?? Path.Combine(folder, UniqueSafetyName(open));
+        var temporary = target + ".lunet-tmp";
+        File.WriteAllText(temporary, text);
+        File.Move(temporary, target, overwrite: true);
+        if (File.ReadAllText(target) != text) throw new IOException("A cópia de segurança gravada não confere.");
+        _shell.Report($"Cópia de segurança gravada: {target}");
+        _shell.Notifications.Dismiss();
+        return target;
+    }
+
+    private static string Sanitize(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var chars = name.Select(c => invalid.Contains(c) ? '_' : c).ToArray();
+        return new string(chars).Trim().Length == 0 ? "jogo" : new string(chars).Trim();
+    }
+
+    private static string UniqueSafetyName(string openPath)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(openPath);
+        if (string.IsNullOrWhiteSpace(baseName)) baseName = "documento";
+        var ext = Path.GetExtension(openPath);
+        if (string.IsNullOrEmpty(ext)) ext = ".txt";
+        return $"{baseName}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}{ext}";
     }
 
     // ---------- Jumps and the way back ----------
