@@ -6,6 +6,62 @@ namespace Institution.Tests;
 
 public sealed class MissionDispatchTests
 {
+    private sealed class ClaimClock(Institution.Core.IClock clock) : Institution.Core.IClock
+    {
+        public Action? BeforeClaim;
+        public DateTimeOffset Now
+        {
+            get
+            {
+                Interlocked.Exchange(ref BeforeClaim, null)?.Invoke();
+                return clock.Now;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Pause_committed_during_claim_keeps_released_mission_queued()
+    {
+        using var lab = new Inst();
+        var org = lab.Org("Catálogo");
+        var agent = lab.Id("agents.create", new() { ["name"] = "Revisão", ["home_org_id"] = org });
+        var first = lab.Id("missions.create", new() { ["title"] = "Índice", ["organization_id"] = org });
+        var next = lab.Id("missions.create", new() { ["title"] = "Conferir", ["organization_id"] = org, ["assignee_id"] = agent });
+        lab.Do("missions.add_dependency", new() { ["id"] = next, ["depends_on"] = first });
+        var id = Assert.Single(lab.Do("missions.get", new() { ["id"] = next })!["executions"]!.AsArray())!["id"]!.ToString();
+        Assert.Equal("mission_dependency", lab.Exec(id)["wait_reason"]!.ToString());
+        lab.Do("missions.submit", new() { ["id"] = first, ["result"] = "Índice revisado" });
+        Assert.Equal("queued", lab.Exec(id)["state"]!.ToString());
+
+        var clock = new ClaimClock(lab.Clock);
+        var server = new Platform(new PlatformOptions { DataDir = lab.Dir }, clock);
+        using var worker = new Worker(server);
+        using var resume = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Hold TryClaim before its write, after the dispatch loop's optimistic read.
+        clock.BeforeClaim = () =>
+        {
+            entered.SetResult();
+            if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        };
+        var claim = Task.Run(worker.TryClaim);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.True(lab.Do("instance.set_dispatch", new() { ["paused"] = true })!["paused"]!.GetValue<bool>());
+        }
+        finally { resume.Set(); }
+        Assert.Null(await claim);
+        Assert.Equal("queued", lab.Exec(id)["state"]!.ToString());
+        Assert.Null(worker.TryClaim());
+
+        lab.Do("instance.set_dispatch", new() { ["paused"] = false });
+        Assert.Equal(1, await worker.DrainAsync());
+        Assert.StartsWith("no_provider", lab.Exec(id)["wait_reason"]!.ToString());
+        Assert.Null(worker.TryClaim());
+        Assert.Empty(lab.Model.Calls);
+    }
+
     [Fact]
     public async Task Late_dependencies_survive_restart_and_release_the_original_job_once()
     {

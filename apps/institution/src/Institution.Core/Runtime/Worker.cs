@@ -71,6 +71,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
                     AND (SELECT json_extract(checkpoint,'$.input.worker_pin') FROM executions
                          WHERE id=json_extract(j.payload,'$.execution_id')) IS $pin
                     ORDER BY priority DESC, run_at LIMIT 1)
+                  AND NOT EXISTS (SELECT 1 FROM settings WHERE key='dispatch.paused' AND value='true')
                 RETURNING id, payload, fence, attempts
                 """, ("$pin", p.WorkerPin), ("$w", Id), ("$u", until), ("$n", now));
             if (r == null) return null;

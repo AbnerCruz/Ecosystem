@@ -12,7 +12,7 @@ public interface IPrivateDraftStore
 }
 
 internal sealed record Citation(string Author, string Body);
-internal sealed record Draft(string Text, Citation? Citation, string? Attempt,int Start=0,int End=0,PdfPart? Pdf=null,string? Audience=null);
+internal sealed record Draft(string Text, Citation? Citation, string? Attempt,int Start=0,int End=0,PdfPart? Pdf=null,string? Audience=null,TextInsertion? Insertion=null);
 internal sealed record Reading(string Message,long Sequence,long Seen,bool Tail,double Top=0);
 
 internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBinding account, Guid session)
@@ -21,7 +21,8 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         Bookmark[]? Bookmarks=null, Dictionary<string,Reading>? Positions=null,string[]? Pins=null,Creation? PendingRoom=null,
         string[]? Viewed=null,Dictionary<string,WorkPlan>? Plans=null,
         Dictionary<string,Dictionary<string,ReviewDraft>>? Reviews=null,Dictionary<string,MissionLocation>? Locations=null,
-        Dictionary<string,Dictionary<string,TextAttachment>>? MissionFiles=null);
+        Dictionary<string,Dictionary<string,TextAttachment>>? MissionFiles=null,
+        MissionIntent[]? PendingMissions=null);
 
     private Dictionary<string,Dictionary<string,ReviewDraft>> _reviews=new();
     internal Dictionary<string,ReviewDraft> Reviews(string room)=>new(_reviews.GetValueOrDefault(room)??[]);
@@ -110,7 +111,7 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
     private Dictionary<string,Draft>? _items;
 
     private HashSet<string> _listed=new(StringComparer.Ordinal);
-    internal bool HasStoredDrafts=>_items?.Count>0 || _reviews.Count>0;
+    internal bool HasStoredDrafts=>_items?.Count>0 || _reviews.Count>0 || _pendingMissions.Length>0;
 
     internal void Restore(MessagesInbox inbox, IReadOnlyList<MessagesInbox.Entry> rooms)
     {
@@ -136,6 +137,10 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
                 _reviews=saved.Reviews??new();
                 _locations=saved.Locations??new();
                 _missionFiles=saved.MissionFiles??new();
+                _pendingMissions=saved.PendingMissions??[];
+                if(_pendingMissions.Any(m=>m is not { Valid:true }) ||
+                    _pendingMissions.DistinctBy(m=>(m.Room,m.Scope)).Count()!=_pendingMissions.Length)
+                    throw new InvalidDataException();
                 items = saved.Items;
                 Bookmarks = saved.Bookmarks ?? [];
                 _pins=new(saved.Pins ?? [],StringComparer.Ordinal);
@@ -158,7 +163,9 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         if(lostLocations) _locations=_locations.Where(pair=>membership.Contains(pair.Key)).ToDictionary();
         var lostFiles=!partial && _missionFiles.Keys.Any(id=>!membership.Contains(id));
         if(lostFiles) _missionFiles=_missionFiles.Where(pair=>membership.Contains(pair.Key)).ToDictionary();
-        if (lostFiles || lostLocations || lostReviews || plans.Count!=_plans.Count || pins.Count!=_pins.Count || allowed.Count!=items.Count || retained.Length!=Bookmarks.Length || positions.Count!=_positions.Count)
+        var lostIntents=!partial && _pendingMissions.Any(m=>!membership.Contains(m.Room));
+        if(lostIntents) _pendingMissions=_pendingMissions.Where(m=>membership.Contains(m.Room)).ToArray();
+        if (lostIntents || lostFiles || lostLocations || lostReviews || plans.Count!=_plans.Count || pins.Count!=_pins.Count || allowed.Count!=items.Count || retained.Length!=Bookmarks.Length || positions.Count!=_positions.Count)
             Write(allowed,retained,positions,pins,plans);
         _plans=plans;
         _pins=pins;
@@ -219,7 +226,7 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
 
     private void Write(Dictionary<string,Draft> entries,Bookmark[] bookmarks,Dictionary<string,Reading> positions,HashSet<string> pins,
         Dictionary<string,WorkPlan>? plans=null)
-        => store.WriteDrafts(_missionFiles.Count==0 && _locations.Count==0 && _reviews.Count==0 && entries.Count==0 && bookmarks.Length==0 && positions.Count==0 && pins.Count==0 && PendingRoom==null && (plans??_plans).Count==0 ? null :
+        => store.WriteDrafts(_pendingMissions.Length==0 && _missionFiles.Count==0 && _locations.Count==0 && _reviews.Count==0 && entries.Count==0 && bookmarks.Length==0 && positions.Count==0 && pins.Count==0 && PendingRoom==null && (plans??_plans).Count==0 ? null :
             JsonSerializer.Serialize(new Snapshot(account,session,entries,bookmarks,positions,pins.ToArray(),PendingRoom,bookmarks.Length>0 && _viewed.Count>0 ? _viewed.ToArray() : null,plans??_plans,_reviews.Count==0?null:_reviews,_locations.Count==0?null:_locations,
-                _missionFiles.Count==0?null:_missionFiles)));
+                _missionFiles.Count==0?null:_missionFiles,_pendingMissions.Length==0?null:_pendingMissions)));
 }

@@ -11,6 +11,48 @@ namespace Institution.Tests;
 public class MissionFailureStateTests
 {
     [Fact]
+    public async Task Recovered_manual_wait_does_not_block_the_new_assignee()
+    {
+        using var t = new Inst();
+        var org = t.Org("Jornal");
+        var agent = t.Id("agents.create", new() { ["name"] = "Edição", ["home_org_id"] = org });
+        t.Do("agents.update", new() { ["id"] = agent, ["activation"] = new JsonObject { ["on_mission"] = false } });
+        var mid = t.Id("missions.create", new() { ["title"] = "Capa", ["organization_id"] = org, ["assignee_id"] = agent });
+        var run = t.Do("executions.start", new() { ["agent_id"] = agent, ["mission_id"] = mid, ["prompt"] = "Revisar" })!["execution_id"]!.ToString();
+        var original = Assert.IsType<AgentRunner.Lease>(t.W.TryClaim());
+        Assert.Equal(run, original.ExecutionId);
+        t.Clock.Advance(TimeSpan.FromMinutes(2));
+
+        var reopened = new Platform(new PlatformOptions { DataDir = t.Dir }, t.Clock);
+        using var successor = new Worker(reopened);
+        var recovered = Assert.IsType<AgentRunner.Lease>(successor.TryClaim());
+        Assert.Equal(original.JobId, recovered.JobId);
+        Assert.Equal(original.Fence + 1, recovered.Fence);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task DelayedStep()
+        {
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await new AgentRunner(reopened).RunStepAsync(recovered, default);
+        }
+        var pending = DelayedStep();
+        var assigned = t.Do("missions.assign", new() { ["id"] = mid, ["assignee_id"] = t.Owner.PrincipalId })!;
+        Assert.Equal("ready", assigned["state"]!.ToString());
+        release.SetResult();
+        await pending;
+        var old = t.Exec(run);
+        Assert.StartsWith("no_provider", old["wait_reason"]!.ToString());
+        Assert.Single(old["log"]!.AsArray(), e => e!["kind"]!.ToString() == "recovered");
+        Assert.DoesNotContain(old["log"]!.AsArray(), e => e!["kind"]!.ToString() == "model_call");
+        var current = Mission(t, mid);
+        Assert.Equal(t.Owner.PrincipalId, current["assignee_id"]!.ToString());
+        Assert.Equal("ready", current["state"]!.ToString());
+        Assert.Equal(assigned["version"]!.ToString(), current["version"]!.ToString());
+        Assert.Null(current["result"]);
+        Assert.Single(current["executions"]!.AsArray());
+        Assert.Null(successor.TryClaim());
+    }
+
+    [Fact]
     public async Task Provider_rejection_marks_mission_failed_with_cause()
     {
         using var t = new Inst();

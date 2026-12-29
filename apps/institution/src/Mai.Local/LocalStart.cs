@@ -75,6 +75,8 @@ internal sealed class LocalStart(Platform domain,Actor human,MessagesBinding acc
     public Task<OrgView> ReadAsync(MessagesBinding b,string chat,CancellationToken ct)=>Board(b,chat).ReadAsync(b,chat,ct);
     public Task<OrgView> ReadResourcesAsync(MessagesBinding b,string chat,string mission,CancellationToken ct)=>
         Board(b,chat).ReadResourcesAsync(b,chat,mission,ct);
+    public Task<OrgView> ReadGuidanceAsync(MessagesBinding b,string chat,string mission,CancellationToken ct)=>
+        Board(b,chat).ReadGuidanceAsync(b,chat,mission,ct);
     public Task<OrgView> ReadHistoryAsync(MessagesBinding b,string chat,string mission,CancellationToken ct)=>
         Board(b,chat).ReadHistoryAsync(b,chat,mission,ct);
     public Task<OrgReceipt> ApplyAsync(MessagesBinding b,string chat,OrgChange change,CancellationToken ct)=>

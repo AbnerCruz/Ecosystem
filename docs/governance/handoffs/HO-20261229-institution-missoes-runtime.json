@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-missoes-runtime",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T21:32:22Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-missoes-runtime-20261229",
+  "base_commit": "022575b79a80dd21772e74ca76449729a8ee4c93",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/docs/OPERACAO.md",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/src/Institution.Core/Storage/Db.cs",
+    "apps/institution/src/Institution.Server/ContextHttpHandler.cs",
+    "apps/institution/src/Institution.Server/ContextQuery.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/src/Mai.Android/DeviceAccount.cs",
+    "apps/institution/src/Mai.Android/MainActivity.cs",
+    "apps/institution/src/Mai.Client/AuthorChoices.cs",
+    "apps/institution/src/Mai.Client/ContextConsultation.cs",
+    "apps/institution/src/Mai.Client/ContextHttpSession.cs",
+    "apps/institution/src/Mai.Client/Conversation.cs",
+    "apps/institution/src/Mai.Client/ConversationReturn.cs",
+    "apps/institution/src/Mai.Client/ConversationSearch.cs",
+    "apps/institution/src/Mai.Client/Drafts.cs",
+    "apps/institution/src/Mai.Client/FileDelivery.cs",
+    "apps/institution/src/Mai.Client/InstructionHistory.cs",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/src/Mai.Client/MissionResources.cs",
+    "apps/institution/src/Mai.Client/OpenMission.cs",
+    "apps/institution/src/Mai.Client/OrganizationEditor.cs",
+    "apps/institution/src/Mai.Client/OrganizationReview.cs",
+    "apps/institution/src/Mai.Client/OrganizationView.cs",
+    "apps/institution/src/Mai.Client/ReadingPosition.cs",
+    "apps/institution/src/Mai.Client/TextAttachment.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "apps/institution/src/Mai.Context/ContextHttp.cs",
+    "apps/institution/src/Mai.Context/ConversationWork.cs",
+    "apps/institution/src/Mai.Local/LocalOrganization.cs",
+    "apps/institution/src/Mai.Local/LocalStart.cs",
+    "apps/institution/tests/Institution.Tests/AssignmentCycleTests.cs",
+    "apps/institution/tests/Institution.Tests/MissionDispatchTests.cs",
+    "apps/institution/tests/Institution.Tests/MissionFailureStateTests.cs",
+    "apps/institution/tests/Institution.Tests/SchemaMigrationTests.cs",
+    "apps/institution/tests/Mai.Tests/ContextHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/OpenMissionChecks.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "docs/governance/handoffs/HO-20261229-institution-missoes-runtime.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility"
+    ],
+    "reason": "Autoridade e idempotência de gestão, concorrência no worker, migração SQLite 2→3 e recuperação de dados; mesmo que path gate não detecte storage/autoridade de institution. Código somente; sem ativação, publicação ou mudança de produção."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Recortes 67–87 do candidato f29b2c47d8a770808ed7b3482ba8bcb1677a1ecf, 41 arquivos líquidos sem remoções. Gestão contextual, criação/atribuição de missões, histórico de instruções, revisões, seleção iterativa, conexão e busca, correções de execução e migração."
+  ],
+  "verification": [
+    {
+      "check": "Integridade do pacote e base real",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-256 e blob Git conferidos para 41 arquivos. Verificada a main 022575b79a80dd21772e74ca76449729a8ee4c93: 38 bases e modos 100644 iguais, três adições ausentes."
+    },
+    {
+      "check": "Compilação local cliente e Android",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Relatórios focais Astra 67–87 registram compile ARM64 sem erros/avisos nas revisões de cliente; servidor completo não foi compilado em rodadas por dependência fora do cache. Nenhum APK ou validação física."
+    },
+    {
+      "check": "Gestão, revisão e concorrência",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "67–74 criação/atribuição, reabertura, HTTP/SQLite em processo, revogação e concorrência; 81–83 pausa e reatribuições corrigidas com provas antes/depois; sem modelo chamado. 90+ ficam fora deste lote."
+    },
+    {
+      "check": "Migração SQLite 3",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "76–77 juntos: backup verificado antes de migrar, falha após alteração de estrutura revertida, retomada preservou ambas as cópias; operação sem banco real. Não houve teste de restauração operacional integral ou interrupção física."
+    },
+    {
+      "check": "Jornadas locais",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "75–80 e 84–87: versões de orientação, aceite local, composição por item, reconexão, anexos, permissões, busca e posição em capturas 360dp, SQLite e HTTP em memória. Consultas e novo perfil de gestão permanecem inativos."
+    },
+    {
+      "check": "CI combinado oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Integrador deve validar o estado combinado; CI atual não substitui build próprio de Mai.Client, Mai.Android, Mai.Tests."
+    }
+  ],
+  "known_issues": [
+    "SQLite esquema 3 não abre em builds antigos. Antes de qualquer implantação, backup completo verificado e binário anterior correspondente, sem downgrade automático. Nenhuma base operacional foi migrada.",
+    "DeviceAccount.LinkEnabled=false, Reviewed=null; ContextEndpoints.Reviewed=null, não há mapeamento de rota nova. Gestão real/Conta requer autorização operacional, sessão própria e provedor. Revisões não comprovam dispositivo físico ou serviço ativo.",
+    "Recortes 88–95 e preparações de CI/assinatura/Hub não estão neste lote."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar exclusivamente pela via oficial governada github.token; não mergear direto ou publicar. Manter migração 76–77 em conjunto, sem executar em produção. Próximo lote: segurança/privacidade 88–95 com correções 90–94; CI próprio separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Ensaios SQLite/HTTP/Avalonia e Compile ARM64 não são validação dispositivo ou aceite operacional."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-missoes-runtime",
+      "status": "product-specific",
+      "rationale": "Runtime, gestão e cliente pertencem ao produto institution; nenhum novo serviço compartilhado."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional: cinco hard budgets US$0 e Usage blocked reconfirmados às 21h30 UTC."
+}

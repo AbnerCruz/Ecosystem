@@ -28,6 +28,10 @@ public sealed partial class MainView : UserControl, IDisposable
     private bool _active = true, _started, _disposed, _busy;
     private int _delay = 5;
     private bool _reconnecting;
+    private bool _rosterReady;
+    private readonly Button _retryRoster = ActionButton("RetryRoster","Tentar novamente",true);
+    private readonly TextBlock _rosterStatus = Label("",16,Muted,wrap:true);
+    private readonly StackPanel _rosterPanel = new() {Margin=new(20,28),Spacing=16};
     private int _reconnectDelay=2;
     private long _generation;
 
@@ -54,6 +58,12 @@ public sealed partial class MainView : UserControl, IDisposable
         _startRoom.Click+=async (_,_)=>await NewRoomAsync();
         var header = Row("*,Auto,Auto,Auto",Label("Conversas",24,bold:true),_startRoom,_refresh,account);
         header.Margin = new(20,16,14,14);
+        _rosterPanel.Children.Add(Label("Conta Abi conectada",18,bold:true,wrap:true));
+        _rosterPanel.Children.Add(_rosterStatus);
+        _rosterPanel.Children.Add(_retryRoster);
+        _retryRoster.HorizontalAlignment=HorizontalAlignment.Stretch;
+        _retryRoster.Click+=async (_,_)=>await RefreshAsync();
+        AutomationProperties.SetLiveSetting(_rosterStatus,AutomationLiveSetting.Polite);
         _refresh.Click += async (_,_) => await RefreshAsync();
         _search.Background = Surface;
         _search.Margin = new(16,0,16,10);
@@ -118,7 +128,11 @@ public sealed partial class MainView : UserControl, IDisposable
             _inbox = await _identity.ConnectAsync(interactive,_end.Token);
             if (_disposed) return;
             _reconnectDelay=2;
+            _rosterReady=false;
+            _rosterStatus.Text="Carregando conversas…";
+            _retryRoster.IsVisible=false;
             Content = _home;
+            Render();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -164,7 +178,10 @@ public sealed partial class MainView : UserControl, IDisposable
         var logout = ActionButton("Logout","Sair neste aparelho");
         logout.Foreground = Error;
         var note = Label(_inbox.Drafts.HasPlans ? "Sair apaga os planos e rascunhos deste aparelho. Para salvar planos e textos, abra Cópias pessoais nos dados de cada conversa." : "Sair apaga os rascunhos. Para salvar o texto de uma mensagem, abra Cópias pessoais nos dados da conversa.",14,Muted,wrap:true);
-        note.IsVisible = _inbox.Drafts.HasPlans || _inbox.Drafts.HasStoredDrafts || _entries.Any(e => _inbox.Open(e).HasDraft) || _inbox.Drafts.PendingRoom!=null;
+        if(_inbox.Drafts.HasPendingMissions)
+            note.Text+=" Sair também apaga a opção de retomar a criação de missões. Confira se elas já existem antes de criar novamente.";
+        if (!_rosterReady) note.Text="Sair apaga rascunhos, planos locais e a opção de retomar a criação de missões. Para conferir esses dados, volte e aguarde as conversas carregarem.";
+        note.IsVisible = !_rosterReady || _inbox.Drafts.HasPlans || _inbox.Drafts.HasStoredDrafts || _entries.Any(e => _inbox.Open(e).HasDraft) || _inbox.Drafts.PendingRoom!=null;
         logout.Click += async (_,_) => await ExitAsync(true);
         Content = new ScrollViewer { Content=new StackPanel { Margin=new(16),Spacing=16,Children={
             Row("Auto,*",back,Label("Conta Abi",23,bold:true)),
@@ -273,7 +290,7 @@ public sealed partial class MainView : UserControl, IDisposable
         if (_busy || _inbox == null || _disposed || Content != _home) return;
         _startRoom.IsEnabled=false;
         _timer.Stop();
-        _refresh.IsEnabled=false;
+        _retryRoster.IsEnabled=_refresh.IsEnabled=false;
         var generation = _generation;
         _busy=true;
         var changed=false;
@@ -288,12 +305,14 @@ public sealed partial class MainView : UserControl, IDisposable
             bool rosterChanged=!prior.SequenceEqual(entries);
             if (rosterChanged) { StopSummaries(); _requests=[]; }
             _inbox.Drafts.Restore(_inbox,entries);
+            bool first=!_rosterReady;
+            _rosterReady=true;
             _inbox.ResolveManagement(Management);
             var canStart=_inbox.OffersCreation || CreationFor(_inbox)!=null;
             bool creationChanged=_startRoom.IsVisible!=canStart;
             _startRoom.IsVisible=canStart;
             AutomationProperties.SetName(_startRoom,_inbox.Drafts.PendingRoom!=null?"Retomar criação":_inbox.OffersCreation?"Nova conversa":"Criar organização");
-            if (rosterChanged && prior.Count>0) Render();
+            if (first || rosterChanged && prior.Count>0) Render();
             Request[] orders=[];
             bool failed=false;
             try { orders=await CurrentAsync(_inbox,entries,_end.Token); }
@@ -312,6 +331,16 @@ public sealed partial class MainView : UserControl, IDisposable
         {
             if (_disposed || generation != _generation) return;
             if (Denied(e)) await ExitAsync(false);
+            else if (!_rosterReady)
+            {
+                _rosterStatus.Text=e switch {
+                    HttpRequestException {StatusCode:>=HttpStatusCode.InternalServerError} => "O serviço de conversas está indisponível no momento.",
+                    HttpRequestException {StatusCode:null} or OperationCanceledException => "Confira sua conexão para carregar as conversas.",
+                    _ => "Não foi possível carregar as conversas."
+                };
+                _retryRoster.IsVisible=true;
+                Render();
+            }
             else
             {
                 StopSummaries();
@@ -327,7 +356,7 @@ public sealed partial class MainView : UserControl, IDisposable
             {
                 _busy=false;
                 _startRoom.IsEnabled=true;
-                _refresh.IsEnabled=true;
+                _retryRoster.IsEnabled=_refresh.IsEnabled=true;
                 if (Content==_home) Arm(changed || _requests.Any(r=>Request.Active(r.Run.State)));
             }
         }
@@ -337,6 +366,14 @@ public sealed partial class MainView : UserControl, IDisposable
     {
         if (_inbox == null || Content != _home) return;
         _rows.Children.Clear();
+        _search.IsVisible=_refresh.IsVisible=_rosterReady;
+        if (!_rosterReady)
+        {
+            // No roster yet is not an empty roster or a capability decision.
+            _filters.IsVisible=_startRoom.IsVisible=_notice.IsVisible=false;
+            _rows.Children.Add(_rosterPanel);
+            return;
+        }
         ShowFilters();
         if (_ordersOnly) { RenderOrders(); return; }
         var unseen=_requests.Where(_inbox.Drafts.Unseen).ToLookup(r=>r.Entry.Id);

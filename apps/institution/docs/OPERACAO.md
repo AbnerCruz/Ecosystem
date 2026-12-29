@@ -46,13 +46,20 @@ A prova Linux `tests/p61-operational.py` também executa `tests/test-rollback.sh
 
 ### Migração de esquema (R40)
 
-Ao abrir um `institution.db` cujo `schema_version` é menor que o da build, a Instituição:
+- **Para voltar à versão anterior**, use o backup completo pré-atualização e o binário correspondente. Siga “Atualização e rollback”.
+- **Para recuperar apenas o banco**, procure a cópia SQLite em `backups/pre-migration/`. Ela não inclui workspaces nem artefatos.
 
-1. cria um snapshot consistente (`VACUUM INTO`) em `backups/pre-migration/institution-pre-v{from}-to-v{to}.db` **antes** de aplicar qualquer passo;
-2. aplica cada versão N → N+1 numa transação própria (idempotente na reabertura);
-3. rejeita banco ou backup com esquema **mais novo** que a build, com diagnóstico explícito.
+Ao abrir um `institution.db` com esquema anterior, a Instituição executa estes passos antes de iniciar o serviço.
 
-Se a migração falhar no meio, o arquivo principal permanece na versão anterior e o snapshot pré-migração continua legível por essa versão. Esse snapshot SQLite protege o banco durante a migração; o rollback operacional deve preferir o backup completo pré-atualização, que também transporta workspaces e artefatos e verifica o manifesto antes da troca.
+1. Cria uma cópia consistente com `VACUUM INTO` em arquivo temporário.
+2. Sincroniza o arquivo com o disco, confere a versão e executa `PRAGMA quick_check`. Só então move a cópia para o nome definitivo, `institution-pre-v{from}-to-v{to}.db`. Se essa etapa falhar, a migração não começa.
+3. Aplica cada versão N → N+1 em uma transação própria.
+
+**Retomada após falha.** O banco permanece na última versão confirmada. Na reabertura, a Instituição preserva a primeira cópia. Se o nome já existir, a nova cópia recebe o sufixo `.retry-{id}.db`. Arquivos `.tmp` não são pontos de restauração.
+
+**Onde está a cópia?** Consulte `schema_upgrade_log.backup_path` para o passo concluído. A restauração move a pasta temporária. Nesse caso, procure o nome do arquivo registrado em `backups/pre-migration/` na raiz restaurada.
+
+**Esquema 3.** A Instituição recusa bancos e backups com esquema mais novo que o suportado. A versão 2 não lê o histórico das orientações de missão introduzido no esquema 3. Para manter essas revisões, use uma versão compatível. Antes de restaurar, preserve separadamente os dados posteriores ao backup.
 
 ## Smoke test com provedor real (A07/A12). Pendente: precisa de uma chave sua
 

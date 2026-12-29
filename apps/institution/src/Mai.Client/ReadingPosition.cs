@@ -11,6 +11,7 @@ internal sealed partial class ThreadView
     private readonly Button _newer=ActionButton("Newer","Mensagens seguintes");
     private long _boundary;
     private bool _placing;
+    private int _placement;
     private string? _highlight;
 
     // This is a local bookmark, never a read receipt. Do not acknowledge a
@@ -47,9 +48,11 @@ internal sealed partial class ThreadView
 
     private void Place(string message,bool highlight,double top=10)
     {
+        var ticket=++_placement;
         _placing=true;
         _follow=false;
         Dispatcher.UIThread.Post(()=>{
+            if (ticket!=_placement) return;
             _placing=false;
             if (_disposed || !_byMessage.TryGetValue(message,out var bubble)) return;
             if (highlight)
@@ -60,6 +63,7 @@ internal sealed partial class ThreadView
             }
             if (bubble.TranslatePoint(default,_history) is {} p)
                 _history.Offset=new(0,Math.Max(0,_history.Offset.Y+p.Y-(highlight ? 65 : Math.Clamp(top,-Math.Max(0,bubble.Bounds.Height-1),_history.Viewport.Height/2))));
+            if (_find.IsVisible) return;
             if (AtBottom()) ReachedEnd();
             _jump.Content="Ir ao fim ↓";
             _jump.IsVisible=_pendingRead || !AtBottom();

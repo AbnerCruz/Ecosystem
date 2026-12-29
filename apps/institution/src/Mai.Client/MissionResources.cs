@@ -15,6 +15,10 @@ internal sealed record ResourcePlan(string Id,string Mission,string Type,decimal
 internal sealed record UsageLine(string At,string Unit,string Amount,bool Unknown);
 internal sealed record MissionRun(string State,string Updated,UsageLine[]? Usage)
 {
+    internal static string Caption(string state)=>state switch {
+        "queued"=>"Na fila","running"=>"Em execução","acquired"=>"Em preparação","waiting"=>"Em espera",
+        "paused"=>"Pausada","done" or "completed" or "succeeded"=>"Concluída","cancelled"=>"Cancelada",
+        "failed"=>"Falhou",_=>"Estado indisponível"};
     internal static bool Unchanged(MissionRun[]? old,MissionRun[]? current)=>
         old==null || current==null ? old==current :
         old.Length==current.Length && old.Zip(current).All(pair=>
@@ -86,10 +90,7 @@ internal sealed partial class ThreadView
             body.Children.Add(Label("Estado na data indicada. A atividade atual não foi confirmada.",14,Muted,wrap:true));
             foreach(var run in data.Runs)
             {
-                var state=run.State switch {
-                    "queued"=>"Na fila","running"=>"Em execução","acquired"=>"Em preparação","waiting"=>"Em espera",
-                    "paused"=>"Pausada","done" or "completed" or "succeeded"=>"Concluída","cancelled"=>"Cancelada",
-                    "failed"=>"Falhou",_=>"Estado indisponível"};
+                var state=MissionRun.Caption(run.State);
                 body.Children.Add(Label("Execução · "+state+" · "+When(run.Updated),15,bold:true,wrap:true));
                 if(run.Usage==null) body.Children.Add(Label("Consumo indisponível.",14,Muted));
                 else if(run.Usage.Length==0) body.Children.Add(Label("Sem medição registrada.",14,Muted));

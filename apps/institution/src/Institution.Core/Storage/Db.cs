@@ -104,7 +104,7 @@ public sealed class Db
 public static class Migrations
 {
     /// <summary>Highest schema this build can open or produce. Fresh installs land here; existing DBs upgrade step by step.</summary>
-    public const int Current = 2;
+    public const int Current = 3;
 
     public static string PreMigrationBackupDir(string dbPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "backups", "pre-migration");
@@ -119,19 +119,12 @@ public static class Migrations
         Db.Exec(c, null, "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)");
         var v = Convert.ToInt32(Db.Scalar(c, null, "SELECT COALESCE(MAX(version),0) FROM schema_version"));
         if (v > target)
-            throw new InvalidOperationException($"Database schema {v} is newer than this build ({target}). Roll forward or restore a backup.");
+            throw new InvalidOperationException($"Database schema {v} is newer than this build ({target}). Roll forward or restore a backup made before the upgrade with its matching build. No automatic downgrade.");
         if (v == target) return;
 
         // Existing user data (schema >= 1): consistent online snapshot before any pending step.
         // Fresh install (v == 0) has nothing to preserve — no pre-migration backup.
-        string? backupPath = null;
-        if (v >= 1)
-        {
-            backupPath = PreMigrationBackupPath(dbPath, v, target);
-            Directory.CreateDirectory(PreMigrationBackupDir(dbPath));
-            if (File.Exists(backupPath)) File.Delete(backupPath);
-            Db.Exec(c, null, "VACUUM INTO $f", ("$f", backupPath));
-        }
+        var backupPath = v >= 1 ? SaveSnapshot(c, dbPath, v, target) : null;
 
         while (v < target)
         {
@@ -152,6 +145,37 @@ public static class Migrations
                 throw;
             }
             v = next;
+        }
+    }
+
+    private static string SaveSnapshot(SqliteConnection source, string dbPath, int from, int to)
+    {
+        Directory.CreateDirectory(PreMigrationBackupDir(dbPath));
+        var path = PreMigrationBackupPath(dbPath, from, to);
+        // A retry may follow a failed step and new writes by the previous build.
+        // Preserve the first recovery point and snapshot the current input too.
+        if (File.Exists(path)) path = Path.ChangeExtension(path, $"retry-{Guid.NewGuid():N}.db");
+        var staged = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            Db.Exec(source, null, "VACUUM INTO $f", ("$f", staged));
+            using (var file = File.Open(staged, FileMode.Open, FileAccess.Write, FileShare.None))
+                file.Flush(flushToDisk: true);
+            using (var copy = new SqliteConnection(new SqliteConnectionStringBuilder {
+                DataSource = staged, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString()))
+            {
+                copy.Open();
+                if (Db.Scalar(copy, null, "PRAGMA quick_check") as string != "ok" ||
+                    Db.Scalar(copy, null, "SELECT MAX(version) FROM schema_version") as long? != from)
+                    throw new InvalidDataException($"Cannot verify pre-migration backup for schema {from}.");
+            }
+            File.Move(staged, path, overwrite: false);
+            return path;
+        }
+        finally
+        {
+            if (File.Exists(staged)) File.Delete(staged);
         }
     }
 
@@ -176,6 +200,20 @@ CREATE TABLE schema_upgrade_log(
                 Db.Exec(c, tx,
                     "INSERT INTO schema_upgrade_log(from_version,to_version,backup_path,applied_at) VALUES(1,2,$b,$t)",
                     ("$b", backupPath), ("$t", DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")));
+                break;
+            case 3:
+                // Existing descriptions are baselines, not evidence of who last edited them.
+                Db.Exec(c, tx, """
+                    CREATE TABLE mission_guidance(
+                        mission_id TEXT NOT NULL REFERENCES missions(id), revision INTEGER NOT NULL,
+                        content TEXT NOT NULL, author_id TEXT, changed_at TEXT,
+                        PRIMARY KEY(mission_id,revision));
+                    INSERT INTO mission_guidance(mission_id,revision,content,author_id,changed_at)
+                        SELECT id,1,description,CASE WHEN version=1 THEN created_by END,
+                            CASE WHEN version=1 THEN created_at END FROM missions WHERE description!='';
+                    INSERT INTO schema_upgrade_log(from_version,to_version,backup_path,applied_at)
+                        VALUES(2,3,$b,$t);
+                    """,("$b",backupPath),("$t",DateTimeOffset.UtcNow.ToString("O")));
                 break;
             default:
                 throw new InvalidOperationException($"No migration step defined for schema version {version}.");

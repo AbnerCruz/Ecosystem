@@ -294,7 +294,11 @@ internal sealed partial class ThreadView
                 // Never truncate a longer description created outside this editor.
                 if(mission!=null && mission.Instructions!="" && !Creation.Printable(mission.Instructions,800))
                     MissionInstructions(form,mission);
-                else instructions=Field("OrgInstructions","Orientações e restrições (opcional)",800,mission?.Instructions??"");
+                else
+                {
+                    instructions=Field("OrgInstructions","Orientações e restrições (opcional)",800,edit.Instructions??mission?.Instructions??"");
+                    if(edit.Instructions!=null) form.Children.Add(Label("Versão anterior em rascunho. Confira antes de salvar.",14,Accent,wrap:true));
+                }
                 var levels=new[]{0,50,100};
                 int original=mission?.Priority??0;
                 if(!levels.Contains(original)) levels=[original,..levels];
@@ -422,6 +426,28 @@ internal sealed partial class ThreadView
             cancel.Click+=(_,_)=>BoardBack();
             footer.Children.Insert(1,cancel);
         }
+        if(edit.Op==OrgOp.EditMission && edit.Instructions!=null && instructions!=null)
+        {
+            var keep=ActionButton("KeepGuidance","Continuar");
+            var discard=ActionButton("DiscardGuidance","Descartar");
+            var warning=Label("Descartar alterações da missão?",15,wrap:true);
+            AutomationProperties.SetLiveSetting(warning,AutomationLiveSetting.Assertive);
+            var choices=new StackPanel{Spacing=6,IsVisible=false,Children={warning,Row("*,*",keep,discard)}};
+            footer.Children.Add(choices);
+            void Ask(bool show)
+            {
+                save.IsVisible=form.IsEnabled=!show;
+                choices.IsVisible=show;
+                if(show) keep.Focus(); else instructions.Focus();
+            }
+            _cancelChoice=()=>Ask(!choices.IsVisible);
+            keep.Click+=(_,_)=>Ask(false);
+            discard.Click+=(_,_)=>{
+                if(!ReferenceEquals(edit,_editing) || !discard.IsEffectivelyVisible) return;
+                _cancelChoice=null;
+                BoardBack();
+            };
+        }
         _board!.Children.Add(Column("Auto,*,Auto",new Border{Background=Brushes.White,Child=header},
             new ScrollViewer{Content=form},footer));
         save.Click+=async (_,_)=>{
@@ -459,7 +485,7 @@ internal sealed partial class ThreadView
             {
                 if(edit.Op==OrgOp.Join && edit.Target!="" && _teamId!=null && string.IsNullOrWhiteSpace(name?.Text))
                     throw new OrgConflict("Informe a nova função.");
-                var change=edit with {Due=deadline?.Invoke(),Priority=priority?.Invoke(),Target=person?.Invoke()??edit.Target,Name=name?.Text?.Trim()??"",
+                var change=edit with {Instructions=null,Due=deadline?.Invoke(),Priority=priority?.Invoke(),Target=person?.Invoke()??edit.Target,Name=name?.Text?.Trim()??"",
                     Detail=detail?.Text?.Trim()??"",Model=model?.Text?.Trim()??"",Choice=choice?.Invoke()??""};
                 if(instructions!=null && (instructions.Text?.Trim()??"")!=(mission?.Instructions??""))
                     change=change with {Instructions=instructions.Text?.Trim()??""};
@@ -484,6 +510,7 @@ internal sealed partial class ThreadView
                 if(edit.Op is (OrgOp.Submit or OrgOp.Return or OrgOp.Accept) && _reviewDrafts.Remove(edit.Target)) { _draftsChanged=true; StoreReviewDrafts(); }
                 bool stays=controls.Units.FirstOrDefault(t=>t.Id==_teamId)?.Seats.Count(s=>s.Person==_personId)>1;
                 if(edit.Op is (OrgOp.Leave or OrgOp.Transfer) && !stays) { _personId=null; _allWork=false; }
+                if(edit.Op==OrgOp.Return) _resultView=false;
                 _orgNotice=edit.Op switch {
                     OrgOp.Join when edit.Target!="" && _teamId!=null=>"Função adicionada.",
                     OrgOp.Join=>"Integrante adicionado a "+controls.Units.Single(t=>t.Id==change.Choice).Name+".",

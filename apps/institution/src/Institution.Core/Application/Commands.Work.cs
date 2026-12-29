@@ -12,6 +12,16 @@ public sealed partial class Platform
 
     public static readonly string[] OpenMissionStates = ["open", "ready", "in_progress", "waiting_dependency", "waiting_approval", "blocked", "review"];
 
+    // Same transaction as the command, including local management. A change of
+    // title, status or assignee must never produce a new instruction revision.
+    private static void RecordGuidance(Ctx x,string mission,string text)
+    {
+        Db.Exec(x.C,x.Tx,"""
+            INSERT INTO mission_guidance(mission_id,revision,content,author_id,changed_at)
+            SELECT $id,COALESCE(MAX(revision),0)+1,$text,$actor,$at FROM mission_guidance WHERE mission_id=$id
+            """,("$id",mission),("$text",text),("$actor",x.Actor.PrincipalId),("$at",x.Now));
+    }
+
     private void RegisterWork()
     {
         Add(new("goals.create", "Create a goal (continuous or finite purpose) for an organization.", Sch.Obj(["title"], ("title", Sch.Str(max: 300)), ("description", Sch.Str()), ("organization_id", Sch.Str()), ("priority", Sch.Int())),
@@ -42,6 +52,7 @@ public sealed partial class Platform
                     ("$ac", J.Opt(a, "acceptance") ?? ""), ("$re", J.Bool(a, "requires_evidence") ? 1 : 0), ("$rh", J.Bool(a, "requires_human_acceptance") ? 1 : 0), ("$pr", J.Int(a, "priority", 0)),
                     ("$du", J.Opt(a, "due_at")), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
                 foreach (var d in (a["depends_on"] as JsonArray) ?? []) AddDependency(x, id, d!.ToString());
+                if (J.Opt(a,"description") is {Length:>0} initial) RecordGuidance(x,id,initial);
                 x.Event("mission.created", id, org, new JsonObject { ["title"] = J.Req(a, "title") });
                 if (J.Opt(a, "assignee_id") is string who) Assign(x, id, who);
                 else Refresh(x, id);
@@ -60,6 +71,8 @@ public sealed partial class Platform
                 var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
                 Db.Exec(x.C, x.Tx, "UPDATE missions SET title=COALESCE($t,title), description=COALESCE($d,description), acceptance=COALESCE($ac,acceptance), priority=COALESCE($p,priority), due_at=COALESCE($du,due_at), updated_at=$n, version=version+1 WHERE id=$i",
                     ("$t", J.Opt(a, "title")), ("$d", J.Opt(a, "description")), ("$ac", J.Opt(a, "acceptance")), ("$p", a["priority"] is null ? null : J.Int(a, "priority", 0)), ("$du", J.Opt(a, "due_at")), ("$n", x.Now), ("$i", row["id"]));
+                if (J.Opt(a,"description") is {} text && text!=row["description"] as string)
+                    RecordGuidance(x,(string)row["id"]!,text);
                 x.Event("mission.updated", (string)row["id"]!, row["organization_id"] as string, new JsonObject());
                 return GetMission(x.C, x.Tx, (string)row["id"]!);
             }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
@@ -225,7 +238,7 @@ public sealed partial class Platform
         {
             if (prevAssignee == assignee)
             {
-                var waiting = Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state='waiting' AND agent_id=$a", ("$m", missionId), ("$a", assignee));
+                var waiting = Db.Rows(x.C, x.Tx, $"SELECT id FROM executions e WHERE mission_id=$m AND state='waiting' AND agent_id=$a AND {SameAssignment}", ("$m", missionId), ("$a", assignee));
                 if (waiting.Count > 0)
                 {
                     foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned");
@@ -277,9 +290,24 @@ public sealed partial class Platform
             AND NOT EXISTS (SELECT 1 FROM exec_log WHERE execution_id=executions.id AND kind='model_call')
             """, ("$m", mission), ("$a", agent)).Select(row => (string)row["id"]!);
 
+    // A lease identifies a job, not an assignment. Use the committed event order
+    // even across restarts and equal timestamps. Repeating A alone is not a handoff.
+    private const string SameAssignment = """
+        EXISTS (SELECT 1 FROM events q WHERE q.type='execution.queued' AND q.subject_id=e.id
+          AND NOT EXISTS (SELECT 1 FROM events a WHERE a.type='mission.assigned'
+            AND a.subject_id=e.mission_id AND a.seq>q.seq
+            AND json_extract(a.payload,'$.assignee_id') IS NOT e.agent_id))
+        """;
+
+    internal static bool CurrentAssignment(SqliteConnection c, SqliteTransaction tx, string execution) =>
+        Db.Scalar(c, tx, $"""
+            SELECT 1 FROM executions e JOIN missions m ON m.id=e.mission_id
+            WHERE e.id=$i AND (m.assignee_id IS NULL OR m.assignee_id=e.agent_id) AND {SameAssignment}
+            """, ("$i", execution)) != null;
+
     private static Dictionary<string, object?>? PendingActivation(Ctx x, string mission, string agent) =>
-        Db.Row(x.C, x.Tx, """
-            SELECT id,wait_reason FROM executions WHERE mission_id=$m AND agent_id=$a
+        Db.Row(x.C, x.Tx, $"""
+            SELECT id,wait_reason FROM executions e WHERE mission_id=$m AND agent_id=$a AND {SameAssignment}
             AND trigger IN ('mission.assigned','dependency.resolved','mission.rejected')
             AND state IN ('queued','acquired','running','waiting')
             ORDER BY (wait_reason IS 'mission_dependency') DESC, rowid DESC LIMIT 1
@@ -346,10 +374,15 @@ public sealed partial class Platform
     /// </summary>
     internal void ApplyMissionFromExecution(SqliteConnection c, SqliteTransaction tx, string executionId, string outcome, string? cause)
     {
-        var mid = Db.Scalar(c, tx, "SELECT mission_id FROM executions WHERE id=$i", ("$i", executionId)) as string;
-        if (string.IsNullOrEmpty(mid)) return;
-        var m = Db.Row(c, tx, "SELECT state, result FROM missions WHERE id=$i", ("$i", mid));
+        // A recovered run can own its job after the mission changed hands.
+        // Keep its outcome on the run without changing another assignee's mission.
+        var m = Db.Row(c, tx, $"""
+            SELECT m.id, m.state, m.result FROM missions m
+            JOIN executions e ON e.mission_id=m.id
+            WHERE e.id=$i AND (m.assignee_id IS NULL OR m.assignee_id=e.agent_id) AND {SameAssignment}
+            """, ("$i", executionId));
         if (m == null) return;
+        var mid = (string)m["id"]!;
         var st = (string)m["state"]!;
         if (st is "done" or "cancelled" or "review") return;
 
@@ -507,6 +540,7 @@ public sealed partial class Platform
             Journal.Event(c, tx, Clock, "execution.failed", null, execId, null, new JsonObject { ["error"] = "approval_expired", ["approval_id"] = approvalId });
         }
 
+        if (!CurrentAssignment(c, tx, execId)) return;
         var mid = Db.Scalar(c, tx, "SELECT mission_id FROM executions WHERE id=$i", ("$i", execId)) as string;
         if (mid == null) return;
         var m = Db.Row(c, tx, "SELECT state, organization_id FROM missions WHERE id=$i", ("$i", mid));
