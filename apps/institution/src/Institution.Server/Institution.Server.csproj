@@ -5,4 +5,8 @@
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16]" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../Institution.Core/Institution.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Mai.Context/ConversationWork.cs" Link="ConversationWork.cs" />
+    <Compile Include="../Mai.Context/ContextHttp.cs" Link="ContextHttp.cs" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-recorte-consulta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T16:54:30Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-consulta-20261229",
+  "base_commit": "525153d563a34f6ff17b3fa2b7a9a08fd0048105",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Server/ContextHttpHandler.cs",
+    "apps/institution/src/Institution.Server/ContextQuery.cs",
+    "apps/institution/src/Institution.Server/Institution.Server.csproj",
+    "apps/institution/src/Mai.Context/ContextHttp.cs",
+    "apps/institution/src/Mai.Context/ConversationWork.cs",
+    "docs/governance/handoffs/HO-20261229-institution-recorte-consulta.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Contrato de leitura e fronteira de autoridade, sem rota registrada, grants novos, segredo, assinatura ou ativação."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Cinco arquivos independentes do candidato ece4c476, bytes conferidos; contrato de leitura de equipe e missão no contexto da conversa e adaptadores HTTP, sem rota registrada ou autoridade real."
+  ],
+  "verification": [
+    {
+      "check": "Integridade de arquivos e base",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-256 e blob Git dos cinco arquivos coincidem com manifesto; quatro novos caminhos ausentes e csproj base idêntico."
+    },
+    {
+      "check": "Prova focal HTTP local do candidato",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "No candidato e30aa1f0, prova HttpClient, ASP.NET e SQLite em memória confirmou escopo de conversa, retirada de acesso (HTTP 401) e preservação do chat. A bancada completa será integrada separadamente; não houve rede/IAM real."
+    },
+    {
+      "check": "CI combinado remoto",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar pela via oficial."
+    }
+  ],
+  "known_issues": [
+    "Rota e perfil inativos, falta sessão autorizada própria, URL/issuer/instância e autoridade real; sem ativação, acesso de produção ou alteração em Mensagens.",
+    "Sem prova física nem publicação do novo cliente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar código após verificações do integrador; manter inativo até decisão operacional explícita."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Aplicabilidade local delimitada. Nenhum aceite ou teste em aparelho inferido."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-consulta",
+      "status": "product-specific",
+      "rationale": "Recorte da Mai no produto institution, sem criar serviço compartilhado."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional. Orçamento de Actions US$0 com bloqueio confirmado."
+}
