@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-lun-r39-cofre-segredos-20261229",
   "base_commit": "c0fac41c6bcb7ccb3280eb9691906374c16331d5",
-  "commit": "PENDING",
+  "commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1309",
   "files_changed": [
     "apps/lunet2d/docs/guides/git.md",
@@ -58,29 +58,29 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~SecretVaultTests",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
       "evidence": "16/16 SecretVaultTests passed."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
       "evidence": "1766 passed, 2 failed (TypingLatency + IdePersistence harness latency flakes)."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "PENDING",
+      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "tested_commit": "PENDING",
-      "evidence": "Rodar após o commit no head; esperar critical/security por GitAccount.cs."
+      "result": "passed",
+      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[security] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs"
     }
   ],
   "known_issues": [
@@ -139,7 +139,9 @@
   ],
   "criticality": {
     "declared": "critical",
-    "classes": ["security"],
+    "classes": [
+      "security"
+    ],
     "reason": "Toca apps/lunet2d/src/Lunet.Core/GitAccount.cs (zona security da integration-policy): credencial Git deixa o JSON e passa por ISecretVault; também migra secrets.json da IA e adiciona ProtectedData. requires_owner=false (ADD-0035 — só extreme/estágio esperam o proprietário). PR permanece draft até re-revisão da Pity."
   }
 }
