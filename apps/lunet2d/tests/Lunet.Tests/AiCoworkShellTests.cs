@@ -25,7 +25,7 @@ public sealed class AiCoworkShellTests
         }
     }
 
-    private sealed class Vault : Lunet.Ai.ISecretVault
+    private sealed class Vault : Lunet.Core.ISecretVault
     {
         private readonly Dictionary<string, string> _values = [];
         public string? Get(string name) => _values.GetValueOrDefault(name);

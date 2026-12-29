@@ -9,7 +9,7 @@ namespace Lunet.Tests;
 /// <summary>LUNET-521 in the shell: the AI without a game and the AI settings (no route to the previous screens).</summary>
 public sealed class GlobalAiTests
 {
-    private sealed class Vault : Lunet.Ai.ISecretVault
+    private sealed class Vault : Lunet.Core.ISecretVault
     {
         private readonly Dictionary<string, string> _values = [];
         public string? Get(string name) => _values.GetValueOrDefault(name);
@@ -153,7 +153,7 @@ public sealed class AiStreamingRenderTests
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
-    private sealed class NoVault : Lunet.Ai.ISecretVault
+    private sealed class NoVault : Lunet.Core.ISecretVault
     {
         public string? Get(string name) => null;
         public void Set(string name, string value) { }

@@ -4,7 +4,7 @@ A IA trabalha junto com você dentro do projeto: constrói, corrige, explica e c
 
 ## Configurar (uma vez)
 
-Toque em **✦ IA** e escolha o provedor (OpenRouter, Anthropic, OpenAI, Google Gemini, DeepSeek, Groq ou um endpoint compatível), o modelo e a chave da API. A chave fica cifrada no Android Keystore deste aparelho; nunca vai para o projeto, o Git ou o APK do jogo. O provedor pode cobrar pelo uso.
+Toque em **✦ IA** e escolha o provedor (OpenRouter, Anthropic, OpenAI, Google Gemini, DeepSeek, Groq ou um endpoint compatível), o modelo e a chave da API. A chave fica no cofre do sistema: Android Keystore no aparelho; no desktop, DPAPI (Windows), Keychain (macOS) ou Secret Service/libsecret (Linux). Se o cofre do desktop não existir, o Lunet mantém um aviso visível e usa a chave só na sessão — nunca grava texto puro novo; apagar a chave também remove a cópia antiga, se houver. A chave nunca vai para o projeto, o Git ou o APK do jogo. O provedor pode cobrar pelo uso.
 
 - Cada provedor guarda a **sua** chave: trocar de provedor não apaga a outra ("✓ salva neste aparelho" aparece ao lado).
 - **Ver modelos do provedor** lista os modelos que o provedor realmente oferece (os que aceitam ferramentas aparecem primeiro) — não precisa digitar o id de memória.

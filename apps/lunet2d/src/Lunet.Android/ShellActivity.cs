@@ -149,6 +149,8 @@ public sealed class ShellActivity : AvaloniaActivity
                 key => ReleaseProjectFolder(key),
                 () => Window?.DecorView?.Post(ReopenOverNewRoot),
                 key => OpenDirect(this, key)),
+            // The AI key lives in the Android Keystore; the Git token stays in the private account file (no SecretVault).
+            SecretsPersistInOsVault = true,
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
                 new AndroidKeystoreVault(Path.Combine(NoBackupFilesDir!.AbsolutePath, "secure"))), ai,
                 Knowledge: () => AndroidAiKnowledge.Load(Assets!), Web: new Lunet.Ai.LunetAiWebSession(),
