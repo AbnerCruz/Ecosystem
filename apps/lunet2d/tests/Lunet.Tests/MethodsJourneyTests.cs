@@ -75,7 +75,7 @@ public sealed class MethodsJourneyTests
                 shell.RunGame();
                 var until = DateTime.UtcNow.AddSeconds(30);
                 while (shell.Game.State is not (GameState.Running or GameState.CompileErrors or GameState.Faulted) && DateTime.UtcNow < until) Pump(20);
-                Assert.True(shell.Game.State == GameState.Running, string.Join("\n", shell.Game.Problems));
+                Assert.True(shell.Game.State == GameState.Running, string.Join("\n", shell.Game.Problems.Select(p => p.ToString())));
                 shell.StopGame();
                 window.Close();
             });
