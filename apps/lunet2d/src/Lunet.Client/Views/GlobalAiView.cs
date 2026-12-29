@@ -30,6 +30,7 @@ public sealed class AiSettingsView : UserControl
     private void Build()
     {
         var loaded = _host.Store.Load();
+        var sessionOnly = _host.Store.SecretsAreSessionOnly;
         var all = LunetAiProviders.All.ToList();
         var provider = LunetAiProviders.Find(loaded.Settings.ProviderId);
         var providers = new ComboBox { ItemsSource = all.Select(p => p.Name).ToArray(), SelectedIndex = Math.Max(0, all.IndexOf(provider)), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = LunetTokens.MinTouch, Name = "AiProvider" };
@@ -39,7 +40,7 @@ public sealed class AiSettingsView : UserControl
         var endpointField = LunetUi.Field("Endereço", endpoint);
         void ShowProvider(LunetAiProvider p)
         {
-            key.PlaceholderText = _host.Store.HasKey(p.Id) ? "chave guardada no cofre — deixe vazio para manter" : p.KeyHint;
+            key.PlaceholderText = _host.Store.HasKey(p.Id) ? (sessionOnly ? "chave nesta sessão — deixe vazio para manter" : "chave guardada no cofre — deixe vazio para manter") : p.KeyHint;
             endpointField.IsVisible = p.Id == "custom";
         }
         ShowProvider(provider);
@@ -64,24 +65,30 @@ public sealed class AiSettingsView : UserControl
             }
             try { LunetAiEndpoint.Validate(url); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or UriFormatException) { _status.Text = ex.Message; return; }
-            _host.Store.Save(_host.Store.Load().Settings with { ProviderId = p.Id, Endpoint = url, Model = model.Text!.Trim() }, key.Text);
+            try { _host.Store.Save(_host.Store.Load().Settings with { ProviderId = p.Id, Endpoint = url, Model = model.Text!.Trim() }, key.Text); }
+            catch (InvalidOperationException ex) { _status.Text = ex.Message; return; }
             key.Text = "";
             ShowProvider(p);
-            _status.Text = "Salvo. A chave fica no cofre do aparelho e vale para todo o Lunet.";
+            _status.Text = sessionOnly
+                ? "Salvo só nesta sessão: o cofre do sistema está indisponível e a chave some ao fechar o Lunet."
+                : "Salvo. A chave fica no cofre do aparelho e vale para todo o Lunet.";
             _saved?.Invoke();
         });
         save.Name = "AiSave";
         var forget = LunetUi.Button("Apagar a chave deste provedor", ButtonKind.Ghost, LunetIcons.Close, () =>
         {
             var p = all[Math.Max(0, providers.SelectedIndex)];
-            _host.Store.ClearKey(p.Id);
+            try { _host.Store.ClearKey(p.Id); }
+            catch (InvalidOperationException ex) { _status.Text = ex.Message; return; }
             ShowProvider(p);
-            _status.Text = "Chave apagada do cofre.";
+            _status.Text = sessionOnly ? "Chave apagada." : "Chave apagada do cofre.";
         });
         forget.Name = "AiForget";
 
         var form = new StackPanel { Spacing = LunetTokens.Space.M, Margin = new Thickness(LunetTokens.Space.M) };
-        form.Children.Add(LunetUi.Secondary("Configure uma vez: vale para a IA de cada jogo e para a conversa sem jogo. A chave fica no cofre do aparelho, nunca no jogo."));
+        form.Children.Add(LunetUi.Secondary(sessionOnly
+            ? "Vale para a IA de cada jogo e para a conversa sem jogo. O cofre do sistema está indisponível: a chave fica só nesta sessão, nunca no jogo."
+            : "Configure uma vez: vale para a IA de cada jogo e para a conversa sem jogo. A chave fica no cofre do aparelho, nunca no jogo."));
         form.Children.Add(LunetUi.Field("Provedor", providers));
         form.Children.Add(LunetUi.Field("Chave da API", key));
         form.Children.Add(LunetUi.Field("Modelo", model));

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Lunet.Client;
+using Lunet.Client.Shell;
 
 namespace Lunet.Desktop;
 
@@ -18,18 +19,37 @@ public sealed class MainWindow : Window
         Title = "Lunet";
         Width = 1280; Height = 800;
         MinWidth = 360; MinHeight = 480;
-        var ai = Path.Combine(dataRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lunet"), "ai");
+        var root = dataRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lunet");
+        var ai = Path.Combine(root, "ai");
+        var legacySecrets = Path.Combine(ai, "secrets.json");
+        // A custom data root (captures, measurements) never touches the person's OS vault.
+        var secrets = dataRoot is null
+            ? DesktopSecretVault.Open(Path.Combine(root, "secure"), legacySecrets)
+            : DesktopSecretVault.Open(legacySecrets, () => new Lunet.Ai.MemorySecretVault());
         Shell = new LunetShell(projectsRoot)
         {
             HardwareKeyboard = true,
-            LearningProgressPath = Path.Combine(Path.GetDirectoryName(ai)!, "learning", "progress.json"),
-            LibraryPath = Path.Combine(Path.GetDirectoryName(ai)!, "Library"),
-            GitAccountPath = Path.Combine(Path.GetDirectoryName(ai)!, "git-account.json"),
-            StudioWorkspacePath = Path.Combine(Path.GetDirectoryName(ai)!, "StudioWorkspace"),
-            SettingsPath = Path.Combine(Path.GetDirectoryName(ai)!, "settings.json"),
+            LearningProgressPath = Path.Combine(root, "learning", "progress.json"),
+            LibraryPath = Path.Combine(root, "Library"),
+            GitAccountPath = Path.Combine(root, "git-account.json"),
+            StudioWorkspacePath = Path.Combine(root, "StudioWorkspace"),
+            SettingsPath = Path.Combine(root, "settings.json"),
+            SecretVault = secrets.Vault,
+            SecretsPersistInOsVault = secrets.Backend == DesktopSecretBackend.OperatingSystem,
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
-                new FileSecretVault(Path.Combine(ai, "secrets.json"))), ai, Web: new Lunet.Ai.LunetAiWebSession()),
+                secrets.Vault), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
+        // Migrate a legacy plaintext Git token into the vault on first open (same rules as AI secrets.json).
+        var gitAccounts = Shell.GitAccounts();
+        var gitAccount = gitAccounts.LoadForDisplay();
+        if (secrets.Backend == DesktopSecretBackend.Session)
+            Shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
+        else if (gitAccount.TokenUnavailable)
+            Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Não foi possível ler o token Git",
+                "O cofre do sistema não respondeu. Nada foi alterado.");
+        else if (secrets.UserWarning is not null || gitAccounts.MigrationPending)
+            Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Segredos antigos mantidos",
+                secrets.UserWarning ?? "Não foi possível migrar o token Git para o cofre. O arquivo antigo foi mantido.");
         Shell.Game.WgpuFactory = (compiled, project, fault) =>
             new DesktopWgpuPreview(compiled, project, fault, Shell.Game.Write, Shell.Game.RecordFrame);
         _sound = new DesktopWavPlayer(message => Shell.Report(message));
