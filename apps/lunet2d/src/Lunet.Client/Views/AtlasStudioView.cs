@@ -13,7 +13,7 @@ using Lunet.Studio.Atlas;
 
 namespace Lunet.Client.Views;
 
-public sealed class AtlasStudioView : UserControl
+public sealed class AtlasStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -84,6 +84,15 @@ public sealed class AtlasStudioView : UserControl
         int number = 1;
         while (storage.Exists($"Content/Atlases/atlas-{number}{ProjectAssetCatalog.AtlasPackingExtension}")) number++;
         return $"Content/Atlases/atlas-{number}{ProjectAssetCatalog.AtlasPackingExtension}";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _status.Text;
+        return saved;
     }
 
     public bool Close()

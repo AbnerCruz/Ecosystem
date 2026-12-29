@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-export-salvar-apk-obsoleto",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:55:00Z",
+  "timestamp": "2026-12-29T18:35:00Z",
   "agent": {
     "id": "cursor-cloud-lunet-export-salvar-apk-obsoleto",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-export-salvar-apk-obsoleto-20261229",
   "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
-  "commit": "0d5b68fc5e5e3be9dd7ae0a8b708b11635ca7c1f",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1296",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
@@ -25,41 +25,40 @@
     "docs/governance/handoffs/HO-20261229-lunet-export-salvar-apk-obsoleto.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: Gerar APK e Exportar ZIP passam a exigir SaveAll com sucesso antes de empacotar; falha nomeia o arquivo em pt-BR e declara que nada foi gerado (ExportSaveGuard + LastSaveFailurePath).",
+    "FATO OBSERVADO: Gerar APK e Exportar ZIP exigem TrySaveAll com sucesso antes de empacotar; falha nomeia o arquivo em pt-BR e declara que nada foi gerado (ExportSaveGuard + LastSaveFailurePath).",
     "FATO OBSERVADO: ApkContentStamp (.lunet/apk-content-stamp) carimba o conteúdo do projeto após APK OK; edição posterior marca IsApkObsolete e oculta Salvar/Share como atual («APK desatualizado — gere de novo»); novo build limpa o aviso.",
-    "FATO OBSERVADO: SaveAll em WorkspaceView registra LastSaveFailurePath e deixa ponto de extensão SaveOpenStudioIfSupported para ISaveable (#1293, ainda aberto).",
-    "FATO OBSERVADO: ExportSaveAndApkObsoleteTests (5) cobrem falha de salvar bloqueia ZIP/APK, salvamento OK prossegue, editar após build marca obsoleto, gerar de novo limpa.",
-    "INFERÊNCIA: ShellNotifications (#1292) e ISaveable (#1293) ainda não estão em main; a mensagem de bloqueio usa Status/ProjectException locais e SaveAll atual, sem depender desses PRs.",
-    "PROPOSTA: quando #1293 integrar, ligar SaveOpenStudioIfSupported a TryPersist(ISaveable) para Studios entrarem no mesmo bloqueio de exportação."
+    "FATO OBSERVADO: Merge de origin/main (21c1e0708) na branch sem force-push; conflito só em WorkspaceView.SaveAll — reconciliado com LastSaveFailurePath + SaveStudio(ISaveable).",
+    "FATO OBSERVADO: SaveAll/TrySaveAll incluem Studios via ISaveable (SaveStudio); falha de Studio publica ShellNotifications.KindSave; bloqueio de export/APK chama ReportError no banner com «Nada foi gerado».",
+    "FATO OBSERVADO: ExportSaveAndApkObsoleteTests cobrem falha de salvar (ZIP/APK + banner), Studio sujo salvo no ZIP via ISaveable, salvamento OK, APK obsoleto e rebuild.",
+    "INFERÊNCIA: label precisa-reconciliar permanece; o integrador remove após novo ciclo verde."
   ],
   "verification": [
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1675 testes passaram, inclusive ExportSaveAndApkObsoleteTests (5)."
+      "evidence": "1731 testes passaram, inclusive ExportSaveAndApkObsoleteTests, StudioSaveAllTests e ErrorBannerTests."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
-      "result": "passed",
-      "evidence": "22/22 checks locais passaram."
+      "result": "pending",
+      "evidence": "Rodar após o commit de reconciliação."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
       "kind": "automated",
-      "result": "passed",
-      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+      "result": "pending",
+      "evidence": "Rodar após o commit de reconciliação."
     }
   ],
   "known_issues": [
-    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): salvamento antes de Gerar APK/Exportar ZIP e o aviso de APK desatualizado não foram validados no aparelho; não alegar DEVICE.",
-    "FATO OBSERVADO: ISaveable (#1293) e ShellNotifications (#1292) ainda abertos; este PR usa SaveAll atual e ponto de extensão, sem conflitar deliberadamente com WorkspaceView além do mínimo aditivo."
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): salvamento antes de Gerar APK/Exportar ZIP, banner e o aviso de APK desatualizado não foram validados no aparelho; não alegar DEVICE."
   ],
   "blockers": [],
   "next_actions": [
-    "Abrir PR pronto contra main (sem label integrar).",
-    "Integrar pelo integrador automático quando CI do Product estiver verde."
+    "Push da reconciliação; aguardar CI do Product e do integrador (sem remover label precisa-reconciliar).",
+    "Integrar pelo integrador automático quando o estado combinado estiver verde."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -73,7 +72,7 @@
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "ApkContentStamp em .lunet/apk-content-stamp é a autoridade local do carimbo do último APK; IsApkObsolete compara com Compute do projeto."
+      "evidence": "ApkContentStamp em .lunet/apk-content-stamp é a autoridade local do carimbo do último APK; ShellNotifications.Current é a autoridade do erro de banner."
     },
     {
       "id": "NN-003",

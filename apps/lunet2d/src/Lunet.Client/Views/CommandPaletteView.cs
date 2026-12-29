@@ -172,6 +172,7 @@ public sealed class CommandPaletteView : UserControl
         if (hasCode)
         {
             yield return new("Formatar documento", "Arruma indentação e espaços do arquivo", () => { EditWhole(CodeFormatter.Format(Code!.Text)); Close(); });
+            yield return new("Sugerir código", "Lista de completions no cursor (Ctrl+Space)", () => { Close(); _ = _shell.WorkspaceView.Code.SuggestCodeAsync(); });
             yield return new("Ir para definição", "Onde o símbolo sob o cursor foi declarado", () => _ = GoToDefinition());
             yield return new("Documentação do símbolo", "A página do que está sob o cursor, sem internet", () => _ = SymbolDocs());
             yield return new("Encontrar referências", "Todos os usos do símbolo sob o cursor", () => _ = References());
@@ -199,6 +200,13 @@ public sealed class CommandPaletteView : UserControl
         }
         yield return new("Rodar o jogo", "F5", () => { Close(false); _ = _shell.RunGame(); });
         yield return new("Parar o jogo", "", () => { Close(false); _shell.StopGame(); });
+        yield return new("Depurar", "Painel do depurador embutido (passo a passo e variáveis)", () => { Close(false); _shell.OpenDebug(); });
+        if (_shell.Workspace.Project is not null)
+            yield return new("Testes do jogo", "Roda [LunetTest] da pasta Tests/ e mostra o resultado", () =>
+            {
+                Close(false);
+                _shell.WorkspaceView.OpenTests();
+            });
         yield return new("Documentação", "Manual, guias e referência da API", () => _shell.State.ShowPanel(SupportPanel.Docs));
         yield return new("Console", "O que o jogo escreveu", () => _shell.State.ShowPanel(SupportPanel.Console));
         yield return new("Problemas", "Erros e avisos do código", () => _shell.State.ShowPanel(SupportPanel.Problems));

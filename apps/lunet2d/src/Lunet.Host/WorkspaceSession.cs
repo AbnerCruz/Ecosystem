@@ -1,10 +1,14 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using System.Text.Json;
 using Lunet.Compiler;
 using Lunet.Content;
 using Lunet.Core;
 using Lunet.Input;
 using Lunet.Runtime;
+using Lunet.Runtime.Debugging;
 
 namespace Lunet.Host;
 
@@ -110,6 +114,99 @@ public sealed class WorkspaceSession
     public UserTestRunResult RunUserTests(TimeSpan? timeoutPerTest = null, string? filter = null, CancellationToken cancellationToken = default) =>
         new UserTestRunner().Run(Require(), timeoutPerTest, filter, cancellationToken);
 
+    /// <summary>
+    /// Compila com <see cref="GameCompileMode.DebugInstrumented"/> e inicia uma <see cref="DebugSession"/>
+    /// (L3c-2 / LUN-R05). Sem <paramref name="typeName"/>, roda o ciclo de vida do jogo sem tela; se o projeto
+    /// não tiver um <see cref="Game"/>, usa o primeiro método público com o nome indicado. A execução ocorre na
+    /// thread dedicada da sessão. <see cref="LastCompile"/> continua sendo a compilação normal.
+    /// </summary>
+    /// <param name="typeName">Tipo a invocar, para depurar um método isolado.</param>
+    /// <param name="methodName">Método de entrada quando um tipo é indicado ou não há jogo (padrão <c>Run</c>).</param>
+    /// <param name="breakpoints">Mapa caminho→linhas (1-based) antes do <c>configurationDone</c>.</param>
+    /// <param name="args">Argumentos opcionais do método isolado.</param>
+    public DebugStartResult StartDebug(
+        string? typeName = null,
+        string methodName = "Run",
+        IReadOnlyDictionary<string, IReadOnlyList<int>>? breakpoints = null,
+        object?[]? args = null)
+    {
+        var project = Require();
+        var compile = Compile(project, GameCompileMode.DebugInstrumented);
+        if (!compile.Success || compile.Assembly is null)
+        {
+            var errors = compile.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString());
+            return new DebugStartResult(compile, null, null, null, "A compilação instrumentada falhou.\n" + string.Join("\n", errors));
+        }
+
+        var entry = ResolveDebugEntry(compile.Assembly, typeName, methodName);
+        if (entry is null)
+            return new DebugStartResult(compile, null, null, null, typeName is null
+                ? $"Não há classe Game nem método público '{methodName}' para depurar."
+                : $"Método {typeName}.{methodName} não encontrado para depurar.");
+
+        var session = new DebugSession();
+        session.Handle(new DapRequest(DapRequests.Initialize));
+        if (breakpoints is not null)
+        {
+            var seq = 2;
+            foreach (var (path, lines) in breakpoints)
+            {
+                var bpArgs = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = lines.ToArray() });
+                session.Handle(new DapRequest(DapRequests.SetBreakpoints, seq++, bpArgs));
+            }
+        }
+
+        var (type, method) = entry.Value;
+        var manifest = project.Manifest;
+        var launch = method is null
+            ? session.LaunchGame(compile.Assembly, compile.Symbols,
+                new ProjectGameDefaults(manifest.VirtualWidth, manifest.VirtualHeight, manifest.UpdatesPerSecond, manifest.ViewportScaling),
+                new ProjectFilesContentSource(project.Files))
+            : session.LaunchAssembly(compile.Assembly, compile.Symbols, type, method, args);
+        if (!launch.Success)
+        {
+            session.Dispose();
+            return new DebugStartResult(compile, null, type, method, launch.Message);
+        }
+
+        session.Handle(new DapRequest(DapRequests.ConfigurationDone));
+        return new DebugStartResult(compile, session, type, method, null);
+    }
+
+    private static (string TypeName, string? MethodName)? ResolveDebugEntry(byte[] assemblyBytes, string? preferredType, string methodName)
+    {
+        var context = new AssemblyLoadContext("lunet-debug-entry-" + Guid.NewGuid().ToString("N"), isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromStream(new MemoryStream(assemblyBytes, writable: false));
+            var types = assembly.GetExportedTypes();
+            if (!string.IsNullOrWhiteSpace(preferredType))
+            {
+                var type = assembly.GetType(preferredType) ?? types.FirstOrDefault(t => t.Name == preferredType);
+                return type is not null && CanInvoke(type, methodName, BindingFlags.Public | BindingFlags.NonPublic)
+                    ? (type.FullName ?? type.Name, methodName) : null;
+            }
+
+            var game = types.FirstOrDefault(t => !t.IsAbstract && !t.IsGenericTypeDefinition && typeof(Game).IsAssignableFrom(t));
+            if (game is not null) return (game.FullName ?? game.Name, null);
+
+            var owner = types.FirstOrDefault(t => CanInvoke(t, methodName, BindingFlags.Public));
+            return owner is null ? null : (owner.FullName ?? owner.Name, methodName);
+        }
+        finally
+        {
+            context.Unload();
+        }
+
+        static bool CanInvoke(Type type, string name, BindingFlags visibility)
+        {
+            if (type.IsGenericTypeDefinition) return false;
+            var methods = type.GetMethods(visibility | BindingFlags.Static | BindingFlags.Instance).Where(m => m.Name == name).ToArray();
+            if (methods.Length != 1) return false;
+            return methods[0].IsStatic || (!type.IsAbstract && type.GetConstructor(Type.EmptyTypes) is not null);
+        }
+    }
+
     /// <summary>Compiles and starts the game with a CPU renderer of the given surface size; null when compilation fails.</summary>
     public RunningGame? Run(int surfaceWidth, int surfaceHeight)
     {
@@ -128,3 +225,11 @@ public sealed class WorkspaceSession
         return running;
     }
 }
+
+/// <summary>Resultado de <see cref="WorkspaceSession.StartDebug"/> — sessão já em thread dedicada quando <see cref="Session"/> não é null.</summary>
+public sealed record DebugStartResult(
+    CompileResult Compile,
+    DebugSession? Session,
+    string? TypeName,
+    string? MethodName,
+    string? Error);

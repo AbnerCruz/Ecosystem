@@ -24,7 +24,7 @@ namespace Lunet.Client.Views;
 /// meshes, maps and groups from the game's resources; the selection's transform, the hierarchy, the camera and the
 /// scene live in a collapsible sheet. Document and runtime are unchanged (CompositionEditor, SpatialComposition).
 /// </summary>
-public sealed class CompositionStudioView : UserControl
+public sealed class CompositionStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -146,6 +146,15 @@ public sealed class CompositionStudioView : UserControl
         int n = 1;
         while (storage.Exists($"Content/Compositions/composição-{n}{ProjectAssetCatalog.CompositionExtension}")) n++;
         return $"Content/Compositions/composição-{n}{ProjectAssetCatalog.CompositionExtension}";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _saved != _editor.Source;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
     }
 
     public bool Close()

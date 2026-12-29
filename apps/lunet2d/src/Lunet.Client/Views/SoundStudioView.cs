@@ -48,7 +48,7 @@ public sealed class WaveView : Control
 /// explosão…), generate and vary it until it fits, fine-tune the main knobs, hear it, and Voltar saves the editable
 /// <c>.sfx.json</c> with its <c>.wav</c>, together, in the same format as the previous Studio.
 /// </summary>
-public sealed class SoundStudioView : UserControl
+public sealed class SoundStudioView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly string _path;
@@ -140,6 +140,25 @@ public sealed class SoundStudioView : UserControl
         var wav = _path[..^".sfx.json".Length] + ".wav";
         _storage.WriteBundle((_path, System.Text.Encoding.UTF8.GetBytes(SoundDesigner.ToJson(Sound))), (wav, SoundDesigner.RenderWav(Sound)));
         _dirty = false;
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _dirty;
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        try
+        {
+            Save();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            error = e.Message;
+            return false;
+        }
     }
 
     public bool Close()

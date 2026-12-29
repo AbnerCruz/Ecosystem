@@ -159,6 +159,16 @@ public static class ShellScreens
                 Shot(window, output, size, "5b-inspector", written);
                 shell.State.ShowPanel(SupportPanel.Performance);
                 Shot(window, output, size, "5c-desempenho", written);
+                shell.State.ShowPanel(SupportPanel.Debug);
+                if (shell.Debug.Start())
+                {
+                    shell.Debug.Pause();
+                    var debugWait = System.Diagnostics.Stopwatch.StartNew();
+                    while (shell.Debug.State == DebugUiState.Running && debugWait.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+                }
+                shell.WorkspaceView.Support.Debug.Refresh();
+                Shot(window, output, size, "5e-depurador", written);
+                shell.Debug.Reset();
                 shell.State.ShowPanel(SupportPanel.Docs);
                 shell.WorkspaceView.Support.Docs.Navigate("home");
                 Shot(window, output, size, "5d-docs", written);

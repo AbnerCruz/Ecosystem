@@ -141,7 +141,7 @@ public sealed class WorkspaceView : UserControl
     /// </summary>
     public string? LastSaveFailurePath { get; private set; }
 
-    /// <summary>Saves every open document (before running, leaving or closing). Verified write, never memory-only.</summary>
+    /// <summary>Saves every open document and the open Studio (before running, leaving or closing). Verified write, never memory-only.</summary>
     public bool SaveAll()
     {
         LastSaveFailurePath = null;
@@ -151,17 +151,11 @@ public sealed class WorkspaceView : UserControl
         if (!notesSaved) LastSaveFailurePath ??= _notes.OpenPath;
         _code.SaveSession();
         _notes.SaveSession();
-        // Extension point: when ISaveable (PR #1293) is on main, open Studios join this path via TryPersist.
-        var studioSaved = SaveOpenStudioIfSupported();
-        if (!studioSaved && LastSaveFailurePath is null) LastSaveFailurePath = "Studio";
+        var studioSaved = _shell.SaveStudio(_studio);
+        if (!studioSaved && LastSaveFailurePath is null)
+            LastSaveFailurePath = (_studio as ISaveable)?.DocumentPath ?? "Studio";
         return codeSaved && notesSaved && studioSaved;
     }
-
-    /// <summary>
-    /// Persists the open Studio when the casca exposes <c>ISaveable</c>. No-op until that interface lands so this
-    /// branch stays merge-friendly with doug/lunet-studios-salvar-ao-sair (#1293).
-    /// </summary>
-    private bool SaveOpenStudioIfSupported() => true;
 
     internal async Task<bool> SaveEditorBuffersAsync(LunetProject project)
     {
@@ -251,6 +245,15 @@ public sealed class WorkspaceView : UserControl
     public ApkView OpenApk()
     {
         var view = new ApkView(_shell, () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    /// <summary>Opens Testes do jogo (LUN-R06 UI): runs <c>[LunetTest]</c> via WorkspaceSession.RunUserTests.</summary>
+    public TestsView OpenTests()
+    {
+        var view = new TestsView(_shell, () => { _studio = null; Rebuild(); });
         _studio = view;
         Rebuild();
         return view;
@@ -425,6 +428,7 @@ public sealed class WorkspaceView : UserControl
         PaletteView palette => palette.Close(),
         DataView data => data.Back(),
         ApkView apk => apk.Close(),
+        TestsView tests => tests.Close(),
         ConnectionsView connections => connections.Close(),
         WaveEditorView wave => wave.Close(),
         _ => _resources?.CloseSheet() ?? false,
@@ -512,7 +516,7 @@ public sealed class WorkspaceView : UserControl
             // AI, Inspector, Documentação…: a sheet over the bottom; the game stays above it when it is running.
             var sheet = _sheetHost;
             sheet.Height = state.Panel == SupportPanel.Ai ? CompactAiHeight(Bounds.Height)
-                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives && Bounds.Height > 0
+                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives or SupportPanel.Debug && Bounds.Height > 0
                     ? Math.Max(280, Math.Round(Bounds.Height * 0.5)) : 280;
             Host(sheet, _support);
             DockPanel.SetDock(sheet, Dock.Bottom);

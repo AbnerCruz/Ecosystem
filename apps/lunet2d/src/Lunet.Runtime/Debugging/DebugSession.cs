@@ -32,6 +32,9 @@ public sealed class DebugSession : IDebugSink, IDisposable
     private Exception? _fault;
     private int _localsScopeRef;
     private object?[]? _pendingInvokeArgs;
+    private LoadedGame? _game;
+    private Assembly? _userAssembly;
+    private int _stepDepth;
 
     public bool IsStopped
     {
@@ -98,6 +101,7 @@ public sealed class DebugSession : IDebugSink, IDisposable
                 DapRequests.Continue => Resume(request, StepMode.None),
                 DapRequests.Next => Resume(request, StepMode.Next),
                 DapRequests.StepIn => Resume(request, StepMode.StepIn),
+                DapRequests.StepOut => Resume(request, StepMode.StepOut),
                 DapRequests.Pause => Pause(request),
                 DapRequests.Disconnect => Disconnect(request),
                 _ => Fail(request, $"comando DAP não suportado no MVP: {request.Command}"),
@@ -123,17 +127,85 @@ public sealed class DebugSession : IDebugSink, IDisposable
         return Handle(new DapRequest(DapRequests.Launch, seq, json));
     }
 
+    /// <summary>
+    /// Executa o ciclo de vida de um jogo (<c>Lunet.Game</c>) sem tela na thread dedicada da sessão,
+    /// até a sessão ser encerrada ou o jogo falhar. O jogo é carregado na própria worker.
+    /// </summary>
+    public DapResponse LaunchGame(byte[] assembly, byte[]? symbols, ProjectGameDefaults? defaults = null,
+        Lunet.Content.IContentSource? content = null, int seq = 1)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        var request = new DapRequest(DapRequests.Launch, seq);
+        lock (_gate)
+        {
+            if (_running) return Fail(request, "já existe uma sessão em execução");
+        }
+        ResetForLaunch();
+        lock (_gate) _running = true;
+        StartWorker(token => RunGame(assembly, symbols, defaults, content, token));
+        _events.Enqueue(new DapEvent("initialized"));
+        return Ok(request, new { });
+    }
+
+    private void RunGame(byte[] assembly, byte[]? symbols, ProjectGameDefaults? defaults,
+        Lunet.Content.IContentSource? content, CancellationToken token)
+    {
+        LoadedGame loaded;
+        try { loaded = GameLoader.Load(assembly, symbols, defaults); }
+        catch (GameLoadException) when (token.IsCancellationRequested) { throw new OperationCanceledException(token); }
+        lock (_gate)
+        {
+            _game = loaded;
+            _userAssembly = loaded.Game.GetType().Assembly;
+        }
+        var game = loaded.Game;
+        var host = new GameHost(game, new Lunet.Graphics.HeadlessGraphicsBackend(), content);
+        try
+        {
+            host.Start(Math.Max(1, game.Configuration.VirtualWidth), Math.Max(1, game.Configuration.VirtualHeight));
+            var step = 1.0 / Math.Max(1, game.Configuration.UpdatesPerSecond);
+            var wait = TimeSpan.FromSeconds(step);
+            while (!host.IsFaulted && !token.IsCancellationRequested)
+            {
+                lock (_gate)
+                {
+                    // Fim de um quadro: os métodos do usuário já retornaram ao host.
+                    if (_stepMode is StepMode.Next or StepMode.StepOut) _stepMode = StepMode.StepIn;
+                }
+                host.Tick(step);
+                if (token.WaitHandle.WaitOne(wait)) break;
+            }
+            token.ThrowIfCancellationRequested();
+            if (host.Fault is { } fault)
+            {
+                lock (_gate) _fault = fault;
+                _events.Enqueue(new DapEvent("output", new { category = "stderr", output = fault + "\n" }));
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(DebugProbe.Sink, this)) DebugProbe.Sink = null;
+            host.Stop();
+        }
+    }
+
     void IDebugSink.OnProbe(string file, int line, object?[]? values, string[]? names)
     {
         var token = _cts?.Token ?? CancellationToken.None;
         token.ThrowIfCancellationRequested();
+        // Só a worker da sessão pausa; outras threads do jogo seguem adiante.
+        if (_worker is { } worker && !ReferenceEquals(Thread.CurrentThread, worker)) return;
 
         var stop = false;
         lock (_gate)
         {
-            if (_pauseRequested || _stepMode is StepMode.Next or StepMode.StepIn)
+            if (_pauseRequested || _stepMode == StepMode.StepIn)
                 stop = true;
-            else if (HasBreakpoint(file, line))
+            else if (_stepMode == StepMode.Next)
+                stop = UserDepth() <= _stepDepth;
+            else if (_stepMode == StepMode.StepOut)
+                stop = UserDepth() < _stepDepth;
+            if (!stop && HasBreakpoint(file, line))
                 stop = true;
         }
         if (!stop) return;
@@ -154,9 +226,13 @@ public sealed class DebugSession : IDebugSink, IDisposable
         _disposed = true;
         try { Disconnect(new DapRequest(DapRequests.Disconnect, 0)); }
         catch { /* best-effort */ }
-        _resume.Dispose();
-        _stoppedSignal.Dispose();
-        _cts?.Dispose();
+        // Se a worker não respondeu ao cancelamento, ela ainda usa estes eventos.
+        if (_worker is not { IsAlive: true })
+        {
+            _resume.Dispose();
+            _stoppedSignal.Dispose();
+            _cts?.Dispose();
+        }
         if (ReferenceEquals(DebugProbe.Sink, this))
             DebugProbe.Sink = null;
     }
@@ -194,16 +270,7 @@ public sealed class DebugSession : IDebugSink, IDisposable
         var methodName = dto.MethodName ?? "Run";
         if (string.IsNullOrWhiteSpace(typeName)) return Fail(request, "launch exige typeName");
 
-        _cts?.Dispose();
-        _cts = new CancellationTokenSource();
-        _fault = null;
-        _stopped = null;
-        _stoppedSignal.Reset();
-        _resume.Reset();
-        _variables.Clear();
-        _stepMode = StepMode.None;
-        _pauseRequested = false;
-        _localsScopeRef = 0;
+        ResetForLaunch();
 
         var context = new AssemblyLoadContext("lunet-debug-" + Guid.NewGuid().ToString("N"), isCollectible: true);
         Assembly assembly;
@@ -246,22 +313,43 @@ public sealed class DebugSession : IDebugSink, IDisposable
         lock (_gate)
         {
             _context = context;
+            _userAssembly = assembly;
             _running = true;
         }
 
+        StartWorker(_ => method.Invoke(instance, invokeArgs));
+        _events.Enqueue(new DapEvent("initialized"));
+        return Ok(request, new { });
+    }
+
+    private void ResetForLaunch()
+    {
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        _fault = null;
+        _stopped = null;
+        _stoppedSignal.Reset();
+        _resume.Reset();
+        _variables.Clear();
+        _stepMode = StepMode.None;
+        _pauseRequested = false;
+        _localsScopeRef = 0;
+        _userAssembly = null;
+    }
+
+    private void StartWorker(Action<CancellationToken> body)
+    {
         DebugProbe.Sink = this;
-        var token = _cts.Token;
-        _worker = new Thread(() => Worker(method, instance, invokeArgs, token))
+        var token = _cts!.Token;
+        _worker = new Thread(() => Worker(body, token))
         {
             IsBackground = true,
             Name = "lunet-debug-worker",
         };
         _worker.Start();
-        _events.Enqueue(new DapEvent("initialized"));
-        return Ok(request, new { });
     }
 
-    private void Worker(MethodInfo method, object? instance, object?[]? args, CancellationToken token)
+    private void Worker(Action<CancellationToken> body, CancellationToken token)
     {
         try
         {
@@ -272,7 +360,7 @@ public sealed class DebugSession : IDebugSink, IDisposable
                 Thread.Sleep(5);
             }
             token.ThrowIfCancellationRequested();
-            method.Invoke(instance, args);
+            body(token);
         }
         catch (OperationCanceledException)
         {
@@ -319,15 +407,15 @@ public sealed class DebugSession : IDebugSink, IDisposable
         StoppedState? stopped;
         lock (_gate) stopped = _stopped;
         if (stopped is null) return Fail(request, "não há frame pausado");
-        var frame = new
+        var frames = stopped.Frames.Select((f, i) => new
         {
-            id = 1,
-            name = stopped.MethodName,
-            line = stopped.Line,
+            id = i + 1,
+            name = f.MethodName,
+            line = f.Line,
             column = 1,
-            source = new { path = stopped.File, name = Path.GetFileName(stopped.File) },
-        };
-        return Ok(request, new { stackFrames = new[] { frame }, totalFrames = 1 });
+            source = new { path = f.File, name = Path.GetFileName(f.File) },
+        }).ToArray();
+        return Ok(request, new { stackFrames = frames, totalFrames = frames.Length });
     }
 
     private DapResponse Scopes(DapRequest request)
@@ -361,6 +449,7 @@ public sealed class DebugSession : IDebugSink, IDisposable
         DiscardVariableReferences();
         lock (_gate)
         {
+            _stepDepth = _stopped?.Depth ?? int.MaxValue;
             _stepMode = mode;
             _pauseRequested = false;
             _stopped = null;
@@ -396,6 +485,13 @@ public sealed class DebugSession : IDebugSink, IDisposable
             {
                 try { ctx.Unload(); } catch { /* ignore */ }
             }
+            var game = _game;
+            _game = null;
+            _userAssembly = null;
+            if (game is not null)
+            {
+                try { game.Dispose(); } catch { /* ignore */ }
+            }
         }
         if (ReferenceEquals(DebugProbe.Sink, this))
             DebugProbe.Sink = null;
@@ -414,17 +510,26 @@ public sealed class DebugSession : IDebugSink, IDisposable
                 locals.Add((names[i], values[i]));
         }
         _localsScopeRef = _variables.Register(new DebugVariableStore.LocalsBag(locals));
-        var method = "user";
+        var frames = new List<FrameInfo>();
+        var depth = 0;
         try
         {
-            var frame = new StackTrace(1, false).GetFrame(0);
-            method = frame?.GetMethod()?.Name ?? method;
+            foreach (var frame in new StackTrace(1, true).GetFrames())
+            {
+                if (!IsUserFrame(frame, out var method)) continue;
+                depth++;
+                var name = $"{method.DeclaringType?.Name}.{method.Name}";
+                if (frames.Count == 0) frames.Add(new FrameInfo(name, file, line));
+                else if (frame.GetFileName() is { Length: > 0 } callerFile && frame.GetFileLineNumber() > 0)
+                    frames.Add(new FrameInfo(name, callerFile, frame.GetFileLineNumber()));
+            }
         }
         catch { /* ignore */ }
+        if (frames.Count == 0) frames.Add(new FrameInfo("user", file, line));
 
         lock (_gate)
         {
-            _stopped = new StoppedState(file, line, method, locals);
+            _stopped = new StoppedState(file, line, frames, depth, locals);
             _stepMode = StepMode.None;
             _pauseRequested = false;
         }
@@ -436,6 +541,24 @@ public sealed class DebugSession : IDebugSink, IDisposable
             threadId = 1,
             allThreadsStopped = true,
         }));
+    }
+
+    private int UserDepth()
+    {
+        var depth = 0;
+        foreach (var frame in new StackTrace(1, false).GetFrames())
+            if (IsUserFrame(frame, out _)) depth++;
+        return depth;
+    }
+
+    private bool IsUserFrame(StackFrame frame, out MethodBase method)
+    {
+        method = frame.GetMethod()!;
+        if (method is null) return false;
+        var assembly = method.Module.Assembly;
+        if (_userAssembly is { } user) return ReferenceEquals(assembly, user);
+        // Construtor do jogo roda antes de o assembly ser registrado.
+        return assembly.IsCollectible;
     }
 
     private void DiscardVariableReferences() => _variables.Clear();
@@ -480,9 +603,11 @@ public sealed class DebugSession : IDebugSink, IDisposable
     private static DapResponse Fail(DapRequest request, string message) =>
         new(false, request.Command, request.Seq, message: message);
 
-    private enum StepMode { None, Next, StepIn }
+    private enum StepMode { None, Next, StepIn, StepOut }
 
-    private sealed record StoppedState(string File, int Line, string MethodName, IReadOnlyList<(string Name, object? Value)> Locals);
+    private sealed record FrameInfo(string MethodName, string File, int Line);
+
+    private sealed record StoppedState(string File, int Line, IReadOnlyList<FrameInfo> Frames, int Depth, IReadOnlyList<(string Name, object? Value)> Locals);
 
     private sealed class DapLaunchArgsDto
     {

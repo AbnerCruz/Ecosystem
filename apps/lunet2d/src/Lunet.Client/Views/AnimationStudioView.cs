@@ -20,7 +20,7 @@ namespace Lunet.Client.Views;
 /// dragged on the ruler, keys are diamonds you tap and drag in time, and their values are dragged on the curve. Clip,
 /// tracks, the exact key and events live in a collapsible sheet; the JSON stays a file, never the editing surface.
 /// </summary>
-public sealed class AnimationStudioView : UserControl
+public sealed class AnimationStudioView : UserControl, ISaveable
 {
     private const double Frame = 1d / 60;
     private readonly StudioAssetWorkspace _storage;
@@ -162,6 +162,15 @@ public sealed class AnimationStudioView : UserControl
         if (track != _track) return null;
         var value = _editor.Clip.Tracks[track].Sample(seconds);
         return _curves.TranslatePoint(_curves.Pixel(seconds, value[component]), this);
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _savedSource != _editor.Source;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
     }
 
     public bool Close()

@@ -14,7 +14,7 @@ using Lunet.Core;
 
 namespace Lunet.Client.Views;
 
-public sealed class VectorStudioView : UserControl
+public sealed class VectorStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -106,6 +106,15 @@ public sealed class VectorStudioView : UserControl
         int n = 1;
         while (storage.Exists($"Content/Vectors/vetor-{n}.svg")) n++;
         return $"Content/Vectors/vetor-{n}.svg";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
     }
 
     public bool Close()

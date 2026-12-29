@@ -17,7 +17,7 @@ namespace Lunet.Client.Views;
 /// file). Start from a preset or from the game's own art, add by hex, and grow a colour into a ramp or a harmony.
 /// Each change is written at once. The Sprite Studio shows this palette when the game has one.
 /// </summary>
-public sealed class PaletteView : UserControl
+public sealed class PaletteView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly Action<string>? _publish;
@@ -64,6 +64,17 @@ public sealed class PaletteView : UserControl
         if (!project.Exists(ProjectPalette.DefaultPath)) return null;
         try { return ProjectPalette.Parse(project.ReadText(ProjectPalette.DefaultPath)); }
         catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException) { return null; }
+    }
+
+    private string? _unsaved; // the reason the last write failed; the edits stay in memory until one succeeds
+
+    string ISaveable.DocumentPath => _path ?? ProjectPalette.DefaultPath;
+    bool ISaveable.IsDirty => _unsaved is not null;
+    bool ISaveable.TrySave(out string? error)
+    {
+        if (_unsaved is not null) Save();
+        error = _unsaved;
+        return error is null;
     }
 
     public bool Close() { _close(); return true; }
@@ -144,11 +155,13 @@ public sealed class PaletteView : UserControl
             if (_storage is not null && _path is not null)
                 _storage.WriteTextPair(_path, Palette.ToJson(), _path[..^".palette.json".Length] + ".gpl", Palette.ToGpl());
             else _shell.Workspace.Project!.WriteText(ProjectPalette.DefaultPath, Palette.ToJson());
+            _unsaved = null;
             _status.Text = $"{Palette.Colors.Count} cores · salvo";
             _status.Foreground = LunetTokens.Brush(LunetTokens.Color.TextSecondary);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
+            _unsaved = e.Message;
             _status.Text = "Não foi possível salvar: " + e.Message;
             _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
         }

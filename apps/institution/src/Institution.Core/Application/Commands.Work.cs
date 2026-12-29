@@ -353,6 +353,8 @@ public sealed partial class Platform
         if (dedupe != null && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM jobs WHERE dedupe_key=$d", ("$d", dedupe)) != null)
             return (string)Db.Scalar(x.C, x.Tx, "SELECT json_extract(payload,'$.execution_id') FROM jobs WHERE dedupe_key=$d", ("$d", dedupe))!;
         var id = Ids.New("exe");
+        // Bind at enqueue, never on retry. An ordinary worker cannot adopt this job after restart.
+        if (missionId != null && LocalMissions != null) input["worker_pin"] = WorkerPin;
         var cp = new JsonObject { ["input"] = input, ["messages"] = new JsonArray() };
         Db.Exec(x.C, x.Tx, "INSERT INTO executions(id,agent_id,mission_id,trigger,correlation_id,depth,provider_id,model,checkpoint,created_at,updated_at) VALUES($i,$a,$m,$t,$c,$d,$p,$mo,$cp,$n,$n)",
             ("$i", id), ("$a", agentId), ("$m", missionId), ("$t", trigger), ("$c", x.Actor.CorrelationId ?? Ids.New("cor")), ("$d", depth),

@@ -112,10 +112,12 @@ public sealed class ApkView : UserControl
         if (_shell.PackageGameApk is not { } pack) { Say("O APK é gerado no aparelho Android: abra este jogo no Lunet do celular.", LunetTokens.Color.Warning); return null; }
         if (!OfflineGameApkBuilder.ValidPackage(Project.Manifest.PackageId)) { Say("Corrija o identificador Android antes.", LunetTokens.Color.Danger); return null; }
         if (IdentityConflict is { } other) { Say($"\"{other}\" usa a mesma identidade. Separe as identidades antes de gerar.", LunetTokens.Color.Danger); return null; }
-        // Never pack silent stale buffers: save every open document (and Studio when ISaveable lands) first.
+        // Never pack silent stale buffers: documents + open Studios (ISaveable) first; banner on failure.
         if (!_shell.TrySaveAll())
         {
-            Say(ExportSaveGuard.BlockedMessage(_shell.WorkspaceView.LastSaveFailurePath), LunetTokens.Color.Danger);
+            var message = ExportSaveGuard.BlockedMessage(_shell.LastSaveFailurePath);
+            _shell.ReportError(ShellNotifications.KindSave, "Não foi possível salvar", message);
+            Say(message, LunetTokens.Color.Danger);
             return null;
         }
         _cancel = new CancellationTokenSource();

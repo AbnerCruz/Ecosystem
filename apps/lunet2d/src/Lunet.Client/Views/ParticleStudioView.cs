@@ -18,7 +18,7 @@ namespace Lunet.Client.Views;
 /// software renderer — what the game will draw), presets to start from, the main knobs, colours, and a tap on the
 /// preview bursts it there. Voltar saves the <c>.particles.json</c> the game loads.
 /// </summary>
-public sealed class ParticleStudioView : UserControl
+public sealed class ParticleStudioView : UserControl, ISaveable
 {
     private const int Size = 240;
     private readonly LunetShell _shell;
@@ -208,6 +208,26 @@ public sealed class ParticleStudioView : UserControl
     }
 
     private readonly string? _unreadable;
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _dirty;
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        try
+        {
+            Save();
+            MarkState();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            error = e.Message;
+            return false;
+        }
+    }
 
     public bool Close()
     {

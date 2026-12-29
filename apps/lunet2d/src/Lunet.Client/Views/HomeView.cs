@@ -9,6 +9,7 @@ using Lunet.Client.Shell;
 using Avalonia.Threading;
 using Lunet.Client.Ui;
 using Lunet.Core;
+using Lunet.Git;
 
 namespace Lunet.Client.Views;
 
@@ -75,15 +76,26 @@ public sealed class HomeView : UserControl
         _snackbar.VerticalAlignment = VerticalAlignment.Bottom;
 
         // "Novo jogo" floats bottom-right, where the thumb rests (Material extended FAB).
+        // "Clonar do Git…" sits above it — same corner as Novo/Abrir on the previous Android list.
         var create = LunetUi.Button("Novo jogo", ButtonKind.Primary, LunetIcons.Plus, ShowCreate);
         create.Name = "NewProject";
         create.MinHeight = 56;
         create.CornerRadius = new CornerRadius(LunetTokens.Radius.L);
-        create.HorizontalAlignment = HorizontalAlignment.Right;
-        create.VerticalAlignment = VerticalAlignment.Bottom;
-        create.Margin = new Thickness(LunetTokens.Space.M);
+        var clone = LunetUi.Button("Clonar do Git…", ButtonKind.Secondary, LunetIcons.Download, ShowClone);
+        clone.Name = "CloneFromGit";
+        clone.MinHeight = LunetTokens.MinTouch;
+        clone.CornerRadius = new CornerRadius(LunetTokens.Radius.L);
+        var fabs = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = LunetTokens.Space.Xs,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(LunetTokens.Space.M),
+            Children = { clone, create },
+        };
 
-        var page = new Grid { Children = { new ScrollViewer { Content = content }, create, _snackbar, _overlay } };
+        var page = new Grid { Children = { new ScrollViewer { Content = content }, fabs, _snackbar, _overlay } };
         BuildNav();
         if (_navGrid.Parent is Border oldNav) oldNav.Child = null;
         var nav = new Border
@@ -265,9 +277,13 @@ public sealed class HomeView : UserControl
         Shown = [.. Arranged.Pinned.Concat(Arranged.Others).Select(g => g.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)];
         if (names.Count == 0)
         {
+            var first = LunetUi.Button("Criar o primeiro jogo", ButtonKind.Primary, LunetIcons.Plus, ShowCreate);
+            var firstClone = LunetUi.Button("Clonar do Git…", ButtonKind.Secondary, LunetIcons.Download, ShowClone);
+            firstClone.Name = "CloneFromGitEmpty";
+            var emptyActions = new StackPanel { Spacing = LunetTokens.Space.Xs, Children = { first, firstClone } };
             _grid.Children.Add(LunetUi.EmptyState(LunetIcons.Game, "Nenhum jogo ainda",
                 "Crie um jogo: o código, a arte, o som e o jogo rodando ficam juntos, a um toque de distância.",
-                LunetUi.Button("Criar o primeiro jogo", ButtonKind.Primary, LunetIcons.Plus, ShowCreate)));
+                emptyActions));
         }
         else
         {
@@ -788,13 +804,204 @@ public sealed class HomeView : UserControl
         create.Name = "CreateGame";
         var import = LunetUi.Button("Importar ZIP", ButtonKind.Ghost, LunetIcons.Download, () => { CloseSheet(); _ = ImportZip(); });
         import.Name = "ImportZip";
+        var clone = LunetUi.Button("Clonar do Git…", ButtonKind.Ghost, LunetIcons.Download, () => { CloseSheet(); ShowClone(); });
+        clone.Name = "CloneFromGitSheet";
         var row = new DockPanel { Margin = new Thickness(0, LunetTokens.Space.Xs, 0, 0) };
         DockPanel.SetDock(create, Avalonia.Controls.Dock.Right);
         row.Children.Add(create);
-        import.HorizontalAlignment = HorizontalAlignment.Left;
-        row.Children.Add(import);
+        var secondary = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = LunetTokens.Space.Xs,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { import, clone },
+        };
+        row.Children.Add(secondary);
         body.Children.Add(row);
         Open("Novo jogo", body);
+    }
+
+    /// <summary>
+    /// Clonar do Git…: URL, pasta de destino (padrão: pasta de projetos) e conta Git opcional.
+    /// Progresso visível, cancelável; ao terminar abre o jogo clonado. Offline: mensagem, sem travar.
+    /// </summary>
+    public void ShowClone()
+    {
+        var urlBox = new TextBox
+        {
+            PlaceholderText = "https://github.com/usuario/projeto.git",
+            MinHeight = LunetTokens.MinTouch,
+            FontFamily = LunetTokens.UiFont,
+            FontSize = LunetTokens.Type.Body,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Name = "CloneUrl",
+        };
+        Avalonia.Input.TextInput.TextInputOptions.SetContentType(urlBox, Avalonia.Input.TextInput.TextInputContentType.Url);
+        AutomationProperties.SetName(urlBox, "Endereço do repositório");
+
+        var folderBox = new TextBox
+        {
+            PlaceholderText = "Nome da pasta (opcional)",
+            MinHeight = LunetTokens.MinTouch,
+            FontFamily = LunetTokens.UiFont,
+            FontSize = LunetTokens.Type.Body,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Name = "CloneFolder",
+        };
+        AutomationProperties.SetName(folderBox, "Pasta de destino");
+
+        var account = new GitAccountStore(_shell.GitAccountPath).Load();
+        var userBox = new TextBox
+        {
+            Text = account.Username,
+            PlaceholderText = "Usuário (opcional)",
+            MinHeight = LunetTokens.MinTouch,
+            FontFamily = LunetTokens.UiFont,
+            FontSize = LunetTokens.Type.Body,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Name = "CloneUser",
+        };
+        var tokenBox = new TextBox
+        {
+            Text = account.Token,
+            PlaceholderText = "Token (opcional, repositórios privados)",
+            MinHeight = LunetTokens.MinTouch,
+            FontFamily = LunetTokens.UiFont,
+            FontSize = LunetTokens.Type.Body,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            PasswordChar = '•',
+            Name = "CloneToken",
+        };
+        AutomationProperties.SetName(userBox, "Usuário do servidor");
+        AutomationProperties.SetName(tokenBox, "Token de acesso");
+
+        var projectsRoot = _shell.Workspace.Store.RootDirectory;
+        var rootHint = LunetUi.Text(
+            "Destino padrão: " + (string.IsNullOrEmpty(projectsRoot) ? "pasta de projetos do app" : projectsRoot),
+            LunetTokens.Type.Caption,
+            LunetTokens.Color.TextTertiary);
+        var accountHint = LunetUi.Text(
+            account.Token.Length > 0
+                ? "Conta salva com token — usada neste clone (não altera o armazenamento de segredos)."
+                : "Sem token salvo: só repositórios públicos. Preencha abaixo só para este clone.",
+            LunetTokens.Type.Caption,
+            LunetTokens.Color.TextSecondary);
+
+        var error = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.Danger);
+        error.IsVisible = false;
+        error.Name = "CloneError";
+        var progress = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.Info);
+        progress.IsVisible = false;
+        progress.Name = "CloneProgress";
+
+        CancellationTokenSource? cts = null;
+        var busy = false;
+
+        void SetBusy(bool value)
+        {
+            busy = value;
+            urlBox.IsEnabled = !value;
+            folderBox.IsEnabled = !value;
+            userBox.IsEnabled = !value;
+            tokenBox.IsEnabled = !value;
+        }
+
+        async Task StartClone()
+        {
+            if (busy) return;
+            error.IsVisible = false;
+            error.Text = "";
+            var url = (urlBox.Text ?? "").Trim();
+            var folder = (folderBox.Text ?? "").Trim();
+            try { ProjectCloneService.ValidateUrl(url); }
+            catch (Exception ex) when (ex is GitException or ProjectException)
+            {
+                error.Text = ProjectCloneService.DescribeError(ex);
+                error.IsVisible = true;
+                return;
+            }
+
+            cts?.Dispose();
+            cts = new CancellationTokenSource();
+            SetBusy(true);
+            progress.Text = "Conectando…";
+            progress.IsVisible = true;
+
+            var forClone = new GitAccount
+            {
+                Name = account.Name,
+                Email = account.Email,
+                Username = (userBox.Text ?? "").Trim(),
+                Token = (tokenBox.Text ?? "").Trim(),
+            };
+            var report = new Progress<string>(msg =>
+            {
+                if (!busy) return;
+                progress.Text = msg;
+                progress.IsVisible = true;
+            });
+
+            try
+            {
+                var name = await _shell.CloneProjectAsync(
+                    url,
+                    folder.Length > 0 ? folder : null,
+                    forClone,
+                    report,
+                    cts.Token);
+                CloseSheet();
+                ShowSnackbar($"Projeto \"{name}\" clonado", null);
+                Haptics.Confirm?.Invoke();
+            }
+            catch (Exception ex) when (
+                ex is OperationCanceledException or GitException or ProjectException
+                    or IOException or UnauthorizedAccessException or HttpRequestException
+                    or InvalidDataException or TaskCanceledException)
+            {
+                error.Text = ProjectCloneService.DescribeError(ex);
+                error.IsVisible = true;
+                progress.IsVisible = false;
+            }
+            finally
+            {
+                SetBusy(false);
+                cts?.Dispose();
+                cts = null;
+            }
+        }
+
+        void CancelClone()
+        {
+            if (cts is null) { CloseSheet(); return; }
+            cts.Cancel();
+            progress.Text = "Cancelando…";
+        }
+
+        var cloneBtn = LunetUi.Button("Clonar", ButtonKind.Primary, LunetIcons.Download, () => _ = StartClone());
+        cloneBtn.Name = "CloneStart";
+        var cancelBtn = LunetUi.Button("Cancelar", ButtonKind.Ghost, null, CancelClone);
+        cancelBtn.Name = "CloneCancel";
+        var actions = new DockPanel { Margin = new Thickness(0, LunetTokens.Space.Xs, 0, 0) };
+        DockPanel.SetDock(cloneBtn, Avalonia.Controls.Dock.Right);
+        actions.Children.Add(cloneBtn);
+        cancelBtn.HorizontalAlignment = HorizontalAlignment.Left;
+        actions.Children.Add(cancelBtn);
+
+        var body = new StackPanel { Spacing = LunetTokens.Space.S };
+        body.Children.Add(Label("Endereço do repositório"));
+        body.Children.Add(urlBox);
+        body.Children.Add(Label("Pasta de destino"));
+        body.Children.Add(folderBox);
+        body.Children.Add(rootHint);
+        body.Children.Add(Label("Conta Git (opcional)"));
+        body.Children.Add(accountHint);
+        body.Children.Add(userBox);
+        body.Children.Add(tokenBox);
+        body.Children.Add(error);
+        body.Children.Add(progress);
+        body.Children.Add(actions);
+        Open("Clonar do Git", body);
+        urlBox.AttachedToVisualTree += (_, _) => urlBox.Focus();
     }
 
     /// <summary>

@@ -132,7 +132,7 @@ public sealed class PixelCanvas : ZoomCanvas
 /// bottom (thumb reach), undo per stroke, and the same files as before — <c>.sprite.json</c> (editable source) and
 /// its <c>.png</c> sheet, written together (StudioAssetWorkspace bundle, verified). Saves when you leave.
 /// </summary>
-public sealed class SpriteStudioView : UserControl
+public sealed class SpriteStudioView : UserControl, ISaveable
 {
     /// <summary>A small, legible starting palette (PICO-8 inspired tones plus black and white).</summary>
     public static readonly uint[] Palette =
@@ -613,6 +613,15 @@ public sealed class SpriteStudioView : UserControl
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason (nothing is lost).</summary>
     private readonly string? _unreadable;
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && (_dirty || _floating is not null);
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = TrySave();
+        error = saved ? null : _info.Text;
+        return saved;
+    }
 
     public bool Close()
     {

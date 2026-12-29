@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Lunet.Client;
+using Lunet.Client.Shell;
 using Lunet.Client.Views;
 using Lunet.Core;
 
@@ -45,7 +46,43 @@ public sealed class ExportSaveAndApkObsoleteTests
                 Assert.Contains(path, ex.Message, StringComparison.Ordinal);
                 Assert.Contains("Nada foi gerado", ex.Message, StringComparison.Ordinal);
                 Assert.Equal(0, zip.Length);
-                Assert.Equal(path, shell.WorkspaceView.LastSaveFailurePath);
+                Assert.Equal(path, shell.LastSaveFailurePath);
+                Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
+                Assert.Contains("Nada foi gerado", shell.Notifications.Current?.Detail ?? "", StringComparison.Ordinal);
+                Assert.True(shell.ErrorBanner.IsShowing);
+
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Fact]
+    public void ExportZip_DirtyStudio_IsSavedViaISaveable_BeforeZip()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-export-studio-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root) { PlaySound = _ => { }, StopSound = () => { } };
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var name = shell.State.Project!;
+                var studio = shell.WorkspaceView.NewSprite();
+                studio.Paint(2, 3, first: true);
+                var saveable = Assert.IsAssignableFrom<ISaveable>(studio);
+                Assert.True(saveable.IsDirty);
+                var onDisk = Path.Combine(shell.Workspace.Project!.Directory, saveable.DocumentPath);
+                Assert.False(File.Exists(onDisk));
+
+                using var zip = new MemoryStream();
+                shell.ExportProjectZip(name, zip);
+                Assert.True(zip.Length > 0);
+                Assert.False(saveable.IsDirty);
+                Assert.True(File.Exists(onDisk), "Export must flush the open Studio via ISaveable");
+                Assert.Null(shell.Notifications.Current);
 
                 window.Close();
             });
@@ -114,7 +151,10 @@ public sealed class ExportSaveAndApkObsoleteTests
                 Assert.False(packed);
                 Assert.Contains(path, apk.Status ?? "", StringComparison.Ordinal);
                 Assert.Contains("Nada foi gerado", apk.Status ?? "", StringComparison.Ordinal);
-                Assert.Equal(path, shell.WorkspaceView.LastSaveFailurePath);
+                Assert.Equal(path, shell.LastSaveFailurePath);
+                Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
+                Assert.Contains("Nada foi gerado", shell.Notifications.Current?.Detail ?? "", StringComparison.Ordinal);
+                Assert.True(shell.ErrorBanner.IsShowing);
 
                 window.Close();
             });
