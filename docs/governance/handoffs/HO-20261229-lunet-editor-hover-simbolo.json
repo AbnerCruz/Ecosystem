@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-editor-hover-simbolo-20261229",
   "base_commit": "022575b79a80dd21772e74ca76449729a8ee4c93",
-  "commit": "1cbc35bb9e9fb3d3dcbbdd4a03375a604417732a",
+  "commit": null,
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Editor/CodeAnalyzer.cs",
