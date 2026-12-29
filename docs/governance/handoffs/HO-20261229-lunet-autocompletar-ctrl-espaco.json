@@ -7,7 +7,7 @@
     "id": "cursor-doug-lunet-autocompletar-ctrl-espaco",
     "kind": "ai-agent"
   },
-  "task_id": "LUN-1290",
+  "task_id": "LUNET-536",
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-autocompletar-ctrl-espaco-20261229",

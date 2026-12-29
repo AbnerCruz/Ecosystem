@@ -68,6 +68,7 @@ public sealed class DocumentEditor : UserControl
                 _analysisDelay.Stop();
                 _analysisDelay.Start();
                 if (KeyboardVisible) _keyboard?.TextChanged();
+                if (IsCompletionOpen) OnCompletionContextChanged();
             };
         }
     }
@@ -1259,6 +1260,8 @@ public sealed class DocumentEditor : UserControl
     private readonly CodeCompletionPopup _completion = new();
     private bool _completionKeysHooked;
     private int _suggestGeneration;
+    /// <summary>Start of the identifier (or empty prefix) the open list is tied to; −1 when closed.</summary>
+    private int _completionAnchor = -1;
 
     /// <summary>True when the Ctrl+Space / «Sugerir código» list is on screen.</summary>
     public bool IsCompletionOpen => _completion.IsOpen;
@@ -1269,19 +1272,30 @@ public sealed class DocumentEditor : UserControl
     /// <summary>The highlighted row in the completion list (−1 when closed).</summary>
     public int CompletionSelectedIndex => _completion.SelectedIndex;
 
+    /// <summary>Start of the word the open list is filtering (tests).</summary>
+    public int CompletionAnchor => _completionAnchor;
+
     /// <summary>
     /// Opens completions at the caret (Ctrl+Space, palette «Sugerir código», button on the code bar). Works without a
     /// typed prefix; with a prefix, the analyzer filters. No-op when the editor is read-only.
     /// </summary>
-    public async Task SuggestCodeAsync()
+    public Task SuggestCodeAsync() => SuggestCodeAsync(refresh: false);
+
+    /// <param name="refresh">True when the list is already open and only the filter/contents should update.</param>
+    private async Task SuggestCodeAsync(bool refresh)
     {
         if (_tab != WorkspaceTab.Code || _surface is not CodeSurface code || OpenPath is not { } path) return;
         if (code.Editor.IsReadOnly) return;
         if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return;
+        if (refresh && !IsCompletionOpen) return;
+        if (refresh && !StillInCompletionWord(code)) { CloseCompletion(); return; }
 
         var generation = ++_suggestGeneration;
         var text = code.Text;
-        var caret = code.Caret;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        var prefix = MethodCatalog.WordBefore(text, caret);
+        var anchor = caret - prefix.Length;
+        var keep = refresh ? _completion.SelectedLabel : null;
         IReadOnlyList<Lunet.Editor.CompletionItem> items;
         if (_shell.Assistant is { } assistant)
         {
@@ -1301,21 +1315,24 @@ public sealed class DocumentEditor : UserControl
         }
 
         if (generation != _suggestGeneration || OpenPath != path || code.Editor.IsReadOnly) return;
+        if (refresh && !StillInCompletionWord(code)) { CloseCompletion(); return; }
         if (items.Count == 0) items = CatalogCompletions(text, caret);
         if (items.Count == 0)
         {
             CloseCompletion();
             return;
         }
+        _completionAnchor = anchor;
         EnsureFrame();
         HookCompletionKeys(code);
-        _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { });
+        _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { _completionAnchor = -1; }, keep);
     }
 
     /// <summary>Closes the completion list. True when it was open (Esc / Back).</summary>
     public bool CloseCompletion()
     {
         _suggestGeneration++;
+        _completionAnchor = -1;
         return _completion.Close();
     }
 
@@ -1328,13 +1345,20 @@ public sealed class DocumentEditor : UserControl
     /// <summary>Routes a physical key to the open list. True when the list consumed it.</summary>
     public bool HandleCompletionKey(Key key) => _completion.HandleKey(key);
 
+    /// <summary>
+    /// Accept always replaces the current word at the current caret (not the offsets from when the row was built),
+    /// so typing while the list is open cannot leave a stale prefix behind.
+    /// </summary>
     private void ApplyCompletion(Lunet.Editor.CompletionItem item)
     {
         if (_surface is not CodeSurface code || code.Editor.IsReadOnly) return;
+        var text = code.Text;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        var prefix = MethodCatalog.WordBefore(text, caret);
+        var start = caret - prefix.Length;
         var method = item.Kind == Lunet.Editor.CompletionKind.Method;
         var insert = item.InsertText + (method ? "()" : "");
-        var start = item.ReplaceStart;
-        code.Replace(start, start + item.ReplaceLength, insert, start + insert.Length - (method ? 1 : 0));
+        code.Replace(start, caret, insert, start + insert.Length - (method ? 1 : 0));
         Haptics.Confirm?.Invoke();
     }
 
@@ -1362,12 +1386,56 @@ public sealed class DocumentEditor : UserControl
         _completionKeysHooked = true;
         code.Editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnCompletionKeyDown,
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        code.Editor.TextArea.Caret.PositionChanged += (_, _) =>
+        {
+            if (IsCompletionOpen) OnCompletionContextChanged();
+        };
     }
 
     private void OnCompletionKeyDown(object? sender, KeyEventArgs e)
     {
         if (!_completion.IsOpen || e.Handled) return;
         if (_completion.HandleKey(e.Key)) e.Handled = true;
+    }
+
+    /// <summary>
+    /// While the list is open: refilter if still in the same word, otherwise close. Posted so a Replace's
+    /// TextChanged (caret not yet moved) and the following Caret assignment are seen together.
+    /// </summary>
+    private void OnCompletionContextChanged()
+    {
+        if (!IsCompletionOpen) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsCompletionOpen || _surface is not CodeSurface code) return;
+            if (!StillInCompletionWord(code))
+            {
+                CloseCompletion();
+                return;
+            }
+            _ = SuggestCodeAsync(refresh: true);
+        }, DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// The caret is still on the identifier (or empty prefix) that opened the list: same start, only identifier
+    /// characters between the anchor and the caret, and no selection that escapes that span.
+    /// </summary>
+    private bool StillInCompletionWord(CodeSurface code)
+    {
+        if (_completionAnchor < 0) return false;
+        var text = code.Text;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        if (_completionAnchor > text.Length || caret < _completionAnchor) return false;
+        var selStart = Math.Min(code.SelectionStart, code.SelectionEnd);
+        var selEnd = Math.Max(code.SelectionStart, code.SelectionEnd);
+        if (selStart != selEnd && (selStart < _completionAnchor || selEnd > caret)) return false;
+        for (var i = _completionAnchor; i < caret; i++)
+        {
+            var ch = text[i];
+            if (!(char.IsLetterOrDigit(ch) || ch == '_')) return false;
+        }
+        return caret - MethodCatalog.WordBefore(text, caret).Length == _completionAnchor;
     }
 
     /// <summary>The fixed frame: list (left), file strip, find bar and menu (top), code bar (bottom), the text.</summary>

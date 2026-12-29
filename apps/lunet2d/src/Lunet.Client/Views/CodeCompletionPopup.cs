@@ -48,6 +48,8 @@ public sealed class CodeCompletionPopup : Border
     public IReadOnlyList<CompletionItem> Items => _items;
     public int SelectedIndex => _selected;
     public bool IsOpen => IsVisible;
+    /// <summary>Label of the highlighted row, or null when closed / empty.</summary>
+    public string? SelectedLabel => _selected >= 0 && _selected < _items.Count ? _items[_selected].Label : null;
 
     /// <summary>Rótulo acessível do tipo da sugestão (pt-BR).</summary>
     public static string KindName(CompletionKind kind) => kind switch
@@ -67,12 +69,21 @@ public sealed class CodeCompletionPopup : Border
         _ => "símbolo",
     };
 
-    public void Open(IReadOnlyList<CompletionItem> items, Action<CompletionItem> accept, Action close)
+    /// <param name="keepLabel">When refreshing, keep the highlight on this label if it is still present.</param>
+    public void Open(IReadOnlyList<CompletionItem> items, Action<CompletionItem> accept, Action close, string? keepLabel = null)
     {
         _accept = accept;
         _close = close;
         _items = items;
-        _selected = items.Count > 0 ? 0 : -1;
+        _selected = -1;
+        if (keepLabel is { } keep)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (items[i].Label == keep) { _selected = i; break; }
+            }
+        }
+        if (_selected < 0) _selected = items.Count > 0 ? 0 : -1;
         Rebuild();
         IsVisible = items.Count > 0;
     }
