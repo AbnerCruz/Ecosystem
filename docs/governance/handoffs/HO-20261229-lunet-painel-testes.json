@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-painel-testes-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
-  "pr": null,
+  "commit": "d7a06c94f1d709dc2b4a080d0f8706f5522f95b3",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1290",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/TestsView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
