@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-autocompletar-atualiza-lista",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T17:45:35Z",
+  "agent": {
+    "id": "cursor-doug-lunet-autocompletar-atualiza-lista",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-536",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-autocompletar-atualiza-lista-20261229",
+  "base_commit": "e84e7fb072d4dc0ea4b81999e6b9374bc368dc91",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CodeCompletionPopup.cs",
+    "apps/lunet2d/tests/Lunet.Tests/CodeCompletionTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-autocompletar-ctrl-espaco.json",
+    "docs/governance/handoffs/HO-20261229-lunet-autocompletar-atualiza-lista.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: com a lista aberta, digitar disparava TextChanged antes do caret final do Replace; a sugestão aceita usava ReplaceStart/ReplaceLength obsoletos e deixava o prefixo digitado no texto.",
+    "FATO OBSERVADO: DocumentEditor mantém CompletionAnchor; OnCompletionContextChanged (post Input) refiltra via SuggestCodeAsync(refresh) enquanto StillInCompletionWord, e fecha se o caret sai da palavra ou a seleção escapa do trecho. ApplyCompletion sempre substitui MethodCatalog.WordBefore no caret atual.",
+    "FATO OBSERVADO: CodeCompletionPopup.Open preserva o rótulo selecionado no refresh (keepLabel). task_id do handoff HO-20261229-lunet-autocompletar-ctrl-espaco corrigido de LUN-1290 para LUNET-536.",
+    "FATO OBSERVADO: CodeCompletionTests cobre digitar com lista aberta (refiltro), aceitar após digitar (sem prefixo residual) e mover o caret para fora (fecha).",
+    "INFERÊNCIA: o flake isolado StudioSaveAllTests(physics) na suíte completa não reproduziu ao reexecutar e não toca estes arquivos.",
+    "PROPOSTA: nenhuma mudança de governança; routine."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1717, failed 0, succeeded 1717 (9 CodeCompletionTests). SDK 10.0.405."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Digitação real com teclado físico/IME e fechamento por toque fora da palavra não foram validados neste host.",
+    "FATO OBSERVADO: na suíte completa, StudioSaveAllTests.EveryStudio_IsPersistedBySaveAll_AndNotRewrittenWhenClean(physics) falhou uma vez com lixo em Game.cs de outro teste e passou na reexecução isolada; não é regressão deste PR."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/handoffs/HO-20261229-lunet-autocompletar-ctrl-espaco.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mesma autoridade de completions (CodeAnalyzer/EditorAssistant); âncora só na sessão da lista aberta."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sem Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-autocompletar-atualiza-lista com base_commit e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, ADD-0035/0036 e schema de handoff lidos diretamente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e gates registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-completion-live-refilter",
+      "status": "product-specific",
+      "rationale": "Correção local do popup de completions do Lunet; sem segundo consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Correção de UX do editor Lunet + ajuste de task_id no handoff anterior; não altera extreme/governança/assinatura/estágio."
+  }
+}

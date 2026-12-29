@@ -189,4 +189,99 @@ public sealed class CodeCompletionTests
         Assert.Equal("propriedade", CodeCompletionPopup.KindName(CompletionKind.Property));
         Assert.Equal("classe", CodeCompletionPopup.KindName(CompletionKind.Class));
     }
+
+    [Fact]
+    public void Typing_WithListOpen_RefiltersSuggestions()
+    {
+        var root = NewRoot();
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (window, _, editor, code) = OpenEditor(root);
+                code.Text = "using Lunet;\nusing Lunet.Graphics;\npublic sealed class G : Game\n{\n    SpriteBatch b = null!;\n    void M() { b. }\n}\n";
+                code.Caret = code.Text.IndexOf("b.", StringComparison.Ordinal) + 2;
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                Assert.True(editor.CompletionItems.Count > 1);
+
+                var at = code.Caret;
+                code.Replace(at, at, "Dr", at + 2);
+                WaitUntil(() => editor.IsCompletionOpen
+                    && editor.CompletionItems.Any(c => c.Label == "Draw")
+                    && editor.CompletionItems.All(c => c.Label.Contains("Dr", StringComparison.OrdinalIgnoreCase)));
+                Assert.Contains(editor.CompletionItems, c => c.Label == "Draw");
+                Assert.All(editor.CompletionItems, c => Assert.Contains("Dr", c.Label, StringComparison.OrdinalIgnoreCase));
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Fact]
+    public void Accept_AfterTyping_ReplacesCurrentPrefixOnly()
+    {
+        var root = NewRoot();
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (window, _, editor, code) = OpenEditor(root);
+                code.Text = "using Lunet;\nusing Lunet.Graphics;\npublic sealed class G : Game\n{\n    SpriteBatch b = null!;\n    void M() { b. }\n}\n";
+                code.Caret = code.Text.IndexOf("b.", StringComparison.Ordinal) + 2;
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+
+                var at = code.Caret;
+                code.Replace(at, at, "Dr", at + 2);
+                WaitUntil(() => editor.IsCompletionOpen && editor.CompletionItems.Any(c => c.Label == "Draw"));
+                while (editor.CompletionItems[editor.CompletionSelectedIndex].Label != "Draw")
+                    Assert.True(editor.MoveCompletionSelection(+1));
+                Assert.True(editor.AcceptSelectedCompletion());
+                Assert.False(editor.IsCompletionOpen);
+                Assert.Contains("b.Draw()", code.Text);
+                Assert.DoesNotContain("b.DrDraw", code.Text);
+                Assert.DoesNotContain("b.DrawDr", code.Text);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Fact]
+    public void MovingCaretOutsideWord_ClosesCompletionList()
+    {
+        var root = NewRoot();
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (window, _, editor, code) = OpenEditor(root);
+                code.Text = "using Lunet;\nusing Lunet.Graphics;\npublic sealed class G : Game\n{\n    SpriteBatch b = null!;\n    void M() { b.Dr }\n}\n";
+                code.Caret = code.Text.IndexOf("b.Dr", StringComparison.Ordinal) + 4;
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                Assert.True(editor.CompletionAnchor >= 0);
+
+                // Leave the identifier: caret before the member access.
+                code.Caret = code.Text.IndexOf("b.", StringComparison.Ordinal);
+                WaitUntil(() => !editor.IsCompletionOpen);
+                Assert.False(editor.IsCompletionOpen);
+                Assert.Equal(-1, editor.CompletionAnchor);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    private static void WaitUntil(Func<bool> ready)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!ready() && DateTime.UtcNow < deadline)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+        Assert.True(ready(), "condition did not become true");
+    }
 }
