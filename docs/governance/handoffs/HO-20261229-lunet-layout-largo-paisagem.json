@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-layout-largo-paisagem-20261229",
   "base_commit": "085e76378f3e3ff474c598c294f757fd9bd7dd10",
-  "commit": null,
+  "commit": "14996d24921d003c9cdc8cf7c245b93df0947f16",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
@@ -53,7 +53,7 @@
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Aguardando handoff no commit; revalidado após commit (gate=ok, criticality=routine)."
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; handoff HO-20261229-lunet-layout-largo-paisagem."
     }
   ],
   "known_issues": [
