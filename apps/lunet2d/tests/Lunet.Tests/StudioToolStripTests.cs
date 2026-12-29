@@ -177,6 +177,37 @@ public sealed class StudioToolStripTests
         Assert.Equal(rows, data.Table.Rows.Count);
         Click(Find(record, "RemoveRecord"));
         Assert.Equal(rows - 1, data.Table.Rows.Count);
+        studios.Back();
+
+        var particles = studios.NewParticles();
+        Settle(window);
+        var transport = Find(particles, "ParticlePause").GetLogicalAncestors().OfType<Border>().First();
+        AssertNoClipOrOverlap(transport.GetLogicalDescendants().OfType<Button>(), window, width);
+    });
+
+    [Theory]
+    [InlineData(TextScaleHost.MinLogicalWidth)]
+    [InlineData(360)]
+    [InlineData(StudioToolStrip.CompactMaxWidth)]
+    public void WrappingStudios_KeepTheirActionsOnScreen(double width) => WithStorage(storage =>
+    {
+        Control[] studios =
+        [
+            new AtlasStudioView(storage, AtlasStudioView.NewPath(storage), () => { }),
+            new ModuleStudioView(storage, ModuleStudioView.NewPath(storage), () => { }, null),
+            new ShaderStudioView(storage, ShaderStudioView.NewPath(storage), () => { }),
+            new VectorStudioView(storage, VectorStudioView.NewPath(storage), () => { }),
+        ];
+        foreach (var view in studios)
+        {
+            var window = Show(view, width);
+            var rows = view.GetLogicalDescendants().OfType<WrapPanel>()
+                .Select(p => p.Children.OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList())
+                .Where(r => r.Count > 0).ToList();
+            Assert.NotEmpty(rows);
+            foreach (var row in rows) AssertNoClipOrOverlap(row, window, width);
+            window.Close();
+        }
     });
 
     [Theory]
