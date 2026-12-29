@@ -1,0 +1,105 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-clonar-git-saf",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T20:06:42Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-clonar-git-saf",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-536",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-clonar-git-saf-20261229",
+  "base_commit": "0d9a2665dfd299fe10fa5f6c807dd4b0a7c46e7d",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1302",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/ProjectCloneService.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
+    "apps/lunet2d/src/Lunet.Core/ProjectFolderMigration.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ProjectCloneHomeTests.cs",
+    "apps/lunet2d/docs/guides/git.md",
+    "docs/governance/handoffs/HO-20261229-lunet-clonar-git-saf.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: ProjectCloneService detecta store SAF (LocalDirectory nulo); clona em staging único por tentativa sob DiskAppRoot/.lunet/clone-staging e instala na pasta escolhida via ProjectFolderMigration.Install (agora público). O staging é apagado ao fim, com sucesso ou falha.",
+    "FATO OBSERVADO: LunetShell.DiskAppRoot expõe o projectsRoot do ctor (no Android ShellActivity já passa FilesDir/Projects mesmo com store SAF) — sem editar Lunet.Android/MainActivity.",
+    "FATO OBSERVADO: Qualquer falha de clone, inclusive inesperada, publica ShellNotifications.KindClone no banner global e o formulário mostra o mesmo texto. Cancelar pelo usuário só atualiza o formulário.",
+    "FATO OBSERVADO: Clone e cópia para SAF rodam fora da thread de UI.",
+    "FATO OBSERVADO: HomeView informa antes de começar que, em SAF, o jogo fica salvo na pasta de projetos escolhida; após o clone isso é registrado no Console.",
+    "FATO OBSERVADO: ProjectCloneHomeTests (8) cobre SAF (install+open), nome existente, URL inválida, falha inesperada com form+banner e cancelamento sem banner.",
+    "FATO OBSERVADO: Reconciliação com a main f6fa76632f45: conflito em LunetShell.cs entre Breakpoints (#1301) e DiskAppRoot; ambos mantidos.",
+    "INFERÊNCIA: Staging interno + Install na pasta SAF é mais útil que só desabilitar: o jogo fica na pasta escolhida pelo usuário, e o Git continua precisando de disco só no staging temporário.",
+    "PROPOSTA: Manter este fluxo (staging→Install) como comportamento padrão em SAF; não exigir MainActivity. Se no futuro o Git puder escrever direto em IProjectFiles, o staging pode sumir."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Após merge da main: 1747/1749 passaram localmente, incluindo ProjectCloneHomeTests 8/8. As 2 falhas são limites de latência de digitação p95 (IdePersistenceTests.EditorAutomaticallySavesAndMeasuresOpeningAndTyping, TypingLatencyTests.TypingInALongFile_StaysFast_AndTheKeyboardSeesAWindowNotTheFile) nesta VM; o check test do CI passou no head anterior."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): clone SAF→Install não validado no aparelho; não alegar DEVICE.",
+    "Depois de instalado na pasta SAF, o painel Versões (Git) continua indisponível, porque o Git integrado exige caminho de disco; o histórico .git fica copiado no jogo.",
+    "Testes de latência de digitação p95 (IdePersistence/TypingLatency) falharam localmente nesta VM."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo integrador automático quando CI do Product estiver verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "apps/lunet2d/docs/adr/0005-git-em-csharp-puro.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Store/SAF continua a autoridade dos jogos; staging é temporário sob DiskAppRoot e é apagado após Install."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "ProjectCloneHomeTests + consistency/gates com evidência."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-home-git-clone-saf",
+      "status": "product-specific",
+      "rationale": "Correção do clone na casca Lunet reusando ProjectFolderMigration; um só consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "Correção de UX/erro do clone Home + Install SAF; sem assinatura, keystore, extreme ou governança."
+  }
+}

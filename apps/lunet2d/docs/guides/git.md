@@ -21,3 +21,13 @@ Crie um ramo para experimentar sem medo: **Ramos → Novo ramo…**. Troque de r
 Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, o Pull para e avisa; resolva o conflito em outro cliente Git.
 
 Para baixar um projeto existente, use **Clonar do Git…** na Home da casca (ao lado de Novo jogo; também no fluxo Novo jogo). Informe a URL, a pasta de destino (padrão: pasta de projetos do app) e, se precisar, a conta Git. O repositório precisa ter o `lunet.json` na raiz.
+
+Se a pasta de jogos for uma pasta escolhida no Android sem caminho de disco (SAF), o Lunet clona numa pasta interna temporária e copia o jogo para a pasta escolhida — o Git precisa de disco. Qualquer falha aparece no formulário e no banner de erro no topo.
+
+## Linhas, reverter e descartar no painel Versões
+
+No painel **Versões (Git)** da casca, **Linha atual** mostra a linha em uso. Toque em **Linhas · criar ou trocar** para ver as linhas locais, trocar de linha ou criar uma nova a partir da atual. Se houver alterações ainda não salvas em uma versão, a troca para e oferece **Salvar versão antes** ou **Cancelar**.
+
+Abra uma versão do histórico e toque em **Reverter esta versão**. Depois da confirmação, o Lunet cria uma versão nova que desfaz aquelas mudanças, sem apagar o histórico. Se os mesmos arquivos mudaram depois, o revert é cancelado e o motivo aparece no banner de erro.
+
+Abra um arquivo em **Mudanças** e toque em **Descartar alterações**. Depois da confirmação, o arquivo volta ao que estava na última versão.
