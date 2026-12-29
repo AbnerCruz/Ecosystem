@@ -9,15 +9,15 @@ using Lunet.Editor;
 namespace Lunet.Client.Views;
 
 /// <summary>
-/// Tooltip de símbolo do editor (hover ~500 ms no desktop, toque longo / «Info do símbolo»): assinatura Roslyn e
-/// resumo XML-doc quando existir. Sem rede. Nome estável para a jornada do CI.
+/// Tooltip de símbolo do editor (hover do mouse ou «Info do símbolo»): assinatura Roslyn e resumo XML-doc quando
+/// existir. Não recebe foco nem toque.
 /// </summary>
 public sealed class CodeHoverPopup : Border
 {
     private readonly TextBlock _signature = new()
     {
         FontFamily = LunetTokens.MonoFont,
-        FontSize = LunetTokens.Type.Callout,
+        FontSize = LunetTokens.Type.Label,
         Foreground = LunetTokens.Brush(LunetTokens.Color.Code),
         TextWrapping = TextWrapping.Wrap,
     };
@@ -35,17 +35,18 @@ public sealed class CodeHoverPopup : Border
         IsVisible = false;
         Focusable = false;
         IsHitTestVisible = false;
+        ClipToBounds = true;
         Name = "CodeHoverPopup";
         AutomationProperties.SetName(this, "Informação do símbolo");
+        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
         Background = LunetTokens.Brush(LunetTokens.Color.SurfaceOverlay);
         BorderBrush = LunetTokens.Brush(LunetTokens.Color.BorderStrong);
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(LunetTokens.Radius.M);
         MaxWidth = 420;
-        Padding = new Thickness(LunetTokens.Space.S);
+        Padding = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs);
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;
-        Margin = new Thickness(LunetTokens.Space.S);
         Child = new StackPanel { Children = { _signature, _docs } };
     }
 
@@ -53,22 +54,13 @@ public sealed class CodeHoverPopup : Border
     public string? SignatureText => IsVisible ? _signature.Text : null;
     public string? DocumentationText => IsVisible && _docs.IsVisible ? _docs.Text : null;
 
-    public void Show(HoverInfo info, Thickness? margin = null)
+    public void Show(HoverInfo info)
     {
         _signature.Text = info.Signature;
-        if (string.IsNullOrWhiteSpace(info.Documentation))
-        {
-            _docs.Text = "";
-            _docs.IsVisible = false;
-        }
-        else
-        {
-            _docs.Text = info.Documentation;
-            _docs.IsVisible = true;
-        }
-        if (margin is { } m) Margin = m;
+        _docs.Text = info.Documentation ?? "";
+        _docs.IsVisible = !string.IsNullOrWhiteSpace(info.Documentation);
+        AutomationProperties.SetHelpText(this, _docs.IsVisible ? info.Signature + ". " + info.Documentation : info.Signature);
         IsVisible = true;
-        AutomationProperties.SetHelpText(this, info.Documentation ?? info.Kind);
     }
 
     public bool Close()

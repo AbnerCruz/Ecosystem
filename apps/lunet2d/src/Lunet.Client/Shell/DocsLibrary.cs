@@ -13,6 +13,26 @@ public static class DocsLibrary
     /// <summary>A browser with its own history over the shared, loaded documentation.</summary>
     public static DocumentationBrowser NewBrowser() => Shared.Value.NewNavigation();
 
+    /// <summary>The XML-doc summary of an API symbol (Roslyn documentation id), or null. May load: call off the UI thread.</summary>
+    public static string? SummaryOf(string documentationId) => Summaries.Value.GetValueOrDefault(documentationId);
+
+    // Its own index: ApiDocumentation builds its index lazily and is read on the UI thread.
+    private static readonly Lazy<Dictionary<string, string>> Summaries = new(() =>
+    {
+        var index = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Add(string id, string? summary)
+        {
+            var plain = (summary ?? "").Replace("`", "", StringComparison.Ordinal).Trim();
+            if (plain.Length > 0) index[id] = plain;
+        }
+        foreach (var type in Shared.Value.Api.Types)
+        {
+            Add(type.Id, type.Summary);
+            foreach (var member in type.Members) Add(member.Id, member.Summary);
+        }
+        return index;
+    }, LazyThreadSafetyMode.ExecutionAndPublication);
+
     /// <summary>Loads the documentation in the background (it is a few MB of JSON), so the first open is instant.</summary>
     public static Task WarmUpAsync() => Task.Run(() => _ = Shared.Value);
 

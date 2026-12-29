@@ -8,7 +8,6 @@ using Lunet.Client.Shell;
 using Lunet.Client.Ui;
 using Avalonia.Threading;
 using Lunet.Core;
-using Lunet.Editor;
 
 namespace Lunet.Client.Views;
 
@@ -17,7 +16,7 @@ namespace Lunet.Client.Views;
 /// highlighting — LUNET-537 D1) and typed with the Lunet keyboard; notes use a text field with the system keyboard.
 /// Saving is verified: the text is read back after writing.
 /// </summary>
-public sealed class DocumentEditor : UserControl
+public sealed partial class DocumentEditor : UserControl
 {
     private readonly LunetShell _shell;
     private readonly WorkspaceTab _tab;
@@ -66,18 +65,11 @@ public sealed class DocumentEditor : UserControl
             code.TextChanged += () =>
             {
                 _analysis?.Cancel();
-                // Dismiss hover without allocating: only cancel an in-flight lookup / open tip / dwell timer.
-                if (_hover is not null || IsHoverOpen || _hoverDelay.IsEnabled || _longPress.IsEnabled)
-                    CloseHover();
+                DismissHover();
                 _analysisDelay.Stop();
                 _analysisDelay.Start();
                 if (KeyboardVisible) _keyboard?.TextChanged();
-                // Close as soon as the edit leaves the completion word (gap from #1300); otherwise refilter.
-                if (IsCompletionOpen)
-                {
-                    if (!StillInCompletionWord(code)) CloseCompletion();
-                    else OnCompletionContextChanged();
-                }
+                if (IsCompletionOpen) OnCompletionContextChanged();
             };
             code.BreakpointToggled += line => ToggleBreakpoint(line);
             code.DocumentEditing += OnCodeEditing;
@@ -435,6 +427,7 @@ public sealed class DocumentEditor : UserControl
 
     private void ApplyDocument(string? path, string? disk, AutosaveJournal.Draft? draft)
     {
+        CloseHover();
         OpenPath = path;
         _saved = disk;
         _recoveryBase = null;
@@ -822,8 +815,11 @@ public sealed class DocumentEditor : UserControl
             Add(add);
             if (OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) == true)
             {
-                var info = LunetUi.Button("Info do símbolo", ButtonKind.Secondary, LunetIcons.Inspector, () => { _fileMenu = false; _ = ShowSymbolInfoAsync(); });
+                var info = LunetUi.Button("Info do símbolo", ButtonKind.Secondary, LunetIcons.Inspector, () => { _fileMenu = false; Rebuild(); _ = ShowSymbolInfoAsync(); });
                 info.Name = "ShowSymbolInfo";
+                info.MinHeight = LunetTokens.MinTouch;
+                info.MinWidth = LunetTokens.MinTouch;
+                AutomationProperties.SetName(info, "Info do símbolo");
                 Add(info);
             }
         }
@@ -1410,33 +1406,13 @@ public sealed class DocumentEditor : UserControl
     private readonly StackPanel _chrome = new();
     private readonly ContentControl _empty = new() { IsVisible = false };
     private readonly CodeCompletionPopup _completion = new();
-    private readonly CodeHoverPopup _hoverPopup = new();
     private bool _completionKeysHooked;
-    private bool _hoverHooked;
     private int _suggestGeneration;
-    private int _hoverGeneration;
-    private CancellationTokenSource? _hover;
-    private readonly DispatcherTimer _hoverDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private readonly DispatcherTimer _longPress = new() { Interval = KeyboardLayout.LongPress };
-    private int _hoverOffset = -1;
-    private Point _hoverPointer;
-    private bool _hoverIsMouse;
-    private Point _pressAt;
-    private int _pressOffset = -1;
     /// <summary>Start of the identifier (or empty prefix) the open list is tied to; −1 when closed.</summary>
     private int _completionAnchor = -1;
 
     /// <summary>True when the Ctrl+Space / «Sugerir código» list is on screen.</summary>
     public bool IsCompletionOpen => _completion.IsOpen;
-
-    /// <summary>True when the symbol hover / «Info do símbolo» tooltip is on screen.</summary>
-    public bool IsHoverOpen => _hoverPopup.IsOpen;
-
-    /// <summary>Signature text shown in the hover tooltip (tests).</summary>
-    public string? HoverSignature => _hoverPopup.SignatureText;
-
-    /// <summary>XML-doc summary shown in the hover tooltip, or null (tests).</summary>
-    public string? HoverDocumentation => _hoverPopup.DocumentationText;
 
     /// <summary>The items shown in the completion list (empty when closed).</summary>
     public IReadOnlyList<Lunet.Editor.CompletionItem> CompletionItems => _completion.Items;
@@ -1495,6 +1471,7 @@ public sealed class DocumentEditor : UserControl
             return;
         }
         _completionAnchor = anchor;
+        CloseHover();
         EnsureFrame();
         HookCompletionKeys(code);
         _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { _completionAnchor = -1; }, keep);
@@ -1506,154 +1483,6 @@ public sealed class DocumentEditor : UserControl
         _suggestGeneration++;
         _completionAnchor = -1;
         return _completion.Close();
-    }
-
-    /// <summary>Closes the symbol tooltip. True when it was open.</summary>
-    public bool CloseHover()
-    {
-        _hoverGeneration++;
-        _hover?.Cancel();
-        _hoverDelay.Stop();
-        _longPress.Stop();
-        return _hoverPopup.Close();
-    }
-
-    /// <summary>
-    /// Shows symbol info at the caret (palette / menu «Info do símbolo», Ctrl+I, long-press). Uses the same Roslyn
-    /// service as completions. No-op when not on a C# identifier.
-    /// </summary>
-    public Task ShowSymbolInfoAsync() => ShowHoverAtAsync(force: true);
-
-    private void HookHover(CodeSurface code)
-    {
-        if (_hoverHooked) return;
-        _hoverHooked = true;
-        _hoverDelay.Tick += (_, _) =>
-        {
-            _hoverDelay.Stop();
-            if (_hoverIsMouse && _hoverOffset >= 0) _ = ShowHoverAtAsync(offset: _hoverOffset, pointer: _hoverPointer);
-        };
-        _longPress.Tick += (_, _) =>
-        {
-            _longPress.Stop();
-            if (_pressOffset >= 0) _ = ShowHoverAtAsync(offset: _pressOffset, force: true);
-        };
-        var area = code.Editor.TextArea;
-        area.AddHandler(InputElement.PointerMovedEvent, OnHoverPointerMoved, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-        area.AddHandler(InputElement.PointerExitedEvent, (_, _) => { _hoverDelay.Stop(); _longPress.Stop(); CloseHover(); }, Avalonia.Interactivity.RoutingStrategies.Bubble);
-        area.AddHandler(InputElement.PointerPressedEvent, OnHoverPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
-        area.AddHandler(InputElement.PointerReleasedEvent, (_, _) => _longPress.Stop(), Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-        area.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => _longPress.Stop(), Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-        code.Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => CloseHover();
-        code.Editor.TextArea.Caret.PositionChanged += (_, _) => { if (IsHoverOpen) CloseHover(); };
-    }
-
-    private void OnHoverPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_surface is not CodeSurface code) return;
-        var point = e.GetCurrentPoint(code.Editor.TextArea.TextView);
-        if (e.Pointer.Type != PointerType.Mouse)
-        {
-            // Finger moved: cancel long-press (scroll / drag).
-            if (_longPress.IsEnabled && (Math.Abs(point.Position.X - _pressAt.X) > TouchTap.Slop || Math.Abs(point.Position.Y - _pressAt.Y) > TouchTap.Slop))
-                _longPress.Stop();
-            return;
-        }
-        _hoverIsMouse = true;
-        var offset = OffsetAt(code, point.Position);
-        if (offset != _hoverOffset)
-        {
-            CloseHover();
-            _hoverOffset = offset;
-            _hoverPointer = point.Position;
-            if (offset >= 0 && OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                _hoverDelay.Stop();
-                _hoverDelay.Start();
-            }
-        }
-        else _hoverPointer = point.Position;
-    }
-
-    private void OnHoverPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (_surface is not CodeSurface code) return;
-        CloseHover();
-        if (e.Pointer.Type == PointerType.Mouse) return; // mouse uses dwell hover
-        var view = code.Editor.TextArea.TextView;
-        _pressAt = e.GetPosition(view);
-        _pressOffset = OffsetAt(code, _pressAt);
-        if (_pressOffset < 0 || OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) != true) return;
-        _longPress.Stop();
-        _longPress.Start();
-    }
-
-    private static int OffsetAt(CodeSurface code, Point position)
-    {
-        var view = code.Editor.TextArea.TextView;
-        if (view.GetPosition(position) is not { } pos) return -1;
-        var line = Math.Clamp(pos.Line, 1, code.Editor.Document.LineCount);
-        var docLine = code.Editor.Document.GetLineByNumber(line);
-        var col = Math.Max(0, pos.Column - 1);
-        return Math.Min(docLine.Offset + col, docLine.EndOffset);
-    }
-
-    /// <param name="force">True for command / long-press (ignore mouse dwell); uses caret when <paramref name="offset"/> is null.</param>
-    private async Task ShowHoverAtAsync(bool force = false, int? offset = null, Point? pointer = null)
-    {
-        if (_tab != WorkspaceTab.Code || _surface is not CodeSurface code || OpenPath is not { } path) return;
-        if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return;
-        if (_shell.Assistant is not { } assistant) return;
-
-        var at = offset ?? Math.Clamp(code.Caret, 0, code.Text.Length);
-        var generation = ++_hoverGeneration;
-        _hover?.Cancel();
-        var cts = _hover = new CancellationTokenSource();
-        HoverInfo? info;
-        try
-        {
-            info = await assistant.HoverAtAsync(path, code.Text, at, ++_analysisRevision, cts.Token);
-        }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            if (generation == _hoverGeneration && force) _shell.Report("Não foi possível obter o símbolo: " + ex.Message);
-            return;
-        }
-
-        if (generation != _hoverGeneration || cts.IsCancellationRequested || OpenPath != path) return;
-        if (info is null)
-        {
-            CloseHover();
-            if (force) _shell.Report("Coloque o cursor sobre um nome no código.");
-            return;
-        }
-
-        EnsureFrame();
-        Thickness? margin = null;
-        if (pointer is { } p)
-            margin = new Thickness(Math.Max(LunetTokens.Space.S, p.X), Math.Max(LunetTokens.Space.S, p.Y + 18), LunetTokens.Space.S, LunetTokens.Space.S);
-        else if (TryCaretMargin(code, out var caretMargin))
-            margin = caretMargin;
-        _hoverPopup.Show(info, margin);
-    }
-
-    private static bool TryCaretMargin(CodeSurface code, out Thickness margin)
-    {
-        margin = default;
-        try
-        {
-            var area = code.Editor.TextArea;
-            var view = area.TextView;
-            var caret = area.Caret.CalculateCaretRectangle();
-            var topLeft = view.TranslatePoint(new Point(caret.X - view.ScrollOffset.X, caret.Bottom - view.ScrollOffset.Y), view) ?? new Point(caret.X, caret.Bottom);
-            margin = new Thickness(Math.Max(LunetTokens.Space.S, topLeft.X), Math.Max(LunetTokens.Space.S, topLeft.Y + 4), LunetTokens.Space.S, LunetTokens.Space.S);
-            return true;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
-        {
-            return false;
-        }
     }
 
     /// <summary>Accepts the highlighted completion (Enter/Tab). True when something was inserted.</summary>
@@ -1710,6 +1539,16 @@ public sealed class DocumentEditor : UserControl
         {
             if (IsCompletionOpen) OnCompletionContextChanged();
         };
+        code.Editor.Document.Changing += OnCompletionEdit;
+    }
+
+    /// <summary>An edit that starts before or after the current word closes the list.</summary>
+    private void OnCompletionEdit(object? sender, AvaloniaEdit.Document.DocumentChangeEventArgs e)
+    {
+        if (!IsCompletionOpen || _completionAnchor < 0 || sender is not AvaloniaEdit.Document.TextDocument doc) return;
+        var end = Math.Min(_completionAnchor, doc.TextLength);
+        while (end < doc.TextLength && (char.IsLetterOrDigit(doc.GetCharAt(end)) || doc.GetCharAt(end) == '_')) end++;
+        if (e.Offset < _completionAnchor || e.Offset + e.RemovalLength > end) CloseCompletion();
     }
 
     private void OnCompletionKeyDown(object? sender, KeyEventArgs e)

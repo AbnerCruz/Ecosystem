@@ -61,16 +61,19 @@ public sealed class EditorAssistant
         });
 
     /// <summary>
-    /// Signature/type under <paramref name="position"/> (mouse hover / long-press / «Info do símbolo»). Runs off
-    /// the UI thread; pass a token so typing cancels a stale lookup.
+    /// Símbolo sob <paramref name="position"/> (hover / «Info do símbolo»), fora da thread de UI. Com
+    /// <paramref name="atCaret"/>, o cursor logo depois do identificador também vale.
     /// </summary>
-    public Task<HoverInfo?> HoverAtAsync(string path, string text, int position, long revision, CancellationToken token) =>
+    public Task<HoverInfo?> HoverAtAsync(string path, string text, int position, long revision, CancellationToken token, bool atCaret = false) =>
         RunAsync(a =>
         {
             token.ThrowIfCancellationRequested();
             UpdateSnapshot(path, text, revision);
             token.ThrowIfCancellationRequested();
-            return a.GetHover(path, position) ?? (position > 0 ? a.GetHover(path, position - 1) : null);
+            var info = a.GetHoverAt(path, position, token);
+            if (info is null && atCaret && position > 0) info = a.GetHoverAt(path, position - 1, token);
+            token.ThrowIfCancellationRequested();
+            return info;
         });
 
     public void UpdateSnapshot(string path, string text, long revision)

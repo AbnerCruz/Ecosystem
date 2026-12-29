@@ -133,49 +133,64 @@ public sealed partial class CodeAnalyzer
             .ToList();
     }
 
-    public HoverInfo? GetHover(string path, int position)
+    public HoverInfo? GetHover(string path, int position) => Hover(path, position, false, default);
+
+    /// <summary>
+    /// Símbolo exatamente no caractere <paramref name="position"/>, com o resumo XML-doc. Espaços e comentários
+    /// devolvem nulo.
+    /// </summary>
+    public HoverInfo? GetHoverAt(string path, int position, CancellationToken cancellation) => Hover(path, position, true, cancellation);
+
+    private HoverInfo? Hover(string path, int position, bool exact, CancellationToken cancellation)
     {
         if (!_trees.TryGetValue(path, out var tree)) return null;
-        // Whitespace / comments / punctuation: FindToken still returns a nearby token; only identifiers and
-        // predefined types (int, void, …) are hoverable — never space, operators, or comment trivia.
-        var clamped = Math.Clamp(position, 0, Math.Max(0, tree.Length - 1));
-        if (tree.Length == 0) return null;
-        var root = tree.GetRoot();
-        var trivia = root.FindTrivia(clamped);
-        if (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
-            || trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
-        {
-            if (clamped >= trivia.SpanStart && clamped < trivia.Span.End) return null;
-        }
-        var token = root.FindToken(clamped);
-        if (clamped < token.SpanStart || clamped >= token.Span.End) return null; // in trivia/gap between tokens
+        if (exact && (position < 0 || position >= tree.Length)) return null;
+        var token = tree.GetRoot(cancellation).FindToken(Math.Clamp(position, 0, Math.Max(0, tree.Length - 1)));
+        if (exact && !token.Span.Contains(position)) return null;
         if (!token.IsKind(SyntaxKind.IdentifierToken) && !SyntaxFacts.IsPredefinedType(token.Kind())) return null;
         var model = _compilation.GetSemanticModel(tree);
         var node = token.Parent;
         if (node is null) return null;
-        var symbol = model.GetSymbolInfo(node).Symbol ?? model.GetDeclaredSymbol(node);
+        var symbol = model.GetSymbolInfo(node, cancellation).Symbol ?? model.GetDeclaredSymbol(node, cancellation);
         if (symbol is null) return null;
         var signature = symbol.ToMinimalDisplayString(model, token.SpanStart);
         return new HoverInfo(signature, symbol.Kind.ToString(), token.SpanStart, token.Span.Length,
-            symbol.OriginalDefinition.GetDocumentationCommentId(), DocumentationSummary(symbol));
+            symbol.OriginalDefinition.GetDocumentationCommentId(), exact ? DocumentationSummary(symbol, cancellation) : null);
     }
 
-    /// <summary>First sentence-ready plain text from the symbol's <c>&lt;summary&gt;</c>, or null.</summary>
-    private static string? DocumentationSummary(ISymbol symbol)
+    /// <summary>Texto simples do <c>&lt;summary&gt;</c> do símbolo, ou nulo quando não há.</summary>
+    private static string? DocumentationSummary(ISymbol symbol, CancellationToken cancellation)
     {
-        var xml = symbol.GetDocumentationCommentXml(expandIncludes: true);
+        var xml = symbol.OriginalDefinition.GetDocumentationCommentXml(expandIncludes: true, cancellationToken: cancellation);
         if (string.IsNullOrWhiteSpace(xml)) return null;
-        const string open = "<summary>", close = "</summary>";
-        var start = xml.IndexOf(open, StringComparison.OrdinalIgnoreCase);
-        if (start < 0) return null;
-        start += open.Length;
-        var end = xml.IndexOf(close, start, StringComparison.OrdinalIgnoreCase);
-        if (end < 0) return null;
-        var raw = xml[start..end];
-        var plain = System.Text.RegularExpressions.Regex.Replace(raw, "<[^>]+>", " ");
-        plain = System.Net.WebUtility.HtmlDecode(plain);
-        plain = System.Text.RegularExpressions.Regex.Replace(plain, @"\s+", " ").Trim();
+        System.Xml.Linq.XElement? summary;
+        try { summary = System.Xml.Linq.XElement.Parse("<doc>" + xml + "</doc>").Descendants("summary").FirstOrDefault(); }
+        catch (System.Xml.XmlException) { return null; }
+        if (summary is null) return null;
+        var builder = new System.Text.StringBuilder();
+        AppendDoc(builder, summary);
+        var plain = string.Join(' ', builder.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return plain.Length == 0 ? null : plain;
+    }
+
+    private static void AppendDoc(System.Text.StringBuilder builder, System.Xml.Linq.XNode node)
+    {
+        if (node is System.Xml.Linq.XText text) { builder.Append(text.Value); return; }
+        if (node is not System.Xml.Linq.XElement element) return;
+        if (element.IsEmpty)
+        {
+            var reference = (string?)element.Attribute("name") ?? (string?)element.Attribute("langword") ?? (string?)element.Attribute("cref");
+            if (reference is not null)
+            {
+                if (reference.Length > 2 && reference[1] == ':') reference = reference[2..];
+                var paren = reference.IndexOf('(');
+                if (paren >= 0) reference = reference[..paren];
+                builder.Append(reference[(reference.LastIndexOf('.') + 1)..]);
+            }
+            return;
+        }
+        foreach (var child in element.Nodes()) AppendDoc(builder, child);
+        if (element.Name.LocalName is "para" or "item") builder.Append(' ');
     }
 
     /// <summary>Local da definição no código do projeto; nulo para símbolos do framework/BCL.</summary>

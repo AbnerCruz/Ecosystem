@@ -289,12 +289,18 @@ public sealed class CodeCompletionTests
                 Assert.True(editor.IsCompletionOpen);
                 var caretInWord = code.Caret;
 
-                // Edit before the word (document change outside the completion identifier).
-                const string inserted = "// fora\n";
-                code.Editor.Document.Insert(0, inserted);
-                code.Caret = caretInWord + inserted.Length;
+                // An edit after the word leaves the caret inside it, and still closes the list.
+                code.Editor.Document.Insert(code.Text.Length, "// fora\n");
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                WaitUntil(() => !editor.IsCompletionOpen);
+                Assert.Equal(caretInWord, code.Caret);
+                Assert.False(editor.IsCompletionOpen);
+                Assert.Equal(-1, editor.CompletionAnchor);
+
+                // So does an edit before it.
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                code.Editor.Document.Insert(0, " ");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.False(editor.IsCompletionOpen);
                 Assert.Equal(-1, editor.CompletionAnchor);
                 window.Close();
