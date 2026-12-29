@@ -3,12 +3,12 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-layout-paineis-persistido",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T23:01:35Z",
+  "timestamp": "2026-12-29T23:03:30Z",
   "agent": {
     "id": "cursor-doug-lunet-layout-paineis-persistido",
     "kind": "ai-agent"
   },
-  "task_id": "LUNET-560",
+  "task_id": "LUNET-561",
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-layout-paineis-persistido-20261229",
@@ -29,7 +29,7 @@
     "Load ao abrir o jogo; SaveAll/Shutdown/GoHome (só enquanto Level=Workspace, para não zerar o painel no SaveAll do Render da Home); clamp ClampToViewport para 840–1200 e short ≤480; arquivo corrompido → padrão + Report no Console.",
     "Comando «Restaurar layout padrão» na paleta; SizeExpandedColumns/ExpandedSupportHeight respeitam preferências clampadas; regras #1305/#1310 (compacto <840, SupportBeside, ShortHeight) intactas.",
     "Arquivos abertos e aba ativa continuam em .lunet/editor-session.json (já existente).",
-    "task_id LUNET-560 (LUNET-559 em uso no PR #1315 multicursor)."
+    "task_id LUNET-561 (LUNET-560 em uso no PR #1314 git pull conflitos; LUNET-559 no #1315 multicursor)."
   ],
   "verification": [
     {
