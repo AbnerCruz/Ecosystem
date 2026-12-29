@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-studios-salvar-ao-sair",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:50:00Z",
+  "timestamp": "2026-12-29T15:55:00Z",
   "agent": {
     "id": "cursor-doug-lunet-studios-salvar-ao-sair",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "doug/lunet-studios-salvar-ao-sair-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1293",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/ISaveable.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
