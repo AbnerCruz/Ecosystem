@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-editor-multicursor",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T22:48:00Z",
+  "agent": {
+    "id": "cursor-doug-lunet-editor-multicursor",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-559",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-editor-multicursor-20261229",
+  "base_commit": "76864dc89e29f22ccbf3497fdfacd760fc73b301",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/CodeSurface.MultiCursor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TextSurface.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CodeBar.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/tests/Lunet.Tests/MultiCursorSurfaceTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-editor-multicursor.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: MultiCursor já existia em Lunet.Editor e no EditText legado; a casca Avalonia (CodeSurface) só saltava para a próxima ocorrência sem acumular cursores (handoff HO-20261126-lunet-editor-dobras).",
+    "FATO OBSERVADO: CodeSurface.MultiCursor porta o modo multicursor para Lunet.Client (ADD-0036): Alt+clique adiciona caret; Ctrl+D / «Selecionar próxima ocorrência» (menu do arquivo + paleta) acumula; digitar/apagar/colar/setas replicam; Esc limpa extras; edição multicursor desfaz em um passo (Replace direto ou StartContinuedUndoGroup após IME).",
+    "FATO OBSERVADO: Autocompletar e hover continuam só no caret principal (SuggestCodeAsync / Documentação do símbolo usam Caret).",
+    "FATO OBSERVADO: MultiCursorSurfaceTests (4) + MultiCursorTests existentes; TypingLatencyTests e CodeEditor_FoldsRegions_SelectsOccurrences verdes. Sem alterações em MainActivity.* / Lunet.Android.",
+    "PROPOSTA: nenhuma mudança de governança/boundary; routine."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests MultiCursorSurface",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~MultiCursorSurfaceTests → 4/4."
+    },
+    {
+      "check": "Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1767/1768 na primeira passagem (1 flake StudioSaveAllTests physics IsDirty sob carga paralela; reexecução do filtro EveryStudio_IsPersistedBySaveAll → 13/13). TypingLatencyTests e SelectsOccurrences verdes."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <origin/main@76864dc89> --combined-root . --files <diff> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Alt+clique com mouse/trackpad físico, Ctrl+D em teclado Bluetooth, toque no menu «Selecionar próxima ocorrência», IME multicursor e latência percebida no aparelho não foram validados neste host; não apresentar CI/headless como DEVICE.",
+    "FATO OBSERVADO: falhas conhecidas de latência de digitação (TypingLatencyTests p95 sob carga paralela) são flakes de harness; TypingLatencyTests isolado passou e a latência com um cursor só não deve piorar (extras=0 nos hot paths de IME/TextEntering).",
+    "INFERÊNCIA: setas com Shift (estender várias seleções) e «Adicionar cursor acima/abaixo» ficam fora do escopo mínimo deste PR."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar.",
+    "Flakes conhecidos (StudioSaveAll IsDirty sob paralelismo; latência p95): commit vazio para redisparar se aparecerem no CI."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/integration-policy.json",
+    "apps/lunet2d/docs/adr/0003-editor-baseado-em-edittext.md",
+    "docs/architecture/editor-de-texto-avalonia.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma autoridade de edição multicursor: Lunet.Editor.MultiCursor; CodeSurface só adapta à casca Avalonia."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client; sem acoplamento a outros Products."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-editor-multicursor com task_id LUNET-559, base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, ADD-0035/0036, schema de handoff e integration-policy lidos diretamente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes MultiCursorSurface + suíte Lunet.Tests e evidência de comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-code-surface-multicursor",
+      "status": "product-specific",
+      "rationale": "Adaptação Avalonia do MultiCursor já local em Lunet.Editor; sem segundo consumidor real nem extração para platform/."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudança de UX no editor Lunet (Client + testes + handoff); não altera chave de assinatura, portão de integração, estágio, versão nem governança extreme."
+  }
+}

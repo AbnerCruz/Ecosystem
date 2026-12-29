@@ -762,6 +762,12 @@ public sealed class DocumentEditor : UserControl
         Find(_findQuery);
     }
 
+    /// <summary>Adds the next occurrence as another caret (Ctrl+D / «Selecionar próxima ocorrência»).</summary>
+    public bool SelectNextOccurrence() => _surface is CodeSurface code && code.SelectNextOccurrence();
+
+    /// <summary>Leaves multi-cursor mode. True when extra carets were cleared.</summary>
+    public bool ClearExtraCursors() => _surface is CodeSurface code && code.ClearExtraCursors();
+
     /// <summary>Deletes the open file (the game's entry and lunet.json are kept by the project).</summary>
     public void DeleteOpen()
     {
@@ -793,6 +799,14 @@ public sealed class DocumentEditor : UserControl
         var find = LunetUi.Button("Buscar e substituir", ButtonKind.Secondary, LunetIcons.Search, () => { _fileMenu = false; ShowFind(); });
         find.Name = "ShowFind";
         Add(find);
+        if (_tab == WorkspaceTab.Code && _surface is CodeSurface)
+        {
+            var next = LunetUi.Button("Selecionar próxima ocorrência", ButtonKind.Secondary, null, () => { _fileMenu = false; SelectNextOccurrence(); Rebuild(); });
+            next.Name = "SelectNextOccurrence";
+            next.MinHeight = LunetTokens.MinTouch;
+            AutomationProperties.SetName(next, "Selecionar próxima ocorrência");
+            Add(next);
+        }
         if (CanToggleBreakpoint && _surface is CodeSurface bpCode)
         {
             var line = bpCode.CaretLine;

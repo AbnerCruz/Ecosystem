@@ -156,6 +156,7 @@ public sealed class CodeBar : UserControl
     {
         var text = _target.Text;
         if (CodeKeys.Apply(text, _target.SelectionStart, _target.SelectionEnd, symbol) is { } edit) Apply(edit);
+        else if (_target is CodeSurface multi && multi.ExtraCursorCount > 0) multi.MoveCarets(symbol);
         else _target.Caret = CodeKeys.Move(text, _target.Caret, symbol);
     }
 
