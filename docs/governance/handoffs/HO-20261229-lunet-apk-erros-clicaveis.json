@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-apk-erros-clicaveis-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
-  "pr": null,
+  "commit": "cc3aa03a703a16cb78dd12b4d743f476f696a08b",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1289",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
     "apps/lunet2d/tests/Lunet.Tests/ApkBuildErrorsNavigationTests.cs",
