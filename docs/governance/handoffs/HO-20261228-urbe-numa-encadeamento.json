@@ -13,7 +13,7 @@
   "branch": "codex/numa-continuacao-segura",
   "base_commit": "525153d563a34f6ff17b3fa2b7a9a08fd0048105",
   "commit": "ac5d62ed31808bcb82dd8416b0c6ba8f61ba452f",
-  "pr": 1288,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1288",
   "files_changed": [
     ".github/workflows/numa-account-promote.yml",
     ".github/workflows/release-reconcile.yml",
