@@ -38,6 +38,7 @@ public sealed class CodeBar : UserControl
     private readonly MethodCatalog _catalog;
     private readonly Func<IEnumerable<(string Path, string Text)>> _projectSources;
     private readonly Action? _openPalette;
+    private readonly Action? _suggestCode;
     private readonly Action _hide;
     private readonly Action<bool> _systemKeyboard;
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
@@ -52,13 +53,15 @@ public sealed class CodeBar : UserControl
     private Lunet.Editor.CallSignatureHelp? _signature;
 
     /// <param name="systemKeyboard">Turns the system keyboard on (typing) or off (while Métodos is open).</param>
+    /// <param name="suggestCode">Opens the completion list at the caret (Ctrl+Space / «Sugerir código»).</param>
     public CodeBar(ITextSurface target, MethodCatalog catalog, Func<IEnumerable<(string Path, string Text)>> projectSources,
-        Action? openPalette, Action hide, Action<bool> systemKeyboard)
+        Action? openPalette, Action hide, Action<bool> systemKeyboard, Action? suggestCode = null)
     {
         _target = target;
         _catalog = catalog;
         _projectSources = projectSources;
         _openPalette = openPalette;
+        _suggestCode = suggestCode;
         _hide = hide;
         _systemKeyboard = systemKeyboard;
         Focusable = false;
@@ -270,6 +273,7 @@ public sealed class CodeBar : UserControl
         AddText("⇞", "Mover linha para cima", () => Line((t, a, b) => LineOperations.MoveLines(t, a, b, up: true)));
         AddText("⇟", "Mover linha para baixo", () => Line((t, a, b) => LineOperations.MoveLines(t, a, b, up: false)));
         AddText("⌫L", "Apagar linha", () => Line(LineOperations.DeleteLines));
+        if (_suggestCode is { } suggest) Add(LunetIcons.Function, "Sugerir código", suggest);
         if (_openPalette is { } palette) Add(LunetIcons.Search, "Comandos", palette);
     }
 
