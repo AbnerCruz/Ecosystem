@@ -135,15 +135,33 @@ public sealed class WorkspaceView : UserControl
         Rebuild();
     }
 
+    /// <summary>
+    /// Relative path of the last document (or Studio) that failed inside <see cref="SaveAll"/>, or null when the
+    /// last call succeeded. Used by Gerar APK / Exportar ZIP to name the file in the block message.
+    /// </summary>
+    public string? LastSaveFailurePath { get; private set; }
+
     /// <summary>Saves every open document (before running, leaving or closing). Verified write, never memory-only.</summary>
     public bool SaveAll()
     {
+        LastSaveFailurePath = null;
         var codeSaved = _code.Save();
+        if (!codeSaved) LastSaveFailurePath = _code.OpenPath;
         var notesSaved = _notes.Save();
+        if (!notesSaved) LastSaveFailurePath ??= _notes.OpenPath;
         _code.SaveSession();
         _notes.SaveSession();
-        return codeSaved && notesSaved;
+        // Extension point: when ISaveable (PR #1293) is on main, open Studios join this path via TryPersist.
+        var studioSaved = SaveOpenStudioIfSupported();
+        if (!studioSaved && LastSaveFailurePath is null) LastSaveFailurePath = "Studio";
+        return codeSaved && notesSaved && studioSaved;
     }
+
+    /// <summary>
+    /// Persists the open Studio when the casca exposes <c>ISaveable</c>. No-op until that interface lands so this
+    /// branch stays merge-friendly with doug/lunet-studios-salvar-ao-sair (#1293).
+    /// </summary>
+    private bool SaveOpenStudioIfSupported() => true;
 
     internal async Task<bool> SaveEditorBuffersAsync(LunetProject project)
     {

@@ -407,10 +407,17 @@ public sealed class LunetShell : UserControl
         return project.Name;
     }
 
-    /// <summary>Writes a game as a ZIP (the same format as the previous screens and the importer). The open game is saved first.</summary>
+    /// <summary>
+    /// Writes a game as a ZIP (the same format as the previous screens and the importer).
+    /// The open game is saved first; a failed save blocks the export (nothing is written) with a clear pt-BR message.
+    /// </summary>
     public void ExportProjectZip(string name, Stream destination)
     {
-        if (State.Project == name) _workspaceViewOrNull?.SaveAll();
+        if (State.Project == name && _workspaceViewOrNull is { } workspace)
+        {
+            if (!workspace.SaveAll())
+                throw new Lunet.Core.ProjectException(ExportSaveGuard.BlockedMessage(workspace.LastSaveFailurePath));
+        }
         Workspace.Store.Open(name).ExportZip(destination);
     }
 
