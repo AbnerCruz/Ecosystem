@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "doug/lunet-git-pull-conflito-20261229",
   "base_commit": "033f8bd6aebdff0cb2172ee0325d270e8a33add1",
-  "commit": "3eccb5521cc7cfad385741426dc5994a810f6e2a",
-  "pr": "PENDING",
+  "commit": "5bccb29fee1973127fbc2b25600f9d2e2e97b44a",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1314",
   "files_changed": [
     "apps/lunet2d/VERSION",
     "apps/lunet2d/VERSION_CODE",
@@ -43,28 +43,28 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter Git/Pull",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "3eccb5521cc7cfad385741426dc5994a810f6e2a",
+      "tested_commit": "5bccb29fee1973127fbc2b25600f9d2e2e97b44a",
       "evidence": "Filtro GitTests|GitRemoteTests|Versions_Pull → 24/24. Inclui pull limpo, dirty bloqueado, conflito texto minha/servidor/manual, conclusão bloqueada com marcadores, cancelar merge, conflito binário; UI a 320 e 1280 dp."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "3eccb5521cc7cfad385741426dc5994a810f6e2a",
+      "tested_commit": "5bccb29fee1973127fbc2b25600f9d2e2e97b44a",
       "evidence": "1765 passed; 4 falhas ambientais de latência/harness (TypingLatency, IdePersistence digitação, StudioSaveAll sound e IdeSearch na 1ª passagem — sound/search verdes no reteste; latência permanece flake do runner, também reportada em #1307/#1310/#1313). Nenhuma falha no fluxo Git/pull."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "3eccb5521cc7cfad385741426dc5994a810f6e2a",
+      "tested_commit": "5bccb29fee1973127fbc2b25600f9d2e2e97b44a",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "3eccb5521cc7cfad385741426dc5994a810f6e2a",
+      "tested_commit": "5bccb29fee1973127fbc2b25600f9d2e2e97b44a",
       "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok após handoff; criticality=critical critical_classes=[distribution] requires_owner=false products=[lunet2d] (fila docs/distribution/release-queue; ADD-0035)."
     }
   ],
