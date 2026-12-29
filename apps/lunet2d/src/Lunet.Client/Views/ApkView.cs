@@ -3,7 +3,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Lunet.Client.Shell;
 using Lunet.Client.Ui;
+using Lunet.Compiler;
 using Lunet.Core;
 
 namespace Lunet.Client.Views;
@@ -11,8 +13,9 @@ namespace Lunet.Client.Views;
 /// <summary>
 /// Gerar APK in the shell (P5): the game's Android identity (name, package, orientation) on one page, then one button
 /// that compiles, packs Content/ and Assets/ and signs on the device (no login, no internet), and a save dialog for
-/// the .apk. Compile errors are listed with their lines. The packing and the signing key belong to the Android head
-/// (<see cref="LunetShell.PackageGameApk"/>); without it the page says that an APK is made on the phone.
+/// the .apk. Compile errors are listed as clickable file:line rows (same pattern as Problemas ao vivo). The packing
+/// and the signing key belong to the Android head (<see cref="LunetShell.PackageGameApk"/>); without it the page says
+/// that an APK is made on the phone.
 /// </summary>
 public sealed class ApkView : UserControl
 {
@@ -22,7 +25,7 @@ public sealed class ApkView : UserControl
     private CancellationTokenSource? _cancel;
     private string? _status;
     private string _statusColor = LunetTokens.Color.TextSecondary;
-    private IReadOnlyList<Lunet.Compiler.LunetDiagnostic> _errors = [];
+    private IReadOnlyList<LunetDiagnostic> _errors = [];
     private byte[]? _apk;
 
     public ApkView(LunetShell shell, Action close)
@@ -48,7 +51,19 @@ public sealed class ApkView : UserControl
     private LunetProject Project => _shell.Workspace.Project!;
     public bool Busy => _cancel is not null;
     public string? Status => _status;
-    public IReadOnlyList<Lunet.Compiler.LunetDiagnostic> Errors => _errors;
+    public IReadOnlyList<LunetDiagnostic> Errors => _errors;
+
+    /// <summary>
+    /// Opens the diagnostic's file at line/column in the code editor (closes this page first).
+    /// No-op when the diagnostic has no file path.
+    /// </summary>
+    public void OpenProblem(LunetDiagnostic diagnostic)
+    {
+        if (diagnostic.FilePath is not { Length: > 0 } file || diagnostic.Line < 1) return;
+        _close();
+        _shell.State.SelectTab(WorkspaceTab.Code);
+        _shell.WorkspaceView.Code.JumpTo(file, diagnostic.Line, Math.Max(1, diagnostic.Column));
+    }
 
     public bool Close() { _cancel?.Cancel(); _close(); return true; }
 
@@ -103,7 +118,8 @@ public sealed class ApkView : UserControl
             var compiled = await Task.Run(() => _shell.Workspace.Compile(), ct);
             if (!compiled.Success || compiled.Assembly is null)
             {
-                _errors = compiled.Diagnostics.Where(d => d.Severity == Lunet.Compiler.DiagnosticSeverity.Error).ToArray();
+                // Keep structured LunetDiagnostic (file, line, column, severity, message) for clickable rows.
+                _errors = compiled.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
                 Say($"O jogo não compila: {_errors.Count} erro(s). Corrija e tente de novo.", LunetTokens.Color.Danger);
                 return null;
             }
@@ -180,7 +196,7 @@ public sealed class ApkView : UserControl
 
         if (_status is { } status) _page.Children.Add(Notice(status, _statusColor));
         foreach (var d in _errors.Take(8))
-            _page.Children.Add(Notice($"{d.FilePath} · linha {d.Line}: {d.Message}", LunetTokens.Color.Danger));
+            _page.Children.Add(ProblemRow(d));
 
         _page.Children.Add(Section("Jogo"));
         _page.Children.Add(LunetUi.Text(Project.Name, LunetTokens.Type.Title, weight: FontWeight.SemiBold));
@@ -240,4 +256,35 @@ public sealed class ApkView : UserControl
     private static TextBlock Section(string text) => LunetUi.Section(text);
 
     private static Control Notice(string text, string color) => LunetUi.Notice(text, color);
+
+    /// <summary>
+    /// Same clickable pattern as <c>SupportPanelView.LiveProblems</c>: a tap opens the file at the line.
+    /// Diagnostics without a file stay as plain notice text (I/O and similar failures never reach here).
+    /// </summary>
+    private Control ProblemRow(LunetDiagnostic d)
+    {
+        if (d.FilePath is not { Length: > 0 } file || d.Line < 1)
+            return Notice(string.IsNullOrEmpty(d.Id) ? d.Message : $"{d.Id}: {d.Message}", LunetTokens.Color.Danger);
+
+        var location = $"{file}:{d.Line}";
+        var body = new StackPanel { Spacing = 2 };
+        body.Children.Add(LunetUi.Text($"{location} · erro {d.Id}", LunetTokens.Type.Caption, LunetTokens.Color.Danger, FontWeight.SemiBold));
+        body.Children.Add(LunetUi.Text(d.Message, LunetTokens.Type.Label));
+        var row = new Button
+        {
+            Content = body,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(LunetTokens.Space.S),
+            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            BorderBrush = LunetTokens.Brush(LunetTokens.Color.Danger),
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            CornerRadius = new CornerRadius(LunetTokens.Radius.S),
+            Name = "ApkProblem",
+        };
+        AutomationProperties.SetName(row, $"Ir para {location}: {d.Message}");
+        var diagnostic = d;
+        row.Click += (_, _) => OpenProblem(diagnostic);
+        return row;
+    }
 }

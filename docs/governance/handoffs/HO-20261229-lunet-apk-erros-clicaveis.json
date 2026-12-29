@@ -1,0 +1,93 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-apk-erros-clicaveis",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T15:21:12Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-apk-erros-clicaveis",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-448",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-apk-erros-clicaveis-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": "cc3aa03a703a16cb78dd12b4d743f476f696a08b",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1289",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ApkBuildErrorsNavigationTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-apk-erros-clicaveis.json"
+  ],
+  "work_completed": [
+    "Gerar APK preserva LunetDiagnostic estruturado (arquivo, linha, coluna, severidade, mensagem) quando a falha é de compilação.",
+    "ApkView renderiza cada problema com arquivo:linha como linha clicável (padrão LiveProblems): fecha a página, abre o arquivo no editor e posiciona o cursor.",
+    "Nome acessível pt-BR nas linhas (`Ir para arquivo:linha: mensagem`).",
+    "Falhas sem arquivo (I/O e diagnósticos sem FilePath) continuam como texto claro, sem crash.",
+    "ApkBuildErrorsNavigationTests cobre os três aceites headless."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1670 testes passaram, inclusive ApkBuildErrorsNavigationTests (3)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): a navegação arquivo:linha a partir de Gerar APK não foi validada no aparelho; não alegar DEVICE."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir PR pronto contra main (sem label integrar).",
+    "Integrar pelo integrador automático quando CI do Product estiver verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "LunetDiagnostic continua a autoridade estruturada dos erros de compilação; a UI só projeta."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless/CI não é aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suite Lunet.Tests e consistency/gates registrados com evidência."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-apk-compile-error-navigation",
+      "status": "product-specific",
+      "rationale": "UX de Gerar APK no Lunet.Client; reutiliza o padrão visual de LiveProblems sem extrair componente compartilhado (um só consumidor)."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI de ApkView e testes headless; sem assinatura, keystore, pipeline extreme ou mudança de governança."
+  }
+}
