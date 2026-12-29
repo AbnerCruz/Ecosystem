@@ -8,7 +8,7 @@
     "id": "cursor-doug-lunet-layout-teclado-fix",
     "kind": "ai-agent"
   },
-  "task_id": "LUNET-556",
+  "task_id": "LUNET-557",
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-layout-largo-teclado-fix-20261229",
@@ -25,7 +25,7 @@
     "FATO: SetKeyboardOpen também podia deixar a coluna lateral oculta fora de ShortHeight.",
     "CORREÇÃO: colapso do painel lateral só quando Layout=Expanded && ShortHeight (altura ≤ 480); suporte inferior expandido (retrato alto) permanece visível com teclado.",
     "Teste headless ExpandedSupport_RebuildWithKeyboardOpen_CollapsesOnlyWhenShort: 1200×1600 mantém suporte; 840×400 recolhe SupportColumn; editor permanece visível.",
-    "task_id LUNET-556 (LUNET-554 = #1307 Studios barra; LUNET-555 = #1308 Versões)."
+    "task_id LUNET-557 (LUNET-554 = #1307 Studios barra; LUNET-555 = #1308 Versões; LUNET-556 = #1309 cofre de segredos)."
   ],
   "verification": [
     {
