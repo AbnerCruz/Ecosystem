@@ -1,0 +1,109 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-painel-testes",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T15:25:08Z",
+  "agent": {
+    "id": "cursor-lunet-painel-testes",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-6.1",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-painel-testes-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/TestsView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/TestsViewTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-painel-testes.json"
+  ],
+  "work_completed": [
+    "Painel Testes do jogo na casca Avalonia (ADD-0036): TestsView novo em Lunet.Client.",
+    "WorkspaceView.OpenTests() no mesmo padrão de OpenApk; CloseStudio trata TestsView.",
+    "CommandPalette: comando \"Testes do jogo\" abre o painel quando há projeto.",
+    "Rodar testes: SaveAll, RunUserTests fora da thread de UI, Cancelar via CancellationTokenSource.",
+    "Resultados com nome, duração e mensagem; resumo conta falhas como Failed + TimedOut.",
+    "Compiled == false: falha explícita com diagnósticos tocáveis (abre arquivo/linha); não apresenta como \"0 testes\".",
+    "Sem pasta Tests/: empty state com exemplo [LunetTest] + LunetAssert; tocar num teste abre o .cs quando a localização é resolvível.",
+    "TestsViewTests (5) cobre empty state, pass/fail, compile failure, cancelamento e Summarize."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1672 testes passaram (0 falhas), incluindo TestsViewTests (5)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; critical_classes=[]; products=[lunet2d]; handoff reconhecido."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Este painel e o UserTestRunner não substituem validação no aparelho.",
+    "Timeout por teste abandona a Task em loop infinito; o runner segue, mas a thread abandonada pode permanecer até o processo terminar."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/handoffs/HO-20261221-lunet-l3-r06-user-test-runner.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client; sem dependência Urbe↔Lunet."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Runner local via WorkspaceSession.RunUserTests; sem Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com evidência, known_issues e next_actions."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: CI/headless ≠ aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Aceite headless coberto por TestsViewTests + suite completa."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-painel-testes",
+      "status": "product-specific",
+      "rationale": "Superfície de UI do Lunet sobre UserTestRunner; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI de produto no Lunet.Client (painel + palette + testes). Sem extreme, assinatura, governança, MainActivity, ShellState, SupportPanelView, WorkspaceSession ou ApkView."
+  }
+}

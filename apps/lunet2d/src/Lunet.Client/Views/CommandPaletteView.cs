@@ -199,6 +199,12 @@ public sealed class CommandPaletteView : UserControl
         }
         yield return new("Rodar o jogo", "F5", () => { Close(false); _ = _shell.RunGame(); });
         yield return new("Parar o jogo", "", () => { Close(false); _shell.StopGame(); });
+        if (_shell.Workspace.Project is not null)
+            yield return new("Testes do jogo", "Roda [LunetTest] da pasta Tests/ e mostra o resultado", () =>
+            {
+                Close(false);
+                _shell.WorkspaceView.OpenTests();
+            });
         yield return new("Documentação", "Manual, guias e referência da API", () => _shell.State.ShowPanel(SupportPanel.Docs));
         yield return new("Console", "O que o jogo escreveu", () => _shell.State.ShowPanel(SupportPanel.Console));
         yield return new("Problemas", "Erros e avisos do código", () => _shell.State.ShowPanel(SupportPanel.Problems));
