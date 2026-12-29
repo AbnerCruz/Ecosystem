@@ -168,7 +168,23 @@ public sealed class CommandPaletteView : UserControl
     {
         var hasCode = Code is not null && Path is not null;
         if (_shell.Workspace.Project is not null)
+        {
             yield return new("Buscar no jogo…", "Texto em todos os arquivos, com substituir (Ctrl+Shift+F)", () => { Close(); _shell.WorkspaceView.ShowSearch(); });
+            yield return new("Ir para Código", "Editor do jogo", () => { Close(false); _shell.State.SelectTab(WorkspaceTab.Code); });
+            yield return new("Ir para Jogo", "Pré-visualização do jogo", () => { Close(false); _shell.WorkspaceView.OpenPreview(); });
+            yield return new("Ir para Recursos", "Sprites, mapas, sons e importação — mesmo com o projeto vazio", () => { Close(false); _shell.WorkspaceView.OpenResources(); });
+            yield return new("Ir para Notas", "Notas Markdown do jogo — mesmo sem nenhuma nota", () => { Close(false); _shell.WorkspaceView.OpenNotes(); });
+            yield return new("Novo recurso…", "Abre Recursos nos cartões de criação", () => { Close(false); _shell.WorkspaceView.OpenResources(); });
+            yield return new("Importar…", "Traz arquivos do aparelho para o jogo", () => { Close(false); _shell.WorkspaceView.BeginResourceImport(); });
+            yield return new("Nova nota", "Cria a primeira (ou próxima) nota em Notes/", () => { Close(false); _shell.WorkspaceView.NewNote(); });
+            yield return new("Novo arquivo C#", "Cria um script na raiz do jogo", () => { Close(false); _shell.WorkspaceView.BeginFileCreation(); });
+            yield return new("Nova pasta", "Cria uma pasta no Explorador", () =>
+            {
+                Close(false);
+                if (_shell.State.Layout == ShellLayout.Compact) _shell.State.ShowPanel(SupportPanel.Explorer);
+                _shell.WorkspaceView.Explorer.BeginCreate(folder: true);
+            });
+        }
         if (hasCode)
         {
             yield return new("Formatar documento", "Arruma indentação e espaços do arquivo", () => { EditWhole(CodeFormatter.Format(Code!.Text)); Close(); });
@@ -197,6 +213,8 @@ public sealed class CommandPaletteView : UserControl
             yield return new("Avançar à próxima posição", "Desfaz o último voltar (Alt+→)", () => { Close(); _shell.WorkspaceView.Code.ForwardToPosition(); });
             yield return new("Indentar", "", () => Line(LineOperations.Indent));
             yield return new("Recuar", "", () => Line(LineOperations.Outdent));
+            if (_shell.WorkspaceView.Code.CanToggleBreakpoint)
+                yield return new("Alternar breakpoint", "Marca ou remove o breakpoint na linha do cursor (F9)", () => { Close(); _shell.WorkspaceView.Code.ToggleBreakpointAtCaret(); });
         }
         yield return new("Rodar o jogo", "F5", () => { Close(false); _ = _shell.RunGame(); });
         yield return new("Parar o jogo", "", () => { Close(false); _shell.StopGame(); });

@@ -130,36 +130,28 @@ public static class ProjectCloneService
                 + "Em Ajustes → Pasta de projetos, volte à pasta interna do app para clonar, "
                 + "ou use um cliente Git com acesso à pasta escolhida.");
 
-        var stagingRoot = Path.Combine(Path.GetFullPath(diskAppRoot), StagingFolder.Replace('/', Path.DirectorySeparatorChar));
+        // One folder per attempt, so leftovers of an interrupted clone never block the next one.
+        var stagingRoot = Path.Combine(
+            Path.GetFullPath(diskAppRoot), StagingFolder.Replace('/', Path.DirectorySeparatorChar), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingRoot);
         progress?.Report("Clonando para pasta interna…");
-
-        string? stagingTarget = null;
         try
         {
             var diskResult = await CloneToDiskAsync(
                 url, stagingRoot, name, account, transportFactory, progress, cancellation)
                 .ConfigureAwait(false);
-            stagingTarget = diskResult.Directory;
             progress?.Report("Copiando para a pasta escolhida…");
             cancellation.ThrowIfCancellationRequested();
-            ProjectFolderMigration.Install(new DiskProjectFiles(stagingTarget), store.Root, name);
-            TryDelete(stagingTarget);
-            stagingTarget = null;
+            if (store.Root.DirectoryExists(name))
+                throw new ProjectException($"Já existe um projeto chamado \"{name}\".");
+            // Install stages and verifies inside the chosen folder and removes its own partial copy on failure.
+            ProjectFolderMigration.Install(new DiskProjectFiles(diskResult.Directory), store.Root, name);
             var where = string.IsNullOrWhiteSpace(store.Root.Location) ? "pasta escolhida" : store.Root.Location;
             return new Result(name, where, true, where);
         }
-        catch
+        finally
         {
-            if (stagingTarget is not null) TryDelete(stagingTarget);
-            if (store.Root.DirectoryExists(name)
-                && !store.Root.FileExists(name + "/" + ProjectStore.ManifestFileName))
-            {
-                try { store.Root.Delete(name); }
-                catch (IOException) { /* melhor esforço */ }
-                catch (UnauthorizedAccessException) { /* melhor esforço */ }
-            }
-            throw;
+            TryDelete(stagingRoot);
         }
     }
 
@@ -200,6 +192,7 @@ public static class ProjectCloneService
         {
             await GitRepository.CloneAsync(url.Trim(), target, transport, progress, cancellation)
                 .ConfigureAwait(false);
+            cancellation.ThrowIfCancellationRequested();
 
             if (!File.Exists(Path.Combine(target, ProjectStore.ManifestFileName)))
             {
@@ -217,8 +210,7 @@ public static class ProjectCloneService
         }
         catch
         {
-            if (Directory.Exists(target) && !File.Exists(Path.Combine(target, ProjectStore.ManifestFileName)))
-                TryDelete(target);
+            TryDelete(target);
             throw;
         }
     }

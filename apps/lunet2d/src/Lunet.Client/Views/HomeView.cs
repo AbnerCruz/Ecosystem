@@ -879,7 +879,7 @@ public sealed class HomeView : UserControl
         var projectsRoot = _shell.Workspace.Store.RootDirectory;
         var rootHint = LunetUi.Text(
             saf
-                ? "Pasta escolhida (sem caminho de disco): o clone usa uma pasta interna temporária e copia o jogo para cá."
+                ? "Pasta escolhida (sem caminho de disco): o clone usa uma pasta interna temporária e copia o jogo para a pasta de projetos escolhida, onde ele fica salvo."
                 : "Destino padrão: " + (string.IsNullOrEmpty(projectsRoot) ? "pasta de projetos do app" : projectsRoot),
             LunetTokens.Type.Caption,
             saf ? LunetTokens.Color.Info : LunetTokens.Color.TextTertiary);
@@ -907,15 +907,10 @@ public sealed class HomeView : UserControl
             error.Text = detail;
             error.IsVisible = true;
             progress.IsVisible = false;
-            // Banner: CloneProjectAsync already publishes; validation-only paths need it here.
-            if (_shell.Notifications.Current?.Kind != ShellNotifications.KindClone)
-            {
-                _shell.ReportError(
-                    ShellNotifications.KindClone,
-                    "Não foi possível clonar",
-                    detail,
-                    new ShellNotificationAction("Fechar", () => _shell.Notifications.Dismiss(), "ErrorBannerCloseClone"));
-            }
+            if (cts?.IsCancellationRequested == true) return;
+            // CloneProjectAsync publishes its own failures; anything else is published here.
+            if (_shell.Notifications.Current is not { Kind: ShellNotifications.KindClone } current || current.Detail != detail)
+                _shell.ReportCloneError(ex);
         }
 
         void SetBusy(bool value)
@@ -976,13 +971,6 @@ public sealed class HomeView : UserControl
                 ShowSnackbar(message, null);
                 Haptics.Confirm?.Invoke();
             }
-            catch (Exception ex) when (
-                ex is OperationCanceledException or GitException or ProjectException
-                    or IOException or UnauthorizedAccessException or HttpRequestException
-                    or InvalidDataException or TaskCanceledException or ArgumentException)
-            {
-                ShowCloneFailure(ex);
-            }
             catch (Exception ex)
             {
                 // Nunca falhar em silêncio: qualquer erro aparece no formulário e no banner.
@@ -1036,6 +1024,7 @@ public sealed class HomeView : UserControl
     /// </summary>
     public async Task ExportZip(string name)
     {
+        if (_shell.SaveBeforeExportingZip(name) is { } blocked) { ShowSnackbar(blocked, null); return; }
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage) { ShowSnackbar("Este aparelho não oferece onde salvar arquivos.", null); return; }
         var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
@@ -1043,10 +1032,11 @@ public sealed class HomeView : UserControl
             FileTypeChoices = [ZipType],
         });
         if (file is null) return;
+        if (_shell.SaveBeforeExportingZip(name) is { } late) { ShowSnackbar(late, null); return; }
         try
         {
             await using var stream = await file.OpenWriteAsync();
-            await Task.Run(() => _shell.ExportProjectZip(name, stream));
+            await Task.Run(() => _shell.WriteProjectZip(name, stream));
             ShowSnackbar($"\"{name}\" exportado como ZIP", null);
             Haptics.Confirm?.Invoke();
         }

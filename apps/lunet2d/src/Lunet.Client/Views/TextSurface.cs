@@ -45,16 +45,21 @@ public interface ITextSurface
 public sealed class CodeSurface : ITextSurface
 {
     private readonly TextEditor _editor;
+    private readonly BreakpointMargin _breakpoints;
+    private readonly PausedLineRenderer _paused = new();
+    private bool _suppressDocumentEdit;
 
     /// <summary>Applies the person's editor settings (Ajustes): font size and line numbers.</summary>
     public void Apply(Lunet.Core.EditorSettings settings)
     {
         _editor.FontSize = Math.Clamp(settings.FontSize, Lunet.Core.EditorSettings.MinFontSize, Lunet.Core.EditorSettings.MaxFontSize);
         _editor.ShowLineNumbers = settings.ShowLineNumbers;
+        EnsureBreakpointMargin();
     }
 
     public CodeSurface()
     {
+        _breakpoints = new BreakpointMargin(line => BreakpointToggled?.Invoke(line));
         _editor = new TextEditor
         {
             ShowLineNumbers = true,
@@ -78,17 +83,21 @@ public sealed class CodeSurface : ITextSurface
         _editor.TextArea.SelectionCornerRadius = 3;
         _editor.TextArea.Caret.CaretBrush = LunetTokens.Brush(LunetTokens.Color.Primary);
         AutomationProperties.SetName(_editor.TextArea, "Editor de código");
+        EnsureBreakpointMargin();
+        _breakpoints.Listen(_editor.TextArea);
+        _editor.TextArea.TextView.BackgroundRenderers.Add(_paused);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_changed);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
+        _editor.Document.Changing += OnDocumentChanging;
         _editor.Document.TextChanged += (_, _) => TextChanged?.Invoke();
         // A finger on the code decides on release whether it was a tap (keyboard) or a scroll (no keyboard): focus taken
         // under that finger waits for it. Focus from code (a file opened, a jump to a line) engages at once.
-        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, e) => _fingerDown = e.Pointer.Type != PointerType.Mouse,
+        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, e) => _fingerDown = e.Pointer.Type != PointerType.Mouse || _breakpoints.Contains(e),
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         _editor.TextArea.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) _fingerDown = false; },
             Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         _editor.TextArea.GotFocus += (_, _) => { if (!_fingerDown) Engaged?.Invoke(); };
-        _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, (_, e) => { _fingerDown = false; if (!TouchTap.Moved(e)) Engaged?.Invoke(); },
+        _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, (_, e) => { _fingerDown = false; if (!_breakpoints.Contains(e) && !TouchTap.Moved(e)) Engaged?.Invoke(); },
             Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         // The system keyboard (estudo do editor, 26/11/2026): a multi-line field whose Enter is a line break (without
         // it Avalonia declares "Done" and Enter closes the keyboard), no suggestions or autocorrect (code; it also keeps
@@ -106,6 +115,64 @@ public sealed class CodeSurface : ITextSurface
 
     private readonly DiagnosticsRenderer _diagnostics = new();
     private readonly ChangedLinesRenderer _changed = new();
+
+    /// <summary>Margem de breakpoints (testes e a11y).</summary>
+    public BreakpointMargin BreakpointMargin => _breakpoints;
+
+    /// <summary>Linha (1-based) destacada na pausa da depuração, ou null.</summary>
+    public int? PausedLine => _paused.Line;
+
+    /// <summary>Raised when the person toggles a breakpoint in the gutter (1-based line).</summary>
+    public event Action<int>? BreakpointToggled;
+
+    /// <summary>
+    /// Raised before an edit that adds or removes lines in a file with breakpoints (texto anterior, offset,
+    /// caracteres removidos, inserção). Usado para deslocar breakpoints com a edição.
+    /// </summary>
+    public event Action<string, int, int, string>? DocumentEditing;
+
+    /// <summary>Linhas (1-based) com breakpoint neste arquivo aberto.</summary>
+    public IReadOnlyCollection<int> BreakpointLines => _breakpoints.Lines;
+
+    public void SetBreakpointLines(IEnumerable<int> lines) => _breakpoints.SetLines(lines);
+
+    /// <summary>Mostra a margem só onde cabe breakpoint (arquivos C#).</summary>
+    public bool BreakpointsEnabled
+    {
+        get => _breakpoints.IsVisible;
+        set => _breakpoints.IsVisible = value;
+    }
+
+    /// <summary>Destaca a linha pausada (1-based) ou limpa o destaque.</summary>
+    public void SetPausedLine(int? line)
+    {
+        var next = line is > 0 ? line : null;
+        if (_paused.Line == next) return;
+        _paused.Line = next;
+        _breakpoints.SetPaused(next);
+        _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+    }
+
+    /// <summary>Linha (1-based) do cursor.</summary>
+    public int CaretLine => _editor.TextArea.Caret.Line;
+
+    private void EnsureBreakpointMargin()
+    {
+        var margins = _editor.TextArea.LeftMargins;
+        _breakpoints.Join(margins.OfType<AvaloniaEdit.Editing.LineNumberMargin>().FirstOrDefault());
+        var index = margins.IndexOf(_breakpoints);
+        if (index == 0) return;
+        // À esquerda dos números de linha: ShowLineNumbers pode (re)inserir LineNumberMargin.
+        if (index > 0) margins.RemoveAt(index);
+        margins.Insert(0, _breakpoints);
+    }
+
+    private void OnDocumentChanging(object? sender, AvaloniaEdit.Document.DocumentChangeEventArgs e)
+    {
+        if (_suppressDocumentEdit || _breakpoints.Lines.Count == 0 || DocumentEditing is null) return;
+        if (e.RemovedText.IndexOf('\n', 0, e.RemovalLength) < 0 && e.InsertedText.IndexOf('\n', 0, e.InsertionLength) < 0) return;
+        DocumentEditing(_editor.Document.Text, e.Offset, e.RemovalLength, e.InsertedText.Text);
+    }
 
     /// <summary>Lines (1-based) an AI change added or rewrote, tinted until kept or undone (Numa-like review in the file).</summary>
     public IReadOnlyCollection<int> ChangedLines => _changed.Lines;
@@ -209,10 +276,15 @@ public sealed class CodeSurface : ITextSurface
         get => _editor.Text ?? "";
         set
         {
-            _editor.Document.Text = value;
-            _editor.Document.UndoStack.ClearAll();
-            _editor.CaretOffset = 0;
-            _ime.Reset(); // another text: the keyboard forgets what it was composing
+            _suppressDocumentEdit = true;
+            try
+            {
+                _editor.Document.Text = value;
+                _editor.Document.UndoStack.ClearAll();
+                _editor.CaretOffset = 0;
+                _ime.Reset(); // another text: the keyboard forgets what it was composing
+            }
+            finally { _suppressDocumentEdit = false; }
         }
     }
 
@@ -337,6 +409,28 @@ internal sealed class ChangedLinesRenderer : IBackgroundRenderer
             var y = visual.VisualTop - textView.ScrollOffset.Y;
             drawingContext.FillRectangle(fill, new Rect(0, y, textView.Bounds.Width, visual.Height));
             drawingContext.FillRectangle(mark, new Rect(0, y, 3, visual.Height));
+        }
+    }
+}
+
+/// <summary>Destaca a linha em que a sessão de depuração está pausada.</summary>
+internal sealed class PausedLineRenderer : IBackgroundRenderer
+{
+    public int? Line { get; set; }
+    public KnownLayer Layer => KnownLayer.Background;
+
+    public void Draw(TextView textView, DrawingContext drawingContext)
+    {
+        if (Line is not > 0 || !textView.VisualLinesValid) return;
+        var fill = new SolidColorBrush(Color.Parse(LunetTokens.Color.Warning), 0.18);
+        var mark = LunetTokens.Brush(LunetTokens.Color.Warning);
+        foreach (var visual in textView.VisualLines)
+        {
+            if (visual.FirstDocumentLine.LineNumber != Line) continue;
+            var y = visual.VisualTop - textView.ScrollOffset.Y;
+            drawingContext.FillRectangle(fill, new Rect(0, y, textView.Bounds.Width, visual.Height));
+            drawingContext.FillRectangle(mark, new Rect(0, y, 4, visual.Height));
+            return;
         }
     }
 }

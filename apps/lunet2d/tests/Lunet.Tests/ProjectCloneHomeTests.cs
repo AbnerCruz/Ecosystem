@@ -100,7 +100,7 @@ public sealed class ProjectCloneHomeTests
                 var start = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloneStart");
                 start.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 // Drain UI + clone task.
-                for (var i = 0; i < 200 && shell.State.Level != ShellLevel.Workspace; i++)
+                for (var i = 0; i < 3000 && shell.State.Level != ShellLevel.Workspace; i++)
                 {
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     Thread.Sleep(10);
@@ -282,8 +282,8 @@ public sealed class ProjectCloneHomeTests
                 Assert.Equal("saf-jogo", shell.State.Project);
                 Assert.True(safStore.Root.FileExists("saf-jogo/" + ProjectStore.ManifestFileName));
                 // Staging cleaned after install.
-                Assert.False(Directory.Exists(Path.Combine(diskApp, "clone-staging", "saf-jogo"))
-                    || Directory.Exists(Path.Combine(diskApp, ".lunet", "clone-staging", "saf-jogo")));
+                var staging = Path.Combine(diskApp, ".lunet", "clone-staging");
+                Assert.True(!Directory.Exists(staging) || !Directory.EnumerateFileSystemEntries(staging).Any());
                 window.Close();
             });
         }
@@ -318,7 +318,7 @@ public sealed class ProjectCloneHomeTests
                     "https://example.com/x/ocupado.git";
                 window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloneStart")
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                for (var i = 0; i < 50; i++)
+                for (var i = 0; i < 3000; i++)
                 {
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     if (shell.Notifications.Current?.Kind == ShellNotifications.KindClone) break;
@@ -332,6 +332,56 @@ public sealed class ProjectCloneHomeTests
                 Assert.Contains("Já existe", shell.Notifications.Current!.Detail);
                 Assert.True(shell.ErrorBanner.IsShowing);
                 Assert.Equal(ShellLevel.Home, shell.State.Level);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Fact]
+    public void UnexpectedFailure_ShowsFormAndBanner_AndCancelDoesNotRaiseBanner()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-clone-unexpected-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root) { GitTransport = (_, _) => throw new InvalidOperationException("falha inesperada") };
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                shell.Home.ShowClone();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var url = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "CloneUrl");
+                var start = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloneStart");
+                var error = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "CloneError");
+                void Click(Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                void Until(Func<bool> done)
+                {
+                    for (var i = 0; i < 3000 && !done(); i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+                    Assert.True(done());
+                }
+
+                url.Text = "ftp://example.com/jogo.git";
+                Click(start);
+                Assert.Contains("URL inválida", shell.Notifications.Current!.Detail);
+
+                url.Text = "https://example.com/x/jogo.git";
+                Click(start);
+                Until(() => error.IsVisible && url.IsEnabled);
+                Assert.Contains("falha inesperada", error.Text);
+                Assert.Equal(error.Text, shell.Notifications.Current?.Detail);
+
+                shell.Notifications.Dismiss();
+                var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                shell.GitTransport = (_, _) => new GatedGitTransport(new ProcessGitTransport(root), started, gate);
+                Click(start);
+                Until(() => started.Task.IsCompleted);
+                Click(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloneCancel"));
+                Until(() => error.IsVisible && url.IsEnabled);
+                Assert.Equal("Clone cancelado.", error.Text);
+                Assert.Null(shell.Notifications.Current);
+                Assert.False(Directory.Exists(Path.Combine(root, "jogo")));
                 window.Close();
             });
         }

@@ -288,7 +288,7 @@ public sealed class EditorKeyboardTests
                 var (window, shell, keyboard) = Shell(root);
                 var editor = shell.WorkspaceView.Code;
                 var area = ((CodeSurface)editor.Surface).Editor.TextArea;
-                Tap(window, area);
+                Tap(window, area.TextView); // a margem esquerda alterna breakpoints
                 Assert.True(area.IsFocused);
                 Assert.Contains(true, keyboard);              // explicit request: Android honours it even after Back
                 keyboard.Clear();

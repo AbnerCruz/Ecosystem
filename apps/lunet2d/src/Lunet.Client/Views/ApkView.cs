@@ -48,10 +48,19 @@ public sealed class ApkView : UserControl
         Refresh();
     }
 
+    /// <summary>The Studio that was open when this page replaced it; saved before generating.</summary>
+    internal Control? DisplacedStudio { get; init; }
+
     private LunetProject Project => _shell.Workspace.Project!;
     public bool Busy => _cancel is not null;
     public string? Status => _status;
     public IReadOnlyList<LunetDiagnostic> Errors => _errors;
+
+    /// <summary>True when a previous APK was built and the project content no longer matches that stamp.</summary>
+    public bool IsApkObsolete => ApkContentStamp.IsObsolete(Project);
+
+    /// <summary>True when an in-memory APK exists and still matches the project (Install/Share may treat it as current).</summary>
+    public bool HasCurrentApk => _apk is not null && !IsApkObsolete;
 
     /// <summary>
     /// Opens the diagnostic's file at line/column in the code editor (closes this page first).
@@ -106,13 +115,18 @@ public sealed class ApkView : UserControl
         if (_shell.PackageGameApk is not { } pack) { Say("O APK é gerado no aparelho Android: abra este jogo no Lunet do celular.", LunetTokens.Color.Warning); return null; }
         if (!OfflineGameApkBuilder.ValidPackage(Project.Manifest.PackageId)) { Say("Corrija o identificador Android antes.", LunetTokens.Color.Danger); return null; }
         if (IdentityConflict is { } other) { Say($"\"{other}\" usa a mesma identidade. Separe as identidades antes de gerar.", LunetTokens.Color.Danger); return null; }
+        // Never pack silent stale buffers: documents + open Studios (ISaveable) first; banner on failure.
+        if (_shell.SaveBeforeExport(DisplacedStudio) is { } blocked)
+        {
+            Say(blocked, LunetTokens.Color.Danger);
+            return null;
+        }
         _cancel = new CancellationTokenSource();
         var ct = _cancel.Token;
         _apk = null;
         _errors = [];
         try
         {
-            _shell.SaveAll();
             Say("Compilando o código…", LunetTokens.Color.TextSecondary);
             var project = Project;
             var compiled = await Task.Run(() => _shell.Workspace.Compile(), ct);
@@ -142,6 +156,8 @@ public sealed class ApkView : UserControl
                         .ToArray();
                     GameBuildPipeline.CompleteBuild(
                         project, result.Apk, sourceRevision, toolchain, result.SignerFingerprint, diagnostics);
+                    // Content stamp for obsolescence UI (Install/Share must not present a stale APK as current).
+                    ApkContentStamp.RememberBuilt(project);
                 }
                 finally
                 {
@@ -168,7 +184,7 @@ public sealed class ApkView : UserControl
 
     private async Task SaveApk()
     {
-        if (_apk is not { } apk) return;
+        if (!HasCurrentApk || _apk is not { } apk) return;
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage) { Say("Este aparelho não oferece onde salvar arquivos.", LunetTokens.Color.Danger); return; }
         var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
@@ -194,6 +210,12 @@ public sealed class ApkView : UserControl
         var manifest = Project.Manifest;
         _page.Children.Add(LunetUi.Secondary("Gera um app Android só deste jogo, no próprio aparelho: sem conta, sem internet. Uma nova versão instala por cima da anterior."));
 
+        if (IsApkObsolete)
+        {
+            // Drop a stale "APK pronto" status so Install/Share never look current.
+            if (_statusColor == LunetTokens.Color.Success) { _status = null; }
+            _page.Children.Add(Notice(ApkContentStamp.ObsoleteMessage, LunetTokens.Color.Warning));
+        }
         if (_status is { } status) _page.Children.Add(Notice(status, _statusColor));
         foreach (var d in _errors.Take(8))
             _page.Children.Add(ProblemRow(d));
@@ -234,7 +256,8 @@ public sealed class ApkView : UserControl
         build.HorizontalAlignment = HorizontalAlignment.Stretch;
         build.Margin = new Thickness(0, LunetTokens.Space.M, 0, 0);
         _page.Children.Add(build);
-        if (_apk is not null && !Busy)
+        // Only present Install/Share (Salvar o APK) when the in-memory APK still matches the project.
+        if (HasCurrentApk && !Busy)
         {
             var save = LunetUi.Button("Salvar o APK", ButtonKind.Secondary, LunetIcons.Share, () => _ = SaveApk());
             save.Name = "SaveApk";
@@ -243,6 +266,9 @@ public sealed class ApkView : UserControl
             _page.Children.Add(save);
         }
     }
+
+    /// <summary>Re-evaluates the obsolescence banner after an external edit/save (tests and shell hooks).</summary>
+    public void RefreshFreshness() => Refresh();
 
     private void Run(Action action)
     {

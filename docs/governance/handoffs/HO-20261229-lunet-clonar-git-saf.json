@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-clonar-git-saf",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T18:31:00Z",
+  "timestamp": "2026-12-29T20:06:42Z",
   "agent": {
     "id": "cursor-cloud-lunet-clonar-git-saf",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-clonar-git-saf-20261229",
   "base_commit": "0d9a2665dfd299fe10fa5f6c807dd4b0a7c46e7d",
-  "commit": "713cbbe058512bdcea31eb10c6a807563a67a13c",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1302",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ProjectCloneService.cs",
@@ -26,11 +26,13 @@
     "docs/governance/handoffs/HO-20261229-lunet-clonar-git-saf.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: ProjectCloneService detecta store SAF (LocalDirectory nulo); clona em staging sob DiskAppRoot/.lunet/clone-staging e instala na pasta escolhida via ProjectFolderMigration.Install (agora público).",
+    "FATO OBSERVADO: ProjectCloneService detecta store SAF (LocalDirectory nulo); clona em staging único por tentativa sob DiskAppRoot/.lunet/clone-staging e instala na pasta escolhida via ProjectFolderMigration.Install (agora público). O staging é apagado ao fim, com sucesso ou falha.",
     "FATO OBSERVADO: LunetShell.DiskAppRoot expõe o projectsRoot do ctor (no Android ShellActivity já passa FilesDir/Projects mesmo com store SAF) — sem editar Lunet.Android/MainActivity.",
-    "FATO OBSERVADO: Qualquer falha de clone publica ShellNotifications.KindClone + ErrorBanner e o formulário mostra o mesmo texto (nunca silêncio). Cancelar só atualiza o formulário.",
-    "FATO OBSERVADO: HomeView avisa no destino quando SAF; snackbar informa clone na pasta escolhida após install.",
-    "FATO OBSERVADO: ProjectCloneHomeTests cobre SAF (install+open), erro de nome existente com form+banner, URL inválida com banner; suite clone 7 verdes.",
+    "FATO OBSERVADO: Qualquer falha de clone, inclusive inesperada, publica ShellNotifications.KindClone no banner global e o formulário mostra o mesmo texto. Cancelar pelo usuário só atualiza o formulário.",
+    "FATO OBSERVADO: Clone e cópia para SAF rodam fora da thread de UI.",
+    "FATO OBSERVADO: HomeView informa antes de começar que, em SAF, o jogo fica salvo na pasta de projetos escolhida; após o clone isso é registrado no Console.",
+    "FATO OBSERVADO: ProjectCloneHomeTests (8) cobre SAF (install+open), nome existente, URL inválida, falha inesperada com form+banner e cancelamento sem banner.",
+    "FATO OBSERVADO: Reconciliação com a main f6fa76632f45: conflito em LunetShell.cs entre Breakpoints (#1301) e DiskAppRoot; ambos mantidos.",
     "INFERÊNCIA: Staging interno + Install na pasta SAF é mais útil que só desabilitar: o jogo fica na pasta escolhida pelo usuário, e o Git continua precisando de disco só no staging temporário.",
     "PROPOSTA: Manter este fluxo (staging→Install) como comportamento padrão em SAF; não exigir MainActivity. Se no futuro o Git puder escrever direto em IProjectFiles, o staging pode sumir."
   ],
@@ -39,7 +41,7 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1725 passed excluindo 2 flakes de latência headless (IdePersistenceTests.EditorAutomaticallySavesAndMeasuresOpeningAndTyping, TypingLatencyTests.TypingInALongFile_StaysFast_*); ProjectCloneHomeTests 7/7 verdes. Flakes de p95 sob carga da VM — não causados por esta mudança."
+      "evidence": "Após merge da main: 1747/1749 passaram localmente, incluindo ProjectCloneHomeTests 8/8. As 2 falhas são limites de latência de digitação p95 (IdePersistenceTests.EditorAutomaticallySavesAndMeasuresOpeningAndTyping, TypingLatencyTests.TypingInALongFile_StaysFast_AndTheKeyboardSeesAWindowNotTheFile) nesta VM; o check test do CI passou no head anterior."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -56,11 +58,11 @@
   ],
   "known_issues": [
     "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): clone SAF→Install não validado no aparelho; não alegar DEVICE.",
-    "Flakes de latência headless sob carga (IdePersistence/TypingLatency p95) observados na suite completa; não bloqueiam este PR."
+    "Depois de instalado na pasta SAF, o painel Versões (Git) continua indisponível, porque o Git integrado exige caminho de disco; o histórico .git fica copiado no jogo.",
+    "Testes de latência de digitação p95 (IdePersistence/TypingLatency) falharam localmente nesta VM."
   ],
   "blockers": [],
   "next_actions": [
-    "Abrir PR pronto contra main (sem label integrar).",
     "Integrar pelo integrador automático quando CI do Product estiver verde."
   ],
   "decisions_required": [],

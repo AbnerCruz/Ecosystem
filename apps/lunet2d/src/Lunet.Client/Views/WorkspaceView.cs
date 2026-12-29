@@ -12,12 +12,22 @@ using Lunet.Core;
 namespace Lunet.Client.Views;
 
 /// <summary>
-/// Level 2 of the shell: one game, with its views as tabs (Código · Jogo · Arte · Mapa · Som · Notas) and the support
-/// panels (Console, Problemas) as a bottom sheet on a phone or a side column on a wide screen. No main flow uses a modal
-/// dialog. The heavy controls (editor, game) are created once and moved between layouts, so nothing is lost on resize.
+/// Level 2 of the shell: one game, with persistent workspace entries (Código · Jogo · Recursos · Notas), the Explorer
+/// for the folder tree, and support panels (Console, Problemas) as a bottom sheet on a phone or a side column on a
+/// wide screen. No main flow uses a modal dialog. The heavy controls (editor, game) are created once and moved between
+/// layouts, so nothing is lost on resize.
 /// </summary>
 public sealed class WorkspaceView : UserControl
 {
+    /// <summary>Persistent workspace destinations — always reachable, including from an empty Blank project.</summary>
+    private static readonly (WorkspaceTab Tab, string Icon, string Label)[] Tabs =
+    [
+        (WorkspaceTab.Code, LunetIcons.Code, "Código"),
+        (WorkspaceTab.Game, LunetIcons.Game, "Jogo"),
+        (WorkspaceTab.Art, LunetIcons.Art, "Recursos"),
+        (WorkspaceTab.Notes, LunetIcons.Notes, "Notas"),
+    ];
+
     private readonly LunetShell _shell;
     private readonly DocumentEditor _code;
     private readonly DocumentEditor _notes;
@@ -135,14 +145,25 @@ public sealed class WorkspaceView : UserControl
         Rebuild();
     }
 
+    /// <summary>
+    /// Relative path of the last document (or Studio) that failed inside <see cref="SaveAll"/>, or null when the
+    /// last call succeeded. Used by Gerar APK / Exportar ZIP to name the file in the block message.
+    /// </summary>
+    public string? LastSaveFailurePath { get; private set; }
+
     /// <summary>Saves every open document and the open Studio (before running, leaving or closing). Verified write, never memory-only.</summary>
     public bool SaveAll()
     {
+        LastSaveFailurePath = null;
         var codeSaved = _code.Save();
+        if (!codeSaved) LastSaveFailurePath = _code.OpenPath;
         var notesSaved = _notes.Save();
+        if (!notesSaved) LastSaveFailurePath ??= _notes.OpenPath;
         _code.SaveSession();
         _notes.SaveSession();
         var studioSaved = _shell.SaveStudio(_studio);
+        if (!studioSaved && LastSaveFailurePath is null)
+            LastSaveFailurePath = (_studio as ISaveable)?.DocumentPath ?? "Studio";
         return codeSaved && notesSaved && studioSaved;
     }
 
@@ -233,7 +254,12 @@ public sealed class WorkspaceView : UserControl
     /// <summary>Opens Gerar APK (P5).</summary>
     public ApkView OpenApk()
     {
-        var view = new ApkView(_shell, () => { _studio = null; Rebuild(); });
+        // A Studio still open here is saved with everything else before the APK is generated.
+        var previous = _studio is ISaveable ? _studio : null;
+        var view = new ApkView(_shell, () => { _studio = previous is ISaveable { IsDirty: true } ? previous : null; Rebuild(); })
+        {
+            DisplacedStudio = previous,
+        };
         _studio = view;
         Rebuild();
         return view;
@@ -474,7 +500,12 @@ public sealed class WorkspaceView : UserControl
         _statusHost.IsVisible = !_keyboardOpen;
         DockPanel.SetDock(_statusHost, Dock.Bottom);
         children.Add(_statusHost);
-        _tabBar = _statusHost;
+        // Persistent Código · Jogo · Recursos · Notas — above the status bar on every width (incl. 320 dp).
+        var tabBar = WorkspaceTabBar();
+        DockPanel.SetDock(tabBar, Dock.Bottom);
+        _tabBar = tabBar;
+        tabBar.IsVisible = !_keyboardOpen;
+        children.Add(tabBar);
 
         if (expanded)
         {
@@ -933,15 +964,89 @@ public sealed class WorkspaceView : UserControl
     /// <summary>Recursos: the game's art, maps, sounds, effects, data and fonts in one place (see <see cref="ResourcesPage"/>).</summary>
     public ResourcesPage ResourcesTab => _resources ??= new ResourcesPage(_shell, this);
 
+    /// <summary>Opens Recursos even when the project has no assets yet (empty create/import state).</summary>
+    public void OpenResources()
+    {
+        if (_studio is not null) CloseStudio();
+        LeaveExplorerDrawer();
+        if (_shell.State.Tab != WorkspaceTab.Art) _shell.State.SelectTab(WorkspaceTab.Art);
+        else Rebuild();
+    }
+
+    /// <summary>Opens Notas even when Notes/ is empty (empty state with Nova nota).</summary>
+    public void OpenNotes()
+    {
+        if (_studio is not null) CloseStudio();
+        LeaveExplorerDrawer();
+        if (_shell.State.Tab != WorkspaceTab.Notes) _shell.State.SelectTab(WorkspaceTab.Notes);
+        else Rebuild();
+    }
+
+    /// <summary>Creates the first (or next) note and opens it in Notas.</summary>
+    public void NewNote()
+    {
+        OpenNotes();
+        _notes.NewNote();
+    }
+
+    /// <summary>Opens Recursos and starts the existing import picker.</summary>
+    public void BeginResourceImport()
+    {
+        OpenResources();
+        // Rebuild from SelectTab attaches the page; post so TopLevel is available for the picker.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ResourcesTab.BeginImport(), Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void LeaveExplorerDrawer()
+    {
+        if (_shell.State.Layout == ShellLayout.Compact && _shell.State.Panel == SupportPanel.Explorer)
+            _shell.State.ShowPanel(SupportPanel.None);
+    }
+
+    private void GoToWorkspaceTab(WorkspaceTab tab)
+    {
+        if (_studio is not null) CloseStudio();
+        LeaveExplorerDrawer();
+        if (tab == WorkspaceTab.Game)
+        {
+            if (_shell.State.Tab != WorkspaceTab.Game || !_panelFull) OpenPreview();
+            return;
+        }
+        if (_shell.State.Tab == WorkspaceTab.Game && tab == WorkspaceTab.Code)
+        {
+            _shell.State.ClosePreview();
+            return;
+        }
+        _shell.State.SelectTab(tab);
+    }
+
+    private Control WorkspaceTabBar()
+    {
+        var bar = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1, Columns = Tabs.Length, Name = "WorkspaceTabs" };
+        foreach (var (tab, icon, label) in Tabs)
+        {
+            var destination = tab;
+            var b = LunetUi.Tab(icon, label, IsSelected(destination), () => GoToWorkspaceTab(destination));
+            b.Name = "WorkspaceTab" + destination;
+            b.MinHeight = LunetTokens.MinTouch;
+            bar.Children.Add(b);
+        }
+        return new Border
+        {
+            Child = bar, Name = "WorkspaceTabBar",
+            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+            BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 1, 0, 0),
+        };
+    }
+
     private Control AssetsView(WorkspaceTab tab)
     {
-        // Rebuilt from disk each time the tab is entered (a Studio may have added files). While it stays on screen
-        // (a panel opened or closed over it) the same page is kept: rebuilding it was most of that switch (LUNET-549).
-        if (_resources?.Parent is not null) return _resources;
-        // Re-entering with the same project and the same files keeps the page too (its rows are only names).
+        // Rebuild when the project's files change (a Studio may have added one). Same files → keep the page even if a
+        // panel opened over it or a Studio temporarily replaced Content (LUNET-549: Parent alone is not enough).
         var key = _shell.Workspace.Project is { } project
             ? project.Name + "\n" + string.Join("\n", _shell.Workspace.Files()) : null;
         if (_resources is not null && key is not null && key == _resourcesKey) return _resources;
+        if (_resources is not null) Detach(_resources);
         _resources = new ResourcesPage(_shell, this);
         _resourcesKey = key;
         return _resources;

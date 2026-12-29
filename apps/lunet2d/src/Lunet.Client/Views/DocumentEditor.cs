@@ -68,8 +68,112 @@ public sealed class DocumentEditor : UserControl
                 _analysisDelay.Stop();
                 _analysisDelay.Start();
                 if (KeyboardVisible) _keyboard?.TextChanged();
+                if (IsCompletionOpen) OnCompletionContextChanged();
             };
+            code.BreakpointToggled += line => ToggleBreakpoint(line);
+            code.DocumentEditing += OnCodeEditing;
+            _shell.Debug.Changed += OnDebugChanged;
+            _shell.Breakpoints.Changed += OnBreakpointStoreChanged;
         }
+    }
+
+    private readonly HashSet<string> _syncedBreakpoints = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<DebugStackFrame>? _pausedStack;
+    private string? _pausedPath;
+    private int _pausedLine;
+
+    /// <summary>True quando o arquivo aberto aceita breakpoints.</summary>
+    public bool CanToggleBreakpoint => _surface is CodeSurface && OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Alterna o breakpoint na linha do cursor (F9). Devolve se ficou ligado.</summary>
+    public bool ToggleBreakpointAtCaret() =>
+        _surface is CodeSurface code && ToggleBreakpoint(code.CaretLine);
+
+    /// <summary>Liga ou desliga o breakpoint na linha (1-based) do arquivo aberto.</summary>
+    public bool ToggleBreakpoint(int line)
+    {
+        if (!CanToggleBreakpoint || _surface is not CodeSurface code || line < 1 || line > code.Editor.Document.LineCount) return false;
+        return _shell.Breakpoints.Toggle(OpenPath!, line);
+    }
+
+    /// <summary>Leva os breakpoints do editor ao <see cref="DebugController"/>, limpando os arquivos que ficaram sem eles.</summary>
+    public void SyncBreakpointsToDebugger()
+    {
+        var snapshot = _shell.Breakpoints.Snapshot();
+        var current = _shell.Debug.Breakpoints;
+        foreach (var gone in _syncedBreakpoints.Where(p => !snapshot.ContainsKey(p)).ToArray())
+        {
+            _shell.Debug.SetBreakpoints(gone, []);
+            _syncedBreakpoints.Remove(gone);
+        }
+        foreach (var (path, lines) in snapshot)
+        {
+            if (!current.TryGetValue(path, out var sent) || !sent.SequenceEqual(lines))
+                _shell.Debug.SetBreakpoints(path, lines);
+            _syncedBreakpoints.Add(path);
+        }
+    }
+
+    private void OnCodeEditing(string textBefore, int offset, int removalLength, string insert)
+    {
+        if (_loading || OpenPath is null) return;
+        _shell.Breakpoints.ShiftAfterEdit(OpenPath, textBefore, offset, offset + removalLength, insert);
+    }
+
+    private void OnBreakpointStoreChanged()
+    {
+        SyncBreakpointsToDebugger();
+        if (_surface is CodeSurface code) code.SetBreakpointLines(OpenPath is null ? [] : _shell.Breakpoints.LinesOf(OpenPath));
+    }
+
+    private void OnDebugChanged()
+    {
+        // A sessão de depuração notifica de uma thread de fundo: o destaque e a abertura do arquivo ficam na UI.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ApplyPausedHighlight();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(ApplyPausedHighlight);
+    }
+
+    private void ApplyPausedHighlight()
+    {
+        if (_surface is not CodeSurface code) return;
+        var stack = _shell.Debug.StackFrames;
+        if (!_shell.Debug.IsStopped || stack.Count == 0 || _shell.State.Level != ShellLevel.Workspace)
+        {
+            _pausedStack = null;
+            _pausedPath = null;
+            _pausedLine = 0;
+            code.SetPausedLine(null);
+            return;
+        }
+        if (ReferenceEquals(stack, _pausedStack)) return;
+        _pausedStack = stack;
+        var frame = stack[0];
+        var file = frame.File.Replace('\\', '/');
+        var files = _shell.Workspace.Project is null ? [] : _shell.Workspace.Files();
+        _pausedPath = frame.Line < 1 || file.Length == 0 ? null
+            : files.FirstOrDefault(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase))
+            ?? files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase));
+        _pausedLine = frame.Line;
+        if (_pausedPath is null) { code.SetPausedLine(null); return; }
+
+        if (_shell.State.Tab != WorkspaceTab.Code && !_shell.WorkspaceView.CodeVisible) _shell.State.SelectTab(WorkspaceTab.Code);
+        if (_pausedPath != OpenPath) Load(_pausedPath);
+        ShowPausedLine();
+        if (_pausedPath != OpenPath) return;
+        var column = Math.Max(1, frame.Column);
+        code.GoTo(frame.Line, column);
+        // Depois da restauração adiada da rolagem do arquivo recém-aberto.
+        var target = _pausedPath;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(_pausedStack, stack) && OpenPath == target) code.Editor.ScrollTo(frame.Line, column);
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private void ShowPausedLine()
+    {
+        if (_surface is CodeSurface code)
+            code.SetPausedLine(_pausedPath is not null && _pausedPath == OpenPath ? _pausedLine : null);
     }
 
     /// <summary>The project-relative path of the open document, or null.</summary>
@@ -336,7 +440,15 @@ public sealed class DocumentEditor : UserControl
         _loading = true;
         try { _surface.Text = text; }
         finally { _loading = false; }
-        if (_surface is CodeSurface loaded) { loaded.SetDiagnostics([]); _analysisDelay.Stop(); _analysisDelay.Start(); }
+        if (_surface is CodeSurface loaded)
+        {
+            loaded.SetDiagnostics([]);
+            loaded.BreakpointsEnabled = CanToggleBreakpoint;
+            loaded.SetBreakpointLines(path is null ? [] : _shell.Breakpoints.LinesOf(path));
+            ShowPausedLine();
+            _analysisDelay.Stop();
+            _analysisDelay.Start();
+        }
         ApplyChangedLines();
         if (path is not null && _session is not null)
         {
@@ -371,6 +483,7 @@ public sealed class DocumentEditor : UserControl
 
     public void SaveSession()
     {
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         if (_session is null || _sessionFile is null || _sessionProject is null) return;
         CaptureViewport();
         // Latency (LUNET-549): leaving a game wrote this file every time; on the phone each write is a verified save.
@@ -387,6 +500,7 @@ public sealed class DocumentEditor : UserControl
     /// <summary>Saves before a transition, waiting for any earlier write to finish.</summary>
     public bool Save()
     {
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         _saveDelay.Stop();
         if (_pendingSave is { } pending)
         {
@@ -447,6 +561,7 @@ public sealed class DocumentEditor : UserControl
     {
         _pendingSave = null;
         _journalPending = !saved;
+        if (saved && _tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         if (saved)
         {
             _saved = text;
@@ -593,6 +708,7 @@ public sealed class DocumentEditor : UserControl
         if (to == from) return from;
         if (!Save()) return null;
         project.Rename(from, to);
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(from, to);
         _session?.Reconcile(_shell.Workspace.Files());
         OpenPath = null;
         _fileMenu = false;
@@ -652,6 +768,7 @@ public sealed class DocumentEditor : UserControl
         if (OpenPath is not { } path || _shell.Workspace.Project is not { } project) return;
         if (!Save()) return;
         project.Delete(path);
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(path, null);
         _session?.Reconcile(_shell.Workspace.Files());
         OpenPath = null;
         _saved = null;
@@ -676,6 +793,18 @@ public sealed class DocumentEditor : UserControl
         var find = LunetUi.Button("Buscar e substituir", ButtonKind.Secondary, LunetIcons.Search, () => { _fileMenu = false; ShowFind(); });
         find.Name = "ShowFind";
         Add(find);
+        if (CanToggleBreakpoint && _surface is CodeSurface bpCode)
+        {
+            var line = bpCode.CaretLine;
+            var marked = _shell.Breakpoints.Has(OpenPath!, line);
+            var label = (marked ? "Remover breakpoint da linha " : "Marcar breakpoint na linha ") + line;
+            var bp = LunetUi.Button(label, ButtonKind.Secondary, null, () => { _fileMenu = false; ToggleBreakpoint(line); Rebuild(); });
+            bp.Name = "ToggleBreakpoint";
+            bp.MinHeight = LunetTokens.MinTouch;
+            bp.MinWidth = LunetTokens.MinTouch;
+            AutomationProperties.SetName(bp, label);
+            Add(bp);
+        }
         if (_tab == WorkspaceTab.Code)
         {
             var add = LunetUi.Button("Novo arquivo", ButtonKind.Secondary, LunetIcons.Plus, () => { _fileMenu = false; Rebuild(); _shell.WorkspaceView.BeginFileCreation(); });
@@ -885,6 +1014,7 @@ public sealed class DocumentEditor : UserControl
     {
         static bool Under(string path, string root) => path == root || path.StartsWith(root + "/", StringComparison.Ordinal);
         var open = OpenPath;
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(from, to);
         if (_session is not null)
         {
             foreach (var tab in _session.Tabs.Where(t => Under(t, from)).ToArray())
@@ -1115,7 +1245,8 @@ public sealed class DocumentEditor : UserControl
     /// <summary>The open tabs (tests).</summary>
     public IReadOnlyList<string> OpenTabs => _session?.Tabs.ToList() ?? [];
 
-    private void NewNote()
+    /// <summary>Creates a new Markdown note in Notes/ and opens it (empty-project first note included).</summary>
+    public void NewNote()
     {
         var existing = _shell.Workspace.Files().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var n = 1;
@@ -1131,6 +1262,12 @@ public sealed class DocumentEditor : UserControl
     {
         var entries = new List<Control>();
         _selectedTab = null; _openLabel = null;
+        if (OpenPath is null && _surface is CodeSurface closed)
+        {
+            closed.BreakpointsEnabled = false;
+            closed.SetBreakpointLines([]);
+            closed.SetPausedLine(null);
+        }
         // Only the files you opened are tabs (the Explorer lists every file): name, ● when unsaved, ✕ to close.
         var open = _session?.Tabs.ToList() ?? [];
         if (OpenPath is { } extra && !open.Contains(extra)) open.Insert(0, extra);
@@ -1259,6 +1396,8 @@ public sealed class DocumentEditor : UserControl
     private readonly CodeCompletionPopup _completion = new();
     private bool _completionKeysHooked;
     private int _suggestGeneration;
+    /// <summary>Start of the identifier (or empty prefix) the open list is tied to; −1 when closed.</summary>
+    private int _completionAnchor = -1;
 
     /// <summary>True when the Ctrl+Space / «Sugerir código» list is on screen.</summary>
     public bool IsCompletionOpen => _completion.IsOpen;
@@ -1269,19 +1408,30 @@ public sealed class DocumentEditor : UserControl
     /// <summary>The highlighted row in the completion list (−1 when closed).</summary>
     public int CompletionSelectedIndex => _completion.SelectedIndex;
 
+    /// <summary>Start of the word the open list is filtering (tests).</summary>
+    public int CompletionAnchor => _completionAnchor;
+
     /// <summary>
     /// Opens completions at the caret (Ctrl+Space, palette «Sugerir código», button on the code bar). Works without a
     /// typed prefix; with a prefix, the analyzer filters. No-op when the editor is read-only.
     /// </summary>
-    public async Task SuggestCodeAsync()
+    public Task SuggestCodeAsync() => SuggestCodeAsync(refresh: false);
+
+    /// <param name="refresh">True when the list is already open and only the filter/contents should update.</param>
+    private async Task SuggestCodeAsync(bool refresh)
     {
         if (_tab != WorkspaceTab.Code || _surface is not CodeSurface code || OpenPath is not { } path) return;
         if (code.Editor.IsReadOnly) return;
         if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return;
+        if (refresh && !IsCompletionOpen) return;
+        if (refresh && !StillInCompletionWord(code)) { CloseCompletion(); return; }
 
         var generation = ++_suggestGeneration;
         var text = code.Text;
-        var caret = code.Caret;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        var prefix = MethodCatalog.WordBefore(text, caret);
+        var anchor = caret - prefix.Length;
+        var keep = refresh ? _completion.SelectedLabel : null;
         IReadOnlyList<Lunet.Editor.CompletionItem> items;
         if (_shell.Assistant is { } assistant)
         {
@@ -1301,21 +1451,24 @@ public sealed class DocumentEditor : UserControl
         }
 
         if (generation != _suggestGeneration || OpenPath != path || code.Editor.IsReadOnly) return;
+        if (refresh && !StillInCompletionWord(code)) { CloseCompletion(); return; }
         if (items.Count == 0) items = CatalogCompletions(text, caret);
         if (items.Count == 0)
         {
             CloseCompletion();
             return;
         }
+        _completionAnchor = anchor;
         EnsureFrame();
         HookCompletionKeys(code);
-        _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { });
+        _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { _completionAnchor = -1; }, keep);
     }
 
     /// <summary>Closes the completion list. True when it was open (Esc / Back).</summary>
     public bool CloseCompletion()
     {
         _suggestGeneration++;
+        _completionAnchor = -1;
         return _completion.Close();
     }
 
@@ -1328,13 +1481,20 @@ public sealed class DocumentEditor : UserControl
     /// <summary>Routes a physical key to the open list. True when the list consumed it.</summary>
     public bool HandleCompletionKey(Key key) => _completion.HandleKey(key);
 
+    /// <summary>
+    /// Accept always replaces the current word at the current caret (not the offsets from when the row was built),
+    /// so typing while the list is open cannot leave a stale prefix behind.
+    /// </summary>
     private void ApplyCompletion(Lunet.Editor.CompletionItem item)
     {
         if (_surface is not CodeSurface code || code.Editor.IsReadOnly) return;
+        var text = code.Text;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        var prefix = MethodCatalog.WordBefore(text, caret);
+        var start = caret - prefix.Length;
         var method = item.Kind == Lunet.Editor.CompletionKind.Method;
         var insert = item.InsertText + (method ? "()" : "");
-        var start = item.ReplaceStart;
-        code.Replace(start, start + item.ReplaceLength, insert, start + insert.Length - (method ? 1 : 0));
+        code.Replace(start, caret, insert, start + insert.Length - (method ? 1 : 0));
         Haptics.Confirm?.Invoke();
     }
 
@@ -1362,12 +1522,56 @@ public sealed class DocumentEditor : UserControl
         _completionKeysHooked = true;
         code.Editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnCompletionKeyDown,
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        code.Editor.TextArea.Caret.PositionChanged += (_, _) =>
+        {
+            if (IsCompletionOpen) OnCompletionContextChanged();
+        };
     }
 
     private void OnCompletionKeyDown(object? sender, KeyEventArgs e)
     {
         if (!_completion.IsOpen || e.Handled) return;
         if (_completion.HandleKey(e.Key)) e.Handled = true;
+    }
+
+    /// <summary>
+    /// While the list is open: refilter if still in the same word, otherwise close. Posted so a Replace's
+    /// TextChanged (caret not yet moved) and the following Caret assignment are seen together.
+    /// </summary>
+    private void OnCompletionContextChanged()
+    {
+        if (!IsCompletionOpen) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsCompletionOpen || _surface is not CodeSurface code) return;
+            if (!StillInCompletionWord(code))
+            {
+                CloseCompletion();
+                return;
+            }
+            _ = SuggestCodeAsync(refresh: true);
+        }, DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// The caret is still on the identifier (or empty prefix) that opened the list: same start, only identifier
+    /// characters between the anchor and the caret, and no selection that escapes that span.
+    /// </summary>
+    private bool StillInCompletionWord(CodeSurface code)
+    {
+        if (_completionAnchor < 0) return false;
+        var text = code.Text;
+        var caret = Math.Clamp(code.Caret, 0, text.Length);
+        if (_completionAnchor > text.Length || caret < _completionAnchor) return false;
+        var selStart = Math.Min(code.SelectionStart, code.SelectionEnd);
+        var selEnd = Math.Max(code.SelectionStart, code.SelectionEnd);
+        if (selStart != selEnd && (selStart < _completionAnchor || selEnd > caret)) return false;
+        for (var i = _completionAnchor; i < caret; i++)
+        {
+            var ch = text[i];
+            if (!(char.IsLetterOrDigit(ch) || ch == '_')) return false;
+        }
+        return caret - MethodCatalog.WordBefore(text, caret).Length == _completionAnchor;
     }
 
     /// <summary>The fixed frame: list (left), file strip, find bar and menu (top), code bar (bottom), the text.</summary>

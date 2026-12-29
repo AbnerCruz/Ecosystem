@@ -36,6 +36,7 @@ public sealed class LunetShell : UserControl
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
         Debug = new DebugController(Workspace);
+        Breakpoints = new BreakpointStore();
         // Always a real disk folder (Android: FilesDir/Projects even when Store is SAF) — Git clone staging.
         DiskAppRoot = Path.GetFullPath(projectsRoot);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
@@ -72,7 +73,8 @@ public sealed class LunetShell : UserControl
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) TouchTap.Cancel(e.Pointer); }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped) return;
+            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped ) return;
+            if (_workspaceViewOrNull?.Code.Surface is CodeSurface { } code && code.BreakpointMargin.Contains(e)) return;
             if (TouchTap.Moved(e)) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => RequestKeyboardForFocus(tapped));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -105,6 +107,9 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
     public DebugController Debug { get; }
+
+    /// <summary>Breakpoints da margem do editor (autoridade por arquivo; persistem em <c>.lunet/breakpoints.json</c>).</summary>
+    public BreakpointStore Breakpoints { get; }
 
     /// <summary>
     /// Pasta interna em disco do app (ctor <c>projectsRoot</c>). No Android continua sendo
@@ -359,6 +364,7 @@ public sealed class LunetShell : UserControl
         if (!_workspaceView.SaveAll()) return;
         StopGame();
         Debug.Reset();
+        Breakpoints.Clear();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
@@ -377,6 +383,8 @@ public sealed class LunetShell : UserControl
             typeof(Lunet.Game).Assembly, typeof(Lunet.Networking.NetworkSession).Assembly));
         LiveProblems = [];
         var project = Workspace.Project!;
+        Breakpoints.Bind(project);
+        _workspaceView.Code.SyncBreakpointsToDebugger();
         _ = Assistant.LoadProjectAsync(ReadEditorSources(project));
         State.OpenProject(name);
         _ = DocsLibrary.WarmUpAsync(); // after the game opens, never on the cold start path
@@ -463,11 +471,51 @@ public sealed class LunetShell : UserControl
         return project.Name;
     }
 
-    /// <summary>Writes a game as a ZIP (the same format as the previous screens and the importer). The open game is saved first.</summary>
+    /// <summary>
+    /// Writes a game as a ZIP (the same format as the previous screens and the importer).
+    /// The open game (documents + Studios via <see cref="ISaveable"/>) is saved first; a failed save blocks the
+    /// export (nothing is written), shows the global error banner, and throws a clear pt-BR message.
+    /// </summary>
     public void ExportProjectZip(string name, Stream destination)
     {
-        if (State.Project == name) _workspaceViewOrNull?.SaveAll();
-        Workspace.Store.Open(name).ExportZip(destination);
+        if (SaveBeforeExportingZip(name) is { } blocked) throw new Lunet.Core.ProjectException(blocked);
+        WriteProjectZip(name, destination);
+    }
+
+    /// <summary>Saves the open game before its ZIP is written (UI thread). Returns the block message, or null.</summary>
+    internal string? SaveBeforeExportingZip(string name) => State.Project == name ? SaveBeforeExport() : null;
+
+    /// <summary>Writes the ZIP of what is on disk; call <see cref="SaveBeforeExportingZip"/> first.</summary>
+    internal void WriteProjectZip(string name, Stream destination) => Workspace.Store.Open(name).ExportZip(destination);
+
+    /// <summary>
+    /// Saves documents and Studios (<see cref="ISaveable"/>) before anything is generated. On failure the global
+    /// banner shows why, keeping the save actions already offered, and the block message is returned.
+    /// </summary>
+    internal string? SaveBeforeExport(Control? displacedStudio = null)
+    {
+        var before = Notifications.Current;
+        var saved = TrySaveAll();
+        var failed = LastSaveFailurePath;
+        if (displacedStudio is ISaveable studio && !SaveStudio(displacedStudio))
+        {
+            saved = false;
+            failed ??= studio.DocumentPath;
+        }
+        if (saved) return null;
+
+        var message = ExportSaveGuard.BlockedMessage(failed);
+        var current = Notifications.Current;
+        var saveError = current is { Kind: ShellNotifications.KindSave } && !ReferenceEquals(current, before) ? current : null;
+        var detail = saveError is null ? message : message + " " + saveError.Detail;
+        var editor = _workspaceViewOrNull is { } workspace && failed is not null
+            ? new[] { workspace.Code, workspace.Notes }.FirstOrDefault(e => e.OpenPath == failed)
+            : null;
+        ShellNotificationAction[] actions = editor is null
+            ? []
+            : [new ShellNotificationAction("Salvar cópia…", () => editor.SaveSafetyCopy(), "ErrorBannerSaveCopy")];
+        ReportError(ShellNotifications.KindSave, "Não foi possível salvar", detail, actions);
+        return message;
     }
 
     /// <summary>Imports a game from a ZIP; a name already used gets a suffix. Returns the new game's name.</summary>
@@ -491,37 +539,40 @@ public sealed class LunetShell : UserControl
         IProgress<string>? progress = null,
         CancellationToken cancellation = default)
     {
-        account ??= new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+        Shell.ProjectCloneService.Result result;
         try
         {
-            var result = await Shell.ProjectCloneService.CloneAsync(
+            var credentials = account ?? new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+            var store = Workspace.Store;
+            var transport = GitTransport;
+            // Off the UI thread: unpacking and the verified copy into a SAF folder can take long.
+            result = await Task.Run(() => Shell.ProjectCloneService.CloneAsync(
                 url,
-                Workspace.Store,
+                store,
                 DiskAppRoot,
                 folderName,
-                account,
-                GitTransport,
+                credentials,
+                transport,
                 progress,
-                cancellation).ConfigureAwait(true);
-            Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
-            OpenProject(result.ProjectName);
-            return result;
+                cancellation), cancellation).ConfigureAwait(true);
         }
-        catch (Exception ex) when (
-            ex is Lunet.Git.GitException or Lunet.Core.ProjectException
-                or IOException or UnauthorizedAccessException or HttpRequestException
-                or InvalidDataException or ArgumentException)
+        catch (Exception ex) when (!cancellation.IsCancellationRequested)
         {
-            var detail = Shell.ProjectCloneService.DescribeError(ex);
-            ReportError(
-                ShellNotifications.KindClone,
-                "Não foi possível clonar",
-                detail,
-                new ShellNotificationAction("Fechar", () => Notifications.Dismiss(), "ErrorBannerCloseClone"));
+            // Cancelar is the person's own choice: only the form says so.
+            ReportCloneError(ex);
             throw;
         }
-        // Cancelamento: formulário mostra a mensagem; banner só para falhas (não para Cancelar).
+        if (Notifications.Current?.Kind == ShellNotifications.KindClone) Notifications.Dismiss();
+        _home.Refresh();
+        OpenProject(result.ProjectName);
+        if (result.InstalledIntoChosenFolder)
+            Report($"Projeto \"{result.ProjectName}\" clonado na pasta de projetos escolhida.");
+        return result;
     }
+
+    /// <summary>Keeps a clone failure visible on the global error banner.</summary>
+    public void ReportCloneError(Exception error) =>
+        ReportError(ShellNotifications.KindClone, "Não foi possível clonar", Shell.ProjectCloneService.DescribeError(error));
 
     /// <summary>Erases a game from the trash for good.</summary>
     public void PurgeProject(string trashId)
@@ -545,6 +596,7 @@ public sealed class LunetShell : UserControl
     public Task<bool> StartDebug()
     {
         if (State.Level != ShellLevel.Workspace || !TrySaveAll()) return Task.FromResult(false);
+        _workspaceView.Code.SyncBreakpointsToDebugger();
         return Debug.StartAsync();
     }
 
@@ -714,14 +766,25 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
+    /// <summary>
+    /// Relative path of the last document or Studio that failed inside <see cref="TrySaveAll"/>,
+    /// or null when the last call succeeded. Named in Gerar APK / Exportar ZIP blocks.
+    /// </summary>
+    public string? LastSaveFailurePath { get; private set; }
+
     /// <summary>Saves the open documents and the open Studio now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
 
     /// <summary>Saves the workspace (documents and its Studio) and a Studio open on Home. False when any write failed.</summary>
     public bool TrySaveAll()
     {
+        LastSaveFailurePath = null;
         var workspaceSaved = _workspaceViewOrNull?.SaveAll() ?? true;
-        var homeSaved = SaveStudio((_home.Sheet as StudiosView)?.Studio);
+        if (!workspaceSaved) LastSaveFailurePath = _workspaceViewOrNull?.LastSaveFailurePath;
+        var homeStudio = (_home.Sheet as StudiosView)?.Studio;
+        var homeSaved = SaveStudio(homeStudio);
+        if (!homeSaved && LastSaveFailurePath is null && homeStudio is ISaveable saveable)
+            LastSaveFailurePath = saveable.DocumentPath;
         return workspaceSaved && homeSaved;
     }
 
@@ -756,6 +819,7 @@ public sealed class LunetShell : UserControl
         SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
         Debug.Reset();
+        Breakpoints.Clear();
         Game.Dispose();
     }
 
@@ -824,6 +888,12 @@ public sealed class LunetShell : UserControl
             _ = _workspaceView.Code.SuggestCodeAsync();
             e.Handled = true;
         }
+        else if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && State.Level == ShellLevel.Workspace
+            && _workspaceView.CodeVisible && _workspaceView.Code.CanToggleBreakpoint)
+        {
+            _workspaceView.Code.ToggleBreakpointAtCaret();
+            e.Handled = true;
+        }
     }
 
     /// <summary>Back closes completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
@@ -851,6 +921,7 @@ public sealed class LunetShell : UserControl
             _workspaceViewOrNull?.SaveAll();
             StopGame();
             Debug.Reset();
+            Breakpoints.Clear();
             _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             ShowPage(_home);

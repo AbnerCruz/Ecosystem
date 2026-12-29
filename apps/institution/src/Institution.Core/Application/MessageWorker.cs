@@ -20,16 +20,14 @@ public sealed partial class Platform
     public void BindMessageWorker(MessageWorkerProfile profile, Func<bool> current)
     {
         ArgumentNullException.ThrowIfNull(current);
-        if (MessageWorker != null || profile.Revision < 1 || profile.Expires <= Clock.Now ||
+        if (WorkerPin != null || profile.Revision < 1 || profile.Expires <= Clock.Now ||
             profile.MaxSteps is < 1 or > 100 || profile.MaxOutputTokens is < 1 or > 2048 ||
             profile.AuthoritySha256.Length != 64 || !profile.AuthoritySha256.All(char.IsAsciiHexDigit) ||
             new[] { profile.Participant, profile.Conversation, profile.Organization, profile.Agent, profile.Provider, profile.Model }
                 .Any(string.IsNullOrWhiteSpace) ||
-            !Uri.TryCreate(profile.BaseUrl, UriKind.Absolute, out var uri) ||
-            uri.Scheme is not ("http" or "https") || uri.Port <= 0 ||
-            profile.BaseUrl != $"{uri.Scheme}://127.0.0.1:{uri.Port}/v1" || !current())
+            !LocalModelEndpoint(profile.BaseUrl) || !current())
             throw new InvalidDataException("Invalid Messages worker profile");
-        HttpHandlerFactory = () => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false };
+        HttpHandlerFactory = LocalModelHandler;
         _current = current;
         WorkerPin = Ids.Sha256(JsonSerializer.Serialize(profile));
         MessageWorker = profile;
@@ -82,22 +80,33 @@ public sealed partial class Platform
     }
     // Validate the selected provider snapshot, then require a real hard account
     // in the same transaction as Reserve. The regular worker allows no account.
-    internal bool WorkerProvider(Dictionary<string, object?> row, string model) =>
-        MessageWorker is not { } w || (row["id"] as string == w.Provider && model == w.Model &&
-        row["base_url"] as string == w.BaseUrl && row["kind"] as string == "openai-chat" &&
-        row["cost_policy"] as string == "declared_free" && row["secret_ref"] == null &&
-        row["state"] as string == "active" && (long)row["supports_tools"]! == 1);
-
-    internal string? BeforeMessageCall(SqliteConnection c, SqliteTransaction tx, string execution, long version)
+    internal bool WorkerProvider(Dictionary<string, object?> row, string model)
     {
+        if (WorkerPin == null) return true;
+        var matches = MessageWorker is { } w
+            ? row["id"] as string == w.Provider && model == w.Model && row["base_url"] as string == w.BaseUrl
+            : LocalMissions is { } m && row["id"] as string == m.Provider && model == m.Model && row["base_url"] as string == m.BaseUrl;
+        return matches && row["kind"] as string == "openai-chat" &&
+            row["cost_policy"] as string == "declared_free" && row["secret_ref"] == null &&
+            row["state"] as string == "active" && (long)row["supports_tools"]! == 1;
+    }
+
+    internal string? BeforeWorkerCall(SqliteConnection c, SqliteTransaction tx, string execution, long version)
+    {
+        if (LocalMissions is { } policy) return BeforeMissionCall(c, tx, execution, version, policy);
         if (MessageWorker is not { } w) return null;
         if (WorkBlocked(c, tx, execution) is { } blocked) return blocked;
         if (Db.Scalar(c, tx, "SELECT 1 FROM providers WHERE id=$p AND version=$v",
             ("$p", w.Provider), ("$v", version)) == null) return "delivery_provider_changed";
+        return RequireWorkerBudget(c, tx, w.Agent);
+    }
+
+    private static string? RequireWorkerBudget(SqliteConnection c, SqliteTransaction tx, string agent)
+    {
         var account = Db.Row(c, tx, """
             SELECT state,balance,reserved FROM resource_accounts
              WHERE scope=$scope AND unit='tokens' AND hard=1 AND kind='limit'
-            """, ("$scope", "agent:" + w.Agent));
+            """, ("$scope", "agent:" + agent));
         if (account == null) return "budget_required: hard agent tokens";
         if (account["state"] as string != "active" || Dec(account["balance"]) < Dec(account["reserved"]))
             return "budget_unavailable";
