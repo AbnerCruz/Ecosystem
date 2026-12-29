@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-rodar-erros-clicaveis",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T19:40:51Z",
+  "timestamp": "2026-12-29T19:41:11Z",
   "agent": {
     "id": "cursor-cloud-lunet-rodar-erros-clicaveis",
     "kind": "ai-agent"
@@ -14,7 +14,7 @@
   "branch": "doug/lunet-rodar-erros-clicaveis-20261229",
   "base_commit": "d06d2fe76608479a2c01da40576585ed982d14df",
   "commit": "e5062ffacd0fdb8a1c6ceb893fc33bfa767ab524",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1304",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/GameSession.cs",
     "apps/lunet2d/src/Lunet.Client/Views/SupportPanelView.cs",
@@ -56,7 +56,6 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Abrir PR pronto contra main (sem label integrar).",
     "Integrar pelo integrador automático quando CI do Product estiver verde."
   ],
   "decisions_required": [],
