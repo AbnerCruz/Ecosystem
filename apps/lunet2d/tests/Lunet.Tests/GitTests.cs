@@ -218,11 +218,19 @@ public sealed class GitTests : IDisposable
         Write(dir, "a.txt", "3\n");
         repo.StageAll();
         var c4 = repo.Commit("c4", Me);
+        var headBefore = repo.Head;
         var conflict = Assert.Throws<GitException>(() => repo.Revert(c2, Me));
         Assert.Contains("a.txt", conflict.Message);
+        // Conflict aborts cleanly: no rewrite, HEAD unchanged, working tree still clean.
+        Assert.Equal(headBefore, repo.Head);
+        Assert.Empty(repo.GetStatus());
+        Assert.Equal("", RunGit(dir, "status", "--porcelain").Trim());
+        Assert.Equal("3\n", File.ReadAllText(Path.Combine(dir, "a.txt")));
+
         Write(dir, "sujo.txt", "x");
         repo.Stage("sujo.txt");
         Assert.Throws<GitException>(() => repo.Revert(c4, Me)); // há mudança preparada
+        Assert.Equal(headBefore, repo.Head); // still no revert commit
     }
 
     [Fact]

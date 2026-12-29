@@ -413,11 +413,40 @@ public sealed partial class GitRepository
         if (conflicts.Count > 0)
             throw new GitException("Não dá para reverter automaticamente: estes arquivos mudaram depois: " + string.Join(", ", conflicts.Take(5)) + ".");
 
-        ApplyTree(current, desired);
-        var index = LoadIndex();
-        var tree = WriteTree(index);
-        var message = $"Reverter \"{commit.Summary}\"\n\nIsto reverte o commit {id.Hex}.";
-        return CommitTree(tree, [Head!.Value], message, author, author);
+        var before = Head!.Value;
+        try
+        {
+            ApplyTree(current, desired);
+            var index = LoadIndex();
+            var tree = WriteTree(index);
+            var message = $"Reverter \"{commit.Summary}\"\n\nIsto reverte o commit {id.Hex}.";
+            return CommitTree(tree, [before], message, author, author);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A working tree estava limpa: devolve os arquivos tocados ao estado do HEAD.
+            var index = LoadIndex();
+            foreach (var path in current.Keys.Concat(desired.Keys).Distinct().ToList())
+            {
+                var hasCurrent = current.TryGetValue(path, out var old);
+                var hasDesired = desired.TryGetValue(path, out var next);
+                if (hasCurrent == hasDesired && old == next) continue;
+                var absolute = WorkPath(path);
+                if (hasCurrent)
+                {
+                    WriteBlob(absolute, old.Id);
+                    index.Set(EntryFor(path, old.Mode, old.Id));
+                }
+                else
+                {
+                    if (File.Exists(absolute)) File.Delete(absolute);
+                    RemoveEmptyParents(absolute);
+                    index.Remove(path);
+                }
+            }
+            SaveIndex(index);
+            throw;
+        }
     }
 
     /// <summary>Verifica que não há mudanças pendentes em arquivos rastreados.</summary>

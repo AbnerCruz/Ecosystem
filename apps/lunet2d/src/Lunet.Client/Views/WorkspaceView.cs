@@ -194,6 +194,16 @@ public sealed class WorkspaceView : UserControl
     }
 
     /// <summary>
+    /// After Versões changed the files on disk: reloads the open documents and drops the cached Recursos page, so the
+    /// Studios' entry and thumbnails come from the new files. Studios themselves read the disk when they open.
+    /// </summary>
+    internal void ReloadAfterGit()
+    {
+        _resourcesKey = null;
+        ReloadFromDisk();
+    }
+
+    /// <summary>
     /// Relative path of the last document (or Studio) that failed inside <see cref="SaveAll"/>, or null when the
     /// last call succeeded. Used by Gerar APK / Exportar ZIP to name the file in the block message.
     /// </summary>
