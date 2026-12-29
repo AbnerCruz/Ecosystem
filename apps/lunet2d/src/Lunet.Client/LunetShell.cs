@@ -422,6 +422,32 @@ public sealed class LunetShell : UserControl
         return Path.GetFileName(project.Files.Location.TrimEnd('/', Path.DirectorySeparatorChar));
     }
 
+    /// <summary>
+    /// Clones a Lunet Git repository into the projects folder (Home → Clonar do Git…). Uses the saved
+    /// <see cref="Lunet.Core.GitAccount"/> unless <paramref name="account"/> is given; does not change how secrets are stored.
+    /// On success opens the project. Progress and cancel stay on the caller.
+    /// </summary>
+    public async Task<string> CloneProjectAsync(
+        string url,
+        string? folderName = null,
+        Lunet.Core.GitAccount? account = null,
+        IProgress<string>? progress = null,
+        CancellationToken cancellation = default)
+    {
+        account ??= new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+        var result = await Shell.ProjectCloneService.CloneAsync(
+            url,
+            Workspace.Store.RootDirectory,
+            folderName,
+            account,
+            GitTransport,
+            progress,
+            cancellation).ConfigureAwait(true);
+        Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
+        OpenProject(result.ProjectName);
+        return result.ProjectName;
+    }
+
     /// <summary>Erases a game from the trash for good.</summary>
     public void PurgeProject(string trashId)
     {

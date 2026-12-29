@@ -1,0 +1,101 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-clonar-git-home",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T16:10:00Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-clonar-git-home",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-536",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-clonar-git-home-20261229",
+  "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/ProjectCloneService.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ProjectCloneHomeTests.cs",
+    "apps/lunet2d/docs/guides/git.md",
+    "docs/governance/handoffs/HO-20261229-lunet-clonar-git-home.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Criado ProjectCloneService em Lunet.Client/Shell — valida URL http(s), resolve pasta sob a pasta de projetos, recusa destino existente, clona via GitRepository.CloneAsync, exige lunet.json, limpa pasta parcial em falha/cancelamento; DescribeError em pt-BR.",
+    "FATO OBSERVADO: LunetShell.CloneProjectAsync reusa GitAccountStore + GitTransport (sem alterar armazenamento de segredos / LUN-R39) e abre o projeto ao terminar.",
+    "FATO OBSERVADO: HomeView ganha ação Clonar do Git… (FAB ao lado de Novo jogo, empty state e folha Novo jogo) com formulário URL / pasta / conta opcional, progresso, cancelar e erros claros.",
+    "FATO OBSERVADO: MainActivity.AskClone/DoClone permanece no caminho nativo legado (sem empilhar tela nova; ADD-0036).",
+    "FATO OBSERVADO: ProjectCloneHomeTests (5) — clone ok abre projeto; destino existente recusado; URL inválida mostra erro; cancelar limpa pasta parcial; shell CloneProjectAsync com bare local.",
+    "INFERÊNCIA: Com a ação na casca Avalonia, Android e desktop passam a ter o mesmo fluxo de clone sem depender da lista nativa.",
+    "PROPOSTA: LUN-R39 (Keystore para token Git) permanece item separado; este PR só consome a conta já salva."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1675 testes passaram, inclusive ProjectCloneHomeTests (5)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar após o commit com a lista de arquivos do PR."
+    }
+  ],
+  "known_issues": [
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): Clonar do Git na Home da casca não foi validado no aparelho; não alegar DEVICE.",
+    "O caminho legado MainActivity ainda expõe Clonar do Git na lista nativa; a casca é a superfície ADD-0036; unificar/remover o legado é migração futura (LUNET-536)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir PR pronto contra main (sem label integrar).",
+    "Integrar pelo integrador automático quando CI do Product estiver verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "apps/lunet2d/docs/adr/0005-git-em-csharp-puro.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "GitAccountStore permanece a autoridade da conta; o formulário só lê/usa para o transporte deste clone."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless/CI não é aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suite Lunet.Tests e consistency registrados com evidência."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-home-git-clone",
+      "status": "product-specific",
+      "rationale": "Clone de projetos Lunet na Home da casca; reusa Lunet.Git e GitAccount já do produto; um só consumidor (Lunet.Client)."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI Home + serviço de clone em Lunet.Client e testes headless; sem assinatura, keystore, pipeline extreme ou mudança de governança. Segredos Git continuam no arquivo privado existente (LUN-R39 fora de escopo)."
+  }
+}
