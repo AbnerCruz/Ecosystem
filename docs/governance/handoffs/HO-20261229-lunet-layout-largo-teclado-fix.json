@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-layout-largo-teclado-fix-20261229",
   "base_commit": "e955eafbdcf7a55532fa41af807e0f0a38795963",
-  "commit": null,
+  "commit": "36bd92547161ebfd08664198a50b3d8b999d5f10",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
