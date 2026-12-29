@@ -212,6 +212,11 @@ public sealed partial class Platform
         }
         var prev = (string)m["state"]!;
         var prevAssignee = m["assignee_id"] as string;
+        if (prevAssignee == assignee && prev == "ready" && PendingActivation(x, missionId, assignee) != null)
+            return; // Repeating a live assignment must not create a new version and wake.
+        if (prevAssignee != null && prevAssignee != assignee)
+            foreach (var run in UnstartedActivations(x, missionId, prevAssignee))
+                CancelExecution(x, run, "mission reassigned");
         Db.Exec(x.C, x.Tx, "UPDATE missions SET assignee_id=$a, updated_at=$n, version=version+1 WHERE id=$i", ("$a", assignee), ("$n", x.Now), ("$i", missionId));
         x.Event("mission.assigned", missionId, m["organization_id"] as string, new JsonObject { ["assignee_id"] = assignee });
         // Reassignment after failure/block reopens from preserved progress (checkpoint stays on prior executions).
@@ -262,6 +267,41 @@ public sealed partial class Platform
         return false;
     }
 
+    // Only automatic dispatches before their first model call belong to the scheduling
+    // decision. Never repurpose manual runs, in-flight calls or approval/budget waits.
+    private static IEnumerable<string> UnstartedActivations(Ctx x, string mission, string agent) =>
+        Db.Rows(x.C, x.Tx, """
+            SELECT id FROM executions WHERE mission_id=$m AND agent_id=$a
+            AND trigger IN ('mission.assigned','dependency.resolved','mission.rejected') AND step=0
+            AND (state IN ('queued','acquired') OR (state='waiting' AND wait_reason='mission_dependency'))
+            AND NOT EXISTS (SELECT 1 FROM exec_log WHERE execution_id=executions.id AND kind='model_call')
+            """, ("$m", mission), ("$a", agent)).Select(row => (string)row["id"]!);
+
+    private static Dictionary<string, object?>? PendingActivation(Ctx x, string mission, string agent) =>
+        Db.Row(x.C, x.Tx, """
+            SELECT id,wait_reason FROM executions WHERE mission_id=$m AND agent_id=$a
+            AND trigger IN ('mission.assigned','dependency.resolved','mission.rejected')
+            AND state IN ('queued','acquired','running','waiting')
+            ORDER BY (wait_reason IS 'mission_dependency') DESC, rowid DESC LIMIT 1
+            """, ("$m", mission), ("$a", agent));
+
+    private static void HoldActivation(Ctx x, string run)
+    {
+        // The same transaction changes the mission and invalidates any outstanding lease.
+        // Keep the checkpoint, worker pin, retry schedule and original job identity.
+        if (Db.Exec(x.C, x.Tx, """
+            UPDATE jobs SET state='waiting', fence=fence+1, lease_owner=NULL, lease_until=NULL, updated_at=$n
+            WHERE json_extract(payload,'$.execution_id')=$e AND state IN ('queued','leased')
+            """, ("$n", x.Now), ("$e", run)) == 0) return;
+        Db.Exec(x.C, x.Tx, """
+            UPDATE executions SET state='waiting', wait_reason='mission_dependency', updated_at=$n, version=version+1
+            WHERE id=$e
+            """, ("$n", x.Now), ("$e", run));
+        var reason = new JsonObject { ["reason"] = "mission_dependency" };
+        LogExec(x.C, x.Tx!, run, "waiting", reason, x.Now);
+        x.Event("execution.waiting", run, null, reason);
+    }
+
     /// <summary>Recompute readiness from dependencies; wakes the assignee when it becomes ready.</summary>
     private void Refresh(Ctx x, string id, bool wake = false)
     {
@@ -272,9 +312,21 @@ public sealed partial class Platform
         var assignee = m["assignee_id"] as string;
         var target = pending > 0 ? "waiting_dependency" : st == "in_progress" ? "in_progress" : assignee != null ? "ready" : "open";
         if (target != st) SetMissionState(x, id, target, null);
+        if (target == "waiting_dependency" && assignee != null && st != target)
+            foreach (var run in UnstartedActivations(x, id, assignee)) HoldActivation(x, run);
         if (target == "ready" && (wake || st == "waiting_dependency") && assignee != null && assignee.StartsWith("agt_"))
         {
             var act = J.O(Db.Scalar(x.C, x.Tx, "SELECT activation FROM agents WHERE id=$i", ("$i", assignee)) as string);
+            if (PendingActivation(x, id, assignee) is { } existing)
+            {
+                if (existing["wait_reason"] as string == "mission_dependency")
+                {
+                    if (J.Bool(act, "on_mission", true))
+                        ResumeExecution(x.C, x.Tx!, (string)existing["id"]!, "dependency resolved", dependencyReleased: true);
+                    else CancelExecution(x, (string)existing["id"]!, "automatic activation disabled");
+                }
+                return;
+            }
             if (J.Bool(act, "on_mission", true)) EnqueueRun(x, assignee, id, st == "waiting_dependency" ? "dependency.resolved" : "mission.assigned", new JsonObject(), dedupe: $"mission:{id}:{assignee}:{m["version"]}");
         }
     }
@@ -398,9 +450,15 @@ public sealed partial class Platform
             if (Authz.Ancestors(x.C, x.Tx, (string)r["home_org_id"]!).Contains(org)) CancelExecution(x, (string)r["id"]!, reason);
     }
 
-    internal void ResumeExecution(SqliteConnection c, SqliteTransaction tx, string execId, string why)
+    internal void ResumeExecution(SqliteConnection c, SqliteTransaction tx, string execId, string why, bool dependencyReleased = false)
     {
-        var n = Db.Exec(c, tx, "UPDATE jobs SET state='queued', run_at=$n, updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));
+        // A provider update may wake other waits, but never a dependency hold.
+        var n = Db.Exec(c, tx, """
+            UPDATE jobs SET state='queued', run_at=CASE WHEN $dep THEN MAX(run_at,$n) ELSE $n END, updated_at=$n
+            WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'
+            AND EXISTS (SELECT 1 FROM executions WHERE id=$i AND state='waiting'
+                        AND (wait_reason IS 'mission_dependency')=$dep)
+            """, ("$n", Ids.Ts(Clock.Now)), ("$i", execId), ("$dep", dependencyReleased ? 1 : 0));
         if (n > 0)
         {
             Db.Exec(c, tx, "UPDATE executions SET state='queued', wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));

@@ -194,7 +194,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         if(_editing==null && _snapshot is {} data && _path.TryPeek(out var id) &&
             data.Missions.Any(m=>m.Id==id) && _inbox.Drafts.Remember(_room,new(id,_resources,_timeline)))
             ResumeBar();
-        if(_authorPicker && _editing?.Op==OrgOp.Submit && _board!=null)
+        if(_board!=null && (_missionPicker || _authorPicker && _editing?.Op==OrgOp.Submit))
         {
             StoreReviewDrafts();
             _board.IsVisible=false;
