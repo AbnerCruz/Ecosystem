@@ -54,7 +54,7 @@
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
-      "evidence": "gate=ok; criticality=routine; products=[lunet2d] (a preencher após o gate local)."
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; handoff HO-20261229-lunet-layout-paineis-persistido."
     }
   ],
   "known_issues": [
