@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-recorte-limites",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T16:53:00Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-limites-20261229",
+  "base_commit": "525153d563a34f6ff17b3fa2b7a9a08fd0048105",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Application/LocalMissions.cs",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/tests/Institution.Tests/LocalMissionCostTests.cs",
+    "docs/governance/handoffs/HO-20261229-institution-recorte-limites.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Perfil local de execução e orçamento altera regras de confiança, mas permanece inativo por padrão; sem alteração de portões, chave, IAM, dados persistentes ou distribuição."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Sete arquivos do recorte autônomo de limites de missão local, extraídos do candidato Mai ece4c476; bytes e hashes conferidos contra o manifesto de integração.",
+    "Perfil optativo restritivo desativado por padrão: orçamento rígido, provedor local declarado gratuito, restrição de escopo; nenhum host real ligado. Inclui LocalMissionCostTests."
+  ],
+  "verification": [
+    {
+      "check": "Integridade e compatibilidade de base",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-256 do ZIP e SHA de blob dos sete arquivos conferidos; os cinco arquivos existentes coincidem com a base remota e os dois novos estão ausentes. Aplicação separada do patch verificada no candidato local."
+    },
+    {
+      "check": "Testes focais do recorte",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Na revisão local do recorte 4aa11bef85 foram relatados sete cenários focais e duas regressões aprovados; a combinação remota ainda não foi testada."
+    },
+    {
+      "check": "CI e consistência no estado combinado do PR",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Integrador oficial deve executar os checks da combinação antes de integrar."
+    }
+  ],
+  "known_issues": [
+    "Perfil não composto em host real; sem chamada a provedor, execução remota, assinatura, APK ou publicação desta fatia.",
+    "Resultado local e revisão de bytes não equivalem ao CI combinado nem a teste físico."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar exclusivamente pelo fluxo oficial se todos os checks exigidos passarem. Nenhum dispatch de release legado ou ativação operacional."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Aplicabilidade local delimitada. Nenhum aceite ou teste em aparelho inferido."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com evidência do candidato e da base; não confunde código integrado com ativação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-limites",
+      "status": "product-specific",
+      "rationale": "Recorte da Mai no produto institution, sem criar serviço compartilhado."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional. GitHub Actions possui orçamento US$0 e bloqueio verificado em 29/12 às 16h49 UTC."
+}

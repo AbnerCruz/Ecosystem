@@ -71,19 +71,20 @@ public sealed class AgentRunner(Platform p)
         if (provider == null) { Wait(lease, "no_provider: agent has no model provider configured"); return; }
         if ((string)provider["state"]! != "active") { Wait(lease, "provider_disabled"); return; }
         if (provider["cooldown_until"] is string cd && string.CompareOrdinal(cd, now()) > 0) { Requeue(lease, DateTimeOffset.Parse(cd), "rate_limited: provider cooling down until " + cd); return; }
+        if (p.LocalMissions != null && provider["secret_ref"] != null) { Wait(lease, "mission_provider"); return; }
         if (p.MessageWorker != null && provider["secret_ref"] != null) { Wait(lease, "delivery_provider"); return; }
         if (provider["secret_ref"] is string sr && p.Secrets.Get(sr) == null) { Wait(lease, $"credentials_missing: secret '{sr}' is not set"); return; }
         var model = agent["model"] as string ?? provider["default_model"] as string;
         if (string.IsNullOrEmpty(model)) { Wait(lease, "no_model: select a model for the agent or provider"); return; }
 
-        if (!p.WorkerProvider(provider, model)) { Wait(lease, "delivery_provider"); return; }
+        if (!p.WorkerProvider(provider, model)) { Wait(lease, p.LocalMissions != null ? "mission_provider" : "delivery_provider"); return; }
         var messages = cp["messages"] as JsonArray ?? new JsonArray();
         var step = (int)(long)exec["step"]!;
 
         // Resume pending tool calls first (crash recovery or after an approval decision).
         if (cp["pending"] is JsonArray pending && pending.Count > 0)
         {
-            await ExecuteToolCalls(lease, actor, cp, pending, agent, stop);
+            await ExecuteToolCalls(lease, actor, cp, pending, agent, exec["mission_id"] as string, stop);
             return;
         }
 
@@ -91,14 +92,15 @@ public sealed class AgentRunner(Platform p)
 
         if (messages.Count == 0) messages = BuildInitialContext(exec, agent, actor);
         var tools = ToolSchemas(agent);
-        var maxOut = p.MessageWorker is { } w ? w.MaxOutputTokens : int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048;
+        var maxOut = p.LocalMissions?.MaxOutputTokens ?? p.MessageWorker?.MaxOutputTokens ??
+            (int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048);
         var estIn = (messages.ToJsonString().Length + tools.ToJsonString().Length) / 3 + 64;
 
         if (stop.IsCancellationRequested) return;
         List<Platform.Hold>? holds = null; string? why = null;
         Fenced(lease, (c, tx) =>
         {
-            if (p.MessageWorker != null && (why = p.BeforeMessageCall(c, tx, lease.ExecutionId, (long)provider["version"]!)) != null)
+            if (p.WorkerPin != null && (why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!)) != null)
                 return;
             (holds, why) = p.Reserve(c, tx, lease.ExecutionId, agentId, provider, estIn, maxOut);
             if (holds == null) return;
@@ -119,11 +121,11 @@ public sealed class AgentRunner(Platform p)
             p.NotifyEvents();
             // Revocation or budget suspension can land after reservation. A
             // refused dispatch releases the hold and consumes no model call.
-            if (p.MessageWorker != null)
+            if (p.WorkerPin != null)
             {
                 var active = FencedModelSettlement(lease, (c, tx, running) =>
                 {
-                    if (running) why = p.BeforeMessageCall(c, tx, lease.ExecutionId, (long)provider["version"]!);
+                    if (running) why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!);
                     if (!running || why != null) p.ReleaseHolds(c, tx, holds);
                 });
                 if (!active) return;
@@ -195,7 +197,7 @@ public sealed class AgentRunner(Platform p)
         p.NotifyEvents();
         if (!activeReply || PauseDelivery(lease)) return;
 
-        if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, stop); return; }
+        if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, exec["mission_id"] as string, stop); return; }
 
         CompleteWithReply(lease, actor, cp, cp["final_reply"]!.GetValue<string>());
     }
@@ -278,19 +280,20 @@ public sealed class AgentRunner(Platform p)
         var list = new JsonArray();
         foreach (var d in p.Commands.Values.Where(d => d.AgentTool).OrderBy(d => d.Name))
             if ((p.MessageWorker == null || d.Name is "artifacts.create" or "messages.send") &&
+                (p.LocalMissions == null || d.Name == "missions.submit") &&
                 patterns.Any(pt => Authz.ActionMatches(pt, d.Name)))
             {
                 var schema = (JsonObject)d.Schema.DeepClone(); (schema["properties"] as JsonObject)?.Remove("expected_version");
                 list.Add(new JsonObject { ["type"] = "function", ["function"] = new JsonObject { ["name"] = FnName(d.Name), ["description"] = d.Description, ["parameters"] = schema } });
             }
-        if (p.MessageWorker != null) return list;
+        if (p.WorkerPin != null) return list;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT t.name, t.description, v.input_schema FROM tools t JOIN tool_versions v ON v.tool_name=t.name AND v.version=t.active_version")))
             if (patterns.Any(pt => Authz.ActionMatches(pt, (string)t["name"]!) || pt == "custom.*"))
                 list.Add(new JsonObject { ["type"] = "function", ["function"] = new JsonObject { ["name"] = "custom__" + ((string)t["name"]!).Replace(".", "_"), ["description"] = "[custom tool " + t["name"] + "] " + t["description"], ["parameters"] = J.P((string)t["input_schema"]!) } });
         return list;
     }
 
-    private async Task ExecuteToolCalls(Lease lease, Actor actor, JsonObject cp, JsonArray pending, Dictionary<string, object?> agent, CancellationToken stop)
+    private async Task ExecuteToolCalls(Lease lease, Actor actor, JsonObject cp, JsonArray pending, Dictionary<string, object?> agent, string? missionId, CancellationToken stop)
     {
         var messages = (JsonArray)cp["messages"]!;
         foreach (var call in pending.OfType<JsonObject>())
@@ -311,6 +314,9 @@ public sealed class AgentRunner(Platform p)
             else command = fn.Replace("__", ".");
 
             if (PauseDelivery(lease)) return;
+            if (p.LocalMissions != null && (command != "missions.submit" || missionId == null ||
+                args["id"] is not JsonValue target || !target.TryGetValue<string>(out var mission) || mission != missionId))
+            { output = new JsonObject { ["error"] = "outside_mission" }; status = "denied"; goto record; }
             if (!p.DeliveryTool(lease.ExecutionId, command, args))
             { output = new JsonObject { ["error"] = "outside_delivery" }; status = "denied"; goto record; }
             var allowed = J.A(agent["tools"] as string).Select(x => x!.ToString()).ToList();
@@ -369,13 +375,13 @@ public sealed class AgentRunner(Platform p)
             var text = p.Secrets.Scrub(J.S(output));
             if (text.Length > 24000) text = text[..24000] + "…(truncated)";
             call["state"] = "done";
-            // In the restricted profile the validated artifact reply is the
-            // delivery. Do not ask for another inference or append a second reply.
-            var delivered = p.MessageWorker != null && command == "messages.send" && status == "ok";
+            // A successful scoped submission ends this run. Human review remains a separate decision.
+            var delivered = status == "ok" && (p.MessageWorker != null && command == "messages.send" ||
+                p.LocalMissions != null && command == "missions.submit");
             if (delivered)
             {
                 cp["replied"] = true;
-                cp["final_reply"] = J.Req(args, "body");
+                cp["final_reply"] = J.Req(args, p.LocalMissions == null ? "body" : "result");
                 cp.Remove("pending");
             }
             messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = call["id"]!.ToString(), ["content"] = text });
@@ -385,7 +391,7 @@ public sealed class AgentRunner(Platform p)
                 Platform.LogExec(c, tx, lease.ExecutionId, "tool_result", new JsonObject { ["tool"] = command, ["status"] = status, ["output"] = J.P(text.Length > 4000 ? J.S(text[..4000]) : text) ?? text }, Ids.Ts(p.Clock.Now));
             });
             p.NotifyEvents();
-            if (delivered) { CompleteWithReply(lease, actor, cp, J.Req(args, "body")); return; }
+            if (delivered) { CompleteWithReply(lease, actor, cp, J.Req(cp, "final_reply")); return; }
         }
         cp.Remove("pending");
         // Next step is a new job turn: the worker is released between steps.

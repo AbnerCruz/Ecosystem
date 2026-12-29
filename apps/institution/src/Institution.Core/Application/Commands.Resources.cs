@@ -77,6 +77,13 @@ public sealed partial class Platform
                 Db.Exec(x.C, x.Tx, "INSERT INTO resource_accounts(id,scope,unit,kind,balance,hard,created_by,created_at) VALUES($i,$s,$u,$k,$b,$h,$c,$n)",
                     ("$i", id), ("$s", J.Req(a, "scope")), ("$u", J.Req(a, "unit")), ("$k", J.Opt(a, "kind") ?? "limit"), ("$b", DecS(amount)), ("$h", J.Bool(a, "hard", true) ? 1 : 0), ("$c", x.Actor.PrincipalId), ("$n", x.Now));
                 Db.Exec(x.C, x.Tx, "INSERT INTO usage_entries(id,account_id,unit,amount,kind,source,note,at) VALUES($i,$a,$u,$m,'credit','owner','initial',$n)", ("$i", Ids.New("use")), ("$a", id), ("$u", J.Req(a, "unit")), ("$m", DecS(amount)), ("$n", x.Now));
+                if (LocalMissions != null && amount > 0 && J.Req(a, "unit") == "tokens" &&
+                    J.Bool(a, "hard", true) && (J.Opt(a, "kind") ?? "limit") == "limit")
+                    foreach (var run in Db.Rows(x.C, x.Tx, """
+                        SELECT id FROM executions WHERE state='waiting' AND wait_reason='budget_required: hard agent tokens'
+                        AND 'agent:' || agent_id=$scope AND json_extract(checkpoint,'$.input.worker_pin')=$pin
+                        """, ("$scope", J.Req(a, "scope")), ("$pin", WorkerPin)))
+                        ResumeExecution(x.C, x.Tx!, (string)run["id"]!, "mission budget created");
                 x.Event("resource.account_created", id, null, new JsonObject { ["scope"] = J.Req(a, "scope"), ["unit"] = J.Req(a, "unit") });
                 return new JsonObject { ["id"] = id };
             }, AgentTool: false));
