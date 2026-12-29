@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-studios-barra-320",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T20:55:00Z",
+  "timestamp": "2026-12-29T22:07:00Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -11,39 +11,50 @@
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-studios-barra-320-20261229",
-  "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
-  "commit": "34658851228371d713c80fc326bb903542bac15c",
+  "base_commit": "033f8bd6aebdff0cb2172ee0325d270e8a33add1",
+  "commit": "7020138838ec0c38d2cd4b5f12b41f0eb4070381",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1307",
   "files_changed": [
+    "apps/lunet2d/docs/manual/mapas-e-studios.md",
     "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioToolStrip.cs",
     "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DataView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/MusicStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SoundStudioView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WaveEditorView.cs",
     "apps/lunet2d/tests/Lunet.Tests/StudioToolStripTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-studios-barra-320.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: StudioKit.Strip passou a StudioToolStrip responsivo — abaixo de CompactMaxWidth=600 (mesmo limiar compacto da Home) ações excedentes e Apagar vão para menu «⋮» (StudioToolOverflow); em ≥600 dp a faixa horizontal com scroll permanece.",
-    "FATO OBSERVADO: Tool MinWidth = LunetTokens.MinTouch (48); DestructiveTool marca a lixeira; Animation/Interface/Physics/Composition colocam Apagar após Gap; Sprite seleção usa Strip com Apagar no overflow em telas estreitas.",
-    "FATO OBSERVADO: «Plano» (GeometryPlane) permanece na folha Ferramentas, fora do overflow da barra de modos; nomes ExplorerNewFile/ExplorerNewMenu/ExplorerCancelCreate intactos.",
-    "FATO OBSERVADO: StudioToolStripTests cobre 320/360/599 (overflow + sem corte/sobreposição), 600/840 (faixa expandida), Geometria+Plano, Interface@320 e Explorer names. 12/12 no filtro dedicado.",
-    "INFERÊNCIA: desfazer na barra dos Studios (já existente) cobre Apagar reversível; Tile já usa «Apagar mesmo?» para camada — padrão preservado, sem diálogo novo.",
-    "PROPOSTA: nenhuma mudança de direção; fatia de usabilidade em 320 dp, routine."
+    "FATO OBSERVADO: StudioToolStrip envolve a faixa original de cada Studio. Acima de 600 dp a faixa, a ordem e os tamanhos originais ficam intactos. Até 600 dp (inclusive) cada ação recebe alvo de 48 dp, as que não cabem vão para «⋮» (StudioToolOverflow) e a ação destrutiva fica sempre nesse menu, separada por um espaço.",
+    "FATO OBSERVADO: a faixa compacta cobre Geometria, Animação, Composição, Interface, Física, Sprite (ferramentas e seleção), Tile (ferramentas e opções de camada), Música (abas, duração, oitava, faixa e arranjo) e Dados (registro). Som e Editor WAV ajustam o espaçamento e a quebra dos rótulos; as barras flutuantes de Geometria e Interface ganham alvos de 48 dp.",
+    "FATO OBSERVADO: ações de apagar fora das faixas (Remover da Geometria, quadro e camada do Sprite, trilhas, formas, colunas) ficam afastadas das vizinhas em telas estreitas.",
+    "FATO OBSERVADO: onde há Desfazer, ele continua sendo a proteção. Onde não há (arranjo da Música, Paleta, Dados, pontos de Partículas), o primeiro toque pede confirmação em telas estreitas, no mesmo padrão de «Apagar mesmo?» do Tile.",
+    "FATO OBSERVADO: «Plano» (GeometryPlane) segue visível diretamente na folha Ferramentas e GeometryTabFace fica fixada na barra, porque a jornada apk toca nas duas. Nenhum Name= ou nome acessível existente foi trocado; ExplorerNewFile, ExplorerNewMenu e ExplorerCancelCreate intactos.",
+    "FATO OBSERVADO: StudioToolStripTests verifica 320, 360 e 600 dp (sem corte, sem sobreposição, alvos ≥ 48 dp, Plano alcançável) e 601 e 840 dp (faixa original).",
+    "INFERÊNCIA: a falha do integrador em UiLayoutTests.LayoutResolutionAndFactories_DoNotAllocate no estado combinado anterior não vinha desta mudança; o teste mede alocação de LayoutRect do framework e passou nas duas execuções locais seguintes.",
+    "PROPOSTA: nenhuma mudança de direção; ajuste local de usabilidade dos Studios, routine."
   ],
   "verification": [
     {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter StudioToolStrip|Geometry_Plane|HomeStudios_OpenGeometry",
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj -- --filter-class Lunet.Tests.StudioToolStripTests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "12/12 passed (StudioToolStripTests + Geometry_PlaneFaceTapExtrude + HomeStudios_OpenGeometry_Plano)."
+      "evidence": "15/15 (320, 360, 600, 601 e 840 dp)."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1754/1756 no head; 2 falhas de latência headless (IdePersistenceTests.EditorAutomaticallySaves…, TypingLatencyTests.TypingInALongFile) — flake de harness/VM (também reportado no PR #1305), fora do diff da barra. Filtro StudioToolStrip/Geometry 12/12 verde."
+      "evidence": "1776/1779 no commit 702013883. Duas falhas de latência de digitação (IdePersistenceTests, TypingLatencyTests) e uma falha intermitente em StudioSaveAllTests (sound), que passou 28/28 ao repetir a classe."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -55,13 +66,14 @@
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "34658851228371d713c80fc326bb903542bac15c",
-      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files /tmp/changed.txt → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
+      "tested_commit": "7020138838ec0c38d2cd4b5f12b41f0eb4070381",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main 033f8bd6a> --combined-root . --files <lista dos arquivos do PR> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
     "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque real, TalkBack e layout em 320 dp físico não exercidos neste ambiente.",
-    "FATO OBSERVADO: IdePersistence/TypingLatency falharam por p95 de digitação no harness lento da VM; não exercitam StudioKit.",
+    "FATO OBSERVADO: IdePersistence/TypingLatency falham por p95 de digitação nesta VM e não exercitam a barra dos Studios.",
+    "FATO OBSERVADO: listas de conteúdo que rolam na horizontal (quadros e cores do Sprite, camadas e tiles do mapa, faixas e padrões da Música) continuam rolando; alguns desses chips seguem com 40 dp de altura.",
     "INFERÊNCIA: flake apk geometria=plano pode exigir um redisparo com commit vazio; repetição = investigar regressão nesta mudança."
   ],
   "blockers": [],
@@ -80,13 +92,14 @@
     "apps/lunet2d/docs/research/design-produto-2026-11-25.md",
     "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
     "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md",
     "docs/governance/integration-policy.json",
     "docs/contracts/schemas/handoff.schema.json"
   ],
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "CompactMaxWidth=600 e MinLogicalWidth/ExpandedMinWidth reutilizados; uma faixa StudioToolStrip por Studio."
+      "evidence": "StudioToolStrip.CompactMaxWidth=600 é o único limiar da barra compacta; os testes reutilizam TextScaleHost.MinLogicalWidth=320 e ShellState.ExpandedMinWidth=840."
     },
     {
       "id": "NN-002",
