@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-export-salvar-apk-obsoleto-20261229",
   "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
-  "commit": null,
-  "pr": null,
+  "commit": "0d5b68fc5e5e3be9dd7ae0a8b708b11635ca7c1f",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1296",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
     "apps/lunet2d/src/Lunet.Client/ExportSaveGuard.cs",
