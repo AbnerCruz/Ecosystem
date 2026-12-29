@@ -1,4 +1,5 @@
 """Two one-use encrypted responses. Only the second job may write."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -52,6 +53,24 @@ def verify_artifact(cfg, apk, r, fields, previous):
     return a.artifact(fields, previous, r["signed_sha256"], r["payload_sha256"])
 
 
+@contextmanager
+def stage(env, label):
+    # The workflow suppresses stderr. Write only constants to the job summary.
+    try:
+        yield
+    except Exception as exc:
+        if isinstance(exc, job.NoEnvelope):
+            label = "NO_ENVELOPE"
+        elif isinstance(exc, job.WindowClosed):
+            label = "WINDOW_CLOSED"
+        try:
+            with open(env["GITHUB_STEP_SUMMARY"],"a") as out:
+                print("Numa STOP · "+label,file=out)
+        except (KeyError, OSError):
+            pass
+        raise
+
+
 def run(phase,env):
     os.umask(0o077)
     token=os.environ.pop("GH_TOKEN")
@@ -60,7 +79,8 @@ def run(phase,env):
     require(publish or env["GITHUB_JOB"]=="review","wrong role")
     report=json.loads(env["REPORT"],object_pairs_hook=n.approval.unique) if publish else None
     require(not publish or isinstance(report,dict),"missing validation")
-    i,fields,policy=admitted(env,token,report)
+    with stage(env,"ADMISSION"):
+        i,fields,policy=admitted(env,token,report)
     digest=n.seal(policy)
     raw=a.canonical(policy)
     work=Path(env["RUNNER_TEMP"])/"numa-delivery"
@@ -71,15 +91,19 @@ def run(phase,env):
         n.record(work/"recipient.json",ticket)
         n.record(work/"session.json",dict(cap=cap,binding=n.seal(ticket)))
         return
-    require(phase=="finish" and work.resolve()==work and not work.stat().st_mode & 0o077,"bad stage")
-    ticket=json.loads((work/"recipient.json").read_bytes())
-    session=json.loads((work/"session.json").read_bytes())
-    require(session["binding"]==n.seal(ticket) and ticket["run"]==rid and ticket["attempt"]==1,"session changed")
-    cfg=job.verified_tools(env,i,work)
-    apk,r=job.fetch(env["APPROVED_RETURN_HOST"],ticket,session["cap"],recipient.resume(work,ticket,digest,raw))
-    evidence=verify_artifact(cfg,apk,r,fields,i["previous"])
+    with stage(env,"SESSION"):
+        require(phase=="finish" and work.resolve()==work and not work.stat().st_mode & 0o077,"bad stage")
+        ticket=json.loads((work/"recipient.json").read_bytes())
+        session=json.loads((work/"session.json").read_bytes())
+        require(session["binding"]==n.seal(ticket) and ticket["run"]==rid and ticket["attempt"]==1,"session changed")
+        cfg=job.verified_tools(env,i,work)
+    with stage(env,"DELIVERY"):
+        apk,r=job.fetch(env["APPROVED_RETURN_HOST"],ticket,session["cap"],recipient.resume(work,ticket,digest,raw))
+    with stage(env,"ARTIFACT"):
+        evidence=verify_artifact(cfg,apk,r,fields,i["previous"])
     def guard():
-        require(admitted(env,token,report)==(i,fields,policy),"revoked")
+        with stage(env,"REVALIDATION"):
+            require(admitted(env,token,report)==(i,fields,policy),"revoked")
     if not publish:
         guard()
         result=dict(evidence=evidence,receipt_sha256=n.seal(r),validation=digest)

@@ -10,13 +10,26 @@ import promotion
 from authorization import n,require
 
 
+def active_parent(api,sha,run,trigger):
+    # Only repeat the GET. An intermediate state never authorizes dispatch.
+    for attempt in range(3):
+        parent = api("runs/"+str(run))
+        a.workflow(parent,a.PARENT,sha)
+        require(parent["id"] == run, "parent id mismatch")
+        require(parent["conclusion"] is None, "parent already concluded")
+        upstream = a.origin(api,parent,sha)
+        require(trigger == (str(upstream["id"]) if upstream else ""), "wrong triggering event")
+        if parent["status"] == "in_progress":
+            return upstream
+        require(parent["status"] in ("queued","requested","pending"), "parent state rejected")
+        if attempt < 2:
+            n.time.sleep(attempt+1)
+    raise ValueError("parent not active")
+
+
 def plan(get,sha,run,admission,lookup,trigger):
     api = lambda p: get("/actions/"+p)
-    parent = api("runs/"+str(run))
-    a.workflow(parent,a.PARENT,sha)
-    require(parent["status"]=="in_progress" and parent["id"]==run,"parent")
-    upstream = a.origin(api,parent,sha)
-    require(trigger == (str(upstream["id"]) if upstream else ""), "wrong triggering event")
+    upstream = active_parent(api,sha,run,trigger)
     i = a.source(get,sha)
     require(admission == n.seal(i), "intent not admitted")
     a.environment(get,i)
