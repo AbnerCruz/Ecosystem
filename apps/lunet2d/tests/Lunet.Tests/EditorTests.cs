@@ -307,6 +307,8 @@ public class CodeAnalyzerTests
         Assert.Contains("pontos", hover.Signature);
         Assert.Equal("Field", hover.Kind);
         Assert.Null(a.GetHover("Game.cs", Game.IndexOf("public", StringComparison.Ordinal)));
+        // Keyword span / gap: no hover (same rule as whitespace).
+        Assert.Null(a.GetHover("Game.cs", Game.IndexOf("protected override", StringComparison.Ordinal)));
     }
 
     [Fact]

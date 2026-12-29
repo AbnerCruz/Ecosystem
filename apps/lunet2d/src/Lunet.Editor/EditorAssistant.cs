@@ -60,6 +60,19 @@ public sealed class EditorAssistant
             return a.GetCompletions(path, caret);
         });
 
+    /// <summary>
+    /// Signature/type under <paramref name="position"/> (mouse hover / long-press / «Info do símbolo»). Runs off
+    /// the UI thread; pass a token so typing cancels a stale lookup.
+    /// </summary>
+    public Task<HoverInfo?> HoverAtAsync(string path, string text, int position, long revision, CancellationToken token) =>
+        RunAsync(a =>
+        {
+            token.ThrowIfCancellationRequested();
+            UpdateSnapshot(path, text, revision);
+            token.ThrowIfCancellationRequested();
+            return a.GetHover(path, position) ?? (position > 0 ? a.GetHover(path, position - 1) : null);
+        });
+
     public void UpdateSnapshot(string path, string text, long revision)
     {
         if (_revisions.TryGetValue(path, out var latest) && latest >= revision) return;

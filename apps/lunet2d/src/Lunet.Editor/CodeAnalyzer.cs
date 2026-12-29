@@ -10,7 +10,8 @@ public enum CompletionKind { Keyword, Namespace, Class, Struct, Interface, Enum,
 /// <summary>Sugestão de autocompletar: substitui <see cref="ReplaceLength"/> caracteres a partir de <see cref="ReplaceStart"/> por <see cref="InsertText"/>.</summary>
 public sealed record CompletionItem(string Label, CompletionKind Kind, string Detail, string InsertText, int ReplaceStart, int ReplaceLength, int Overloads);
 
-public sealed record HoverInfo(string Signature, string Kind, int Start, int Length, string? DocumentationId = null);
+/// <param name="Documentation">Plain-text XML-doc summary when the symbol has one; null otherwise.</param>
+public sealed record HoverInfo(string Signature, string Kind, int Start, int Length, string? DocumentationId = null, string? Documentation = null);
 
 public sealed record DefinitionLocation(string FilePath, int Line, int Column);
 
@@ -135,7 +136,19 @@ public sealed partial class CodeAnalyzer
     public HoverInfo? GetHover(string path, int position)
     {
         if (!_trees.TryGetValue(path, out var tree)) return null;
-        var token = tree.GetRoot().FindToken(Math.Clamp(position, 0, Math.Max(0, tree.Length - 1)));
+        // Whitespace / comments / punctuation: FindToken still returns a nearby token; only identifiers and
+        // predefined types (int, void, …) are hoverable — never space, operators, or comment trivia.
+        var clamped = Math.Clamp(position, 0, Math.Max(0, tree.Length - 1));
+        if (tree.Length == 0) return null;
+        var root = tree.GetRoot();
+        var trivia = root.FindTrivia(clamped);
+        if (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
+            || trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+        {
+            if (clamped >= trivia.SpanStart && clamped < trivia.Span.End) return null;
+        }
+        var token = root.FindToken(clamped);
+        if (clamped < token.SpanStart || clamped >= token.Span.End) return null; // in trivia/gap between tokens
         if (!token.IsKind(SyntaxKind.IdentifierToken) && !SyntaxFacts.IsPredefinedType(token.Kind())) return null;
         var model = _compilation.GetSemanticModel(tree);
         var node = token.Parent;
@@ -143,7 +156,26 @@ public sealed partial class CodeAnalyzer
         var symbol = model.GetSymbolInfo(node).Symbol ?? model.GetDeclaredSymbol(node);
         if (symbol is null) return null;
         var signature = symbol.ToMinimalDisplayString(model, token.SpanStart);
-        return new HoverInfo(signature, symbol.Kind.ToString(), token.SpanStart, token.Span.Length, symbol.OriginalDefinition.GetDocumentationCommentId());
+        return new HoverInfo(signature, symbol.Kind.ToString(), token.SpanStart, token.Span.Length,
+            symbol.OriginalDefinition.GetDocumentationCommentId(), DocumentationSummary(symbol));
+    }
+
+    /// <summary>First sentence-ready plain text from the symbol's <c>&lt;summary&gt;</c>, or null.</summary>
+    private static string? DocumentationSummary(ISymbol symbol)
+    {
+        var xml = symbol.GetDocumentationCommentXml(expandIncludes: true);
+        if (string.IsNullOrWhiteSpace(xml)) return null;
+        const string open = "<summary>", close = "</summary>";
+        var start = xml.IndexOf(open, StringComparison.OrdinalIgnoreCase);
+        if (start < 0) return null;
+        start += open.Length;
+        var end = xml.IndexOf(close, start, StringComparison.OrdinalIgnoreCase);
+        if (end < 0) return null;
+        var raw = xml[start..end];
+        var plain = System.Text.RegularExpressions.Regex.Replace(raw, "<[^>]+>", " ");
+        plain = System.Net.WebUtility.HtmlDecode(plain);
+        plain = System.Text.RegularExpressions.Regex.Replace(plain, @"\s+", " ").Trim();
+        return plain.Length == 0 ? null : plain;
     }
 
     /// <summary>Local da definição no código do projeto; nulo para símbolos do framework/BCL.</summary>

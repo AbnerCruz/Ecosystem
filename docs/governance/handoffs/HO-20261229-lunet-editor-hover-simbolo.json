@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-editor-hover-simbolo",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T22:12:00Z",
+  "agent": {
+    "id": "cursor-doug-lunet-editor-hover-simbolo",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-558",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-editor-hover-simbolo-20261229",
+  "base_commit": "022575b79a80dd21772e74ca76449729a8ee4c93",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Editor/CodeAnalyzer.cs",
+    "apps/lunet2d/src/Lunet.Editor/EditorAssistant.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CodeHoverPopup.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/tests/Lunet.Tests/CodeHoverTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/CodeCompletionTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/EditorTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-editor-hover-simbolo.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: HoverInfo ganhou Documentation (resumo <summary> XML-doc); GetHover ignora espaço/comentário/gap e usa o mesmo CodeAnalyzer do autocompletar. EditorAssistant.HoverAtAsync é assíncrono e cancelável.",
+    "FATO OBSERVADO: CodeHoverPopup (Name=CodeHoverPopup) em Lunet.Client; DocumentEditor mostra tooltip após ~500 ms de mouse parado, toque longo (KeyboardLayout.LongPress) ou comando «Info do símbolo» (paleta, menu Arquivo Name=ShowSymbolInfo, Ctrl+I). Some ao digitar, rolar ou sair o ponteiro.",
+    "FATO OBSERVADO: Autocompletar fecha de imediato quando TextChanged deixa StillInCompletionWord falso (edição fora da palavra / caractere não-identificador) — gap do #1300.",
+    "FATO OBSERVADO: UI nova só em Lunet.Client (ADD-0036); sem empilhar telas em MainActivity/Lunet.Android. task_id LUNET-558 (em uso até LUNET-557 nos PRs #1307–#1310).",
+    "INFERÊNCIA: TypingLatencyTests/IdePersistenceTests p95>50 ms neste host também falham na main limpa (baseline p95≈121 ms); não é regressão do hover.",
+    "PROPOSTA: nenhuma mudança de governança; routine."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests (hover/completion)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet test --filter CodeHover|CodeCompletion|EditingOutside|TypingNonIdentifier → 17/17 (Debug) e 7/7 funcionais no filtro Release. Suite completa 1767 passed + 2 latency falhas ambientais (mesmo na main)."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar após o commit."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Hover real com mouse físico, toque longo em 320 dp e IME não foram validados neste host.",
+    "FATO OBSERVADO: TypingLatencyTests e IdePersistenceTests exigem p95<50 ms; neste runner (e na main sem este PR) o p95 headless ficou ~75–121 ms — flake/ambiente, não regressão do hover (CodeSurface sozinho também falha)."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Mesma autoridade Roslyn (CodeAnalyzer/EditorAssistant) para completions e hover."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sem Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-editor-hover-simbolo com base_commit e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, ADD-0035/0036 e schema de handoff lidos diretamente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e Check registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-editor-symbol-hover",
+      "status": "product-specific",
+      "rationale": "Tooltip e comando locais do editor Lunet; sem segundo consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UX do editor Lunet (hover + fechar completions); não altera extreme/governança/assinatura/estágio."
+  }
+}
