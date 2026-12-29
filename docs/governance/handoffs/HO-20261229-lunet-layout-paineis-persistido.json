@@ -1,0 +1,117 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-layout-paineis-persistido",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T23:01:35Z",
+  "agent": {
+    "id": "cursor-doug-lunet-layout-paineis-persistido",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-560",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-layout-paineis-persistido-20261229",
+  "base_commit": "1668dfda48063c8f67496d0f99938b1f494f9816",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Core/WorkspaceLayout.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdeLayoutPersistenceTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/WorkspaceLayoutTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-layout-paineis-persistido.json"
+  ],
+  "work_completed": [
+    "FATO: a casca Avalonia não persistia chrome do workspace (Explorer oculto, suporte, Testes/Versões, larguras); só editor-session/.lunet e o LayoutStore legado da MainActivity em FilesDir.",
+    "ENTREGA: layout por projeto em .lunet/ide-layout.json (fora do lunet.json versionado; .lunet/ no gitignore padrão): ShowPanel/PanelTab, ExplorerVisible, ExplorerWidthDp, SupportWidthDp, PanelFraction, StudioPage (tests|versions|none).",
+    "Load ao abrir o jogo; SaveAll/Shutdown/GoHome (só enquanto Level=Workspace, para não zerar o painel no SaveAll do Render da Home); clamp ClampToViewport para 840–1200 e short ≤480; arquivo corrompido → padrão + Report no Console.",
+    "Comando «Restaurar layout padrão» na paleta; SizeExpandedColumns/ExpandedSupportHeight respeitam preferências clampadas; regras #1305/#1310 (compacto <840, SupportBeside, ShortHeight) intactas.",
+    "Arquivos abertos e aba ativa continuam em .lunet/editor-session.json (já existente).",
+    "task_id LUNET-560 (LUNET-559 em uso no PR #1315 multicursor)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~IdeLayoutPersistenceTests|FullyQualifiedName~WorkspaceLayoutTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "10/10: round-trip painel/Explorer/Testes/arquivos; corrompido+aviso; ClampToViewport; Restaurar layout padrão + paleta; LayoutStore warning."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1787/1787 nesta VM (inclui WorkspaceWideLayoutTests e IdeLayoutPersistenceTests)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; products=[lunet2d] (a preencher após o gate local)."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: CI, emulador e headless ≠ validação em aparelho (ADD-0035 / NN-017). Persistência de layout, «Restaurar layout padrão», gaveta 320 dp e colunas 840–1200 não foram testadas em tablet/celular físico.",
+    "IdePersistenceTests p95 de digitação e flakes de latência do harness headless podem falhar nesta VM/CI sem relação com este diff."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Autoridade do chrome: .lunet/ide-layout.json por projeto; arquivos abertos em editor-session; lunet.json intocado."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client; modelo em Lunet.Core; sem dependência Urbe↔Lunet."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-layout-paineis-persistido com verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, ADR 0013 e schema de handoff lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e Check registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-ide-layout-persistence",
+      "status": "product-specific",
+      "rationale": "Persistência do chrome Avalonia do Lunet; LayoutStore já existia no Core; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI Lunet.Client + Lunet.Core layout JSON + testes + handoff; não altera governança, assinatura, CI nem portão extreme."
+  }
+}

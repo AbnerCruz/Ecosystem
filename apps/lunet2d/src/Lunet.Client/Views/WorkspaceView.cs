@@ -86,25 +86,32 @@ public sealed class WorkspaceView : UserControl
     /// Height of the expanded support strip under the editor. Keeps at least ~120 dp for the code (top bar + tabs +
     /// status ≈ 152 dp of chrome); short windows never take this path (they dock beside instead).
     /// </summary>
-    private static double ExpandedSupportHeight(double height)
+    private double ExpandedSupportHeight(double height)
     {
         if (height <= 0) return 240;
         const double chrome = 56 + LunetTokens.MinTouch + LunetTokens.MinTouch; // top + tabs + status
         var remaining = Math.Max(0, height - chrome);
         var editorFloor = 120;
         var maxForSupport = Math.Max(0, remaining - editorFloor);
-        return Math.Min(Math.Max(160, Math.Round(remaining * 0.32)), maxForSupport);
+        var fraction = _preferredPanelFraction ?? 0.32;
+        fraction = Math.Clamp(fraction, WorkspaceLayout.MinPanelFraction, WorkspaceLayout.MaxPanelFraction);
+        return Math.Min(Math.Max(160, Math.Round(remaining * fraction)), maxForSupport);
     }
 
     /// <summary>
     /// Explorer and support column widths that leave the editor at least <see cref="TextScaleHost.MinLogicalWidth"/>
     /// whenever the window can afford it (840–1200 dp tablets; never invents a new width breakpoint).
+    /// Prefers widths restored from <c>.lunet/ide-layout.json</c>, clamped to the current window.
     /// </summary>
     private void SizeExpandedColumns(double width)
     {
         if (width <= 0) width = ShellState.ExpandedMinWidth;
-        var explorer = Math.Clamp(Math.Round(width * 0.22), WorkspaceLayout.MinExplorerWidth, 260);
-        var support = Math.Clamp(Math.Round(width * 0.28), WorkspaceLayout.MinExplorerWidth, 380);
+        var explorer = _preferredExplorerWidth is int pe
+            ? Math.Clamp(pe, WorkspaceLayout.MinExplorerWidth, WorkspaceLayout.MaxExplorerColumnWidth)
+            : Math.Clamp(Math.Round(width * 0.22), WorkspaceLayout.MinExplorerWidth, WorkspaceLayout.MaxExplorerColumnWidth);
+        var support = _preferredSupportWidth is int ps
+            ? Math.Clamp(ps, WorkspaceLayout.MinExplorerWidth, WorkspaceLayout.MaxSupportWidth)
+            : Math.Clamp(Math.Round(width * 0.28), WorkspaceLayout.MinExplorerWidth, WorkspaceLayout.MaxSupportWidth);
         var minBody = TextScaleHost.MinLogicalWidth;
         if (explorer + support + minBody > width)
         {
@@ -169,14 +176,17 @@ public sealed class WorkspaceView : UserControl
     public DocumentEditor Notes => _notes;
     public SupportPanelView Support => _support;
 
-    /// <summary>Opens the project's documents (entry point in Código, first note in Notas).</summary>
+    /// <summary>Opens the project's documents (entry point in Código, first note in Notas) and restores the panel layout.</summary>
     public void Load()
     {
         _panelFull = false;
+        _studio = null; // Home may leave a Studio in memory; layout file decides Testes/Versões.
         _title.Text = _shell.State.Project ?? "";
         _code.OpenSession(_shell.Workspace.Project!.Manifest.EntryPoint);
         _notes.OpenSession(null);
+        LoadIdeLayout();
         Rebuild();
+        OpenStudioFromLayout();
     }
 
     /// <summary>Reloads the open documents from disk (another screen may have changed them); unsaved edits here win.</summary>
@@ -221,6 +231,7 @@ public sealed class WorkspaceView : UserControl
         if (!notesSaved) LastSaveFailurePath ??= _notes.OpenPath;
         _code.SaveSession();
         _notes.SaveSession();
+        SaveIdeLayout();
         var studioSaved = _shell.SaveStudio(_studio);
         if (!studioSaved && LastSaveFailurePath is null)
             LastSaveFailurePath = (_studio as ISaveable)?.DocumentPath ?? "Studio";
@@ -285,9 +296,10 @@ public sealed class WorkspaceView : UserControl
     /// <summary>Opens Versões (Git) of the game (P6).</summary>
     public GitView OpenGit()
     {
-        var view = new GitView(_shell, () => { _studio = null; Rebuild(); });
+        var view = new GitView(_shell, () => { _studio = null; Rebuild(); SaveIdeLayout(); });
         _studio = view;
         Rebuild();
+        SaveIdeLayout();
         return view;
     }
 
@@ -328,9 +340,10 @@ public sealed class WorkspaceView : UserControl
     /// <summary>Opens Testes do jogo (LUN-R06 UI): runs <c>[LunetTest]</c> via WorkspaceSession.RunUserTests.</summary>
     public TestsView OpenTests()
     {
-        var view = new TestsView(_shell, () => { _studio = null; Rebuild(); });
+        var view = new TestsView(_shell, () => { _studio = null; Rebuild(); SaveIdeLayout(); });
         _studio = view;
         Rebuild();
+        SaveIdeLayout();
         return view;
     }
 
@@ -752,8 +765,165 @@ public sealed class WorkspaceView : UserControl
         _shell.State.OpenPreview();
     }
     private bool _explorerHidden;
+    private LayoutStore? _layoutStore;
+    private int? _preferredExplorerWidth;
+    private int? _preferredSupportWidth;
+    private double? _preferredPanelFraction;
+    private string _pendingStudioPage = "none";
     private readonly Border _statusHost = new() { Name = "StatusBar" };
     private ExplorerView? _explorer;
+
+    /// <summary>Layout atual do chrome (testes / restauração); nulo antes de abrir um jogo.</summary>
+    public WorkspaceLayout? IdeLayout => _layoutStore?.Current;
+
+    /// <summary>
+    /// Restaura o preset «Padrão»: Explorer visível, suporte fechado, colunas pela fórmula da janela atual.
+    /// Grava em <c>.lunet/ide-layout.json</c> (nunca em <c>lunet.json</c>).
+    /// </summary>
+    public void RestoreDefaultLayout()
+    {
+        EnsureLayoutStore();
+        _layoutStore!.Apply("Padrão");
+        _preferredExplorerWidth = _preferredSupportWidth = null;
+        _preferredPanelFraction = null;
+        _pendingStudioPage = "none";
+        if (_studio is TestsView or GitView) { _studio = null; }
+        ApplyIdeLayout(_layoutStore.Current);
+        SaveIdeLayout();
+        Rebuild();
+    }
+
+    private void EnsureLayoutStore()
+    {
+        var project = _shell.Workspace.Project;
+        if (project is null) return;
+        var path = Path.Combine(project.Directory, LayoutStore.ProjectRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (_layoutStore is null || !string.Equals(path, _layoutStorePath, StringComparison.Ordinal))
+        {
+            _layoutStorePath = path;
+            _layoutStore = new LayoutStore(path);
+        }
+    }
+    private string? _layoutStorePath;
+
+    private void LoadIdeLayout()
+    {
+        EnsureLayoutStore();
+        if (_layoutStore is null) return;
+        _layoutStore.Load();
+        if (_layoutStore.LastLoadWarning is { } warning)
+            _shell.Report(warning);
+        var layout = _layoutStore.Current.ClampToViewport(Bounds.Width > 0 ? Bounds.Width : _shell.Bounds.Width,
+            Bounds.Height > 0 ? Bounds.Height : _shell.Bounds.Height);
+        ApplyIdeLayout(layout);
+    }
+
+    private void ApplyIdeLayout(WorkspaceLayout layout)
+    {
+        layout.Normalized();
+        _explorerHidden = !layout.ExplorerVisible;
+        _preferredExplorerWidth = layout.ExplorerWidthDp;
+        _preferredSupportWidth = layout.SupportWidthDp;
+        _preferredPanelFraction = layout.PanelFraction;
+        _pendingStudioPage = layout.StudioPage;
+        if (!layout.ShowPanel)
+            _shell.State.ShowPanel(SupportPanel.None);
+        else if (TryParseSupportPanel(layout.PanelTab, out var panel))
+            _shell.State.ShowPanel(panel);
+        else
+            _shell.State.ShowPanel(SupportPanel.Problems);
+    }
+
+    private void OpenStudioFromLayout()
+    {
+        switch (_pendingStudioPage)
+        {
+            case "tests": OpenTests(); break;
+            case "versions": OpenGit(); break;
+        }
+    }
+
+    private void SaveIdeLayout()
+    {
+        // GoHome dispara SaveAll de novo já com Panel=None; não sobrescrever o layout gravado no TrySaveAll anterior.
+        if (_shell.State.Level != ShellLevel.Workspace || _shell.Workspace.Project is null) return;
+        EnsureLayoutStore();
+        if (_layoutStore is null) return;
+        var layout = CaptureIdeLayout();
+        layout.ClampToViewport(Bounds.Width > 0 ? Bounds.Width : _shell.Bounds.Width,
+            Bounds.Height > 0 ? Bounds.Height : _shell.Bounds.Height);
+        _layoutStore.Current = layout;
+        try { _layoutStore.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _shell.Report("Não foi possível salvar o layout: " + ex.Message);
+        }
+    }
+
+    private WorkspaceLayout CaptureIdeLayout()
+    {
+        var panel = _shell.State.Panel;
+        var compactExplorer = _shell.State.Layout == ShellLayout.Compact && panel == SupportPanel.Explorer;
+        var showSupport = panel is not (SupportPanel.None or SupportPanel.Explorer);
+        // Expanded: column visibility. Compact: keep last expanded preference so widening restores it.
+        var explorerVisible = _shell.State.Layout == ShellLayout.Expanded
+            ? !_explorerHidden
+            : (_layoutStore?.Current.ExplorerVisible ?? true);
+        var panelTab = panel == SupportPanel.None
+            ? (_layoutStore?.Current.PanelTab ?? "problems")
+            : PanelTabName(panel);
+        if (compactExplorer) panelTab = "explorer";
+        return new WorkspaceLayout
+        {
+            ShowPanel = showSupport || compactExplorer,
+            PanelTab = panelTab,
+            ExplorerVisible = explorerVisible,
+            ExplorerWidthDp = _leftColumn.Width > 0 ? (int)Math.Round(_leftColumn.Width) : (_preferredExplorerWidth ?? 300),
+            SupportWidthDp = _rightColumn.Width > 0 ? (int)Math.Round(_rightColumn.Width) : (_preferredSupportWidth ?? 280),
+            PanelFraction = _preferredPanelFraction
+                ?? (_bottomSupport is { Height: > 0 } b && Bounds.Height > 0
+                    ? Math.Clamp(b.Height / Math.Max(1, Bounds.Height), WorkspaceLayout.MinPanelFraction, WorkspaceLayout.MaxPanelFraction)
+                    : 0.3),
+            StudioPage = _studio is TestsView ? "tests" : _studio is GitView ? "versions" : "none",
+            Dock = PanelDock.Auto,
+        }.Normalized();
+    }
+
+    private static string PanelTabName(SupportPanel panel) => panel switch
+    {
+        SupportPanel.Console => "console",
+        SupportPanel.Problems => "problems",
+        SupportPanel.More => "more",
+        SupportPanel.Commands => "commands",
+        SupportPanel.Ai => "ai",
+        SupportPanel.Inspector => "inspector",
+        SupportPanel.Performance => "performance",
+        SupportPanel.Docs => "docs",
+        SupportPanel.Objectives => "objectives",
+        SupportPanel.Explorer => "explorer",
+        SupportPanel.Debug => "debug",
+        _ => "problems",
+    };
+
+    private static bool TryParseSupportPanel(string tab, out SupportPanel panel)
+    {
+        panel = tab.ToLowerInvariant() switch
+        {
+            "console" => SupportPanel.Console,
+            "problems" => SupportPanel.Problems,
+            "more" => SupportPanel.More,
+            "commands" => SupportPanel.Commands,
+            "ai" => SupportPanel.Ai,
+            "inspector" => SupportPanel.Inspector,
+            "performance" or "profiler" => SupportPanel.Performance,
+            "docs" => SupportPanel.Docs,
+            "objectives" or "learn" => SupportPanel.Objectives,
+            "explorer" => SupportPanel.Explorer,
+            "debug" => SupportPanel.Debug,
+            _ => SupportPanel.None,
+        };
+        return panel != SupportPanel.None || tab.Equals("none", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>The game's file tree (drawer on a phone, side column on a wide screen).</summary>
     public ExplorerView Explorer => _explorer ??= new ExplorerView(_shell, () =>
@@ -1004,7 +1174,7 @@ public sealed class WorkspaceView : UserControl
         var files = LunetUi.IconButton(LunetIcons.Folder, explorerOpen ? "Fechar arquivos" : "Arquivos do jogo", () =>
         {
             if (explorerOpen) CancelFileCreation();
-            if (_shell.State.Layout == ShellLayout.Expanded) { _explorerHidden = !_explorerHidden; Rebuild(); }
+            if (_shell.State.Layout == ShellLayout.Expanded) { _explorerHidden = !_explorerHidden; Rebuild(); SaveIdeLayout(); }
             else _shell.State.TogglePanel(SupportPanel.Explorer);
         }, explorerOpen ? LunetTokens.Color.Primary : LunetTokens.Color.Info);
         files.Name = "ExplorerButton";
