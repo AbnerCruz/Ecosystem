@@ -13,7 +13,7 @@
   "branch": "doug/lunet-lun-r39-delta-20261229",
   "base_commit": "db2a4489f6afc03658fa57cdd5fd48a3d9d37afe",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1318",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
     "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
