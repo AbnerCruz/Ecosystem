@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-layout-largo-paisagem",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T19:51:33Z",
+  "timestamp": "2026-12-29T19:52:28Z",
   "agent": {
     "id": "cursor-doug-lunet-layout-largo",
     "kind": "ai-agent"
@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-layout-largo-paisagem-20261229",
   "base_commit": "085e76378f3e3ff474c598c294f757fd9bd7dd10",
-  "commit": "14996d24921d003c9cdc8cf7c245b93df0947f16",
-  "pr": null,
+  "commit": "1fb0460c774a49d86de73c9691ecd9df71e1c9cf",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1305",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
