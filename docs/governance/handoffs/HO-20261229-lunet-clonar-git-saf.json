@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-clonar-git-saf-20261229",
   "base_commit": "0d9a2665dfd299fe10fa5f6c807dd4b0a7c46e7d",
-  "commit": "5f37a78d1573b24e02c59cd76f7638dd65d02a50",
+  "commit": "713cbbe058512bdcea31eb10c6a807563a67a13c",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1302",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ProjectCloneService.cs",
