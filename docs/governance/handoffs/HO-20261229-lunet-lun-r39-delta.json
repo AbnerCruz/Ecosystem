@@ -56,14 +56,14 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "22/22 PASS",
-      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
+      "tested_commit": "5b738219932276e56be9dd3fd5433a0943f76533"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A preencher.",
-      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
+      "result": "passed",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[\"security\"] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs — zona crítica 'apps/lunet2d/src/Lunet.Core/GitAccount.cs'",
+      "tested_commit": "5b738219932276e56be9dd3fd5433a0943f76533"
     }
   ],
   "known_issues": [
