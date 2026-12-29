@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "doug/lunet-banner-erros-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
-  "pr": null,
+  "commit": "204dd7c546347e8340a0b8917d719e3c3d46ced0",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1292",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
     "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
