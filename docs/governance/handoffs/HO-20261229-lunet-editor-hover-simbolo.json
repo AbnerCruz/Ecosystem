@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-editor-hover-simbolo",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T22:12:00Z",
+  "timestamp": "2026-12-29T22:15:00Z",
   "agent": {
     "id": "cursor-doug-lunet-editor-hover-simbolo",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-editor-hover-simbolo-20261229",
   "base_commit": "022575b79a80dd21772e74ca76449729a8ee4c93",
-  "commit": null,
+  "commit": "d80736594f3cb87dc99949b28997def44cc849e4",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Editor/CodeAnalyzer.cs",
@@ -39,7 +39,7 @@
       "check": "Lunet.Tests (hover/completion)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "dotnet test --filter CodeHover|CodeCompletion|EditingOutside|TypingNonIdentifier → 17/17 (Debug) e 7/7 funcionais no filtro Release. Suite completa 1767 passed + 2 latency falhas ambientais (mesmo na main)."
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1767 passed; 2 latency (TypingLatency/IdePersistence) falharam no host e também na main limpa (baseline p95≈121 ms). Filtro CodeHover|CodeCompletion: 17/17. SDK 10.0.405."
     },
     {
       "check": "consistency Check.cs",
@@ -50,8 +50,8 @@
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar após o commit."
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <origin/main@022575b79> --combined-root . --files <diff> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
     }
   ],
   "known_issues": [
