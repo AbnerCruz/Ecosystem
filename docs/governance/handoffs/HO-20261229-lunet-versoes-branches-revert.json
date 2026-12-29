@@ -13,7 +13,7 @@
   "branch": "doug/lunet-versoes-branches-revert-20261229",
   "base_commit": "bfe1ac192ce0eb3a200a728220d5e93bea0bc6ac",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1308",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
@@ -36,21 +36,21 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "4c7c918d3add582ecb7d9f1a0451aa6976e6c680",
+      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
       "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1750 passed, 0 failed (inclui GitTests + LunetClientGitTests). SDK 10.0.405."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "4c7c918d3add582ecb7d9f1a0451aa6976e6c680",
+      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "4c7c918d3add582ecb7d9f1a0451aa6976e6c680",
+      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
       "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
