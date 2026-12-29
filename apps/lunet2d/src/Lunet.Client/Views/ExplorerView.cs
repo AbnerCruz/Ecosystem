@@ -111,6 +111,9 @@ public sealed class ExplorerView : UserControl
         if (on) { CancelCreate(); Search.Focus(text); }
     }
 
+    /// <summary>Shows the search or the tree without taking the focus (a restored layout must not open the keyboard).</summary>
+    internal void RestoreSearch(bool on) => _body.Child = on ? Search : _tree;
+
     /// <summary>Redraws the tree from the game's folder (after a Studio or the AI added files).</summary>
     private bool _applyingTree;
     public void Fill()

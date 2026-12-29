@@ -337,6 +337,7 @@ public sealed class LearnView : UserControl
     {
         _close();
         _shell.OpenProject(name);
+        _shell.WorkspaceView.LeaveRestoredPage(name);
         // Opening a mission lands in its game with the objectives beside the code (anexo A §6.4), not in the catalog.
         if (reference is null) { _shell.State.ShowPanel(Shell.SupportPanel.Objectives); return; }
         _shell.State.ShowPanel(Shell.SupportPanel.Docs);

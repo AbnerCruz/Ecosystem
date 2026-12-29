@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-layout-paineis-persistido",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T23:03:30Z",
+  "timestamp": "2026-12-29T23:24:00Z",
   "agent": {
     "id": "cursor-doug-lunet-layout-paineis-persistido",
     "kind": "ai-agent"
@@ -12,37 +12,52 @@
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-layout-paineis-persistido-20261229",
-  "base_commit": "1668dfda48063c8f67496d0f99938b1f494f9816",
+  "base_commit": "db2a4489f6afc03658fa57cdd5fd48a3d9d37afe",
   "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1316",
   "files_changed": [
-    "apps/lunet2d/src/Lunet.Core/WorkspaceLayout.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/docs/manual/editar-no-celular.md",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/IdeLayout.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/LayoutSplitter.cs",
     "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ExplorerView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/LearnView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.Layout.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Host/UserTestRunner.cs",
     "apps/lunet2d/tests/Lunet.Tests/IdeLayoutPersistenceTests.cs",
-    "apps/lunet2d/tests/Lunet.Tests/WorkspaceLayoutTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-layout-paineis-persistido.json"
   ],
   "work_completed": [
-    "FATO: a casca Avalonia não persistia chrome do workspace (Explorer oculto, suporte, Testes/Versões, larguras); só editor-session/.lunet e o LayoutStore legado da MainActivity em FilesDir.",
-    "ENTREGA: layout por projeto em .lunet/ide-layout.json (fora do lunet.json versionado; .lunet/ no gitignore padrão): ShowPanel/PanelTab, ExplorerVisible, ExplorerWidthDp, SupportWidthDp, PanelFraction, StudioPage (tests|versions|none).",
-    "Load ao abrir o jogo; SaveAll/Shutdown/GoHome (só enquanto Level=Workspace, para não zerar o painel no SaveAll do Render da Home); clamp ClampToViewport para 840–1200 e short ≤480; arquivo corrompido → padrão + Report no Console.",
-    "Comando «Restaurar layout padrão» na paleta; SizeExpandedColumns/ExpandedSupportHeight respeitam preferências clampadas; regras #1305/#1310 (compacto <840, SupportBeside, ShortHeight) intactas.",
-    "Arquivos abertos e aba ativa continuam em .lunet/editor-session.json (já existente).",
-    "task_id LUNET-561 (LUNET-560 em uso no PR #1314 git pull conflitos; LUNET-559 no #1315 multicursor)."
+    "FATO: a casca Avalonia não guardava o layout dos painéis nem tinha divisores arrastáveis; o LayoutStore legado do Lunet.Core só atende a MainActivity.",
+    "ENTREGA: um arquivo por jogo em ide-layouts/, ao lado de settings.json nos dados locais do app (fora da pasta do jogo e do lunet.json). Guarda a área ativa, Explorador aberto/fechado e modo de busca, gaveta compacta, painel de apoio aberto e sua aba, página Testes/Versões e os tamanhos dos divisores.",
+    "Divisores arrastáveis em tela larga para Explorador, painel de apoio (lateral ou inferior) e código/jogo. Ficam sobre a borda dos painéis, então o layout padrão mantém a geometria anterior.",
+    "Tamanhos salvos são limitados à janela atual, preservando espaço para o editor. As regras de compacto, 840–1200 dp, paisagem e teclado (#1305, #1310) continuam decidindo onde cada painel fica.",
+    "Arquivo corrompido abre com o layout padrão e registra um aviso no Console. «Restaurar layout padrão» na paleta volta painéis e tamanhos ao padrão e mantém os arquivos abertos.",
+    "Arquivos abertos e aba ativa continuam em .lunet/editor-session.json e .lunet/notes-session.json, que já eram a autoridade.",
+    "UserTestRunner executa cada teste do usuário numa thread dedicada: no CI, com o pool de threads ocupado, um teste ainda na fila estourava o timeout.",
+    "task_id LUNET-561, livre no repositório e nos PRs abertos (LUNET-560 está no PR #1314)."
   ],
   "verification": [
     {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~IdeLayoutPersistenceTests|FullyQualifiedName~WorkspaceLayoutTests",
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~IdeLayoutPersistenceTests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "10/10: round-trip painel/Explorer/Testes/arquivos; corrompido+aviso; ClampToViewport; Restaurar layout padrão + paleta; LayoutStore warning."
+      "evidence": "12/12: ida e volta por projeto, arraste dos divisores, Testes/Versões, gaveta em 320 dp, arquivo corrompido com aviso, limites após troca de tela e «Restaurar layout padrão»."
     },
     {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj -c Release --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1787/1787 nesta VM (inclui WorkspaceWideLayoutTests e IdeLayoutPersistenceTests)."
+      "evidence": "1824 aprovados, 1 ignorado, 0 falhas."
+    },
+    {
+      "check": "dotnet run --project src/Lunet.Desktop -- --screens <pasta>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "116 capturas headless da casca."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -58,8 +73,10 @@
     }
   ],
   "known_issues": [
-    "FATO OBSERVADO: CI, emulador e headless ≠ validação em aparelho (ADD-0035 / NN-017). Persistência de layout, «Restaurar layout padrão», gaveta 320 dp e colunas 840–1200 não foram testadas em tablet/celular físico.",
-    "IdePersistenceTests p95 de digitação e flakes de latência do harness headless podem falhar nesta VM/CI sem relação com este diff."
+    "FATO OBSERVADO: CI, emulador e headless ≠ validação em aparelho (ADD-0035 / NN-017). A restauração do layout, o arraste dos divisores e «Restaurar layout padrão» não foram testados em celular ou tablet físico.",
+    "Os divisores só são arrastáveis em tela larga (a partir de 840 dp). No compacto, uma altura de painel salva em tela larga é aplicada dentro dos limites da tela.",
+    "Testes e Versões são páginas de tela cheia sem abas internas; o layout guarda se a página estava aberta. A prévia do jogo reabre no código.",
+    "Numa execução Debug local, StudioToolStripTests.Geometry_PlanoStaysDirectlyReachable_AndTheModesFit falhou no hit-test; passou ao repetir e na suíte Release."
   ],
   "blockers": [],
   "next_actions": [
@@ -79,11 +96,11 @@
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "Autoridade do chrome: .lunet/ide-layout.json por projeto; arquivos abertos em editor-session; lunet.json intocado."
+      "evidence": "Layout dos painéis em ide-layouts/ por jogo; arquivos abertos seguem só nas sessões do editor; lunet.json intocado."
     },
     {
       "id": "NN-002",
-      "evidence": "UI só em Lunet.Client; modelo em Lunet.Core; sem dependência Urbe↔Lunet."
+      "evidence": "Modelo, persistência e UI em Lunet.Client; sem dependência entre Products."
     },
     {
       "id": "NN-008",
@@ -106,12 +123,12 @@
     {
       "subject": "lunet-ide-layout-persistence",
       "status": "product-specific",
-      "rationale": "Persistência do chrome Avalonia do Lunet; LayoutStore já existia no Core; sem segundo consumidor real."
+      "rationale": "Layout específico da casca Avalonia do Lunet; sem segundo consumidor real."
     }
   ],
   "criticality": {
     "declared": "routine",
     "classes": [],
-    "reason": "UI Lunet.Client + Lunet.Core layout JSON + testes + handoff; não altera governança, assinatura, CI nem portão extreme."
+    "reason": "Layout local da casca Lunet.Client, correção de concorrência no UserTestRunner, testes, manual e handoff; não altera governança, assinatura, CI nem portão extreme."
   }
 }

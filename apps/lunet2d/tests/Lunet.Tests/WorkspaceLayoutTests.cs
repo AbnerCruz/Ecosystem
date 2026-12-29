@@ -96,27 +96,5 @@ public sealed class WorkspaceLayoutTests : IDisposable
         var broken = new LayoutStore(path);
         broken.Load();
         Assert.Equal(0.3, broken.Current.PanelFraction);
-        Assert.NotNull(broken.LastLoadWarning);
-    }
-
-    [Fact]
-    public void ClampToViewport_ShrinksWidthsFromAnotherScreen()
-    {
-        var layout = new WorkspaceLayout
-        {
-            ExplorerWidthDp = 480,
-            SupportWidthDp = 380,
-            PanelFraction = 0.7,
-            ShowPanel = true,
-            PanelTab = "ai",
-            StudioPage = "versions",
-            ExplorerVisible = false,
-        }.ClampToViewport(840, 400);
-        Assert.True(layout.ExplorerWidthDp <= WorkspaceLayout.MaxExplorerColumnWidth);
-        Assert.True(layout.SupportWidthDp <= WorkspaceLayout.MaxSupportWidth);
-        Assert.True(layout.PanelFraction <= 0.45);
-        Assert.Equal("ai", layout.PanelTab);
-        Assert.Equal("versions", layout.StudioPage);
-        Assert.False(layout.ExplorerVisible);
     }
 }
