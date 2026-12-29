@@ -30,7 +30,7 @@
     "FATO OBSERVADO (1): no Linux, chaveiro padrão bloqueado tenta secret_service_unlock_sync com o mesmo timeout de abertura; se não desbloquear, LastFailureWasLocked gera aviso específico (LockedTitle/LockedDetail) e cai no modo sessão.",
     "FATO OBSERVADO (2): o aviso permanente de sessão pode ser recolhido uma vez (Fechar) para a forma compacta «Segredos só nesta sessão»; a forma compacta permanece visível enquanto o modo sessão vale e não tem Fechar.",
     "FATO OBSERVADO (3): falha de E/S ao limpar o token legado do arquivo após atualizar o cofre preserva o arquivo (AtomicFile) e lança InvalidOperationException com mensagem clara; MigrationPending fica true.",
-    "FATO OBSERVADO (4): com token ilegível, a conta Git oferece Informar novo token; Save com ReplaceUnavailableToken grava o valor novo sem exigir leitura do antigo.",
+    "FATO OBSERVADO (4): com token ilegível, a conta Git oferece o botão Informar novo token; Save com ReplaceUnavailableToken grava o valor novo sem exigir leitura do antigo.",
     "FATO OBSERVADO (5): --screens/--measure já usavam dataRoot com MemorySecretVault; o teste reforça MainWindow + ShellScreens + SpikeMeasurement.",
     "FATO OBSERVADO (6): LoadForDisplay não propaga E/S de migração (não trava a abertura); DesktopSecretVault.Open captura exceção de migração e preserva o arquivo; MainWindow captura falha ao abrir o cofre e cai em sessão.",
     "INFERÊNCIA: com GitAccount.cs no diff o gate deve classificar critical [security], requires_owner=false (ADD-0035).",
