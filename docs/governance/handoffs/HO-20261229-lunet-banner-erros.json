@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-banner-erros-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
+  "commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
@@ -36,19 +36,22 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
       "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1672 passed, 0 failed. SDK 10.0.405."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar após o commit do handoff."
+      "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff origin/main...HEAD> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
