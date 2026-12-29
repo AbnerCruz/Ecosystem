@@ -462,16 +462,44 @@ public sealed class LunetShell : UserControl
     /// </summary>
     public void ExportProjectZip(string name, Stream destination)
     {
-        if (State.Project == name)
+        if (SaveBeforeExportingZip(name) is { } blocked) throw new Lunet.Core.ProjectException(blocked);
+        WriteProjectZip(name, destination);
+    }
+
+    /// <summary>Saves the open game before its ZIP is written (UI thread). Returns the block message, or null.</summary>
+    internal string? SaveBeforeExportingZip(string name) => State.Project == name ? SaveBeforeExport() : null;
+
+    /// <summary>Writes the ZIP of what is on disk; call <see cref="SaveBeforeExportingZip"/> first.</summary>
+    internal void WriteProjectZip(string name, Stream destination) => Workspace.Store.Open(name).ExportZip(destination);
+
+    /// <summary>
+    /// Saves documents and Studios (<see cref="ISaveable"/>) before anything is generated. On failure the global
+    /// banner shows why, keeping the save actions already offered, and the block message is returned.
+    /// </summary>
+    internal string? SaveBeforeExport(Control? displacedStudio = null)
+    {
+        var before = Notifications.Current;
+        var saved = TrySaveAll();
+        var failed = LastSaveFailurePath;
+        if (displacedStudio is ISaveable studio && !SaveStudio(displacedStudio))
         {
-            if (!TrySaveAll())
-            {
-                var message = ExportSaveGuard.BlockedMessage(LastSaveFailurePath);
-                ReportError(ShellNotifications.KindSave, "Não foi possível salvar", message);
-                throw new Lunet.Core.ProjectException(message);
-            }
+            saved = false;
+            failed ??= studio.DocumentPath;
         }
-        Workspace.Store.Open(name).ExportZip(destination);
+        if (saved) return null;
+
+        var message = ExportSaveGuard.BlockedMessage(failed);
+        var current = Notifications.Current;
+        var saveError = current is { Kind: ShellNotifications.KindSave } && !ReferenceEquals(current, before) ? current : null;
+        var detail = saveError is null ? message : message + " " + saveError.Detail;
+        var editor = _workspaceViewOrNull is { } workspace && failed is not null
+            ? new[] { workspace.Code, workspace.Notes }.FirstOrDefault(e => e.OpenPath == failed)
+            : null;
+        ShellNotificationAction[] actions = editor is null
+            ? []
+            : [new ShellNotificationAction("Salvar cópia…", () => editor.SaveSafetyCopy(), "ErrorBannerSaveCopy")];
+        ReportError(ShellNotifications.KindSave, "Não foi possível salvar", detail, actions);
+        return message;
     }
 
     /// <summary>Imports a game from a ZIP; a name already used gets a suffix. Returns the new game's name.</summary>
@@ -700,8 +728,8 @@ public sealed class LunetShell : UserControl
     }
 
     /// <summary>
-    /// Relative path of the last document or Studio that failed inside <see cref="TrySaveAll"/> /
-    /// <see cref="SaveStudio"/>, or null when the last call succeeded. Named in Gerar APK / Exportar ZIP blocks.
+    /// Relative path of the last document or Studio that failed inside <see cref="TrySaveAll"/>,
+    /// or null when the last call succeeded. Named in Gerar APK / Exportar ZIP blocks.
     /// </summary>
     public string? LastSaveFailurePath { get; private set; }
 
@@ -721,7 +749,7 @@ public sealed class LunetShell : UserControl
         return workspaceSaved && homeSaved;
     }
 
-    /// <summary>Writes an open Studio that has pending edits; a failure is reported like a failed document save (banner + Console).</summary>
+    /// <summary>Writes an open Studio that has pending edits; a failure is reported like a failed document save.</summary>
     internal bool SaveStudio(Control? studio)
     {
         if (studio is not ISaveable saveable) return true;
@@ -734,14 +762,7 @@ public sealed class LunetShell : UserControl
         {
             error = e.Message;
         }
-        LastSaveFailurePath ??= saveable.DocumentPath;
-        var detail = string.IsNullOrWhiteSpace(error) ? "erro desconhecido." : error;
-        // Keep LastReport wording expected by StudioSaveAllTests; also keep the failure on the global banner (#1292).
-        Report($"Não foi possível salvar {saveable.DocumentPath}: {detail} As alterações continuam abertas no Studio.");
-        Notifications.Publish(
-            ShellNotifications.KindSave,
-            "Não foi possível salvar",
-            $"{saveable.DocumentPath}: {detail} As alterações continuam abertas no Studio.");
+        Report($"Não foi possível salvar {saveable.DocumentPath}: {(string.IsNullOrWhiteSpace(error) ? "erro desconhecido." : error)} As alterações continuam abertas no Studio.");
         return false;
     }
 

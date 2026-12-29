@@ -244,7 +244,12 @@ public sealed class WorkspaceView : UserControl
     /// <summary>Opens Gerar APK (P5).</summary>
     public ApkView OpenApk()
     {
-        var view = new ApkView(_shell, () => { _studio = null; Rebuild(); });
+        // A Studio still open here is saved with everything else before the APK is generated.
+        var previous = _studio is ISaveable ? _studio : null;
+        var view = new ApkView(_shell, () => { _studio = previous is ISaveable { IsDirty: true } ? previous : null; Rebuild(); })
+        {
+            DisplacedStudio = previous,
+        };
         _studio = view;
         Rebuild();
         return view;

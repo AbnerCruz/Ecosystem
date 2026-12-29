@@ -48,6 +48,9 @@ public sealed class ApkView : UserControl
         Refresh();
     }
 
+    /// <summary>The Studio that was open when this page replaced it; saved before generating.</summary>
+    internal Control? DisplacedStudio { get; init; }
+
     private LunetProject Project => _shell.Workspace.Project!;
     public bool Busy => _cancel is not null;
     public string? Status => _status;
@@ -113,11 +116,9 @@ public sealed class ApkView : UserControl
         if (!OfflineGameApkBuilder.ValidPackage(Project.Manifest.PackageId)) { Say("Corrija o identificador Android antes.", LunetTokens.Color.Danger); return null; }
         if (IdentityConflict is { } other) { Say($"\"{other}\" usa a mesma identidade. Separe as identidades antes de gerar.", LunetTokens.Color.Danger); return null; }
         // Never pack silent stale buffers: documents + open Studios (ISaveable) first; banner on failure.
-        if (!_shell.TrySaveAll())
+        if (_shell.SaveBeforeExport(DisplacedStudio) is { } blocked)
         {
-            var message = ExportSaveGuard.BlockedMessage(_shell.LastSaveFailurePath);
-            _shell.ReportError(ShellNotifications.KindSave, "Não foi possível salvar", message);
-            Say(message, LunetTokens.Color.Danger);
+            Say(blocked, LunetTokens.Color.Danger);
             return null;
         }
         _cancel = new CancellationTokenSource();

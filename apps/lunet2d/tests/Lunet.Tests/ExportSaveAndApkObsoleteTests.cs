@@ -50,6 +50,7 @@ public sealed class ExportSaveAndApkObsoleteTests
                 Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
                 Assert.Contains("Nada foi gerado", shell.Notifications.Current?.Detail ?? "", StringComparison.Ordinal);
                 Assert.True(shell.ErrorBanner.IsShowing);
+                Assert.Contains(shell.Notifications.Current!.Actions, a => a.Label == "Salvar cópia…");
 
                 window.Close();
             });
@@ -84,6 +85,67 @@ public sealed class ExportSaveAndApkObsoleteTests
                 Assert.True(File.Exists(onDisk), "Export must flush the open Studio via ISaveable");
                 Assert.Null(shell.Notifications.Current);
 
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StudioSaveFailure_BlocksZipAndApk_AndShowsTheBanner(bool apk)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-export-studio-fail-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var packed = false;
+                var shell = new LunetShell(root)
+                {
+                    PlaySound = _ => { },
+                    StopSound = () => { },
+                    PackageGameApk = (_, _) => { packed = true; return new GameApkBuildResult(new byte[512], "TEST"); },
+                };
+                var window = new Window { Width = 412, Height = 915, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var name = shell.State.Project!;
+                var studio = shell.WorkspaceView.NewSprite();
+                studio.Paint(2, 3, first: true);
+                var saveable = Assert.IsAssignableFrom<ISaveable>(studio);
+                var path = saveable.DocumentPath;
+                var folder = Path.Combine(shell.Workspace.Project!.Directory, Path.GetDirectoryName(path)!);
+                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+                File.WriteAllBytes(folder, [0x00]);
+
+                if (apk)
+                {
+                    var view = shell.WorkspaceView.OpenApk();
+                    Assert.Null(Wait(view.BuildAsync()));
+                    Assert.False(packed);
+                    Assert.Contains(path, view.Status ?? "", StringComparison.Ordinal);
+                    view.Close();
+                    Assert.Same(studio, shell.WorkspaceView.Studio);
+                }
+                else
+                {
+                    using var zip = new MemoryStream();
+                    var ex = Assert.Throws<ProjectException>(() => shell.ExportProjectZip(name, zip));
+                    Assert.Contains(path, ex.Message, StringComparison.Ordinal);
+                    Assert.Equal(0, zip.Length);
+                    shell.Notifications.Dismiss();
+                    var export = shell.Home.ExportZip(name);
+                    Assert.True(export.IsCompletedSuccessfully);
+                }
+
+                Assert.True(saveable.IsDirty);
+                Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
+                Assert.Contains(path, shell.Notifications.Current!.Detail, StringComparison.Ordinal);
+                Assert.Contains("Nada foi gerado", shell.Notifications.Current.Detail, StringComparison.Ordinal);
+                Assert.True(shell.ErrorBanner.IsShowing);
                 window.Close();
             });
         }
@@ -155,6 +217,7 @@ public sealed class ExportSaveAndApkObsoleteTests
                 Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
                 Assert.Contains("Nada foi gerado", shell.Notifications.Current?.Detail ?? "", StringComparison.Ordinal);
                 Assert.True(shell.ErrorBanner.IsShowing);
+                Assert.Contains(shell.Notifications.Current!.Actions, a => a.Label == "Salvar cópia…");
 
                 window.Close();
             });
