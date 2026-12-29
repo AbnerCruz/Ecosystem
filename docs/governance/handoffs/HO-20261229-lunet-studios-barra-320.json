@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-studios-barra-320-20261229",
   "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
-  "commit": "fd9bc241b12166b44dfefe088b11b7107cce1c28",
+  "commit": "34658851228371d713c80fc326bb903542bac15c",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
@@ -55,8 +55,8 @@
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "fd9bc241b12166b44dfefe088b11b7107cce1c28",
-      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates … → gate=ok criticality=routine requires_owner=false products=[lunet2d]"
+      "tested_commit": "34658851228371d713c80fc326bb903542bac15c",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files /tmp/changed.txt → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
