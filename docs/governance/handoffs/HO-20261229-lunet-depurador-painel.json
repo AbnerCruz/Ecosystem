@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-depurador-painel",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:46:00Z",
+  "timestamp": "2026-12-29T16:09:35Z",
   "agent": {
     "id": "cursor-doug-lunet-depurador-painel",
     "kind": "ai-agent"
@@ -13,34 +13,42 @@
   "state": "review",
   "branch": "doug/lunet-depurador-painel-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
+  "commit": "b1567a365cf2377391988aa8a484f3d00a96785f",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1295",
   "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/DebugController.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/DebugView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/SupportPanelView.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
-    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Desktop/ShellScreens.cs",
     "apps/lunet2d/src/Lunet.Host/WorkspaceSession.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Debugging/DapModels.cs",
+    "apps/lunet2d/src/Lunet.Runtime/Debugging/DebugSession.cs",
     "apps/lunet2d/tests/Lunet.Tests/DebugPanelTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/DebuggerCoreTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-depurador-painel.json"
   ],
   "work_completed": [
     "L3c-2 parte A / LUN-R05: UI do depurador embutido na casca Avalonia (ADD-0036) sobre o DebugSession já existente.",
-    "SupportPanel.Debug; DebugController (casca) + DebugView; controles Continuar/Próximo/Entrar/Sair/Pausar/Parar com nomes acessíveis pt-BR; pilha e locais na pausa; toque no frame abre arquivo:linha.",
-    "WorkspaceSession.StartDebug aditivo: compila GameCompileMode.DebugInstrumented, resolve entrada Run, inicia DebugSession (worker dedicada); DebugProbe.Sink resetado ao parar/descartar.",
-    "Palette «Depurar» e entrada no painel Mais/Painéis; edições mínimas/aditivas em WorkspaceView, CommandPaletteView, SupportPanelView e LunetShell.",
-    "Testes headless DebugPanelTests (StartDebug, breakpoint programático, step, continue, stop, reset do sink; ShellState.Debug).",
-    "FATO: UI não usava DebugSession; enum SupportPanel não tinha Debug. INFERÊNCIA: parte A basta com breakpoints programáticos + método Run público. PROPOSTA (parte B): breakpoints na margem do editor (TextSurface/DocumentEditor) no próximo PR."
+    "SupportPanel.Debug; DebugController + DebugView; controles Continuar/Próximo/Entrar/Sair/Pausar/Parar com nomes acessíveis pt-BR; pilha e locais na pausa; toque no frame abre arquivo:linha.",
+    "WorkspaceSession.StartDebug aditivo: compila GameCompileMode.DebugInstrumented e inicia DebugSession com o ciclo de vida do jogo sem tela (ou um método isolado quando indicado); LastCompile da compilação normal é preservado.",
+    "DebugSession ganhou LaunchGame, pilha com os frames do código do usuário, Next que passa por cima de chamadas e stepOut.",
+    "Compilação, execução e descarte fora da thread da UI; DebugProbe.Sink da própria sessão é limpo ao parar, trocar de jogo, voltar à Home ou descartar.",
+    "Palette «Depurar» e entrada Depurador no painel Mais; edições mínimas/aditivas em WorkspaceView e CommandPaletteView; captura headless 5e-depurador.",
+    "Testes headless DebugPanelTests (6), incluindo a UI; DebugPanelTests e DebuggerCoreTests compartilham uma coleção porque DebugProbe.Sink é global.",
+    "FATO: a UI não usava DebugSession e o enum SupportPanel não tinha Debug. FATO: o CI Release falhou porque DebugController.Stop limpava o sink global de outra sessão em paralelo; corrigido.",
+    "INFERÊNCIA: sem breakpoints na margem, rodar o ciclo de vida do jogo e pausar sob demanda é o uso viável da parte A.",
+    "PROPOSTA (parte B): breakpoints na margem do editor (TextSurface/DocumentEditor) no próximo PR."
   ],
   "verification": [
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1670 testes passaram (failed 0, skipped 0) em apps/lunet2d; inclui DebugPanelTests (3/3) e DebuggerCoreTests."
+      "evidence": "1673 testes passaram em Debug e 1673 em Release (failed 0, skipped 0) em apps/lunet2d; inclui DebugPanelTests (6/6) e DebuggerCoreTests."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -56,12 +64,12 @@
     }
   ],
   "known_issues": [
-    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Nenhum fluxo do painel Depurador foi validado no Preview GLES embutido nem em dispositivo físico.",
+    "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Nenhum fluxo do painel Depurador foi validado em dispositivo físico.",
     "Limitações do runtime MVP (LUNETDBG001 async, LUNETDBG002 yield, LUNETDBG003 ref struct, LUNETDBG004 lambda/acessor complexo, LUNETDBG005 profundidade sintática > 64): instrumentação parcial; avisos determinísticos sem quebrar a compilação.",
-    "Sair (StepOut) no MVP de pilha unitária equivale a Próximo (Next).",
     "Breakpoints na margem do editor (parte B: TextSurface.cs / DocumentEditor.cs) ficam para o próximo PR; nesta fatia só breakpoints programáticos via DebugController.SetBreakpoints / StartDebug.",
-    "Entrada de depuração: método público Run (estático ou instância com construtor sem parâmetros). Jogos só com Update/Draw precisam desse ponto de entrada para a sessão DAP.",
-    "Flakes conhecidos fora deste PR: check apk do emulador geometria=plano/saf=gravado; IdeSafetyNetTests.AFailingHandler_DoesNotCloseTheIde_AndTheTextIsSaved — redisparo com commit vazio se aparecerem."
+    "A sessão de depuração roda o jogo sem tela e sem entrada do usuário, separada do Preview; salvamentos ficam só em memória. A ponte com o :preview Android não faz parte deste PR.",
+    "As variáveis locais são as do frame do topo; só a thread da sessão pausa.",
+    "DebugProbe.Sink é global ao processo: uma sessão de depuração por vez."
   ],
   "blockers": [],
   "next_actions": [
