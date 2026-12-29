@@ -1,0 +1,109 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-layout-largo-teclado-fix",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T21:20:00Z",
+  "agent": {
+    "id": "cursor-doug-lunet-layout-teclado-fix",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-556",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-layout-largo-teclado-fix-20261229",
+  "base_commit": "e955eafbdcf7a55532fa41af807e0f0a38795963",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/WorkspaceWideLayoutTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-layout-largo-teclado-fix.json"
+  ],
+  "work_completed": [
+    "FATO: após #1305, Rebuild com teclado aberto escondia SupportColumn em qualquer expandido (inclusive 1200×1600 alto), não só em paisagem baixa.",
+    "FATO: SetKeyboardOpen também podia deixar a coluna lateral oculta fora de ShortHeight.",
+    "CORREÇÃO: colapso do painel lateral só quando Layout=Expanded && ShortHeight (altura ≤ 480); suporte inferior expandido (retrato alto) permanece visível com teclado.",
+    "Teste headless ExpandedSupport_RebuildWithKeyboardOpen_CollapsesOnlyWhenShort: 1200×1600 mantém suporte; 840×400 recolhe SupportColumn; editor permanece visível.",
+    "task_id LUNET-556 (LUNET-554 = #1307 Studios barra; LUNET-555 = #1308 Versões)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~WorkspaceWideLayoutTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "12/12 WorkspaceWideLayoutTests (incl. Theory 1200×1600 e 840×400 com Rebuild+teclado)."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1762/1764: falhas IdePersistenceTests.EditorAutomaticallySaves… e TypingLatencyTests.TypingInALongFile… por p95 de harness headless nesta VM (fora do diff; já vistas na main/#1305)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; handoff HO-20261229-lunet-layout-largo-teclado-fix."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Correção do teclado+suporte em tela larga/alta não foi validada em tablet/celular físico; não alegar DEVICE.",
+    "IdePersistenceTests e TypingLatencyTests falham nesta VM por p95 de digitação do harness; não é regressão deste fix."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "ShortHeight/Layout em ShellState continua autoridade; visibilidade das colunas é projeção."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Mudança só em Lunet.Client + testes; sem Urbe↔Lunet."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-layout-largo-teclado-fix com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e Check registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-expanded-keyboard-support-visibility",
+      "status": "product-specific",
+      "rationale": "Correção local do workspace Avalonia do Lunet; sem segundo consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI Lunet.Client + testes + handoff; não altera governança, assinatura, Android nativo empilhado, CI nem portão extreme."
+  }
+}

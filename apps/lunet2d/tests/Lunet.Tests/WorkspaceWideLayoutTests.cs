@@ -193,6 +193,51 @@ public sealed class WorkspaceWideLayoutTests
         finally { TempDirectory.Delete(root); }
     }
 
+    /// <summary>
+    /// Regression: Rebuild with the system keyboard open must not hide expanded support on a tall/wide window.
+    /// Only short landscape (height ≤ <see cref="ShellState.ShortHeightMax"/>) collapses the side column.
+    /// </summary>
+    [Theory]
+    [InlineData(1200, 1600, false)]
+    [InlineData(840, 400, true)]
+    public void ExpandedSupport_RebuildWithKeyboardOpen_CollapsesOnlyWhenShort(double width, double height, bool collapsesSide)
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-wide-kb-rebuild-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (w, shell) = Open(root, width, height);
+                Assert.Equal(collapsesSide, shell.State.ShortHeight);
+                shell.State.ShowPanel(SupportPanel.Console);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(shell.WorkspaceView.Support.IsEffectivelyVisible);
+
+                shell.WorkspaceView.Code.ShowKeyboard();
+                shell.SetKeyboard(true);
+                // The defect: a rebuild while the keyboard is open cleared SupportColumn on every expanded size.
+                shell.WorkspaceView.Rebuild();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                if (collapsesSide)
+                {
+                    Assert.True(Shows(w, "SupportColumn") is false);
+                    AssertEditorVisible(shell, w, 80);
+                }
+                else
+                {
+                    Assert.True(
+                        Shows(w, "SupportColumn") || Shows(w, "SupportBottom"),
+                        "tall expanded: support must survive keyboard + Rebuild");
+                    Assert.True(shell.WorkspaceView.Support.IsEffectivelyVisible);
+                    AssertEditorVisible(shell, w, 100);
+                }
+                w.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
     [Fact]
     public void ShellState_ShortHeightOnlyWhenExpandedAndLow()
     {

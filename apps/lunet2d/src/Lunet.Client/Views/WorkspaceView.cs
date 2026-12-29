@@ -58,11 +58,13 @@ public sealed class WorkspaceView : UserControl
         if (_tabBar is not null) _tabBar.IsVisible = !open;
         if (_bottomPanel is not null) _bottomPanel.IsVisible = _panelFull || !open;
         if (_sheet is not null) _sheet.IsVisible = !open || _typingInSheet;
-        if (_bottomSupport is not null) _bottomSupport.IsVisible = !open || _typingInSupport;
+        // Expanded bottom support (tall portrait) stays: only the side column collapses, and only when short.
         // Short expanded landscape: collapse the side support so the keyboard never covers the editor.
         if (_shell.State.Layout == ShellLayout.Expanded && _shell.State.ShortHeight
             && _rightColumn.Child is not null && _rightColumn.Parent is not null)
             _rightColumn.IsVisible = !open || _typingInSupport;
+        else if (_rightColumn.Child is not null && _rightColumn.Parent is not null)
+            _rightColumn.IsVisible = true;
         UpdateCursor();
         PlaceRunButton();
     }
@@ -574,8 +576,10 @@ public sealed class WorkspaceView : UserControl
                 {
                     Host(_rightColumn, _support);
                     DockPanel.SetDock(_rightColumn, Dock.Right);
-                    _rightColumn.IsVisible = !_keyboardOpen || _typingInSupport
-                        || ReferenceEquals(focused, _support.Ai.Input);
+                    // Only short landscape collapses the side column for the keyboard; a tall/wide rebuild must keep it.
+                    var collapseSide = state.ShortHeight && _keyboardOpen && !_typingInSupport
+                        && !ReferenceEquals(focused, _support.Ai.Input);
+                    _rightColumn.IsVisible = !collapseSide;
                     children.Add(_rightColumn);
                 }
                 else
@@ -585,8 +589,7 @@ public sealed class WorkspaceView : UserControl
                     Host(bottom, _support);
                     DockPanel.SetDock(bottom, Dock.Bottom);
                     _bottomSupport = bottom;
-                    bottom.IsVisible = !_keyboardOpen || _typingInSupport
-                        || ReferenceEquals(focused, _support.Ai.Input);
+                    bottom.IsVisible = true; // tall portrait: keyboard never hides expanded support under the editor
                     children.Add(bottom);
                 }
             }
