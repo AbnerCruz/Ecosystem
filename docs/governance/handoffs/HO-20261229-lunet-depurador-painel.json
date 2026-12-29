@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-depurador-painel",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T16:09:35Z",
+  "timestamp": "2026-12-29T16:42:19Z",
   "agent": {
     "id": "cursor-doug-lunet-depurador-painel",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-depurador-painel-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "b1567a365cf2377391988aa8a484f3d00a96785f",
+  "commit": "ca40b5ed506b881f35c488cd404fa40b23a5c764",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1295",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
@@ -41,7 +41,8 @@
     "Testes headless DebugPanelTests (6), incluindo a UI; DebugPanelTests e DebuggerCoreTests compartilham uma coleção porque DebugProbe.Sink é global.",
     "FATO: a UI não usava DebugSession e o enum SupportPanel não tinha Debug. FATO: o CI Release falhou porque DebugController.Stop limpava o sink global de outra sessão em paralelo; corrigido.",
     "INFERÊNCIA: sem breakpoints na margem, rodar o ciclo de vida do jogo e pausar sob demanda é o uso viável da parte A.",
-    "PROPOSTA (parte B): breakpoints na margem do editor (TextSurface/DocumentEditor) no próximo PR."
+    "PROPOSTA (parte B): breakpoints na margem do editor (TextSurface/DocumentEditor) no próximo PR.",
+    "Reconciliação com a main 525153d56 (PR #1290): conflito em CommandPaletteView.cs resolvido mantendo os comandos Depurar e Testes do jogo."
   ],
   "verification": [
     {
@@ -61,6 +62,13 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; components=[ecosystem,lunet2d]."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (após merge da main)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1681 testes passaram (failed 0, skipped 0).",
+      "tested_commit": "ca40b5ed506b881f35c488cd404fa40b23a5c764"
     }
   ],
   "known_issues": [
