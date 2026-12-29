@@ -5,11 +5,7 @@ run-name: institution-release ${{ inputs.source_sha || github.sha }}
 # APK assinado com a chave beta PÚBLICA do canal (DEC-0071): atualiza por cima, não prova autoria.
 # Tag imutável institution-v<VERSION>; versão já publicada não é sobrescrita. Estágio é do proprietário.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/institution/**'
-      - '.github/workflows/institution-release.yml'
+  # Legacy Institution.Android + Linux only. A Mai source change never publishes this bundle.
   workflow_dispatch:
     inputs:
       source_sha:

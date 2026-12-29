@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-release-legado-manual",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T21:33:44Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-release-legado-manual-20261229",
+  "base_commit": "022575b79a80dd21772e74ca76449729a8ee4c93",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/institution-release.yml",
+    "docs/governance/handoffs/HO-20261229-institution-release-legado-manual.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Isola a geração beta histórica da edição Conta Abi; remove somente o gatilho on:push do release legado e preserva despacho manual."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Delta 0001 de 3ec5b9c3, remoção de gatilho automático legado; não cria canal ou emissão novo."
+  ],
+  "verification": [
+    {
+      "check": "Integridade e base",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Blob anterior 91ff3481 e novo 66721215 conferem com o patch verificado, somente on:push removido."
+    },
+    {
+      "check": "YAML local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Codex distribuição validou YAML e preservou etapas antigas; nenhuma emissão."
+    },
+    {
+      "check": "Gate oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Integrador oficial, sem disparar release legado."
+    }
+  ],
+  "known_issues": [
+    "Release histórico passa a depender de despacho manual autorizado; todos os demais products intactos. CI da Mai, identidade, perfil, assinatura e distribuição ainda separados."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar via oficial; depois adaptar CI novo à base de #1311; não publicar pacote legado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Validação local de gatilho; sem publicação ou dispositivo."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-legacy-release",
+      "status": "product-specific",
+      "rationale": "Mantém o product institution, separa a edição histórica da nova."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional; bloqueio US$0 confirmado 21h30 UTC."
+}
