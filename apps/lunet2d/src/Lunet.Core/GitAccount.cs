@@ -55,7 +55,7 @@ public sealed class GitAccountStore
     /// <summary>True after a <see cref="Load"/> whose vault read failed; <see cref="Save"/> refuses until a read succeeds.</summary>
     public bool VaultReadFailed { get; private set; }
 
-    /// <summary>True when a legacy token stayed in the file because moving it into the vault failed.</summary>
+    /// <summary>True when a legacy token stayed in the file because moving it into the vault or rewriting the file failed.</summary>
     public bool MigrationPending { get; private set; }
 
     public GitAccount Load()
@@ -89,7 +89,15 @@ public sealed class GitAccountStore
             }
 
             // A value already in the vault wins over the legacy file.
-            if (_persistSecrets) WriteIdentity(account);
+            if (_persistSecrets)
+            {
+                try { WriteIdentity(account); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The atomic write left the old file in place; the vault copy is verified.
+                    MigrationPending = true;
+                }
+            }
         }
 
         account.Token = stored ?? "";
@@ -148,7 +156,7 @@ public sealed class GitAccountStore
 
         if (!_persistSecrets && legacy.Length > 0 && string.Equals(legacy, token, StringComparison.Ordinal))
         {
-            // Session mode, token unchanged: keep the untouched legacy value for a later migration.
+            // Session mode, token unchanged: only the identity changes; the legacy token stays for a later migration.
             WriteFile(JsonSerializer.Serialize(new GitAccount
             {
                 Name = account.Name, Email = account.Email, Username = account.Username, Token = legacy,

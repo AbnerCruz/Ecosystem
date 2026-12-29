@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Lunet.Ai;
 using Lunet.Client;
@@ -28,6 +29,7 @@ public sealed class SecretVaultTests : IDisposable
         public bool FailGet { get; set; }
         public bool FailDelete { get; set; }
         public bool CorruptWrites { get; set; }
+        public bool FailSetAfterProbe { get; set; }
 
         public string? Get(string name)
         {
@@ -37,7 +39,8 @@ public sealed class SecretVaultTests : IDisposable
 
         public void Set(string name, string value)
         {
-            if (FailSet) throw new IOException("cofre recusou");
+            if (FailSet || (FailSetAfterProbe && !name.StartsWith("lunet.secrets.probe.", StringComparison.Ordinal)))
+                throw new IOException("cofre recusou");
             Values[name] = CorruptWrites ? "corrompido" : value;
         }
 
@@ -412,15 +415,23 @@ public sealed class SecretVaultTests : IDisposable
         }
     }
 
+    /// <summary>Set to 1 on a runner that must have a working OS vault: an unavailable vault then fails instead of skipping.</summary>
+    private const string RequireOsVaultVariable = "LUNET_REQUIRE_OS_VAULT";
+
     [Fact]
     public void RealOsVault_RoundTrips_WhenAvailable()
     {
-        var vault = DesktopSecretVault.TryCreateOsVault(Path.Combine(_root, "secure"));
-        Assert.SkipWhen(vault is null, "Cofre do sistema indisponível neste runner.");
+        var opened = DesktopSecretVault.Open(Path.Combine(_root, "secure"), Path.Combine(_root, "secrets.json"));
+        if (opened.Backend != DesktopSecretBackend.OperatingSystem)
+        {
+            Assert.False(Environment.GetEnvironmentVariable(RequireOsVaultVariable) == "1", "Cofre do sistema exigido, mas indisponível.");
+            Assert.Skip("Cofre do sistema indisponível neste runner.");
+        }
+        var vault = opened.Vault;
         var name = "lunet.test." + Guid.NewGuid().ToString("N");
         try
         {
-            Assert.Null(vault!.Get(name));
+            Assert.Null(vault.Get(name));
             vault.Set(name, "valor-ficticio-ç");
             Assert.Equal("valor-ficticio-ç", vault.Get(name));
             vault.Set(name, "outro-valor");
@@ -429,6 +440,98 @@ public sealed class SecretVaultTests : IDisposable
             Assert.Null(vault.Get(name));
             vault.Delete(name);
         }
-        finally { vault!.Delete(name); }
+        finally { vault.Delete(name); }
+    }
+
+    private static string Source(string relative)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, relative);
+            if (File.Exists(candidate)) return File.ReadAllText(candidate);
+        }
+        throw new FileNotFoundException(relative);
+    }
+
+    [Fact]
+    public void AndroidWiring_ReportsKeystorePersistence_InBothAiScreens()
+    {
+        var activity = Source("src/Lunet.Android/ShellActivity.cs");
+        Assert.Contains("SecretsPersistInOsVault = true", activity);
+        Assert.Contains("new AndroidKeystoreVault(", activity);
+        Assert.DoesNotContain("SecretVault =", activity);
+
+        UiSession.Run(() =>
+        {
+            // Same shape as ShellActivity: Keystore only behind the AI store, no Git vault.
+            var host = new AiHost(new LunetAiSettingsStore(Path.Combine(_root, "ai.json"), new FakeVault()), _root);
+            var shell = new LunetShell(Path.Combine(_root, "jogos")) { SecretsPersistInOsVault = true, AiHost = host };
+            Assert.True(shell.AiKeyPersistsSecurely);
+            Assert.False(shell.SecretsAreSessionOnly);
+
+            var global = new GlobalAiView(shell, host, () => { });
+            global.OpenSettings();
+            var panel = new AiPanelView(shell);
+            panel.Refresh();
+            foreach (Control view in new Control[] { global, panel, new SettingsView(shell) })
+            {
+                var window = new Window { Width = 412, Height = 915, Content = view };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var text = string.Join("\n", view.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
+                window.Close();
+                Assert.True(text.Contains("cofre do aparelho", StringComparison.Ordinal), view.GetType().Name + ": " + text);
+                Assert.DoesNotContain("nesta sessão", text);
+                Assert.DoesNotContain("indisponível", text);
+            }
+        });
+    }
+
+    [Fact]
+    public void GitAccountStore_Session_SavingIdentityOnly_KeepsLegacyToken()
+    {
+        var path = LegacyAccount("token-legado");
+        var store = new GitAccountStore(path, new SessionSecretVault(), persistSecrets: false);
+        var account = store.Load();
+        account.Name = "Bia";
+        store.Save(account);
+
+        Assert.Contains("token-legado", File.ReadAllText(path));
+        var reopened = new GitAccountStore(path, new SessionSecretVault(), persistSecrets: false).Load();
+        Assert.Equal("Bia", reopened.Name);
+        Assert.Equal("token-legado", reopened.Token);
+    }
+
+    [Fact]
+    public void GitAccountStore_MigrationIoError_PreservesFile_AndReportsPending()
+    {
+        var path = LegacyAccount("token-legado");
+        var before = File.ReadAllText(path);
+        Directory.CreateDirectory(path + ".lunet-tmp"); // makes the atomic rewrite fail with an I/O error
+        var vault = new FakeVault();
+        var store = new GitAccountStore(path, vault);
+        Assert.Equal("token-legado", store.Load().Token);
+        Assert.True(store.MigrationPending);
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal("token-legado", vault.Get(GitAccountStore.TokenSecretName));
+    }
+
+    [Fact]
+    public void AiMigration_IoError_PreservesFile_AndWarns()
+    {
+        var legacy = Legacy(("a", "1"));
+        var result = DesktopSecretVault.Open(legacy, () => new FakeVault { FailSetAfterProbe = true });
+        Assert.Equal(DesktopSecretBackend.OperatingSystem, result.Backend);
+        Assert.Equal(SecretMigrationStatus.FailedPreserved, result.Migration.Status);
+        Assert.NotNull(result.UserWarning);
+        Assert.True(File.Exists(legacy));
+    }
+
+    [Fact]
+    public void ScreensAndMeasure_UseAnIsolatedDataRoot()
+    {
+        foreach (var file in new[] { "src/Lunet.Desktop/ShellScreens.cs", "src/Lunet.Desktop/SpikeMeasurement.cs" })
+            Assert.Contains("new MainWindow(root, Path.Combine(root, \".data\"))", Source(file));
     }
 }

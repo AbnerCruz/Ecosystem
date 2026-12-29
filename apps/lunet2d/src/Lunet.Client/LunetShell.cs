@@ -230,11 +230,14 @@ public sealed class LunetShell : UserControl
     /// </summary>
     public Lunet.Core.ISecretVault? SecretVault { get; set; }
 
-    /// <summary>True when <see cref="SecretVault"/> persists across restarts (OS vault).</summary>
+    /// <summary>True when the head keeps secrets in the OS vault (DPAPI, Keychain, Secret Service or Android Keystore).</summary>
     public bool SecretsPersistInOsVault { get; set; }
 
     /// <summary>True when secrets live only in memory for this session.</summary>
     public bool SecretsAreSessionOnly => SecretVault is not null && !SecretsPersistInOsVault;
+
+    /// <summary>True when the AI key is kept in a persistent vault (OS vault or Android Keystore).</summary>
+    public bool AiKeyPersistsSecurely => AiHost is { } host && !host.Store.SecretsAreSessionOnly;
 
     private (string Path, Lunet.Core.ISecretVault? Vault, bool Persist, Lunet.Core.GitAccountStore Store)? _gitAccounts;
 

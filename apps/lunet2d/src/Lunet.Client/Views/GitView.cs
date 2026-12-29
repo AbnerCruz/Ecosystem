@@ -280,7 +280,7 @@ public sealed class GitView : UserControl
         secret.PasswordChar = '•';
         var save = Named(LunetUi.Button("Salvar conta", ButtonKind.Secondary, LunetIcons.Check, () => Run(() => SaveAccount(new GitAccount
         {
-            Name = (name.Text ?? "").Trim(), Email = (email.Text ?? "").Trim(), Username = (user.Text ?? "").Trim(), Token = (secret.Text ?? "").Trim(),
+            Name = (name.Text ?? "").Trim(), Email = (email.Text ?? "").Trim(), Username = (user.Text ?? "").Trim(), Token = (secret.Text ?? "") == account.Token ? account.Token : (secret.Text ?? "").Trim(),
             TokenUnavailable = account.TokenUnavailable,
         }))), "SaveAccount");
         save.HorizontalAlignment = HorizontalAlignment.Left;
