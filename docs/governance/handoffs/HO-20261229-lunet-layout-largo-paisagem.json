@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-layout-largo-paisagem-20261229",
   "base_commit": "085e76378f3e3ff474c598c294f757fd9bd7dd10",
-  "commit": "14d71089d064d10fc721a1abb4f1f77ce1bbc3c8",
+  "commit": "342a2a654c699729886e50af5c71524b113a0d40",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1305",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
