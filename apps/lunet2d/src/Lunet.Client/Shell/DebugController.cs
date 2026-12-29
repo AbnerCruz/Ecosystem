@@ -50,7 +50,17 @@ public sealed class DebugController : IDisposable
     /// <summary>Raised after any observable change, possibly from a background thread.</summary>
     public event Action? Changed;
 
-    /// <summary>Registra breakpoints programáticos (parte A). Margem do editor fica para a parte B.</summary>
+    /// <summary>Breakpoints registrados por arquivo (projeção da margem/editor ou programáticos).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> Breakpoints
+    {
+        get
+        {
+            lock (_gate)
+                return _breakpoints.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Registra breakpoints do arquivo (margem do editor ou programáticos). Lista vazia remove.</summary>
     public void SetBreakpoints(string sourcePath, IEnumerable<int> lines)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
@@ -58,7 +68,8 @@ public sealed class DebugController : IDisposable
         var set = lines.Where(l => l > 0).Distinct().OrderBy(l => l).ToArray();
         lock (_gate)
         {
-            _breakpoints[path] = set;
+            if (set.Length == 0) _breakpoints.Remove(path);
+            else _breakpoints[path] = set;
             var args = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = set });
             _session?.Handle(new DapRequest(DapRequests.SetBreakpoints, ++_seq, args));
         }
@@ -145,6 +156,14 @@ public sealed class DebugController : IDisposable
             if (result?.Session is { } session)
             {
                 _session = session;
+                // Breakpoints alterados durante a compilação.
+                foreach (var path in bps.Keys.Union(_breakpoints.Keys, StringComparer.OrdinalIgnoreCase))
+                {
+                    var now = _breakpoints.TryGetValue(path, out var set) ? set : [];
+                    if (bps.TryGetValue(path, out var sent) && sent.SequenceEqual(now)) continue;
+                    var args = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = now });
+                    session.Handle(new DapRequest(DapRequests.SetBreakpoints, ++_seq, args));
+                }
                 Set(DebugUiState.Running, MethodName is null ? $"Depurando {TypeName}" : $"Depurando {TypeName}.{MethodName}");
                 new Thread(() => Watch(session)) { IsBackground = true, Name = "lunet-debug-ui-watch" }.Start();
             }

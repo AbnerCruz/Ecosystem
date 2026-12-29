@@ -213,6 +213,8 @@ public sealed class CommandPaletteView : UserControl
             yield return new("Avançar à próxima posição", "Desfaz o último voltar (Alt+→)", () => { Close(); _shell.WorkspaceView.Code.ForwardToPosition(); });
             yield return new("Indentar", "", () => Line(LineOperations.Indent));
             yield return new("Recuar", "", () => Line(LineOperations.Outdent));
+            if (_shell.WorkspaceView.Code.CanToggleBreakpoint)
+                yield return new("Alternar breakpoint", "Marca ou remove o breakpoint na linha do cursor (F9)", () => { Close(); _shell.WorkspaceView.Code.ToggleBreakpointAtCaret(); });
         }
         yield return new("Rodar o jogo", "F5", () => { Close(false); _ = _shell.RunGame(); });
         yield return new("Parar o jogo", "", () => { Close(false); _shell.StopGame(); });

@@ -36,6 +36,7 @@ public sealed class LunetShell : UserControl
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
         Debug = new DebugController(Workspace);
+        Breakpoints = new BreakpointStore();
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
         SafetyCopiesPath = Path.Combine(projectsRoot, ".lunet", "safety-copies");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
@@ -70,7 +71,8 @@ public sealed class LunetShell : UserControl
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) TouchTap.Cancel(e.Pointer); }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped) return;
+            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped ) return;
+            if (_workspaceViewOrNull?.Code.Surface is CodeSurface { } code && code.BreakpointMargin.Contains(e)) return;
             if (TouchTap.Moved(e)) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => RequestKeyboardForFocus(tapped));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -103,6 +105,9 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
     public DebugController Debug { get; }
+
+    /// <summary>Breakpoints da margem do editor (autoridade por arquivo; persistem em <c>.lunet/breakpoints.json</c>).</summary>
+    public BreakpointStore Breakpoints { get; }
 
     public string RecoveryPath { get; set; }
 
@@ -351,6 +356,7 @@ public sealed class LunetShell : UserControl
         if (!_workspaceView.SaveAll()) return;
         StopGame();
         Debug.Reset();
+        Breakpoints.Clear();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
@@ -369,6 +375,8 @@ public sealed class LunetShell : UserControl
             typeof(Lunet.Game).Assembly, typeof(Lunet.Networking.NetworkSession).Assembly));
         LiveProblems = [];
         var project = Workspace.Project!;
+        Breakpoints.Bind(project);
+        _workspaceView.Code.SyncBreakpointsToDebugger();
         _ = Assistant.LoadProjectAsync(ReadEditorSources(project));
         State.OpenProject(name);
         _ = DocsLibrary.WarmUpAsync(); // after the game opens, never on the cold start path
@@ -558,6 +566,7 @@ public sealed class LunetShell : UserControl
     public Task<bool> StartDebug()
     {
         if (State.Level != ShellLevel.Workspace || !TrySaveAll()) return Task.FromResult(false);
+        _workspaceView.Code.SyncBreakpointsToDebugger();
         return Debug.StartAsync();
     }
 
@@ -780,6 +789,7 @@ public sealed class LunetShell : UserControl
         SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
         Debug.Reset();
+        Breakpoints.Clear();
         Game.Dispose();
     }
 
@@ -848,6 +858,12 @@ public sealed class LunetShell : UserControl
             _ = _workspaceView.Code.SuggestCodeAsync();
             e.Handled = true;
         }
+        else if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && State.Level == ShellLevel.Workspace
+            && _workspaceView.CodeVisible && _workspaceView.Code.CanToggleBreakpoint)
+        {
+            _workspaceView.Code.ToggleBreakpointAtCaret();
+            e.Handled = true;
+        }
     }
 
     /// <summary>Back closes completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
@@ -875,6 +891,7 @@ public sealed class LunetShell : UserControl
             _workspaceViewOrNull?.SaveAll();
             StopGame();
             Debug.Reset();
+            Breakpoints.Clear();
             _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             ShowPage(_home);
