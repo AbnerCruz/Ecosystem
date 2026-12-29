@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-navegacao-recursos-notas-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "5a85442d070679d41d567548d034618a2d4b5b5c",
+  "commit": "020d8f575b701c4954f40440748066815ec5bb22",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1291",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
@@ -38,14 +38,14 @@
       "check": "dotnet test --project tests/Lunet.Tests --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "5a85442d070679d41d567548d034618a2d4b5b5c",
+      "tested_commit": "020d8f575b701c4954f40440748066815ec5bb22",
       "evidence": "1731/1731 passed."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "5a85442d070679d41d567548d034618a2d4b5b5c",
+      "tested_commit": "020d8f575b701c4954f40440748066815ec5bb22",
       "evidence": "22/22 PASS"
     }
   ],
