@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-lun-r39-cofre-segredos",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T22:02:29Z",
+  "timestamp": "2026-12-29T22:09:12Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -70,6 +70,8 @@
     "FATO OBSERVADO (P3): o teste do cofre real usa DesktopSecretVault.Open com o probe, Assert.Skip quando não há provedor, lê de volta o valor e limpa em finally. LUNET_REQUIRE_OS_VAULT=1 torna o cofre obrigatório.",
     "FATO OBSERVADO (P4): no modo sessão, salvar a conta sem mudar o token preserva o token legado no disco, e ele volta ao reabrir.",
     "FATO OBSERVADO: erro de E/S ao reescrever git-account.json na migração preserva o arquivo antigo e marca MigrationPending, que gera aviso na abertura.",
+    "FATO OBSERVADO: a saída do rascunho foi liberada pela Fiscalização e pela liderança no #1109 (https://github.com/AbnerCruz/Ecosystem/pull/1109#issuecomment-8201282891), com parecer sobre o head 70d78956571fac0ee22a8abb5edaea96ee48dab8. A política não exige o proprietário (requires_owner=false).",
+    "FATO OBSERVADO: main foi incorporada por merge; o único conflito, em ShellNotifications.cs, foi resolvido mantendo KindGit e KindSecrets.",
     "INFERÊNCIA: com GitAccount.cs no diff o gate classifica critical [security] com requires_owner=false (ADD-0035).",
     "PROPOSTA: levar o token Git do Android para o Android Keystore numa fatia própria."
   ],
@@ -85,8 +87,8 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "failed",
-      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
-      "evidence": "1780 passaram, 1 skip (cofre real ausente), 3 falhas de desempenho local (TypingLatencyTests, IdePersistenceTests, PieceTableTests). PieceTableTests passou isolado; o CI do head anterior 70d789565 passou."
+      "tested_commit": "dc70e2245b78bc16a3b2be1fdaf9302d18b64d3a",
+      "evidence": "1792 passaram, 1 skip (cofre real ausente), 3 falhas locais: TypingLatencyTests e IdePersistenceTests (latência) e IdeSearchTests (intermitente, passou isolado). A Fiscalização obteve 0 falhas no head 70d789565."
     },
     {
       "check": "dotnet run --project src/Lunet.Desktop -- --screens",
@@ -99,14 +101,14 @@
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
+      "tested_commit": "dc70e2245b78bc16a3b2be1fdaf9302d18b64d3a",
       "evidence": "22/22 PASS com este handoff."
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
+      "tested_commit": "dc70e2245b78bc16a3b2be1fdaf9302d18b64d3a",
       "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[security] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs"
     }
   ],
@@ -116,14 +118,12 @@
     "FATO OBSERVADO: no Linux, chaveiro padrão bloqueado ou inexistente leva ao modo sessão, para não abrir um pedido de desbloqueio na inicialização.",
     "FATO OBSERVADO: no modo sessão, segredos legados não alterados permanecem no arquivo antigo até serem trocados, apagados ou migrados por um cofre disponível.",
     "FATO OBSERVADO: o aviso permanente do modo sessão ocupa espaço da tela enquanto esse modo vale.",
-    "FATO OBSERVADO: falhas locais de testes de desempenho neste ambiente; a Fiscalização as considerou flake pré-existente."
+    "FATO OBSERVADO: falhas locais de testes de desempenho e uma falha intermitente de IdeSearchTests neste ambiente."
   ],
-  "blockers": [
-    "PR em draft até re-revisão da Pity / liberação do proprietário (critical integra sozinho ao sair do rascunho)."
-  ],
+  "blockers": [],
   "next_actions": [
-    "Manter draft; não marcar ready; aguardar Pity.",
-    "Quando liberado pelo proprietário: sair do draft só sob ordem explícita."
+    "Saída do rascunho liberada pela Fiscalização e pela liderança no #1109; integração pelo integrador automático quando os checks estiverem verdes.",
+    "Confirmar que a liberação cobre os ajustes de 7b94e62a7, posteriores ao head revisado 70d789565."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -171,6 +171,6 @@
     "classes": [
       "security"
     ],
-    "reason": "Toca apps/lunet2d/src/Lunet.Core/GitAccount.cs (zona security da integration-policy): credencial Git deixa o JSON e passa por ISecretVault; também migra secrets.json da IA e adiciona ProtectedData. requires_owner=false (ADD-0035 — só extreme/estágio esperam o proprietário). PR permanece draft até re-revisão da Pity."
+    "reason": "Toca apps/lunet2d/src/Lunet.Core/GitAccount.cs (zona security da integration-policy): credencial Git deixa o JSON e passa por ISecretVault; também migra secrets.json da IA e adiciona ProtectedData. requires_owner=false (ADD-0035 — só extreme/estágio esperam o proprietário). Saída do rascunho liberada pela Fiscalização e pela liderança no #1109."
   }
 }
