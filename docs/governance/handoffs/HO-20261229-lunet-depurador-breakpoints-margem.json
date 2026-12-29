@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-depurador-breakpoints-margem",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T18:30:00Z",
+  "timestamp": "2026-12-29T18:32:30Z",
   "agent": {
     "id": "cursor-doug-lunet-depurador-breakpoints-margem",
     "kind": "ai-agent"
@@ -13,28 +13,33 @@
   "state": "review",
   "branch": "doug/lunet-depurador-breakpoints-margem-20261229",
   "base_commit": "0d9a2665dfd299fe10fa5f6c807dd4b0a7c46e7d",
-  "commit": "5e6627124cee7e529064d722b9e523ed163673a8",
+  "commit": "3135908ef85a495939344cb2fe7daa04d4068a2a",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1301",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/BreakpointStore.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/DebugController.cs",
     "apps/lunet2d/src/Lunet.Client/Views/BreakpointMargin.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/DebugView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
     "apps/lunet2d/src/Lunet.Client/Views/TextSurface.cs",
+    "apps/lunet2d/src/Lunet.Desktop/ShellScreens.cs",
     "apps/lunet2d/tests/Lunet.Tests/DebugBreakpointTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/EditorKeyboardTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-depurador-breakpoints-margem.json"
   ],
   "work_completed": [
     "L3c-2 parte B / LUN-R05: breakpoints na margem do editor Avalonia (ADD-0036) sobre o painel Depurador da parte A (814a8d8f).",
-    "BreakpointMargin (AbstractMargin) à esquerda dos números: toque/clique alterna breakpoint; marcador vermelho; largura ≥ 48 dp (LunetTokens.MinTouch); nome acessível «Margem de breakpoints» (pt-BR).",
-    "Atalho F9 no desktop (LunetShell.OnKeyDown) e ToggleBreakpointAtCaret no DocumentEditor.",
-    "BreakpointStore: autoridade por arquivo (NN-001); persiste em .lunet/breakpoints.json quando o jogo tem pasta local; desloca com inserção/remoção de linhas; sincroniza com DebugController ao abrir o jogo, ao alternar, ao editar e ao StartDebug (sessão ao vivo via DAP setBreakpoints).",
-    "PausedLineRenderer: na pausa destaca a linha atual, abre o arquivo na aba Código; Continuar/fim da sessão remove o destaque.",
-    "DebugBreakpointTests (3): store toggle/shift/persist; margem+F9-path+deslocar+pausar+remover durante sessão; pause abre arquivo e Continuar limpa destaque.",
-    "Merge de origin/main 0d9a2665d (PR #1297 Clonar do Git) sem conflito semântico no editor; diff vs main só Client + testes + handoff (sem VERSION/Android/ROADMAP/governança).",
-    "FATO: a parte A só tinha breakpoints programáticos. FATO: a margem e o store vivem só em Lunet.Client.",
+    "BreakpointMargin (AbstractMargin) ao lado dos números de linha: toque/clique na faixa alterna o breakpoint; marcador vermelho; a faixa (marcadores + números) tem pelo menos 48 dp de largura; nome acessível pt-BR lista as linhas marcadas.",
+    "Atalho F9 no desktop, comando «Alternar breakpoint» na paleta e botão de 48 dp no menu do arquivo para a linha do cursor.",
+    "BreakpointStore: autoridade por arquivo (NN-001); persiste em .lunet/breakpoints.json quando o jogo tem pasta local; acompanha inserção/remoção de linhas, desfazer, reescritas do documento inteiro e renomeação/remoção de arquivos.",
+    "Sincronização com DebugController ao abrir o jogo, a cada mudança e ao StartDebug; mudanças feitas durante a compilação também chegam à DebugSession.",
+    "PausedLineRenderer: na pausa abre o arquivo, destaca a linha atual e mantém o painel Depurador; Continuar ou o fim da sessão remove o destaque.",
+    "DebugBreakpointTests (4): store; reescrita do documento; clique, toque e F9 reais em 320 dp, deslocamento e persistência; pausa que abre o arquivo, marcação e remoção durante a sessão.",
+    "FATO: na primeira versão deste PR a margem só recebia toque sobre um marcador já desenhado, reescritas do documento inteiro juntavam os breakpoints e o destaque seguia para outro arquivo; corrigido e coberto por testes.",
+    "EditorKeyboardTests passou a tocar no código, porque a margem esquerda agora alterna breakpoints. Captura headless 5e-depurador mostra os marcadores.",
+    "Merge de origin/main 0d9a2665d (PR #1297) sem conflito.",
     "INFERÊNCIA: persistência local em .lunet/ é suficiente para a sessão e reabertura do jogo; não exige capability nova."
   ],
   "verification": [
@@ -42,7 +47,8 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1728 testes passaram em apps/lunet2d após merge da main (failed 0, skipped 0); inclui DebugBreakpointTests (3/3) e DebugPanelTests."
+      "evidence": "1729 testes passaram em apps/lunet2d (failed 0, skipped 0); inclui DebugBreakpointTests (4/4) e DebugPanelTests.",
+      "tested_commit": "3135908ef85a495939344cb2fe7daa04d4068a2a"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -59,10 +65,12 @@
   ],
   "known_issues": [
     "Testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Nenhum fluxo de breakpoints na margem foi validado em dispositivo físico (toque real na margem, TalkBack, densidade 320 dp).",
+    "Na margem, o alvo tem 48 dp de largura e a altura de uma linha de código; o botão de 48×48 dp para a linha do cursor fica no menu do arquivo. Arrastar sobre os números de linha deixou de selecionar linhas.",
+    "Um breakpoint removido ao apagar sua linha não volta com desfazer. Alterações feitas no arquivo fora do editor (IA, busca no jogo) não deslocam os breakpoints.",
+    "Editar o código durante uma sessão desloca os breakpoints enviados, mas a sessão continua executando o código compilado no início.",
     "Limitações do runtime MVP (LUNETDBG001–005) permanecem: instrumentação parcial; avisos determinísticos sem quebrar a compilação.",
     "A sessão de depuração roda o jogo sem tela e sem entrada do usuário, separada do Preview; salvamentos ficam só em memória. A ponte com o :preview Android não faz parte deste PR.",
-    "DebugProbe.Sink é global ao processo: uma sessão de depuração por vez.",
-    "O atalho F9 é exercitado via ToggleBreakpointAtCaret (mesmo caminho); o KeyDown no TopLevel depende do attach visual do head desktop."
+    "DebugProbe.Sink é global ao processo: uma sessão de depuração por vez."
   ],
   "blockers": [],
   "next_actions": [
