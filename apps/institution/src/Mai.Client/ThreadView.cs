@@ -60,7 +60,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         var header=Row("Auto,*,Auto",back,InfoButton(entry),_findToggle);
         header.Margin=new(6,10,6,12);
         ResumeBar();
-        var top=new Border { Background=Brushes.White, Child=Column("Auto,Auto,Auto,Auto",header,_resumeBar,_find,_matches) };
+        _navigation=Row("Auto,*,Auto,Auto",_previousHit,_results,_nextHit,_finishSearch);
+        var top=new Border { Background=Brushes.White, Child=Column("Auto,Auto,Auto,Auto,Auto",header,_resumeBar,_find,_matches,_navigation) };
         _older.HorizontalAlignment=_jump.HorizontalAlignment=HorizontalAlignment.Center;
         _older.IsVisible=_jump.IsVisible=_retry.IsVisible=_notice.IsVisible=false;
         _older.Click+=async (_,_)=>await UpdateAsync(older:true);
@@ -90,7 +91,10 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         _draft.IsEnabled=false;
         _draft.PropertyChanged+=(_,e)=>{
             if(e.Property!=TextBox.TextProperty || _disposed || !_ready || _state.Pending!=null) return;
-            _state.Draft=_draft.Text??"";
+            var next=_draft.Text??"";
+            // Never delete edited prose on behalf of an old insertion.
+            _state.Insertion=_state.Insertion?.AfterEdit(_state.Draft,next);
+            _state.Draft=next;
             _save.Stop();
             _save.Start();
             ControlsState();
@@ -108,12 +112,14 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         _saveLocally.Click+=(_,_)=>{ Flush(); ControlsState(); };
         _retry.Click+=async (_,_)=>await UpdateAsync();
         var unquote=Icon("Unquote","Remover citação",Close);
-        unquote.Click+=(_,_)=>{ _state.Quote=null; Flush(); ControlsState(); };
+        unquote.Click+=(_,_)=>{ _state.Quote=null; ClearHighlight(); Flush(); ControlsState(); };
         _quote=ComposerChip(Reply,_quoted,unquote);
         _quote.IsVisible=false;
         _attach.Click+=async (_,_)=>await PickTextAsync();
-        _pdfBar=PdfBar();
-        var context=Column("Auto,Auto",_quote,_pdfBar);
+        _pdfChip=PdfBar();
+        _textChip=TextBar();
+        _attachmentBar=new Grid { Children={_pdfChip,_textChip} };
+        var context=Column("Auto,Auto",_quote,_attachmentBar);
         context.ColumnDefinitions=new("*,0");
         _editor=Column("Auto,Auto",context,Row("Auto,*,Auto",_attach,_draft,new Grid {Children={_send,_resend}}));
         ConfigureSearch();
@@ -122,15 +128,15 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         var bottom=new Border {Background=Brushes.White,Padding=new(12,10,12,12),Child=compose};
         void ResizeContext()
         {
-            var split=Bounds.Height<420 && _quote.IsVisible && _pdfBar.IsVisible;
+            var split=Bounds.Height<420 && _quote.IsVisible && _attachmentBar.IsVisible;
             context.ColumnSpacing=split ? 6 : 0;
-            context.RowSpacing=!split && _quote.IsVisible && _pdfBar.IsVisible ? 4 : 0;
+            context.RowSpacing=!split && _quote.IsVisible && _attachmentBar.IsVisible ? 4 : 0;
             context.ColumnDefinitions[1].Width=split ? GridLength.Star : new GridLength(0);
-            Grid.SetColumn(_pdfBar,split ? 1 : 0);
-            Grid.SetRow(_pdfBar,split ? 0 : 1);
+            Grid.SetColumn(_attachmentBar,split ? 1 : 0);
+            Grid.SetRow(_attachmentBar,split ? 0 : 1);
         }
         _quote.PropertyChanged+=(_,e)=>{ if(e.Property==IsVisibleProperty) ResizeContext(); };
-        _pdfBar.PropertyChanged+=(_,e)=>{ if(e.Property==IsVisibleProperty) ResizeContext(); };
+        _attachmentBar.PropertyChanged+=(_,e)=>{ if(e.Property==IsVisibleProperty) ResizeContext(); };
         SizeChanged+=(_,e)=>{
             var compact=e.NewSize.Height<420;
             _draft.MaxLines=compact ? 2 : 5;
@@ -223,6 +229,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         if (_planner!=null) { _planner.Back(); return true; }
         if (_info.IsVisible) { CloseInfo(); return true; }
         if (_find.IsVisible) { CloseSearch(); return true; }
+        if (_located!=null) { ReturnResults(); return true; }
         if (_selected!=null) { _selected=_highlight=null; Draw(); return true; }
 
         return false;
@@ -234,12 +241,12 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         var pending=_state.Pending!=null;
         _draft.IsEnabled=_ready;
         _draft.IsReadOnly=pending || _sending || _confirmedUnsaved;
-        _findToggle.IsEnabled=_ready && !_sending;
+        _navigation.IsEnabled=_findToggle.IsEnabled=_ready && !_sending;
         _send.IsEnabled=_ready && !_sending && !_storageError && (_state.Pdf!=null || !string.IsNullOrWhiteSpace(_state.Draft));
         _send.IsVisible=!pending;
         _resend.IsVisible=pending && _ready;
         _resend.IsEnabled=_send.IsEnabled;
-        ShowPdf();
+        ShowAttachment();
         _older.IsEnabled=_newer.IsEnabled=_jump.IsEnabled=_loadFiles.IsEnabled=_laterFiles.IsEnabled=!_busy;
         _infoButton.IsEnabled=_ready && !_sending;
         _quote.IsVisible=_ready && _state.Quote!=null;
@@ -310,6 +317,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 _confirmedUnsaved=true;
                 Flush();
                 CloseSearch();
+                FinishSearch();
+                ClearHighlight();
                 Notice();
             }
             if (confirmed && _pendingRead) latest=true;
@@ -344,6 +353,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             {
                 if (page.Lines.Count==0 || page.Lines[^1].Sequence<_lines[^1].Sequence) throw new InvalidDataException();
                 _lines.Clear();
+                ResetNavigation();
                 _highlight=null;
                 _boundary=0;
             }
@@ -482,7 +492,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         string? day=null;
         foreach(var line in _lines)
         {
-            if (_find.IsVisible && !Matches(line.Author+" "+line.Body,_find.Text??"")) continue;
+            if (_find.IsVisible && !Match(line)) continue;
             var parsed=DateTimeOffset.TryParse(line.At,out var at);
             var date=parsed ? at.LocalDateTime.ToString("dd/MM/yyyy") : "";
             if(day!=date && parsed)
@@ -526,7 +536,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             if (_find.IsVisible && !string.IsNullOrWhiteSpace(_find.Text))
             {
                 var locate=ActionButton("Locate","Ver na conversa");
-                locate.Click+=(_,_)=>CloseSearch(line.Id);
+                locate.Click+=(_,_)=>Locate(line.Id);
                 details.Children.Add(locate);
             }
             var reply=Icon("Quote","Citar mensagem de "+caption,Reply);
@@ -536,6 +546,12 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             {
                 if (!_ready || _state.Pending!=null || _sending || _confirmedUnsaved) return;
                 if (_find.IsVisible) CloseSearch(line.Id);
+                if (_located!=null)
+                {
+                    ResetNavigation();
+                    ClearHighlight();
+                    Place(line.Id,true);
+                }
                 _selected=null;
                 _state.Quote=new(SharedConversation.Excerpt(line.Author),SharedConversation.Excerpt(line.Body));
                 Flush();

@@ -100,6 +100,11 @@ public sealed class AgentRunner(Platform p)
         List<Platform.Hold>? holds = null; string? why = null;
         Fenced(lease, (c, tx) =>
         {
+            if (exec["mission_id"] != null && !Platform.CurrentAssignment(c, tx, lease.ExecutionId))
+            {
+                why = "assignment_changed";
+                return;
+            }
             if (p.WorkerPin != null && (why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!)) != null)
                 return;
             (holds, why) = p.Reserve(c, tx, lease.ExecutionId, agentId, provider, estIn, maxOut);
@@ -110,6 +115,7 @@ public sealed class AgentRunner(Platform p)
             Platform.LogExec(c, tx, lease.ExecutionId, "model_call", new JsonObject { ["step"] = step, ["provider"] = providerId, ["model"] = model, ["reserved"] = new JsonArray(holds.Select(h => (JsonNode)$"{Platform.DecS(h.Amount)} {h.Unit}").ToArray()) }, now());
             Journal.Event(c, tx, p.Clock, "execution.running", actor, lease.ExecutionId, agent["home_org_id"] as string, new JsonObject { ["step"] = step });
         });
+        if (why == "assignment_changed") { Complete(lease, "failed", null, why); return; }
         if (holds == null) { Wait(lease, why!); return; }
 
         ModelReply reply;
@@ -121,14 +127,17 @@ public sealed class AgentRunner(Platform p)
             p.NotifyEvents();
             // Revocation or budget suspension can land after reservation. A
             // refused dispatch releases the hold and consumes no model call.
-            if (p.WorkerPin != null)
+            if (p.WorkerPin != null || exec["mission_id"] != null)
             {
                 var active = FencedModelSettlement(lease, (c, tx, running) =>
                 {
-                    if (running) why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!);
+                    if (running && exec["mission_id"] != null && !Platform.CurrentAssignment(c, tx, lease.ExecutionId))
+                        why = "assignment_changed";
+                    else if (running) why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!);
                     if (!running || why != null) p.ReleaseHolds(c, tx, holds);
                 });
                 if (!active) return;
+                if (why == "assignment_changed") { Complete(lease, "failed", null, why); return; }
                 if (why != null) { Wait(lease, why); return; }
             }
             var adapter = ChatCompletionsAdapter.Resolve(p, provider);
@@ -350,8 +359,16 @@ public sealed class AgentRunner(Platform p)
                 p.Running[lease.ExecutionId] = cts;
                 try
                 {
-                    output = await Task.Run(() => p.Execute(actor, command, args, key), CancellationToken.None);
+                    output = await Task.Run(() => command.StartsWith("missions.", StringComparison.Ordinal)
+                        ? p.MissionFromWorker(actor, lease, command, args, key)
+                        : p.Execute(actor, command, args, key), CancellationToken.None);
                     status = "ok";
+                }
+                catch (FenceLostException) { throw; }
+                catch (DomainException ex) when (ex.Code == "assignment_changed")
+                {
+                    Complete(lease, "failed", null, ex.Code);
+                    return;
                 }
                 catch (ApprovalRequiredException ar)
                 {
@@ -496,7 +513,11 @@ public sealed class AgentRunner(Platform p)
     // -------- state transitions (all fenced) --------
     private void Fenced(Lease lease, Action<SqliteConnection, SqliteTransaction> f) => p.Db.Write((c, tx) =>
     {
-        var ok = Db.Scalar(c, tx, "SELECT 1 FROM jobs WHERE id=$j AND fence=$f AND lease_owner=$w AND state='leased'", ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker));
+        var ok = Db.Scalar(c, tx, """
+            SELECT 1 FROM jobs WHERE id=$j AND fence=$f AND lease_owner=$w AND state='leased'
+              AND lease_until>$now AND json_extract(payload,'$.execution_id')=$e
+            """, ("$j", lease.JobId), ("$f", lease.Fence), ("$w", lease.Worker),
+            ("$now", Ids.Ts(p.Clock.Now)), ("$e", lease.ExecutionId));
         if (ok == null) throw new FenceLostException();
         f(c, tx);
         return 0;

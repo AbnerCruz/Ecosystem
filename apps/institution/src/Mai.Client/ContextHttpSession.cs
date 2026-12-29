@@ -15,7 +15,7 @@ internal abstract class ManagementChannel : HttpMessageHandler
 }
 
 // The credential mechanism remains a host decision. This interface cannot initiate
-// login or obtain a Messages session. It represents one already admitted reader.
+// login or obtain a Messages session. Each instance represents one admitted port only.
 internal interface IManagementAccess
 {
     ContextHttpProfile Profile { get; }
@@ -82,17 +82,39 @@ internal sealed class ContextHttpSession : IContextSession
     private bool Current() => channel.Profile == profile && channel.Viewer == Viewer &&
         Ended.CanBeCanceled && channel.Ended == Ended && !Ended.IsCancellationRequested;
 
-    public async Task<ConversationWork> ReadAsync(string room, CancellationToken ct)
+    public Task<ConversationWork> ReadAsync(string room, CancellationToken ct)=>Read(room,null,ct);
+    public Task<ConversationWork> GuidanceAsync(string room,string mission,CancellationToken ct)=>Read(room,mission,ct);
+    public Task<ConversationWork> ResultAsync(string room,string mission,CancellationToken ct)=>Read(room,null,ct,mission);
+    private async Task<ConversationWork> Read(string room,string? mission,CancellationToken ct,string? resultId=null)
     {
         if (!Current() || string.IsNullOrWhiteSpace(room) || room.Length > 256)
             throw new UnauthorizedAccessException();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
         var token = cancel.Token;
         token.ThrowIfCancellationRequested();
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new ContextRequest(room), ContextJson.Strict.ContextRequest);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new ContextRequest(room){GuidanceMission=mission,ResultMission=resultId}, ContextJson.Strict.ContextRequest);
+        var result = JsonSerializer.Deserialize(await Post(bytes, null, token, candidates:true).ConfigureAwait(false),
+            ContextJson.Strict.ContextResult)?.Data ?? throw new InvalidDataException();
+        if (result.Viewer != Viewer || result.Room != room) throw new UnauthorizedAccessException();
+        return result;
+    }
+
+    private async Task<byte[]> Post(byte[] bytes, Guid? key, CancellationToken token, bool candidates=false)
+    {
+        if (!Current()) throw new UnauthorizedAccessException();
         if (bytes.Length > ContextJson.MaxRequest) throw new InvalidDataException();
         using var request = new HttpRequestMessage(HttpMethod.Post, profile.Target) { Content = new ByteArrayContent(bytes) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        if (candidates)
+        {
+            request.Headers.Add(ContextJson.ResultHeader, "1");
+            request.Headers.Add(ContextJson.GuidanceHeader, "1");
+            request.Headers.Add(ContextJson.CandidateHeader, "1");
+            request.Headers.Add(ContextJson.CompareHeader, "1");
+            request.Headers.Add(ContextJson.AgentHeader, "1");
+            request.Headers.Add(ContextJson.VersionHeader, "1");
+        }
+        if (key.HasValue) request.Headers.Add("Idempotency-Key", key.Value.ToString("N"));
         request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
         using var http = new HttpClient(channel, disposeHandler: false)
         {
@@ -104,10 +126,125 @@ internal sealed class ContextHttpSession : IContextSession
         if (reply.StatusCode != HttpStatusCode.OK || reply.RequestMessage?.RequestUri != profile.Target ||
             reply.Headers.CacheControl?.NoStore != true || reply.Content.Headers.ContentType?.MediaType != "application/json")
             throw new InvalidDataException();
-        var result = JsonSerializer.Deserialize(await reply.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false),
-            ContextJson.Strict.ContextResult)?.Data ?? throw new InvalidDataException();
+        var response = await reply.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        if (!Current() || result.Viewer != Viewer || result.Room != room) throw new UnauthorizedAccessException();
-        return result; // ContextConsultation validates the complete graph before projecting.
+        if (!Current()) throw new UnauthorizedAccessException();
+        return response;
+    }
+
+    // Optional composition for one host-selected room. A missing or withdrawn
+    // command channel never upgrades the reader or disables consultation.
+    internal static ContextAuthority? PrepareCreation(CreationPort port, ManagementChannel read,
+        ManagementChannel write, string room, string org, bool allowAssignment=false, bool allowRename=false)
+    {
+        var reader = Prepare(port.Reader, read);
+        if (reader == null || !port.Valid(MaiProfile.Client, MaiProfile.Audience) ||
+            write.Profile != port.Writer || write.Viewer != read.Viewer || !write.Ended.CanBeCanceled ||
+            write.Ended.IsCancellationRequested) return reader;
+        var writer = new ContextHttpSession(port.Writer, write, write.Viewer, write.Ended);
+        return new(reader.Expected, (person, end) => reader.Open(person, end) is ContextHttpSession active
+            ? new Creation(active, writer, room, org, allowAssignment, allowRename) : null);
+    }
+
+    private sealed class Creation(ContextHttpSession reader, ContextHttpSession writer, string room, string org, bool allowAssignment, bool allowRename)
+        : IOpenMissionSession, IHumanAssignmentSession, IRenameSession
+    {
+        public ContextPolicy Policy => reader.Policy;
+        public ContextPerson Viewer => reader.Viewer;
+        public CancellationToken Ended => reader.Ended;
+        public Task<ConversationWork> ReadAsync(string id, CancellationToken ct) => reader.ReadAsync(id, ct);
+
+        public Task<ConversationWork> ResultAsync(string room,string mission,CancellationToken ct)=>reader.ResultAsync(room,mission,ct);
+        public Task<ConversationWork> GuidanceAsync(string room,string mission,CancellationToken ct)=>reader.GuidanceAsync(room,mission,ct);
+        public Task<bool> CanCreateAsync(ConversationWork work, CancellationToken ct) => Probe(work, false, ct);
+        public Task<bool> CanAssignAsync(ConversationWork work, CancellationToken ct) => Probe(work, true, ct);
+        public Task<bool> CanRenameAsync(ConversationWork work, CancellationToken ct) =>
+            allowRename && work.Missions.Any(m=>m.State=="open" && m.Version>0 && m.Responsible==null && !m.HiddenResponsible)
+                ? Probe(work,false,ct,rename:true) : Task.FromResult(false);
+        private async Task<bool> Probe(ConversationWork work, bool assign, CancellationToken ct, bool rename=false)
+        {
+            if (assign && (!allowAssignment || !work.Members.Any(m=>m.HumanCandidate))) return false;
+            if (work.Room != room || work.OrganizationId != org || work.Viewer != Viewer) return false;
+            // Keep the optional probe inside the board's 12 s deadline even
+            // after a slow read (10 s). Never retry a write automatically.
+            using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probe.CancelAfter(TimeSpan.FromSeconds(1));
+            try { return await Send(null, null, probe.Token, assign, checkRename:rename) == null; }
+            catch (Exception e) when (e is not OutOfMemoryException && !ct.IsCancellationRequested) { return false; }
+        }
+
+        public async Task<string> CreateAsync(string id, Guid intent, string title, CancellationToken ct)
+        {
+            if (id != room || intent == Guid.Empty || title == null || !Mai.Client.Creation.Printable(title, 100))
+                throw new InvalidOperationException();
+            return await Send(intent, title, ct) ?? throw new InvalidDataException();
+        }
+
+        public async Task<string> AssignAsync(string id, Guid key, HumanAssignment choice, CancellationToken ct)
+        {
+            if (!allowAssignment || id != room || key == Guid.Empty) throw new UnauthorizedAccessException();
+            var result = await Send(key, null, ct, false, choice);
+            return result == choice.Mission ? result : throw new InvalidDataException();
+        }
+
+        public async Task<string> RenameAsync(string id, Guid key, MissionRename change, CancellationToken ct)
+        {
+            if (!allowRename || id!=room || key==Guid.Empty) throw new UnauthorizedAccessException();
+            var result=await Send(key,null,ct,rename:change);
+            return result==change.Mission ? result : throw new InvalidDataException();
+        }
+
+        private async Task<string?> Send(Guid? key, string? title, CancellationToken ct,
+            bool checkAssignment=false, HumanAssignment? assignment=null, bool checkRename=false, MissionRename? rename=null)
+        {
+            using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended, writer.Ended);
+            pending.Token.ThrowIfCancellationRequested();
+            if (!reader.Current() || writer.Viewer != Viewer) throw new UnauthorizedAccessException();
+            var binding = MissionPost.Fingerprint(Viewer);
+            var body = JsonSerializer.SerializeToUtf8Bytes(new MissionPost(room, org, binding, title)
+                { CheckAssignment=checkAssignment, Assignment=assignment, CheckRename=checkRename, Rename=rename },
+                ContextJson.Strict.MissionPost);
+            var reply = JsonSerializer.Deserialize(await writer.Post(body, key, pending.Token), ContextJson.Strict.MissionReply);
+            pending.Token.ThrowIfCancellationRequested();
+            if (!reader.Current() || reply == null || reply.Binding != binding || reply.ConversationId != room ||
+                reply.OrganizationId != org || reply.Key != key ||
+                (key.HasValue ? string.IsNullOrWhiteSpace(reply.MissionId) : reply.MissionId != null))
+                throw new InvalidDataException();
+            return reply.MissionId;
+        }
+    }
+}
+
+// Supplied only by a verified installation. The host owns the lifetime of its
+// dedicated channels. No channel is obtained from a Messages session or a URI in chat.
+internal sealed record ManagementHost(ContextHttpProfile Reader, ManagementChannel Read,
+    ManagementHost.MissionPort? Missions = null)
+{
+    internal sealed record MissionPort(ContextHttpProfile Writer, ManagementChannel Write,
+        string Room, string Organization, bool AllowHumanAssignment=false, bool AllowRename=false);
+
+    internal static ManagementFactory? Select(string instance, ManagementHost? host)
+    {
+        if (host == null || host.Reader.Instance != instance || host.Reader.Issuer != MaiProfile.Issuer ||
+            !host.Reader.Valid()) return null;
+        return (account, ended) =>
+        {
+            if (ended.IsCancellationRequested || account.InstanceId != instance || account.Issuer != MaiProfile.Issuer ||
+                account.ClientId != MaiProfile.Client || account.Audience != MaiProfile.Audience ||
+                account.Origin != new Uri("https://" + MaiProfile.Host + "/")) return null;
+            var reader = ContextHttpSession.Prepare(host.Reader, host.Read);
+            if (reader == null) return null;
+            if (host.Missions is {} port && !string.IsNullOrWhiteSpace(port.Room) &&
+                !string.IsNullOrWhiteSpace(port.Organization))
+            {
+                try
+                {
+                    return ContextHttpSession.PrepareCreation(new(host.Reader, port.Writer), host.Read,
+                        port.Write, port.Room, port.Organization, port.AllowHumanAssignment, port.AllowRename)?.Bind(account, ended);
+                }
+                catch (Exception e) when (e is not OutOfMemoryException) { /* Reader remains independent. */ }
+            }
+            return reader.Bind(account, ended);
+        };
     }
 }

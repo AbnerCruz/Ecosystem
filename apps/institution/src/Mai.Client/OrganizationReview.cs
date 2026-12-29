@@ -77,3 +77,78 @@ internal sealed partial class ThreadView
         body.Children.Add(slot);
     }
 }
+
+internal sealed partial class ThreadView
+{
+    private ResultPosition? _resultPosition;
+    private void ResultPage(StackPanel body,OrgMission mission,OrgDelivery? local,Mai.Context.ResultPart[]? remote)
+    {
+        body.Children.Add(Label(mission.Title,18,bold:true,wrap:true));
+        var options=local?.Options??remote?.Select(p=>new OrgVariant(p.Item,p.Round,p.Result,p.Evidence)).ToArray();
+        if(options is not {Length:>0} || mission.State is not ("review" or "done"))
+        {
+            var unavailable=Label("Resultado indisponível. Confira o acesso e a etapa da missão.",15,Muted,wrap:true);
+            unavailable.Name="ResultUnavailable";
+            body.Children.Add(unavailable);
+            return;
+        }
+        var done=mission.State=="done";
+        var status=Label(done?"Entrega aceita":"Em revisão",15,Accent,true,true);
+        status.Name="ResultStatus";
+        body.Children.Add(status);
+        body.Children.Add(Label("Responsável pela entrega · "+mission.Assignee,14,Muted,wrap:true));
+        if(remote!=null) body.Children.Add(Label("Somente leitura",14,Muted));
+        var groups=options.GroupBy(v=>v.Item).ToArray();
+        var saved=_resultPosition?.Version==mission.Version?_resultPosition:null;
+        var item=new ComboBox{Name="ResultItem",ItemsSource=groups.Select(g=>g.Key).ToArray(),
+            SelectedIndex=saved!=null && (uint)saved.Item<groups.Length?saved.Item:0,
+            HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=48};
+        AutomationProperties.SetName(item,"Item da entrega");
+        if(groups.Length>1) body.Children.Add(item);
+        var area=new StackPanel{Spacing=10};
+        body.Children.Add(area);
+        void Show(StackPanel panel,OrgVariant v,string origin)
+        {
+            ShowVariant(panel,mission.Id,v," · "+origin);
+            if(remote?.Any(p=>p.Item==v.Item && p.Round==v.Round && p.HasImage)==true)
+                panel.Children.Add(Label("Captura disponível apenas na origem.",14,Muted,wrap:true));
+        }
+        void Compare()
+        {
+            area.Children.Clear();
+            if(item.SelectedIndex<0) return;
+            var versions=groups[item.SelectedIndex].OrderByDescending(v=>v.Round).ToArray();
+            var current=done ? versions.First(v=>remote!=null
+                ? remote.Any(p=>p.Item==v.Item && p.Round==v.Round && p.Accepted)
+                : local!.Decision?.Any(p=>p.Item==v.Item && p.Round==v.Round)??versions.Length==1) : versions[0];
+            Show(area,current,done?"Aceita":"Atual");
+            var others=versions.Where(v=>v!=current).ToArray();
+            if(others.Length==0)
+            {
+                _resultPosition=new(mission.Version,item.SelectedIndex,0);
+                return;
+            }
+            var pick=new ComboBox{Name="ResultCompare",HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=48,
+                ItemsSource=others.Select(v=>$"Comparar com v{v.Round}").ToArray()};
+            AutomationProperties.SetName(pick,"Versão para comparar");
+            var other=new StackPanel{Spacing=6};
+            void Update()
+            {
+                other.Children.Clear();
+                if(pick.SelectedIndex>=0)
+                {
+                    var v=others[pick.SelectedIndex];
+                    _resultPosition=new(mission.Version,item.SelectedIndex,v.Round);
+                    Show(other,v,v==versions[0]?"Última enviada":"Anterior");
+                }
+            }
+            pick.SelectedIndex=saved?.Item==item.SelectedIndex?Math.Max(0,Array.FindIndex(others,v=>v.Round==saved.Round)):0;
+            pick.SelectionChanged+=(_,_)=>Update();
+            area.Children.Add(pick);
+            area.Children.Add(other);
+            Update();
+        }
+        item.SelectionChanged+=(_,_)=>Compare();
+        Compare();
+    }
+}

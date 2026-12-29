@@ -80,6 +80,7 @@ if (isolated) builder.WebHost.ConfigureKestrel(options => options.ListenUnixSock
 else builder.WebHost.UseUrls(urls.Split(';'));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddSingleton(platform);
+builder.Services.AddSingleton(ContextEndpoints.Compose(platform, isolated || messages != null, ContextEndpoints.Reviewed));
 if (!isolated || messageWorker) builder.Services.AddHostedService<WorkerHost>();
 var app = builder.Build();
 if (isolated)

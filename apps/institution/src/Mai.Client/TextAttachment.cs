@@ -8,6 +8,22 @@ using static Mai.Client.Elements;
 
 namespace Mai.Client;
 
+// Local undo metadata only. The wire payload remains ordinary editable text.
+internal sealed record TextInsertion(string Name,int Start,int End)
+{
+    internal TextInsertion? AfterEdit(string prior,string next)
+    {
+        if(next.AsSpan().StartsWith(prior.AsSpan(0,End))) return this;
+        // A prefix edit can shift the entire block, including its separator.
+        if(Start==0 || !next.AsSpan().EndsWith(prior.AsSpan(Start))) return null;
+        int shift=next.Length-prior.Length;
+        return Start+shift>0 ? this with {Start=Start+shift,End=End+shift} : null;
+    }
+
+    internal bool Matches(string text)=>Name is {Length:>0 and <=120} && Start>=0 && Start<End && End<=text.Length &&
+        text.AsSpan(Start,End-Start).StartsWith((Start==0 ? "" : "\n\n")+Name+"\n",StringComparison.Ordinal);
+}
+
 internal sealed record TextAttachment(string Name, string Body,PdfPart? File=null)
 {
     internal const int ByteLimit=64*1024;
@@ -74,6 +90,23 @@ internal sealed partial class ThreadView
     private readonly Grid _preview=new() { Background=Brushes.White,IsVisible=false };
     private bool _choosing;
 
+    private readonly TextBlock _textTitle=Label("",14,Accent,true);
+    private Grid TextBar()
+    {
+        var remove=ActionButton("RemoveText","Remover texto");
+        remove.Padding=new(6,4);
+        remove.Click+=(_,_)=>{
+            if (!_ready || _disposed || _sending || _confirmedUnsaved || _state.Pending!=null ||
+                _state.Insertion is not {} part || !part.Matches(_state.Draft)) return;
+            _state.Insertion=null;
+            _draft.Text=_state.Draft.Remove(part.Start,part.End-part.Start);
+            _draft.CaretIndex=part.Start;
+            Flush();
+            ControlsState();
+        };
+        return ComposerChip(DocumentIcon,_textTitle,remove);
+    }
+
     private void UpdateAttach()
     {
         _attach.IsVisible=_host.SelectText!=null || TopLevel.GetTopLevel(this)?.StorageProvider.CanOpen==true;
@@ -134,6 +167,8 @@ internal sealed partial class ThreadView
                 _state.Pdf=data.File;
                 _state.Audience=AudienceOf(recipients);
                 _draft.Text=candidate;
+                if(data.File==null && _state.Draft==candidate)
+                    _state.Insertion=new(data.Name,draft.Length,candidate.Length);
                 _draft.CaretIndex=candidate.Length;
                 Flush();
                 ControlsState();

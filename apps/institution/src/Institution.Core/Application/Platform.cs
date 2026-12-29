@@ -94,6 +94,9 @@ public sealed partial class Platform
     public JsonNode? Execute(Actor actor, string name, JsonObject? args, string? idempotencyKey = null)
         => ExecuteCore(actor, name, args, idempotencyKey, null);
 
+    internal JsonNode? MissionFromWorker(Actor actor, AgentRunner.Lease lease, string command, JsonObject args, string key)
+        => ExecuteCore(actor, command, args, key, lease);
+
     internal JsonNode? SendFinalReply(Actor actor, AgentRunner.Lease lease, string conversationId, string text)
         => ExecuteCore(actor, "messages.send", new() { ["conversation_id"] = conversationId, ["body"] = text },
             $"{lease.ExecutionId}:final", lease);
@@ -115,8 +118,82 @@ public sealed partial class Platform
         return ExecuteCore(actor, name, args, key, null, validate);
     }
 
+    public void RequireMissionCreator(Ctx ctx, string org) => RequireDirectMission(ctx, org, "missions.create");
+
+    private void RequireDirectMission(Ctx ctx, string org, string action)
+    {
+        var grant = Authz.Require(ctx.C, ctx.Tx, Clock, ctx.Actor, action, org);
+        if (grant is not { RequiresApproval: false, ParentId: null } || grant.Action != action ||
+            grant.Scope != "org:" + org ||
+            Db.Scalar(ctx.C, ctx.Tx, "SELECT limits FROM grants WHERE id=$id", ("$id", grant.Id)) as string != "{}")
+            throw new UnauthorizedAccessException();
+    }
+
+    // Narrow entry for a separately authenticated manager. No agent activation,
+    // assignment, delegated approval or caller-selected command in this path.
+    public string CreateOpenMission(Actor manager, string room, string org, Guid intent, string title, Action<Ctx> validate)
+    {
+        ArgumentNullException.ThrowIfNull(validate);
+        if (manager is not { Kind: "human", IsOwner: false, ExecutionId: null } || intent == Guid.Empty ||
+            string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(org) ||
+            string.IsNullOrWhiteSpace(title) || title.Length > 100 || title.Any(char.IsControl))
+            throw new UnauthorizedAccessException();
+        var key = $"mai-open:{manager.PrincipalId}:{intent:N}";
+        var signature = "mai-open:" + Ids.Sha256(J.S(new JsonArray(room, org, title)));
+        var result = ExecuteCore(manager, "missions.create", new() { ["organization_id"] = org, ["title"] = title },
+            key, null, contextual: (validate, signature, org));
+        return result!["id"]!.ToString();
+    }
+
+    public string RenameOpenMission(Actor manager, string room, string org, Guid intent, string mission,
+        long version, string title, Action<Ctx> validate)
+    {
+        ArgumentNullException.ThrowIfNull(validate);
+        if (manager is not { Kind:"human", IsOwner:false, ExecutionId:null } || intent == Guid.Empty ||
+            version <= 0 || string.IsNullOrWhiteSpace(title) || title.Length>100 || title.Any(char.IsControl))
+            throw new UnauthorizedAccessException();
+        void Check(Ctx ctx)
+        {
+            validate(ctx);
+            if (Db.Scalar(ctx.C,ctx.Tx,"SELECT 1 FROM missions WHERE id=$id AND organization_id=$org",
+                ("$id",mission),("$org",org)) == null) throw new UnauthorizedAccessException();
+        }
+        var signature="mai-rename:"+Ids.Sha256(J.S(new JsonArray(room,org,mission,version,title)));
+        var result=ExecuteCore(manager,"missions.update",new(){["id"]=mission,["title"]=title,
+            ["expected_version"]=version},$"mai-rename:{manager.PrincipalId}:{intent:N}",null,
+            contextual:(Check,signature,org));
+        return result!["id"]!.ToString();
+    }
+
+    public string AssignOpenHuman(Actor manager, string room, string org, Guid intent, string mission,
+        long version, string human, Action<Ctx> validate)
+    {
+        ArgumentNullException.ThrowIfNull(validate);
+        if (manager is not { Kind:"human", IsOwner:false, ExecutionId:null } || intent == Guid.Empty ||
+            version <= 0 || string.IsNullOrWhiteSpace(human) || human.StartsWith("agt_", StringComparison.Ordinal))
+            throw new UnauthorizedAccessException();
+        void Check(Ctx ctx)
+        {
+            validate(ctx);
+            if (Db.Scalar(ctx.C, ctx.Tx, """
+                SELECT 1 FROM missions m JOIN conversations r ON r.organization_id=m.organization_id
+                JOIN participants t ON t.conversation_id=r.id JOIN principals p ON p.id=t.principal_id
+                JOIN memberships b ON b.principal_id=p.id AND b.organization_id=m.organization_id
+                WHERE m.id=$m AND m.organization_id=$o AND r.id=$r AND p.id=$p AND p.kind='human'
+                  AND p.is_owner=0 AND p.state='active' AND (b.valid_until IS NULL OR b.valid_until>$now)
+                """, ("$m",mission), ("$o",org), ("$r",room), ("$p",human), ("$now",ctx.Now)) == null)
+                throw new UnauthorizedAccessException();
+        }
+        var signature = "mai-assign:" + Ids.Sha256(J.S(new JsonArray(room,org,mission,version,human)));
+        var result = ExecuteCore(manager, "missions.assign", new() { ["id"]=mission, ["assignee_id"]=human,
+            ["expected_version"]=version }, $"mai-assign:{manager.PrincipalId}:{intent:N}", null,
+            contextual: (Check, signature, org));
+        return result!["id"]!.ToString();
+    }
+
     private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey,
-        AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null)
+        AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null,
+        (Action<Ctx> Validate, string Signature, string Org)? contextual = null)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -129,10 +206,12 @@ public sealed partial class Platform
         JsonSchema.Validate(def.Schema, clean, "args");
 
         var isMessage = name == "messages.send";
+        var workerMission = actor.ExecutionId != null && def.Mode == Mode.Mutate &&
+            name.StartsWith("missions.", StringComparison.Ordinal);
 
         // Participant retries must check the live authority before reading even a prior receipt.
         var cancelOwn = validateMessages != null && name == "executions.cancel";
-        if (idempotencyKey != null && !isMessage && !cancelOwn)
+        if (idempotencyKey != null && !isMessage && !workerMission && !cancelOwn && contextual == null)
         {
             var prior = Db.Read(c => Db.Row(c, null, "SELECT command, result FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", idempotencyKey), ("$p", actor.PrincipalId)));
             if (prior != null)
@@ -154,6 +233,7 @@ public sealed partial class Platform
                 // on behalf of a participant. Check the exact grant again in the transaction.
                 RequireCancellationGrant(new Ctx(this, actor, c, null));
             }
+            else if (contextual is {} port) RequireDirectMission(new Ctx(this, actor, c, null), port.Org, name);
             else if (def.Auth == Auth.Owner) { Authz.EnsureActive(c, null, actor); if (!actor.IsOwner) throw new DomainException("forbidden", "Owner only", 403); }
             else if (def.Auth == Auth.Grant)
             {
@@ -186,12 +266,39 @@ public sealed partial class Platform
                     var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null };
                     validateMessages?.Invoke(ctx);
                     RequireDeliveryAuthority(c, tx, actor);
+                    if (contextual is { } operation)
+                    {
+                        operation.Validate(ctx);
+                        RequireDirectMission(ctx, operation.Org, name);
+                        var receipt = Db.Row(c, tx, "SELECT command,result FROM idempotency WHERE key=$k AND principal_id=$p",
+                            ("$k", idempotencyKey), ("$p", actor.PrincipalId));
+                        if (receipt != null)
+                        {
+                            if (receipt["command"] as string != operation.Signature)
+                                throw new DomainException("idempotency_conflict", "Different mission for this request", 409);
+                            return J.P((string)receipt["result"]!);
+                        }
+                        // Validate the vacancy only on the initial write, after checking
+                        // for a receipt. Both commands also check expected_version.
+                        if (name=="missions.update" && Db.Scalar(c,tx,
+                            "SELECT 1 FROM missions WHERE id=$id AND state='open' AND assignee_id IS NULL",
+                            ("$id",J.Req(clean,"id"))) == null)
+                            throw new DomainException("version_conflict","Mission no longer open",409);
+                        if (name == "missions.assign" && Db.Scalar(c, tx, """
+                            SELECT 1 FROM missions m WHERE m.id=$id AND m.state='open' AND m.assignee_id IS NULL
+                              AND NOT EXISTS (SELECT 1 FROM mission_deps d LEFT JOIN missions p ON p.id=d.depends_on
+                                  WHERE d.mission_id=m.id AND (p.id IS NULL OR p.state!='done'))
+                            """, ("$id",J.Req(clean,"id"))) == null)
+                            throw new DomainException("version_conflict", "Mission no longer open", 409);
+                    }
                     if (cancelOwn && CheckCancellation(ctx, J.Req(clean, "id"), idempotencyKey!) is { } priorReceipt)
                         return priorReceipt;
                     if (isMessage) Authz.EnsureActive(c, tx, actor);
+                    if (workerMission && finalReplyLease == null)
+                        throw new FenceLostException();
                     if (finalReplyLease is { } lease)
                     {
-                        // This runs inside the same immediate transaction as message insertion and receipt.
+                        // This runs inside the same immediate transaction as delivery and receipt.
                         if (actor.ExecutionId != lease.ExecutionId || Db.Scalar(c, tx, """
                             SELECT 1 FROM jobs j JOIN executions e ON e.id=$execution
                             WHERE j.id=$job AND json_extract(j.payload,'$.execution_id')=e.id
@@ -201,8 +308,13 @@ public sealed partial class Platform
                             ("$worker", lease.Worker), ("$fence", lease.Fence), ("$now", Ids.Ts(Clock.Now)),
                             ("$agent", actor.PrincipalId)) == null)
                             throw new FenceLostException();
+                        if (!isMessage && Db.Scalar(c, tx,
+                            "SELECT 1 FROM executions WHERE id=$i AND mission_id IS NOT NULL",
+                            ("$i", lease.ExecutionId)) != null &&
+                            !CurrentAssignment(c, tx, lease.ExecutionId))
+                            throw new DomainException("assignment_changed", "Mission assignment has changed", 409);
                     }
-                    if (isMessage && idempotencyKey is not null)
+                    if ((isMessage || workerMission) && idempotencyKey is not null)
                     {
                         // Legacy message receipts remain compatible but use the current message authority.
                         var prior = Db.Row(c, tx, "SELECT command,result FROM idempotency WHERE key=$k AND principal_id=$p",
@@ -211,16 +323,18 @@ public sealed partial class Platform
                         {
                             if ((string)prior["command"]! != name)
                                 throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
-                            return ConfirmLegacyMessageReceipt(ctx, clean, J.P((string)prior["result"]!));
+                            var saved = J.P((string)prior["result"]!);
+                            return workerMission ? saved : ConfirmLegacyMessageReceipt(ctx, clean, saved);
                         }
                     }
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var r = def.Handler(ctx, clean);
+                    if (contextual != null) r = new JsonObject { ["id"] = r!["id"]!.ToString() };
                     if (cancelOwn) r!["id"] = J.Req(clean, "id");
                     Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), auditArgs, "ok");
                     if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
-                        ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
+                        ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", contextual?.Signature ?? name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
                 }),
                 Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval, validateMessages),

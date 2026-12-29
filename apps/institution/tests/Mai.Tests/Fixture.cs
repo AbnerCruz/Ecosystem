@@ -69,7 +69,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
     internal bool CreationEnabled, HideContact, DropCreation, LargeRoster;
     internal readonly List<string> RoomKeys=[];
     internal int Rooms=>db.Execute(me,"conversations.list",new())!.AsArray().Count;
-    internal bool Alter, Offline;
+    internal bool Alter, Offline, RosterUnavailable;
     internal int FileReads;
     internal TaskCompletionSource? HoldFile, HoldOrders;
     internal bool DroppedRoom, WaitingForOrders, DenyRoom;
@@ -433,6 +433,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
             if (DuplicateDeclaration) caps.Add(new {name="conversations.create",auth="grant",mode="mutate"});
             return Json(new {data=caps});
         }
+        if (RosterUnavailable && path=="/api/v1/commands/conversations.list") return new(HttpStatusCode.ServiceUnavailable);
         var command=path.Split('/').Last();
         var key=req.Headers.TryGetValues("Idempotency-Key",out var values)?values.Single():null;
         var args2=await req.Content!.ReadFromJsonAsync<JsonObject>(ct);

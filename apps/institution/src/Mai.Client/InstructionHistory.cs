@@ -96,3 +96,67 @@ internal sealed partial class ThreadView
         };
     }
 }
+
+internal sealed partial class ThreadView
+{
+    private void GuidancePage(StackPanel body,OrgView data,OrgMission mission)
+    {
+        body.Children.Add(Label(mission.Title,18,bold:true,wrap:true));
+        if(data.Guidance is not {Length:>0} versions)
+        {
+            body.Children.Add(Label("Orientações indisponíveis.",15,Muted));
+            return;
+        }
+        string Credit(Mai.Context.GuidanceRevision item)
+        {
+            var author=item.Author==data.Binding.PrincipalId?"Você":
+                data.People.FirstOrDefault(p=>p.Id==item.Author)?.Name??"Autoria indisponível";
+            return DateTimeOffset.TryParse(item.At,out var at)?author+" · "+at.LocalDateTime.ToString("dd/MM/yyyy HH:mm"):author;
+        }
+        static string Content(string text)=>text==""?"Sem orientações":text;
+        var current=versions[0];
+        var heading=Label($"Atual · v{current.Number}",16,Accent,true);
+        heading.Name="GuidanceCurrent";
+        body.Children.Add(heading);
+        body.Children.Add(Label(Credit(current),14,Muted,wrap:true));
+        body.Children.Add(Label(Content(current.Text),16,wrap:true));
+        if(versions.Length==1)
+        {
+            if(current.Number>1) body.Children.Add(Label("Versões anteriores indisponíveis.",14,Muted,wrap:true));
+            return;
+        }
+        var pick=new ComboBox{Name="GuidancePrior",HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=48,
+            ItemsSource=versions.Skip(1).Select(v=>"Comparar com v"+v.Number).ToArray(),SelectedIndex=0};
+        AutomationProperties.SetName(pick,"Versão anterior das orientações");
+        var credit=Label("",14,Muted,wrap:true);
+        var before=Label("",16,wrap:true);
+        before.Name="GuidanceBefore";
+        var use=ActionButton("DraftGuidance","Usar como rascunho");
+        body.Children.Add(pick);
+        body.Children.Add(credit);
+        body.Children.Add(before);
+        body.Children.Add(use);
+        if(versions[^1].Number>1) body.Children.Add(Label("Últimas 6 versões",14,Muted));
+        bool CanStage(Mai.Context.GuidanceRevision prior)=>_host.Organization is IOrganizationActions &&
+            data.Controls is {} controls && controls.Editable.Contains(mission.Id) && controls.Allowed.Contains(OrgOp.EditMission) &&
+            !_reviewDrafts.ContainsKey(mission.Id) && mission.Instructions==current.Text && current.Text!=prior.Text &&
+            (current.Text=="" || Creation.Printable(current.Text,800)) && Creation.Printable(prior.Text,800);
+        void Update()
+        {
+            if(pick.SelectedIndex<0) { use.IsVisible=false; return; }
+            var prior=versions[pick.SelectedIndex+1];
+            before.Text=Content(prior.Text);
+            credit.Text=Credit(prior);
+            use.IsVisible=CanStage(prior);
+        }
+        pick.SelectionChanged+=(_,_)=>Update();
+        Update();
+        use.Click+=async (_,_)=>{
+            if(!_host.InForeground || !ReferenceEquals(_snapshot,data) || !use.IsEffectivelyVisible || pick.SelectedIndex<0) return;
+            var prior=versions[pick.SelectedIndex+1];
+            if(!CanStage(prior)) return;
+            _editing=new(Guid.NewGuid(),data.Controls!.Revision,OrgOp.EditMission,mission.Id,Instructions:prior.Text);
+            await NavigateAsync();
+        };
+    }
+}

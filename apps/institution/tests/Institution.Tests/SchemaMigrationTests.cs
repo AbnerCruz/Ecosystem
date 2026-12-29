@@ -194,6 +194,69 @@ public sealed class SchemaMigrationTests
         finally { TryDelete(dir); }
     }
 
+    [Fact]
+    public void Schema3_retry_preserves_original_and_records_the_exact_recovery_point()
+    {
+        var dir = Directory.CreateTempSubdirectory("mai-retry-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "institution.db");
+            var old = new Db(path, 2, null);
+            old.Write((c, tx) => Db.Exec(c, tx, """
+                INSERT INTO missions(id,title,description,created_by,created_at,updated_at)
+                VALUES('m','Catálogo','Inicial','p','t','t')
+                """));
+            var original = Migrations.PreMigrationBackupPath(path, 2, 3);
+            Assert.Throws<OperationCanceledException>(() => new Db(path, 3, step => {
+                Assert.Equal(3, step);
+                Assert.True(File.Exists(original));
+                throw new OperationCanceledException("after DDL");
+            }));
+            Assert.Equal(2, ReadSchemaVersion(old));
+            Assert.Null(old.Read(c => Db.Scalar(c, null, "SELECT name FROM sqlite_master WHERE name='mission_guidance'")));
+            Assert.Null(old.Read(c => Db.Scalar(c, null, "SELECT 1 FROM schema_upgrade_log WHERE to_version=3")));
+            var bytes = File.ReadAllBytes(original);
+            old.Write((c, tx) => Db.Exec(c, tx, "UPDATE missions SET description='Revisada',version=2 WHERE id='m'"));
+            var current = new Db(path, 3, null);
+            Assert.Equal(3, ReadSchemaVersion(current));
+            var retry = current.Read(c => (string)Db.Scalar(c, null,
+                "SELECT backup_path FROM schema_upgrade_log WHERE to_version=3")!);
+            Assert.NotEqual(original, retry);
+            Assert.Equal(bytes, File.ReadAllBytes(original));
+            foreach (var (file, text) in new[] { (original, "Inicial"), (retry, "Revisada") })
+            {
+                var restored = Path.Combine(dir, text + ".db");
+                File.Copy(file, restored);
+                var previous = new Db(restored, 2, null);
+                Assert.Equal(2, ReadSchemaVersion(previous));
+                Assert.Equal(text, previous.Read(c => Db.Scalar(c, null, "SELECT description FROM missions WHERE id='m'")));
+            }
+            var error = Assert.Throws<InvalidOperationException>(() => new Db(path, 2, null));
+            Assert.Contains("schema 3 is newer than this build (2)", error.Message);
+            Assert.Contains("No automatic downgrade", error.Message);
+            Assert.Equal("Revisada", current.Read(c => Db.Scalar(c, null, "SELECT content FROM mission_guidance WHERE mission_id='m'")));
+            Assert.Empty(Directory.GetFiles(Migrations.PreMigrationBackupDir(path), "*.tmp*"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Fact]
+    public void Schema3_snapshot_publish_failure_blocks_migration()
+    {
+        var dir = Directory.CreateTempSubdirectory("mai-snapshot-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "institution.db");
+            var old = new Db(path, 2, null);
+            Directory.CreateDirectory(Migrations.PreMigrationBackupPath(path, 2, 3));
+            Assert.ThrowsAny<IOException>(() => new Db(path, 3, null));
+            Assert.Equal(2, ReadSchemaVersion(old));
+            Assert.Null(old.Read(c => Db.Scalar(c, null, "SELECT name FROM sqlite_master WHERE name='mission_guidance'")));
+            Assert.Empty(Directory.GetFiles(Migrations.PreMigrationBackupDir(path), "*.tmp*"));
+        }
+        finally { TryDelete(dir); }
+    }
+
     static void SeedVersion1Database(string dbPath, out string orgId, out string marker)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);

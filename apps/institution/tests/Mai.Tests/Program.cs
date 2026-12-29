@@ -20,20 +20,24 @@ public static class Program
     {
         private string? token;
         private string? drafts;
+        internal string? Journal;
         public string? Load()=>token;
-        public void Save(string? value) { token=value; if(value==null) drafts=null; }
-        public string? ReadDrafts()=>drafts;
+        public void Save(string? value) { token=value; if(value==null) { drafts=null; if(Journal!=null) File.Delete(Journal); } }
+        public string? ReadDrafts()=>Journal==null ? drafts : File.Exists(Journal) ? File.ReadAllText(Journal) : null;
         internal bool EmptyDrafts=>drafts==null || System.Text.Json.Nodes.JsonNode.Parse(drafts)!["Items"]!.AsObject().Count==0;
         internal bool FailWrite, FailClear;
         public void WriteDrafts(string? json)
         {
             if (FailWrite || (FailClear && json==null)) throw new IOException();
-            drafts=json;
+            if(Journal==null) drafts=json;
+            else if(json==null) File.Delete(Journal);
+            else File.WriteAllText(Journal,json);
         }
     }
 
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--http-create") { using var lab=new Fixture(); lab.CheckHttpCreation().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--context-http") { using var lab=new Fixture(); lab.CheckContextHttp().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--context-domain") { using var lab=new Fixture(); lab.CheckContext().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--context-read") { ContextReadChecks.Run(); return; }
@@ -44,8 +48,9 @@ public static class Program
 
     private static async Task<bool> Journey(string? scenario)
     {
-        using var lab=new Fixture(empty:scenario is "--start" or "--versions" or "--mine",cancellation:scenario is "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
-        if(scenario=="--mine") lab.AllowOwnDraft();
+        bool personal=scenario is "--mine" or "--refine";
+        using var lab=new Fixture(empty:personal || scenario is "--start" or "--versions",cancellation:scenario is "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
+        if(personal) lab.AllowOwnDraft();
         string myImage="";
         var store=new Device();
         var window=new Window { Width=390,Height=796,CanResize=false };
@@ -54,22 +59,27 @@ public static class Program
         int saveRequests=0;
         bool chooseDestination=false;
         string copyPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".mai");
+        if(personal || scenario is "--first-list" or "--undo-text") store.Journal=copyPath;
         string Samples(string file)=>Path.Combine(Environment.GetEnvironmentVariable("MAI_SAMPLES")??".",file+".png");
         byte[]? composition=null;
         byte[] sample=Fixture.PdfSample();
         if(scenario is "--board" or "--manage" or "--focus" or "--brief" or "--teams" or "--roster" or "--unit-profile" or "--roles" or "--planning" or "--impact" or "--agenda" or "--timeline" or "--children" or "--flow" or "--resources" or "--switch" or "--archive" or "--guard" or "--deliver" or "--review" or "--variants" or "--steps" or "--visual" or "--proof" or "--restrict" or "--my-files" or "--host-binding") lab.PrepareBoard();
+        ManagementFactory? selected=null;
         bool adapterReady=scenario!="--host-binding";
         CancellationToken sessionEnd=default;
         MainView Open()=>new(lab.Instance,store,lab.Browser,lab) {
-            Management=scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
+            Management=scenario is "--management-host" or "--candidates" or "--assign-human" or "--approval-status" or "--agent-state" or "--cycle-status" or "--agent-options" or "--rename-open" or "--guidance" or "--result-review" ? (b,end)=>selected?.Invoke(b,end) : scenario is "--open-mission" or "--resume-open"?lab.CreationBoard:scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
             FinalReplies=lab.Receipts,
             QueueControl=scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again" ? lab : null,
             Files=scenario is "--pdf" or "--mobile" ? lab : null,
             SelectPersonalFile=()=>{ onPicker?.Invoke(); return Task.FromResult<Stream?>(File.OpenRead(copyPath)); },
             SaveTarget=scenario=="--mission-file"?()=>{ saveRequests++; return Task.FromResult<Stream?>(chooseDestination?File.Create(copyPath):null); }:()=>Task.FromResult<Stream?>(scenario is "--copies" or "--my-files"?File.Create(copyPath):scenario=="--visual"?saved=new MemoryStream():saved),
-            SelectReviewFile=scenario=="--mine"?zip=>{ Check(!zip,"capture only"); onPicker?.Invoke(); return Task.FromResult<Stream?>(File.OpenRead(Samples(myImage))); }:scenario=="--visual"?zip=>Task.FromResult<Stream?>(zip?
+            SelectReviewFile=personal?zip=>{ Check(!zip,"capture only"); onPicker?.Invoke(); return Task.FromResult<Stream?>(File.OpenRead(Samples(myImage))); }:scenario=="--visual"?zip=>Task.FromResult<Stream?>(zip?
                 new MemoryStream(composition!):File.OpenRead(Samples("61-gestao"))):null,
-            SelectText=scenario=="--mission-file"?async ct=>{
+            SelectText=scenario=="--undo-text"?async ct=>{
+                await using var file=File.OpenRead(copyPath+".md");
+                return await TextAttachment.ReadAsync("Passeio.md",file,ct);
+            }:scenario is "--mission-file" or "--result-review"?async ct=>{
                 onPicker?.Invoke();
                 return await TextAttachment.ReadAsync("Notas.md",new MemoryStream("Notas pessoais da edição"u8.ToArray()),ct);
             }:scenario is "--pdf" or "--mobile" ? async ct=>new TextAttachment("Mapa.pdf","PDF · 1 KB",
@@ -108,7 +118,154 @@ public static class Program
             frame!.Save(Path.Combine(dir,name+".png"),PngBitmapEncoderOptions.Default);
         }
         await Wait(()=>Has("Connect"),"first access");
-        if(scenario=="--mine")
+        if(scenario=="--search-return")
+        {
+            window.Width=360; window.Height=704;
+            Tap("Connect");
+            await Wait(()=>Has("Conversation"),"inbox");
+            Get<TextBox>("Search").Text="roteiro"; Tap("Conversation");
+            await Wait(()=>Has("Older") && Get<TextBox>("Draft").IsEnabled,"read");
+            const string note="Rascunho do sábado", query="anotacao 1";
+            Get<TextBox>("Draft").Text=note;
+            var history=Get<ScrollViewer>("History");
+            async Task Layout()
+            {
+                for(int n=0;n<5;n++){window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); await Task.Delay(10);}
+            }
+            await Layout();
+            history.Offset=new(0,480); await Layout();
+            double Top(string text)=>Named<SelectableTextBlock>("Body").Single(t=>t.Text==text).TranslatePoint(default,history)!.Value.Y;
+            var anchor=Named<SelectableTextBlock>("Body").First(t=>Top(t.Text!)>0).Text!;
+            var offset=Top(anchor);
+            Tap("FindToggle"); Get<TextBox>("Find").Text=query;
+            Tap("Older");
+            await Wait(()=>Named<Button>("Locate").Count()==11,"older matches");
+            await Layout();
+            history.Offset=new(0,Math.Max(0,history.Offset.Y+Top("Anotação 13")-76)); await Layout();
+            Tap("Locate",4); await Layout();
+            Check(Get<Button>("ReturnResults").Content?.ToString()=="Resultados · 5 de 11" && Top("Anotação 13") is >0 and <200,"located");
+            lab.Offline=true;
+            Tap("NextHit"); await Layout();
+            Check(Top("Anotação 14") is >0 and <200 && Get<TextBox>("Draft").Text==note,"next offline");
+            await Shot("243-contexto");
+            Tap("ReturnResults"); await Layout();
+            Check(Get<TextBox>("Find").Text==query && Top("Anotação 14") is >0 and <180 && !Has("Jump"),"results at selected hit");
+            await Shot("244-resultados");
+            Tap("Locate",5); await Layout();
+            Check(view.Back() && Get<TextBox>("Find").Text==query,"system back returns to search");
+            await Layout();
+            Check(Top("Anotação 14") is >0 and <180,"same hit on back");
+            Check(view.Back(),"close results"); await Layout();
+            Check(Math.Abs(Top(anchor)-offset)<3 && Get<TextBox>("Draft").Text==note,"original reading restored after paging");
+            Tap("FindToggle"); Get<TextBox>("Find").Text=query;
+            Tap("Locate",1); await Layout(); Tap("PreviousHit"); await Layout();
+            Check(!Get<Button>("PreviousHit").IsEnabled && Top("Anotação 1")>=0,"first result");
+            Tap("Quote");
+            Check(!Has("ReturnResults") && Has("Unquote") && Get<TextBox>("Draft").Text==note && lab.Keys.Count==0,"quote without sending");
+            await Shot("245-citacao");
+            Tap("FindToggle"); Get<TextBox>("Find").Text=query; Tap("Locate",3); await Layout();
+            Check(store.ReadDrafts()?.Contains(query)==false,"search stays in memory");
+            lab.Offline=false; lab.DroppedRoom=lab.DenyRoom=true;
+            view.SetActive(true);
+            await Wait(()=>Has("Search") && !Has("Conversation") && !Has("ReturnResults") && !Has("Body"),"access withdrawn");
+            Check(lab.Revocations==0 && lab.Keys.Count==0,"no send or logout");
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp older page, offline next/previous, return to selected result, original reading offset, draft and quote, private query, room revoked without logout or send");
+            return true;
+        }
+        if(scenario=="--undo-text")
+        {
+            window.Width=360; window.Height=704;
+            const string content="Museu às 9h\nCafé na praça";
+            const string begin="Sábado", tail="\nCombinado?";
+            await File.WriteAllTextAsync(copyPath+".md",content);
+            Tap("Connect");
+            async Task Enter(string title)
+            {
+                await Wait(()=>Has("Search"),"inbox");
+                Get<TextBox>("Search").Text=title;
+                await Wait(()=>Has("Conversation"),"room");
+                Tap("Conversation");
+                await Wait(()=>Has("Attach") && Get<Button>("Attach").IsEnabled,"picker");
+            }
+            await Enter("roteiro");
+            Get<TextBox>("Draft").Text=begin;
+            Tap("Attach");
+            await Wait(()=>Has("InsertText"),"preview");
+            Check(Get<SelectableTextBlock>("PreviewText").Text==content && Get<TextBlock>("Destination").Text=="Roteiro de viagem","local file and audience");
+            await Shot("236-previa");
+            Tap("InsertText");
+            Get<TextBox>("Draft").Text+=tail;
+            lab.Offline=true; Tap("Send");
+            await Wait(()=>Has("RemoveText") && Get<Button>("Send").IsEnabled &&
+                view.GetLogicalDescendants().OfType<TextBlock>().Any(t=>t.IsEffectivelyVisible && t.Text?.Contains("Rascunho salvo")==true),"offline preflight");
+            await Shot("237-falha");
+            view.SetActive(false); view.Dispose();
+            File.Delete(copyPath+".md");
+            var savedSession=store.Load(); store=new Device { Journal=copyPath }; store.Save(savedSession);
+            lab.Offline=false; view=Open(); window.Content=view;
+            await Enter("estúdio");
+            Check(!Has("RemoveText") && string.IsNullOrEmpty(Get<TextBox>("Draft").Text),"other room isolated");
+            view.Back();
+            await Enter("roteiro");
+            Check(Has("RemoveText") && Get<TextBox>("Draft").Text==begin+"\n\nPasseio.md\n"+content+tail && lab.Keys.Count==0,"draft on disk, no delivery");
+            Get<TextBox>("Draft").Text="Neste "+Get<TextBox>("Draft").Text;
+            await Shot("238-retomada");
+            Tap("RemoveText");
+            Check(!Has("RemoveText") && Get<TextBox>("Draft").Text=="Neste "+begin+tail,"only insertion removed");
+            await Shot("239-removido");
+            Tap("Send");
+            await Wait(()=>Body("Neste "+begin+tail),"only personal prose sent");
+            Check(lab.Keys.Count==1 && store.ReadDrafts()?.Contains("Passeio.md")!=true,"no residual document");
+            await File.WriteAllTextAsync(copyPath+".md",content);
+            await Wait(()=>Get<Button>("Attach").IsEnabled,"new composition");
+            Tap("Attach");
+            await Wait(()=>Has("InsertText"),"new preview");
+            Tap("InsertText");
+            Check(Has("RemoveText"),"second insertion");
+            Get<TextBox>("Draft").Text=Get<TextBox>("Draft").Text!.Replace("9h","10h");
+            Check(!Has("RemoveText") && lab.Keys.Count==1,"edited content no longer removable as a block");
+            File.Delete(copyPath+".md");
+            view.Dispose(); window.Close(); store.Save(null);
+            Console.WriteLine("PASS 360dp Markdown preview, failed preflight, restart from disk without original, room isolation, remove intact insertion, send only retained text once");
+            return true;
+        }
+        if(scenario=="--first-list")
+        {
+            window.Width=360; window.Height=704;
+            bool Shows(string text)=>view.GetLogicalDescendants().OfType<TextBlock>()
+                .Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(text)==true);
+            Tap("Connect");
+            await Wait(()=>Has("Conversation"),"initial roster");
+            Get<TextBox>("Search").Text="roteiro"; Tap("Conversation");
+            await Wait(()=>Has("Draft") && Get<TextBox>("Draft").IsEnabled,"authorized room");
+            const string draftText="Conferir as três legendas";
+            Get<TextBox>("Draft").Text=draftText;
+            view.SetActive(false); view.Dispose();
+            var restoredSession=store.Load(); store=new Device { Journal=copyPath }; store.Save(restoredSession);
+            lab.RosterUnavailable=true;
+            view=Open(); window.Content=view;
+            await Wait(()=>Has("RetryRoster") && Shows("indisponível"),"account restored, list unavailable");
+            Check(Shows("Conta Abi conectada") && !Shows("ainda não pode criar") && !Shows("aparecerão aqui") &&
+                !Has("Search") && !Has("Reload") && !Has("Conversation") && !Has("Connect") && !Has("Drafts") &&
+                !Shows(draftText) && store.ReadDrafts()!=null && lab.Visits==1,"no false empty, permission or login");
+            await Shot("233-indisponivel");
+            Tap("Account"); Check(Shows("Sair apaga") && Shows("retomar a criação de missões") && !Shows(draftText),"logout warning before roster");
+            lab.Offline=true; view.Back();
+            await Wait(()=>Shows("Confira sua conexão") && Get<Button>("RetryRoster").IsEnabled,"network outage");
+            await Shot("234-conexao");
+            lab.Offline=lab.RosterUnavailable=false; Tap("RetryRoster");
+            await Wait(()=>Has("Drafts") && Has("Reload") && !Has("RetryRoster"),"fresh roster");
+            Tap("Drafts"); Tap("Conversation");
+            await Wait(()=>Has("Draft") && Get<TextBox>("Draft").Text==draftText,"draft restored");
+            Check(lab.Visits==1 && lab.Keys.Count==0,"no second login or implicit send");
+            await Shot("235-rascunho");
+            store.Save(null);
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp restart, authenticated 503, private draft hidden, logout warning, offline retry, roster recovered without login or send");
+            return true;
+        }
+        if(personal)
         {
             window.Width=360; window.Height=704;
             bool Shown(string text)=>view.GetLogicalDescendants().OfType<TextBlock>().Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(text)==true);
@@ -120,7 +277,9 @@ public static class Program
             }
             async Task Restart()
             {
-                view.Dispose(); lab.ReloadStart(); view=Open(); window.Content=view;
+                view.Dispose(); lab.ReloadStart();
+                var session=store.Load(); store=new Device { Journal=copyPath }; store.Save(session);
+                view=Open(); window.Content=view;
                 await Wait(()=>Has("Conversation"),"restart");
                 Tap("Conversation"); await Board(); Tap("OrgMission");
                 await Edit();
@@ -171,7 +330,41 @@ public static class Program
             await Attach(0,"61-gestao","Missões","Organização");
             Tap("OrgAddItem");
             await Attach(1,"69-aceite","Aceite","Conferência");
-            await Preview(); await Shot("194-conjunto"); await Save();
+            await Preview();
+            if(scenario=="--refine")
+            {
+                const string request="Destacar a missão selecionada";
+                Tap("Refine"); Get<TextBox>("RefineText").Text=request;
+                view.Back(); Tap("KeepChoices");
+                Check(Get<TextBox>("RefineText").Text==request,"preserve text on back");
+                await Save(); await Restart(); await Preview();
+                Tap("Refine",1);
+                Check(Shown("Aceite · Refinar v1") && !Shown(request),"separate items");
+                view.Back(); Tap("Refine");
+                Check(Shown("#1 · Base v1 · "+request),"restored private request");
+                Get<TextBox>("RefineText").Text=" "+request+" "; Tap("SaveChoices");
+                Check(Shown("já está salvo") && !Shown("#2"),"duplicate blocked");
+                view.Back(); Tap("DropChoices"); Tap("ChoicesBack");
+                await Attach(0,"74-missoes","Missões","Fila de trabalho");
+                await Preview(); Check(Shown("Missões · v1") && Shown("Aceite · v1"),"incumbents");
+                Tap("MyScreen"); Tap("MyVersion",0); Tap("Refine");
+                Check(Shown("Refinar v2") && Shown("#1 · Base v1"),"old request still anchored");
+                Get<TextBox>("RefineText").Text="Simplificar a fila";
+                await Shot("229-pedido");
+                await Save(); await Restart(); await Preview();
+                Check(Shown("Missões · v2") && Shown("Aceite · v1") && Shown("Pedidos · 2"),"composition");
+                Tap("Refine"); Check(Shown("#2 · Base v2 · Simplificar a fila") && Shown("#1 · Base v1 · "+request),"ordered history");
+                Check(Get<Button>("SaveChoices").Content as string=="Ver conjunto","no empty request");
+                await Shot("230-historico");
+                Tap("SaveChoices"); await Wait(()=>Has("MyScreen") && Get<Button>("Refine").Content as string=="Pedidos · 2","return without writing");
+                lab.WrongSubject=true; view.SetActive(false); view.SetActive(true);
+                await Wait(()=>Has("Connect") && !File.Exists(copyPath),"account separation");
+                Check(lab.Queued==0 && saved.Length==0,"no dispatch or export");
+                view.Dispose(); window.Close();
+                Console.WriteLine("PASS 360dp private requests v1/v2, disk reopen, duplicate blocked, independent screens, account change cleared file, zero jobs");
+                return true;
+            }
+            await Shot("194-conjunto"); await Save();
             await Restart(); await Preview();
             Check(Shown("Missões · v1") && Shown("Aceite · v1"),"restored");
             Tap("ChoicesBack");
@@ -190,8 +383,123 @@ public static class Program
             Tap("MyScreen"); Tap("MyVersion",1); await Save(); await Restart(); await Preview();
             Check(Shown("61-gestao.png") && Shown("69-aceite.png") && saved.Length==0,"previous restored without ZIP");
             Tap("MyScreen"); Check(Shown("74-missoes.png"),"v2 retained");
+            Tap("MyOverview"); Tap("ChoicesBack");
+            await Attach(0,"82-busca","Missões","Busca");
+            await Preview();
+            Check(Shown("Missões · v1") && Shown("Comparar com v3"),"adding v3 keeps v1");
+            Tap("MyScreen");
+            await Wait(()=>Named<Image>("OrgCapture").Count(i=>i.Source!=null)==3,"three real options");
+            Check(Shown("Escolhida · v1") && Shown("Usar v3") && Shown("Usar v2") && !Shown("69-aceite.png"),"isolated alternatives");
+            await Shot("227-opcoes");
+            Tap("MyOverview"); await Save(); await Restart(); await Preview();
+            Check(Shown("Missões · v1") && Shown("Aceite · v1"),"incumbent saved");
+            Tap("MyScreen"); Tap("MyVersion",0); Tap("MyScreen");
+            view.Back(); await Wait(()=>Has("MyScreen") && Shown("Missões · v3"),"system back keeps selection");
+            view.Back(); await Wait(()=>Has("KeepChoices"),"discard confirmation");
+            Tap("KeepChoices"); await Save(); await Restart(); await Preview();
+            Check(Shown("Missões · v3") && Shown("82-busca.png") && Shown("Aceite · v1") && Shown("69-aceite.png"),"explicit change persisted");
+            await Shot("228-conjunto");
+            Tap("ChoicesBack");
+            Named<TextBox>("OrgName").First().Text="Busca de missões";
+            await Preview(); Tap("MyScreen");
+            Check(Has("MyOlder") && Shown("Escolhida · v3") && !Shown("61-gestao.png"),"prior choice pinned");
+            Tap("MyOlder"); Check(Shown("61-gestao.png"),"history accessible");
+            lab.WrongSubject=true; view.SetActive(false); view.SetActive(true);
+            await Wait(()=>Has("Connect") && store.ReadDrafts()==null && !File.Exists(copyPath),"account isolation");
             view.Dispose(); window.Close();
-            Console.WriteLine("PASS 360dp one member, three captures checked across restarts, picker resume, v1/v1 to v2/v1 and back, both references retained, no ZIP, review or execution");
+            Console.WriteLine("PASS 360dp disk restart, v1 retained against v3, three options, explicit v3/v1, account isolation, no ZIP, review or execution");
+            return true;
+        }
+        if(scenario is "--open-mission" or "--resume-open")
+        {
+            window.Width=360; window.Height=704;
+            if(scenario=="--resume-open") store.Journal=copyPath;
+            lab.PrepareBoard(); lab.AuthorizeBoard();
+            bool Shown(string part)=>view.GetLogicalDescendants().OfType<TextBlock>()
+                .Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(part)==true);
+            Tap("Connect");
+            await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+            Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+            await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+            Tap("RoomInfo"); Tap("OrgOpen"); await Wait(()=>Has("OrgPeople"),"board");
+            Check(!Has("OrgCreateMission") && Shown("Somente leitura"),"read is not a grant");
+            lab.IssueCreateGrant(); Tap("BoardRefresh");
+            await Wait(()=>Has("OrgCreateMission"),"live grant"); Tap("OrgCreateMission");
+            const string title="Conferir créditos";
+            Get<TextBox>("OrgName").Text=title;
+            if(scenario=="--resume-open")
+            {
+                store.FailWrite=true; Tap("OrgSave");
+                await Wait(()=>Shown("Nada foi enviado"),"storage failure");
+                Check(lab.Dispatches==0,"no dispatch before storage");
+                store.FailWrite=false;
+            }
+            Tap("OrgSave");
+            Check(!Get<Button>("OrgSave").IsEnabled && Shown("Confirmando criação"),"submission pending");
+            await Wait(()=>Has("OrgSave") && Get<Button>("OrgSave").IsEnabled && Shown("A missão pode já ter sido criada"),"uncertain");
+            Check(Get<TextBox>("OrgName").IsReadOnly,"intent frozen");
+            if(scenario=="--resume-open")
+            {
+                bool Pending()=>System.Text.Json.Nodes.JsonNode.Parse(store.ReadDrafts()??"{}")!["PendingMissions"] is {} list &&
+                    list.AsArray().Count==1;
+                async Task Reopen()
+                {
+                    view.SetActive(false); view.Dispose();
+                    var session=store.Load(); store=new Device { Journal=copyPath }; store.Save(session);
+                    view=Open(); window.Content=view;
+                    await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"restored account");
+                    Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                    await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                    Tap("RoomInfo"); Tap("OrgOpen"); await Wait(()=>Has("OrgPeople"),"board");
+                }
+                Check(File.Exists(copyPath) && Pending(),"disk journal");
+                lab.WithdrawCreation(); await Reopen();
+                Check(Shown("Somente leitura") && !Has("OrgSave") && Pending() && lab.Dispatches==1,"revoked while closed");
+                lab.IssueCreateGrant(); await Reopen();
+                Check(Get<TextBox>("OrgName").Text==title && Get<TextBox>("OrgName").IsReadOnly &&
+                    Avalonia.Automation.AutomationProperties.GetName(Get<Button>("OrgSave"))=="Retomar criação de "+title &&
+                    lab.Dispatches==1,"restored without replay");
+                await Shot("206-reabrir");
+                store.FailWrite=true;
+                Tap("OrgSave");
+                await Wait(()=>lab.Dispatches==2 && Has("OrgSave") && Get<Button>("OrgSave").IsEnabled,"failed receipt cleanup");
+                Check(Pending(),"retained after cleanup failure");
+                store.FailWrite=false;
+                await Reopen();
+                Tap("OrgSave"); await Wait(()=>Has("OrgStatus") && Shown(title),"confirmed");
+                Check(!Pending(),"cleared after receipt");
+                await lab.VerifyRestored(title);
+                lab.OfflineCreation=true;
+                async Task LeavePending()
+                {
+                    await Reopen(); Tap("OrgCreateMission");
+                    Get<TextBox>("OrgName").Text="Outro pedido"; Tap("OrgSave");
+                    await Wait(()=>Shown("A missão pode já ter sido criada") && Pending(),"pending again");
+                }
+                await LeavePending();
+                lab.WrongSubject=true; view.SetActive(false); view.SetActive(true);
+                await Wait(()=>Has("Connect") && store.ReadDrafts()==null,"account change clears journal");
+                lab.WrongSubject=false; Tap("Connect"); await Wait(()=>Has("Conversation"),"fresh login");
+                await LeavePending();
+                view.Back(); view.Back(); view.Back();
+                await Wait(()=>Has("Account"),"account"); Tap("Account");
+                Check(Shown("retomar a criação de missões"),"pending logout disclosure");
+                Tap("Logout");
+                await Wait(()=>Has("Connect") && store.ReadDrafts()==null,"logout clears journal");
+                Check(!File.Exists(copyPath) && lab.Queued==0,"journal removed and no jobs");
+                view.Dispose(); window.Close();
+                Console.WriteLine("PASS 360dp disk journal, write failure blocks dispatch, lost reply, recreated client, revoked then renewed, explicit same-key recovery after failed cleanup, receipt cleared, account drift and logout wipe, no jobs");
+                return true;
+            }
+            await Shot("205-retomar");
+            Tap("OrgSave");
+            await Wait(()=>Has("OrgStatus") && Shown(title),"confirmed in board");
+            Check(Shown("Aberta") && Shown("Sem responsável") && !Has("OrgAssign"),"no assignment authority");
+            await lab.CheckOpenMission(title);
+            view.Back(); await Wait(()=>Has("OrgPeople") && Shown("Somente leitura"),"read after revocation");
+            Check(!Has("OrgCreateMission"),"withdrawn");
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp chat to mission, grant required, lost reply, same key, concurrent retry, conflict, changed binding, revoked receipt, read retained, no jobs");
             return true;
         }
         if(scenario=="--mission-file")
@@ -279,6 +587,322 @@ public static class Program
             await Shot("203-revisao");
             view.Dispose(); window.Close();
             Console.WriteLine("PASS 360dp conversation, read-only board, owner by mission, profile, refreshed review without presence claim");
+            return true;
+        }
+        if(scenario=="--result-review")
+        {
+            window.Width=360; window.Height=704;
+            await lab.CheckResultReview(async (remote,withdraw)=>{
+                bool Shown(string text)=>view.GetLogicalDescendants().OfType<TextBlock>()
+                    .Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(text)==true);
+                async Task Chat()
+                {
+                    if(Has("Connect")) Tap("Connect");
+                    await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+                    Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                    await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                }
+                async Task Resume(ManagementFactory factory)
+                {
+                    view.Dispose(); selected=factory; view=Open(); window.Content=view;
+                    await Chat(); await Wait(()=>Has("ResumeMission"),"resume");
+                    Check(Get<TextBox>("Draft").Text=="Checar ordem","draft");
+                    Tap("ResumeMission");
+                    await Wait(()=>Has("ResultStatus") && Has("ResultCompare"),"comparison restored");
+                }
+                selected=remote;
+                await Chat();
+                Get<TextBox>("Draft").Text="Checar ordem";
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgMission"),"board");
+                Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Revisar catálogo.")==true));
+                await Wait(()=>Has("OpenResult") && Has("MissionFile"),"result available");
+                Tap("MissionFile"); await Wait(()=>Shown("Abrir · Notas.md"),"attached");
+                Tap("OpenResult");
+                await Wait(()=>Has("ResultCompare"),"http versions");
+                Check(Shown("Índice por data") && Shown("Índice por autor") && !Has("OrgAccept") && !Has("OrgReturn"),"read only");
+                await Shot("224-resultado");
+                Get<ComboBox>("ResultItem").SelectedIndex=1;
+                Tap("OrgChat"); await Wait(()=>Has("ResumeMission"),"destination");
+                await Resume((_,_)=>lab.Board);
+                Check(Has("OrgAccept") && Has("OrgReturn"),"authorized decisions only");
+                Check(Shown("Título e data") && Get<ComboBox>("ResultItem").SelectedIndex==1,"second item restored");
+                Get<ComboBox>("ResultItem").SelectedIndex=0;
+                Tap("OrgAccept"); await Wait(()=>Has("OrgOption"),"review");
+                Tap("OrgOption",1); Tap("OrgOption",2);
+                view.Back(); await Wait(()=>Has("OrgAccept"),"draft");
+                Tap("OrgAccept"); await Wait(()=>Has("OrgSave") && Shown("Resultado v1"),"review draft v1");
+                await Shot("225-aceite");
+                Tap("OrgSave");
+                await Wait(()=>Has("ResultStatus") && Shown("v1 · Aceita"),"accepted older option");
+                Tap("OrgChat"); await Wait(()=>Has("ResumeMission"),"saved shortcut");
+                await Resume(remote);
+                Check(Shown("v1 · Aceita") && Shown("v2 · Última enviada") && !Has("OrgAccept"),"verified selection");
+                await Shot("226-recibo");
+                withdraw(); Tap("BoardRefresh");
+                await Wait(()=>Has("ResultUnavailable") && !Has("ResultCompare") && !Shown("Índice por autor"),"access withdrawn");
+                view.Back(); await Wait(()=>Has("MissionFile") && Shown("Abrir · Notas.md") && !Has("OpenResult"),"personal file retained");
+                Check(!File.Exists(copyPath) && saveRequests==0 && !store.ReadDrafts()!.Contains("Índice por autor"),"no export or cached result");
+            });
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp SQLite/HTTP: human rounds, stale decision rejected, receipt replay, review draft, v1 accepted over v2, read and replay revoked, personal attachment and chat retained, zero jobs");
+            return true;
+        }
+        if(scenario=="--guidance")
+        {
+            window.Width=360; window.Height=704;
+            await lab.CheckGuidance(async (remote,withdraw,revoke)=>{
+                selected=(_,_)=>lab.Board;
+                async Task Chat()
+                {
+                    if(Has("Connect")) Tap("Connect");
+                    await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+                    Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                    await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                }
+                bool Current(int version)=>Has("GuidanceCurrent") && Get<TextBlock>("GuidanceCurrent").Text==$"Atual · v{version}";
+                await Chat();
+                Get<TextBox>("Draft").Text="Conferir ficha";
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgMission"),"board");
+                Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Preparar catálogo.")==true));
+                await Wait(()=>Has("OpenGuidance"),"mission");
+                Tap("OpenGuidance");
+                await Wait(()=>Current(2) && Has("DraftGuidance"),"current revision");
+                await Shot("221-comparar");
+                Tap("DraftGuidance");
+                await Wait(()=>Has("OrgInstructions"),"staged");
+                Check(Get<TextBox>("OrgInstructions").Text=="Usar as seis fotos aprovadas.","previous text");
+                Get<TextBox>("OrgInstructions").Text="Meu ajuste";
+                view.Back(); Tap("KeepGuidance");
+                Check(Get<TextBox>("OrgInstructions").Text=="Meu ajuste","continue with typed draft");
+                view.Back(); Tap("DiscardGuidance"); await Wait(()=>Current(2),"cancel without saving");
+                Tap("DraftGuidance"); await Wait(()=>Has("OrgInstructions"),"staged again");
+                Tap("OrgSave");
+                await Wait(()=>Current(3),"saved new revision");
+                Tap("OrgChat");
+                await Wait(()=>Has("ResumeMission"),"shortcut");
+                Check(!store.ReadDrafts()!.Contains("seis fotos"),"no history persisted on device");
+                view.Dispose(); selected=remote; view=Open(); window.Content=view;
+                await Chat();
+                await Wait(()=>Has("ResumeMission"),"reopened");
+                Check(Get<TextBox>("Draft").Text=="Conferir ficha","chat draft preserved");
+                Tap("ResumeMission");
+                await Wait(()=>Current(3) && Has("GuidanceBefore"),"http read");
+                Check(!Has("DraftGuidance") && Get<TextBlock>("GuidanceBefore").Text!.Contains("créditos"),"read-only previous author");
+                await Shot("222-retomada");
+                Get<ComboBox>("GuidancePrior").SelectedIndex=1;
+                Check(Get<TextBlock>("GuidanceBefore").Text=="Usar as seis fotos aprovadas.","first retained");
+                withdraw(); Tap("BoardRefresh");
+                await Wait(()=>Current(3) && !Has("GuidancePrior"),"prior revisions withdrawn");
+                await Shot("223-atual");
+                revoke(); Tap("BoardRefresh");
+                await Wait(()=>Has("OrgUnavailable") && !Has("GuidanceCurrent"),"read withdrawn");
+            });
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp mission guidance: SQLite v2 upgrade, stale edit denied, compare, cancel, save v3, HTTP resume, chat draft, previous and current access revoked, zero jobs");
+            return true;
+        }
+        if(scenario is "--approval-status" or "--agent-state" or "--cycle-status")
+        {
+            window.Width=360; window.Height=704;
+            await lab.CheckAgentState(scenario=="--cycle-status",scenario=="--approval-status",async (select,allow,waiting,withdraw)=>{
+                selected=select;
+                Tap("Connect");
+                await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+                Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                if(scenario=="--approval-status") Get<TextBox>("Draft").Text="Revisar o título";
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgMission"),"board");
+                Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Revisar legendas.")==true));
+                bool Shows(string name,string part)=>Has(name) && Get<TextBlock>(name).Text!.Contains(part);
+                await Wait(()=>Shows("AgentRun","sem confirmação"),"no execution authority");
+                Check(Shows("AgentSetup","Sem provedor") && Shows("OrgStatus","Aguarda"),"dependency and provider");
+                if(scenario=="--cycle-status")
+                {
+                    allow(); lab.SubmitPhotos(); lab.AcceptPhotos();
+                    var enqueue=await lab.ReturnToAgent();
+                    Tap("BoardRefresh");
+                    await Wait(()=>Shows("AgentRun","nesta atribuição"),"stale wait excluded");
+                    await Shot("231-retorno");
+                    enqueue(); Tap("BoardRefresh");
+                    await Wait(()=>Shows("AgentRun","Na fila"),"current job visible");
+                    await Shot("232-fila");
+                    return;
+                }
+                if(scenario=="--approval-status")
+                {
+                    allow(); lab.SubmitPhotos(); lab.AcceptPhotos();
+                    var expire=lab.ApprovalWait();
+                    Tap("BoardRefresh");
+                    await Wait(()=>Shows("AgentRun","titular") && Shows("OrgStatus","Aguarda autorização"),"decision outside conversation");
+                    Check(!Shows("AgentRun","apr_") && !Shows("AgentRun","Nota privada"),"no private details");
+                    await Shot("240-aguarda");
+                    expire(); Tap("BoardRefresh");
+                    await Wait(()=>Shows("AgentRun","expirou") && Shows("OrgStatus","Bloqueada"),"expired wait");
+                    await Shot("241-expirou");
+                    withdraw(); Tap("BoardRefresh");
+                    await Wait(()=>Shows("AgentRun","sem confirmação"),"read withdrawn");
+                    Check(!Shows("AgentRun","expirou") && Shows("OrgStatus","Bloqueada"),"retain mission only");
+                    await Shot("242-sem-consulta");
+                    view.Back(); await Wait(()=>Has("OrgPeople"),"board");
+                    view.Back(); view.Back();
+                    Check(Get<TextBox>("Draft").Text=="Revisar o título","draft preserved");
+                    return;
+                }
+                await Shot("213-dependencia");
+                allow(); lab.SubmitPhotos(); lab.AcceptPhotos(); Tap("BoardRefresh");
+                await Wait(()=>Shows("OrgStatus","Dependências concluídas") && Shows("AgentRun","Nenhuma execução"),"ready without dispatch");
+                await Shot("214-pronta");
+                waiting(); Tap("BoardRefresh");
+                await Wait(()=>Shows("AgentRun","limite de recursos"),"recorded budget wait");
+                Check(!Shows("AgentRun","hard agent") && !Has("OrgAssign"),"no raw reason or controls");
+                await Shot("215-espera");
+                withdraw(); Tap("BoardRefresh");
+                await Wait(()=>Shows("AgentRun","sem confirmação"),"withdrawn");
+                Check(!Shows("AgentRun","limite de recursos") && Shows("AgentSetup","Sem provedor"),"private status removed");
+                await Shot("216-consulta");
+                view.Back(); await Wait(()=>Has("OrgPeople"),"board");
+                view.Back(); view.Back(); Check(Has("RoomInfo"),"chat preserved");
+            });
+            view.Dispose(); window.Close();
+            if(scenario=="--approval-status") Console.WriteLine("PASS 360dp SQLite HTTP approval wait, domain expiry, execution read revoked, draft retained, no send or dispatch");
+            else if(scenario=="--cycle-status") Console.WriteLine("PASS 360dp HTTP: reassigned agent, old wait retained only in history, current queue visible");
+            else Console.WriteLine("PASS 360dp agent status: dependency to ready, no provider or dispatch, synthetic historical budget wait, scoped withdrawal, lease classifier, chat preserved");
+            return true;
+        }
+        if(scenario is "--candidates" or "--assign-human" or "--agent-options" or "--rename-open")
+        {
+            window.Width=360; window.Height=704;
+            await lab.CheckCandidates(scenario,async (select, allow, withdraw)=>{
+                selected=select;
+                Tap("Connect");
+                await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+                Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                Get<TextBox>("Draft").Text="Verificar créditos";
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgMission"),"board");
+                Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Montar exposição.")==true));
+                await Wait(()=>Has("OrgStatus"),"mission");
+                Check(!Has("OrgCandidates") && !Has("CompareAgents"),"read grant alone");
+                if(scenario=="--rename-open")
+                {
+                    Check(!Has("RenameOpen"),"read alone");
+                    allow(); Tap("BoardRefresh");
+                    await Wait(()=>Has("RenameOpen"),"authorized title");
+                    Tap("RenameOpen"); view.Back();
+                    Check(Has("RenameOpen") && !Has("NewMissionTitle"),"cancel title");
+                    Tap("RenameOpen");
+                    Get<TextBox>("NewMissionTitle").Text="Montar mostra";
+                    await Wait(()=>Get<Button>("SaveRename").IsEnabled,"explicit save");
+                    var field=Get<TextBox>("NewMissionTitle");
+                    lab.AddOtherMission();
+                    Tap("BoardRefresh");
+                    await Wait(()=>Has("NewMissionTitle") && Get<TextBox>("NewMissionTitle")!=field &&
+                        Get<TextBox>("NewMissionTitle").Text=="Montar mostra" && Get<Button>("SaveRename").IsEnabled,
+                        "title draft after other mission changed");
+                    await Shot("218-titulo");
+                    Tap("SaveRename");
+                    await Wait(()=>Has("OrgNotice") && Get<TextBlock>("OrgNotice").Text=="Título confirmado.","read back");
+                    await Shot("219-confirmado");
+                    Tap("RenameOpen");
+                    Get<TextBox>("NewMissionTitle").Text="Não aplicar";
+                    await Wait(()=>Get<Button>("SaveRename").IsEnabled,"pending edit");
+                    withdraw(); Tap("SaveRename");
+                    await Wait(()=>Has("OrgNotice") && Get<TextBlock>("OrgNotice").Text!.Contains("indisponível") && !Has("RenameOpen"),"authority withdrawn");
+                    await Shot("220-revogado");
+                    view.Back(); await Wait(()=>Has("OrgPeople"),"board");
+                    view.Back(); view.Back();
+                    Check(Get<TextBox>("Draft").Text=="Verificar créditos","conversation draft after revoked edit");
+                    return;
+                }
+                allow(); Tap("BoardRefresh"); await Wait(()=>Has("OrgCandidates"),"eligible subset");
+                Tap("OrgCandidates");
+                var rows=Named<TextBlock>("Candidate").Select(t=>t.Text!).ToArray();
+                Check(rows.Length==2 && rows.Any(t=>t.Contains("Clara") && t.Contains("Selecionar fotos")) &&
+                    rows.Any(t=>t.Contains("Davi") && t.Contains("Curadoria") && t.Contains("Coordenação")) &&
+                    !Has("OrgAssign"),"only humans in this chat, roles merged, visible assignments");
+                if(scenario=="--assign-human")
+                {
+                    Tap("ChooseHuman"); view.Back();
+                    Check(Has("ChooseHuman") && !Has("ConfirmHuman"),"back without assignment");
+                    Tap("ChooseHuman"); Tap("CancelHuman");
+                    Check(Has("ChooseHuman") && !Has("ConfirmHuman"),"selection cancelled");
+                    Tap("ChooseHuman");
+                    await Shot("210-confirmar");
+                    Tap("ConfirmHuman");
+                    await Wait(()=>Has("OrgNotice") && Get<TextBlock>("OrgNotice").Text!.Contains("Clara"),"confirmed from fresh read");
+                    Check(!Has("OrgCandidates") && Get<TextBlock>("OrgStatus").Text!.Contains("Pronta"),"assignment only");
+                    await Shot("211-atribuida");
+                    view.Back(); await Wait(()=>Has("OrgPeople"),"board");
+                    view.Back(); view.Back();
+                    Check(Get<TextBox>("Draft").Text=="Verificar créditos","conversation draft");
+                    await Shot("212-rascunho");
+                    return;
+                }
+                if(scenario=="--agent-options")
+                {
+                    Tap("CompareAgents");
+                    var options=Named<TextBlock>("AgentOption").Select(t=>t.Text!).ToArray();
+                    Check(options.Length==2 && options.Any(t=>t.Contains("Revisora · Sem provedor")) &&
+                        options.Any(t=>t.Contains("Pesquisa · Agente inativo")) && !Has("ChooseHuman") && !Has("Candidate"),
+                        "home organization only, no human command for agents");
+                    await Shot("217-agentes");
+                    Tap("AgentWork");
+                    await Wait(()=>Has("AgentSetup") && Get<TextBlock>("OrgStatus").Text!.Contains("Aguarda"),"open pending work");
+                    view.Back();
+                    await Wait(()=>Has("AgentOption") && Has("AgentWork"),"back to comparison");
+                    Tap("OrgCandidates"); Check(Has("Candidate") && !Has("AgentOption"),"switch to people");
+                    Tap("CompareAgents");
+                    withdraw(); Tap("BoardRefresh");
+                    await Wait(()=>Has("OrgStatus") && !Has("CompareAgents") && !Has("AgentOption") && !Has("OrgCandidates"),"revoked comparison");
+                    view.Back(); await Wait(()=>Has("OrgPeople"),"board");
+                    view.Back(); view.Back();
+                    Check(Get<TextBox>("Draft").Text=="Verificar créditos","draft after comparison");
+                    return;
+                }
+                await Shot("209-candidatos");
+                withdraw(); Tap("BoardRefresh");
+                await Wait(()=>Has("OrgStatus") && !Has("OrgCandidates") && !Has("Candidate"),"withdrawn");
+            });
+            view.Dispose(); window.Close();
+            Console.WriteLine(scenario=="--rename-open" ? "PASS 360dp open title: direct grant, back, draft across unrelated refresh, lost reply, read back, revoked save and replay, draft preserved, idempotence, key conflict, assigned rejected, one concurrent winner, zero jobs" : scenario=="--agent-options" ? "PASS 360dp agent comparison: direct grant, home scope, disabled, no provider, human separation, withdrawal, draft preserved, no assignment or jobs" : scenario=="--assign-human" ? "PASS 360dp human: cancel, confirm, lost reply, read-back, draft, replay, grant revoked, nonparticipant and agent excluded, version conflict, one concurrent winner, zero jobs" : "PASS 360dp candidates over HTTP: read alone hidden, direct grant, human participants only, merged roles, existing work, withdrawal, mission unchanged, zero jobs");
+            return true;
+        }
+        if(scenario=="--management-host")
+        {
+            window.Width=360; window.Height=704;
+            await lab.CheckHost(async (select, endWrite, endRead)=>{
+                Tap("Connect");
+                await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"roster");
+                Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                Tap("RoomInfo");
+                Check(Has("ManagementUnavailable") && !Has("OrgOpen"),"no management profile");
+                view.Back();
+                selected=select;
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgCreateMission"),"authorized creation");
+                endWrite(); Tap("BoardRefresh");
+                await Wait(()=>Has("OrgPeople") && !Has("OrgCreateMission") && Has("OrgMission"),"read preserved");
+                await Shot("207-consulta");
+                endRead();
+                await Wait(()=>Has("ManagementUnavailable") && !Has("OrgOpen"),"revoked management");
+                var status=Get<TextBlock>("ManagementUnavailable");
+                Check(status.Text!.Contains("encerrado") && Avalonia.Automation.AutomationProperties.GetLiveSetting(status)
+                    ==Avalonia.Automation.AutomationLiveSetting.Polite,"revocation notice");
+                await Shot("208-encerrada");
+                view.Back();
+                Check(Has("RoomInfo") && Get<TextBox>("Draft").IsEnabled,"conversation retained");
+            });
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS management-host 360dp: inactive, isolated, profile selection, wrong account, read only, create available, writer ended, reader ended, chat retained, zero jobs");
             return true;
         }
         if(scenario=="--host-binding")
@@ -3605,7 +4229,8 @@ public static class Program
         Check(Named<SelectableTextBlock>("Body").Count()==1,"thread search");
         Tap("Locate");
         await Wait(()=>!Has("Find") && Body("Anotação 11") && Body("Anotação 13"),"jump to matching context");
-        Check(view.Back(),"dismiss selected message");
+        Check(view.Back() && Get<TextBox>("Find").Text=="anotacao 12","back to matching results");
+        Check(view.Back() && Has("Draft"),"dismiss results");
         Get<TextBox>("Draft").Text="Podemos nos encontrar às oito.";
         Check(view.Back(),"back");
         Get<TextBox>("Search").Text="";

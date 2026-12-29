@@ -26,7 +26,7 @@ public sealed class MaiApplication : AvaloniaAndroidApplication<MaiApp>
             return new MainView(profile.Instance, new AndroidRefreshStore(context, profile),
                 DeviceAccount.OpenBrowserAsync)
             {
-                Management = profile.Consultation is {} authority ? authority.Bind : null
+                Management = ManagementHost.Select(profile.Instance, profile.Management)
             };
         };
     }

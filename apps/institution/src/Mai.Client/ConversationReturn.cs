@@ -5,7 +5,8 @@ using static Mai.Client.Elements;
 namespace Mai.Client;
 
 // Keep only a destination in private session storage. Reload content through the host.
-internal sealed record MissionLocation(string Id,bool Resources,bool Activity);
+internal sealed record MissionLocation(string Id,bool Resources,bool Activity,bool Guidance=false,bool Result=false,ResultPosition? Position=null);
+internal sealed record ResultPosition(long Version,int Item,long Round);
 
 internal sealed partial class DraftBook
 {
@@ -32,7 +33,7 @@ internal sealed partial class ThreadView
         _resumeBar.IsVisible=false;
         if(_inbox.Drafts.Location(_room) is not {} point ||
             !SupportsManagement()) return;
-        var label=point.Activity?"Retomar atividade":point.Resources?"Retomar recursos":"Retomar missão";
+        var label=point.Result?"Retomar resultado":point.Guidance?"Retomar orientações":point.Activity?"Retomar atividade":point.Resources?"Retomar recursos":"Retomar missão";
         var resume=ActionButton("ResumeMission",label);
         resume.HorizontalAlignment=HorizontalAlignment.Stretch;
         resume.HorizontalContentAlignment=HorizontalAlignment.Left;
@@ -51,6 +52,9 @@ internal sealed partial class ThreadView
             UpdatePin();
             RenderFiles();
             _path.Push(point.Id);
+            _resultView=point.Result;
+            _resultPosition=point.Position;
+            _guidance=point.Guidance;
             _resources=point.Resources && _host.Organization is IMissionResources;
             _timeline=point.Activity && _host.Organization is IMissionHistory;
             await OpenOrganization();
@@ -85,7 +89,7 @@ internal sealed partial class ThreadView
         chat.Click+=(_,_)=>{
             if(active==null || data==null || !ReferenceEquals(data,_snapshot) || !_host.InForeground || _orgSave!=null) return;
             StoreReviewDrafts();
-            if(_draftsChanged || !_inbox.Drafts.Remember(_room,new(active.Id,_resources,_timeline)))
+            if(_draftsChanged || !_inbox.Drafts.Remember(_room,new(active.Id,_resources,_timeline,_guidance,_resultView,_resultView?_resultPosition:null)))
             {
                 _orgNotice="Não foi possível salvar neste aparelho. Mantenha a missão aberta.";
                 DrawBoard(data);

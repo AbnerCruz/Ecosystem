@@ -55,7 +55,7 @@ internal sealed partial class ThreadView
     }
     private bool CanAttachPdf=>_host.Files?.Supports(_inbox.BoundAccount,_room)==true;
     private readonly TextBlock _pdfTitle=Label("",14,Accent,true);
-    private readonly Grid _pdfBar;
+    private readonly Grid _attachmentBar,_pdfChip,_textChip;
     private Dictionary<string,FileLink> _links=new();
 
     private Grid PdfBar()
@@ -70,10 +70,13 @@ internal sealed partial class ThreadView
         return ComposerChip(DocumentIcon,_pdfTitle,clear);
     }
 
-    private void ShowPdf()
+    private void ShowAttachment()
     {
-        _pdfBar.IsVisible=_state.Pdf!=null;
-        _pdfBar.IsEnabled=_state.Pending==null && !_sending;
+        _pdfChip.IsVisible=_state.Pdf!=null;
+        _textChip.IsVisible=_state.Pdf==null && _state.Insertion!=null && _state.Pending==null;
+        _textTitle.Text=_state.Insertion?.Name;
+        _attachmentBar.IsVisible=_pdfChip.IsVisible || _textChip.IsVisible;
+        _attachmentBar.IsEnabled=_state.Pending==null && !_sending;
         _pdfTitle.Text=_state.Pdf?.Name;
         if (_state.Pdf!=null && !CanAttachPdf)
         {

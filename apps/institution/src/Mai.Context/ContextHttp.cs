@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Mai.Context;
 
-// Candidate codec for the read port. Neither endpoint nor identity configuration is
+// Candidate codecs for distinct ports. Neither endpoint nor identity configuration is
 // discoverable from chat, a catalog or a response. No production profile is defined.
 internal sealed record ContextHttpProfile(ContextPolicy Policy, Uri Target, string Issuer, string Instance)
 {
@@ -24,13 +24,55 @@ internal sealed record ContextHttpProfile(ContextPolicy Policy, Uri Target, stri
     }
 }
 
-internal sealed record ContextRequest(string ConversationId);
+internal sealed record ContextRequest(string ConversationId)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? GuidanceMission {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? ResultMission {get;init;}
+}
 internal sealed record ContextResult(ConversationWork Data);
 
+// No principal or grant is accepted from the body. The fingerprint is an
+// equality check against the authenticated viewer, never proof of identity.
+internal sealed record MissionPost(string ConversationId, string OrganizationId, string Binding, string? Title)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CheckAssignment {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public HumanAssignment? Assignment {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CheckRename {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public MissionRename? Rename {get;init;}
+    internal static string Fingerprint(ContextPerson viewer) => Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(viewer, ContextJson.Strict.ContextPerson)));
+}
+internal sealed record MissionReply(string ConversationId, string OrganizationId, string Binding, Guid? Key, string? MissionId);
+
+internal sealed record CreationPort(ContextHttpProfile Reader, ContextHttpProfile Writer)
+{
+    internal bool Valid(string messagesClient, string messagesAudience) =>
+        Reader.Valid() && Writer.Valid() && Reader.Target != Writer.Target &&
+        Reader.Policy.Origin == Writer.Policy.Origin && Reader.Issuer == Writer.Issuer &&
+        Reader.Instance == Writer.Instance && Writer.Policy.Client != Reader.Policy.Client &&
+        Writer.Policy.Audience != Reader.Policy.Audience && Writer.Policy.Client != messagesClient &&
+        Writer.Policy.Audience != messagesAudience;
+}
+
+[JsonSerializable(typeof(ContextPerson))]
+[JsonSerializable(typeof(MissionPost))]
+[JsonSerializable(typeof(MissionReply))]
 [JsonSerializable(typeof(ContextRequest))]
 [JsonSerializable(typeof(ContextResult))]
 internal sealed partial class ContextJson : JsonSerializerContext
 {
+    internal const string ResultHeader = "Mai-Mission-Result";
+    internal const string GuidanceHeader = "Mai-Mission-Guidance";
+    internal const string CompareHeader = "Mai-Compare-Agents";
+    internal const string AgentHeader = "Mai-Agent-Status";
+    internal const string VersionHeader = "Mai-Mission-Versions";
+    internal const string CandidateHeader = "Mai-Human-Candidates";
     internal const int MaxRequest = 2048;
     internal const int MaxResponse = 4 * 1024 * 1024;
     internal static readonly ContextJson Strict = new(new JsonSerializerOptions

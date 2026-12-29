@@ -13,6 +13,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     internal delegate Task<JsonNode?> Command(string name, JsonObject args, string? key, CancellationToken ct, Action? dispatching = null);
     internal string Draft = "";
     internal PdfPart? Pdf;
+    internal TextInsertion? Insertion;
     internal string? Audience;
     internal bool HasDraft=>Pdf!=null || !string.IsNullOrWhiteSpace(Draft) || Quote!=null;
     internal Outgoing? Pending;
@@ -36,6 +37,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         Quote=saved.Citation;
         Pdf=saved.Pdf;
         Audience=saved.Audience;
+        Insertion=saved.Insertion?.Matches(Draft)==true ? saved.Insertion : null;
         if (Pdf!=null && !Pdf.Valid()) throw new InvalidDataException();
         // A quotation can make an editable draft too long to send. Only a
         // previously dispatched body must already fit the wire contract.
@@ -48,7 +50,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     {
         ended.ThrowIfCancellationRequested();
         if (Draft.Length==0 && Pdf==null) Audience=null;
-        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience),reading);
+        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience,Insertion),reading);
     }
 
     internal void Clear()
@@ -59,6 +61,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         Last = null;
         Quote = null;
         Pdf = null;
+        Insertion=null;
         Audience=null;
         Seen = 0;
     }
@@ -105,6 +108,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         Pending = null;
         Quote = null;
         Pdf = null;
+        Insertion=null;
         Audience=null;
         Start=End=0;
         Draft = "";

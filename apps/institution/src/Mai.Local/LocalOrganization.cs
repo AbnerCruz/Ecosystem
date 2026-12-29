@@ -72,7 +72,8 @@ internal sealed partial class LocalOrganization(Platform domain,Actor human,Mess
         // Keep the complete graph for dependency links and draft validation.
         // Read each collection once within the same snapshot, independent of the visible page.
         var rows=Db.Rows(c,tx,"""
-            SELECT id,parent_id,title,acceptance,state,assignee_id,version,priority,description,due_at,updated_at
+            SELECT id,parent_id,title,acceptance,state,assignee_id,version,priority,description,due_at,updated_at,
+                EXISTS(SELECT 1 FROM mission_guidance g WHERE g.mission_id=missions.id) AS has_guidance
             FROM missions WHERE organization_id=$o ORDER BY priority DESC,created_at,id
             """,("$o",organization));
         var ids=rows.Select(m=>(string)m["id"]!).ToHashSet();
@@ -101,7 +102,7 @@ internal sealed partial class LocalOrganization(Platform domain,Actor human,Mess
                 (long)m["version"]!,hidden?null:assignee,hidden,Convert.ToInt32(m["priority"]),m["description"] as string??"",
                 state=="cancelled"?transition?["note"] as string:null,previous,m["due_at"] as string,
                 m["updated_at"] as string,transition?["seq"] as long? ?? 0,
-                m["parent_id"] is string parent && ids.Contains(parent)?parent:null);
+                m["parent_id"] is string parent && ids.Contains(parent)?parent:null,HasGuidance:(long)m["has_guidance"]! != 0);
         }).ToArray();
         Require();
         var data=new OrgView(binding,chat,name,people,tasks,null,Plans:ReadPlans(c,tx));
@@ -113,6 +114,21 @@ internal sealed partial class LocalOrganization(Platform domain,Actor human,Mess
 
 internal sealed partial class LocalOrganization : IMissionHistory
 {
+    public Task<OrgView> ReadGuidanceAsync(MessagesBinding binding,string chat,string mission,CancellationToken ct)=>Task.Run(()=>
+        domain.Db.Read(c=>{
+            using var tx=c.BeginTransaction(deferred:true);
+            var data=Snapshot(c,tx,binding,chat,ct);
+            if(!data.Missions.Any(m=>m.Id==mission && m.HasGuidance)) throw new UnauthorizedAccessException();
+            var history=data.Controls?.Allowed.Contains(OrgOp.EditMission)==true;
+            var items=Db.Rows(c,tx,"""
+                SELECT revision,content,author_id,changed_at FROM mission_guidance
+                WHERE mission_id=$id ORDER BY revision DESC LIMIT $count
+                """,("$id",mission),("$count",history?6:1)).Select(r=>new Mai.Context.GuidanceRevision(
+                    (long)r["revision"]!,(string)r["content"]!,r["author_id"] is string a && data.People.Any(p=>p.Id==a)?a:null,
+                    r["changed_at"] as string)).ToArray();
+            return data with { Guidance=items };
+        }),ct);
+
     public Task<OrgView> ReadHistoryAsync(MessagesBinding binding,string chat,string mission,CancellationToken ct)=>Task.Run(()=>
         domain.Db.Read(c=>{
             using var tx=c.BeginTransaction(deferred:true);
