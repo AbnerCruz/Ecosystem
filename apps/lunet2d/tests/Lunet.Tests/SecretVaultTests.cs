@@ -346,18 +346,30 @@ public sealed class SecretVaultTests : IDisposable
             shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
             shell.CreateProject();
             shell.OpenProject(shell.Workspace.Projects()[0]);
+            // OpenProject dismisses other banners; the standing secrets notice shrinks but stays visible.
             Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
+            Assert.True(shell.Notifications.IsShowingStanding);
+            Assert.True(shell.Notifications.StandingMinimized);
+            Assert.Equal("Segredos só nesta sessão", shell.Notifications.Current?.Title);
 
             shell.Notifications.Publish(ShellNotifications.KindSave, "Falha", "detalhe");
             Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
             shell.Notifications.Dismiss();
             Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
-            shell.Notifications.Dismiss();
             Assert.True(shell.Notifications.IsShowingStanding);
 
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var close = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose");
-            Assert.False(close.IsVisible);
+            Assert.False(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose").IsVisible);
+            shell.Notifications.Dismiss(); // compact form stays while session mode holds
+            Assert.True(shell.Notifications.IsShowingStanding);
+
+            // A fresh full standing notice can shrink once via Fechar.
+            shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose").IsVisible);
+            shell.Notifications.Dismiss();
+            Assert.True(shell.Notifications.StandingMinimized);
+            Assert.Equal("Segredos só nesta sessão", shell.Notifications.Current?.Title);
             window.Close();
         });
     }
@@ -533,5 +545,102 @@ public sealed class SecretVaultTests : IDisposable
     {
         foreach (var file in new[] { "src/Lunet.Desktop/ShellScreens.cs", "src/Lunet.Desktop/SpikeMeasurement.cs" })
             Assert.Contains("new MainWindow(root, Path.Combine(root, \".data\"))", Source(file));
+        Assert.Contains("MemorySecretVault", Source("src/Lunet.Desktop/MainWindow.cs"));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    public void DesktopOpen_ReportsLockedKeyring_WhenLinuxSaysSo()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Skip("LastFailureWasLocked is set by the Linux backend.");
+        LinuxLibsecretSecretVault.LastFailureWasLocked = true;
+        try
+        {
+            var result = DesktopSecretVault.Open(Path.Combine(_root, "secrets.json"), () => null);
+            Assert.Equal(DesktopSecretBackend.Session, result.Backend);
+            Assert.Equal(DesktopSecretVault.LockedDetail, result.UserWarning);
+        }
+        finally { LinuxLibsecretSecretVault.LastFailureWasLocked = false; }
+    }
+
+    [Fact]
+    public void GitAccountStore_ReplaceUnavailableToken_WritesNewValue()
+    {
+        var path = Path.Combine(_root, "git-account.json");
+        var vault = new FakeVault();
+        vault.Set(GitAccountStore.TokenSecretName, "token-ilegivel");
+        vault.FailGet = true;
+        var store = new GitAccountStore(path, vault);
+        var shown = store.LoadForDisplay();
+        Assert.True(shown.TokenUnavailable);
+
+        vault.FailGet = false; // the vault accepts a new write after the person chooses to reconfigure
+        store.Save(new GitAccount
+        {
+            Name = "Ana", Email = "a@b.c", Token = "token-novo",
+            TokenUnavailable = true, ReplaceUnavailableToken = true,
+        });
+        Assert.Equal("token-novo", vault.Get(GitAccountStore.TokenSecretName));
+        Assert.False(store.Load().TokenUnavailable);
+    }
+
+    [Fact]
+    public void GitView_OffersReconfigure_WhenTokenUnavailable()
+    {
+        UiSession.Run(() =>
+        {
+            var vault = new FakeVault();
+            vault.Set(GitAccountStore.TokenSecretName, "token-guardado");
+            vault.FailGet = true;
+            var shell = new LunetShell(Path.Combine(_root, "jogos")) { SecretVault = vault, SecretsPersistInOsVault = true };
+            var window = new Window { Width = 412, Height = 915, Content = shell };
+            window.Show();
+            shell.CreateProject();
+            var git = shell.WorkspaceView.OpenGit();
+            git.Start();
+            git.OpenAccount();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var reconfigure = git.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ReconfigureToken");
+            reconfigure.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var secret = git.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "AccountToken");
+            var save = git.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveAccount");
+            Assert.True(secret.IsEnabled);
+            Assert.True(save.IsEnabled);
+            vault.FailGet = false;
+            secret.Text = "token-reconfigurado";
+            save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("token-reconfigurado", vault.Get(GitAccountStore.TokenSecretName));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void GitAccountStore_ClearLegacyIoError_PreservesFile_AndSurfaces()
+    {
+        var path = LegacyAccount("token-legado");
+        var before = File.ReadAllText(path);
+        Directory.CreateDirectory(path + ".lunet-tmp");
+        var store = new GitAccountStore(path, new SessionSecretVault(), persistSecrets: false);
+        _ = store.Load();
+        var ex = Assert.Throws<InvalidOperationException>(() => store.Save(Account("")));
+        Assert.Contains("limpar", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void LoadForDisplay_MigrationIoError_DoesNotBlockOpen()
+    {
+        var path = LegacyAccount("token-legado");
+        Directory.CreateDirectory(path + ".lunet-tmp");
+        var vault = new FakeVault();
+        vault.Set(GitAccountStore.TokenSecretName, "token-legado"); // already in vault; stripping the file fails
+        var store = new GitAccountStore(path, vault);
+        var shown = store.LoadForDisplay();
+        Assert.Equal("token-legado", shown.Token);
+        Assert.False(shown.TokenUnavailable);
+        Assert.True(store.MigrationPending);
+        Assert.Contains("token-legado", File.ReadAllText(path));
     }
 }

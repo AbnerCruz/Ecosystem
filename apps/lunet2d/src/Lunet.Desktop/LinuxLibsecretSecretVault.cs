@@ -27,6 +27,9 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     private readonly IntPtr _strEqual;
     private readonly Lock _gate = new();
 
+    /// <summary>True when the last <see cref="TryCreate"/> saw a locked default keyring that did not unlock in time.</summary>
+    public static bool LastFailureWasLocked { get; set; }
+
     private LinuxLibsecretSecretVault(IntPtr schema, IntPtr strHash, IntPtr strEqual)
     {
         _schema = schema;
@@ -35,11 +38,12 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     }
 
     /// <summary>
-    /// Opens libsecret when a session bus and an unlocked default keyring exist. Null when unavailable
-    /// (headless CI, no Secret Service, locked keyring), so startup never waits on an unlock prompt.
+    /// Opens libsecret when a session bus exists. A locked default keyring is unlocked once with a short timeout;
+    /// if unlock fails, returns null and sets <see cref="LastFailureWasLocked"/> so the UI can say so.
     /// </summary>
     public static LinuxLibsecretSecretVault? TryCreate()
     {
+        LastFailureWasLocked = false;
         if (!OperatingSystem.IsLinux() || !HasSessionBus()) return null;
         try
         {
@@ -80,9 +84,15 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
                 error = IntPtr.Zero;
                 var collection = secret_collection_for_alias_sync(service, "default", 0, cancellable, ref error);
                 if (TakeError(error) || collection == IntPtr.Zero) return null;
-                var locked = secret_collection_get_locked(collection);
-                g_object_unref(collection);
-                if (locked) return null;
+                try
+                {
+                    if (secret_collection_get_locked(collection) && !TryUnlock(service, collection, cancellable))
+                    {
+                        LastFailureWasLocked = true;
+                        return null;
+                    }
+                }
+                finally { g_object_unref(collection); }
             }
             finally { g_object_unref(service); }
         }
@@ -179,6 +189,21 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
         }
     }
 
+    private static bool TryUnlock(IntPtr service, IntPtr collection, IntPtr cancellable)
+    {
+        var objects = g_list_append(IntPtr.Zero, collection);
+        try
+        {
+            var error = IntPtr.Zero;
+            var unlocked = IntPtr.Zero;
+            var count = secret_service_unlock_sync(service, objects, cancellable, ref unlocked, ref error);
+            if (unlocked != IntPtr.Zero) g_list_free(unlocked);
+            if (TakeError(error)) return false;
+            return count > 0 || !secret_collection_get_locked(collection);
+        }
+        finally { g_list_free(objects); }
+    }
+
     private static bool TakeError(IntPtr error)
     {
         if (error == IntPtr.Zero) return false;
@@ -198,6 +223,9 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     [DllImport(Libsecret)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool secret_collection_get_locked(IntPtr collection);
+
+    [DllImport(Libsecret)]
+    private static extern int secret_service_unlock_sync(IntPtr service, IntPtr objects, IntPtr cancellable, ref IntPtr unlocked, ref IntPtr error);
 
     [DllImport(Libsecret)]
     private static extern IntPtr secret_password_lookupv_sync(IntPtr schema, IntPtr attributes, IntPtr cancellable, ref IntPtr error);
@@ -236,4 +264,10 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
 
     [DllImport(GLib)]
     private static extern void g_hash_table_unref(IntPtr table);
+
+    [DllImport(GLib)]
+    private static extern IntPtr g_list_append(IntPtr list, IntPtr data);
+
+    [DllImport(GLib)]
+    private static extern void g_list_free(IntPtr list);
 }

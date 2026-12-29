@@ -22,6 +22,13 @@ public sealed class GitAccount
     [JsonIgnore]
     public bool TokenUnavailable { get; set; }
 
+    /// <summary>
+    /// True when the person chose to replace an unreadable vault token with a new value.
+    /// <see cref="GitAccountStore.Save"/> then writes the new token instead of refusing.
+    /// </summary>
+    [JsonIgnore]
+    public bool ReplaceUnavailableToken { get; set; }
+
     public bool CanCommit => Name.Trim().Length > 0 && Email.Contains('@');
 }
 
@@ -79,11 +86,16 @@ public sealed class GitAccountStore
                 }
                 catch (Exception)
                 {
-                    // Keep the file so the secret is not lost, and drop an unverified copy from the vault.
-                    try { _vault.Delete(TokenSecretName); }
-                    catch (Exception) { }
+                    // Keep the file so the secret is not lost. Drop an unverified vault copy when possible;
+                    // a failed cleanup leaves MigrationPending so the UI can warn without blocking open.
+                    var cleaned = false;
+                    try { _vault.Delete(TokenSecretName); cleaned = true; }
+                    catch (Exception) { cleaned = false; }
                     MigrationPending = true;
-                    account.Token = legacy;
+                    if (!cleaned)
+                        account.Token = legacy; // file kept; vault may still hold an unverified copy
+                    else
+                        account.Token = legacy;
                     return account;
                 }
             }
@@ -115,6 +127,13 @@ public sealed class GitAccountStore
             account.TokenUnavailable = true;
             return account;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Migration / file I/O must never block opening the app.
+            MigrationPending = true;
+            var account = LoadFile();
+            return account;
+        }
     }
 
     public void Save(GitAccount account)
@@ -126,11 +145,27 @@ public sealed class GitAccountStore
             return;
         }
 
-        if (account.TokenUnavailable || VaultReadFailed)
+        var replacing = account.ReplaceUnavailableToken;
+        if ((account.TokenUnavailable || VaultReadFailed) && !replacing)
             throw new InvalidOperationException("O cofre não pôde ser lido; a conta não foi gravada para não apagar o token.");
 
-        // Fail closed: only replace a token the vault can currently read.
-        var stored = ReadVault();
+        string? stored;
+        if (replacing)
+        {
+            try { stored = ReadVault(); }
+            catch (InvalidOperationException)
+            {
+                // The person is replacing an unreadable secret; writing a new value is allowed.
+                stored = null;
+                VaultReadFailed = false;
+            }
+        }
+        else
+        {
+            // Fail closed: only replace a token the vault can currently read.
+            stored = ReadVault();
+        }
+
         var legacy = LoadFile().Token ?? "";
         var token = account.Token ?? "";
         try
@@ -157,16 +192,37 @@ public sealed class GitAccountStore
         if (!_persistSecrets && legacy.Length > 0 && string.Equals(legacy, token, StringComparison.Ordinal))
         {
             // Session mode, token unchanged: only the identity changes; the legacy token stays for a later migration.
-            WriteFile(JsonSerializer.Serialize(new GitAccount
+            try
             {
-                Name = account.Name, Email = account.Email, Username = account.Username, Token = legacy,
-            }, Options));
+                WriteFile(JsonSerializer.Serialize(new GitAccount
+                {
+                    Name = account.Name, Email = account.Email, Username = account.Username, Token = legacy,
+                }, Options));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException("Não foi possível atualizar o arquivo da conta. O token legado foi mantido.", ex);
+            }
             return;
         }
 
         // Desktop never serializes the token; a replaced or deleted legacy token leaves the file.
-        WriteIdentity(account);
-        MigrationPending = false;
+        try
+        {
+            WriteIdentity(account);
+            MigrationPending = false;
+            VaultReadFailed = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Vault already holds the new value when one was written; the old file is untouched (AtomicFile).
+            MigrationPending = true;
+            throw new InvalidOperationException(
+                legacy.Length > 0 && (token.Length == 0 || !string.Equals(legacy, token, StringComparison.Ordinal))
+                    ? "Não foi possível limpar o token antigo do arquivo. O cofre foi atualizado; o arquivo legado ficou intacto."
+                    : "Não foi possível atualizar o arquivo da conta. Nada foi perdido.",
+                ex);
+        }
     }
 
     private string? ReadVault()

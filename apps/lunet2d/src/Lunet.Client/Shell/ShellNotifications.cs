@@ -46,20 +46,39 @@ public sealed class ShellNotifications
     /// <summary>A standing notice that returns whenever another banner is dismissed.</summary>
     public ShellError? Standing { get; private set; }
 
+    /// <summary>True after the person minimized the standing notice to its compact form.</summary>
+    public bool StandingMinimized { get; private set; }
+
     /// <summary>True while the standing notice itself is on screen.</summary>
     public bool IsShowingStanding => Standing is not null && ReferenceEquals(Current, Standing);
 
     /// <summary>Keeps <paramref name="notice"/> on screen for as long as its condition holds.</summary>
     public void Stand(ShellError notice)
     {
+        var previous = Standing;
         Standing = notice ?? throw new ArgumentNullException(nameof(notice));
-        if (Current is null) Publish(notice);
+        StandingMinimized = false;
+        // Replace a missing banner or the previous standing (full or compact) with the new notice.
+        if (Current is null || ReferenceEquals(Current, previous)) Publish(notice);
     }
 
     public void Dismiss()
     {
-        if (Current is null || IsShowingStanding) return;
+        if (Current is null) return;
+        if (IsShowingStanding)
+        {
+            // Standing notices stay visible while the condition holds; Fechar only shrinks them.
+            if (StandingMinimized) return;
+            StandingMinimized = true;
+            Standing = new ShellError(CompactTitle(Standing!), "", Standing!.Actions, Standing.Kind);
+            Current = Standing;
+            Changed?.Invoke();
+            return;
+        }
         Current = Standing;
         Changed?.Invoke();
     }
+
+    private static string CompactTitle(ShellError notice) =>
+        notice.Kind == KindSecrets ? "Segredos só nesta sessão" : notice.Title;
 }

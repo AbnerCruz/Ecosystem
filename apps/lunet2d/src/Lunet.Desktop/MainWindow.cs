@@ -23,9 +23,18 @@ public sealed class MainWindow : Window
         var ai = Path.Combine(root, "ai");
         var legacySecrets = Path.Combine(ai, "secrets.json");
         // A custom data root (captures, measurements) never touches the person's OS vault.
-        var secrets = dataRoot is null
-            ? DesktopSecretVault.Open(Path.Combine(root, "secure"), legacySecrets)
-            : DesktopSecretVault.Open(legacySecrets, () => new Lunet.Ai.MemorySecretVault());
+        DesktopSecretVaultResult secrets;
+        try
+        {
+            secrets = dataRoot is null
+                ? DesktopSecretVault.Open(Path.Combine(root, "secure"), legacySecrets)
+                : DesktopSecretVault.Open(legacySecrets, () => new Lunet.Ai.MemorySecretVault());
+        }
+        catch (Exception)
+        {
+            // Opening the app must never fail because the vault or migration threw.
+            secrets = DesktopSecretVault.Open(legacySecrets, () => null);
+        }
         Shell = new LunetShell(projectsRoot)
         {
             HardwareKeyboard = true,
@@ -43,10 +52,16 @@ public sealed class MainWindow : Window
         var gitAccounts = Shell.GitAccounts();
         var gitAccount = gitAccounts.LoadForDisplay();
         if (secrets.Backend == DesktopSecretBackend.Session)
-            Shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
+        {
+            var locked = secrets.UserWarning == DesktopSecretVault.LockedDetail;
+            Shell.Notifications.Stand(new ShellError(
+                locked ? DesktopSecretVault.LockedTitle : DesktopSecretVault.UnavailableTitle,
+                secrets.UserWarning ?? DesktopSecretVault.UnavailableDetail,
+                [], ShellNotifications.KindSecrets));
+        }
         else if (gitAccount.TokenUnavailable)
             Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Não foi possível ler o token Git",
-                "O cofre do sistema não respondeu. Nada foi alterado.");
+                "O cofre do sistema não respondeu. Nada foi alterado. Em Conta você pode informar um token novo.");
         else if (secrets.UserWarning is not null || gitAccounts.MigrationPending)
             Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Segredos antigos mantidos",
                 secrets.UserWarning ?? "Não foi possível migrar o token Git para o cofre. O arquivo antigo foi mantido.");
