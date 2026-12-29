@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-autocompletar-atualiza-lista",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T17:45:49Z",
+  "timestamp": "2026-12-29T17:46:00Z",
   "agent": {
     "id": "cursor-doug-lunet-autocompletar-atualiza-lista",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "branch": "doug/lunet-autocompletar-atualiza-lista-20261229",
   "base_commit": "e84e7fb072d4dc0ea4b81999e6b9374bc368dc91",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1300",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
     "apps/lunet2d/src/Lunet.Client/Views/CodeCompletionPopup.cs",
