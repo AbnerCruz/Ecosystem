@@ -13,7 +13,7 @@
   "branch": "doug/lunet-studios-barra-320-20261229",
   "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
   "commit": "34658851228371d713c80fc326bb903542bac15c",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1307",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
     "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
