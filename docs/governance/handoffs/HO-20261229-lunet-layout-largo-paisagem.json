@@ -3,12 +3,12 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-layout-largo-paisagem",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T19:52:33Z",
+  "timestamp": "2026-12-29T19:53:29Z",
   "agent": {
     "id": "cursor-doug-lunet-layout-largo",
     "kind": "ai-agent"
   },
-  "task_id": "LUNET-552",
+  "task_id": "LUNET-553",
   "component": "lunet2d",
   "state": "review",
   "branch": "doug/lunet-layout-largo-paisagem-20261229",
@@ -28,7 +28,8 @@
     "FATO: em paisagem baixa (~360–480 dp) um painel inferior de ~45% da altura (caminho compacto / Preview) ou chrome + suporte disputavam o editor; abaixo de 840 o contrato era drawer/folha e não podia mudar.",
     "INFERÊNCIA: em expandido, suporte deve ir à direita em paisagem/altura curta e embaixo em retrato, com colunas dimensionadas para o editor caber (≥ TextScaleHost.MinLogicalWidth quando possível).",
     "PROPOSTA entregue: ShortHeightMax=480; SupportBeside(width,height); Resize(width,height); ExplorerColumn + SupportColumn/SupportBottom; teclado em short collapsa suporte; compacto <840 intacto.",
-    "Testes headless WorkspaceWideLayoutTests: 320, 600, 800×400 (compacto/drawer), 840, 1200, 840×400 short, sem sobreposição e editor visível; nomes ExplorerNewFile/ExplorerNewMenu e WorkspaceTabBar preservados."
+    "Testes headless WorkspaceWideLayoutTests: 320, 600, 800×400 (compacto/drawer), 840, 1200, 840×400 short, sem sobreposição e editor visível; nomes ExplorerNewFile/ExplorerNewMenu e WorkspaceTabBar preservados.",
+    "task_id corrigido para LUNET-553: LUNET-552 já estava no handoff do PR #1304 (erros do Rodar)."
   ],
   "verification": [
     {
