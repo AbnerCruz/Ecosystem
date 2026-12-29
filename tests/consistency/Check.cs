@@ -1872,7 +1872,8 @@ static class IntegrationQueue
     static readonly string[] ReadyHandoffStates = ["review", "verifying", "done"];
     public static readonly string[] KnownRules = ["decision-record", "adr-decision", "trust-weakening", "json-keys", "schema-breaking", "capability-breaking", "manifest-structure"];
 
-    public sealed record Pr(int Number, bool Draft, bool CrossRepository, string HeadRef, string HeadSha, string[] Labels, string? StatusState, string? StatusDescription);
+    public sealed record Pr(int Number, bool Draft, bool CrossRepository, string HeadRef, string HeadSha, string[] Labels, string? StatusState, string? StatusDescription,
+        long OpenedAt = 0, long LastAttempt = 0);
     public sealed record Decision(string Action, int Pr, string Head, bool Authorized, bool More, string Reason, string Combined, string Criticality);
     public sealed record Status(string Result, string Main, string? Combined, string? Criticality);
 
@@ -1901,6 +1902,7 @@ static class IntegrationQueue
         if (!SameSha(st.Main, mainSha)) return ("evaluate", $"a main mudou desde a avaliação ({st.Main[..Math.Min(12, st.Main.Length)]})");
         return st.Result switch
         {
+            "pronto" when st.Main.Length != 40 || st.Main != mainSha => ("evaluate", "main abreviada exige nova avaliação"),
             "pronto" when st.Combined is not null && p.Labels.Contains(label) =>
                 ("land", "verde contra a main atual, aguardando o proprietário, com a label de autorização (o ator é conferido antes de integrar)"),
             "pronto" when st.Combined is not null => ("wait", "aguardando autorização do proprietário"),
@@ -1911,12 +1913,16 @@ static class IntegrationQueue
         };
     }
 
-    /// <summary>Escolhe um PR por execução: primeiro um 'land' (barato, destrava a fila), senão o 'evaluate' de menor número.</summary>
+    /// <summary>Um PR por execução. Land mantém precedência. A espera por avaliação
+    /// conta desde a abertura ou a última tentativa do PR, mesmo se o head mudou.</summary>
     public static Decision Plan(string mainSha, IReadOnlyList<Pr> prs, string label = DefaultLabel)
     {
         var needs = prs.OrderBy(p => p.Number).Select(p => (Pr: p, N: Need(p, mainSha, label))).ToList();
         var actionable = needs.Where(x => x.N.Action is "land" or "evaluate").ToList();
-        var chosen = actionable.Where(x => x.N.Action == "land").Concat(actionable.Where(x => x.N.Action == "evaluate")).FirstOrDefault();
+        var chosen = actionable.Where(x => x.N.Action == "land")
+            .Concat(actionable.Where(x => x.N.Action == "evaluate")
+                .OrderBy(x => Math.Max(x.Pr.OpenedAt, x.Pr.LastAttempt))
+                .ThenBy(x => x.Pr.Number)).FirstOrDefault();
         if (chosen.Pr is null) return new Decision("none", 0, "", false, false, "nenhum PR a avaliar ou integrar", "", "");
         var st = chosen.N.Action == "land" ? ParseStatus(chosen.Pr.StatusDescription) : null;
         return new Decision(chosen.N.Action, chosen.Pr.Number, chosen.Pr.HeadSha, chosen.Pr.Labels.Contains(label), actionable.Count > 1, chosen.N.Reason,
@@ -2364,7 +2370,9 @@ static class IntegrationQueue
                 p.TryGetProperty("crossRepository", out var cr) && cr.GetBoolean(), p.Str("headRef") ?? "", p.Str("headSha") ?? "",
                 [.. p.Arr("labels").Select(l => l.GetString() ?? "")],
                 p.TryGetProperty("status", out var s) && s.ValueKind == JsonValueKind.Object ? s.Str("state") : null,
-                p.TryGetProperty("status", out var s2) && s2.ValueKind == JsonValueKind.Object ? s2.Str("description") : null)).ToList();
+                p.TryGetProperty("status", out var s2) && s2.ValueKind == JsonValueKind.Object ? s2.Str("description") : null,
+                p.TryGetProperty("openedAt", out var opened) ? opened.GetInt64() : 0,
+                p.TryGetProperty("lastAttempt", out var attempted) ? attempted.GetInt64() : 0)).ToList();
             var dec = Plan(main, prs, Auth().Label);
             w.WriteLine($"action={dec.Action}"); w.WriteLine($"pr={(dec.Pr == 0 ? "" : dec.Pr)}"); w.WriteLine($"head={dec.Head}");
             w.WriteLine($"main={main}"); w.WriteLine($"authorized={(dec.Authorized ? "true" : "false")}"); w.WriteLine($"more={(dec.More ? "true" : "false")}");
@@ -3552,6 +3560,47 @@ static class SelfTest
     }
 
     /// <summary>Integrador automático (ADR-0015): plano por PR e portões do estado combinado.</summary>
+    internal static int QueueRotationTests()
+    {
+        int failures = 0;
+        void Check(bool ok, string name) { Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  fila: {name}"); if (!ok) failures++; }
+        static string Sha(int n) => n.ToString("x40");
+        var main = Sha(100);
+        var queue = Enumerable.Range(1, 5).Select(n =>
+            new IntegrationQueue.Pr(n, false, false, "work", Sha(n), [], null, null, n)).ToList();
+        var first = queue[0];
+        var second = queue[1];
+        var turns = new List<int>();
+        for (int i = 1; i <= 5; i++)
+        {
+            var d = IntegrationQueue.Plan(main, queue);
+            turns.Add(d.Pr);
+            int j = queue.FindIndex(p => p.Number == d.Pr);
+            if (j < 0 || d.Action != "evaluate" || d.Combined != "" || d.Head != queue[j].HeadSha) break;
+            var p = queue[j] with { LastAttempt = 100 + i };
+            if (d.Pr == 1) queue[j] = p with { HeadSha = Sha(10 + i) }; // envio durante a avaliação
+            else if (d.Pr == 2) queue[j] = p with { StatusDescription = $"falhou main={main} combined={Sha(20)} routine" };
+            else { queue.RemoveAt(j); main = Sha(100 + i); }
+        }
+        Check(turns.SequenceEqual([1, 2, 3, 4, 5]), "cinco candidatos, troca de head e avanços da main");
+        var late = first with { OpenedAt = 150, LastAttempt = 0 };
+        var waiting = second with { LastAttempt = 110 };
+        Check(IntegrationQueue.Plan(main, [late, waiting]).Pr == 2, "recém-aberto não ultrapassa quem espera");
+        Check(IntegrationQueue.Plan(main, [waiting, first with { LastAttempt = 110 }]).Pr == 1, "empate pelo número");
+        var ready = late with { Labels = ["integrar"], StatusDescription = $"pronto main={main} combined={Sha(42)} critical" };
+        var land = IntegrationQueue.Plan(main, [waiting, ready]);
+        Check(land is { Action: "land", Pr: 1, More: true } && land.Combined == Sha(42), "land exato antes da rotação");
+        var other = IntegrationQueue.Plan(Sha(999), [waiting, ready]);
+        Check(other is { Action: "evaluate", Pr: 2, Combined: "" }, "autorização não adianta avaliação em nova main");
+        var retry = IntegrationQueue.Plan(Sha(999), [ready]);
+        Check(retry is { Action: "evaluate", Combined: "" }, "sem reutilizar combinado obsoleto");
+        var shortBase = ready with { StatusDescription = $"pronto main={main[..12]} combined={Sha(42)} critical" };
+        Check(IntegrationQueue.Plan(main, [shortBase]) is { Action: "evaluate", Combined: "" }, "prefixo de main não permite land");
+        var held = ready with { StatusDescription = $"aguarda-checks main={main} combined={Sha(42)} critical" };
+        Check(IntegrationQueue.Plan(Sha(999), [held, waiting]) is { Pr: 2, More: false }, "checks pendentes não disputam a fila");
+        return failures;
+    }
+
     static int IntegrationQueueTests(string repoRoot)
     {
         var failures = 0;
@@ -3559,6 +3608,8 @@ static class SelfTest
         const string main = "aaaaaaaaaaaa0000000000000000000000000000", old = "bbbbbbbbbbbb0000000000000000000000000000", comb = "cccccccccccc0000000000000000000000000000";
         IntegrationQueue.Pr P(int n, string? st = null, string? desc = null, string[]? labels = null, bool draft = false, bool fork = false, string head = "agente") =>
             new(n, draft, fork, head, $"{n:D40}", labels ?? [], st, desc);
+
+        failures += QueueRotationTests();
 
         // --- fila ---
         var d = IntegrationQueue.Plan(main, [P(3), P(1, draft: true), P(2, fork: true), P(4, head: "dependabot/npm/x")]);

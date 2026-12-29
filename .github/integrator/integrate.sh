@@ -48,9 +48,16 @@ labels() { # labels <pr> <+add|-remove>...
   done
 }
 
+# Only GitHub timestamps from the integrator's own PR feedback survive a head change.
+# The comment body never supplies a timestamp, decision, label, SHA or authorization.
+feedback() {
+  gh api "repos/${repo}/issues/$1/comments?per_page=100" --paginate \
+    --jq '.[] | select(.user.login=="github-actions[bot]" and (.body | startswith("<!-- ecosystem-integration -->"))) | {id,updated_at}'
+}
+
 comment() { # comment <pr> <arquivo-com-corpo>: um único comentário do integrador por PR, atualizado a cada avaliação
   local body; body="$(printf '%s\n\n%s\n\n---\n_Integrador automático do Ecosystem (ADR-0015, ADD-0012) · [execução](%s)_\n' "$MARKER" "$(cat "$2")" "${RUN_URL:-}")"
-  local id; id="$(gh api "repos/${repo}/issues/$1/comments" --paginate --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | tail -n1)"
+  local id; id="$(feedback "$1" | jq -rs 'last.id // empty')"
   if [ -n "$id" ]; then gh api -X PATCH "repos/${repo}/issues/comments/${id}" -f body="$body" >/dev/null
   else gh api -X POST "repos/${repo}/issues/$1/comments" -f body="$body" >/dev/null; fi
 }
@@ -68,11 +75,16 @@ identity() { # bloco de rastreabilidade (visível ≠ precisa de autorização)
 
 collect() {
   local main; main="$(git rev-parse HEAD)"
-  local prs; prs="$(gh pr list --repo "$repo" --state open --limit 100 --json number,isDraft,isCrossRepository,headRefName,headRefOid,labels)"
+  local prs; prs="$(gh pr list --repo "$repo" --state open --limit 100 --json number,isDraft,isCrossRepository,headRefName,headRefOid,labels,createdAt)"
   local items="[]"
   while read -r pr; do
     [ -z "$pr" ] && continue
-    local sha st
+    local sha st last
+    # Keep fairness per PR across pushes. Do not borrow a previous head's status.
+    last=0
+    if jq -e '(.isDraft or .isCrossRepository or (.headRefName | startswith("dependabot/"))) | not' <<<"$pr" >/dev/null; then
+      last="$(feedback "$(jq -r .number <<<"$pr")" | jq -s 'map(.updated_at | fromdateiso8601) | max // 0')"
+    fi
     sha="$(jq -r '.headRefOid' <<<"$pr")"
     st="$(gh api "repos/${repo}/commits/${sha}/status" --jq "[.statuses[] | select(.context==\"${CONTEXT}\")][0] // null")"
     # Requeue only when this head's checks turn green. Leave the stored status intact
@@ -86,9 +98,11 @@ collect() {
     printf '%s' "$reviews" > /tmp/owner-reviews.json
     if python3 .github/integrator/lifecycle.py authorize --reviews /tmp/owner-reviews.json --owner "$owner" --head "$sha" | grep -qx authorized=true; then ready=true; fi
     pr="$(jq --arg label "$LABEL" --argjson ready "$ready" '.labels = ([.labels[] | select(.name != $label)] + (if $ready then [{name:$label}] else [] end))' <<<"$pr")"
-    items="$(jq -c --argjson pr "$pr" --argjson st "${st:-null}" '. + [{
+    items="$(jq -c --argjson pr "$pr" --argjson st "${st:-null}" --argjson last "$last" '. + [{
       number: $pr.number, draft: $pr.isDraft, crossRepository: $pr.isCrossRepository, headRef: $pr.headRefName,
       headSha: $pr.headRefOid, labels: [$pr.labels[].name],
+      openedAt: ($pr.createdAt | fromdateiso8601),
+      lastAttempt: ([$last, (if $st.creator.login == "github-actions[bot]" then ($st.created_at | fromdateiso8601) else 0 end)] | max),
       status: (if $st == null then null else {state: $st.state, description: $st.description} end) }]' <<<"$items")"
   done < <(jq -c '.[]' <<<"$prs")
   jq -n --arg main "$main" --argjson prs "$items" '{main: $main, prs: $prs}'
@@ -275,6 +289,8 @@ land() {
   local body=/tmp/comment.md
   if ! guard_pr_head; then
     status "$HEAD_SHA" success obsoleto "$MAIN" "$COMBINED" "$CRITICALITY" "o PR mudou depois do teste; o head novo é avaliado"
+    { echo "**Avaliação obsoleta.** O PR mudou durante os checks."; echo; identity; } > "$body"
+    comment "$PR" "$body"
     redispatch; return 0
   fi
   if ! guard_combined; then
@@ -294,7 +310,8 @@ land() {
   fi
   if ! guard_all_checks; then
     status "$HEAD_SHA" pending aguarda-checks "$MAIN" "$COMBINED" "$CRITICALITY" "checks adicionais do head pendentes ou falhos"
-    echo "Checks adicionais pendentes/falhos; a main não avança. A conclusão do CI ou o agendamento reavalia."
+    { echo "**Aguardando checks do head.** A fila continua nos outros PRs."; echo; identity; } > "$body"
+    comment "$PR" "$body"
     [ "${MORE}" = "true" ] && redispatch
     return 0
   fi
