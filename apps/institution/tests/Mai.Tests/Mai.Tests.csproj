@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <Import Project="$(EcoIdentityVerifiedProps)" />
+  <ItemGroup>
+    <Compile Include="../../src/Mai.Local/LocalStart.cs" Link="LocalStart.cs" />
+    <Compile Include="../../src/Mai.Local/LocalResources.cs" Link="LocalResources.cs" />
+    <Compile Include="../../src/Mai.Local/LocalReview.cs" Link="LocalReview.cs" />
+    <Compile Include="../../src/Mai.Local/LocalRestrictions.cs" Link="LocalRestrictions.cs" />
+    <Compile Include="../../src/Mai.Local/LocalManagement.cs" Link="LocalManagement.cs" />
+    <Compile Include="../../src/Mai.Local/LocalOrganization.cs" Link="LocalOrganization.cs" />
+    <Compile Include="../../src/Mai.Local/LocalFiles.cs" Link="LocalFiles.cs" />
+    <Compile Include="../../src/Mai.Local/LocalQueue.cs" Link="LocalQueue.cs" />
+    <Compile Include="../../src/Mai.Local/LocalReplies.cs" Link="LocalReplies.cs" />
+    <ProjectReference Include="../../src/Mai.Client/Mai.Client.csproj" />
+    <ProjectReference Include="../../src/Institution.Core/Institution.Core.csproj" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.3" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../src/Institution.Server/ContextQuery.cs" Link="ContextQuery.cs" />
+    <Compile Include="../../src/Institution.Server/ContextHttpHandler.cs" Link="ContextHttpHandler.cs" />
+  </ItemGroup>
+</Project>

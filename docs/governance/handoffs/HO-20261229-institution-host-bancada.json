@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-host-bancada",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T20:12:13Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-host-bancada-20261229",
+  "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Mai.Android/AndroidManifest.xml",
+    "apps/institution/src/Mai.Android/AndroidRefreshStore.cs",
+    "apps/institution/src/Mai.Android/DeviceAccount.cs",
+    "apps/institution/src/Mai.Android/Mai.Android.csproj",
+    "apps/institution/src/Mai.Android/MaiAccount.props",
+    "apps/institution/src/Mai.Android/MainActivity.cs",
+    "apps/institution/src/Mai.Android/packages.lock.json",
+    "apps/institution/src/Mai.Local/LocalFiles.cs",
+    "apps/institution/src/Mai.Local/LocalManagement.cs",
+    "apps/institution/src/Mai.Local/LocalOrganization.cs",
+    "apps/institution/src/Mai.Local/LocalQueue.cs",
+    "apps/institution/src/Mai.Local/LocalReplies.cs",
+    "apps/institution/src/Mai.Local/LocalResources.cs",
+    "apps/institution/src/Mai.Local/LocalRestrictions.cs",
+    "apps/institution/src/Mai.Local/LocalReview.cs",
+    "apps/institution/src/Mai.Local/LocalStart.cs",
+    "apps/institution/tests/Mai.Tests/ContextDomainChecks.cs",
+    "apps/institution/tests/Mai.Tests/ContextHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/ContextReadChecks.cs",
+    "apps/institution/tests/Mai.Tests/Deliveries.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/Institution.Core.lock.json",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
+    "apps/institution/tests/Mai.Tests/Management.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "apps/institution/tests/Mai.Tests/Restrictions.cs",
+    "apps/institution/tests/Mai.Tests/packages.lock.json",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/README.md",
+    "apps/institution/ROADMAP.md",
+    "docs/eco/README.md",
+    "ecosystem.json",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/tests/Institution.Tests/MissionDispatchTests.cs",
+    "apps/institution/src/Mai.Client/Drafts.cs",
+    "apps/institution/src/Mai.Client/MissionFile.cs",
+    "apps/institution/src/Mai.Client/OrganizationView.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "docs/governance/handoffs/HO-20261229-institution-host-bancada.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Host Android inativo, recuperação de trabalho no domínio, anexos pessoais e testes de limites de autoridade. Nenhuma ativação de serviço, mudança de chave, release ou exposição de dados."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Recortes 04, 05, 06, 65 e 66 do checkpoint b2ae87ba3a94848a8e3aa1861aa41687cd162159; 38 arquivos líquidos conferidos e base atual compatível. Host Android, bancada, identidade canônica institution e documentação, correção de despacho e anexos contextuais. Handoffs históricos excluídos da fila."
+  ],
+  "verification": [
+    {
+      "check": "Integridade do pacote e base",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-256 e blobs Git de todas as versões conferidos; a projeção líquido-incremental respeitou base_blob e dependências de #1298, #1299, #1303. Program.cs do 66 sucede 05."
+    },
+    {
+      "check": "Compilação local host Android",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Codex compilou a edição Account ARM64 (Compile) em dd3cbfe5; b2ae87ba compilou Android ARM64 sem erros ou avisos, sem APK oficial. Evidência local do candidato, não CI remoto."
+    },
+    {
+      "check": "Despacho e continuidade",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "e6b99024: quatro testes focais no SQLite real, reinício, retomada, reatribuição e desativação; nenhum provedor chamado."
+    },
+    {
+      "check": "Anexo pessoal",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "b2ae87ba: jornada 360 dp, reabertura, isolamento, cancelamento e revogação; arquivo temporário real; sem escrita no cofre Numa ou dispositivo físico."
+    },
+    {
+      "check": "CI combinado",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Integrador oficial; o CI existente compila o Android histórico e não substitui a prova local da Mai nova."
+    }
+  ],
+  "known_issues": [
+    "Perfil da Conta Abi inativo, rota de gestão não registrada, não há provedor configurado ou APK oficial; nenhum teste físico nem autenticação remota.",
+    "A escrita no cofre Numa exige capacidade própria autorizada. Os recortes 67 e posteriores estão em desenvolvimento e fora deste lote."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar somente pela via oficial governada (github.token); sem release legado ou merge direto. Seguir lotes 67–70, 71–74 e correções posteriores. Ativação e publicação dependem de decisão operacional distinta."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Compilação e bancada delimitadas; nenhum aceite em aparelho ou produção inferido."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-host-e-bancada",
+      "status": "product-specific",
+      "rationale": "Host, bancada e domínio no produto institution, sem criar serviço compartilhado."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional: cinco hard budgets do GitHub US$0 e Usage blocked reconfirmados às 20h10 UTC."
+}

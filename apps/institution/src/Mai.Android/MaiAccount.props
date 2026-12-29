@@ -1,0 +1,10 @@
+<Project>
+  <!-- Explicit, inactive account edition. The historical beta is a different application. -->
+  <PropertyGroup Condition="'$(MaiEdition)' == 'Account'">
+    <Product>institution</Product>
+    <ApplicationId>com.abicruz.mai</ApplicationId>
+    <ApplicationTitle>Mai</ApplicationTitle>
+    <MaiVersionPrefix>institution-account-v</MaiVersionPrefix>
+    <DefineConstants>$(DefineConstants);MAI_ACCOUNT_EDITION</DefineConstants>
+  </PropertyGroup>
+</Project>
