@@ -34,3 +34,7 @@ Depois da implantação autorizada, para uma versão futura, o preparador execut
     python3 -ISB tools/numa-return/transport.py "$EXPIRACAO_UNIX"
 
 A saída são exatamente os dois campos públicos da intenção. Revisar e fixar os valores em docs/distribution/numa-next.json junto à versão, prazo, perfis e predecessor pelo rito vigente. O comando não grava, não despacha e não admite a versão. Em STOP não substituir destinatários, não aceitar um redirecionamento nem alterar a validade. O fluxo permanece inativo até a confirmação operacional do ADR-0065.
+
+### Recuperação específica da edição 2.0.3
+
+Aplicar a DEC-0087 somente após conciliação privada. O par anterior e os registros de 2000087 são históricos. A intenção original não pode ser reenviada. A proposta de 2000088 exige o predecessor exato, a fonte integrada vigente, novos destinatários, artefatos e ticket. Manter a admissão suspensa durante a troca dos verificadores e dos pins. A decisão de reemitir não aprova o APK. Em caso de outra interrupção, parar e preservar a evidência.

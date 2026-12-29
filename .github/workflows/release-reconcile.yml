@@ -67,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f ../../docs/distribution/numa-next.json || exit 0
-          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq 'e8178462fde322ddc12dcde14c1ab6d47158315b8ebfcda6c89bd96bd621a0e7  -'
+          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq '66822821e6582574cbcc322741d84245b0c91d0bb6d94afd2dbce939d0edab11  -'
           python3 -ISB dispatch.py
       - if: steps.dispatch.outputs.receipt != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
