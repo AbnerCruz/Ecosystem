@@ -87,7 +87,8 @@ public sealed class TileStudioView : UserControl, ISaveable
     private readonly StackPanel _layers = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _context = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly ScrollViewer _contextRow;
+    private readonly StudioToolStrip _contextRow;
+    private readonly StudioToolStrip _toolsRow;
     private bool _terrainTool, _layerMenu, _confirmRemove;
     private string? _message;
     private readonly TextBlock _info = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
@@ -137,11 +138,12 @@ public sealed class TileStudioView : UserControl, ISaveable
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
-        _contextRow = Row(_context);
+        _contextRow = new StudioToolStrip(Row(_context), _context);
+        _toolsRow = new StudioToolStrip(new Border { Child = _tools, Padding = new Thickness(0, 0, 0, LunetTokens.Space.Xs) }, _tools);
         var bottom = new StackPanel
         {
             Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Children = { Row(_layers), _contextRow, Row(_tiles), new Border { Child = _tools, Padding = new Thickness(0, 0, 0, LunetTokens.Space.Xs) } },
+            Children = { Row(_layers), _contextRow, Row(_tiles), _toolsRow },
         };
         var root = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
@@ -446,6 +448,7 @@ public sealed class TileStudioView : UserControl, ISaveable
             _tiles.Children.Add(b);
         }
 
+        _toolsRow.Reset();
         _tools.Children.Clear();
         void Tool(string icon, string label, bool selected, Action act, string name)
         {
@@ -483,6 +486,7 @@ public sealed class TileStudioView : UserControl, ISaveable
     /// <summary>The row above the tiles: the layer's options, or the terrain's, depending on what is open.</summary>
     private void BuildContext()
     {
+        _contextRow.Reset();
         _context.Children.Clear();
         Button Chip(string label, Action act, string name, bool on = false)
         {
@@ -517,6 +521,8 @@ public sealed class TileStudioView : UserControl, ISaveable
                 else RemoveLayer();
             }, "LayerRemove");
             if (_confirmRemove) remove.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            else remove.Classes.Add(StudioToolStrip.KeepOpenClass);
+            StudioToolStrip.Destructive(remove);
         }
         else if (_terrainTool)
         {

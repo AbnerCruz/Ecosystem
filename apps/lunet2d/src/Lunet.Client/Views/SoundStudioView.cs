@@ -105,6 +105,7 @@ public sealed class SoundStudioView : UserControl, ISaveable
         vary.Name = "Vary";
         var actions = new Avalonia.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(LunetTokens.Space.S), Children = { again, vary, play } };
         foreach (var child in actions.Children.OfType<Button>()) { child.Margin = new Thickness(LunetTokens.Space.Xxs); child.HorizontalAlignment = HorizontalAlignment.Stretch; }
+        StudioToolStrip.FitGrid(this, actions);
         var bottom = new Border { Child = actions, Background = LunetTokens.Brush(LunetTokens.Color.Surface), BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 1, 0, 0) };
 
         var root = new DockPanel();

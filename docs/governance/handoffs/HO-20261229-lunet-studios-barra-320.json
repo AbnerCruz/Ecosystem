@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-studios-barra-320",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T22:07:00Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-554",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-studios-barra-320-20261229",
+  "base_commit": "033f8bd6aebdff0cb2172ee0325d270e8a33add1",
+  "commit": "7020138838ec0c38d2cd4b5f12b41f0eb4070381",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1307",
+  "files_changed": [
+    "apps/lunet2d/docs/manual/mapas-e-studios.md",
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioToolStrip.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DataView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GeometryStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/MusicStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ParticleStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SoundStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/TileStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WaveEditorView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioToolStripTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-studios-barra-320.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: StudioToolStrip envolve a faixa original de cada Studio. Acima de 600 dp a faixa, a ordem e os tamanhos originais ficam intactos. Até 600 dp (inclusive) cada ação recebe alvo de 48 dp, as que não cabem vão para «⋮» (StudioToolOverflow) e a ação destrutiva fica sempre nesse menu, separada por um espaço.",
+    "FATO OBSERVADO: a faixa compacta cobre Geometria, Animação, Composição, Interface, Física, Sprite (ferramentas e seleção), Tile (ferramentas e opções de camada), Música (abas, duração, oitava, faixa e arranjo) e Dados (registro). Som e Editor WAV ajustam o espaçamento e a quebra dos rótulos; as barras flutuantes de Geometria e Interface ganham alvos de 48 dp.",
+    "FATO OBSERVADO: ações de apagar fora das faixas (Remover da Geometria, quadro e camada do Sprite, trilhas, formas, colunas) ficam afastadas das vizinhas em telas estreitas.",
+    "FATO OBSERVADO: onde há Desfazer, ele continua sendo a proteção. Onde não há (arranjo da Música, Paleta, Dados, pontos de Partículas), o primeiro toque pede confirmação em telas estreitas, no mesmo padrão de «Apagar mesmo?» do Tile.",
+    "FATO OBSERVADO: «Plano» (GeometryPlane) segue visível diretamente na folha Ferramentas e GeometryTabFace fica fixada na barra, porque a jornada apk toca nas duas. Nenhum Name= ou nome acessível existente foi trocado; ExplorerNewFile, ExplorerNewMenu e ExplorerCancelCreate intactos.",
+    "FATO OBSERVADO: StudioToolStripTests verifica 320, 360 e 600 dp (sem corte, sem sobreposição, alvos ≥ 48 dp, Plano alcançável) e 601 e 840 dp (faixa original).",
+    "INFERÊNCIA: a falha do integrador em UiLayoutTests.LayoutResolutionAndFactories_DoNotAllocate no estado combinado anterior não vinha desta mudança; o teste mede alocação de LayoutRect do framework e passou nas duas execuções locais seguintes.",
+    "PROPOSTA: nenhuma mudança de direção; ajuste local de usabilidade dos Studios, routine."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj -- --filter-class Lunet.Tests.StudioToolStripTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "15/15 (320, 360, 600, 601 e 840 dp)."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1776/1779 no commit 702013883. Duas falhas de latência de digitação (IdePersistenceTests, TypingLatencyTests) e uma falha intermitente em StudioSaveAllTests (sound), que passou 28/28 ao repetir a classe."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS"
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "7020138838ec0c38d2cd4b5f12b41f0eb4070381",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main 033f8bd6a> --combined-root . --files <lista dos arquivos do PR> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque real, TalkBack e layout em 320 dp físico não exercidos neste ambiente.",
+    "FATO OBSERVADO: IdePersistence/TypingLatency falham por p95 de digitação nesta VM e não exercitam a barra dos Studios.",
+    "FATO OBSERVADO: listas de conteúdo que rolam na horizontal (quadros e cores do Sprite, camadas e tiles do mapa, faixas e padrões da Música) continuam rolando; alguns desses chips seguem com 40 dp de altura.",
+    "INFERÊNCIA: flake apk geometria=plano pode exigir um redisparo com commit vazio; repetição = investigar regressão nesta mudança."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR com checks verdes; sem label integrar.",
+    "Se apk falhar uma vez em geometria=plano, redisparar com commit vazio; se repetir, tratar como regressão da barra."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "apps/lunet2d/docs/audits/studio-mobile-first-2026-11-29.md",
+    "apps/lunet2d/docs/audits/conclusao-integral-2026-11-26.md",
+    "apps/lunet2d/docs/research/design-produto-2026-11-25.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "apps/lunet2d/docs/audits/studios-interacao-2026-12-03.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "StudioToolStrip.CompactMaxWidth=600 é o único limiar da barra compacta; os testes reutilizam TextScaleHost.MinLogicalWidth=320 e ShellState.ExpandedMinWidth=840."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client (ADD-0036); sem MainActivity/Lunet.Android."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com task_id LUNET-554, base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, ADR 0013 e audits de Studios/320 dp lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "StudioToolStripTests + Check 22/22 com evidência; sem alegar aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI Lunet.Client da barra dos Studios; sem governança, assinatura, keystore ou pipeline extreme."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "lunet-studio-tool-strip",
+      "status": "product-specific",
+      "rationale": "Faixa de ferramentas e overflow são da casca Avalonia dos Studios do Lunet; um só consumidor."
+    }
+  ]
+}

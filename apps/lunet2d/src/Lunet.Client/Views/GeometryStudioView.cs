@@ -120,7 +120,7 @@ public sealed class GeometryStudioView : UserControl, ISaveable
             var m = mode;
             var tool = StudioKit.Tool(icon, label, () => { _mode = m; RefreshTools(); _sheet.Open("Ferramentas"); _overlay.InvalidateVisual(); }, "GeometryTab" + mode);
             _modeTools[mode] = tool;
-            if (mode == SelectionMode.Face) FaceTab = tool;
+            if (mode == SelectionMode.Face) FaceTab = StudioToolStrip.Pin(tool);
             modes.Add(tool);
         }
         var strip = StudioKit.Strip(modes.ToArray());
@@ -173,6 +173,13 @@ public sealed class GeometryStudioView : UserControl, ISaveable
         // The model view keeps its size: the sheet floats over the bottom, the camera's aspect never changes under the finger.
         root.Children.Add(new Panel { Children = { _viewport, floating, _notice, bottom } });
         root.SizeChanged += (_, change) => _sheet.OpenHeight = Math.Clamp(change.NewSize.Height * 0.4, 200, 380);
+        root.SizeChanged += (_, change) =>
+        {
+            bool compact = change.NewSize.Width <= StudioToolStrip.CompactMaxWidth;
+            foreach (var b in views.Children.OfType<Button>()) b.MinWidth = compact ? LunetTokens.MinTouch : 44;
+            _perspectiveButton.MinWidth = compact ? LunetTokens.MinTouch : 52;
+            floating.Margin = new Thickness(compact ? LunetTokens.Space.Xxs : LunetTokens.Space.S);
+        };
         Content = root;
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         _sheet.Expanded = true;
@@ -315,7 +322,7 @@ public sealed class GeometryStudioView : UserControl, ISaveable
         var transform = new WrapPanel { ItemHeight = 48 };
         transform.Children.Add(Action("Duplicar", () => Apply(() => Select(_edit.Duplicate(obj.Id, false)))));
         transform.Children.Add(Action("Instanciar", () => Apply(() => Select(_edit.Duplicate(obj.Id, true)))));
-        transform.Children.Add(Action("Remover", () => Apply(() => { _edit.RemoveObject(obj.Id); _object = null; })));
+        transform.Children.Add(StudioToolStrip.Apart(this, Action("Remover", () => Apply(() => { _edit.RemoveObject(obj.Id); _object = null; }))));
         var groups = Document.Objects.Where(o => o.Mesh is null && o.Id != obj.Id).ToArray();
         var parent = new ComboBox { PlaceholderText = "Grupo pai", ItemsSource = new[] { "Sem grupo" }.Concat(groups.Select(g => g.Name)).ToArray() };
         parent.SelectionChanged += (_, _) =>
@@ -359,7 +366,7 @@ public sealed class GeometryStudioView : UserControl, ISaveable
         }));
         if (_mode == SelectionMode.Vertex)
         {
-            actions.Children.Add(Action("Remover vértices", () => Apply(() => { _edit.RemoveVertices(obj.Id, _vertices); _vertices.Clear(); })));
+            actions.Children.Add(StudioToolStrip.Apart(this, Action("Remover vértices", () => Apply(() => { _edit.RemoveVertices(obj.Id, _vertices); _vertices.Clear(); }))));
             actions.Children.Add(Action("Criar face", () => Apply(() =>
             {
                 if (_vertices.Count != 3) throw new InvalidDataException("Selecione três vértices na ordem desejada.");
@@ -415,7 +422,7 @@ public sealed class GeometryStudioView : UserControl, ISaveable
             _overlay.InvalidateVisual();
         }));
         actions.Children.Add(Action("Subdividir", () => Apply(() => _edit.Subdivide(obj.Id, _faces))));
-        actions.Children.Add(Action("Remover faces", () => Apply(() => { _edit.RemoveFaces(obj.Id, _faces); _faces.Clear(); })));
+        actions.Children.Add(StudioToolStrip.Apart(this, Action("Remover faces", () => Apply(() => { _edit.RemoveFaces(obj.Id, _faces); _faces.Clear(); }))));
         _tools.Children.Add(actions);
         _tools.Children.Add(ChoiceRow("Face", mesh.Faces.Select((f, i) => (f.Id, $"Face {i + 1}")).ToArray(),
             id => { Toggle(_faces, id); RefreshTools(); _overlay.InvalidateVisual(); }));

@@ -516,6 +516,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
             var remove = LunetUi.IconButton(LunetIcons.Trash, "Apagar " + fixture.Id,
                 () => Modify(text => PhysicsPreviewSession.RemoveShape(text, info.Id, f.Id)), LunetTokens.Color.TextSecondary);
             var row = new DockPanel { MinHeight = LunetTokens.MinTouch };
+            StudioToolStrip.Apart(this, remove, last: true);
             DockPanel.SetDock(remove, Dock.Right);
             DockPanel.SetDock(sensor, Dock.Right);
             row.Children.Add(remove);
