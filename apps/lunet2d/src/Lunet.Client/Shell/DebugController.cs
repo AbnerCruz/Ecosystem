@@ -6,7 +6,7 @@ using Lunet.Runtime.Debugging;
 
 namespace Lunet.Client.Shell;
 
-/// <summary>Frame da pilha na pausa atual (MVP: um frame por stop do depurador embutido).</summary>
+/// <summary>Frame da pilha na pausa atual.</summary>
 public sealed record DebugStackFrame(int Id, string Name, string File, int Line, int Column);
 
 /// <summary>Variável local visível na pausa atual.</summary>
@@ -18,18 +18,18 @@ public enum DebugUiState { Idle, Compiling, Running, Stopped, Faulted, Ended }
 /// <summary>
 /// Ponte UI ↔ <see cref="DebugSession"/> (L3c-2 / LUN-R05). Compila com instrumentação via
 /// <see cref="WorkspaceSession.StartDebug"/>, controla Continuar/Próximo/Entrar/Sair/Pausar/Parar
-/// e nunca bloqueia a thread da UI — a execução fica na worker da sessão.
+/// e nunca bloqueia a thread da UI: compilação, execução e encerramento ficam fora dela.
 /// </summary>
 public sealed class DebugController : IDisposable
 {
     private readonly WorkspaceSession _workspace;
     private readonly object _gate = new();
-    private readonly Dictionary<string, List<int>> _breakpoints = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _launchGate = new();
+    private readonly Dictionary<string, int[]> _breakpoints = new(StringComparer.OrdinalIgnoreCase);
     private DebugSession? _session;
-    private CancellationTokenSource? _watchCts;
+    private Task _teardown = Task.CompletedTask;
+    private int _generation;
     private int _seq = 20;
-    /// <summary>Incrementado a cada resume para o watcher não ficar preso se o próximo stop for imediato.</summary>
-    private int _stopEpoch;
     private bool _disposed;
 
     public DebugController(WorkspaceSession workspace) => _workspace = workspace;
@@ -44,219 +44,256 @@ public sealed class DebugController : IDisposable
     public bool IsStopped => State == DebugUiState.Stopped;
     public bool IsActive => State is DebugUiState.Running or DebugUiState.Stopped or DebugUiState.Compiling;
 
-    /// <summary>Raised after any observable change (já no dispatcher da UI quando disponível).</summary>
+    /// <summary>Conclui quando a última sessão encerrada terminou de ser descartada.</summary>
+    public Task Teardown { get { lock (_gate) return _teardown; } }
+
+    /// <summary>Raised after any observable change, possibly from a background thread.</summary>
     public event Action? Changed;
 
     /// <summary>Registra breakpoints programáticos (parte A). Margem do editor fica para a parte B.</summary>
     public void SetBreakpoints(string sourcePath, IEnumerable<int> lines)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        var path = sourcePath.Replace('\\', '/');
+        var set = lines.Where(l => l > 0).Distinct().OrderBy(l => l).ToArray();
         lock (_gate)
-            _breakpoints[sourcePath.Replace('\\', '/')] = lines.Where(l => l > 0).Distinct().OrderBy(l => l).ToList();
+        {
+            _breakpoints[path] = set;
+            var args = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = set });
+            _session?.Handle(new DapRequest(DapRequests.SetBreakpoints, ++_seq, args));
+        }
     }
 
     public void ClearBreakpoints()
     {
-        lock (_gate) _breakpoints.Clear();
+        lock (_gate)
+        {
+            foreach (var path in _breakpoints.Keys)
+            {
+                var args = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = Array.Empty<int>() });
+                _session?.Handle(new DapRequest(DapRequests.SetBreakpoints, ++_seq, args));
+            }
+            _breakpoints.Clear();
+        }
     }
 
-    /// <summary>Compila instrumentado e inicia a sessão. Retorna false quando falha (veja <see cref="Message"/>).</summary>
-    public bool Start(string? typeName = null, string methodName = "Run")
+    /// <summary>Inicia a depuração fora da thread chamadora. A tarefa termina quando a sessão foi lançada ou falhou.</summary>
+    public Task<bool> StartAsync(string? typeName = null, string methodName = "Run")
     {
-        if (_workspace.Project is null)
+        int generation;
+        lock (_gate)
         {
-            SetState(DebugUiState.Idle, "Abra um jogo antes de depurar.");
-            return false;
+            if (_disposed) return Task.FromResult(false);
+            Detach();
+            generation = ++_generation;
+            if (_workspace.Project is null)
+            {
+                Set(DebugUiState.Idle, "Abra um jogo antes de depurar.");
+                generation = -1;
+            }
+            else Set(DebugUiState.Compiling, "Compilando com instrumentação…");
         }
+        Notify();
+        if (generation < 0) return Task.FromResult(false);
+        var project = _workspace.Project;
+        return Task.Run(() => Launch(generation, project, typeName, methodName));
+    }
 
-        StopInternal(resetSink: true);
-        SetState(DebugUiState.Compiling, "Compilando com instrumentação…");
+    /// <summary>Versão síncrona de <see cref="StartAsync"/> para hosts sem UI e testes.</summary>
+    public bool Start(string? typeName = null, string methodName = "Run") =>
+        StartAsync(typeName, methodName).GetAwaiter().GetResult();
+
+    private bool Launch(int generation, Lunet.Core.LunetProject? project, string? typeName, string methodName)
+    {
+        lock (_launchGate) return LaunchCore(generation, project, typeName, methodName);
+    }
+
+    private bool LaunchCore(int generation, Lunet.Core.LunetProject? project, string? typeName, string methodName)
+    {
+        Task previous;
+        lock (_gate) previous = _teardown;
+        previous.Wait();
 
         Dictionary<string, IReadOnlyList<int>> bps;
         lock (_gate)
-            bps = _breakpoints.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
+        {
+            if (generation != _generation) return false;
+            bps = _breakpoints.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value, StringComparer.OrdinalIgnoreCase);
+        }
 
-        DebugStartResult result;
+        DebugStartResult? result = null;
+        string? failure = null;
         try
         {
+            if (!ReferenceEquals(_workspace.Project, project)) throw new InvalidOperationException("o jogo aberto mudou.");
             result = _workspace.StartDebug(typeName, methodName, bps.Count == 0 ? null : bps);
         }
-        catch (Exception ex)
+        catch (Exception ex) { failure = "Falha ao iniciar a depuração: " + ex.Message; }
+
+        bool started;
+        lock (_gate)
         {
-            SetState(DebugUiState.Faulted, "Falha ao iniciar a depuração: " + ex.Message);
-            return false;
+            if (generation != _generation)
+            {
+                if (result?.Session is { } stale) Release(stale);
+                return false;
+            }
+            LastCompile = result?.Compile;
+            TypeName = result?.TypeName;
+            MethodName = result?.MethodName;
+            started = result?.Session is not null;
+            if (result?.Session is { } session)
+            {
+                _session = session;
+                Set(DebugUiState.Running, MethodName is null ? $"Depurando {TypeName}" : $"Depurando {TypeName}.{MethodName}");
+                new Thread(() => Watch(session)) { IsBackground = true, Name = "lunet-debug-ui-watch" }.Start();
+            }
+            else Set(DebugUiState.Faulted, failure ?? result?.Error ?? "Não foi possível iniciar a sessão.");
         }
-
-        LastCompile = result.Compile;
-        TypeName = result.TypeName;
-        MethodName = result.MethodName;
-
-        if (result.Session is null)
-        {
-            var detail = result.Error
-                ?? (result.Compile.Success ? "Não foi possível iniciar a sessão." : string.Join("\n", result.Compile.Diagnostics.Select(d => d.Message)));
-            SetState(DebugUiState.Faulted, detail);
-            return false;
-        }
-
-        _session = result.Session;
-        SetState(DebugUiState.Running, $"Depurando {result.TypeName}.{result.MethodName}");
-        StartWatcher(result.Session);
-        return true;
+        Notify();
+        return started;
     }
 
     public void Continue() => Resume(DapRequests.Continue);
     public void Next() => Resume(DapRequests.Next);
     public void StepIn() => Resume(DapRequests.StepIn);
-    /// <summary>MVP de um frame: Sair equivale a Próximo (pilha unitária do depurador embutido).</summary>
-    public void StepOut() => Resume(DapRequests.Next);
+    public void StepOut() => Resume(DapRequests.StepOut);
 
     public void Pause()
     {
-        var session = _session;
-        if (session is null || !session.IsRunning) return;
-        session.Handle(new DapRequest(DapRequests.Pause, NextSeq()));
+        lock (_gate)
+        {
+            if (_session is not { IsRunning: true } session || session.IsStopped) return;
+            session.Handle(new DapRequest(DapRequests.Pause, ++_seq));
+            Message = "Pausando no próximo passo…";
+        }
         Notify();
     }
 
-    public void Stop() => StopInternal(resetSink: true);
+    /// <summary>Encerra a sessão sem esperar a worker; <see cref="DebugProbe.Sink"/> é limpo na hora.</summary>
+    public void Stop()
+    {
+        lock (_gate)
+        {
+            if (!IsActive && _session is null) return;
+            _generation++;
+            Detach();
+            Set(DebugUiState.Ended, "Depuração interrompida.");
+        }
+        Notify();
+    }
 
-    /// <summary>Abre o arquivo:linha do frame (callback da view via shell).</summary>
-    public DebugStackFrame? FrameAt(int index) =>
-        index >= 0 && index < StackFrames.Count ? StackFrames[index] : null;
+    /// <summary>Volta ao estado inicial ao trocar de jogo.</summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            _generation++;
+            Detach();
+            _breakpoints.Clear();
+            LastCompile = null;
+            TypeName = MethodName = null;
+            Set(DebugUiState.Idle, null);
+        }
+        Notify();
+    }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        StopInternal(resetSink: true);
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _generation++;
+            Detach();
+            Set(DebugUiState.Idle, null);
+        }
     }
 
     private void Resume(string command)
     {
-        var session = _session;
-        if (session is null || !session.IsStopped) return;
-        ClearSnapshot();
-        SetState(DebugUiState.Running, null);
-        // Antes do Handle: se o próximo probe pausar na hora, o watcher sai do wait deste stop.
-        Interlocked.Increment(ref _stopEpoch);
-        session.Handle(new DapRequest(command, NextSeq()));
+        lock (_gate)
+        {
+            if (_session is not { IsStopped: true } session || State != DebugUiState.Stopped) return;
+            ClearSnapshot();
+            Set(DebugUiState.Running, "Em execução");
+            session.Handle(new DapRequest(command, ++_seq));
+        }
         Notify();
     }
 
-    private void StartWatcher(DebugSession session)
+    private void Watch(DebugSession session)
     {
-        _watchCts?.Cancel();
-        _watchCts?.Dispose();
-        _watchCts = new CancellationTokenSource();
-        var token = _watchCts.Token;
-        var thread = new Thread(() => Watch(session, token))
+        while (true)
         {
-            IsBackground = true,
-            Name = "lunet-debug-ui-watch",
-        };
-        thread.Start();
-    }
-
-    private void Watch(DebugSession session, CancellationToken token)
-    {
-        try
-        {
-            while (!token.IsCancellationRequested)
+            var changed = false;
+            var done = false;
+            lock (_gate)
             {
-                if (session.WaitUntilStopped(TimeSpan.FromMilliseconds(200)))
+                if (!ReferenceEquals(_session, session)) return;
+                if (session.IsStopped)
                 {
-                    if (token.IsCancellationRequested) return;
-                    var epoch = Volatile.Read(ref _stopEpoch);
-                    RefreshSnapshot(session);
-                    SetState(DebugUiState.Stopped, MessageForStop(session));
-                    while (!token.IsCancellationRequested
-                           && session.IsStopped
-                           && Volatile.Read(ref _stopEpoch) == epoch)
-                        Thread.Sleep(40);
-                    continue;
+                    if (State != DebugUiState.Stopped)
+                    {
+                        RefreshSnapshot(session);
+                        Set(DebugUiState.Stopped, StackFrames.Count > 0
+                            ? $"{Path.GetFileName(StackFrames[0].File)}:{StackFrames[0].Line}"
+                            : "Pausado");
+                        changed = true;
+                    }
                 }
-
-                if (!session.IsRunning)
+                else if (!session.IsRunning)
                 {
-                    if (ReferenceEquals(DebugProbe.Sink, session))
-                        DebugProbe.Sink = null;
                     var fault = session.Fault;
-                    ClearSnapshot();
-                    SetState(fault is null ? DebugUiState.Ended : DebugUiState.Faulted,
-                        fault is null ? "A depuração terminou." : fault.Message);
-                    return;
+                    Detach();
+                    Set(fault is null ? DebugUiState.Ended : DebugUiState.Faulted,
+                        fault is null ? "A depuração terminou." : $"{fault.GetType().Name}: {fault.Message}");
+                    changed = done = true;
                 }
             }
+            if (changed) Notify();
+            if (done) return;
+            try
+            {
+                if (session.IsStopped) Thread.Sleep(15);
+                else session.WaitUntilStopped(TimeSpan.FromMilliseconds(50));
+            }
+            catch (ObjectDisposedException) { return; }
         }
-        catch (OperationCanceledException) { /* stop */ }
-        catch (ObjectDisposedException) { /* session disposed */ }
     }
-
-    private static string MessageForStop(DebugSession session) =>
-        session.Fault is { } f ? f.Message : "Pausado";
 
     private void RefreshSnapshot(DebugSession session)
     {
-        if (!session.IsStopped)
-        {
-            ClearSnapshot();
-            return;
-        }
-
         var frames = new List<DebugStackFrame>();
         var locals = new List<DebugLocal>();
         try
         {
-            var stack = session.Handle(new DapRequest(DapRequests.StackTrace, NextSeq()));
+            var stack = session.Handle(new DapRequest(DapRequests.StackTrace, ++_seq));
             if (stack.Success && stack.Body is not null)
             {
-                using var doc = JsonDocument.Parse(JsonSerializer.Serialize(stack.Body));
-                if (doc.RootElement.TryGetProperty("stackFrames", out var arr))
+                foreach (var frame in JsonSerializer.SerializeToElement(stack.Body).GetProperty("stackFrames").EnumerateArray())
                 {
-                    foreach (var frame in arr.EnumerateArray())
-                    {
-                        var id = frame.TryGetProperty("id", out var idEl) ? idEl.GetInt32() : frames.Count + 1;
-                        var name = frame.TryGetProperty("name", out var n) ? n.GetString() ?? "frame" : "frame";
-                        var line = frame.TryGetProperty("line", out var l) ? l.GetInt32() : 0;
-                        var column = frame.TryGetProperty("column", out var c) ? c.GetInt32() : 1;
-                        var file = "";
-                        if (frame.TryGetProperty("source", out var src) && src.TryGetProperty("path", out var path))
-                            file = path.GetString() ?? "";
-                        frames.Add(new DebugStackFrame(id, name, file, line, column));
-                    }
+                    frames.Add(new DebugStackFrame(
+                        frame.GetProperty("id").GetInt32(),
+                        frame.GetProperty("name").GetString() ?? "frame",
+                        frame.GetProperty("source").GetProperty("path").GetString() ?? "",
+                        frame.GetProperty("line").GetInt32(),
+                        frame.GetProperty("column").GetInt32()));
                 }
             }
 
-            var scopes = session.Handle(new DapRequest(DapRequests.Scopes, NextSeq()));
+            var scopes = session.Handle(new DapRequest(DapRequests.Scopes, ++_seq));
             if (scopes.Success && scopes.Body is not null)
             {
-                using var scopesDoc = JsonDocument.Parse(JsonSerializer.Serialize(scopes.Body));
-                if (scopesDoc.RootElement.TryGetProperty("scopes", out var scopeArr) && scopeArr.GetArrayLength() > 0)
-                {
-                    var localsRef = scopeArr[0].GetProperty("variablesReference").GetInt32();
-                    var varsArgs = JsonSerializer.SerializeToElement(new { variablesReference = localsRef });
-                    var vars = session.Handle(new DapRequest(DapRequests.Variables, NextSeq(), varsArgs));
-                    if (vars.Success && vars.Body is not null)
-                    {
-                        using var varsDoc = JsonDocument.Parse(JsonSerializer.Serialize(vars.Body));
-                        if (varsDoc.RootElement.TryGetProperty("variables", out var varArr))
-                        {
-                            foreach (var v in varArr.EnumerateArray())
-                            {
-                                locals.Add(new DebugLocal(
-                                    v.TryGetProperty("name", out var vn) ? vn.GetString() ?? "?" : "?",
-                                    v.TryGetProperty("value", out var vv) ? vv.GetString() ?? "" : "",
-                                    v.TryGetProperty("type", out var vt) ? vt.GetString() ?? "" : ""));
-                            }
-                        }
-                    }
-                }
+                var localsRef = JsonSerializer.SerializeToElement(scopes.Body).GetProperty("scopes")[0]
+                    .GetProperty("variablesReference").GetInt32();
+                foreach (var v in session.Variables.Expand(localsRef))
+                    locals.Add(new DebugLocal(v.Name, v.Value, v.Type));
             }
         }
         catch (Exception ex)
         {
-            Message = "Falha ao ler a pausa: " + ex.Message;
+            locals.Add(new DebugLocal("erro", "Falha ao ler a pausa: " + ex.Message, ""));
         }
 
         StackFrames = frames;
@@ -269,47 +306,30 @@ public sealed class DebugController : IDisposable
         Locals = [];
     }
 
-    private void StopInternal(bool resetSink)
+    private void Detach()
     {
-        _watchCts?.Cancel();
         var session = _session;
         _session = null;
-        if (session is not null)
-        {
-            try { session.Handle(new DapRequest(DapRequests.Disconnect, NextSeq())); }
-            catch { /* best-effort */ }
-            try { session.Dispose(); }
-            catch { /* best-effort */ }
-        }
-        if (resetSink && DebugProbe.Sink is not null)
-            DebugProbe.Sink = null;
         ClearSnapshot();
-        if (State is not (DebugUiState.Idle or DebugUiState.Ended or DebugUiState.Faulted))
-            SetState(DebugUiState.Ended, "Depuração interrompida.");
-        else
-            Notify();
+        if (session is not null) Release(session);
     }
 
-    private void SetState(DebugUiState state, string? message)
+    private void Release(DebugSession session)
+    {
+        // Só o sink desta sessão: outra sessão no mesmo processo não é afetada.
+        if (ReferenceEquals(DebugProbe.Sink, session)) DebugProbe.Sink = null;
+        _teardown = _teardown.ContinueWith(_ =>
+        {
+            try { session.Dispose(); }
+            catch (Exception) { /* best-effort */ }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
+    private void Set(DebugUiState state, string? message)
     {
         State = state;
-        if (message is not null) Message = message;
-        Notify();
+        Message = message;
     }
 
-    private void Notify()
-    {
-        var handlers = Changed;
-        if (handlers is null) return;
-        // Headless tests (sem Application Avalonia) disparam na thread atual.
-        if (Avalonia.Application.Current is null || Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            handlers();
-            return;
-        }
-        try { Avalonia.Threading.Dispatcher.UIThread.Post(() => handlers()); }
-        catch (InvalidOperationException) { handlers(); }
-    }
-
-    private int NextSeq() => Interlocked.Increment(ref _seq);
+    private void Notify() => Changed?.Invoke();
 }

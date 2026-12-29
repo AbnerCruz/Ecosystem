@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Lunet.Client.Shell;
 using Lunet.Client.Ui;
 
@@ -15,29 +14,48 @@ namespace Lunet.Client.Views;
 /// </summary>
 public sealed class DebugView : UserControl
 {
-    public static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
-
     private readonly LunetShell _shell;
-    private readonly DispatcherTimer _timer = new() { Interval = RefreshInterval };
-    private readonly DockPanel _root = new();
+    private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Label, LunetTokens.Color.TextSecondary);
+    private readonly StackPanel _details = new() { Spacing = LunetTokens.Space.S };
+    private readonly Button _start, _continue, _next, _stepIn, _stepOut, _pause, _stop;
     private string _signature = "";
 
     public DebugView(LunetShell shell)
     {
         _shell = shell;
-        _timer.Tick += (_, _) => Refresh();
+        var dbg = shell.Debug;
+        var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
+        Button Add(string label, string name, Action action, ButtonKind kind = ButtonKind.Secondary)
+        {
+            var b = LunetUi.Button(label, kind, null, action);
+            AutomationProperties.SetName(b, name);
+            b.Margin = new Thickness(0, 0, LunetTokens.Space.Xs, LunetTokens.Space.Xs);
+            toolbar.Children.Add(b);
+            return b;
+        }
+
+        _start = Add("Iniciar depuração", "Iniciar depuração", () => _ = _shell.StartDebug(), ButtonKind.Primary);
+        _continue = Add("Continuar", "Continuar a execução", dbg.Continue);
+        _pause = Add("Pausar", "Pausar a execução", dbg.Pause);
+        _next = Add("Próximo", "Próximo passo", dbg.Next);
+        _stepIn = Add("Entrar", "Entrar no método", dbg.StepIn);
+        _stepOut = Add("Sair", "Sair do método", dbg.StepOut);
+        _stop = Add("Parar", "Parar a depuração", dbg.Stop);
+
+        var body = new StackPanel
+        {
+            Spacing = LunetTokens.Space.S,
+            Margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.M),
+            Children = { _status, toolbar, _details },
+        };
+        Content = new ScrollViewer { Content = body };
+
         AttachedToVisualTree += (_, _) =>
         {
-            _shell.Debug.Changed += OnDebugChanged;
+            dbg.Changed += OnDebugChanged;
             Refresh();
-            _timer.Start();
         };
-        DetachedFromVisualTree += (_, _) =>
-        {
-            _timer.Stop();
-            _shell.Debug.Changed -= OnDebugChanged;
-        };
-        Content = _root;
+        DetachedFromVisualTree += (_, _) => dbg.Changed -= OnDebugChanged;
     }
 
     private void OnDebugChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
@@ -45,165 +63,126 @@ public sealed class DebugView : UserControl
     public void Refresh()
     {
         var dbg = _shell.Debug;
-        var signature = $"{dbg.State}|{dbg.Message}|{dbg.StackFrames.Count}|{dbg.Locals.Count}|{string.Join(',', dbg.Locals.Select(l => l.Name + l.Value))}";
-        if (signature == _signature && _root.Children.Count > 0) return;
+        var state = dbg.State;
+        var frames = dbg.StackFrames;
+        var locals = dbg.Locals;
+        var signature = string.Join('|', state, dbg.Message,
+            string.Join(',', frames.Select(f => $"{f.Name}@{f.File}:{f.Line}")),
+            string.Join(',', locals.Select(l => l.Name + "=" + l.Value)));
+        if (signature == _signature) return;
         _signature = signature;
 
-        _root.Children.Clear();
-        var body = new StackPanel
-        {
-            Spacing = LunetTokens.Space.S,
-            Margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.M),
-        };
-
-        body.Children.Add(StatusLine(dbg));
-        body.Children.Add(Toolbar(dbg));
-
-        if (dbg.State == DebugUiState.Idle && _shell.Workspace.Project is null)
-        {
-            body.Children.Add(LunetUi.EmptyState(LunetIcons.Step, "Nenhum jogo aberto",
-                "Abra um jogo e toque em Depurar. A sessão usa o método público Run do seu código."));
-        }
-        else if (dbg.State is DebugUiState.Idle or DebugUiState.Ended)
-        {
-            body.Children.Add(LunetUi.Text(
-                "Depura o método público Run do jogo (compilação instrumentada). Breakpoints na margem do editor chegam no próximo incremento.",
-                LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary));
-            body.Children.Add(LunetUi.Button("Iniciar depuração", ButtonKind.Primary, LunetIcons.Play, () => _ = StartAsync()));
-        }
-        else if (dbg.State == DebugUiState.Faulted)
-        {
-            body.Children.Add(LunetUi.Text(dbg.Message ?? "Falha na depuração", LunetTokens.Type.Label, LunetTokens.Color.Danger));
-            body.Children.Add(LunetUi.Button("Tentar de novo", ButtonKind.Secondary, LunetIcons.Play, () => _ = StartAsync()));
-        }
-        else if (dbg.State == DebugUiState.Compiling)
-        {
-            body.Children.Add(LunetUi.Text("Compilando com instrumentação…", LunetTokens.Type.Label, LunetTokens.Color.TextSecondary));
-        }
-        else
-        {
-            body.Children.Add(Section("Pilha de chamadas", StackList(dbg)));
-            body.Children.Add(Section("Variáveis locais", LocalsList(dbg)));
-        }
-
-        _root.Children.Add(new ScrollViewer { Content = body });
-    }
-
-    private async Task StartAsync()
-    {
-        // Compilação fora da UI; a sessão já roda em thread dedicada (DebugSession).
-        await Task.Run(() => _shell.Debug.Start());
-        _shell.State.ShowPanel(SupportPanel.Debug);
-        Refresh();
-    }
-
-    private Control StatusLine(DebugController dbg)
-    {
-        var text = dbg.State switch
+        var label = state switch
         {
             DebugUiState.Idle => "Pronto para depurar",
             DebugUiState.Compiling => "Compilando…",
             DebugUiState.Running => "Em execução",
             DebugUiState.Stopped => "Pausado",
             DebugUiState.Faulted => "Com falha",
-            DebugUiState.Ended => "Encerrado",
-            _ => dbg.State.ToString(),
+            _ => "Encerrado",
         };
-        if (!string.IsNullOrWhiteSpace(dbg.Message) && dbg.State is not DebugUiState.Running)
-            text += " · " + dbg.Message;
-        var block = LunetUi.Text(text, LunetTokens.Type.Label, LunetTokens.Color.TextSecondary);
-        AutomationProperties.SetName(block, "Estado da depuração");
-        return block;
-    }
+        _status.Text = string.IsNullOrWhiteSpace(dbg.Message) || dbg.Message == label || state == DebugUiState.Compiling
+            ? label : $"{label} · {dbg.Message}";
+        _status.Foreground = LunetTokens.Brush(state == DebugUiState.Faulted ? LunetTokens.Color.Danger : LunetTokens.Color.TextSecondary);
 
-    private Control Toolbar(DebugController dbg)
-    {
-        var row = new WrapPanel { Orientation = Orientation.Horizontal };
-        void Add(string label, string name, Action action, bool enabled)
+        var active = dbg.IsActive;
+        var stopped = state == DebugUiState.Stopped;
+        _start.IsVisible = !active;
+        _continue.IsVisible = stopped;
+        _pause.IsVisible = active && !stopped;
+        _pause.IsEnabled = state == DebugUiState.Running;
+        foreach (var b in new[] { _next, _stepIn, _stepOut })
         {
-            var b = LunetUi.Button(label, ButtonKind.Ghost, null, action);
-            b.IsEnabled = enabled;
-            AutomationProperties.SetName(b, name);
-            b.Margin = new Thickness(0, 0, LunetTokens.Space.Xs, LunetTokens.Space.Xs);
-            row.Children.Add(b);
+            b.IsVisible = active;
+            b.IsEnabled = stopped;
+            b.Opacity = stopped ? 1 : 0.4;
+        }
+        _stop.IsVisible = active;
+
+        _details.Children.Clear();
+        if (state is DebugUiState.Running or DebugUiState.Stopped)
+        {
+            _details.Children.Add(Section("Pilha de chamadas", StackList(frames, stopped)));
+            _details.Children.Add(Section("Variáveis locais", LocalsList(locals, stopped)));
+        }
+        else if (!active)
+        {
+            _details.Children.Add(LunetUi.Text(
+                "O jogo roda sem tela numa sessão de depuração. Use Pausar para parar no próximo passo e ver a pilha e as variáveis.",
+                LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary));
         }
 
-        var stopped = dbg.IsStopped;
-        var active = dbg.IsActive;
-        var running = dbg.State == DebugUiState.Running;
-        Add("Continuar", "Continuar", () => dbg.Continue(), stopped);
-        Add("Próximo", "Próximo", () => dbg.Next(), stopped);
-        Add("Entrar", "Entrar", () => dbg.StepIn(), stopped);
-        Add("Sair", "Sair", () => dbg.StepOut(), stopped);
-        Add("Pausar", "Pausar", () => dbg.Pause(), running);
-        Add("Parar", "Parar", () => { dbg.Stop(); Refresh(); }, active || dbg.State is DebugUiState.Faulted or DebugUiState.Ended);
-        return row;
+        var limits = dbg.LastCompile?.Diagnostics.Where(d => d.Id.StartsWith("LUNETDBG", StringComparison.Ordinal)).ToArray() ?? [];
+        if (limits.Length > 0)
+            _details.Children.Add(LunetUi.Text(
+                $"{limits.Length} trecho(s) com depuração parcial ({string.Join(", ", limits.Select(d => d.Id).Distinct())}).",
+                LunetTokens.Type.Caption, LunetTokens.Color.Warning));
     }
 
-    private Control StackList(DebugController dbg)
+    private Control StackList(IReadOnlyList<DebugStackFrame> frames, bool stopped)
     {
-        if (dbg.StackFrames.Count == 0)
-            return LunetUi.Text(dbg.State == DebugUiState.Running ? "Em execução — a pilha aparece na pausa." : "Sem frames.",
+        if (frames.Count == 0)
+            return LunetUi.Text(stopped ? "Sem frames." : "Em execução — a pilha aparece na pausa.",
                 LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
 
         var list = new StackPanel { Spacing = LunetTokens.Space.Xxs };
-        for (var i = 0; i < dbg.StackFrames.Count; i++)
+        foreach (var frame in frames)
         {
-            var frame = dbg.StackFrames[i];
-            var label = $"{frame.Name} · {System.IO.Path.GetFileName(frame.File)}:{frame.Line}";
             var row = new Button
             {
-                Content = LunetUi.Text(label, LunetTokens.Type.Label),
+                Name = "DebugFrame",
+                Content = LunetUi.Text($"{frame.Name} · {Path.GetFileName(frame.File)}:{frame.Line}", LunetTokens.Type.Label),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(LunetTokens.Space.S),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                MinHeight = LunetTokens.MinTouch,
+                Padding = new Thickness(LunetTokens.Space.S, 0),
                 Background = LunetTokens.Brush(LunetTokens.Color.Surface),
                 CornerRadius = new CornerRadius(LunetTokens.Radius.S),
             };
             AutomationProperties.SetName(row, $"Abrir {frame.File}:{frame.Line}");
-            var captured = frame;
-            row.Click += (_, _) => OpenFrame(captured);
+            row.Click += (_, _) => OpenFrame(frame);
             list.Children.Add(row);
         }
         return list;
     }
 
-    private Control LocalsList(DebugController dbg)
+    private static Control LocalsList(IReadOnlyList<DebugLocal> locals, bool stopped)
     {
-        if (dbg.Locals.Count == 0)
-            return LunetUi.Text(dbg.IsStopped ? "Nenhuma variável local neste ponto." : "As variáveis aparecem na pausa.",
+        if (locals.Count == 0)
+            return LunetUi.Text(stopped ? "Nenhuma variável local neste ponto." : "As variáveis aparecem na pausa.",
                 LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
 
         var list = new StackPanel { Spacing = 2 };
-        foreach (var local in dbg.Locals)
+        foreach (var local in locals)
         {
             var line = LunetUi.Text($"{local.Name} = {local.Value}" + (string.IsNullOrEmpty(local.Type) ? "" : $" · {local.Type}"),
                 LunetTokens.Type.Label, LunetTokens.Color.TextPrimary);
-            AutomationProperties.SetName(line, $"Variável {local.Name}");
+            line.FontFamily = LunetTokens.MonoFont;
             list.Children.Add(line);
         }
         return list;
     }
 
-    private static Control Section(string title, Control content)
+    private static Control Section(string title, Control content) => new StackPanel
     {
-        var stack = new StackPanel { Spacing = LunetTokens.Space.Xs };
-        stack.Children.Add(LunetUi.Text(title, LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary, FontWeight.SemiBold));
-        stack.Children.Add(content);
-        return stack;
-    }
+        Spacing = LunetTokens.Space.Xs,
+        Children =
+        {
+            LunetUi.Text(title, LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary, FontWeight.SemiBold),
+            content,
+        },
+    };
 
     private void OpenFrame(DebugStackFrame frame)
     {
         if (string.IsNullOrWhiteSpace(frame.File) || frame.Line <= 0) return;
-        var projectFiles = _shell.Workspace.Project?.ListFiles() ?? [];
-        var match = projectFiles.FirstOrDefault(f =>
-            string.Equals(f, frame.File, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(System.IO.Path.GetFileName(f), System.IO.Path.GetFileName(frame.File), StringComparison.OrdinalIgnoreCase));
+        var file = frame.File.Replace('\\', '/');
+        var files = _shell.Workspace.Project?.ListFiles() ?? [];
+        var match = files.FirstOrDefault(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase))
+            ?? files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase));
+        if (match is null) return;
         _shell.State.SelectTab(WorkspaceTab.Code);
-        if (match is not null)
-            _shell.WorkspaceView.Code.JumpTo(match, frame.Line, Math.Max(1, frame.Column));
-        else
-            _shell.WorkspaceView.Code.JumpTo(null, frame.Line, Math.Max(1, frame.Column));
+        _shell.WorkspaceView.Code.JumpTo(match, frame.Line, Math.Max(1, frame.Column));
     }
 }

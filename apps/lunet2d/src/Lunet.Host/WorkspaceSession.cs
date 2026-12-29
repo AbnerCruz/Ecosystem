@@ -116,12 +116,14 @@ public sealed class WorkspaceSession
 
     /// <summary>
     /// Compila com <see cref="GameCompileMode.DebugInstrumented"/> e inicia uma <see cref="DebugSession"/>
-    /// (L3c-2 / LUN-R05). A execução do método ocorre na thread dedicada da sessão — nunca na UI.
+    /// (L3c-2 / LUN-R05). Sem <paramref name="typeName"/>, roda o ciclo de vida do jogo sem tela; se o projeto
+    /// não tiver um <see cref="Game"/>, usa o primeiro método público com o nome indicado. A execução ocorre na
+    /// thread dedicada da sessão. <see cref="LastCompile"/> continua sendo a compilação normal.
     /// </summary>
-    /// <param name="typeName">Tipo a invocar; se null, descobre o primeiro tipo público com o método indicado.</param>
-    /// <param name="methodName">Método de entrada (padrão <c>Run</c>).</param>
+    /// <param name="typeName">Tipo a invocar, para depurar um método isolado.</param>
+    /// <param name="methodName">Método de entrada quando um tipo é indicado ou não há jogo (padrão <c>Run</c>).</param>
     /// <param name="breakpoints">Mapa caminho→linhas (1-based) antes do <c>configurationDone</c>.</param>
-    /// <param name="args">Argumentos opcionais do método.</param>
+    /// <param name="args">Argumentos opcionais do método isolado.</param>
     public DebugStartResult StartDebug(
         string? typeName = null,
         string methodName = "Run",
@@ -130,14 +132,17 @@ public sealed class WorkspaceSession
     {
         var project = Require();
         var compile = Compile(project, GameCompileMode.DebugInstrumented);
-        LastCompile = compile;
         if (!compile.Success || compile.Assembly is null)
-            return new DebugStartResult(compile, null, null, null, "A compilação instrumentada falhou.");
+        {
+            var errors = compile.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString());
+            return new DebugStartResult(compile, null, null, null, "A compilação instrumentada falhou.\n" + string.Join("\n", errors));
+        }
 
-        var resolved = ResolveDebugEntry(compile.Assembly, typeName, methodName);
-        if (resolved is null)
-            return new DebugStartResult(compile, null, null, null,
-                $"Não há método público '{methodName}' para depurar. Declare um método público (estático ou de instância com construtor sem parâmetros).");
+        var entry = ResolveDebugEntry(compile.Assembly, typeName, methodName);
+        if (entry is null)
+            return new DebugStartResult(compile, null, null, null, typeName is null
+                ? $"Não há classe Game nem método público '{methodName}' para depurar."
+                : $"Método {typeName}.{methodName} não encontrado para depurar.");
 
         var session = new DebugSession();
         session.Handle(new DapRequest(DapRequests.Initialize));
@@ -151,46 +156,55 @@ public sealed class WorkspaceSession
             }
         }
 
-        var launch = session.LaunchAssembly(compile.Assembly, compile.Symbols, resolved.Value.TypeName, resolved.Value.MethodName, args);
+        var (type, method) = entry.Value;
+        var manifest = project.Manifest;
+        var launch = method is null
+            ? session.LaunchGame(compile.Assembly, compile.Symbols,
+                new ProjectGameDefaults(manifest.VirtualWidth, manifest.VirtualHeight, manifest.UpdatesPerSecond, manifest.ViewportScaling),
+                new ProjectFilesContentSource(project.Files))
+            : session.LaunchAssembly(compile.Assembly, compile.Symbols, type, method, args);
         if (!launch.Success)
         {
             session.Dispose();
-            return new DebugStartResult(compile, null, resolved.Value.TypeName, resolved.Value.MethodName, launch.Message);
+            return new DebugStartResult(compile, null, type, method, launch.Message);
         }
 
         session.Handle(new DapRequest(DapRequests.ConfigurationDone));
-        return new DebugStartResult(compile, session, resolved.Value.TypeName, resolved.Value.MethodName, null);
+        return new DebugStartResult(compile, session, type, method, null);
     }
 
-    private static (string TypeName, string MethodName)? ResolveDebugEntry(byte[] assemblyBytes, string? preferredType, string methodName)
+    private static (string TypeName, string? MethodName)? ResolveDebugEntry(byte[] assemblyBytes, string? preferredType, string methodName)
     {
         var context = new AssemblyLoadContext("lunet-debug-entry-" + Guid.NewGuid().ToString("N"), isCollectible: true);
         try
         {
             var assembly = context.LoadFromStream(new MemoryStream(assemblyBytes, writable: false));
-            var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+            var types = assembly.GetExportedTypes();
             if (!string.IsNullOrWhiteSpace(preferredType))
             {
-                var type = assembly.GetType(preferredType) ?? assembly.GetTypes().FirstOrDefault(t => t.Name == preferredType);
-                if (type?.GetMethod(methodName, flags) is { } preferred && CanInvoke(preferred, type))
-                    return (type.FullName ?? type.Name, methodName);
+                var type = assembly.GetType(preferredType) ?? types.FirstOrDefault(t => t.Name == preferredType);
+                return type is not null && CanInvoke(type, methodName, BindingFlags.Public | BindingFlags.NonPublic)
+                    ? (type.FullName ?? type.Name, methodName) : null;
             }
 
-            foreach (var type in assembly.GetExportedTypes())
-            {
-                if (type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance) is { } method
-                    && CanInvoke(method, type))
-                    return (type.FullName ?? type.Name, methodName);
-            }
-            return null;
+            var game = types.FirstOrDefault(t => !t.IsAbstract && !t.IsGenericTypeDefinition && typeof(Game).IsAssignableFrom(t));
+            if (game is not null) return (game.FullName ?? game.Name, null);
+
+            var owner = types.FirstOrDefault(t => CanInvoke(t, methodName, BindingFlags.Public));
+            return owner is null ? null : (owner.FullName ?? owner.Name, methodName);
         }
         finally
         {
             context.Unload();
         }
 
-        static bool CanInvoke(MethodInfo method, Type type) =>
-            method.IsStatic || type.GetConstructor(Type.EmptyTypes) is not null;
+        static bool CanInvoke(Type type, string name, BindingFlags visibility)
+        {
+            if (type.IsGenericTypeDefinition) return false;
+            var methods = type.GetMethods(visibility | BindingFlags.Static | BindingFlags.Instance).Where(m => m.Name == name).ToArray();
+            if (methods.Length != 1) return false;
+            return methods[0].IsStatic || (!type.IsAbstract && type.GetConstructor(Type.EmptyTypes) is not null);
+        }
     }
 
     /// <summary>Compiles and starts the game with a CPU renderer of the given surface size; null when compilation fails.</summary>

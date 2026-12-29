@@ -313,7 +313,7 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
-        Debug.Stop();
+        Debug.Reset();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
@@ -436,19 +436,21 @@ public sealed class LunetShell : UserControl
     }
 
     /// <summary>Back to the Home. Saving and stopping happen in <see cref="Render"/>, so every way back (button, Back, Esc) does it.</summary>
-    public void GoHome()
-    {
-        if (!TrySaveAll()) return;
-        Debug.Stop();
-        State.GoHome();
-    }
+    public void GoHome() { if (TrySaveAll()) State.GoHome(); }
 
-    /// <summary>Abre o painel Depurador e inicia a sessão (palette / Painéis).</summary>
+    /// <summary>Abre o painel Depurador e inicia a sessão se nenhuma estiver ativa.</summary>
     public void OpenDebug()
     {
         if (State.Level != ShellLevel.Workspace) return;
         State.ShowPanel(SupportPanel.Debug);
-        _ = Task.Run(() => Debug.Start());
+        if (!Debug.IsActive) _ = StartDebug();
+    }
+
+    /// <summary>Salva o código aberto e inicia a depuração sem bloquear a UI.</summary>
+    public Task<bool> StartDebug()
+    {
+        if (State.Level != ShellLevel.Workspace || !TrySaveAll()) return Task.FromResult(false);
+        return Debug.StartAsync();
     }
 
     /// <summary>
@@ -633,6 +635,7 @@ public sealed class LunetShell : UserControl
     {
         _workspaceView.SaveAll();
         StopGame();
+        Debug.Reset();
         Game.Dispose();
     }
 
@@ -719,6 +722,7 @@ public sealed class LunetShell : UserControl
             if (ReferenceEquals(Content, _home)) return;
             _workspaceViewOrNull?.SaveAll();
             StopGame();
+            Debug.Reset();
             _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             Content = _home;

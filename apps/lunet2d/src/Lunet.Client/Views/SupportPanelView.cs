@@ -175,11 +175,7 @@ public sealed class SupportPanelView : UserControl
             (SupportPanel.Problems, problems > 0 ? $"Problemas ({problems})" : "Problemas", LunetIcons.Problems),
         }.Where(p => p.Item1 != SupportPanel.Objectives || objectives))
         {
-            var b = LunetUi.Button(label, ButtonKind.Ghost, icon, () =>
-            {
-                if (panel == SupportPanel.Commands) _shell.OpenPalette();
-                else _shell.State.ShowPanel(panel);
-            });
+            var b = LunetUi.Button(label, ButtonKind.Ghost, icon, () => { if (panel == SupportPanel.Commands) _shell.OpenPalette(); else _shell.State.ShowPanel(panel); });
             b.HorizontalAlignment = HorizontalAlignment.Stretch;
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
             list.Children.Add(b);
