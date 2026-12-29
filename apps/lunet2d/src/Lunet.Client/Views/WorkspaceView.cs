@@ -44,16 +44,25 @@ public sealed class WorkspaceView : UserControl
     /// <summary>
     /// While the phone's keyboard is open the tab bar and the bottom sheet step aside, so the code, the code bar and
     /// the caret keep the space (changes visibility only: re-parenting the editor would close the keyboard).
+    /// On a short expanded landscape the support column collapses the same way unless the person is typing inside it.
     /// </summary>
     public void SetKeyboardOpen(bool open)
     {
         _keyboardOpen = open;
         // A field inside the sheet (the AI's message, the Inspector) is what the keyboard opened for: hiding the sheet
         // would take the focus from it and Android would close the keyboard at once ("teclado não abre na IA").
-        _typingInSheet = open && _sheet is not null && FocusedField() is Visual f && _sheet.IsVisualAncestorOf(f);
+        var focused = FocusedField();
+        _typingInSheet = open && _sheet is not null && focused is Visual f && _sheet.IsVisualAncestorOf(f);
+        _typingInSupport = open && focused is Visual v
+            && (_rightColumn.IsVisualAncestorOf(v) || (_bottomSupport is not null && _bottomSupport.IsVisualAncestorOf(v)));
         if (_tabBar is not null) _tabBar.IsVisible = !open;
         if (_bottomPanel is not null) _bottomPanel.IsVisible = _panelFull || !open;
         if (_sheet is not null) _sheet.IsVisible = !open || _typingInSheet;
+        if (_bottomSupport is not null) _bottomSupport.IsVisible = !open || _typingInSupport;
+        // Short expanded landscape: collapse the side support so the keyboard never covers the editor.
+        if (_shell.State.Layout == ShellLayout.Expanded && _shell.State.ShortHeight
+            && _rightColumn.Child is not null && _rightColumn.Parent is not null)
+            _rightColumn.IsVisible = !open || _typingInSupport;
         UpdateCursor();
         PlaceRunButton();
     }
@@ -63,12 +72,51 @@ public sealed class WorkspaceView : UserControl
         base.OnSizeChanged(e);
         if (_shell.State.Panel == SupportPanel.Ai && _sheet is Border sheet)
             sheet.Height = CompactAiHeight(e.NewSize.Height);
+        if (_bottomSupport is Border bottom)
+            bottom.Height = ExpandedSupportHeight(e.NewSize.Height);
+        SizeExpandedColumns(e.NewSize.Width);
     }
 
     private static double CompactAiHeight(double height) =>
         height <= 0 ? 280 : Math.Min(Math.Max(0, height - 54), Math.Max(240, Math.Round(height * 0.5)));
 
+    /// <summary>
+    /// Height of the expanded support strip under the editor. Keeps at least ~120 dp for the code (top bar + tabs +
+    /// status ≈ 152 dp of chrome); short windows never take this path (they dock beside instead).
+    /// </summary>
+    private static double ExpandedSupportHeight(double height)
+    {
+        if (height <= 0) return 240;
+        const double chrome = 56 + LunetTokens.MinTouch + LunetTokens.MinTouch; // top + tabs + status
+        var remaining = Math.Max(0, height - chrome);
+        var editorFloor = 120;
+        var maxForSupport = Math.Max(0, remaining - editorFloor);
+        return Math.Min(Math.Max(160, Math.Round(remaining * 0.32)), maxForSupport);
+    }
+
+    /// <summary>
+    /// Explorer and support column widths that leave the editor at least <see cref="TextScaleHost.MinLogicalWidth"/>
+    /// whenever the window can afford it (840–1200 dp tablets; never invents a new width breakpoint).
+    /// </summary>
+    private void SizeExpandedColumns(double width)
+    {
+        if (width <= 0) width = ShellState.ExpandedMinWidth;
+        var explorer = Math.Clamp(Math.Round(width * 0.22), WorkspaceLayout.MinExplorerWidth, 260);
+        var support = Math.Clamp(Math.Round(width * 0.28), WorkspaceLayout.MinExplorerWidth, 380);
+        var minBody = TextScaleHost.MinLogicalWidth;
+        if (explorer + support + minBody > width)
+        {
+            support = Math.Max(WorkspaceLayout.MinExplorerWidth, width - explorer - minBody);
+            if (explorer + support + minBody > width)
+                explorer = Math.Max(WorkspaceLayout.MinExplorerWidth, width - support - Math.Min(minBody, Math.Floor(width / 3)));
+        }
+        _leftColumn.Width = explorer;
+        _rightColumn.Width = support;
+    }
+
     private bool _typingInSheet;
+    private bool _typingInSupport;
+    private Border? _bottomSupport;
 
     /// <summary>
     /// True when the code editor is on screen (Código, or code and game side by side). Only then does the code bar
@@ -468,10 +516,11 @@ public sealed class WorkspaceView : UserControl
         var focused = place == _place ? FocusedField() : null;
         _keyboardOpen = _shell.KeyboardOpen || (CodeVisible && _code.KeyboardVisible); // per tab, recomputed on each switch
         _place = place;
-        _tabBar = _sheet = _bottomPanel = null;
+        _tabBar = _sheet = _bottomPanel = _bottomSupport = null;
         var state = _shell.State;
         var expanded = state.Layout == ShellLayout.Expanded && state.Tab != WorkspaceTab.Game;
         _support.HeaderInPanel = false;
+        _rightColumn.IsVisible = true;
 
         if (state.AiExpanded)
         {
@@ -509,17 +558,37 @@ public sealed class WorkspaceView : UserControl
 
         if (expanded)
         {
+            SizeExpandedColumns(Bounds.Width);
             if (!_explorerHidden)
             {
                 Host(_leftColumn, Explorer);
                 DockPanel.SetDock(_leftColumn, Dock.Left);
                 children.Add(_leftColumn);
             }
-            if (state.Panel is not (SupportPanel.None or SupportPanel.Explorer))
+            var supportOpen = state.Panel is not (SupportPanel.None or SupportPanel.Explorer);
+            if (supportOpen)
             {
-                Host(_rightColumn, _support);
-                DockPanel.SetDock(_rightColumn, Dock.Right);
-                children.Add(_rightColumn);
+                // Short / landscape: column on the right so the editor keeps its height. Portrait expanded: under the
+                // editor with a capped height so the caret stays on screen (never a drawer overlay at ≥ 840).
+                if (state.SupportBeside(Bounds.Width, Bounds.Height))
+                {
+                    Host(_rightColumn, _support);
+                    DockPanel.SetDock(_rightColumn, Dock.Right);
+                    _rightColumn.IsVisible = !_keyboardOpen || _typingInSupport
+                        || ReferenceEquals(focused, _support.Ai.Input);
+                    children.Add(_rightColumn);
+                }
+                else
+                {
+                    var bottom = _expandedBottom;
+                    bottom.Height = ExpandedSupportHeight(Bounds.Height);
+                    Host(bottom, _support);
+                    DockPanel.SetDock(bottom, Dock.Bottom);
+                    _bottomSupport = bottom;
+                    bottom.IsVisible = !_keyboardOpen || _typingInSupport
+                        || ReferenceEquals(focused, _support.Ai.Input);
+                    children.Add(bottom);
+                }
             }
             children.Add(Body());
             Place(root, children);
@@ -591,6 +660,12 @@ public sealed class WorkspaceView : UserControl
         BorderBrush = LunetTokens.Brush(LunetTokens.Color.BorderStrong), BorderThickness = new Thickness(0, 1, 0, 0),
         BoxShadow = LunetTokens.Low,
     };
+    private readonly Border _expandedBottom = new()
+    {
+        Name = "SupportBottom",
+        Background = LunetTokens.Brush(LunetTokens.Color.Surface),
+        BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(0, 1, 0, 0),
+    };
     private readonly Border _leftColumn = new()
     {
         Width = 260, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
@@ -600,6 +675,7 @@ public sealed class WorkspaceView : UserControl
     {
         Width = 380, Background = LunetTokens.Brush(LunetTokens.Color.Surface),
         BorderBrush = LunetTokens.Brush(LunetTokens.Color.Border), BorderThickness = new Thickness(1, 0, 0, 0),
+        Name = "SupportColumn",
     };
     private readonly Border _drawer = new()
     {

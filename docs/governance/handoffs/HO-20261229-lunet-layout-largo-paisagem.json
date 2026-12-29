@@ -1,0 +1,118 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-layout-largo-paisagem",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T19:53:29Z",
+  "agent": {
+    "id": "cursor-doug-lunet-layout-largo",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-553",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-layout-largo-paisagem-20261229",
+  "base_commit": "085e76378f3e3ff474c598c294f757fd9bd7dd10",
+  "commit": "342a2a654c699729886e50af5c71524b113a0d40",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1305",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/WorkspaceWideLayoutTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-layout-largo-paisagem.json"
+  ],
+  "work_completed": [
+    "FATO: ShellState.ExpandedMinWidth=840 já existia; WorkspaceView em ≥840 fixava Explorer à esquerda e suporte sempre à direita com larguras 260/380 fixas; Resize só lia largura.",
+    "FATO: em paisagem baixa (~360–480 dp) um painel inferior de ~45% da altura (caminho compacto / Preview) ou chrome + suporte disputavam o editor; abaixo de 840 o contrato era drawer/folha e não podia mudar.",
+    "INFERÊNCIA: em expandido, suporte deve ir à direita em paisagem/altura curta e embaixo em retrato, com colunas dimensionadas para o editor caber (≥ TextScaleHost.MinLogicalWidth quando possível).",
+    "PROPOSTA entregue: ShortHeightMax=480; SupportBeside(width,height); Resize(width,height); ExplorerColumn + SupportColumn/SupportBottom; teclado em short collapsa suporte; compacto <840 intacto.",
+    "Testes headless WorkspaceWideLayoutTests: 320, 600, 800×400 (compacto/drawer), 840, 1200, 840×400 short, sem sobreposição e editor visível; nomes ExplorerNewFile/ExplorerNewMenu e WorkspaceTabBar preservados.",
+    "task_id corrigido para LUNET-553: LUNET-552 já estava no handoff do PR #1304 (erros do Rodar)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~WorkspaceWideLayoutTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "11/11 WorkspaceWideLayoutTests + ShellState_ExpandedWidth passaram."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1751 testes passaram excluindo IdePersistenceTests.EditorAutomaticallySaves (flake de latência p95~55–72 ms do harness headless nesta VM; falha reproduzida na main sem este diff). Suite completa com o flake: 1750/1752."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; handoff HO-20261229-lunet-layout-largo-paisagem."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Layout 840–1200 e paisagem baixa não foram validados em tablet/celular físico; não alegar DEVICE.",
+    "IdePersistenceTests.EditorAutomaticallySavesAndMeasuresOpeningAndTyping falha nesta VM por p95 de digitação do harness (~55–72 ms > 50); reproduzido na main sem este PR — não é regressão do layout."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/responses/VAL-HO-20261010-lunet-responsive-ui-03505fd3c2cc.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "ShellState.Layout/ShortHeight é a autoridade do modo compacto/expandido/short; colunas são projeção."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client; sem dependência Urbe↔Lunet."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-layout-largo-paisagem com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, ADR 0013 e VAL LUNET-431 lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e Check registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-workspace-wide-layout",
+      "status": "product-specific",
+      "rationale": "Layout do workspace Avalonia do Lunet; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI Lunet.Client + testes + handoff; não altera governança, assinatura, Android nativo empilhado, CI nem portão extreme."
+  }
+}

@@ -85,6 +85,9 @@ public sealed class LunetClientTests
         Assert.True(s.CodeAndGameSideBySide);
         s.SelectTab(WorkspaceTab.Art);
         Assert.False(s.CodeAndGameSideBySide);
+        Assert.True(s.Resize(ShellState.ExpandedMinWidth, ShellState.ShortHeightMax));
+        Assert.True(s.ShortHeight);
+        Assert.True(s.SupportBeside(900, 400));
     }
 
     [Fact]

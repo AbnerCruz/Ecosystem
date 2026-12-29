@@ -26,6 +26,12 @@ public sealed class ShellState
     /// <summary>Width (dp) from which the workspace shows code and game side by side (Material 3 "expanded").</summary>
     public const double ExpandedMinWidth = 840;
 
+    /// <summary>
+    /// Height (dp) at or below which an expanded workspace prioritises the editor: support docks beside (never under)
+    /// the code, and the keyboard collapses chrome instead of covering the caret (phone landscape ~360–480).
+    /// </summary>
+    public const double ShortHeightMax = 480;
+
     private readonly Dictionary<string, WorkspaceTab> _lastTab = new(StringComparer.Ordinal);
     // Tabs visited in this game, so Back returns to where the person was before (owner, 25/11: "voltar para o estado anterior").
     private readonly Stack<WorkspaceTab> _tabHistory = new();
@@ -37,11 +43,22 @@ public sealed class ShellState
     public bool AiExpanded { get; private set; }
     public ShellLayout Layout { get; private set; } = ShellLayout.Compact;
 
+    /// <summary>True when the available height is a low landscape band (see <see cref="ShortHeightMax"/>).</summary>
+    public bool ShortHeight { get; private set; }
+
     /// <summary>Raised after any change, so a view re-renders only what it shows.</summary>
     public event Action? Changed;
 
     /// <summary>True when the code and the running game are both on screen.</summary>
     public bool CodeAndGameSideBySide => Layout == ShellLayout.Expanded && Tab == WorkspaceTab.Code;
+
+    /// <summary>
+    /// Expanded support (Console, Problemas, Depurador, IA…) docks to the right when the window is short or wider than
+    /// tall; otherwise under the editor. Compact layouts never use this (drawer / bottom sheet stay as they are).
+    /// </summary>
+    public bool SupportBeside(double width, double height) =>
+        Layout == ShellLayout.Expanded
+        && ((height > 0 && height <= ShortHeightMax) || height <= 0 || width > height);
 
     public void OpenProject(string name)
     {
@@ -122,12 +139,15 @@ public sealed class ShellState
 
     public bool ReduceAi() => AiExpanded && ToggleAiSize();
 
-    /// <summary>Updates the layout for a new available width; returns true when it changed.</summary>
-    public bool Resize(double width)
+    /// <summary>Updates the layout for a new available size; returns true when compact/expanded or short-height flipped.</summary>
+    public bool Resize(double width, double height = double.NaN)
     {
         var layout = width >= ExpandedMinWidth ? ShellLayout.Expanded : ShellLayout.Compact;
-        if (layout == Layout) return false;
+        var shortHeight = layout == ShellLayout.Expanded
+            && !double.IsNaN(height) && height > 0 && height <= ShortHeightMax;
+        if (layout == Layout && shortHeight == ShortHeight) return false;
         Layout = layout;
+        ShortHeight = shortHeight;
         Changed?.Invoke();
         return true;
     }
