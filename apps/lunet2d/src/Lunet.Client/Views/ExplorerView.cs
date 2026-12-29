@@ -12,9 +12,9 @@ namespace Lunet.Client.Views;
 
 /// <summary>
 /// The Explorer (owner, 27/11: "veja explorador de arquivos"): the game's folder as a tree, like VS Code's side bar.
-/// It replaces the workspace's tab bar (Código/Jogo/Recursos/Notas): folders are folders, and a tap on a file opens
-/// it where it belongs — code and text in the editor (as a tab), notes in the notes editor, art, maps, sounds, music
-/// and data in their Studio. New file, new folder, rename and delete live here, on the item they act on.
+/// Folders are folders, and a tap on a file opens it where it belongs — code and text in the editor (as a tab), notes
+/// in Notas, art, maps, sounds, music and data in their Studio. The workspace keeps Código · Jogo · Recursos · Notas
+/// as persistent entries; the + menu here also reaches Novo recurso, Importar and Nova nota for empty projects.
 /// </summary>
 public sealed class ExplorerView : UserControl
 {
@@ -28,6 +28,7 @@ public sealed class ExplorerView : UserControl
     private string? _renaming;
     private readonly ContentControl _createHost = new();
     private bool _creating;
+    private bool _newMenu;
     public bool CreationOpen => _createHost.Content is not null;
     private readonly TextBlock _notice = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
 
@@ -48,15 +49,12 @@ public sealed class ExplorerView : UserControl
     {
         var header = new DockPanel { Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S, LunetTokens.Space.Xs, LunetTokens.Space.Xs) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        var newFile = LunetUi.IconButton(LunetIcons.Plus, "Novo arquivo C#", () => BeginCreate(folder: false));
-        newFile.Name = "ExplorerNewFile";
-        var newFolder = LunetUi.IconButton(LunetIcons.Folder, "Nova pasta", () => BeginCreate(folder: true));
-        newFolder.Name = "ExplorerNewFolder";
+        var neu = LunetUi.IconButton(LunetIcons.Plus, "Novo", ToggleNewMenu, _newMenu ? LunetTokens.Color.Primary : LunetTokens.Color.TextPrimary);
+        neu.Name = "ExplorerNewFile";
         var search = LunetUi.IconButton(LunetIcons.Search, "Buscar no jogo", () => ShowSearch(!Searching));
         search.Name = "ExplorerSearch";
         actions.Children.Add(search);
-        actions.Children.Add(newFile);
-        actions.Children.Add(newFolder);
+        actions.Children.Add(neu);
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
         var title = LunetUi.Text((_shell.Workspace.Project?.Name ?? "").ToUpperInvariant(), LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary, FontWeight.SemiBold);
@@ -287,6 +285,35 @@ public sealed class ExplorerView : UserControl
         _opened();
     }
 
+    /// <summary>Opens the + / Novo menu (C#, pasta, recurso, importar, nota).</summary>
+    public void ToggleNewMenu()
+    {
+        if (_newMenu) { CancelCreate(); return; }
+        if (_creating) return;
+        CancelCreate();
+        _newMenu = true;
+        _actionsFor = _renaming = null; _confirmDelete = _moving = false;
+        ShowSearch(false);
+        var panel = new StackPanel { Spacing = LunetTokens.Space.Xxs, Margin = new Thickness(LunetTokens.Space.S) };
+        panel.Children.Add(LunetUi.Text("Novo", LunetTokens.Type.TitleSmall, LunetTokens.Color.Primary, FontWeight.SemiBold));
+        void Option(string name, string label, string icon, Action act)
+        {
+            var b = LunetUi.Button(label, ButtonKind.Ghost, icon, () => { CancelCreate(); act(); });
+            b.Name = name;
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            b.MinHeight = LunetTokens.MinTouch;
+            AutomationProperties.SetName(b, label);
+            panel.Children.Add(b);
+        }
+        Option("ExplorerNewCsharp", "Novo arquivo C#", LunetIcons.Code, () => BeginCreate(folder: false));
+        Option("ExplorerNewFolder", "Nova pasta", LunetIcons.Folder, () => BeginCreate(folder: true));
+        Option("ExplorerNewResource", "Novo recurso…", LunetIcons.Art, () => _shell.WorkspaceView.OpenResources());
+        Option("ExplorerImport", "Importar…", LunetIcons.Download, () => _shell.WorkspaceView.BeginResourceImport());
+        Option("ExplorerNewNote", "Nova nota", LunetIcons.Notes, () => _shell.WorkspaceView.NewNote());
+        _createHost.Content = new Border { Background = LunetTokens.Brush(LunetTokens.Color.SurfaceOverlay), CornerRadius = new CornerRadius(LunetTokens.Radius.M), Child = panel };
+    }
+
     /// <summary>Collect the final name before touching the project storage.</summary>
     public void BeginCreate(bool folder, string? inside = null)
     {
@@ -371,6 +398,7 @@ public sealed class ExplorerView : UserControl
     public bool CancelCreate()
     {
         if (_creating || !CreationOpen) return false;
+        _newMenu = false;
         _createHost.Content = null;
         return true;
     }

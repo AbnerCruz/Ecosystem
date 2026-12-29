@@ -8,10 +8,9 @@ using Lunet.Client.Views;
 namespace Lunet.Tests;
 
 /// <summary>
-/// The IDE after the owner's review (27/11: "odiei a interface da IDE… o que mais me incomoda é a navbar"), on a phone:
-/// no tab bar; ☰ opens the Explorer (the game's folder as a tree); the editor's tabs are the open files only, each
-/// with ✕; ▶ opens the Preview in full-screen mode with Jogo, Console and Problemas. The status bar also shows the
-/// problems, the caret's line and column, and the AI.
+/// The IDE after the owner's review (27/11) plus the Recursos/Notas navigation restore (29/12): Explorer for the folder
+/// tree; persistent Código · Jogo · Recursos · Notas so empty projects still reach create/import/notes; editor tabs are
+/// the open files only, each with ✕; ▶ opens the Preview in full-screen mode with Jogo, Console and Problemas.
 /// </summary>
 public sealed class IdeLayoutTests
 {
@@ -30,7 +29,7 @@ public sealed class IdeLayoutTests
     }
 
     [Fact]
-    public void ThePhoneIde_HasNoTabBar_TheExplorerOpensFilesAsClosableTabs()
+    public void ThePhoneIde_KeepsWorkspaceTabs_AndExplorerOpensFilesAsClosableTabs()
     {
         var root = Directory.CreateTempSubdirectory("lunet-ide-").FullName;
         try
@@ -38,7 +37,9 @@ public sealed class IdeLayoutTests
             UiSession.Run(() =>
             {
                 var (w, shell) = Open(root);
-                Assert.DoesNotContain(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Recursos" && t.IsEffectivelyVisible); // the old tab bar is gone
+                Assert.True(Shows(w, "WorkspaceTabBar"));
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Recursos" && t.IsEffectivelyVisible);
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Notas" && t.IsEffectivelyVisible);
                 Assert.True(Shows(w, "RunButton"));
                 Assert.True(Shows(w, "StatusBar"));
 
@@ -49,7 +50,7 @@ public sealed class IdeLayoutTests
                 Assert.Contains("Game.cs", explorer.Shown);
                 Assert.Contains("lunet.json", explorer.Shown);
 
-                var created = explorer.Create(folder: false);                       // ＋ creates Script.cs and opens it
+                var created = explorer.Create(folder: false);                       // ＋ / Novo → C# creates Script.cs and opens it
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.Equal(created, shell.WorkspaceView.Code.OpenPath);
                 Assert.Contains(created, shell.WorkspaceView.Code.OpenTabs);

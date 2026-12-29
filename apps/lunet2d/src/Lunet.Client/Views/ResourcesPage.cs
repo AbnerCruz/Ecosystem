@@ -78,6 +78,9 @@ public sealed class ResourcesPage : UserControl
         return path;
     }
 
+    /// <summary>Starts the device file picker used by Importar (Explorer +, command palette).</summary>
+    public void BeginImport() => _ = PickAndImport();
+
     private async Task PickAndImport()
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage) return;

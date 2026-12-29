@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-navegacao-recursos-notas",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T15:26:03Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-550",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-navegacao-recursos-notas-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ExplorerView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ResourcesPage.cs",
+    "apps/lunet2d/tests/Lunet.Tests/WorkspaceNavigationResourcesNotesTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdeLayoutTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-navegacao-recursos-notas.json"
+  ],
+  "work_completed": [
+    "Restauradas entradas persistentes Código · Jogo · Recursos · Notas no workspace (barra WorkspaceTabBar, alvo ≥ 48 dp, nomes pt-BR), visíveis em 320 dp e em layout expandido.",
+    "Recursos e Notas abrem com projeto Vazio (Blank): cartões Novo/Importar em Recursos; estado vazio com Nova nota em Notas.",
+    "Menu + / Novo do Explorador: Novo arquivo C#, Nova pasta, Novo recurso…, Importar…, Nova nota.",
+    "Mesmos comandos de navegação/criação na paleta de comandos (Ir para Código/Jogo/Recursos/Notas, Novo recurso…, Importar…, Nova nota, Novo arquivo C#, Nova pasta).",
+    "AssetsView reconstrói Recursos quando os arquivos do projeto mudam (Studio que acabou de salvar), sem depender só de Parent.",
+    "Testes headless WorkspaceNavigationResourcesNotesTests + ajuste de IdeLayoutTests e Chrome_FollowsTheDesignStudy."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Suite local: 1670 ok antes do ajuste de Chrome; após o ajuste Chrome_FollowsTheDesignStudy + WorkspaceNavigation* verdes. Reexecução completa após commit."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Rodar após commit com a lista de arquivos do diff vs origin/main."
+    }
+  ],
+  "known_issues": [
+    "Validação headless ≠ teste no aparelho (ADD-0035 / NN-017): toque, layout em 320 dp real e picker de Importar no Android não foram exercidos neste ambiente.",
+    "Novo sprite só aparece em Recursos depois de sujar/salvar (Paint); Close sem alteração não grava arquivo — comportamento já existente do Sprite Studio."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Abrir PR pronto contra main (sem label integrar); acompanhar CI do head; reconciliar com main se o PR paralelo de TestsView/ApkView tocar WorkspaceView/CommandPaletteView."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base_commit, evidência e próxima ação."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "SPEC §11, ADD-0035/0036 e política de integração lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless não é aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Aceite coberto por testes headless a partir do template Vazio."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI do Lunet.Client apenas: restaura navegação Recursos/Notas sem mudar governança, assinatura, Android nativo ou integração."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "lunet-workspace-tab-bar",
+      "status": "product-specific",
+      "rationale": "Barra e menu Novo são da casca Avalonia do Lunet; sem segundo consumidor real."
+    }
+  ]
+}

@@ -737,12 +737,14 @@ public sealed class LunetClientTests
                 window.Show();
                 shell.CreateProject();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                // IDE after the owner's review (27/11): the top bar holds back + files (☰) + ▶ + ⋮, nothing else.
+                // IDE chrome: top bar holds back + files (☰) + ▶ + ⋮; workspace tabs restore Código · Jogo · Recursos · Notas.
                 var bar = window.GetVisualDescendants().OfType<Button>().Where(b => b.Bounds.Height > 0 && b.IsEffectivelyVisible && b.TranslatePoint(default, window)?.Y < 56).ToArray();
                 Assert.True(bar.Length <= 4, string.Join(", ", bar.Select(b => Avalonia.Automation.AutomationProperties.GetName(b))));
                 Assert.All(bar, b => Assert.True(b.Bounds.Height >= LunetTokens.MinTouch - 0.5));
-                // No navigation bar inside a game: the folders are in the Explorer, the game runs under the code.
-                Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("lunet-tab") && b.IsEffectivelyVisible);
+                var tabs = window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("lunet-tab") && b.IsEffectivelyVisible).ToArray();
+                Assert.Equal(4, tabs.Length);
+                Assert.Equal(["Código", "Jogo", "Recursos", "Notas"], tabs.Select(b => Avalonia.Automation.AutomationProperties.GetName(b)).ToArray());
+                Assert.All(tabs, b => Assert.True(b.MinHeight >= LunetTokens.MinTouch - 0.5));
                 shell.GoHome();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1 jogo");
