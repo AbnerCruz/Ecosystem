@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-editor-multicursor-20261229",
   "base_commit": "76864dc89e29f22ccbf3497fdfacd760fc73b301",
-  "commit": "e8e9fc9e54b09b447d33bcc53d55fefed5f25157",
+  "commit": "288757232019547be7f711fee582d66bbd85cef0",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1315",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/CodeSurface.MultiCursor.cs",
