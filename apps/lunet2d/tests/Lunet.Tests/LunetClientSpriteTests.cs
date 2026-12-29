@@ -694,7 +694,6 @@ public sealed class LunetClientGitTests
         var root = Path.Combine(Path.GetTempPath(), "lunet-git-pull-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.CreateDirectory(root);
             var bare = Path.Combine(root, "servidor.git");
             Directory.CreateDirectory(bare);
             Git(bare, "init", "--bare", "-q");
@@ -706,91 +705,133 @@ public sealed class LunetClientGitTests
                 shell.CreateProject();
                 var dir = shell.Workspace.Project!.Directory;
                 var entry = shell.Workspace.Project.Manifest.EntryPoint;
+                var code = shell.WorkspaceView.Code;
+                Lunet.Git.GitRepository Repo() => Lunet.Git.GitRepository.Open(dir);
+                string Local(string f) => Path.Combine(dir, f);
+                File.WriteAllText(Local("a.txt"), "base\n");
+                File.WriteAllText(Local("b.txt"), "base\n");
+                File.WriteAllBytes(Local("img.bin"), [1, 0, 1]);
                 var git = shell.WorkspaceView.OpenGit();
                 git.Start();
                 git.SaveVersion("base", "Ana", "ana@example.com");
                 git.SetRemoteUrl("https://example.com/ana/jogo.git");
-                git.OpenAccount();
-                git.SaveAccount(new Lunet.Core.GitAccount { Name = "Ana", Email = "ana@example.com", Token = "tok" });
                 Assert.StartsWith("Enviado", Wait(git.SendAsync()));
+                var line = Repo().CurrentBranch!;
+                var other = Path.Combine(root, "outra");
+                Git(root, "clone", "-q", "-b", line, bare, other);
+                void Server(string message, Action change)
+                {
+                    change();
+                    Git(other, "add", "-A");
+                    Git(other, "commit", "-qm", message);
+                    Git(other, "push", "-q", "origin", line);
+                }
+                void Receive()
+                {
+                    Click(window, "Receive");
+                    for (var i = 0; i < 2000 && (git.RemoteStatus is null || git.RemoteStatus.EndsWith('…')); i++)
+                    {
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(5);
+                    }
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
 
-                // Dirty working tree blocks receive — same pattern as branch switch.
-                File.AppendAllText(Path.Combine(dir, entry), "\n// sujo");
-                git.Refresh();
+                // Clean pull reloads the open editor.
+                Server("limpo", () => File.AppendAllText(Path.Combine(other, entry), "\n// limpo\n"));
+                Receive();
+                Assert.StartsWith("Recebido", git.RemoteStatus);
+                Assert.Contains("// limpo", code.Surface.Text);
+
+                // An unsaved edit is saved first and blocks the pull.
+                code.Surface.Text += "// sujo\n";
                 Click(window, "Receive");
                 Assert.Equal("pull", git.PendingAction);
+                Assert.Contains("// sujo", File.ReadAllText(Local(entry)));
                 Click(window, "CancelPending");
                 Assert.Null(git.PendingAction);
-                Assert.Contains("// sujo", File.ReadAllText(Path.Combine(dir, entry)));
-
                 Click(window, "Receive");
                 Click(window, "CommitBeforePull");
                 Find<TextBox>(window, "VersionMessage").Text = "guarda antes do pull";
                 Click(window, "SaveVersion");
-                for (var i = 0; i < 600; i++)
+                for (var i = 0; i < 2000 && git.RemoteStatus != "Já estava atualizado."; i++)
                 {
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                    var status = git.RemoteStatus;
-                    if (status is null) break;
-                    if (status.Length > 0 && !status.Contains('…', StringComparison.Ordinal) && status != "Recebendo…") break;
+                    Thread.Sleep(5);
                 }
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal("Já estava atualizado.", git.RemoteStatus);
+                Assert.Equal("guarda antes do pull", Repo().Log(1)[0].Summary);
 
-                // Server and local both change the entry → conflict UI.
-                var other = Path.Combine(root, "outra");
-                var line = Lunet.Git.GitRepository.Open(dir).CurrentBranch!;
-                Git(root, "clone", "-q", "-b", line, bare, other);
-                File.AppendAllText(Path.Combine(other, entry), "\n// servidor");
-                Git(other, "commit", "-qam", "servidor");
-                Git(other, "push", "-q", "origin", line);
-                File.AppendAllText(Path.Combine(dir, entry), "\n// local");
-                git.SaveVersion("local", "Ana", "ana@example.com");
+                Server("servidor", () =>
+                {
+                    File.AppendAllText(Path.Combine(other, entry), "// servidor\n");
+                    File.WriteAllText(Path.Combine(other, "a.txt"), "servidor\n");
+                    File.WriteAllText(Path.Combine(other, "b.txt"), "servidor\n");
+                    File.WriteAllBytes(Path.Combine(other, "img.bin"), [2, 0, 2]);
+                });
+                File.WriteAllText(Local("a.txt"), "local\n");
+                File.WriteAllText(Local("b.txt"), "local\n");
+                File.WriteAllBytes(Local("img.bin"), [3, 0, 3]);
+                var head = git.SaveVersion("local", "Ana", "ana@example.com")!.Value;
+                var before = File.ReadAllText(Local(entry));
 
-                git = shell.WorkspaceView.OpenGit();
-                var received = Wait(git.ReceiveAsync());
-                Assert.Contains("Conflito", received);
+                // Cancel restores the previous state.
+                Receive();
                 Assert.True(git.IsMerging);
-                Assert.Contains(git.MergeConflicts(), c => c.Path == entry && !c.Resolved);
+                Assert.Equal(4, git.MergeConflicts().Count);
+                Click(window, "ConflictTheirs:a.txt");
+                Click(window, "CancelMerge");
+                Assert.False(git.IsMerging);
+                Assert.Equal(head, Repo().Head);
+                Assert.Equal(before, File.ReadAllText(Local(entry)));
+                Assert.Equal(before, code.Surface.Text);
+                Assert.Equal("local\n", File.ReadAllText(Local("a.txt")));
+                Assert.Empty(Repo().GetStatus());
+
+                Receive();
                 Assert.NotNull(Find<StackPanel>(window, "ConflictList"));
                 Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Assert.DoesNotContain(window.GetVisualDescendants(), c => c.Name == "ConflictEdit:img.bin");
+                Click(window, "ConflictOurs:a.txt");
+                Click(window, "ConflictTheirs:b.txt");
+                Click(window, "ConflictTheirs:img.bin");
+                Assert.Equal("local\n", File.ReadAllText(Local("a.txt")));
+                Assert.Equal("servidor\n", File.ReadAllText(Local("b.txt")));
+                Assert.Equal(new byte[] { 2, 0, 2 }, File.ReadAllBytes(Local("img.bin")));
 
-                // Manual with markers still present keeps CompleteMerge disabled.
+                // Manual: the editor shows the markers and warns while they remain.
                 Click(window, "ConflictEdit:" + entry);
-                git = shell.WorkspaceView.OpenGit();
+                Assert.Null(shell.WorkspaceView.Studio);
+                Assert.Equal(entry, code.OpenPath);
+                Assert.Contains("<<<<<<<", code.Surface.Text);
+                Assert.Contains(">>>>>>>", code.Surface.Text);
+                Assert.Contains("marcadores", Find<TextBlock>(window, "MergeConflictWarning").Text);
+                code.Surface.Text = before + "=======\n";
+                Click(window, "BackToMerge");
+                git = Assert.IsType<GitView>(shell.WorkspaceView.Studio);
                 Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
-                Assert.Equal(ShellNotifications.KindGit, shell.Notifications.Current?.Kind);
+                Assert.Throws<Lunet.Git.GitException>(() => git.CompleteMerge());
 
-                Click(window, "ConflictOurs:" + entry);
-                Assert.True(git.MergeConflicts().Single(c => c.Path == entry).Resolved);
-                Assert.DoesNotContain("// servidor", File.ReadAllText(Path.Combine(dir, entry)));
-                Assert.Contains("// local", File.ReadAllText(Path.Combine(dir, entry)));
+                Click(window, "ConflictEdit:" + entry);
+                code.Surface.Text = before + "// manual\n";
+                Assert.Equal("Conflito resolvido.", Find<TextBlock>(window, "MergeConflictWarning").Text);
+                Click(window, "BackToMerge");
+                git = Assert.IsType<GitView>(shell.WorkspaceView.Studio);
                 Assert.True(Find<Button>(window, "CompleteMerge").IsEnabled);
                 Click(window, "CompleteMerge");
                 Assert.False(git.IsMerging);
-                Assert.Equal(2, Lunet.Git.GitRepository.Open(dir).Log(1)[0].Parents.Count);
-
-                // Cancel merge restores previous state.
-                File.AppendAllText(Path.Combine(other, entry), "\n// srv2");
-                Git(other, "commit", "-qam", "srv2");
-                Git(other, "push", "-q", "origin", line);
-                File.AppendAllText(Path.Combine(dir, entry), "\n// loc2");
-                git.SaveVersion("loc2", "Ana", "ana@example.com");
-                var head = Lunet.Git.GitRepository.Open(dir).Head;
-                var before = File.ReadAllText(Path.Combine(dir, entry));
-                Wait(git.ReceiveAsync());
-                Assert.True(git.IsMerging);
-                Click(window, "CancelMerge");
-                Assert.False(git.IsMerging);
-                Assert.Equal(head, Lunet.Git.GitRepository.Open(dir).Head);
-                Assert.Equal(before, File.ReadAllText(Path.Combine(dir, entry)));
-
-                // Theirs on a fresh conflict.
-                Wait(git.ReceiveAsync());
-                Click(window, "ConflictTheirs:" + entry);
-                Assert.Contains("// srv2", File.ReadAllText(Path.Combine(dir, entry)));
-                Click(window, "CompleteMerge");
-                Assert.False(git.IsMerging);
+                Assert.Equal(2, Repo().Log(1)[0].Parents.Count);
+                Assert.Equal(before + "// manual\n", File.ReadAllText(Local(entry)));
+                Assert.Equal(before + "// manual\n", code.Surface.Text);
+                Assert.DoesNotContain(window.GetVisualDescendants(), c => c.Name == "MergeConflictBar");
+                Assert.Equal("", Git(dir, "status", "--porcelain").Trim());
                 Git(dir, "fsck", "--strict");
+
+                // Failures go to the banner.
+                shell.GitTransport = (_, _) => new ProcessGitTransport(Path.Combine(root, "nao-existe.git"));
+                Receive();
+                Assert.Equal(ShellNotifications.KindGit, shell.Notifications.Current?.Kind);
+                Assert.True(shell.ErrorBanner.IsShowing);
                 window.Close();
             });
         }

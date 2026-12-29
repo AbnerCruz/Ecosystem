@@ -19,7 +19,8 @@ public enum MergeOutcome { UpToDate, FastForward, Merged, Conflicts }
 /// <param name="Path">Caminho relativo no repositório.</param>
 /// <param name="IsBinary">Verdadeiro quando o conteúdo tem byte nulo (sem marcadores de texto).</param>
 /// <param name="Resolved">Verdadeiro depois de escolher o meu / o do servidor, ou quando um texto já não tem marcadores.</param>
-public sealed record MergeConflictInfo(string Path, bool IsBinary, bool Resolved);
+/// <param name="Choice">Escolha feita: <c>ours</c>, <c>theirs</c>, <c>manual</c> ou nula.</param>
+public sealed record MergeConflictInfo(string Path, bool IsBinary, bool Resolved, string? Choice = null);
 
 /// <summary>
 /// Repositório Git implementado em C# puro (funciona no Android sem bibliotecas nativas). Lê e grava o formato padrão do Git,

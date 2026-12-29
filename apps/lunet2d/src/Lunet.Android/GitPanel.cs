@@ -423,7 +423,6 @@ internal sealed class GitPanel
                     {
                         MergeOutcome.UpToDate => "Já estava atualizado",
                         MergeOutcome.FastForward => "Mesclado (avanço rápido)",
-                        MergeOutcome.Conflicts => "Há conflitos — abra Versões na casca Avalonia para resolver",
                         _ => "Mesclado com um commit de mesclagem",
                     });
                 }, treeChanged: true);
@@ -487,7 +486,6 @@ internal sealed class GitPanel
                 {
                     MergeOutcome.UpToDate => "Já estava atualizado",
                     MergeOutcome.FastForward => "Atualizado (avanço rápido)",
-                    MergeOutcome.Conflicts => "Há conflitos — abra Versões na casca Avalonia para resolver",
                     _ => "Mesclado com o servidor",
                 };
             }, treeChanged: true);

@@ -18,7 +18,7 @@ Crie um ramo para experimentar sem medo: **Ramos → Novo ramo…**. Troque de r
 2. Crie um token no GitHub (Settings → Developer settings → Personal access tokens) com acesso ao repositório e informe em **Editar conta…**.
 3. Use **Pull** para trazer novidades e **Push** para enviar.
 
-Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** / **Receber** antes. Quando os dois lados mudam o mesmo arquivo, o Receber deixa o merge aberto: para cada conflito escolha **Manter a minha**, **Usar a do servidor** ou (em texto) **Editar manualmente** com os marcadores `<<<<<<<` / `=======` / `>>>>>>>`. **Concluir merge** só libera quando todos estiverem resolvidos; **Cancelar merge** volta ao estado anterior sem perder commits locais. Com alterações ainda não salvas em uma versão, o Receber pede para salvar antes ou cancelar.
+Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, use **Receber** no painel **Versões** da casca para resolver o conflito (veja abaixo).
 
 Para baixar um projeto existente, use **Clonar do Git…** na Home da casca (ao lado de Novo jogo; também no fluxo Novo jogo). Informe a URL, a pasta de destino (padrão: pasta de projetos do app) e, se precisar, a conta Git. O repositório precisa ter o `lunet.json` na raiz.
 
@@ -32,6 +32,10 @@ Abra uma versão do histórico e toque em **Reverter esta versão**. Depois da c
 
 Abra um arquivo em **Mudanças** e toque em **Descartar alterações**. Depois da confirmação, o arquivo volta ao que estava na última versão.
 
-## Receber com conflito
+## Receber com conflito no painel Versões
 
-No painel **Versões**, **Receber** baixa e mescla o servidor. Se houver conflito, a lista de arquivos aparece no próprio painel. Arquivos de texto podem ser editados no editor (com aviso enquanto restarem marcadores). Arquivos binários só admitem a minha ou a do servidor.
+**Receber** salva o que está aberto antes de baixar. Se houver alterações ainda não salvas em uma versão, o Lunet oferece **Salvar versão antes** ou **Cancelar**.
+
+Quando você e o servidor mudaram o mesmo arquivo, o painel lista os arquivos em conflito. Em cada um, escolha **Manter a minha** ou **Usar a do servidor**. Em arquivos de texto, **Editar manualmente** abre o arquivo no editor com os marcadores `<<<<<<<`, `=======` e `>>>>>>>`. O editor avisa enquanto restarem marcadores; **Voltar ao merge** retorna ao painel.
+
+**Concluir merge** fica disponível quando todos os conflitos estão resolvidos e cria a versão juntada. **Cancelar merge** desfaz o recebimento e devolve os arquivos ao estado anterior.

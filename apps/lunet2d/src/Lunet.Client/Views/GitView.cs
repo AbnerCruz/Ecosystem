@@ -18,7 +18,7 @@ namespace Lunet.Client.Views;
 /// discard a file, and pull with conflict resolution (mine / server / edit markers) — each with confirmation; never
 /// rewrite history and never discard without asking.
 /// </summary>
-public sealed class GitView : UserControl
+public sealed partial class GitView : UserControl
 {
     private const string DefaultIgnore = ".lunet/\nbin/\nobj/\n*.lunet-tmp\n";
     private readonly LunetShell _shell;
@@ -33,7 +33,6 @@ public sealed class GitView : UserControl
     private string? _pendingKind;   // switch | revert | discard | pull
     private string? _pendingTarget; // branch name, commit hex, file path, or "origin"
     private TextBox? _versionMessage;
-    private bool _receiveAfterSave;
 
     public GitView(LunetShell shell, Action close)
     {
@@ -126,9 +125,7 @@ public sealed class GitView : UserControl
         }
         if (pullAfter)
         {
-            _receiveAfterSave = true;
             Say("Versão salva. Recebendo…");
-            Refresh();
             _ = ReceiveAsync();
             return id;
         }
@@ -296,7 +293,6 @@ public sealed class GitView : UserControl
         if (repo.IsMerging)
         {
             ConflictsSection(repo);
-            RemoteSection(repo);
             return;
         }
 
@@ -546,7 +542,7 @@ public sealed class GitView : UserControl
             email = account.Email;
         }
         if (name.Length == 0 || email.Length == 0)
-            throw new ArgumentException("Informe nome e e-mail na conta para assinar a versão.");
+            throw new ArgumentException("Informe nome e e-mail na conta para assinar o revert.");
         return (name, email);
     }
 
@@ -600,207 +596,6 @@ public sealed class GitView : UserControl
         Refresh();
     }
 
-    /// <summary>
-    /// Receives the server's versions and merges them into this line (pull). Saves open documents first; with
-    /// uncommitted changes it blocks and offers to commit first or cancel — same pattern as switching lines.
-    /// On conflict, leaves the merge open for the conflict list below.
-    /// </summary>
-    public Task<string> ReceiveAsync()
-    {
-        if (_remoteBusy) return Task.FromResult(_remoteStatus ?? "");
-        try
-        {
-            if (!_receiveAfterSave) SaveBeforeGit();
-            _receiveAfterSave = false;
-            ClearPending();
-            var repo = GitRepository.Open(_directory);
-            if (repo.IsMerging)
-            {
-                _remoteStatus = "Há um merge com conflito em andamento. Conclua ou cancele antes de receber de novo.";
-                Refresh();
-                return Task.FromResult(_remoteStatus);
-            }
-            if (repo.GetStatus().Count > 0)
-            {
-                Ask("pull", "origin");
-                _remoteStatus = null;
-                Refresh();
-                return Task.FromResult("Há alterações pendentes.");
-            }
-        }
-        catch (Exception e) when (e is GitException or IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-        {
-            _receiveAfterSave = false;
-            _shell.ReportError(ShellNotifications.KindGit, "Não foi possível receber", e.Message);
-            _remoteStatus = "Não foi possível: " + e.Message;
-            Refresh();
-            return Task.FromResult(_remoteStatus);
-        }
-
-        return Remote("Recebendo…", async (repo, transport, progress) =>
-        {
-            var account = Account;
-            var name = account.Name.Length > 0 ? account.Name : repo.Config.Get("user", null, "name") ?? "";
-            var email = account.Email.Length > 0 ? account.Email : repo.Config.Get("user", null, "email") ?? "";
-            if (name.Length == 0 || email.Length == 0) throw new ArgumentException("Informe nome e e-mail na conta para receber versões.");
-            MergeOutcome outcome;
-            var before = _shell.Workspace.Files().ToArray();
-            try
-            {
-                outcome = await repo.PullAsync("origin", transport, new GitSignature(name, email, DateTimeOffset.Now), progress);
-            }
-            catch (Exception e) when (e is GitException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or TaskCanceledException)
-            {
-                _shell.ReportError(ShellNotifications.KindGit, "Não foi possível receber", e.Message);
-                throw;
-            }
-            ReloadOpenWork(before);
-            if (outcome == MergeOutcome.Conflicts)
-            {
-                if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit) _shell.Notifications.Dismiss();
-                return "Conflito ao receber: escolha a minha, a do servidor ou edite os arquivos abaixo.";
-            }
-            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit) _shell.Notifications.Dismiss();
-            return outcome switch
-            {
-                MergeOutcome.UpToDate => "Já estava atualizado.",
-                MergeOutcome.FastForward => "Recebido: o jogo está igual ao do servidor.",
-                _ => "Recebido e juntado com as suas versões.",
-            };
-        });
-    }
-
-    /// <summary>Keeps the local side of a conflicted file.</summary>
-    public void ResolveConflictOurs(string path)
-    {
-        SaveBeforeGit();
-        ChangeTree(() => GitRepository.Open(_directory).ResolveOurs(path));
-        Say("Mantida a minha versão de " + path + ".");
-        RefreshMarkersBanner();
-        Refresh();
-    }
-
-    /// <summary>Takes the server / MERGE_HEAD side of a conflicted file.</summary>
-    public void ResolveConflictTheirs(string path)
-    {
-        SaveBeforeGit();
-        ChangeTree(() => GitRepository.Open(_directory).ResolveTheirs(path));
-        Say("Usada a versão do servidor de " + path + ".");
-        RefreshMarkersBanner();
-        Refresh();
-    }
-
-    /// <summary>Opens a text conflict in the editor with markers; warns while markers remain.</summary>
-    public void EditConflictManually(string path)
-    {
-        SaveBeforeGit();
-        var repo = GitRepository.Open(_directory);
-        var info = repo.Conflicts().FirstOrDefault(c => c.Path == path)
-            ?? throw new GitException($"«{path}» não está na lista de conflitos.");
-        if (info.IsBinary) throw new GitException("Arquivo binário: escolha a minha ou a do servidor.");
-        _close(); // leave Versões so the editor is visible
-        _shell.WorkspaceView.OpenFile(path);
-        RefreshMarkersBanner();
-    }
-
-    /// <summary>Finishes the merge commit when every conflict is resolved (no markers left).</summary>
-    public ObjectId? CompleteMerge()
-    {
-        SaveBeforeGit();
-        var repo = GitRepository.Open(_directory);
-        var (name, email) = Author(repo);
-        try
-        {
-            ObjectId id = default;
-            ChangeTree(() => id = repo.CommitMerge(new GitSignature(name, email, DateTimeOffset.Now)));
-            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit) _shell.Notifications.Dismiss();
-            Say("Merge concluído na versão " + id.Short + ".");
-            Refresh();
-            return id;
-        }
-        catch (GitException e)
-        {
-            _shell.ReportError(ShellNotifications.KindGit, "Não foi possível concluir o merge", e.Message);
-            RefreshMarkersBanner();
-            Refresh();
-            return null;
-        }
-    }
-
-    /// <summary>Aborts the merge and restores the tree to HEAD; local commits are kept.</summary>
-    public void CancelMerge()
-    {
-        SaveBeforeGit();
-        ChangeTree(() => GitRepository.Open(_directory).AbortMerge());
-        if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit) _shell.Notifications.Dismiss();
-        Say("Merge cancelado. O jogo voltou ao estado anterior ao receber.", LunetTokens.Color.Info);
-        Refresh();
-    }
-
-    private void RefreshMarkersBanner()
-    {
-        if (!IsRepository) return;
-        var repo = GitRepository.Open(_directory);
-        if (!repo.IsMerging)
-        {
-            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit) _shell.Notifications.Dismiss();
-            return;
-        }
-        var marked = repo.Conflicts().Where(c => !c.IsBinary && !c.Resolved && repo.HasConflictMarkers(c.Path)).Select(c => c.Path).ToList();
-        if (marked.Count == 0)
-        {
-            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindGit
-                && _shell.Notifications.Current.Title.Contains("marcadores", StringComparison.OrdinalIgnoreCase))
-                _shell.Notifications.Dismiss();
-            return;
-        }
-        _shell.ReportError(
-            ShellNotifications.KindGit,
-            "Conflito ainda com marcadores",
-            "Remova as linhas <<<<<<<, ======= e >>>>>>> em: " + string.Join(", ", marked.Take(5)) + (marked.Count > 5 ? "…" : "") + " Depois toque em Concluir merge.");
-    }
-
-    private void ConflictsSection(GitRepository repo)
-    {
-        var conflicts = repo.Conflicts();
-        var unresolved = conflicts.Count(c => !c.Resolved);
-        _page.Children.Add(Section(unresolved == 0
-            ? "Conflitos resolvidos — conclua o merge"
-            : $"Conflitos ao receber ({unresolved} pendente{(unresolved == 1 ? "" : "s")})"));
-        _page.Children.Add(Notice(
-            unresolved == 0
-                ? "Todos os arquivos foram resolvidos. Toque em Concluir merge para gravar a versão juntada, ou Cancele para voltar ao estado anterior."
-                : "Os dois lados mudaram os mesmos arquivos. Para cada um, mantenha a sua, use a do servidor ou (em texto) edite os marcadores no editor.",
-            LunetTokens.Color.Warning));
-
-        var list = new StackPanel { Spacing = LunetTokens.Space.S, Name = "ConflictList" };
-        foreach (var conflict in conflicts)
-        {
-            var path = conflict.Path;
-            var card = new StackPanel { Spacing = LunetTokens.Space.Xxs, Name = "Conflict:" + path };
-            var status = conflict.Resolved
-                ? (conflict.IsBinary ? "resolvido (binário)" : repo.HasConflictMarkers(path) ? "ainda tem marcadores" : "resolvido")
-                : (conflict.IsBinary ? "binário — escolha um lado" : "texto — escolha ou edite");
-            var title = LunetUi.Text($"{path}\n{status}", LunetTokens.Type.Callout, conflict.Resolved ? LunetTokens.Color.Success : LunetTokens.Color.TextPrimary, FontWeight.SemiBold);
-            title.Name = "ConflictTitle:" + path;
-            card.Children.Add(title);
-            var actions = new StackPanel { Spacing = LunetTokens.Space.Xxs };
-            actions.Children.Add(Wide("Manter a minha", ButtonKind.Secondary, () => Run(() => ResolveConflictOurs(path)), "ConflictOurs:" + path));
-            actions.Children.Add(Wide("Usar a do servidor", ButtonKind.Secondary, () => Run(() => ResolveConflictTheirs(path)), "ConflictTheirs:" + path));
-            if (!conflict.IsBinary)
-                actions.Children.Add(Wide("Editar manualmente", ButtonKind.Secondary, () => Run(() => EditConflictManually(path)), "ConflictEdit:" + path));
-            card.Children.Add(actions);
-            list.Children.Add(card);
-        }
-        _page.Children.Add(list);
-
-        var finish = Wide("Concluir merge", ButtonKind.Primary, () => Run(() => CompleteMerge()), "CompleteMerge");
-        finish.IsEnabled = unresolved == 0 && conflicts.All(c => c.Resolved) && !conflicts.Any(c => !c.IsBinary && repo.HasConflictMarkers(c.Path));
-        finish.Opacity = finish.IsEnabled ? 1 : 0.5;
-        _page.Children.Add(finish);
-        _page.Children.Add(Wide("Cancelar merge", ButtonKind.Destructive, () => Run(CancelMerge), "CancelMerge"));
-    }
-
     /// <summary>Sends this line's versions to the server (push).</summary>
     public Task<string> SendAsync() => Remote("Enviando…", async (repo, transport, progress) =>
     {
@@ -828,6 +623,8 @@ public sealed class GitView : UserControl
         catch (Exception e) when (e is GitException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or TaskCanceledException)
         {
             _remoteStatus = "Não foi possível: " + e.Message;
+            _message = null;
+            _shell.ReportError(ShellNotifications.KindGit, busy.StartsWith("Receb", StringComparison.Ordinal) ? "Não foi possível receber" : "Não foi possível enviar", e.Message);
         }
         finally { _remoteBusy = false; }
         Refresh();

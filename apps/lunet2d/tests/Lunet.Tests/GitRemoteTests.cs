@@ -197,108 +197,121 @@ public sealed class GitRemoteTests : IDisposable
     }
 
     [Fact]
-    public async Task Pull_CleanFastForward_AndConflictTextResolvedOursTheirsManual_AbortRestores()
+    public async Task PullWithConflicts_CleanThenTextResolvedOursTheirsManual_AndAbortRestores()
     {
+        var token = TestContext.Current.CancellationToken;
         var remote = BareRemote();
         var transport = new ProcessGitTransport(remote);
-        var seed = Dir("seed-ff");
+        var seed = Dir("seed-conflict");
         Git(seed, "init", "-q", "-b", "main");
-        Write(seed, "limpo.txt", "1\n");
+        foreach (var f in new[] { "a.txt", "b.txt", "c.txt", "d.txt" }) Write(seed, f, "inicio\nbase\nfim\n");
         Git(seed, "add", "-A");
         Git(seed, "commit", "-q", "-m", "base");
         Git(seed, "push", "-q", remote, "main");
+        var target = Path.Combine(_root, "clone-conflict");
+        var repo = await GitRepository.CloneAsync("https://example.com/x.git", target, transport, cancellation: token);
+        string Read(string f) => File.ReadAllText(Path.Combine(target, f));
 
-        var target = Path.Combine(_root, "clone-ff");
-        var repo = await GitRepository.CloneAsync("https://example.com/x.git", target, transport, cancellation: TestContext.Current.CancellationToken);
-
-        Write(seed, "limpo.txt", "2\n");
-        Git(seed, "commit", "-q", "-am", "servidor avança");
+        Write(seed, "limpo.txt", "1\n");
+        Git(seed, "add", "-A");
+        Git(seed, "commit", "-q", "-m", "servidor avança");
         Git(seed, "push", "-q", remote, "main");
-        Assert.Equal(MergeOutcome.FastForward, await repo.PullAsync("origin", transport, Me, cancellation: TestContext.Current.CancellationToken));
-        Assert.Equal("2\n", File.ReadAllText(Path.Combine(target, "limpo.txt")));
+        Assert.Equal(MergeOutcome.FastForward, await repo.PullWithConflictsAsync("origin", transport, Me, cancellation: token));
+        Assert.Equal("1\n", Read("limpo.txt"));
         Assert.False(repo.IsMerging);
 
-        // Divergence on the same file → conflict; resolve with ours, then a second conflict with theirs + abort.
-        Write(seed, "limpo.txt", "servidor\n");
-        Git(seed, "commit", "-q", "-am", "servidor conflita");
+        foreach (var f in new[] { "a.txt", "b.txt", "c.txt", "d.txt" }) Write(seed, f, "inicio\nservidor\nfim\n");
+        Write(seed, "novo.txt", "do servidor\n");
+        Git(seed, "add", "-A");
+        Git(seed, "commit", "-q", "-m", "servidor");
         Git(seed, "push", "-q", remote, "main");
-        Write(target, "limpo.txt", "local\n");
+        foreach (var f in new[] { "a.txt", "b.txt", "c.txt" }) Write(target, f, "inicio\nlocal\nfim\n");
+        File.Delete(Path.Combine(target, "d.txt"));
         repo.StageAll();
-        var before = repo.Commit("eu conflito", Me);
-        Assert.Equal(MergeOutcome.Conflicts, await repo.PullAsync("origin", transport, Me, cancellation: TestContext.Current.CancellationToken));
+        var before = repo.Commit("local", Me);
+
+        Assert.Equal(MergeOutcome.Conflicts, await repo.PullWithConflictsAsync("origin", transport, Me, cancellation: token));
+        repo = GitRepository.Open(target); // o estado sobrevive a reabrir
         Assert.True(repo.IsMerging);
         Assert.Equal(before, repo.Head);
-        Assert.Contains("<<<<<<<", File.ReadAllText(Path.Combine(target, "limpo.txt")));
-        Assert.Throws<GitException>(() => repo.CommitMerge(Me));
-        repo.ResolveOurs("limpo.txt");
-        Assert.Equal("local\n", File.ReadAllText(Path.Combine(target, "limpo.txt")));
-        var mergeCommit = repo.CommitMerge(Me);
-        Assert.False(repo.IsMerging);
-        Assert.Equal(2, repo.GetCommit(mergeCommit).Parents.Count);
+        Assert.Equal(["a.txt", "b.txt", "c.txt", "d.txt"], repo.Conflicts().Select(c => c.Path));
+        Assert.All(repo.Conflicts(), c => Assert.False(c.IsBinary || c.Resolved));
+        Assert.Equal("inicio\n<<<<<<< minha (main)\nlocal\n=======\nservidor\n>>>>>>> servidor\nfim\n", Read("a.txt"));
+        Assert.Equal("do servidor\n", Read("novo.txt"));
+        Assert.Throws<GitException>(() => repo.Commit("x", Me));
+        Assert.Throws<GitException>(() => repo.Checkout("main"));
 
-        Write(seed, "limpo.txt", "outra\n");
-        Git(seed, "commit", "-q", "-am", "servidor de novo");
-        Git(seed, "push", "-q", remote, "main");
-        Write(target, "limpo.txt", "eu de novo\n");
-        repo.StageAll();
-        var tip = repo.Commit("eu de novo", Me);
-        Assert.Equal(MergeOutcome.Conflicts, await repo.PullAsync("origin", transport, Me, cancellation: TestContext.Current.CancellationToken));
-        File.WriteAllText(Path.Combine(target, "limpo.txt"), "<<<<<<< X\neu\n=======\noutra\n>>>>>>> Y\n");
-        Assert.Throws<GitException>(() => repo.CommitMerge(Me)); // markers remain
-        repo.ResolveTheirs("limpo.txt");
-        Assert.Equal("outra\n", File.ReadAllText(Path.Combine(target, "limpo.txt")));
-        // Leave merge open and abort instead of committing.
-        // Re-create conflict for abort: pull already resolved; abort after a fresh conflict.
-        repo.CommitMerge(Me);
-        Write(seed, "limpo.txt", "abort-s\n");
-        Git(seed, "commit", "-q", "-am", "para abortar");
-        Git(seed, "push", "-q", remote, "main");
-        Write(target, "limpo.txt", "abort-l\n");
-        repo.StageAll();
-        tip = repo.Commit("para abortar local", Me);
-        Assert.Equal(MergeOutcome.Conflicts, await repo.PullAsync("origin", transport, Me, cancellation: TestContext.Current.CancellationToken));
+        repo.ResolveTheirs("a.txt");
         repo.AbortMerge();
         Assert.False(repo.IsMerging);
-        Assert.Equal(tip, repo.Head);
-        Assert.Equal("abort-l\n", File.ReadAllText(Path.Combine(target, "limpo.txt")));
+        Assert.Equal(before, repo.Head);
+        Assert.Equal("inicio\nlocal\nfim\n", Read("a.txt"));
+        Assert.False(File.Exists(Path.Combine(target, "d.txt")));
+        Assert.False(File.Exists(Path.Combine(target, "novo.txt")));
+        Assert.False(File.Exists(Path.Combine(target, ".git", "MERGE_HEAD")));
+        Assert.Equal("", Git(target, "status", "--porcelain").Trim());
+
+        Assert.Equal(MergeOutcome.Conflicts, await repo.PullWithConflictsAsync("origin", transport, Me, cancellation: token));
+        repo.ResolveOurs("a.txt");
+        repo.ResolveTheirs("b.txt");
+        repo.ResolveOurs("d.txt");
+        repo.BeginManualResolution("c.txt");
+        Write(target, "c.txt", "inicio\nmanual\n=======\nfim\n");
+        Assert.True(repo.HasConflictMarkers("c.txt"));
+        Assert.Contains("c.txt", Assert.Throws<GitException>(() => repo.CommitMerge(Me)).Message);
+        Write(target, "c.txt", "inicio\nmanual\nfim\n");
+        var merge = repo.GetCommit(repo.CommitMerge(Me));
+        Assert.False(repo.IsMerging);
+        Assert.Equal([before, repo.ResolveRef("refs/remotes/origin/main")!.Value], merge.Parents);
+        Assert.Equal("Mesclar origin/main em main", merge.Summary);
+        Assert.Equal("inicio\nlocal\nfim\n", Read("a.txt"));
+        Assert.Equal("inicio\nservidor\nfim\n", Read("b.txt"));
+        Assert.Equal("inicio\nmanual\nfim\n", Read("c.txt"));
+        Assert.False(File.Exists(Path.Combine(target, "d.txt")));
         Assert.Equal("", Git(target, "status", "--porcelain").Trim());
         Git(target, "fsck", "--strict");
+        await repo.PushAsync("origin", "main", transport, cancellation: token);
+        Assert.Equal(merge.Id.Hex, Git(remote, "rev-parse", "main").Trim());
     }
 
     [Fact]
-    public async Task Pull_BinaryConflict_RequiresSideChoice()
+    public async Task PullWithConflicts_BinaryConflict_RequiresSideChoice()
     {
+        var token = TestContext.Current.CancellationToken;
         var remote = BareRemote();
         var transport = new ProcessGitTransport(remote);
         var seed = Dir("seed-bin");
         Git(seed, "init", "-q", "-b", "main");
         var bin = Path.Combine(seed, "dado.bin");
-        File.WriteAllBytes(bin, new byte[] { 1, 0, 2 });
+        File.WriteAllBytes(bin, [1, 0, 2]);
         Git(seed, "add", "-A");
         Git(seed, "commit", "-q", "-m", "base");
         Git(seed, "push", "-q", remote, "main");
-
         var target = Path.Combine(_root, "clone-bin");
-        var repo = await GitRepository.CloneAsync("https://example.com/x.git", target, transport, cancellation: TestContext.Current.CancellationToken);
+        var repo = await GitRepository.CloneAsync("https://example.com/x.git", target, transport, cancellation: token);
 
-        File.WriteAllBytes(bin, new byte[] { 9, 0, 9 });
-        Git(seed, "add", "-A");
-        Git(seed, "commit", "-q", "-m", "servidor bin");
+        File.WriteAllBytes(bin, [9, 0, 9]);
+        Git(seed, "commit", "-q", "-am", "servidor bin");
         Git(seed, "push", "-q", remote, "main");
-        File.WriteAllBytes(Path.Combine(target, "dado.bin"), new byte[] { 3, 0, 3 });
+        var mine = Path.Combine(target, "dado.bin");
+        File.WriteAllBytes(mine, [3, 0, 3]);
         repo.StageAll();
         repo.Commit("eu bin", Me);
 
-        Assert.Equal(MergeOutcome.Conflicts, await repo.PullAsync("origin", transport, Me, cancellation: TestContext.Current.CancellationToken));
+        Assert.Equal(MergeOutcome.Conflicts, await repo.PullWithConflictsAsync("origin", transport, Me, cancellation: token));
         var conflict = Assert.Single(repo.Conflicts());
-        Assert.Equal("dado.bin", conflict.Path);
         Assert.True(conflict.IsBinary);
         Assert.False(conflict.Resolved);
+        Assert.Equal(new byte[] { 3, 0, 3 }, File.ReadAllBytes(mine));
+        Assert.Throws<GitException>(() => repo.BeginManualResolution("dado.bin"));
         Assert.Throws<GitException>(() => repo.CommitMerge(Me));
+        repo.ResolveTheirs("dado.bin");
+        Assert.Equal(new byte[] { 9, 0, 9 }, File.ReadAllBytes(mine));
         repo.ResolveOurs("dado.bin");
-        Assert.Equal(new byte[] { 3, 0, 3 }, File.ReadAllBytes(Path.Combine(target, "dado.bin")));
+        Assert.Equal(new byte[] { 3, 0, 3 }, File.ReadAllBytes(mine));
         repo.CommitMerge(Me);
         Assert.False(repo.IsMerging);
+        Assert.Equal("", Git(target, "status", "--porcelain").Trim());
         Git(target, "fsck", "--strict");
     }
 
