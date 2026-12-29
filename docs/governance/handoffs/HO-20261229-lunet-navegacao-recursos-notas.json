@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-navegacao-recursos-notas",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T18:45:00Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-550",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-navegacao-recursos-notas-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": "020d8f575b701c4954f40440748066815ec5bb22",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1291",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ExplorerView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ResourcesPage.cs",
+    "apps/lunet2d/tests/Lunet.Tests/WorkspaceNavigationResourcesNotesTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioJourneyTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdeLayoutTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-navegacao-recursos-notas.json"
+  ],
+  "work_completed": [
+    "Restauradas entradas persistentes Código · Jogo · Recursos · Notas no workspace (barra WorkspaceTabBar, alvo ≥ 48 dp, nomes pt-BR).",
+    "Recursos e Notas abrem com projeto Vazio; menu ExplorerNewMenu (+): pasta/recurso/importar/nota; ExplorerNewFile = Novo arquivo C# → BeginCreate (contrato filesux).",
+    "Paleta de comandos com os mesmos destinos; AssetsView reconstrói Recursos quando os arquivos mudam.",
+    "Testes: WorkspaceNavigationResourcesNotesTests (incl. ExplorerNewFile_OpensCreateFormWithCancel); HomeStudios_OpenGeometry_PlanoAddsObject_WithoutWorkspaceTabBar.",
+    "Diagnóstico apk head 21eaff02: FATO — geometria passou (exportada faces=8); falha filesux «A ação Cancelar não apareceu» porque ExplorerNewFile abria o menu Novo. FATO — falhas 1–2 foram timeout geometria=plano; no redisparo geometria passou. INFERÊNCIA — 1–2 intermitência de prévia; a regressão real do branch no 3º run é ExplorerNewFile. Correção: ExplorerNewFile→BeginCreate; ExplorerNewMenu→ToggleNewMenu. Merge origin/main."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "020d8f575b701c4954f40440748066815ec5bb22",
+      "evidence": "1731/1731 passed."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "020d8f575b701c4954f40440748066815ec5bb22",
+      "evidence": "22/22 PASS"
+    }
+  ],
+  "known_issues": [
+    "Validação headless ≠ teste no aparelho (ADD-0035 / NN-017).",
+    "Novo sprite só aparece em Recursos depois de sujar/salvar (Paint).",
+    "Falhas apk 1–2: timeout prévia geometria; no 21eaff02 geometria passou e filesux expôs a regressão ExplorerNewFile."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Acompanhar lunet2d-release/apk no novo head; sem label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/SPEC.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com branch, base_commit, evidência e próxima ação."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "SPEC §11, ADD-0035/0036 e política de integração lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara que headless não é aparelho."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Aceite coberto por testes headless a partir do template Vazio."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI Lunet.Client: navegação Recursos/Notas e contrato ExplorerNewFile da jornada; sem governança/assinatura/Android/CI."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "lunet-workspace-tab-bar",
+      "status": "product-specific",
+      "rationale": "Barra e menu Novo são da casca Avalonia do Lunet; sem segundo consumidor real."
+    }
+  ]
+}

@@ -1116,7 +1116,8 @@ public sealed class DocumentEditor : UserControl
     /// <summary>The open tabs (tests).</summary>
     public IReadOnlyList<string> OpenTabs => _session?.Tabs.ToList() ?? [];
 
-    private void NewNote()
+    /// <summary>Creates a new Markdown note in Notes/ and opens it (empty-project first note included).</summary>
+    public void NewNote()
     {
         var existing = _shell.Workspace.Files().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var n = 1;
