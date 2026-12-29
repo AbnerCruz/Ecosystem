@@ -348,7 +348,7 @@ public sealed class ParticleStudioView : UserControl, ISaveable
             }, $"SizeKeyPosition{i}");
             Knob($"Tamanho do ponto {i + 1}", 0, Math.Max(48, key.Size), key.Size,
                 value => Draft.SizeKeys[index] = key with { Size = value }, $"SizeKeyValue{i}");
-            _knobs.Children.Add(LunetUi.Button($"Remover ponto {i + 1}", ButtonKind.Secondary, null, () =>
+            _knobs.Children.Add(StudioToolStrip.Confirming(() => StudioToolStrip.IsCompact(this), $"Remover ponto {i + 1}", "Remover mesmo?", ButtonKind.Secondary, null, () =>
             {
                 Draft.SizeKeys.RemoveAt(index);
                 Changed();

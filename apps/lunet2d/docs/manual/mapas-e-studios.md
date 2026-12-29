@@ -12,6 +12,10 @@ Na Home, abra **Studios** e escolha uma ferramenta. Use **Minhas criações** pa
 
 A versão na Biblioteca é imutável. O jogo recebe uma cópia editável com suas dependências. Arquivos em conflito são preservados. Se quiser importar de novo para o mesmo jogo, resolva os caminhos conflitantes primeiro. Para uma paleta importada, abra a cópia e escolha **Usar como paleta ativa**. As cores dos sprites existentes são preservadas.
 
+## Ferramentas em telas estreitas
+
+Em telas de até 600 dp, as barras de ferramentas dos Studios mostram só as ações que cabem. As demais ficam no botão **⋮** (**Mais ferramentas**). A ação de apagar também fica nesse menu, separada das outras. Onde há **Desfazer**, ele recupera o que foi apagado. Onde não há, o primeiro toque pede confirmação e o segundo apaga. Acima de 600 dp, as barras continuam como antes.
+
 ## O que vai junto
 
 - **Sprite e animação** têm fonte com camadas e frames, FPS e spritesheet PNG. Abra a cópia no Sprite Studio. Use o exemplo de animação do editor para carregar a folha no jogo.
