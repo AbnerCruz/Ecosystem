@@ -1,0 +1,6 @@
+<Project>
+  <!-- The server lock includes Linux publish inputs. Keep the portable test graph separate. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Institution.Core'">
+    <NuGetLockFilePath>$(MSBuildThisFileDirectory)../tests/Mai.Tests/Institution.Core.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+</Project>

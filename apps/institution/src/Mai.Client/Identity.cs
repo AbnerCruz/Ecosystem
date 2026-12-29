@@ -1,0 +1,247 @@
+using System.Buffers.Text;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Ecosystem.Identity.Client;
+
+namespace Mai.Client;
+
+// Only the reviewed app host provides the instance, secure store and system browser.
+// The issuer cookie can provide SSO. No token or participant comes from another app.
+internal sealed class Identity : IDisposable
+{
+    private static readonly Uri Origin = new("https://" + MaiProfile.Host + "/");
+    private static readonly Uri Who = new(Origin, "api/v1/whoami");
+    private const string Oidc = MaiProfile.Issuer + "/protocol/openid-connect/";
+    private static readonly IssuerEndpoints Endpoints = new(new(Oidc + "auth"), new(Oidc + "token"),
+        new(Oidc + "revoke"), MaiProfile.Client, new(MaiProfile.Callback), "openid");
+    private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
+    private readonly Func<Uri, CancellationToken, Task<Uri>> _browser;
+    private readonly HttpMessageHandler _transport;
+    private readonly HttpClient _http;
+    private readonly Refresh _refresh;
+    private readonly IPrivateDraftStore _local;
+    private readonly AccountSession _session;
+    private readonly string _instance;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private CancellationTokenSource _lifetime = new();
+    private MessagesInbox? _inbox;
+    internal bool HasSession => !_disposed && _session.State==SessionState.SignedIn;
+    private bool _disposed;
+    internal string? Participant { get; private set; }
+
+    internal Identity(string instance, IRefreshTokenStore store, Func<Uri, CancellationToken, Task<Uri>> browser,
+        HttpMessageHandler? transport = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instance);
+        _instance = instance;
+        _browser = browser;
+        _transport = transport ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false };
+        _http = new HttpClient(_transport, disposeHandler: transport == null)
+            { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 };
+        _local = store as IPrivateDraftStore ?? throw new InvalidOperationException();
+        _refresh = new Refresh(store, instance);
+        _session = new AccountSession(_http, Endpoints, _refresh);
+    }
+
+    internal async Task<MessagesInbox> ConnectAsync(bool interactive, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        ct = linked.Token;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (_session.State != SessionState.SignedIn)
+            {
+                if (!interactive) throw new UnauthorizedAccessException();
+                var request = _session.BeginLogin();
+                var callback = await _browser(request.Url, ct).WaitAsync(ct);
+                if (!ValidCallback(callback, request.State)) throw new UnauthorizedAccessException();
+                await _session.CompleteLoginAsync(request, callback, ct);
+            }
+            var bearer = await _session.GetAccessTokenAsync(ct) ?? throw new UnauthorizedAccessException();
+            var subject = Subject(bearer);
+            if (_refresh.Binding is { } previous && previous.Subject != subject) throw new UnauthorizedAccessException();
+
+            using var query = new HttpRequestMessage(HttpMethod.Get, Who);
+            query.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            using var result = await _http.SendAsync(query, ct);
+            var binding = await Identify(result, subject, _instance, ct);
+            ct.ThrowIfCancellationRequested();
+            _refresh.Bind(binding);
+            _inbox?.Dispose();
+            var life = _lifetime.Token;
+            _inbox = new MessagesInbox(binding, Acquire, _transport) { Drafts = new DraftBook(_local, binding, _refresh.Session) };
+            Participant = binding.PrincipalId;
+            return _inbox;
+
+            async Task<AuthenticationHeaderValue?> Acquire(CancellationToken token)
+            {
+                if (life.IsCancellationRequested) return null;
+                await _gate.WaitAsync(token);
+                try
+                {
+                    if (life.IsCancellationRequested || _refresh.Binding != binding) return null;
+                    var fresh = await _session.GetAccessTokenAsync(token);
+                    if (fresh == null || Subject(fresh) != subject || life.IsCancellationRequested)
+                        throw new UnauthorizedAccessException();
+                    using var probe=new HttpRequestMessage(HttpMethod.Get,Who);
+                    probe.Headers.Authorization=new AuthenticationHeaderValue("Bearer",fresh);
+                    using var answer=await _http.SendAsync(probe,token);
+                    if (await Identify(answer,subject,_instance,token)!=binding || life.IsCancellationRequested)
+                        throw new UnauthorizedAccessException();
+                    return probe.Headers.Authorization;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    Participant = null;
+                    if (_session.State == SessionState.SignedIn)
+                    {
+                        try { await _session.SignOutAsync(CancellationToken.None); }
+                        catch (SessionException ex) when (ex.Code == "remote_revocation_unconfirmed") { }
+                    }
+                    return null;
+                }
+                finally { _gate.Release(); }
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Participant = null;
+            _inbox?.Dispose();
+            if (_session.State == SessionState.SignedIn) await _session.SignOutAsync(CancellationToken.None);
+            throw;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private static bool ValidCallback(Uri uri, string state)
+    {
+        if (!uri.IsAbsoluteUri || uri.Fragment.Length != 0 ||
+            !uri.OriginalString.StartsWith(MaiProfile.Callback + "?", StringComparison.Ordinal)) return false;
+        var args = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in uri.Query[1..].Split('&'))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length != 2 || !args.TryAdd(Uri.UnescapeDataString(parts[0]), Uri.UnescapeDataString(parts[1])))
+                return false;
+        }
+        return args.GetValueOrDefault("state") == state && args.GetValueOrDefault("iss") == MaiProfile.Issuer &&
+            !string.IsNullOrWhiteSpace(args.GetValueOrDefault("code")) && !args.ContainsKey("error");
+    }
+
+    private static string? Text(JsonElement value, string field) => value.ValueKind == JsonValueKind.Object &&
+        value.TryGetProperty(field, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+
+    // Filter a wrong resource before transmission. Only the TLS service validates
+    // the JWT signature, live IdP session and current participant authorization.
+    private static string Subject(string bearer)
+    {
+        if (bearer.Length > 16384 || bearer.StartsWith("inst_", StringComparison.Ordinal) ||
+            bearer.Split('.') is not [{ Length: > 0 }, var payload, { Length: > 0 }]) throw new UnauthorizedAccessException();
+        try
+        {
+            var jwt = JsonElement.Parse(Base64Url.DecodeFromChars(payload), Strict);
+            var subject = Text(jwt, "sub");
+            if (Text(jwt, "iss") == MaiProfile.Issuer && Text(jwt, "client_id") == MaiProfile.Client &&
+                Text(jwt, "azp") == MaiProfile.Client && !string.IsNullOrWhiteSpace(subject) &&
+                jwt.TryGetProperty("aud", out var aud) && (Text(jwt, "aud") == MaiProfile.Audience ||
+                    aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
+                    aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == MaiProfile.Audience))
+                return subject;
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException) { }
+        throw new UnauthorizedAccessException();
+    }
+
+    private static async Task<MessagesBinding> Identify(HttpResponseMessage response, string subject, string instance, CancellationToken ct)
+    {
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new UnauthorizedAccessException();
+        response.EnsureSuccessStatusCode();
+        try
+        {
+            await response.Content.LoadIntoBufferAsync(16384, ct);
+            var root = JsonElement.Parse(await response.Content.ReadAsByteArrayAsync(ct), Strict);
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data) &&
+                Text(data, "origin") == Origin.AbsoluteUri && Text(data, "iss") == MaiProfile.Issuer &&
+                Text(data, "client_id") == MaiProfile.Client && Text(data, "aud") == MaiProfile.Audience &&
+                Text(data, "instance_id") == instance && Text(data, "sub") == subject &&
+                data.TryGetProperty("is_owner", out var role) && role.ValueKind == JsonValueKind.False &&
+                Text(data, "you") is { } participant && !string.IsNullOrWhiteSpace(participant))
+                return new(Origin, MaiProfile.Issuer, MaiProfile.Client, MaiProfile.Audience, subject, instance, participant);
+        }
+        catch (JsonException) { }
+        throw new UnauthorizedAccessException();
+    }
+
+    // The secure host store contains one atomic, account-bound refresh record.
+    // Never persist an unverified first login or an access token.
+    private sealed class Refresh : IRefreshTokenStore
+    {
+        private readonly IRefreshTokenStore _store;
+        private string? _token;
+        internal MessagesBinding? Binding { get; private set; }
+        internal Guid Session { get; private set; }
+        private sealed record Saved(MessagesBinding Binding, string RefreshToken, Guid Session);
+
+        internal Refresh(IRefreshTokenStore store, string instance)
+        {
+            _store = store;
+            if (store.Load() is not { } raw) return;
+            Saved? saved;
+            try { saved = JsonSerializer.Deserialize<Saved>(raw, new JsonSerializerOptions { AllowDuplicateProperties = false }); }
+            catch (JsonException) { throw new SessionException("mai_store_invalid"); }
+            if (saved?.Binding is not { } b || b.Origin != Origin || b.Issuer != MaiProfile.Issuer ||
+                b.ClientId != MaiProfile.Client || b.Audience != MaiProfile.Audience || b.InstanceId != instance ||
+                string.IsNullOrWhiteSpace(b.Subject) || string.IsNullOrWhiteSpace(b.PrincipalId) ||
+                string.IsNullOrWhiteSpace(saved.RefreshToken)) throw new UnauthorizedAccessException();
+            if (saved.Session == Guid.Empty) throw new UnauthorizedAccessException();
+            Session = saved.Session;
+            Binding = b;
+            _token = saved.RefreshToken;
+        }
+
+        public string? Load() => _token;
+        public void Save(string? value)
+        {
+            _token = value;
+            if (value == null) { Binding = null; _store.Save(null); }
+            else if (Binding != null) _store.Save(JsonSerializer.Serialize(new Saved(Binding, value, Session)));
+        }
+
+        internal void Bind(MessagesBinding binding)
+        {
+            if (Binding != null && Binding != binding) throw new UnauthorizedAccessException();
+            if (Binding != null) return;
+            if (_token == null) throw new UnauthorizedAccessException();
+            Session = Guid.NewGuid();
+            _store.Save(JsonSerializer.Serialize(new Saved(binding, _token, Session)));
+            Binding = binding;
+        }
+    }
+
+    internal async Task SignOutAsync()
+    {
+        _lifetime.Cancel();
+        _inbox?.Dispose();
+        await _gate.WaitAsync();
+        try
+        {
+            Participant = null;
+            _inbox = null;
+            await _session.SignOutAsync(CancellationToken.None);
+        }
+        finally { _lifetime = new(); _gate.Release(); }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _lifetime.Cancel();
+        Participant = null;
+        _inbox?.Dispose();
+        _http.Dispose();
+    }
+}
