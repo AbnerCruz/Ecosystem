@@ -24,6 +24,7 @@ public sealed class ShellNotifications
     public const string KindOpen = "open";
     public const string KindSave = "save";
     public const string KindDraft = "draft";
+    public const string KindClone = "clone";
 
     public ShellError? Current { get; private set; }
 

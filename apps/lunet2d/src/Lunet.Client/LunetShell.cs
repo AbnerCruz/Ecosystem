@@ -36,6 +36,8 @@ public sealed class LunetShell : UserControl
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
         Debug = new DebugController(Workspace);
+        // Always a real disk folder (Android: FilesDir/Projects even when Store is SAF) — Git clone staging.
+        DiskAppRoot = Path.GetFullPath(projectsRoot);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
         SafetyCopiesPath = Path.Combine(projectsRoot, ".lunet", "safety-copies");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
@@ -103,6 +105,12 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
     public DebugController Debug { get; }
+
+    /// <summary>
+    /// Pasta interna em disco do app (ctor <c>projectsRoot</c>). No Android continua sendo
+    /// <c>FilesDir/Projects</c> mesmo quando a lista de jogos vem de SAF — staging do clone Git.
+    /// </summary>
+    public string DiskAppRoot { get; }
 
     public string RecoveryPath { get; set; }
 
@@ -473,9 +481,10 @@ public sealed class LunetShell : UserControl
     /// <summary>
     /// Clones a Lunet Git repository into the projects folder (Home → Clonar do Git…). Uses the saved
     /// <see cref="Lunet.Core.GitAccount"/> unless <paramref name="account"/> is given; does not change how secrets are stored.
-    /// On success opens the project. Progress and cancel stay on the caller.
+    /// On SAF (no disk path), stages under <see cref="DiskAppRoot"/> and installs into the chosen folder.
+    /// On success opens the project. Failures are published on <see cref="Notifications"/> (never silent).
     /// </summary>
-    public async Task<string> CloneProjectAsync(
+    public async Task<Shell.ProjectCloneService.Result> CloneProjectAsync(
         string url,
         string? folderName = null,
         Lunet.Core.GitAccount? account = null,
@@ -483,17 +492,35 @@ public sealed class LunetShell : UserControl
         CancellationToken cancellation = default)
     {
         account ??= new Lunet.Core.GitAccountStore(GitAccountPath).Load();
-        var result = await Shell.ProjectCloneService.CloneAsync(
-            url,
-            Workspace.Store.RootDirectory,
-            folderName,
-            account,
-            GitTransport,
-            progress,
-            cancellation).ConfigureAwait(true);
-        Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
-        OpenProject(result.ProjectName);
-        return result.ProjectName;
+        try
+        {
+            var result = await Shell.ProjectCloneService.CloneAsync(
+                url,
+                Workspace.Store,
+                DiskAppRoot,
+                folderName,
+                account,
+                GitTransport,
+                progress,
+                cancellation).ConfigureAwait(true);
+            Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
+            OpenProject(result.ProjectName);
+            return result;
+        }
+        catch (Exception ex) when (
+            ex is Lunet.Git.GitException or Lunet.Core.ProjectException
+                or IOException or UnauthorizedAccessException or HttpRequestException
+                or InvalidDataException or ArgumentException)
+        {
+            var detail = Shell.ProjectCloneService.DescribeError(ex);
+            ReportError(
+                ShellNotifications.KindClone,
+                "Não foi possível clonar",
+                detail,
+                new ShellNotificationAction("Fechar", () => Notifications.Dismiss(), "ErrorBannerCloseClone"));
+            throw;
+        }
+        // Cancelamento: formulário mostra a mensagem; banner só para falhas (não para Cancelar).
     }
 
     /// <summary>Erases a game from the trash for good.</summary>
