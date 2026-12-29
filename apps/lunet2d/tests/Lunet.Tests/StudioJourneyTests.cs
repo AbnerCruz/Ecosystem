@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Lunet.Client.Views;
 using Lunet.Content;
 using Lunet.Core;
@@ -366,6 +367,49 @@ public sealed class StudioJourneyTests
                     Assert.True(storage.Exists(path), name);
                     Assert.Equal(edited, storage.ReadText(path));
                 }
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    /// <summary>
+    /// Geometry journey opens via Home → Studios (not the workspace tab bar). Even if WorkspaceView was
+    /// constructed earlier, Plano must stay hittable and AddShape must run — workspace chrome stays off the tree.
+    /// </summary>
+    [Fact]
+    public void HomeStudios_OpenGeometry_PlanoAddsObject_WithoutWorkspaceTabBar()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-geo-home-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new Lunet.Client.LunetShell(root);
+                var window = new Window { Width = 320, Height = 720, Content = shell };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                // Eager workspace (Report / Game.Log on Android) must not overlay Studios/Geometry.
+                _ = shell.WorkspaceView;
+                shell.Report("ci");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var studios = shell.Home.ShowStudios();
+                var path = GeometryStudioView.NewPath(studios.Storage);
+                var view = studios.OpenGeometry(path);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(),
+                    c => c.Name == "WorkspaceTabBar" && c.IsEffectivelyVisible);
+                var plano = view.GetLogicalDescendants().OfType<Button>()
+                    .First(b => b.Name == "GeometryPlane" && AutomationProperties.GetName(b) == "Plano");
+                Assert.True(plano.IsEffectivelyVisible);
+                Assert.True(plano.Bounds.Width >= 1 && plano.Bounds.Height >= 1);
+                Assert.True(view.PreviewViewport.Bounds.Width >= 1 && view.PreviewViewport.Bounds.Height >= 1);
+
+                Press(view, "Plano");
+                Assert.Single(view.Document.Objects);
+                Assert.Equal("Plano", view.Document.Objects[0].Name);
                 window.Close();
             });
         }

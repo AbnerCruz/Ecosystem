@@ -101,11 +101,40 @@ public sealed class WorkspaceNavigationResourcesNotesTests
 
                 shell.State.ShowPanel(SupportPanel.Explorer);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Click(Named(w, "ExplorerNewFile"));
+                Click(Named(w, "ExplorerNewMenu"));
                 Assert.True(Named(w, "ExplorerNewNote").IsEffectivelyVisible);
                 Click(Named(w, "ExplorerNewNote"));
                 Assert.Equal(WorkspaceTab.Notes, shell.State.Tab);
                 Assert.Equal("Notes/nota-2.md", shell.WorkspaceView.Notes.OpenPath);
+                w.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    /// <summary>
+    /// filesux journey contract: ExplorerNewFile opens the create form (Cancelar) in one tap — not the Novo menu.
+    /// </summary>
+    [Fact]
+    public void ExplorerNewFile_OpensCreateFormWithCancel_NotTheNovoMenu()
+    {
+        var root = Directory.CreateTempSubdirectory("lunet-nav-create-").FullName;
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (w, shell) = OpenBlank(root);
+                shell.State.ShowPanel(SupportPanel.Explorer);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var neu = Named(w, "ExplorerNewFile");
+                Assert.Equal("Novo arquivo C#", Avalonia.Automation.AutomationProperties.GetName(neu));
+                Click(neu);
+                Assert.True(Named(w, "ExplorerCancelCreate").IsEffectivelyVisible);
+                Assert.True(Named(w, "ExplorerConfirmCreate").IsEffectivelyVisible);
+                Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(),
+                    b => b.Name == "ExplorerNewResource" && b.IsEffectivelyVisible);
+                Click(Named(w, "ExplorerCancelCreate"));
+                Assert.False(shell.WorkspaceView.Explorer.CreationOpen);
                 w.Close();
             });
         }
@@ -123,7 +152,7 @@ public sealed class WorkspaceNavigationResourcesNotesTests
                 var (w, shell) = OpenBlank(root);
                 shell.State.ShowPanel(SupportPanel.Explorer);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Click(Named(w, "ExplorerNewFile"));
+                Click(Named(w, "ExplorerNewMenu"));
                 Assert.True(Named(w, "ExplorerNewResource").IsEffectivelyVisible);
                 Assert.True(Named(w, "ExplorerImport").IsEffectivelyVisible);
                 Assert.True(Named(w, "ExplorerNewCsharp").IsEffectivelyVisible);

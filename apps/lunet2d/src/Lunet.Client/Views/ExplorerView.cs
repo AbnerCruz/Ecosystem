@@ -14,7 +14,8 @@ namespace Lunet.Client.Views;
 /// The Explorer (owner, 27/11: "veja explorador de arquivos"): the game's folder as a tree, like VS Code's side bar.
 /// Folders are folders, and a tap on a file opens it where it belongs — code and text in the editor (as a tab), notes
 /// in Notas, art, maps, sounds, music and data in their Studio. The workspace keeps Código · Jogo · Recursos · Notas
-/// as persistent entries; the + menu here also reaches Novo recurso, Importar and Nova nota for empty projects.
+/// as persistent entries. ExplorerNewFile opens «Novo arquivo C#» (filesux journey); the + / Novo menu reaches pasta,
+/// recurso, importar and nota for empty projects.
 /// </summary>
 public sealed class ExplorerView : UserControl
 {
@@ -49,11 +50,16 @@ public sealed class ExplorerView : UserControl
     {
         var header = new DockPanel { Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S, LunetTokens.Space.Xs, LunetTokens.Space.Xs) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        // Journey contract (ci-android-shell filesux): ExplorerNewFile must open the create form (Cancelar) in one tap —
+        // not the Novo menu. The + menu stays beside it for pasta/recurso/importar/nota.
+        var newFile = LunetUi.IconButton(LunetIcons.Code, "Novo arquivo C#", () => BeginCreate(folder: false));
+        newFile.Name = "ExplorerNewFile";
         var neu = LunetUi.IconButton(LunetIcons.Plus, "Novo", ToggleNewMenu, _newMenu ? LunetTokens.Color.Primary : LunetTokens.Color.TextPrimary);
-        neu.Name = "ExplorerNewFile";
+        neu.Name = "ExplorerNewMenu";
         var search = LunetUi.IconButton(LunetIcons.Search, "Buscar no jogo", () => ShowSearch(!Searching));
         search.Name = "ExplorerSearch";
         actions.Children.Add(search);
+        actions.Children.Add(newFile);
         actions.Children.Add(neu);
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
