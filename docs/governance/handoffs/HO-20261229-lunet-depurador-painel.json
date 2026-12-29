@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-depurador-painel-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
-  "pr": null,
+  "commit": "b43345dc1",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1295",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/DebugController.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
