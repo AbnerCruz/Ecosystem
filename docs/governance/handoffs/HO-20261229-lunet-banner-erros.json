@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-banner-erros",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T15:35:31Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-551",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-banner-erros-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": "204dd7c546347e8340a0b8917d719e3c3d46ced0",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1292",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ErrorBannerTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-banner-erros.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: serviço ShellNotifications + ErrorBannerView persistente no topo da casca (Home e workspace, 320 dp e expandido), com Fechar e nome acessível «Banner de erro».",
+    "FATO OBSERVADO: falha ao abrir projeto (OpenProject) publica banner com título pt-BR e ação «Tentar de novo»; falha ao salvar (CompleteWrite/SaveAll) publica banner com «Salvar cópia…»; falha ao ler rascunho (ReadDraft) publica banner com «Tentar de novo».",
+    "FATO OBSERVADO: Salvar cópia… grava o buffer em memória em .lunet/safety-copies/ (ou caminho explícito) com verificação por releitura, sem alterar OpenPath nem limpar o texto do editor.",
+    "FATO OBSERVADO: UI nova só em Lunet.Client (ADD-0036). Sem edições em WorkspaceView, CommandPaletteView, AssetsView, ApkView, SupportPanelView, TestsView, Lunet.Android, AgentsChat, ROADMAP, governança extreme/CI.",
+    "FATO OBSERVADO: ErrorBannerTests cobre abrir/salvar/rascunho, Salvar cópia e Fechar; falha não fecha a IDE. Suite Lunet.Tests 1672/1672 no head.",
+    "INFERÊNCIA: o banner no nível da casca (DockPanel sobre Home/workspace) evita conflito com o PR paralelo #1291 que mexe em WorkspaceView/CommandPalette/Explorer.",
+    "PROPOSTA: nenhuma mudança de direção; item C da crítica de usabilidade, rotina."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1672 passed, 0 failed. SDK 10.0.405."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
+      "evidence": "22/22 PASS"
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "916dcbfcf7cc84067278eee394a3edfeba088aec",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff origin/main...HEAD> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque, layout em 320 dp real e picker de arquivo no Android não foram exercidos neste ambiente.",
+    "INFERÊNCIA: flakes conhecidos (apk geometria=plano/saf=gravado; IdeSafetyNetTests.AFailingHandler_DoesNotCloseTheIde_AndTheTextIsSaved) podem exigir redisparo com commit vazio se CI falhar sem causa neste diff."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar.",
+    "Se main avançar com #1291 ou studios-salvar-ao-sair, fazer merge de main na branch (sem rebase forçado)."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "ShellNotifications.Current é a única autoridade do erro visível na casca; Console continua projeção via Report."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Banner e cópias de segurança locais; sem Hub, conta ou rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-banner-erros com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, AGENTS local e integration-policy lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara explicitamente que headless/CI não é DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1672 testes e Check 22/22 registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-shell-error-banner",
+      "status": "product-specific",
+      "rationale": "Banner e cópias de segurança são da casca Avalonia do Lunet; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI do Lunet.Client + testes + handoff; não altera governança, assinatura, Android nativo, CI nem portão extreme."
+  }
+}

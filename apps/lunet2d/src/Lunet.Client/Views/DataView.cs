@@ -22,7 +22,7 @@ namespace Lunet.Client.Views;
 /// added, duplicated and removed; columns added and removed; the table's problems show at the top. Every change
 /// writes the <c>Content/Data/*.json</c> and its <c>.schema.json</c> together.
 /// </summary>
-public sealed class DataView : UserControl
+public sealed class DataView : UserControl, ISaveable
 {
     public const string Folder = "Content/Data";
     private readonly LunetShell _shell;
@@ -103,6 +103,17 @@ public sealed class DataView : UserControl
         return path;
     }
 
+    private string? _unsaved; // the reason the last write failed; the edits stay in memory until one succeeds
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unsaved is not null;
+    bool ISaveable.TrySave(out string? error)
+    {
+        if (_unsaved is not null) Save();
+        error = _unsaved;
+        return error is null;
+    }
+
     /// <summary>Back: from a record to the list; from the list, leave.</summary>
     public bool Back()
     {
@@ -146,11 +157,13 @@ public sealed class DataView : UserControl
         try
         {
             _storage.WriteTextPair(_path, Table.ToJson(), SchemaPath(_path), Table.SchemaToJson());
+            _unsaved = null;
             _status.Text = $"{Table.Rows.Count} registros · salvo";
             _status.Foreground = LunetTokens.Brush(LunetTokens.Color.TextSecondary);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
         {
+            _unsaved = e.Message;
             _status.Text = "Não foi possível salvar: " + e.Message;
             _status.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
         }

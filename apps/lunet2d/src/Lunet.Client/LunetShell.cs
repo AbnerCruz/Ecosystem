@@ -20,6 +20,9 @@ public sealed class LunetShell : UserControl
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly System.Diagnostics.Stopwatch _clock = new();
     private readonly HomeView _home;
+    private readonly DockPanel _shellRoot = new() { Name = "ShellRoot" };
+    private readonly ErrorBannerView _errorBanner;
+    private Control? _page;
     // Latency (LUNET-549): the Workspace (editor, panels, Explorer) is built on first use, not at start;
     // it was about two thirds of the shell constructor, paid even when the person stays on Home.
     private WorkspaceView? _workspaceViewOrNull;
@@ -32,7 +35,9 @@ public sealed class LunetShell : UserControl
     public LunetShell(Lunet.Core.ProjectStore store, string projectsRoot)
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
+        Debug = new DebugController(Workspace);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
+        SafetyCopiesPath = Path.Combine(projectsRoot, ".lunet", "safety-copies");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
         LauncherPreferencesPath = Path.Combine(projectsRoot, ".lunet", "launcher-preferences.json");
         LibraryPath = Path.Combine(projectsRoot, ".lunet", "library");
@@ -41,6 +46,8 @@ public sealed class LunetShell : UserControl
         _settingsPath = Path.Combine(projectsRoot, ".lunet", "settings.json");
         Methods = new MethodCatalog(Path.Combine(projectsRoot, ".lunet", "metodos.json"));
         Game = new GameSession(Workspace);
+        Notifications = new ShellNotifications();
+        _errorBanner = new ErrorBannerView(Notifications);
         _home = new HomeView(this);
         Background = LunetTokens.Brush(LunetTokens.Color.Background);
         FontFamily = LunetTokens.UiFont;
@@ -67,7 +74,10 @@ public sealed class LunetShell : UserControl
             if (TouchTap.Moved(e)) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => RequestKeyboardForFocus(tapped));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
-        Content = _home;
+        DockPanel.SetDock(_errorBanner, Dock.Top);
+        _shellRoot.Children.Add(_errorBanner);
+        ShowPage(_home);
+        Content = _shellRoot;
     }
 
     /// <summary>
@@ -90,7 +100,23 @@ public sealed class LunetShell : UserControl
     public int KeyboardRequests { get; private set; }
 
     public WorkspaceSession Workspace { get; }
+
+    /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
+    public DebugController Debug { get; }
+
     public string RecoveryPath { get; set; }
+
+    /// <summary>
+    /// Local folder for "Salvar cópia…" after a failed save: verified writes of the in-memory buffer that never
+    /// replace the open document path.
+    /// </summary>
+    public string SafetyCopiesPath { get; set; }
+
+    /// <summary>Global error banner (open/save/draft failures). Persistent until Fechar or an action clears it.</summary>
+    public ShellNotifications Notifications { get; }
+
+    /// <summary>The banner control hosted above Home and the workspace (tests).</summary>
+    public ErrorBannerView ErrorBanner => _errorBanner;
 
     /// <summary>
     /// Pinned and recent games (by GameId) — the single authority shared with the previous screens
@@ -282,6 +308,22 @@ public sealed class LunetShell : UserControl
         _workspaceView.Support.Append(message);
     }
 
+    /// <summary>Reports to the Console and keeps the failure visible on the global error banner.</summary>
+    public void ReportError(string kind, string title, string detail, params ShellNotificationAction[] actions)
+    {
+        Report(title + (detail.Length > 0 ? ": " + detail : ""));
+        Notifications.Publish(kind, title, detail, actions);
+    }
+
+    /// <summary>Swaps the page under the persistent error banner (Home ↔ workspace).</summary>
+    private void ShowPage(Control page)
+    {
+        if (ReferenceEquals(_page, page)) return;
+        if (_page is not null) _shellRoot.Children.Remove(_page);
+        _page = page;
+        _shellRoot.Children.Add(page);
+    }
+
     /// <summary>
     /// The Roslyn analyzer of the open game (errors while typing, completions, signatures — LUNET-536 M1), loaded
     /// with all its .cs files when the game opens. Runs off the UI thread.
@@ -308,13 +350,19 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
+        Debug.Reset();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
         {
-            Report("Não foi possível abrir o jogo: " + ex.Message);
+            ReportError(
+                ShellNotifications.KindOpen,
+                "Não foi possível abrir o jogo",
+                ex.Message,
+                new ShellNotificationAction("Tentar de novo", () => OpenProject(name), "ErrorBannerRetry"));
             return;
         }
+        Notifications.Dismiss();
         try { LauncherPreferences()?.MarkOpenedProject(name, Workspace.Project!.Manifest.GameId); } // recents, as the previous screens
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
         Assistant = new Lunet.Editor.EditorAssistant(new Lunet.Compiler.LoadedAssembliesReferenceProvider(
@@ -422,6 +470,32 @@ public sealed class LunetShell : UserControl
         return Path.GetFileName(project.Files.Location.TrimEnd('/', Path.DirectorySeparatorChar));
     }
 
+    /// <summary>
+    /// Clones a Lunet Git repository into the projects folder (Home → Clonar do Git…). Uses the saved
+    /// <see cref="Lunet.Core.GitAccount"/> unless <paramref name="account"/> is given; does not change how secrets are stored.
+    /// On success opens the project. Progress and cancel stay on the caller.
+    /// </summary>
+    public async Task<string> CloneProjectAsync(
+        string url,
+        string? folderName = null,
+        Lunet.Core.GitAccount? account = null,
+        IProgress<string>? progress = null,
+        CancellationToken cancellation = default)
+    {
+        account ??= new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+        var result = await Shell.ProjectCloneService.CloneAsync(
+            url,
+            Workspace.Store.RootDirectory,
+            folderName,
+            account,
+            GitTransport,
+            progress,
+            cancellation).ConfigureAwait(true);
+        Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
+        OpenProject(result.ProjectName);
+        return result.ProjectName;
+    }
+
     /// <summary>Erases a game from the trash for good.</summary>
     public void PurgeProject(string trashId)
     {
@@ -431,6 +505,21 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Back to the Home. Saving and stopping happen in <see cref="Render"/>, so every way back (button, Back, Esc) does it.</summary>
     public void GoHome() { if (TrySaveAll()) State.GoHome(); }
+
+    /// <summary>Abre o painel Depurador e inicia a sessão se nenhuma estiver ativa.</summary>
+    public void OpenDebug()
+    {
+        if (State.Level != ShellLevel.Workspace) return;
+        State.ShowPanel(SupportPanel.Debug);
+        if (!Debug.IsActive) _ = StartDebug();
+    }
+
+    /// <summary>Salva o código aberto e inicia a depuração sem bloquear a UI.</summary>
+    public Task<bool> StartDebug()
+    {
+        if (State.Level != ShellLevel.Workspace || !TrySaveAll()) return Task.FromResult(false);
+        return Debug.StartAsync();
+    }
 
     /// <summary>
     /// Plays a game: full screen on its own (Android: the head's <see cref="PlayGame"/>), else running in the
@@ -537,7 +626,7 @@ public sealed class LunetShell : UserControl
     public void RecoverFrom(Exception error)
     {
         CaughtFailures++;
-        try { _workspaceViewOrNull?.SaveAll(); }
+        try { TrySaveAll(); }
         catch (Exception saveError) { error = new AggregateException(error, saveError); }
         try { Report("Erro interno recuperado (o trabalho foi salvo): " + error.GetType().Name + ": " + error.Message + "\n" + error.StackTrace); }
         catch { LastReport = error.Message; }
@@ -598,10 +687,33 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
-    /// <summary>Saves open documents and stops the game (the head calls it when the app goes away).</summary>
-    /// <summary>Saves the open documents now (the Android head calls it when the app leaves the screen).</summary>
+    /// <summary>Saves the open documents and the open Studio now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
-    public bool TrySaveAll() => _workspaceViewOrNull?.SaveAll() ?? true;
+
+    /// <summary>Saves the workspace (documents and its Studio) and a Studio open on Home. False when any write failed.</summary>
+    public bool TrySaveAll()
+    {
+        var workspaceSaved = _workspaceViewOrNull?.SaveAll() ?? true;
+        var homeSaved = SaveStudio((_home.Sheet as StudiosView)?.Studio);
+        return workspaceSaved && homeSaved;
+    }
+
+    /// <summary>Writes an open Studio that has pending edits; a failure is reported like a failed document save.</summary>
+    internal bool SaveStudio(Control? studio)
+    {
+        if (studio is not ISaveable saveable) return true;
+        string? error;
+        try
+        {
+            if (!saveable.IsDirty || saveable.TrySave(out error)) return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            error = e.Message;
+        }
+        Report($"Não foi possível salvar {saveable.DocumentPath}: {(string.IsNullOrWhiteSpace(error) ? "erro desconhecido." : error)} As alterações continuam abertas no Studio.");
+        return false;
+    }
 
     public void CancelStudioAudio()
     {
@@ -610,10 +722,13 @@ public sealed class LunetShell : UserControl
         else StopSound?.Invoke();
     }
 
+    /// <summary>Saves open documents and the open Studio, and stops the game (the head calls it when the app goes away).</summary>
     public void Shutdown()
     {
         _workspaceView.SaveAll();
+        SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
+        Debug.Reset();
         Game.Dispose();
     }
 
@@ -633,7 +748,7 @@ public sealed class LunetShell : UserControl
         if (e.Handled) return;
         if (e.Key == Key.Escape && BeforeBack()) e.Handled = true;
         else if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers.HasFlag(KeyModifiers.Control))) { _ = RunGame(); e.Handled = true; }
-        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { _workspaceView.SaveAll(); e.Handled = true; }
+        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { SaveAll(); e.Handled = true; }
         else if (e.Key == Key.F1 || (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))) { OpenPalette(); e.Handled = true; }
         else if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control) { QuickOpen(); e.Handled = true; }
         else if (State.Level == ShellLevel.Workspace && State.Tab is WorkspaceTab.Code or WorkspaceTab.Game
@@ -676,12 +791,20 @@ public sealed class LunetShell : UserControl
             (State.Tab == WorkspaceTab.Code ? _workspaceView.Code : _workspaceView.Notes).ShowFind();
             e.Handled = true;
         }
+        else if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.Control
+            && State.Level == ShellLevel.Workspace && State.Tab == WorkspaceTab.Code)
+        {
+            _ = _workspaceView.Code.SuggestCodeAsync();
+            e.Handled = true;
+        }
     }
 
-    /// <summary>Back closes the Lunet keyboard first (like the system keyboard), then panels, then the workspace.</summary>
+    /// <summary>Back closes completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
     private bool BeforeBack() => (State.Level == ShellLevel.Home && _home.CloseSheet())
         || (State.Level == ShellLevel.Workspace && _workspaceView.CloseStudio())
-        || State.ReduceAi() || ClosePreview() || _workspaceView.CancelFileCreation() || _workspaceView.Code.HideKeyboard() || CancelCompilation() || State.Back(TrySaveAll);
+        || State.ReduceAi() || ClosePreview() || _workspaceView.CancelFileCreation()
+        || _workspaceView.Code.CloseCompletion() || _workspaceView.Code.HideKeyboard()
+        || CancelCompilation() || State.Back(TrySaveAll);
 
     private bool CancelCompilation()
     {
@@ -697,18 +820,19 @@ public sealed class LunetShell : UserControl
     {
         if (State.Level == ShellLevel.Home)
         {
-            if (ReferenceEquals(Content, _home)) return;
+            if (ReferenceEquals(_page, _home)) return;
             _workspaceViewOrNull?.SaveAll();
             StopGame();
+            Debug.Reset();
             _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
-            Content = _home;
+            ShowPage(_home);
             return;
         }
         bool leavingPreview = _visibleWorkspaceTab == WorkspaceTab.Game && State.Tab != WorkspaceTab.Game;
         _visibleWorkspaceTab = State.Tab;
         if (leavingPreview && Game.State is GameState.Running or GameState.Paused or GameState.Compiling) StopGame();
-        if (!ReferenceEquals(Content, _workspaceView)) Content = _workspaceView;
+        if (!ReferenceEquals(_page, _workspaceView)) ShowPage(_workspaceView);
         // A panel the person opens takes the place of the keyboard (they are never stacked over the code).
         if (State.Panel != SupportPanel.None) _workspaceView.Code.HideKeyboard();
         _workspaceView.Rebuild();

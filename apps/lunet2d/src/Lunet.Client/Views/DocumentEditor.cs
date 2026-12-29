@@ -172,7 +172,11 @@ public sealed class DocumentEditor : UserControl
             // Building the bar can call back here (its first row asks the editor for the caret): without the guard a
             // second bar was built and both showed (capture 4-jogo, 27/11).
             _creatingKeyboard = true;
-            try { _keyboard = new CodeBar(_surface, _shell.Methods, ProjectSources, () => _shell.OpenPalette(), () => HideKeyboard(), SetSystemKeyboard); }
+            try
+            {
+                _keyboard = new CodeBar(_surface, _shell.Methods, ProjectSources, () => _shell.OpenPalette(),
+                    () => HideKeyboard(), SetSystemKeyboard, () => _ = SuggestCodeAsync());
+            }
             finally { _creatingKeyboard = false; }
             DockPanel.SetDock(_keyboard, Dock.Bottom);
             // Into the fixed frame, before the text: the editor itself does not move (its focus and the keyboard stay).
@@ -246,6 +250,7 @@ public sealed class DocumentEditor : UserControl
 
     public void Load(string? path)
     {
+        CloseCompletion();
         _analysis?.Cancel();
         if (!Save()) return;
         CaptureViewport();
@@ -281,9 +286,37 @@ public sealed class DocumentEditor : UserControl
         try { return new AutosaveJournal(project, _shell.RecoveryPath).ReadBuffer(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            _shell.Report("Não foi possível ler o rascunho: " + ex.Message);
+            var file = path;
+            _shell.ReportError(
+                ShellNotifications.KindDraft,
+                "Não foi possível recuperar o rascunho",
+                $"{file}: {ex.Message}",
+                new ShellNotificationAction("Tentar de novo", () => RetryDraft(file), "ErrorBannerRetryDraft"));
             return null;
         }
+    }
+
+    /// <summary>Re-reads the autosave buffer for <paramref name="path"/> and applies it without losing the open buffer on failure.</summary>
+    private void RetryDraft(string path)
+    {
+        if (_shell.Workspace.Project is not { } project) return;
+        AutosaveJournal.Draft? draft;
+        try { draft = new AutosaveJournal(project, _shell.RecoveryPath).ReadBuffer(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _shell.ReportError(
+                ShellNotifications.KindDraft,
+                "Não foi possível recuperar o rascunho",
+                $"{path}: {ex.Message}",
+                new ShellNotificationAction("Tentar de novo", () => RetryDraft(path), "ErrorBannerRetryDraft"));
+            return;
+        }
+        _shell.Notifications.Dismiss();
+        if (draft is null) { _shell.Report("Nenhum rascunho encontrado para " + path); return; }
+        string? disk = null;
+        try { disk = project.Exists(path) ? project.ReadText(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectException) { disk = _saved; }
+        ApplyDocument(path, disk, draft);
     }
 
     private void ApplyDocument(string? path, string? disk, AutosaveJournal.Draft? draft)
@@ -418,10 +451,59 @@ public sealed class DocumentEditor : UserControl
         {
             _saved = text;
             _recoveryBase = null;
+            if (_shell.Notifications.Current?.Kind == ShellNotifications.KindSave) _shell.Notifications.Dismiss();
         }
-        else _shell.Report($"Não foi possível salvar {OpenPath}: {_writeError} Use Salvar cópia para preservar o texto em outro arquivo.");
+        else
+        {
+            var path = OpenPath ?? "(sem arquivo)";
+            var detail = $"{path}: {_writeError}";
+            _shell.ReportError(
+                ShellNotifications.KindSave,
+                "Não foi possível salvar",
+                detail + " O texto permanece no editor; use Salvar cópia… para gravá-lo noutro lugar.",
+                new ShellNotificationAction("Salvar cópia…", () => SaveSafetyCopy(), "ErrorBannerSaveCopy"));
+        }
         _writeError = null;
         UpdateDirtyMark();
+    }
+
+    /// <summary>
+    /// Writes the in-memory buffer to the shell's local safety-copies folder (or <paramref name="destination"/>)
+    /// without changing the open path or clearing the buffer. Used when the project file refuses a save.
+    /// </summary>
+    public string SaveSafetyCopy(string? destination = null)
+    {
+        var text = _surface.Text;
+        var open = OpenPath ?? (_tab == WorkspaceTab.Notes ? "nota.md" : "documento.txt");
+        var projectName = _shell.State.Project ?? _shell.Workspace.Project?.Name ?? "sem-jogo";
+        var folder = destination is null
+            ? Path.Combine(_shell.SafetyCopiesPath, Sanitize(projectName))
+            : Path.GetDirectoryName(destination)!;
+        Directory.CreateDirectory(folder);
+        var target = destination ?? Path.Combine(folder, UniqueSafetyName(open));
+        var temporary = target + ".lunet-tmp";
+        File.WriteAllText(temporary, text);
+        File.Move(temporary, target, overwrite: true);
+        if (File.ReadAllText(target) != text) throw new IOException("A cópia de segurança gravada não confere.");
+        _shell.Report($"Cópia de segurança gravada: {target}");
+        _shell.Notifications.Dismiss();
+        return target;
+    }
+
+    private static string Sanitize(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var chars = name.Select(c => invalid.Contains(c) ? '_' : c).ToArray();
+        return new string(chars).Trim().Length == 0 ? "jogo" : new string(chars).Trim();
+    }
+
+    private static string UniqueSafetyName(string openPath)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(openPath);
+        if (string.IsNullOrWhiteSpace(baseName)) baseName = "documento";
+        var ext = Path.GetExtension(openPath);
+        if (string.IsNullOrEmpty(ext)) ext = ".txt";
+        return $"{baseName}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}{ext}";
     }
 
     // ---------- Jumps and the way back ----------
@@ -1171,9 +1253,123 @@ public sealed class DocumentEditor : UserControl
     }
 
     private DockPanel? _frame;
+    private Panel? _documentHost;
     private readonly ContentControl _side = new();
     private readonly StackPanel _chrome = new();
     private readonly ContentControl _empty = new() { IsVisible = false };
+    private readonly CodeCompletionPopup _completion = new();
+    private bool _completionKeysHooked;
+    private int _suggestGeneration;
+
+    /// <summary>True when the Ctrl+Space / «Sugerir código» list is on screen.</summary>
+    public bool IsCompletionOpen => _completion.IsOpen;
+
+    /// <summary>The items shown in the completion list (empty when closed).</summary>
+    public IReadOnlyList<Lunet.Editor.CompletionItem> CompletionItems => _completion.Items;
+
+    /// <summary>The highlighted row in the completion list (−1 when closed).</summary>
+    public int CompletionSelectedIndex => _completion.SelectedIndex;
+
+    /// <summary>
+    /// Opens completions at the caret (Ctrl+Space, palette «Sugerir código», button on the code bar). Works without a
+    /// typed prefix; with a prefix, the analyzer filters. No-op when the editor is read-only.
+    /// </summary>
+    public async Task SuggestCodeAsync()
+    {
+        if (_tab != WorkspaceTab.Code || _surface is not CodeSurface code || OpenPath is not { } path) return;
+        if (code.Editor.IsReadOnly) return;
+        if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return;
+
+        var generation = ++_suggestGeneration;
+        var text = code.Text;
+        var caret = code.Caret;
+        IReadOnlyList<Lunet.Editor.CompletionItem> items;
+        if (_shell.Assistant is { } assistant)
+        {
+            try
+            {
+                items = await assistant.CompletionsAtAsync(path, text, caret, ++_analysisRevision);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (generation == _suggestGeneration) _shell.Report("Não foi possível sugerir código: " + ex.Message);
+                return;
+            }
+        }
+        else
+        {
+            items = CatalogCompletions(text, caret);
+        }
+
+        if (generation != _suggestGeneration || OpenPath != path || code.Editor.IsReadOnly) return;
+        if (items.Count == 0) items = CatalogCompletions(text, caret);
+        if (items.Count == 0)
+        {
+            CloseCompletion();
+            return;
+        }
+        EnsureFrame();
+        HookCompletionKeys(code);
+        _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { });
+    }
+
+    /// <summary>Closes the completion list. True when it was open (Esc / Back).</summary>
+    public bool CloseCompletion()
+    {
+        _suggestGeneration++;
+        return _completion.Close();
+    }
+
+    /// <summary>Accepts the highlighted completion (Enter/Tab). True when something was inserted.</summary>
+    public bool AcceptSelectedCompletion() => _completion.Accept();
+
+    /// <summary>Moves the highlight in the open list (arrow keys). True when the list is open.</summary>
+    public bool MoveCompletionSelection(int delta) => _completion.Move(delta);
+
+    /// <summary>Routes a physical key to the open list. True when the list consumed it.</summary>
+    public bool HandleCompletionKey(Key key) => _completion.HandleKey(key);
+
+    private void ApplyCompletion(Lunet.Editor.CompletionItem item)
+    {
+        if (_surface is not CodeSurface code || code.Editor.IsReadOnly) return;
+        var method = item.Kind == Lunet.Editor.CompletionKind.Method;
+        var insert = item.InsertText + (method ? "()" : "");
+        var start = item.ReplaceStart;
+        code.Replace(start, start + item.ReplaceLength, insert, start + insert.Length - (method ? 1 : 0));
+        Haptics.Confirm?.Invoke();
+    }
+
+    private IReadOnlyList<Lunet.Editor.CompletionItem> CatalogCompletions(string text, int caret)
+    {
+        var prefix = MethodCatalog.WordBefore(text, caret);
+        var start = caret - prefix.Length;
+        _shell.Methods.SetProjectSources(ProjectSources());
+        return _shell.Methods.Suggest(prefix, 24)
+            .Select(m => new Lunet.Editor.CompletionItem(
+                m.Name,
+                m.Kind is "method" or "constructor" ? Lunet.Editor.CompletionKind.Method
+                    : m.Kind == "property" ? Lunet.Editor.CompletionKind.Property
+                    : m.Kind == "field" ? Lunet.Editor.CompletionKind.Field
+                    : m.Kind == "type" ? Lunet.Editor.CompletionKind.Class
+                    : Lunet.Editor.CompletionKind.Other,
+                string.IsNullOrWhiteSpace(m.Summary) ? (m.Type + "." + m.Name) : m.Summary,
+                m.Name, start, prefix.Length, Math.Max(1, m.Signatures.Count)))
+            .ToArray();
+    }
+
+    private void HookCompletionKeys(CodeSurface code)
+    {
+        if (_completionKeysHooked) return;
+        _completionKeysHooked = true;
+        code.Editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnCompletionKeyDown,
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void OnCompletionKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!_completion.IsOpen || e.Handled) return;
+        if (_completion.HandleKey(e.Key)) e.Handled = true;
+    }
 
     /// <summary>The fixed frame: list (left), file strip, find bar and menu (top), code bar (bottom), the text.</summary>
     /// <summary>Puts the code bar into the frame once (the same bar inserted twice showed two bars over the game, 27/11).</summary>
@@ -1193,7 +1389,8 @@ public sealed class DocumentEditor : UserControl
         _frame.Children.Add(_side);
         _frame.Children.Add(_chrome);
         if (_surface.View.Parent is Panel old) old.Children.Remove(_surface.View);
-        _frame.Children.Add(new Panel { Children = { _surface.View, _empty } });
+        _documentHost = new Panel { Children = { _surface.View, _empty, _completion } };
+        _frame.Children.Add(_documentHost);
         Content = _frame;
     }
 

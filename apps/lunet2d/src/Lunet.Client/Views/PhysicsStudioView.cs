@@ -20,7 +20,7 @@ namespace Lunet.Client.Views;
 /// selected body's type, shapes and sensors live in a collapsible inspector. The JSON stays the document and is one
 /// tap away as a source mode, never half of the screen. The simulation is the runtime's Box2D (PhysicsPreviewSession).
 /// </summary>
-public sealed class PhysicsStudioView : UserControl
+public sealed class PhysicsStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -159,6 +159,15 @@ public sealed class PhysicsStudioView : UserControl
         int n = 1;
         while (storage.Exists($"Content/Physics/colisores-{n}{ProjectAssetCatalog.PhysicsExtension}")) n++;
         return $"Content/Physics/colisores-{n}{ProjectAssetCatalog.PhysicsExtension}";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
     }
 
     public bool Close()

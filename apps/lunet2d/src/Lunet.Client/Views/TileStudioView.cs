@@ -76,7 +76,7 @@ public sealed class TileCanvas : ZoomCanvas
 /// the bottom; pinch and pan from the common canvas; undo per stroke (TileStudioSession); Voltar saves the
 /// <c>.tilemap.json</c>. "Editar tileset" opens its source in the Sprite Studio and comes back here.
 /// </summary>
-public sealed class TileStudioView : UserControl
+public sealed class TileStudioView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly string _path;
@@ -330,6 +330,25 @@ public sealed class TileStudioView : UserControl
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason.</summary>
     private readonly string? _unreadable;
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _unreadable is null && _dirty;
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        try
+        {
+            Save();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            error = e.Message;
+            return false;
+        }
+    }
 
     public bool Close()
     {

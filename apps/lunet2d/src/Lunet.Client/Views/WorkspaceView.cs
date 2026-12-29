@@ -145,14 +145,15 @@ public sealed class WorkspaceView : UserControl
         Rebuild();
     }
 
-    /// <summary>Saves every open document (before running, leaving or closing). Verified write, never memory-only.</summary>
+    /// <summary>Saves every open document and the open Studio (before running, leaving or closing). Verified write, never memory-only.</summary>
     public bool SaveAll()
     {
         var codeSaved = _code.Save();
         var notesSaved = _notes.Save();
         _code.SaveSession();
         _notes.SaveSession();
-        return codeSaved && notesSaved;
+        var studioSaved = _shell.SaveStudio(_studio);
+        return codeSaved && notesSaved && studioSaved;
     }
 
     internal async Task<bool> SaveEditorBuffersAsync(LunetProject project)
@@ -243,6 +244,15 @@ public sealed class WorkspaceView : UserControl
     public ApkView OpenApk()
     {
         var view = new ApkView(_shell, () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
+    /// <summary>Opens Testes do jogo (LUN-R06 UI): runs <c>[LunetTest]</c> via WorkspaceSession.RunUserTests.</summary>
+    public TestsView OpenTests()
+    {
+        var view = new TestsView(_shell, () => { _studio = null; Rebuild(); });
         _studio = view;
         Rebuild();
         return view;
@@ -417,6 +427,7 @@ public sealed class WorkspaceView : UserControl
         PaletteView palette => palette.Close(),
         DataView data => data.Back(),
         ApkView apk => apk.Close(),
+        TestsView tests => tests.Close(),
         ConnectionsView connections => connections.Close(),
         WaveEditorView wave => wave.Close(),
         _ => _resources?.CloseSheet() ?? false,
@@ -509,7 +520,7 @@ public sealed class WorkspaceView : UserControl
             // AI, Inspector, Documentação…: a sheet over the bottom; the game stays above it when it is running.
             var sheet = _sheetHost;
             sheet.Height = state.Panel == SupportPanel.Ai ? CompactAiHeight(Bounds.Height)
-                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives && Bounds.Height > 0
+                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives or SupportPanel.Debug && Bounds.Height > 0
                     ? Math.Max(280, Math.Round(Bounds.Height * 0.5)) : 280;
             Host(sheet, _support);
             DockPanel.SetDock(sheet, Dock.Bottom);

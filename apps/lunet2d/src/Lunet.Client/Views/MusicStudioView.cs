@@ -86,7 +86,7 @@ public sealed class PianoRoll : ZoomCanvas
 /// a melody, bass and drums), so there is something to hear and change at once. Voltar saves the editable
 /// <c>.song.json</c> and its <c>.wav</c> together, as the previous Studio does.
 /// </summary>
-public sealed class MusicStudioView : UserControl
+public sealed class MusicStudioView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly string _path;
@@ -482,6 +482,49 @@ public sealed class MusicStudioView : UserControl
         if (!_saving) StopPreview();
     }
 
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _dirty;
+
+    // Synchronous on purpose: the app may be killed right after pausing, and waiting on CloseAsync from the UI
+    // thread would deadlock on its own continuation.
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        if (!_dirty) return true;
+        try
+        {
+            if (_saving)
+            {
+                // A close is already writing: let that write finish instead of racing it.
+                _writeInFlight?.GetAwaiter().GetResult();
+                if (_writeInFlight is not null) { _dirty = false; return true; }
+            }
+            var source = Song.ToJson();
+            var wav = _path[..^".song.json".Length] + ".wav";
+            int? fallbackPattern = Song.Order.Count == 0 ? Pattern : null;
+            var temporary = NewTemporaryWav();
+            try
+            {
+                RenderToFile(temporary, source, fallbackPattern, CancellationToken.None);
+                _storage.WriteStreamPair(
+                    _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
+                    wav, () => File.OpenRead(temporary));
+            }
+            finally { DeleteTemporaryWav(temporary); }
+            _dirty = false;
+            if (!_saving) Say("Música salva.");
+            return true;
+        }
+        catch (Exception e) when (IsAudioError(e) || e is OperationCanceledException)
+        {
+            Say("Não foi possível salvar: " + e.Message, error: true);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    private Task? _writeInFlight;
+
     public bool Close()
     {
         _ = CloseAsync();
@@ -517,9 +560,10 @@ public sealed class MusicStudioView : UserControl
                 cancellation.Token.ThrowIfCancellationRequested();
                 // The transaction is committed as a pair. Cancellation ends at this boundary.
                 _cancelExport!.IsEnabled = false;
-                await Task.Run(() => _storage.WriteStreamPair(
-                    _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
-                    wav, () => File.OpenRead(temporary)));
+                if (_dirty) // the shell may have flushed it while the WAV rendered
+                    await (_writeInFlight = Task.Run(() => _storage.WriteStreamPair(
+                        _path, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(source), writable: false),
+                        wav, () => File.OpenRead(temporary))));
             }
             finally { DeleteTemporaryWav(temporary); }
             _dirty = false;
@@ -537,6 +581,7 @@ public sealed class MusicStudioView : UserControl
         finally
         {
             _saveCancellation = null;
+            _writeInFlight = null;
             _saving = false;
             _editor.IsEnabled = true;
             _saveOverlay.IsVisible = false;

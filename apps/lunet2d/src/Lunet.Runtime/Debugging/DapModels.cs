@@ -17,6 +17,7 @@ public static class DapRequests
     public const string Continue = "continue";
     public const string Next = "next";
     public const string StepIn = "stepIn";
+    public const string StepOut = "stepOut";
     public const string Disconnect = "disconnect";
     public const string Pause = "pause";
 }
