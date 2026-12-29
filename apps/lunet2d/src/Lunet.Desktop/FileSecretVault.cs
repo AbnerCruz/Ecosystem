@@ -4,8 +4,8 @@ using Lunet.Ai;
 namespace Lunet.Desktop;
 
 /// <summary>
-/// The desktop key store for the AI (M7): one JSON file in the user's own app data, readable only by the user on
-/// Linux/macOS. It is not an OS keychain; the AI setup says so, and the key never leaves this computer.
+/// Legacy plaintext JSON secret file (pre-LUN-R39). Kept only so <see cref="DesktopSecretVault"/> can migrate
+/// existing keys into the OS vault. New desktop installs must not use this as the live store.
 /// </summary>
 public sealed class FileSecretVault(string path) : ISecretVault
 {

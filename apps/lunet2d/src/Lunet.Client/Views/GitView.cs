@@ -162,7 +162,7 @@ public sealed class GitView : UserControl
     private bool _remoteBusy;
 
     public string? RemoteUrl => GitRepository.IsRepository(_directory) ? GitRepository.Open(_directory).Remotes().FirstOrDefault(r => r.Name == "origin")?.Url : null;
-    public GitAccount Account => new GitAccountStore(_shell.GitAccountPath).Load();
+    public GitAccount Account => _shell.LoadGitAccount();
     public string? RemoteStatus => _remoteStatus;
 
     public void SetRemoteUrl(string url)
@@ -178,7 +178,7 @@ public sealed class GitView : UserControl
 
     public void SaveAccount(GitAccount account)
     {
-        new GitAccountStore(_shell.GitAccountPath).Save(account);
+        _shell.SaveGitAccount(account);
         _accountOpen = false;
         _remoteStatus = "Conta salva.";
         Refresh();
@@ -278,7 +278,7 @@ public sealed class GitView : UserControl
         foreach (var c in new Control[]
         {
             LunetUi.Field("Seu nome", name), LunetUi.Field("Seu e-mail", email), LunetUi.Field("Usuário do servidor", user),
-            LunetUi.Field("Token de acesso", secret, "Fica só neste aparelho; nunca vai para a pasta do jogo."), save,
+            LunetUi.Field("Token de acesso", secret, "No desktop fica no cofre do sistema; nunca vai para a pasta do jogo."), save,
         }) _page.Children.Add(c);
     }
 

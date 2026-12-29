@@ -8,8 +8,10 @@ using Lunet.Ai;
 namespace Lunet.Android;
 
 /// <summary>
-/// SPEC §16: API keys live encrypted with an AES-GCM key that never leaves the Android Keystore.
+/// SPEC §16 / LUN-R39: API keys live encrypted with an AES-GCM key that never leaves the Android Keystore.
 /// Only ciphertext (IV + data) is written to app-private storage; never to the project, Git or exported APKs.
+/// The Git personal-access token remains in the private <c>git-account.json</c> file on Android (unchanged);
+/// desktop uses the OS vault via <c>DesktopSecretVault</c>.
 /// </summary>
 internal sealed class AndroidKeystoreVault(string directory) : ISecretVault
 {

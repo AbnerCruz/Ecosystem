@@ -850,7 +850,7 @@ public sealed class HomeView : UserControl
         };
         AutomationProperties.SetName(folderBox, "Pasta de destino");
 
-        var account = new GitAccountStore(_shell.GitAccountPath).Load();
+        var account = _shell.LoadGitAccount();
         var userBox = new TextBox
         {
             Text = account.Username,

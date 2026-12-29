@@ -25,6 +25,8 @@ public sealed class ShellNotifications
     public const string KindSave = "save";
     public const string KindDraft = "draft";
     public const string KindClone = "clone";
+    /// <summary>OS secret vault unavailable or migration issue (LUN-R39).</summary>
+    public const string KindSecrets = "secrets";
 
     public ShellError? Current { get; private set; }
 

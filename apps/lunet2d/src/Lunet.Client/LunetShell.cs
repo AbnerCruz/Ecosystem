@@ -224,6 +224,26 @@ public sealed class LunetShell : UserControl
     /// points it at the previous screens' FilesDir/git-account.json, so the account carries over).</summary>
     public string GitAccountPath { get; set; } = "";
 
+    /// <summary>
+    /// Optional platform secret vault (LUN-R39). Desktop wires DPAPI/Keychain/libsecret or a session vault;
+    /// Android leaves this null for Git (token still in the private account file) and uses Keystore only for AI.
+    /// </summary>
+    public Lunet.Ai.ISecretVault? SecretVault { get; set; }
+
+    /// <summary>
+    /// True when <see cref="SecretVault"/> persists across restarts (OS vault). False for session-only memory
+    /// or when no vault is set — then Git must not strip legacy plaintext tokens from disk.
+    /// </summary>
+    public bool SecretsPersistInOsVault { get; set; }
+
+    /// <summary>Loads the Git account, reading the token from <see cref="SecretVault"/> when wired.</summary>
+    public Lunet.Core.GitAccount LoadGitAccount() =>
+        GitAccountVaultStore.Load(GitAccountPath, SecretVault, SecretsPersistInOsVault);
+
+    /// <summary>Saves the Git account; token goes to <see cref="SecretVault"/> when wired (never new plaintext on desktop).</summary>
+    public void SaveGitAccount(Lunet.Core.GitAccount account) =>
+        GitAccountVaultStore.Save(GitAccountPath, account, SecretVault, SecretsPersistInOsVault);
+
     /// <summary>Packs and signs a game's APK on the device (P5): the Android head gives the runtime template and the
     /// device key (Android Keystore). Input: the project and its files (game/Game.dll, game/Content/…, game/Assets/…).
     /// Returns the APK plus the public signer fingerprint (LUN-R16). Null where an APK cannot be made (desktop).</summary>
@@ -542,7 +562,7 @@ public sealed class LunetShell : UserControl
         Shell.ProjectCloneService.Result result;
         try
         {
-            var credentials = account ?? new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+            var credentials = account ?? LoadGitAccount();
             var store = Workspace.Store;
             var transport = GitTransport;
             // Off the UI thread: unpacking and the verified copy into a SAF folder can take long.

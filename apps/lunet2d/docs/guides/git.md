@@ -15,7 +15,7 @@ Crie um ramo para experimentar sem medo: **Ramos → Novo ramo…**. Troque de r
 ## GitHub
 
 1. Em **Remoto**, defina o endereço, por exemplo `https://github.com/usuario/projeto.git`.
-2. Crie um token no GitHub (Settings → Developer settings → Personal access tokens) com acesso ao repositório e informe em **Editar conta…**.
+2. Crie um token no GitHub (Settings → Developer settings → Personal access tokens) com acesso ao repositório e informe em **Editar conta…**. No desktop o token vai para o cofre do sistema (DPAPI/Keychain/Secret Service); no Android permanece no armazenamento privado do app (Keystore da IA já cobre a chave de API — o token Git ainda é arquivo privado até uma fatia própria).
 3. Use **Pull** para trazer novidades e **Push** para enviar.
 
 Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, o Pull para e avisa; resolva o conflito em outro cliente Git.
